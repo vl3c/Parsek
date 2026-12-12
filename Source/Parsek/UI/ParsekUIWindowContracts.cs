@@ -94,6 +94,16 @@ namespace Parsek
         void CloseFromKey(string why);
     }
 
+    // The Route Trim window: one instance, a supply route's trim form or a candidate's
+    // create form (plan-route-loop-start-choice.md 2.7). Each open returns its refusal
+    // token, or null when it opened.
+    internal interface IRouteTrimWindow
+    {
+        bool IsOpen { get; set; }
+        void DrawIfOpen(Rect mainWindowRect);
+        void ReleaseInputLock();
+    }
+
     // The window set as ParsekUI receives it from its constructor's build callback.
     internal interface IParsekUIWindows
     {
@@ -107,6 +117,7 @@ namespace Parsek
         IStructureLogWindow StructureList { get; }
         IStructureLogWindow RouteHistory { get; }
         IMissionProfileWindow MissionProfile { get; }
+        IRouteTrimWindow RouteTrim { get; }
         // The sub-windows and pickers the Esc key and the main window's close reach.
         IList<EscClosableWindow> EscClosableSubWindows { get; }
     }

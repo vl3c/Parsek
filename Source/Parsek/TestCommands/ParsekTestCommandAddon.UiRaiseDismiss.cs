@@ -105,7 +105,6 @@ namespace Parsek.TestCommands
                 + $"title={spec.Title} "
                 + $"rec={(host.Recording != null ? (host.Recording.RecordingId ?? "-") : "-")} "
                 + $"route={(host.Route != null ? (host.Route.Id ?? "-") : "-")} "
-                + $"candidate={(host.Candidate?.Tree != null ? (host.Candidate.Tree.Id ?? "-") : "-")} "
                 + $"pressable={TestCommandUiDialogRaise.PressableButtonsOf(spec)}");
 
             SpawnRaisableDialog(spec, host);
@@ -173,11 +172,6 @@ namespace Parsek.TestCommands
                         .SpawnDeleteDormantRouteConfirmationForTesting(host.Route);
                     return;
 
-                case TestCommandUiDialogRaise.CreateRouteDialog:
-                    ParsekWindowSet.Of(ParsekUI.ActiveInstance).GetLogisticsUI()
-                        .SpawnCreateRouteConfirmationForTesting(host.Candidate);
-                    return;
-
                 default:
                     // Unreachable: TryResolveDialog admitted the token from the same table
                     // this switch covers. Thrown rather than ignored so a row added to the
@@ -197,7 +191,6 @@ namespace Parsek.TestCommands
         {
             internal Recording Recording;
             internal Route Route;
-            internal RouteCandidate Candidate;
         }
 
         /// <summary>
@@ -224,11 +217,6 @@ namespace Parsek.TestCommands
             }
             if (spec.NeedsDormantRoute
                 && !TryResolveRaiseDormantRoute(out host.Route, out detail))
-            {
-                return false;
-            }
-            if (spec.NeedsRouteCandidate
-                && !TryResolveRaiseRouteCandidate(out host.Candidate, out detail))
             {
                 return false;
             }
@@ -273,46 +261,6 @@ namespace Parsek.TestCommands
             detail = count == 0
                 ? "no-dormant-routes"
                 : $"no-usable-dormant-route-among={count}";
-            return false;
-        }
-
-        /// <summary>
-        /// The FIRST candidate the Logistics window is DRAWING that carries both
-        /// <c>Tree</c> and <c>Analysis</c> - the pair the spawn site's own guard requires.
-        ///
-        /// <para>Read off the window's throttled cache rather than from a fresh
-        /// <c>RouteCandidateFinder.DeriveCandidates()</c> call. A live derivation would
-        /// answer candidates the window is not drawing this second, so the census could
-        /// photograph a Create Route confirm over a row that is not on screen; and
-        /// deriving off the ~1 Hz throttle is the one thing that cache exists to prevent.
-        /// The cost is that the window must have DRAWN once for the cache to be
-        /// populated, which is the <c>run-runner-not-ready</c> shape and is named in the
-        /// detail token.</para>
-        /// </summary>
-        private static bool TryResolveRaiseRouteCandidate(out RouteCandidate candidate,
-                                                          out string detail)
-        {
-            candidate = null;
-            detail = null;
-            ParsekUI ui = ParsekUI.ActiveInstance;
-            LogisticsWindowUI window = ui != null ? ParsekWindowSet.Of(ui).GetLogisticsUI() : null;
-            if (window == null)
-            {
-                detail = "no-logistics-window";
-                return false;
-            }
-            IReadOnlyList<RouteCandidate> cached = window.CachedCandidatesForTesting;
-            int count = cached != null ? cached.Count : 0;
-            for (int i = 0; i < count; i++)
-            {
-                RouteCandidate c = cached[i];
-                if (c == null || c.Tree == null || c.Analysis == null) continue;
-                candidate = c;
-                return true;
-            }
-            detail = count == 0
-                ? "no-drawn-route-candidates"
-                : $"no-usable-route-candidate-among={count}";
             return false;
         }
 

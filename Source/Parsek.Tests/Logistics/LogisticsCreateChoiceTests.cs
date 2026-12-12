@@ -8,10 +8,10 @@ using CreateRouteChoice = Parsek.LogisticsCreatePresentation.CreateRouteChoice;
 namespace Parsek.Tests.Logistics
 {
     /// <summary>
-    /// Pins H6: the three-button Create Route confirm ("Create Paused" /
-    /// "Create and Activate" / "Cancel") maps to the pure
+    /// Pins H6: the Route Trim window's Create mode buttons ("Create Paused" /
+    /// "Create and Activate" / "Cancel") map to the pure
     /// <see cref="LogisticsCreatePresentation"/> build-vs-activate decision. The
-    /// IMGUI dialog spawn (SpawnCreateRouteConfirmation) is not unit-testable, so
+    /// IMGUI window (RouteTrimWindowUI) is not unit-testable, so
     /// this test pins the pure choice surface the callbacks branch on; the
     /// "Create and Activate" effect (TryActivate flips a Paused route to Active) is
     /// covered separately here against a real Paused Route, matching the

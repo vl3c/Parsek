@@ -396,6 +396,8 @@ namespace Parsek
             }
             leg.UpdatePartsTooltip = LogisticsRoutePresentation.FormatUpdatePartsTooltip(
                 RouteEndpointPartAdoption.LastAdoptedUT(route), formatDate);
+            leg.TrimDisabledReason = RouteTrimPresentation.TrimButtonDisabledReason(
+                RouteTrimService.LiveApplyGate(route));
             bool warned = leg.Status.Word == LogisticsRoutePresentation.StatusWord.Held;
             leg.NextCellText = LogisticsRoutePresentation.FormatNextCell(
                 countdown.Branch, countdown.Seconds, leg.RunScheduled, warned);

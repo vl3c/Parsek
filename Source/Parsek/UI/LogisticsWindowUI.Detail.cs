@@ -310,26 +310,27 @@ namespace Parsek
             return !string.IsNullOrEmpty(name) ? name : ShortId(treeId);
         }
 
-        /// <summary>How many slots the detail block fills: Rename | Delete, Log, Update parts,
-        /// plus Link in Advanced. Update parts is in both modes (it changes which parts take
-        /// cargo, not when a route runs) and precedes Link, so a mode switch never moves it.
-        /// Pure.</summary>
+        /// <summary>How many slots the detail block fills: Rename | Delete, Log, Trim..., Update
+        /// parts, plus Link in Advanced. Trim... and Update parts are in both modes (they change
+        /// what a run repeats and which parts take cargo, not when a route runs) and precede
+        /// Link, so a mode switch never moves them. Pure.</summary>
         internal static int RouteDetailSlotCount(bool showsTuning)
         {
-            return showsTuning ? 4 : 3;
+            return showsTuning ? 5 : 4;
         }
 
-        /// <summary>What detail slot <paramref name="slot"/> holds (owner layout 2026-12-12):
-        /// Rename | Delete first, Log under them, then Update parts, then Link round-trip... in
-        /// Advanced. Pure.</summary>
+        /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12):
+        /// Rename | Delete first, Log under them, Trim... under Log, then Update parts, then
+        /// Link round-trip... in Advanced. Pure.</summary>
         internal static RouteDetailSlot RouteDetailSlotAt(int slot, bool showsTuning)
         {
             switch (slot)
             {
                 case 0: return RouteDetailSlot.RenameDelete;
                 case 1: return RouteDetailSlot.Log;
-                case 2: return RouteDetailSlot.UpdateParts;
-                case 3: return showsTuning ? RouteDetailSlot.Link : RouteDetailSlot.None;
+                case 2: return RouteDetailSlot.Trim;
+                case 3: return RouteDetailSlot.UpdateParts;
+                case 4: return showsTuning ? RouteDetailSlot.Link : RouteDetailSlot.None;
                 default: return RouteDetailSlot.None;
             }
         }
@@ -394,6 +395,38 @@ namespace Parsek
                         parentUI.OpenRouteHistoryWindow(route.Id, route.Name);
                     }
                     return;
+                case RouteDetailSlot.Trim:
+                {
+                    // Opens the Route Trim window's trim form (owner ruling 2026-12-12: Trim
+                    // below Log). Greyed with its reason unless the route can be trimmed now:
+                    // Paused with nothing armed, no run under way, not dormant, its mission
+                    // still there (RouteTrimService.LiveApplyGate, cached with the legibility).
+                    RouteLegibility leg = GetLegibility(route);
+                    string reason = leg.TrimDisabledReason;
+                    bool live = string.IsNullOrEmpty(reason);
+                    bool rewatchLocked = RewatchEditLock.IsLocked;
+                    bool prev = GUI.enabled;
+                    GUI.enabled = live && !rewatchLocked;
+                    bool clicked = GUILayout.Button(new GUIContent(
+                            RouteTrimPresentation.TrimButtonLabel,
+                            live ? RouteTrimPresentation.TrimButtonTooltip : null),
+                        detailSlotButtonStyle, GUILayout.Width(w));
+                    DisabledHoverEcho.CarryLastControl(live && !rewatchLocked,
+                        RewatchEditLock.ReasonFirst(rewatchLocked, reason));
+                    GUI.enabled = prev;
+                    if (clicked && live && !RewatchEditLock.RefuseEdit("logistics-trim"))
+                    {
+                        RouteTrimWindowUI trimWindow = ParsekWindowSet.Of(parentUI)?.GetRouteTrimUI();
+                        string refusal = trimWindow != null
+                            ? trimWindow.OpenForRoute(route.Id)
+                            : "no-route-trim-window";
+                        ParsekLog.Info("UI", $"Route Trim button: route={ShortId(route.Id)} " +
+                            (refusal == null ? "opens the Route Trim window" : "refused reason=" + refusal));
+                        if (refusal != null)
+                            lastLegibilityComputeRealtime = -1f;
+                    }
+                    return;
+                }
                 case RouteDetailSlot.UpdateParts:
                 {
                     // Re-captures every endpoint's current parts as its own (owner ruling

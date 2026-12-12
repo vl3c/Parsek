@@ -33,6 +33,8 @@ Not released yet.
 
 ### Added
 
+- **Supply routes can be trimmed:** choose where a route's loop starts and ends, at creation or
+  later. (ROUTE-LOOP-TRIM)
 - **Add docked modules asks first:** a confirm lists the parts and storage a press would add;
   after Update the change shows on screen and in the route's Log.
 

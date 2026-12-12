@@ -854,6 +854,20 @@ namespace Parsek.Tests
             Assert.True(logCase >= 0 && afterLog > logCase
                         && slotButton.Substring(logCase, afterLog - logCase).Contains("OpenRouteHistoryWindow("),
                 "LogisticsWindowUI.DrawDetailSlotButton: the Log slot must open the Route History.");
+            // Trim... sits directly under Log (owner ruling 2026-12-12): its own slot case
+            // opens the Route Trim window's trim form, greys with the cached gate reason and
+            // refuses through the edit lock during a rewatch.
+            int trimCase = slotButton.IndexOf("case RouteDetailSlot.Trim:", StringComparison.Ordinal);
+            int afterTrim = trimCase < 0 ? -1 : slotButton.IndexOf("case ", trimCase + 1, StringComparison.Ordinal);
+            Assert.True(logCase >= 0 && trimCase > logCase && afterTrim > trimCase,
+                "LogisticsWindowUI.DrawDetailSlotButton: Trim needs its own slot case after Log.");
+            string trim = slotButton.Substring(trimCase, afterTrim - trimCase);
+            Assert.Contains("GetRouteTrimUI()", trim);
+            Assert.Contains("OpenForRoute(route.Id)", trim);
+            Assert.Contains("leg.TrimDisabledReason", trim);
+            Assert.True(Regex.IsMatch(trim, @"GUI\.enabled\s*=\s*live\s*&&\s*!rewatchLocked\s*;")
+                && Regex.IsMatch(trim, @"if\s*\(\s*clicked\s*&&\s*live\s*&&\s*!RewatchEditLock\.RefuseEdit\("),
+                "LogisticsWindowUI.DrawDetailSlotButton (Trim): grey on the reason and guard the click.");
             // The Watch greys through the window's disabled-hover pattern with the decided
             // reason, and the click acts only on a live button.
             string watchButton = MethodBody(prepared, "DrawRouteWatchButton", file);

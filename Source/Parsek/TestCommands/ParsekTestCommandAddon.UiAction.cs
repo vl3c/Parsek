@@ -443,6 +443,9 @@ namespace Parsek.TestCommands
                 case UiActionOp.Warp:
                     UiActionWarpOp(cmd, ui, spec);
                     return;
+                case UiActionOp.Trim:
+                    UiActionTrimOp(cmd, ui, spec);
+                    return;
                 default:
                     UiActionRectOp(cmd, handle, spec);
                     return;
@@ -1092,6 +1095,15 @@ namespace Parsek.TestCommands
                                   minW: MissionProfileWindowUI.MinWindowWidth,
                                   minH: MissionProfileWindowUI.MinWindowHeight,
                                   windowId: () => MissionProfileWindowUI.WindowIdKey.GetHashCode());
+                }
+                case TestCommandUiAction.RouteTrimWindow:
+                {
+                    RouteTrimWindowUI w = ParsekWindowSet.Of(ui).GetRouteTrimUI();
+                    return Handle(() => w.IsOpen, v => w.IsOpen = v,
+                                  () => w.WindowRectForTesting, r => w.WindowRectForTesting = r,
+                                  minW: RouteTrimWindowUI.MinWindowWidth,
+                                  minH: RouteTrimWindowUI.MinWindowHeight,
+                                  windowId: () => RouteTrimWindowUI.WindowIdKey.GetHashCode());
                 }
                 case TestCommandUiAction.SettingsWindow:
                 {

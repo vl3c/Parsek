@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 393
+bound = 389
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -222,6 +222,8 @@ keys = [
     "Parsek.Logistics.RouteAnalysisEngine::ComputeFlowClosure(System.Collections.Generic.Dictionary`2<string,float64>,System.Collections.Generic.List`1<System.Collections.Generic.Dictionary`2<string,float64>>,System.Collections.Generic.Dictionary`2<string,float64>,System.Collections.Generic.List`1<System.Collections.Generic.Dictionary`2<string,float64>>,System.Collections.Generic.Dictionary`2<string,float64>)",
     "Parsek.Logistics.RouteAnalysisEngine::HasResourcePickup(Parsek.RouteConnectionWindow,string&)",
     "Parsek.Logistics.RouteAnalysisEngine::IsIgnoredResource(string)",
+    "Parsek.Logistics.RouteCreationFormatters::BuildSummaryBlock(Parsek.Logistics.RouteAnalysisResult,Parsek.RecordingTree,System.Func`2<string,string>,string)",
+    "Parsek.Logistics.RouteCreationFormatters::FormatRejectMessage(Parsek.Logistics.RouteAnalysisStatus)",
     "Parsek.Logistics.RouteEndpointPartScope::SelectOwnParts(System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.RouteEndpointPartScope/PartRecord>,System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.RouteEndpointPartScope/DockNodeRecord>,uint32,System.Collections.Generic.ICollection`1<uint32>,Parsek.Logistics.RouteEndpointPartScope/Outcome&,int32&,int32&)",
     "Parsek.Logistics.RouteEndpointResolver::ResolveEndpointStepPure(bool,bool,bool,bool,bool,bool)",
     "Parsek.Logistics.RouteEndpointResolver::TrySurfaceFallbackPure(Vector3d,string,System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.RouteEndpointResolver/SurfaceVesselSnapshot>,System.Collections.Generic.HashSet`1<uint32>,float64,Vessel&,uint32&,string&)",
@@ -232,12 +234,6 @@ keys = [
     "Parsek.Logistics.RouteLoopClock::IsDockCrossing(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,float64,int64,int64&)",
     "Parsek.Logistics.RoutePickupSourceGate::TryBuildReservations(Parsek.Logistics.Route,System.Func`2<Parsek.RouteEndpoint,Parsek.Logistics.RoutePickupSourceGate/PickupSourceResolution>,System.Collections.Generic.List`1<Parsek.Logistics.RoutePickupSourceGate/PickupSourceReservation>&,string&)",
     "Parsek.Logistics.RouteStore::IsCandidatePrompted(string)",
-    "Parsek.Logistics.RouteTrimService::IsTickable(System.Collections.Generic.List`1<Parsek.Logistics.RouteTrimSection>,bool[],int32)",
-    "Parsek.Logistics.RouteTrimService::LastStopWindowId(System.Collections.Generic.List`1<Parsek.Logistics.RouteTrimSection>)",
-    "Parsek.Logistics.RouteTrimService::NormalizeTicks(System.Collections.Generic.List`1<Parsek.Logistics.RouteTrimSection>,bool[],int32)",
-    "Parsek.Logistics.RouteTrimService::Refuse(string)",
-    "Parsek.Logistics.RouteTrimService::SelectionToChoice(System.Collections.Generic.List`1<Parsek.Logistics.RouteTrimSection>,bool[])",
-    "Parsek.Logistics.RouteTrimService::TicksOf(System.Collections.Generic.List`1<Parsek.Logistics.RouteTrimSection>)",
     "Parsek.LogisticsCountdownPresentation::ResolveDetailCountdown(Parsek.Logistics.RouteStatus,System.Nullable`1<float64>,bool,float64,float64)",
     "Parsek.LogisticsRejectPresentation::DescribeNearMiss(Parsek.Logistics.RouteAnalysisStatus,bool,int32)",
     "Parsek.LogisticsWindowUI::DetailLine(UnityEngine.GUIContent)",
@@ -499,6 +495,7 @@ keys = [
     "Parsek.KerbalsModule::ProcessAction",
     "Parsek.KspStatePatcher::PatchContractsCore",
     "Parsek.Logistics.RouteBackingMission::ComputeAutoExcludedNewIntervalKeys",
+    "Parsek.Logistics.RouteBackingMission::ComputeIntermediateStopRender",
     "Parsek.Logistics.RouteBuilder::BuildRoute",
     "Parsek.Logistics.RouteCodec::SerializeInto",
     "Parsek.Logistics.RouteOrchestrator::ProcessMultiStopCrossings",
