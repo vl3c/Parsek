@@ -247,7 +247,7 @@ namespace Parsek.Logistics
             {
                 return new EligibilityResult(
                     EligibilityFailureKind.EndpointLost,
-                    RouteStationOrbitGate.FormatDetail(stationStop, stationReading.Class), 0.0);
+                    RouteStationOrbitGate.FormatDetail(stationStop, stationReading), 0.0);
             }
 
             // 6. Origin has cargo. The gate's measured shortfall rides in the

@@ -236,7 +236,8 @@ namespace Parsek.Tests
         // catches: the looped station dock's cancel reason (step 6, StationLoopCancel; composed
         // at runtime from the station's name and reading, so the literal scan cannot see it)
         // outgrowing the single-line Recordings strip the Missions tab's summary hover echoes
-        // in. Worst case: a 40-character station name and the widest miss in every class.
+        // in. Worst case: a 40-character station name, the widest miss in every class, the
+        // speed cause, docked or met (the reason names no mission: it sits on the mission's row).
         [Fact]
         public void StationLoopCancelReason_FitsTheRecordingsStrip()
         {
@@ -244,15 +245,41 @@ namespace Parsek.Tests
             string name = new string('W', 40);
             foreach (StationOrbitClass cls in new[] { StationOrbitClass.Gone, StationOrbitClass.NotAnOrbit,
                                                       StationOrbitClass.OtherBody, StationOrbitClass.Moved })
+            foreach (bool bySpeed in new[] { false, true })
+            foreach (bool docked in new[] { false, true })
             {
                 foreach (long miss in new[] { -1L, 99999L })
                 {
-                    string tip = StationLoopCancel.FormatStandingReason(name, cls, miss);
+                    string tip = StationLoopCancel.FormatStandingReason(name, cls, miss, bySpeed, docked);
                     Assert.DoesNotContain("\n", tip);
                     Assert.True(tip.Length <= budget,
                         string.Format("the station loop cancel reason is {0} chars, over the {1}-char "
                             + "single-line Recordings help-strip budget: \"{2}\"", tip.Length, budget, tip));
                 }
+            }
+        }
+
+        // catches: the looped station dock's cause-specific route hold clauses (owner request
+        // 2026-12-12) outgrowing the Logistics window's single-line strip the Status-cell hover
+        // echoes in, with the longest compact date in front.
+        [Fact]
+        public void StationHoldClauses_FitTheLogisticsStrip()
+        {
+            int budget = BudgetChars(1556f, TooltipEchoBox.SingleLine);
+            foreach (string detail in new[]
+            {
+                "stop-9-endpoint-station-off-orbit:Moved", "stop-9-endpoint-station-off-orbit:Moved:speed",
+                "stop-9-endpoint-station-off-orbit:OtherBody", "stop-9-endpoint-station-off-orbit:NotAnOrbit",
+                "stop-9-endpoint-station-off-orbit:Gone", "stop-9-endpoint-station-off-orbit:Unknown",
+            })
+            {
+                string clause = LogisticsHoldPresentation.DescribeHold(
+                    RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost, detail, 0.0);
+                string tip = LogisticsHoldPresentation.FormatHoldDetailLine(clause, 1.0, ut => "Y999, D426, 23:59");
+                Assert.DoesNotContain("\n", tip);
+                Assert.True(tip.Length <= budget,
+                    string.Format("The station hold hover is {0} chars, over the {1}-char single-line "
+                        + "Logistics help-strip budget: \"{2}\"", tip.Length, budget, tip));
             }
         }
 

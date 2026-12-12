@@ -143,8 +143,8 @@ namespace Parsek.Tests
 
         // catches: a station off its recorded orbit not reaching the route as EndpointLost, the
         // reason missing its class, the backing mission's unit being cancelled (the route clock
-        // needs it to consume the crossings), or a screen message for the route (the route's
-        // own status text carries it).
+        // needs it to consume the crossings), or a screen message from the backing mission's
+        // build (the route's messages come from the route tick, RouteHold_* below).
         [Theory]
         [MemberData(nameof(NonMatchingStations))]
         public void RouteEligibility_StationDoesNotMatch_EndpointLostWithTheReason(string kind)
@@ -422,6 +422,240 @@ namespace Parsek.Tests
             Assert.Equal(RouteBackingMission.MissionIdFor(route), shown[0].Id);
         }
 
+        // --- The route's station hold messages (owner request 2026-12-12) ---
+
+        private List<string> RouteHoldMessages()
+            => screenMessages.FindAll(m => m.StartsWith("Supply route ", System.StringComparison.Ordinal));
+
+        // catches: no message when a route stops delivering because its station moved (the
+        // owner's request: the player must learn that moving the station paused the route), a
+        // message per tick instead of per transition, a message for a change of cause while
+        // still held, or no message when it resumes.
+        [Fact]
+        public void RouteHold_OneMessageIntoAndOutOfTheHold_NeverOnTheSeed()
+        {
+            Route route = StationRoute();
+            RouteStore.AddRoute(route);
+            InstallLoopSeams();
+            var env = new EligibleEnv();
+            Fixture f = DockFixture(MatchStation());
+            BuildBacking(f, route);
+
+            RouteOrchestrator.Tick(1100.0, env);           // seeds: running, no message
+            RouteOrchestrator.Tick(1101.0, env);
+            Assert.Empty(RouteHoldMessages());
+            Assert.Contains(logLines, l => l.Contains("Station route hold seeded") && l.Contains("held=false"));
+
+            f.Source.Station = MovedStation();
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1102.0, env);
+            RouteOrchestrator.Tick(1103.0, env);
+            RouteOrchestrator.Tick(1104.0, env);
+            Assert.Equal(new[]
+            {
+                "Supply route Station Supply paused: Station Alpha was moved off the orbit the route was"
+                    + " recorded to - put it back to resume deliveries",
+            }, RouteHoldMessages());
+            Assert.Contains(logLines, l => l.Contains("Station route hold screen message") && l.Contains(" held text='"));
+
+            // Another cause while still held: noted, no message.
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            f.Source.Station = OtherBodyStation();
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1105.0, env);
+            Assert.Single(RouteHoldMessages());
+            Assert.Contains(logLines, l => l.Contains("Station route hold reading changed") && l.Contains("class=OtherBody"));
+
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            f.Source.Station = MatchStation();
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1106.0, env);
+            RouteOrchestrator.Tick(1107.0, env);
+            Assert.Equal(2, RouteHoldMessages().Count);
+            Assert.Equal("Supply route Station Supply resumed: Station Alpha is back on its recorded orbit",
+                RouteHoldMessages()[1]);
+        }
+
+        // catches: a load (or the first tick ever) announcing a hold the save already had, or a
+        // route that stopped running (paused by the player) announcing on its return.
+        [Fact]
+        public void RouteHold_AfterALoadOrAPause_TheFirstTickSeedsWithoutAMessage()
+        {
+            Route route = StationRoute();
+            RouteStore.AddRoute(route);
+            InstallLoopSeams();
+            var env = new EligibleEnv();
+            Fixture f = DockFixture(MovedStation());
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1100.0, env);           // held from the first reading: seed
+            Assert.Empty(RouteHoldMessages());
+            Assert.Contains(logLines, l => l.Contains("Station route hold seeded") && l.Contains("held=true")
+                && l.Contains("class=Moved"));
+
+            StationLoopCancel.ResetForLoad();              // a load: the memory and the reading go
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            f.Source.Station = MatchStation();
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1101.0, env);           // matched now: seeds again, no resume message
+            Assert.Empty(RouteHoldMessages());
+
+            // A paused route runs nothing and forgets; its return seeds.
+            route.TransitionTo(RouteStatus.Paused, "test-pause");
+            RouteOrchestrator.Tick(1102.0, env);
+            Assert.Contains(logLines, l => l.Contains("Station route hold memory dropped"));
+            f.Source.Station = MovedStation();
+            BuildBacking(f, route);
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            route.TransitionTo(RouteStatus.Active, "test-resume");
+            RouteOrchestrator.Tick(1103.0, env);
+            Assert.Empty(RouteHoldMessages());
+            Assert.Equal(EndpointLost, RouteDispatchEvaluator.CheckEligibility(route, 1150.0, env).Kind);
+        }
+
+        // catches: a message for a route whose station is not one of its stops (it is never
+        // held: the player did not set it up as a station dock), or for a matched station.
+        [Fact]
+        public void RouteHold_ARouteNotHeldForItsStation_NeverPosts()
+        {
+            Route route = StationRoute();
+            route.Stops[0].Endpoint.VesselPersistentId = D.StationPid + 1;
+            route.Stops[0].Endpoint.LaunchGuid = null;
+            RouteStore.AddRoute(route);
+            InstallLoopSeams();
+            var env = new EligibleEnv();
+            Fixture f = DockFixture(MatchStation());
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1100.0, env);
+            for (int i = 0; i < 3; i++)
+            {
+                clock += StationLoopCancel.MinMessageSpacingSeconds;
+                f.Source.Station = i % 2 == 0 ? MovedStation() : MatchStation();
+                BuildBacking(f, route);
+                RouteOrchestrator.Tick(1101.0 + i, env);
+            }
+            Assert.Empty(RouteHoldMessages());
+            Assert.DoesNotContain(logLines, l => l.Contains("Station route hold screen message"));
+        }
+
+        // catches: a station flickering across the limit posting a route message per flip, or
+        // a transition the spacing blocked posting later.
+        [Fact]
+        public void RouteHold_FlickerInsideTheSpacing_SuppressedAndNeverPostedLater()
+        {
+            Route route = StationRoute();
+            RouteStore.AddRoute(route);
+            InstallLoopSeams();
+            var env = new EligibleEnv();
+            Fixture f = DockFixture(MatchStation());
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1100.0, env);
+            f.Source.Station = MovedStation();
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1101.0, env);
+            Assert.Single(RouteHoldMessages());
+
+            clock += 1.0;
+            f.Source.Station = MatchStation();
+            BuildBacking(f, route);
+            RouteOrchestrator.Tick(1102.0, env);           // the resume, inside the spacing
+            Assert.Single(RouteHoldMessages());
+            Assert.Contains(logLines, l => l.Contains("Station route hold screen message suppressed")
+                && l.Contains("released") && l.Contains("not posted later"));
+            for (int i = 0; i < 3; i++)
+            {
+                clock += StationLoopCancel.MinMessageSpacingSeconds;
+                RouteOrchestrator.Tick(1103.0 + i, env);
+            }
+            Assert.Single(RouteHoldMessages());
+        }
+
+        // catches: the speed cause lost between the reading and the hold detail (the Logistics
+        // text would name a distance move for a station that only changed speed), or the
+        // detail's speed flag breaking the off-orbit token the presentation keys on.
+        [Fact]
+        public void RouteReading_SpeedOnlyMove_CarriedIntoTheDetailAndTheText()
+        {
+            Route route = StationRoute();
+            string backing = RouteBackingMission.MissionIdFor(route);
+            var result = new StationLockResult
+            {
+                State = StationLockState.NotMatched,
+                HaveCandidate = true,
+                LiveRead = true,
+                StationName = "Station Alpha",
+                Candidate = new StationMeetingCandidate
+                {
+                    Origin = StationMeetingOrigin.DockBranchPoint,
+                    StationPid = D.StationPid,
+                    StationGuid = D.StationGuid,
+                },
+                Match = new StationOrbitMatchResult
+                {
+                    Class = StationOrbitClass.Moved,
+                    MovedBySpeed = true,
+                    MissDistanceMeters = 3.0,
+                    MoveLimitMeters = 500.0,
+                    SpeedDeltaMetersPerSecond = 2.5,
+                },
+            };
+            Assert.False(StationLoopCancel.Observe(LoopMission(backing), result, new List<Recording>()));
+            Assert.True(StationLoopCancel.TryGetRouteBackingReading(backing, out StationLoopReading reading));
+            Assert.True(reading.MovedBySpeed);
+            Assert.True(RouteStationOrbitGate.TryGetBlock(route, out int stop, out StationLoopReading blocked));
+            string detail = RouteStationOrbitGate.FormatDetail(stop, blocked);
+            Assert.Equal("stop-0-endpoint-station-off-orbit:Moved:speed", detail);
+            Assert.Equal(detail, RouteDispatchEvaluator.CheckEligibility(route, 1150.0, new EligibleEnv()).Reason);
+            Assert.Equal(LogisticsHoldClauses.DestinationStationAtDifferentSpeed,
+                LogisticsHoldPresentation.DescribeHold(EndpointLost, detail, 0.0));
+
+            // The speed flag clears when the same reading is a distance move.
+            result.Match.MovedBySpeed = false;
+            StationLoopCancel.Observe(LoopMission(backing), result, new List<Recording>());
+            Assert.True(RouteStationOrbitGate.TryGetBlock(route, out stop, out blocked));
+            Assert.Equal("stop-0-endpoint-station-off-orbit:Moved", RouteStationOrbitGate.FormatDetail(stop, blocked));
+        }
+
+        // catches: the hold text not naming what changed about the station (owner request
+        // 2026-12-12), a cause word drifting between the long and the compact form, a detail
+        // written by an older build (no speed flag) or a newer one (an unknown word) failing to
+        // read, or the Route History row keeping the live-route advice.
+        [Theory]
+        [InlineData("stop-0-endpoint-station-off-orbit:Moved", "DestinationStationMovedOffOrbit", "CompactDestinationStationMoved")]
+        [InlineData("stop-0-endpoint-station-off-orbit:Moved:speed", "DestinationStationAtDifferentSpeed", "CompactDestinationStationAtDifferentSpeed")]
+        [InlineData("stop-2-endpoint-station-off-orbit:OtherBody", "DestinationStationOrbitsOtherBody", "CompactDestinationStationOrbitsOtherBody")]
+        [InlineData("stop-0-endpoint-station-off-orbit:NotAnOrbit", "DestinationStationNotInStableOrbit", "CompactDestinationStationNotInStableOrbit")]
+        [InlineData("stop-0-endpoint-station-off-orbit:Gone", "DestinationStationGone", "CompactDestinationStationGone")]
+        [InlineData("stop-0-endpoint-station-off-orbit:Drifted", "DestinationStationOffOrbit", "CompactDestinationStationOffOrbit")]
+        [InlineData("stop-0-endpoint-station-off-orbit", "DestinationStationOffOrbit", "CompactDestinationStationOffOrbit")]
+        public void HoldText_NamesWhatChangedAboutTheStation(string detail, string longName, string compactName)
+        {
+            string Clause(string name) => LogisticsHoldClauses.All.Single(c => c.Name == name).Format;
+            Assert.True(RouteStationOrbitGate.IsStationOffOrbitHold(detail));
+            Assert.Equal(Clause(longName), LogisticsHoldPresentation.DescribeHold(EndpointLost, detail, 0.0));
+            Assert.Equal(Clause(compactName), LogisticsHoldPresentation.CompactHold(EndpointLost, detail, 0.0));
+            string history = LogisticsHoldPresentation.DescribeHoldForHistory(EndpointLost, detail, 0.0, null);
+            Assert.DoesNotContain(" - ", history);
+            Assert.StartsWith("destination station ", history);
+        }
+
+        // catches: the cause parse accepting a detail that is not a station hold, or a speed
+        // flag on a class other than Moved.
+        [Fact]
+        public void TryParseStationCause_ReadsTheClassAndTheSpeedFlag()
+        {
+            Assert.True(RouteStationOrbitGate.TryParseStationCause(
+                RouteStationOrbitGate.FormatDetail(1, StationOrbitClass.Moved, true), out StationOrbitClass cls, out bool bySpeed));
+            Assert.Equal(StationOrbitClass.Moved, cls);
+            Assert.True(bySpeed);
+            Assert.Equal("stop-1-endpoint-station-off-orbit:Gone", RouteStationOrbitGate.FormatDetail(1, StationOrbitClass.Gone, true));
+            Assert.True(RouteStationOrbitGate.TryParseStationCause("stop-1-endpoint-station-off-orbit:Gone", out cls, out bySpeed));
+            Assert.Equal(StationOrbitClass.Gone, cls);
+            Assert.False(bySpeed);
+            Assert.False(RouteStationOrbitGate.TryParseStationCause("stop-1-pid-miss", out _, out _));
+            Assert.False(RouteStationOrbitGate.TryParseStationCause(null, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryParseStationCause("stop-1-endpoint-station-off-orbit:Match", out _, out _));
+        }
+
         // catches: the off-orbit hold reading as the generic "destination lost" text (which
         // points the player at Re-scan or Delete), or the token drifting from what the
         // presentation keys on.
@@ -430,17 +664,17 @@ namespace Parsek.Tests
         {
             string detail = RouteStationOrbitGate.FormatDetail(0, StationOrbitClass.Moved);
             Assert.True(RouteStationOrbitGate.IsStationOffOrbitHold(detail));
-            Assert.Equal(LogisticsHoldClauses.DestinationStationOffOrbit,
+            Assert.Equal(LogisticsHoldClauses.DestinationStationMovedOffOrbit,
                 LogisticsHoldPresentation.DescribeHold(EndpointLost, detail, 0.0));
-            Assert.Equal(LogisticsHoldClauses.CompactDestinationStationOffOrbit,
+            Assert.Equal(LogisticsHoldClauses.CompactDestinationStationMoved,
                 LogisticsHoldPresentation.CompactHold(EndpointLost, detail, 0.0));
-            Assert.Equal("Held: " + LogisticsHoldClauses.DestinationStationOffOrbit + ".",
+            Assert.Equal("Held: " + LogisticsHoldClauses.DestinationStationMovedOffOrbit + ".",
                 LogisticsHoldPresentation.FormatStandingHoldLine(
                     LogisticsHoldPresentation.DescribeHold(EndpointLost, detail, 0.0)));
             // An origin token is not the station hold.
-            Assert.NotEqual(LogisticsHoldClauses.DestinationStationOffOrbit,
+            Assert.NotEqual(LogisticsHoldClauses.DestinationStationMovedOffOrbit,
                 LogisticsHoldPresentation.DescribeHold(EndpointLost, "origin-pid-miss", 0.0));
-            Assert.NotEqual(LogisticsHoldClauses.DestinationStationOffOrbit,
+            Assert.NotEqual(LogisticsHoldClauses.DestinationStationMovedOffOrbit,
                 LogisticsHoldPresentation.DescribeHold(EndpointLost, "stop-0-pid-miss", 0.0));
         }
     }

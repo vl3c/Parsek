@@ -31,8 +31,8 @@ namespace Parsek
         OtherBody,
         /// <summary>The live orbit no longer passes within the move limit of the meeting point, at
         /// any phase, or passes it at a velocity that differs from the recorded station's by more
-        /// than <see cref="StationOrbitMatch.StationMoveToleranceDeltaV"/> (owner ruling
-        /// 2026-12-12: a station that only changed speed there has moved too).</summary>
+        /// than <see cref="StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond"/> (owner
+        /// ruling 2026-12-12: a station that changed speed there has moved too).</summary>
         Moved,
         /// <summary>The live orbit still passes the meeting point; a phase shift alone is a match
         /// (it is the bias).</summary>
@@ -102,11 +102,22 @@ namespace Parsek
         /// The impulse the move limit tolerates (owner decision Q5, 2026-12-10): "a few RCS puffs".
         /// A station whose orbit moved by no more than a worst-direction impulse of this size could
         /// produce still matches; the limit scales with the orbit, about 500 m in low Kerbin orbit
-        /// (like a supply route's 500 m docking tolerance). The same figure bounds the velocity
-        /// difference at the nearest point (owner ruling 2026-12-12): a burn of more than this
-        /// AT the meeting point moves the station though its path still passes the point.
+        /// (like a supply route's 500 m docking tolerance). The speed check has its own limit,
+        /// <see cref="StationMoveToleranceSpeedMetersPerSecond"/>.
         /// </summary>
         internal const double StationMoveToleranceDeltaV = 0.4;
+
+        /// <summary>
+        /// The largest difference (m/s) between the live station's velocity where it passes
+        /// nearest the meeting point and the recorded station's velocity there that still
+        /// matches (owner ruling 2026-12-12: a station that changed speed at the meeting point
+        /// has moved, though its path still passes the point). 2 m/s, pending the owner's pick
+        /// between 2 and 0.4 (the move-limit impulse): an undock push or a docking contact is
+        /// ordinary play and moves a station about 1 m/s (LSD-1's station took 1.26 m/s from
+        /// the undock after its recorded dock), while a real burn is tens of m/s. One constant,
+        /// so the pick is a one-line change.
+        /// </summary>
+        internal const double StationMoveToleranceSpeedMetersPerSecond = 2.0;
 
         // Coarse samples of the eccentric anomaly for the nearest-point search, then a golden
         // section refine around the best sample. 720 samples put the coarse step at 0.5 deg, far
@@ -123,7 +134,7 @@ namespace Parsek
         /// surface, the <see cref="MissionPeriodicity.IsPhaseAnchorEligible"/> contract), OtherBody,
         /// then Moved when the miss distance exceeds the orbit-scaled limit, then Moved when the
         /// live velocity at the nearest orbit point differs from the recorded station velocity by
-        /// more than <see cref="StationMoveToleranceDeltaV"/> (skipped when the meeting point
+        /// more than <see cref="StationMoveToleranceSpeedMetersPerSecond"/> (skipped when the meeting point
         /// carries no velocity), else Match. A phase shift alone keeps both near zero: the
         /// nearest point of the same orbit is the meeting point, at the same velocity. Pass time,
         /// miss distance, speed difference and bias are filled whenever the orbit propagates,
@@ -204,14 +215,15 @@ namespace Parsek
                     + " m from the meeting point (limit "
                     + result.MoveLimitMeters.ToString("F0", CultureInfo.InvariantCulture) + " m)");
 
-            if (meeting.HasVelocity && !(result.SpeedDeltaMetersPerSecond <= StationMoveToleranceDeltaV))
+            if (meeting.HasVelocity
+                && !(result.SpeedDeltaMetersPerSecond <= StationMoveToleranceSpeedMetersPerSecond))
             {
                 result.MovedBySpeed = true;
                 return Fail(result, StationOrbitClass.Moved,
                     "passes the meeting point at a velocity "
                     + FormatSpeed(result.SpeedDeltaMetersPerSecond)
                     + " m/s off the recorded station's (limit "
-                    + FormatSpeed(StationMoveToleranceDeltaV) + " m/s)");
+                    + FormatSpeed(StationMoveToleranceSpeedMetersPerSecond) + " m/s)");
             }
 
             result.Class = StationOrbitClass.Match;

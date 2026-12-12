@@ -44,7 +44,9 @@ Not released yet.
 - **A supply route to a station stops while the station is off its recorded orbit,** and
   resumes when it is back. (LOOPED-DOCK-LIVE-STATION)
 - **A looped flight or supply route to a station also stops when the station passes the docking
-  point at a different speed.** (LOOPED-DOCK-LIVE-STATION)
+  point over 2 m/s faster or slower;** an undock push does not. (LOOPED-DOCK-LIVE-STATION)
+- **A stopped station loop or supply route now says why** (station moved, changed speed, gone)
+  **and how to get it back.** (LOOPED-DOCK-LIVE-STATION)
 - **A looped ship follows the real station from where its recorded approach began,** not only
   for the last seconds before docking. (LOOPED-DOCK-LIVE-STATION)
 - **A supply route held for an off-orbit station stays held right after loading a save.**

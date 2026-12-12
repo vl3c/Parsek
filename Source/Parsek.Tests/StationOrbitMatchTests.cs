@@ -382,28 +382,32 @@ namespace Parsek.Tests
             Assert.Equal(StationOrbitClass.Match, r.Class);
             Assert.InRange(r.MissDistanceMeters, 0.9 * CircularLimit(700000.0, KerbinMu, 0.4), r.MoveLimitMeters);
 
-            // With the recorded velocity the same burn reads Moved by its speed at the opposite
-            // side: there the station runs 3 dv slower (apoapsis of the raised orbit), though its
-            // path is still inside the distance limit (owner ruling 2026-12-12: one 0.4 m/s
-            // yardstick for the speed at the meeting point).
+            // With the recorded velocity the same burn still matches: at the opposite side the
+            // station passes about 1.2 m/s off the recorded velocity (the apoapsis of the raised
+            // orbit, compared at the nearest point), under the speed limit of 2 m/s
+            // (StationMoveToleranceSpeedMetersPerSecond). A far-side burn small enough to keep
+            // the path inside the distance limit never reaches the speed limit.
             StationOrbitMatchResult rv = StationOrbitMatch.Classify(MeetingOn(recorded, meetUT), RecordedGuid, Live(raised));
-            Assert.Equal(StationOrbitClass.Moved, rv.Class);
-            Assert.True(rv.MovedBySpeed);
+            Assert.Equal(StationOrbitClass.Match, rv.Class);
+            Assert.False(rv.MovedBySpeed);
             Assert.True(rv.MissDistanceMeters <= rv.MoveLimitMeters);
             Assert.InRange(rv.SpeedDeltaMetersPerSecond, 1.15, 1.25);
+            Assert.True(rv.SpeedDeltaMetersPerSecond < StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond);
         }
 
         // ---- The speed check (owner ruling 2026-12-12, fable review E1) -----------------------
 
         [Theory]
-        [InlineData(BurnDirection.Prograde, 2.0, true)]
-        [InlineData(BurnDirection.Prograde, 0.5, true)]
+        [InlineData(BurnDirection.Prograde, 5.0, true)]
+        [InlineData(BurnDirection.Prograde, 2.5, true)]
+        [InlineData(BurnDirection.Prograde, 1.5, false)]
         [InlineData(BurnDirection.Prograde, 0.3, false)]
-        [InlineData(BurnDirection.Prograde, -0.5, true)]
-        [InlineData(BurnDirection.RadialOut, 0.5, true)]
-        [InlineData(BurnDirection.RadialOut, 0.3, false)]
-        [InlineData(BurnDirection.Normal, 0.5, true)]
-        [InlineData(BurnDirection.Normal, 0.3, false)]
+        [InlineData(BurnDirection.Prograde, -2.5, true)]
+        [InlineData(BurnDirection.Prograde, -1.26, false)]
+        [InlineData(BurnDirection.RadialOut, 2.5, true)]
+        [InlineData(BurnDirection.RadialOut, 1.5, false)]
+        [InlineData(BurnDirection.Normal, 2.5, true)]
+        [InlineData(BurnDirection.Normal, 1.5, false)]
         public void BurnAtTheMeetingPoint_MovedOnlyAboveTheSpeedLimit(BurnDirection dir, double dv, bool moved)
         {
             // The station burns exactly at the meeting point: its new orbit still passes the
@@ -421,7 +425,7 @@ namespace Parsek.Tests
             {
                 Assert.Equal(StationOrbitClass.Moved, r.Class);
                 Assert.True(r.MovedBySpeed);
-                Assert.Contains("m/s off the recorded station's (limit 0.40 m/s)", r.Reason);
+                Assert.Contains("m/s off the recorded station's (limit 2.00 m/s)", r.Reason);
             }
             else
             {
@@ -470,17 +474,17 @@ namespace Parsek.Tests
             Assert.True(same.SpeedDeltaMetersPerSecond < 1e-3, "unchanged orbit speed delta " + same.SpeedDeltaMetersPerSecond);
 
             StationOrbitMatchResult small = StationOrbitMatch.Classify(
-                MeetingOn(recorded, ut), RecordedGuid, Live(BurnAt(recorded, ut, BurnDirection.Prograde, 0.3)));
+                MeetingOn(recorded, ut), RecordedGuid, Live(BurnAt(recorded, ut, BurnDirection.Prograde, 1.5)));
             Assert.Equal(StationOrbitClass.Match, small.Class);
-            Assert.Equal(0.3, small.SpeedDeltaMetersPerSecond, 2);
+            Assert.Equal(1.5, small.SpeedDeltaMetersPerSecond, 2);
 
             foreach (BurnDirection dir in new[] { BurnDirection.Prograde, BurnDirection.RadialOut, BurnDirection.Normal })
             {
                 StationOrbitMatchResult r = StationOrbitMatch.Classify(
-                    MeetingOn(recorded, ut), RecordedGuid, Live(BurnAt(recorded, ut, dir, 0.6)));
+                    MeetingOn(recorded, ut), RecordedGuid, Live(BurnAt(recorded, ut, dir, 2.5)));
                 Assert.Equal(StationOrbitClass.Moved, r.Class);
                 Assert.True(r.MovedBySpeed, dir + ": " + r.Reason);
-                Assert.Equal(0.6, r.SpeedDeltaMetersPerSecond, 2);
+                Assert.Equal(2.5, r.SpeedDeltaMetersPerSecond, 2);
             }
         }
 
@@ -502,7 +506,7 @@ namespace Parsek.Tests
         public void MeetingWithoutVelocity_DistanceAlone()
         {
             OrbitSegment recorded = StationElements();
-            OrbitSegment burned = BurnAt(recorded, MeetingUT, BurnDirection.Prograde, 2.0);
+            OrbitSegment burned = BurnAt(recorded, MeetingUT, BurnDirection.Prograde, 2.5);
 
             StationOrbitMatchResult r = StationOrbitMatch.Classify(
                 MeetingOn(recorded, MeetingUT, withVelocity: false), RecordedGuid, Live(burned));
@@ -522,20 +526,28 @@ namespace Parsek.Tests
             Assert.Equal(StationOrbitClass.Moved, r.Class);
             Assert.False(r.MovedBySpeed);
             Assert.Contains(" m from the meeting point", r.Reason);
-            Assert.True(r.SpeedDeltaMetersPerSecond > StationOrbitMatch.StationMoveToleranceDeltaV);
+            Assert.True(r.SpeedDeltaMetersPerSecond > StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond);
         }
 
+        // catches: the speed check reading the distance limit's 0.4 m/s impulse (or any other
+        // figure) instead of its own constant, or the two limits drifting into one.
         [Fact]
-        public void SpeedLimit_IsTheMoveToleranceConstant()
+        public void SpeedLimit_IsItsOwnConstant_TheDistanceLimitKeepsTheImpulse()
         {
+            Assert.Equal(2.0, StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond);
             Assert.Equal(0.4, StationOrbitMatch.StationMoveToleranceDeltaV);
             OrbitSegment recorded = StationElements();
             StationOrbitMatchResult under = StationOrbitMatch.Classify(MeetingOn(recorded, MeetingUT), RecordedGuid,
-                Live(BurnAt(recorded, MeetingUT, BurnDirection.Prograde, 0.39)));
+                Live(BurnAt(recorded, MeetingUT, BurnDirection.Prograde, 1.99)));
             StationOrbitMatchResult over = StationOrbitMatch.Classify(MeetingOn(recorded, MeetingUT), RecordedGuid,
-                Live(BurnAt(recorded, MeetingUT, BurnDirection.Prograde, 0.41)));
+                Live(BurnAt(recorded, MeetingUT, BurnDirection.Prograde, 2.01)));
             Assert.Equal(StationOrbitClass.Match, under.Class);
             Assert.Equal(StationOrbitClass.Moved, over.Class);
+            Assert.True(over.MovedBySpeed);
+            // The distance limit is still the 0.4 m/s impulse's (about 4 a dv / v on this
+            // near-circle), not five times it.
+            Assert.InRange(under.MoveLimitMeters,
+                0.8 * CircularLimit(700000.0, KerbinMu, 0.4), 1.3 * CircularLimit(700000.0, KerbinMu, 0.4));
         }
     }
 }

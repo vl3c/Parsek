@@ -22,9 +22,16 @@ namespace Parsek
     //
     // The player learns it inside the no-new-UI rule: one screen message when a loop stops and one
     // when it resumes (an event that changed something), and the standing reason in the Missions
-    // tab's existing next-launch warning hover. The transition memory below is runtime only and
-    // cleared on every scenario load, so the first evaluation after a load only seeds it: a load
-    // never posts a message for a state the save already had.
+    // tab's existing next-launch warning hover. Both name the cause (the station moved off the
+    // orbit, passes the meeting point at a different speed, orbits another body, is not in a
+    // stable orbit, or is gone) and the fix (put it back on that orbit), so the player learns
+    // that changing the station the flight was recorded against is what stopped it (owner
+    // request 2026-12-12). A supply route held for its station gets the same pair of messages
+    // at the route's transition into and out of the hold (ObserveRouteHold, driven by the
+    // Logistics route tick, which alone knows whether the station is one of the route's stops).
+    // The transition memory below is runtime only and cleared on every scenario load, so the
+    // first evaluation after a load only seeds it: a load never posts a message for a state the
+    // save already had.
 
     /// <summary>
     /// The last station reading of a route's backing mission (looped station dock step 7): the
@@ -40,6 +47,9 @@ namespace Parsek
         public StationOrbitClass Class;
         /// <summary>The miss in whole 100 m while not matched; -1 otherwise or unknown.</summary>
         public long Miss100;
+        /// <summary>True when the class is Moved by the speed check alone
+        /// (<see cref="StationOrbitMatchResult.MovedBySpeed"/>); false when matched.</summary>
+        public bool MovedBySpeed;
         public uint StationPid;
         public string StationGuid;
         /// <summary>The station's name (live, else recorded), or null.</summary>
@@ -81,6 +91,12 @@ namespace Parsek
         }
 
         private static readonly Dictionary<string, Entry> byMission =
+            new Dictionary<string, Entry>(StringComparer.Ordinal);
+
+        // A supply route's station hold memory (ObserveRouteHold), keyed by route id: Cancelled =
+        // held for its station. Same rules as a mission's: seeded without a message, one message
+        // per transition, the spacing per route.
+        private static readonly Dictionary<string, Entry> byRoute =
             new Dictionary<string, Entry>(StringComparer.Ordinal);
 
         // The route backing missions' readings (step 7), keyed by backing mission id. Never
@@ -160,56 +176,147 @@ namespace Parsek
             return StationLockMemo.RoundMissTo100m(missMeters);
         }
 
-        /// <summary>The screen message at the transition to cancelled.</summary>
-        internal static string FormatStoppedMessage(string stationName, string missionName)
+        /// <summary>
+        /// True when the mission DOCKED with the station (a foreign Dock branch point names it),
+        /// so the words say "docked"; a mission that only met it (a station-relative approach
+        /// with no dock) reads "met". Pure.
+        /// </summary>
+        internal static bool IsDockedMeeting(in StationMeetingCandidate candidate)
         {
-            return "Loop stopped: " + NameOr(stationName, StationFallbackName)
-                + " is no longer on the orbit " + NameOr(missionName, MissionFallbackName)
-                + " was recorded to";
+            return candidate.Origin == StationMeetingOrigin.DockBranchPoint || candidate.ForeignDockCount > 0;
         }
 
-        /// <summary>The screen message at the transition back to looping.</summary>
-        internal static string FormatResumedMessage(string stationName, string missionName)
+        // "the orbit <mission> docked with" / "the orbit <mission> met it on".
+        private static string RecordedOrbit(string missionName, bool docked)
+        {
+            return "the orbit " + NameOr(missionName, MissionFallbackName) + (docked ? " docked with" : " met it on");
+        }
+
+        // "the point where <mission> docked" / "the point where <mission> met it".
+        private static string MeetingPlace(string missionName, bool docked)
+        {
+            return "the point where " + NameOr(missionName, MissionFallbackName) + (docked ? " docked" : " met it");
+        }
+
+        /// <summary>
+        /// What changed about the station, in the player's words (the cause half of every stop
+        /// message and standing reason): the class, and for Moved whether the speed check alone
+        /// moved it. Pure.
+        /// </summary>
+        internal static string FormatStationCause(
+            string stationName, string missionName, StationOrbitClass cls, bool movedBySpeed, bool docked)
+        {
+            string station = NameOr(stationName, StationFallbackName);
+            switch (cls)
+            {
+                case StationOrbitClass.Gone:
+                    return station + " is gone";
+                case StationOrbitClass.NotAnOrbit:
+                    return station + " is no longer in a stable orbit";
+                case StationOrbitClass.OtherBody:
+                    return station + " now orbits another body";
+                case StationOrbitClass.Moved when movedBySpeed:
+                    return station + " now passes " + MeetingPlace(missionName, docked) + " at a different speed";
+                default:
+                    return station + " was moved off " + RecordedOrbit(missionName, docked);
+            }
+        }
+
+        // The fix half: what the player does to get the loop back.
+        private static string LoopFix(string missionName, StationOrbitClass cls, bool movedBySpeed, bool docked)
+        {
+            switch (cls)
+            {
+                case StationOrbitClass.Gone:
+                    return NameOr(missionName, MissionFallbackName) + " cannot loop without it";
+                case StationOrbitClass.Moved when movedBySpeed:
+                    return "put it back on its old orbit to resume";
+                case StationOrbitClass.Moved:
+                    return "put it back on that orbit to resume";
+                default:
+                    return "put it back on " + RecordedOrbit(missionName, docked) + " to resume";
+            }
+        }
+
+        /// <summary>The screen message at the transition to cancelled: the cause and the fix,
+        /// e.g. "Loop stopped: Station Alpha was moved off the orbit Loopy docked with - put it
+        /// back on that orbit to resume". Pure.</summary>
+        internal static string FormatStoppedMessage(
+            string stationName, string missionName, StationOrbitClass cls, bool movedBySpeed, bool docked)
+        {
+            return "Loop stopped: " + FormatStationCause(stationName, missionName, cls, movedBySpeed, docked)
+                + " - " + LoopFix(missionName, cls, movedBySpeed, docked);
+        }
+
+        /// <summary>The screen message at the transition back to looping. Pure.</summary>
+        internal static string FormatResumedMessage(string stationName, string missionName, bool docked)
         {
             return "Loop resumed: " + NameOr(stationName, StationFallbackName)
-                + " is back on the orbit " + NameOr(missionName, MissionFallbackName)
-                + " was recorded to";
+                + " is back on " + RecordedOrbit(missionName, docked);
         }
 
         /// <summary>
         /// The standing reason the Missions tab's next-launch warning hover carries while the loop
-        /// is cancelled: what stopped it, in the player's words. A station Moved by the speed check
-        /// alone (<paramref name="movedBySpeed"/>: its path still passes the point) is named by its
-        /// speed, not by a miss that is inside the limit. Pure.
+        /// is cancelled: the stop message's words for "the mission" (the hover sits on the
+        /// mission's own row, and a player-chosen name would crowd the one-line strip), with how
+        /// far the station's path now misses the meeting point when it was moved off the orbit
+        /// (a miss known in whole 100 m). Pure.
         /// </summary>
         internal static string FormatStandingReason(
-            string stationName, StationOrbitClass cls, long miss100, bool movedBySpeed = false)
+            string stationName, StationOrbitClass cls, long miss100, bool movedBySpeed, bool docked)
         {
-            string detail;
+            string detail = cls == StationOrbitClass.Moved && !movedBySpeed && miss100 >= 0
+                ? " (it now passes " + (miss100 / 10.0).ToString("F1", CultureInfo.InvariantCulture) + " km away)"
+                : "";
+            return "Loop stopped: " + FormatStationCause(stationName, null, cls, movedBySpeed, docked)
+                + detail + " - " + LoopFix(null, cls, movedBySpeed, docked);
+        }
+
+        /// <summary>
+        /// The screen message when a supply route is held for its station (the transition into
+        /// the hold): the route, the cause and the fix, e.g. "Supply route Fuel Run paused:
+        /// Station Alpha was moved off the orbit the route was recorded to - put it back to
+        /// resume deliveries". Pure.
+        /// </summary>
+        internal static string FormatRoutePausedMessage(
+            string routeName, string stationName, StationOrbitClass cls, bool movedBySpeed)
+        {
+            string station = NameOr(stationName, StationFallbackName);
+            string cause;
+            string fix = "put it back on its recorded orbit to resume deliveries";
             switch (cls)
             {
                 case StationOrbitClass.Gone:
-                    detail = "it is gone";
+                    cause = station + " is gone";
+                    fix = "the route cannot deliver without it";
                     break;
                 case StationOrbitClass.NotAnOrbit:
-                    detail = "it is not in a stable orbit";
+                    cause = station + " is no longer in a stable orbit";
                     break;
                 case StationOrbitClass.OtherBody:
-                    detail = "it orbits another body";
+                    cause = station + " now orbits another body";
                     break;
                 case StationOrbitClass.Moved when movedBySpeed:
-                    detail = "it passes where the ships met at a different speed";
+                    cause = station + " now passes the docking point at a different speed";
                     break;
                 default:
-                    detail = miss100 >= 0
-                        ? "it passes " + (miss100 / 10.0).ToString("F1", CultureInfo.InvariantCulture)
-                            + " km from where the ships met"
-                        : "its orbit moved";
+                    cause = station + " was moved off the orbit the route was recorded to";
+                    fix = "put it back to resume deliveries";
                     break;
             }
-            return "Loop stopped: " + NameOr(stationName, StationFallbackName)
-                + " is no longer on the recorded orbit (" + detail
-                + "); it resumes when the station is back";
+            return RouteHead(routeName) + " paused: " + cause + " - " + fix;
+        }
+
+        /// <summary>The screen message when a supply route's station hold ends. Pure.</summary>
+        internal static string FormatRouteResumedMessage(string routeName, string stationName)
+        {
+            return RouteHead(routeName) + " resumed: " + NameOr(stationName, StationFallbackName)
+                + " is back on its recorded orbit";
+        }
+
+        private static string RouteHead(string routeName)
+        {
+            return string.IsNullOrEmpty(routeName) ? "Supply route" : "Supply route " + routeName;
         }
 
         /// <summary>
@@ -278,6 +385,7 @@ namespace Parsek
             StationOrbitClass cls = result.LiveRead ? result.Match.Class : StationOrbitClass.Match;
             long miss100 = result.LiveRead ? RoundMissTo100m(result.Match.MissDistanceMeters) : -1;
             bool movedBySpeed = result.LiveRead && result.Match.MovedBySpeed;
+            bool docked = IsDockedMeeting(result.Candidate);
 
             if (!byMission.TryGetValue(mission.Id, out Entry e))
             {
@@ -293,7 +401,7 @@ namespace Parsek
                 if (cancelled)
                 {
                     seededName = ResolveStationName(result, committed);
-                    e.StandingReason = FormatStandingReason(seededName, cls, miss100, movedBySpeed);
+                    e.StandingReason = FormatStandingReason(seededName, cls, miss100, movedBySpeed, docked);
                 }
                 ParsekLog.Info(Tag,
                     $"Station loop seeded: mission='{mission.Name}' station={result.Candidate.StationPid.ToString(CultureInfo.InvariantCulture)}" +
@@ -315,7 +423,9 @@ namespace Parsek
             e.Miss100 = miss100;
             e.MovedBySpeed = movedBySpeed;
             string stationName = ResolveStationName(result, committed);
-            e.StandingReason = cancelled ? FormatStandingReason(stationName, cls, miss100, movedBySpeed) : null;
+            e.StandingReason = cancelled
+                ? FormatStandingReason(stationName, cls, miss100, movedBySpeed, docked)
+                : null;
             string stateWord = cancelled ? (stateChanged ? "cancelled" : "reading-" + cls.ToString()) : "resumed";
             // Rate-limited: the Missions window rebuilds every frame from a live read, so a loaded
             // station within physics noise of the limit would otherwise log every frame. The key
@@ -337,8 +447,8 @@ namespace Parsek
             if (clock - e.LastMessageClock >= MinMessageSpacingSeconds)
             {
                 string message = cancelled
-                    ? FormatStoppedMessage(stationName, mission.Name)
-                    : FormatResumedMessage(stationName, mission.Name);
+                    ? FormatStoppedMessage(stationName, mission.Name, cls, movedBySpeed, docked)
+                    : FormatResumedMessage(stationName, mission.Name, docked);
                 ParsekLog.ScreenMessage(message, MessageDurationSeconds);
                 ParsekLog.Info(Tag, $"Station loop screen message: mission='{mission.Name}' text='{message}'");
                 e.LastMessageClock = clock;
@@ -376,13 +486,14 @@ namespace Parsek
             bool notMatched = !groundMeeting && IsCancelled(result);
             StationOrbitClass cls = notMatched ? result.Match.Class : StationOrbitClass.Match;
             long miss100 = notMatched ? RoundMissTo100m(result.Match.MissDistanceMeters) : -1;
+            bool movedBySpeed = notMatched && result.Match.MovedBySpeed;
             uint pid = result.Candidate.StationPid;
             string guid = result.Candidate.StationGuid;
 
             bool seeded = !byRouteBacking.TryGetValue(mission.Id, out StationLoopReading prev);
             if (!seeded
                 && prev.NotMatched == notMatched && prev.Class == cls && prev.Miss100 == miss100
-                && prev.StationPid == pid && string.Equals(prev.StationGuid, guid, StringComparison.Ordinal))
+                && prev.MovedBySpeed == movedBySpeed && prev.StationPid == pid && string.Equals(prev.StationGuid, guid, StringComparison.Ordinal))
                 return;
 
             var reading = new StationLoopReading
@@ -390,6 +501,7 @@ namespace Parsek
                 NotMatched = notMatched,
                 Class = cls,
                 Miss100 = miss100,
+                MovedBySpeed = movedBySpeed,
                 StationPid = pid,
                 StationGuid = guid,
                 StationName = ResolveStationName(result, committed),
@@ -410,6 +522,83 @@ namespace Parsek
             string stateWord = notMatched ? (prev.NotMatched ? "reading-" + cls.ToString() : "not-matched") : "matched";
             ParsekLog.InfoRateLimited(Tag, "station-route|" + mission.Id + "|" + stateWord,
                 "Station route reading changed" + text, MinMessageSpacingSeconds);
+        }
+
+        /// <summary>
+        /// Notes one route tick's station hold for a loop route (<paramref name="held"/>: the
+        /// route's backing flight docks with a station outside it, that station is one of the
+        /// route's stops, and its last reading <paramref name="reading"/> does not match; the
+        /// Logistics side decides that). The first observation after a load (or after
+        /// <see cref="ForgetRouteHold"/>) seeds the memory without a message; a change of
+        /// <paramref name="held"/> afterwards posts one screen message
+        /// (<see cref="FormatRoutePausedMessage"/> / <see cref="FormatRouteResumedMessage"/>) at
+        /// the transition, at most one per <see cref="MinMessageSpacingSeconds"/> per route; a
+        /// transition the spacing blocks is logged as suppressed and never posted later. A
+        /// change of the reading while held is noted without a message. An unchanged state
+        /// allocates nothing. A route that is never held never posts.
+        /// </summary>
+        internal static void ObserveRouteHold(string routeId, string routeName, bool held, in StationLoopReading reading)
+        {
+            if (string.IsNullOrEmpty(routeId))
+                return;
+            StationOrbitClass cls = held ? reading.Class : StationOrbitClass.Match;
+            bool movedBySpeed = held && reading.MovedBySpeed;
+            if (!byRoute.TryGetValue(routeId, out Entry e))
+            {
+                byRoute[routeId] = new Entry { Cancelled = held, Class = cls, MovedBySpeed = movedBySpeed };
+                ParsekLog.Info(Tag,
+                    $"Station route hold seeded: route='{routeName ?? "?"}' id={routeId} held={(held ? "true" : "false")}" +
+                    (held ? $" class={cls} bySpeed={(movedBySpeed ? "true" : "false")} station='{reading.StationName ?? "?"}'" : "") +
+                    " (first reading since the load or since the route last ran; no message)");
+                return;
+            }
+
+            bool stateChanged = e.Cancelled != held;
+            if (!stateChanged)
+            {
+                if (held && (e.Class != cls || e.MovedBySpeed != movedBySpeed))
+                {
+                    e.Class = cls;
+                    e.MovedBySpeed = movedBySpeed;
+                    ParsekLog.InfoRateLimited(Tag, "station-route-hold|" + routeId + "|reading-" + cls,
+                        $"Station route hold reading changed: route='{routeName ?? "?"}' id={routeId} class={cls}" +
+                        $" bySpeed={(movedBySpeed ? "true" : "false")} (still held; no message)",
+                        MinMessageSpacingSeconds);
+                }
+                return;
+            }
+
+            e.Cancelled = held;
+            e.Class = cls;
+            e.MovedBySpeed = movedBySpeed;
+            string stateWord = held ? "held" : "released";
+            double clock = ParsekLog.LogClockSeconds();
+            if (clock - e.LastMessageClock >= MinMessageSpacingSeconds)
+            {
+                string message = held
+                    ? FormatRoutePausedMessage(routeName, reading.StationName, cls, movedBySpeed)
+                    : FormatRouteResumedMessage(routeName, reading.StationName);
+                ParsekLog.ScreenMessage(message, MessageDurationSeconds);
+                ParsekLog.Info(Tag, $"Station route hold screen message: route='{routeName ?? "?"}' id={routeId}" +
+                    $" {stateWord} text='{message}'");
+                e.LastMessageClock = clock;
+            }
+            else
+            {
+                ParsekLog.InfoRateLimited(Tag, "station-route-hold-suppressed|" + routeId + "|" + stateWord,
+                    $"Station route hold screen message suppressed: route='{routeName ?? "?"}' id={routeId} {stateWord}" +
+                    $" (last message {(clock - e.LastMessageClock).ToString("F1", CultureInfo.InvariantCulture)}s ago," +
+                    $" spacing {MinMessageSpacingSeconds.ToString("F0", CultureInfo.InvariantCulture)}s; not posted later)",
+                    MinMessageSpacingSeconds);
+            }
+        }
+
+        /// <summary>Forgets a route's station hold memory (the route stopped running: paused,
+        /// broken or gone), so its next observation seeds without a message.</summary>
+        internal static void ForgetRouteHold(string routeId)
+        {
+            if (!string.IsNullOrEmpty(routeId) && byRoute.Remove(routeId))
+                ParsekLog.Verbose(Tag, $"Station route hold memory dropped: id={routeId} (the route is not running)");
         }
 
         /// <summary>The last station reading of a route's backing mission
@@ -439,18 +628,22 @@ namespace Parsek
         {
             int count = byMission.Count;
             int routes = byRouteBacking.Count;
+            int holds = byRoute.Count;
             byMission.Clear();
             byRouteBacking.Clear();
+            byRoute.Clear();
             unchecked { readingsEpoch++; }
-            if (count > 0 || routes > 0)
+            if (count > 0 || routes > 0 || holds > 0)
                 ParsekLog.Verbose(Tag, $"Station loop transition memory cleared on load: missions={count.ToString(CultureInfo.InvariantCulture)}" +
-                    $" routeReadings={routes.ToString(CultureInfo.InvariantCulture)}");
+                    $" routeReadings={routes.ToString(CultureInfo.InvariantCulture)}" +
+                    $" routeHolds={holds.ToString(CultureInfo.InvariantCulture)}");
         }
 
         internal static void ResetForTesting()
         {
             byMission.Clear();
             byRouteBacking.Clear();
+            byRoute.Clear();
             unchecked { readingsEpoch++; }
         }
 
@@ -465,7 +658,8 @@ namespace Parsek
                 " limit=" + (double.IsNaN(m.MoveLimitMeters) ? "n/a" : m.MoveLimitMeters.ToString("F0", ic) + "m") +
                 " reason='" + (m.Reason ?? "-") + "'" +
                 " speedDelta=" + StationOrbitMatch.FormatSpeed(m.SpeedDeltaMetersPerSecond) + "m/s" +
-                " speedLimit=" + StationOrbitMatch.FormatSpeed(StationOrbitMatch.StationMoveToleranceDeltaV) + "m/s";
+                " speedLimit=" + StationOrbitMatch.FormatSpeed(StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond) + "m/s" +
+                " speedFrom=" + (result.HaveMeeting ? result.Meeting.VelocitySource.ToString() : "n/a");
         }
 
         private static string NameOr(string name, string fallback)
