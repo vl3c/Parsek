@@ -49,12 +49,12 @@ namespace Parsek.Tests.Logistics
         // [3000..3600] continues, depotA [3000..3300] peels.
         // -----------------------------------------------------------------
 
-        private const double StartUndockUT = 1500.0;
-        private const double DeliveryDockUT = 2500.0;
-        private const uint DepotBPid = 777;
-        private const uint DepotAPid = 9001;
+        internal const double StartUndockUT = 1500.0;
+        internal const double DeliveryDockUT = 2500.0;
+        internal const uint DepotBPid = 777;
+        internal const uint DepotAPid = 9001;
 
-        private static Recording Leg(string id, int order, string chainId, int chainIndex,
+        internal static Recording Leg(string id, int order, string chainId, int chainIndex,
             double startUT, double endUT)
         {
             return new Recording
@@ -70,7 +70,7 @@ namespace Parsek.Tests.Logistics
             }.WithUtSpan(startUT, endUT);
         }
 
-        private static RouteEndpoint Depot(uint pid)
+        internal static RouteEndpoint Depot(uint pid)
         {
             return new RouteEndpoint
             {
@@ -91,7 +91,7 @@ namespace Parsek.Tests.Logistics
             return d;
         }
 
-        private static InventoryPayloadItem Part(string kind, int quantity, int slots)
+        internal static InventoryPayloadItem Part(string kind, int quantity, int slots)
         {
             ConfigNode storedPart = new ConfigNode("STOREDPART");
             storedPart.AddValue("partName", kind);
@@ -108,7 +108,7 @@ namespace Parsek.Tests.Logistics
 
         // Depot B: the transport arrives with LiquidFuel 80 from Kerbin and loads
         // Ore 40 (depot 40 -> 0, transport 0 -> 40).
-        private static RouteConnectionWindow LoadAtB(double dockUT = 1000.0, double undockUT = StartUndockUT)
+        internal static RouteConnectionWindow LoadAtB(double dockUT = 1000.0, double undockUT = StartUndockUT)
         {
             return new RouteConnectionWindow
             {
@@ -127,7 +127,7 @@ namespace Parsek.Tests.Logistics
         }
 
         // Depot A: delivers Ore 30 (40 -> 10) and the Kerbin LiquidFuel 50 (80 -> 30).
-        private static RouteConnectionWindow DeliverAtA(string id = "w-a",
+        internal static RouteConnectionWindow DeliverAtA(string id = "w-a",
             double dockUT = DeliveryDockUT, double undockUT = 3000.0, uint pid = DepotAPid)
         {
             return new RouteConnectionWindow
@@ -146,11 +146,11 @@ namespace Parsek.Tests.Logistics
             };
         }
 
-        private const double ThirdDockUT = 3500.0;
-        private const uint DepotCPid = 9100;
+        internal const double ThirdDockUT = 3500.0;
+        internal const uint DepotCPid = 9100;
 
         // Depot C: delivers what is left, Ore 10 (10 -> 0) and LiquidFuel 30 (30 -> 0).
-        private static RouteConnectionWindow DeliverAtC()
+        internal static RouteConnectionWindow DeliverAtC()
         {
             return new RouteConnectionWindow
             {
@@ -168,7 +168,7 @@ namespace Parsek.Tests.Logistics
             };
         }
 
-        private static RecordingTree BuildKscShuttleTree(
+        internal static RecordingTree BuildKscShuttleTree(
             bool kscRoot = true, bool withStages = true,
             RouteConnectionWindow startWindow = null, RouteConnectionWindow deliveryWindow = null,
             bool thirdStop = false)
@@ -283,7 +283,7 @@ namespace Parsek.Tests.Logistics
             return tree;
         }
 
-        private static RouteTrimChoice StopAt(string windowId)
+        internal static RouteTrimChoice StopAt(string windowId)
         {
             return new RouteTrimChoice
             {
@@ -291,7 +291,7 @@ namespace Parsek.Tests.Logistics
             };
         }
 
-        private static RouteBuilder.RouteCreationInputs Inputs(double interval = 1000.0)
+        internal static RouteBuilder.RouteCreationInputs Inputs(double interval = 1000.0)
         {
             return new RouteBuilder.RouteCreationInputs
             {
@@ -300,7 +300,7 @@ namespace Parsek.Tests.Logistics
             };
         }
 
-        private static RouteBuilder.RouteBuildOutcome BuildStop(RecordingTree tree, string windowId = "w-b")
+        internal static RouteBuilder.RouteBuildOutcome BuildStop(RecordingTree tree, string windowId = "w-b")
         {
             RouteTrimChoice choice = StopAt(windowId);
             RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
@@ -814,7 +814,7 @@ namespace Parsek.Tests.Logistics
         // End choice (the loop ends at an earlier stop than the last)
         // -----------------------------------------------------------------
 
-        private static RouteTrimChoice EndAt(string endWindowId, string startWindowId = null)
+        internal static RouteTrimChoice EndAt(string endWindowId, string startWindowId = null)
         {
             RouteTrimChoice choice = startWindowId == null
                 ? new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Default } }

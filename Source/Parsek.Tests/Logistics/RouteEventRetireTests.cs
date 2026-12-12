@@ -61,6 +61,21 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { source[0] }, unheld);
         }
 
+        // catches: the Route History row of a trim removed by a load back in time while the
+        // in-memory route keeps the trimmed definition it describes.
+        [Fact]
+        public void TrimmedRow_IsAPlayerSettingRow_NeverRetired()
+        {
+            RouteEvent trimmed = Route(RouteEventType.RouteTrimmed, 3000.0);
+            Assert.True(RouteEventRetire.IsPlayerSettingRow(trimmed));
+            Assert.False(RouteEventRetire.ShouldRetireAtRewind(trimmed, 2500.0));
+
+            var source = new List<RouteEvent> { Route(RouteEventType.RouteDispatched, 3000.0), trimmed };
+            List<RouteEvent> kept = RouteEventRetire.RetireFutureEvents(source, 2500.0, out int retired);
+            Assert.Equal(1, retired);
+            Assert.Equal(new[] { trimmed }, kept);
+        }
+
         [Fact]
         public void ShouldRetire_AtCutoff_Kept_StrictGreaterThan()
         {

@@ -961,6 +961,18 @@ A held run (the dispatch evaluator's first failing gate: origin short, funds sho
 
 ---
 
+### 6.8 Loop trim: where the loop starts and ends (RouteTrimmed)
+
+Plan `docs/dev/plans/plan-route-loop-start-choice.md` (todo ROUTE-LOOP-TRIM). A route's loop is a span of its recorded flight, and the player may cut it shorter.
+
+- **The choice.** `RouteTrimChoice` = a start (`RouteStartKind` Default, Stop at a cargo window, or Harvest, the last refused `harvest-start-not-built` until plan Step C) plus an optional end window. Default with no end is the untrimmed route; the route stores the choice as the sparse keys `startKind` / `startWindowId` / `endWindowId`, all part of the clock definition.
+- **Start.** A Stop start makes that window's dock the origin on any tree, KSC-launched included (the P2b mid-tree origin plumbing); the loop spans from that window's undock to the last stop's dock. Vessels that left the transport before the start and depot offshoots of intermediate stops are excluded from the render.
+- **Provenance.** A Stop start delivers only cargo the origin loaded at the start window or a later pickup carried (`RouteProvenanceClamp`); what came from Kerbin is not delivered, and the origin is debited only what is delivered.
+- **End.** An end window drops every later window; the loop ends at that stop's dock.
+- **The rows.** The Trim window shows the tree's Default run as rows (`RouteTrimService.BuildSections`): the launch leg (KSC tree), one docked row per cargo window, the flight between two windows, and the tail after the last undock (never part of a route). A mid-tree Default origin's docked row is never part of a route either. A row is ticked when it is inside the current trim; a moving row carries the docked row after it, and the ticked rows must be one unbroken run starting with a moving row. The first ticked row names the start, the last ticked moving row the end.
+- **Apply.** `RouteTrimService.Apply` runs only on a Paused route with no Send or Pause armed, no run in flight, not dormant, with its recorded flight present and current, an eligible choice and, for a linked route, the same origin and last stop (else unlink first). It builds the trimmed route as a scratch first, then copies the definition (sources, origin, stops, cost, transit, interval kept at the route's N times the new span, a fresh Paused clock), keeps the identity (id, name, cadence, priority, link, creation time) and runtime state (status, counters, holds), resets the route's caches, keeps endpoint part adoptions only for endpoints the trimmed route still visits and drops the route's escrow. Trimming back to Default restores the untrimmed definition exactly. Creating a route with a choice produces the same definition as creating it whole and trimming it after.
+- **History.** Apply writes one `RouteTrimmed` route event (`RouteEventType` 101, a route-only type with no ledger id) with the choice in `RouteEndpointReason` and the new origin and destination names in `routeTrimFrom` / `routeTrimTo`; the Route History shows "Trimmed: now runs from X to Y". An older build drops this row on load with a Warn (the route event reader drops an unknown type). Like the Add docked modules row it is a player-setting row (`RouteEventRetire.IsPlayerSettingRow`): a load back in time that keeps the in-memory route keeps the trim, so it keeps the row.
+
 ## 7. Endpoint Resolution
 
 ### 7.1 Algorithm

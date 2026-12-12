@@ -1609,11 +1609,13 @@ window's row buttons and the in-game `RouteRewindTimeline` cells call.
 
 | arg | values | meaning |
 |---|---|---|
-| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` | required; fail-closed and case-sensitive |
+| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` | required; fail-closed and case-sensitive |
 | `tree` | committed `RecordingTree.Id` | `create` only; the candidate tree |
 | `name` | route name (percent-encoded ON THE WIRE; a spec carries the RAW name) | `create` only; absent lets `RouteBuilder` generate one |
 | `interval` | seconds, InvariantCulture, finite and > 0 | `create` only; absent = the route's snapped minimum |
 | `route` | route id, unique id PREFIX, or exact name | the three operations |
+| `start` | `default` \| `stop:<n>` \| `mining` | `trim` (required) and `create` (optional); where the trimmed run starts |
+| `end` | `<n>` | `trim` and `create`, optional; the stop the trimmed run ends at |
 
 `interval=` absent resolves through `RouteCreationDialog.ComputeRootToUndockSpan`, the SAME
 helper both production create paths funnel their default through, so a driven create and a
@@ -1650,6 +1652,9 @@ picking.
 | REJECTED | `unknown-route` | no stored route matched the selector |
 | REJECTED | `route-ambiguous` | more than one stored route matched |
 | REJECTED | `rescan-not-offered` | `rescan` on a route whose row draws no enabled Re-scan button |
+| REJECTED | `trim-arg-invalid` | `start=` / `end=` misspelled, numbered past the cargo windows, or `start=` absent on `trim` |
+| REJECTED | `trim-not-eligible <reason>` | the recorded flight cannot be repeated from that start or to that end; the tail is the analysis `TrimRefusal` token (e.g. `start-window-no-load`) or the builder reason |
+| REJECTED | `trim-route-not-paused` / `trim-run-in-flight` / `trim-route-dormant` / `trim-route-missing` / `trim-source-missing` / `trim-breaks-link` | `trim` only: the `RouteTrimService.Apply` gates, in that service's order (missing, not Paused, run in flight, dormant, source missing, then the analysis, then the link check) |
 | ERROR | `route-action-refused <action>` | the orchestrator declined (wrong status for the action); for `delete`, `RouteStore.RemoveRoute` found no route between resolve and remove |
 
 **`delete`** (added 2026-11-20) is the Logistics window's Delete button AFTER its confirm:
@@ -1702,12 +1707,38 @@ accepted the route), `statusBefore`, `status`; closing line `Info` "routecommand
 action=rescan route= name= match= stops= resolved=N/M allResolved= recovered= statusBefore=
 status=". It dirties the window's legibility cache like the other actions.
 
+**`action=trim route=<sel> start=<s> [end=<n>]` and `action=sections route=<sel>`
+(added 2026-12-12, plan `docs/dev/plans/plan-route-loop-start-choice.md` step B).** `trim`
+is the Trim window's Apply button: `RouteTrimService.Apply`, which re-runs the route
+analysis and builder for the chosen start and end and copies the definition fields onto
+the stored route (identity and runtime fields kept, caches reset, escrow dropped, a
+`RouteTrimmed` history row). The window numbers are the route's CARGO WINDOWS in dock
+order, 1-based, over the UNTRIMMED run (`RouteTrimService.CargoWindowIds`: a mid-tree
+origin's own dock window is number 1, then every stop): `start=stop:<n>` starts the run at
+that window's undock, `start=default` is the untrimmed start, `start=mining` is refused by
+the analysis (`trim-not-eligible harvest-start-not-built`); `end=<n>` ends at that window,
+and `end=` at the last window is the untrimmed end. `start=default` with no `end=` undoes a
+trim. The same two args on `create` hand the choice to
+`RouteCreationService.CreatePausedFromCandidate`, so a created-trimmed route and a
+created-then-trimmed route carry the same definition; its OK payload then adds `start` and
+`end`. `trim` answers OK with `action`, `route`, `name`, `match`, `start`, `end`,
+`spanStartUT`, `spanEndUT`, `stops`, `transit`, `status`; the service logs one `[Route]`
+`Trim applied: route= old=[...] new=[...] oldSpan= newSpan= ... stops=a->b` line, or `Trim
+refused: route= reason= detail=`. `sections` is read-only: `RouteTrimService.BuildSections`,
+the Trim window's rows; OK payload `action`, `route`, `name`, `match`, `count`,
+`cargoWindows`, then per row `section<i>` (kind: `LaunchLeg`, `DockedStop`, `Flight`,
+`Mining`, `Tail`), `section<i>window` (cargo window number, `-` for none),
+`section<i>startUT`, `section<i>canStart`, `section<i>canEnd`, `section<i>ticked`, and one
+`routecommand sections` Info line per row. It refuses with the service's token
+(`trim-source-missing`, `trim-not-eligible`). Both dirty nothing but the legibility cache
+(`trim` only).
+
 **What v1 leaves for later:** `delete` / `dismiss` / `link` / cadence edits. Each is a
 separate production surface with its own confirmation dialog and none is on the
 create-and-run path this verb exists to unblock; all are additive under the seam's
 "readers ignore unknown keys" clause.
 
-**Diagnostic logging:** `Info` "routecommand start action= tree= route= name= interval=",
+**Diagnostic logging:** `Info` "routecommand start action= tree= route= name= interval= start= end=",
 then for `create` the whole gate input set on one line - `Info` "routecommand create gate
 tree= treeFound= dismissed= sealed= eligible= status= alreadyPromoted= refusal=", so a
 refusal is reconstructable from the log alone - closing with `Info` "routecommand complete
