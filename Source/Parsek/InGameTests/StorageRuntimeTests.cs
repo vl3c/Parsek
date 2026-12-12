@@ -252,6 +252,117 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(checkedCount > 0, "no rewind point carried an id");
         }
 
+        [InGameTest(Category = "Storage",
+            Description = "A live rewind point's quicksave packed again by a standard gzip writer (file name, comment, extra and header-CRC fields) still reads back and loads as a KSP save")]
+        public void RepackedRewindFileStillReads()
+        {
+            List<RewindPoint> rps = LiveRewindPoints();
+            if (LiveSaveDirectory() == null || rps.Count == 0)
+            {
+                InGameAssert.Skip("no live rewind point; this test needs a run that authored one");
+                return;
+            }
+
+            // A copy of each live point, with the header Python's gzip module writes (FNAME, as
+            // the owner's Eve 2 launch save carried after a hand repair, todo
+            // EVE2-LAUNCH-SAVE-GZIP-FNAME) and a header with every optional field. Written under
+            // the system temp folder, never the save, so nothing else sees the copies.
+            string dir = Path.Combine(Path.GetTempPath(), "parsek-repack-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            int checkedCount = 0, variants = 0, vessels = 0;
+            try
+            {
+                for (int i = 0; i < rps.Count; i++)
+                {
+                    RewindPoint rp = rps[i];
+                    if (rp == null || string.IsNullOrEmpty(rp.RewindPointId)) continue;
+                    string stored = RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename);
+                    InGameAssert.IsNotNull(stored, "rewind-point quicksave missing for " + rp.RewindPointId);
+                    byte[] plain = RewindFileContainer.ReadPlainBytes(stored);
+                    byte[] encoded = RewindFileContainer.Encode(plain);
+                    string logicalName = rp.RewindPointId + ".sfs";
+
+                    byte[][] headers = { PythonGzipHeader(logicalName), EveryFieldHeader(logicalName) };
+                    for (int h = 0; h < headers.Length; h++)
+                    {
+                        string repacked = Path.Combine(dir, h + "-" + logicalName + RewindFileContainer.CompressedSuffix);
+                        File.WriteAllBytes(repacked, Rewrap(encoded, headers[h]));
+
+                        string expanded = Path.Combine(dir, h + "-" + logicalName);
+                        RewindFileStats stats = RewindFileContainer.ExpandTo(repacked, expanded);
+                        InGameAssert.IsTrue(stats.Compressed, "repacked copy was not read as compressed: " + repacked);
+                        InGameAssert.IsTrue(BytesEqual(plain, File.ReadAllBytes(expanded)),
+                            "repacked copy expanded to different bytes: " + repacked);
+
+                        ConfigNode root = RewindPointQuicksaveReader.LoadStoredQuicksaveNode(repacked);
+                        InGameAssert.IsNotNull(root, "repacked copy does not parse: " + repacked);
+                        ConfigNode game = root.GetNode("GAME");
+                        ConfigNode flight = game != null ? game.GetNode("FLIGHTSTATE") : null;
+                        InGameAssert.IsNotNull(flight, "repacked copy has no GAME / FLIGHTSTATE: " + repacked);
+                        int count = flight.GetNodes("VESSEL").Length;
+                        InGameAssert.IsTrue(count > 0, "repacked copy carries no vessel: " + repacked);
+                        vessels += count;
+                        variants++;
+                    }
+                    checkedCount++;
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(dir, true); }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("StorageTest", "repack temp folder not deleted '" + dir + "': " + ex.Message);
+                }
+            }
+
+            ParsekLog.Info("StorageTest", string.Format(IC,
+                "repacked rewind files: checked={0} variants={1} vessels={2}",
+                checkedCount, variants, vessels));
+            InGameAssert.IsTrue(checkedCount > 0, "no rewind point carried an id");
+        }
+
+        /// <summary>FLG FNAME, an mtime, XFL 2, OS 255 and the zero-terminated name.</summary>
+        private static byte[] PythonGzipHeader(string name)
+        {
+            var header = new List<byte> { 0x1f, 0x8b, 0x08, 0x08, 0xa8, 0x38, 0x1d, 0x6b, 0x02, 0xff };
+            header.AddRange(System.Text.Encoding.ASCII.GetBytes(name));
+            header.Add(0);
+            return header.ToArray();
+        }
+
+        /// <summary>FLG FTEXT|FHCRC|FEXTRA|FNAME|FCOMMENT with each field filled.</summary>
+        private static byte[] EveryFieldHeader(string name)
+        {
+            var header = new List<byte> { 0x1f, 0x8b, 0x08, 0x1f, 0, 0, 0, 0, 0, 0xff };
+            header.AddRange(new byte[] { 4, 0, (byte)'P', (byte)'k', 0, 0 });
+            header.AddRange(System.Text.Encoding.ASCII.GetBytes(name));
+            header.Add(0);
+            header.AddRange(System.Text.Encoding.ASCII.GetBytes("repacked by a gzip tool"));
+            header.Add(0);
+            uint crc = Crc32.Compute(header.ToArray()) & 0xFFFF;
+            header.Add((byte)(crc & 0xFF));
+            header.Add((byte)(crc >> 8));
+            return header.ToArray();
+        }
+
+        private static byte[] Rewrap(byte[] encoded, byte[] header)
+        {
+            int body = encoded.Length - RewindFileContainer.HeaderLength;
+            var bytes = new byte[header.Length + body];
+            Buffer.BlockCopy(header, 0, bytes, 0, header.Length);
+            Buffer.BlockCopy(encoded, RewindFileContainer.HeaderLength, bytes, header.Length, body);
+            return bytes;
+        }
+
+        private static bool BytesEqual(byte[] a, byte[] b)
+        {
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+
         private static string MirrorPath(string recordingId)
         {
             return RecordingPaths.ResolveSaveScopedPath(

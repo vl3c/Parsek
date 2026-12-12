@@ -157,12 +157,125 @@ namespace Parsek.Tests
             AssertDamaged(stored, RewindFileContainer.ReasonBadMagic);
         }
 
-        [Fact]
-        public void Decode_UnsupportedFlags()
+        [Theory]
+        [InlineData(0x20)]
+        [InlineData(0x40)]
+        [InlineData(0x80)]
+        public void Decode_ReservedFlagBit_IsUnsupported(int flag)
         {
             byte[] stored = RewindFileContainer.Encode(SampleBytes(100));
-            stored[3] = 0x08; // FNAME
+            stored[3] = (byte)flag;
             AssertDamaged(stored, RewindFileContainer.ReasonUnsupportedFlags);
+        }
+
+        /// <summary>
+        /// Re-wraps <paramref name="encoded"/>'s Deflate body and trailer behind
+        /// <paramref name="header"/> (a full gzip header, optional fields included).
+        /// </summary>
+        private static byte[] WithHeader(byte[] encoded, byte[] header)
+        {
+            var bytes = new List<byte>(header);
+            bytes.AddRange(encoded.Skip(RewindFileContainer.HeaderLength));
+            return bytes.ToArray();
+        }
+
+        private static byte[] HeaderWithCrc16(List<byte> header)
+        {
+            uint crc = Crc32.Compute(header.ToArray()) & 0xFFFF;
+            header.Add((byte)(crc & 0xFF));
+            header.Add((byte)(crc >> 8));
+            return header.ToArray();
+        }
+
+        [Fact]
+        public void Decode_AcceptsTheFnameHeaderPythonGzipWrites()
+        {
+            // The header of the owner's Eve 2 launch save (EVE2-LAUNCH-SAVE-GZIP-FNAME), which a
+            // hand save repair packed again with Python's gzip module: FLG FNAME, mtime, XFL 2
+            // (best compression), OS 255, then the zero-terminated original name.
+            byte[] plain = SampleBytes(20000);
+            var header = new List<byte> { 0x1f, 0x8b, 0x08, 0x08, 0xa8, 0x38, 0x1d, 0x6b, 0x02, 0xff };
+            header.AddRange(Encoding.ASCII.GetBytes("parsek_rw_a58d88.sfs"));
+            header.Add(0);
+            byte[] stored = WithHeader(RewindFileContainer.Encode(plain), header.ToArray());
+
+            Assert.True(RewindFileContainer.TryDecode(stored, out byte[] back, out string reason), reason);
+            Assert.Equal(plain, back);
+            Assert.Equal(plain, RewindFileContainer.Decode(stored));
+        }
+
+        [Theory]
+        [InlineData(0x01)] // FTEXT
+        [InlineData(0x02)] // FHCRC
+        [InlineData(0x04)] // FEXTRA
+        [InlineData(0x08)] // FNAME
+        [InlineData(0x10)] // FCOMMENT
+        [InlineData(0x1f)] // all of them
+        public void Decode_AcceptsEveryOptionalHeaderField(int flags)
+        {
+            byte[] plain = SampleBytes(5000);
+            var header = new List<byte> { 0x1f, 0x8b, 0x08, (byte)flags, 0, 0, 0, 0, 0, 0xff };
+            if ((flags & 0x04) != 0)
+                header.AddRange(new byte[] { 4, 0, (byte)'A', (byte)'P', 0, 0 }); // XLEN 4, one empty subfield
+            if ((flags & 0x08) != 0)
+                header.AddRange(Encoding.ASCII.GetBytes("parsek_rw_ab.sfs\0"));
+            if ((flags & 0x10) != 0)
+                header.AddRange(Encoding.ASCII.GetBytes("a comment\0"));
+            byte[] fullHeader = (flags & 0x02) != 0 ? HeaderWithCrc16(header) : header.ToArray();
+            byte[] stored = WithHeader(RewindFileContainer.Encode(plain), fullHeader);
+
+            Assert.True(RewindFileContainer.TryDecode(stored, out byte[] back, out string reason), reason);
+            Assert.Equal(plain, back);
+
+            // The same bytes are a gzip file to an independent reader.
+            using (var input = new MemoryStream(stored))
+            using (var gz = new GZipStream(input, CompressionMode.Decompress))
+            using (var output = new MemoryStream())
+            {
+                gz.CopyTo(output);
+                Assert.Equal(plain, output.ToArray());
+            }
+        }
+
+        [Fact]
+        public void Decode_HeaderCrc_MatchesAnIndependentValue()
+        {
+            // FLG FHCRC|FEXTRA|FNAME|FCOMMENT; 0x6e85 is the low 16 bits of zlib.crc32 over these
+            // 24 header bytes, computed outside Parsek.
+            byte[] plain = SampleBytes(300);
+            var header = new List<byte> { 0x1f, 0x8b, 0x08, 0x1e, 0, 0, 0, 0, 0, 0xff, 3, 0 };
+            header.AddRange(Encoding.ASCII.GetBytes("abcn.sfs\0hi\0"));
+            header.Add(0x85);
+            header.Add(0x6e);
+            byte[] stored = WithHeader(RewindFileContainer.Encode(plain), header.ToArray());
+
+            Assert.True(RewindFileContainer.TryDecode(stored, out byte[] back, out string reason), reason);
+            Assert.Equal(plain, back);
+
+            stored[header.Count - 2] ^= 0x01;
+            AssertDamaged(stored, RewindFileContainer.ReasonHeaderCrcMismatch);
+        }
+
+        [Fact]
+        public void Decode_OptionalFieldRunningIntoTheTrailer_IsTruncated()
+        {
+            byte[] encoded = RewindFileContainer.Encode(SampleBytes(100));
+
+            // FNAME with no zero byte before the trailer.
+            var unterminated = new List<byte> { 0x1f, 0x8b, 0x08, 0x08, 0, 0, 0, 0, 0, 0xff };
+            unterminated.AddRange(Enumerable.Repeat((byte)'x', 4));
+            unterminated.AddRange(new byte[8]);
+            AssertDamaged(unterminated.ToArray(), RewindFileContainer.ReasonTruncated);
+
+            // FEXTRA whose XLEN reaches past the body.
+            byte[] overlong = WithHeader(encoded,
+                new byte[] { 0x1f, 0x8b, 0x08, 0x04, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff });
+            AssertDamaged(overlong, RewindFileContainer.ReasonTruncated);
+
+            // FHCRC with no room for its two bytes.
+            var noCrc = new List<byte> { 0x1f, 0x8b, 0x08, 0x02, 0, 0, 0, 0, 0, 0xff, 0x00 };
+            noCrc.AddRange(new byte[8]);
+            AssertDamaged(noCrc.ToArray(), RewindFileContainer.ReasonTruncated);
         }
 
         [Fact]
