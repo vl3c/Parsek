@@ -1505,6 +1505,59 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Split step: partitions <see cref="RouteHarvestWindows"/> between this recording
+        /// (the earlier half) and <paramref name="second"/> (the later half of a cut at
+        /// <paramref name="splitUT"/>) by each window's <see cref="RouteHarvestWindow.StartUT"/>:
+        /// a window that opened before the cut stays here, every other window (opened at or
+        /// after the cut, or with no valid start) moves. A window that straddles the cut is
+        /// kept WHOLE on this half and never clipped: its start and end manifests were measured
+        /// on the live vessel at its own edges, and a clipped window would claim a
+        /// measurement nobody took. The route harvest analysis filters windows by StartUT
+        /// too (<c>RouteHarvestAnalysis.ComputeHarvestedTotals</c>), so the half that holds a
+        /// window's start is the half whose span credits it. Window objects move, they are
+        /// not copied. <paramref name="straddling"/> counts the kept windows still open or
+        /// closed after the cut.
+        /// </summary>
+        internal void MoveRouteHarvestWindowsTo(
+            Recording second, double splitUT,
+            out int windowsMoved, out int windowsKept, out int straddling)
+        {
+            windowsMoved = 0;
+            windowsKept = 0;
+            straddling = 0;
+            if (second == null) return;
+            if (RouteHarvestWindows == null || RouteHarvestWindows.Count == 0)
+            {
+                RouteHarvestWindows = null;
+                second.RouteHarvestWindows = null;
+                return;
+            }
+
+            var kept = new List<RouteHarvestWindow>();
+            var moved = new List<RouteHarvestWindow>();
+            for (int i = 0; i < RouteHarvestWindows.Count; i++)
+            {
+                RouteHarvestWindow w = RouteHarvestWindows[i];
+                bool startsBeforeCut = w != null && !double.IsNaN(w.StartUT)
+                    && !double.IsNaN(splitUT) && w.StartUT < splitUT;
+                if (startsBeforeCut)
+                {
+                    kept.Add(w);
+                    if (w.IsOpen || w.EndUT > splitUT)
+                        straddling++;
+                }
+                else
+                {
+                    moved.Add(w);
+                }
+            }
+            windowsKept = kept.Count;
+            windowsMoved = moved.Count;
+            RouteHarvestWindows = kept.Count > 0 ? kept : null;
+            second.RouteHarvestWindows = moved.Count > 0 ? moved : null;
+        }
+
+        /// <summary>
         /// Copies start location fields from a source recording.
         /// Used at commit paths where ApplyPersistenceArtifactsFrom intentionally
         /// excludes start fields (they're end-state artifacts, not start-state).

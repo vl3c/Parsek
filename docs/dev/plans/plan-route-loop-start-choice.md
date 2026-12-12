@@ -22,6 +22,7 @@ What exists (verified in code):
 - An optimizer split voids `RouteRunManifest` and `RouteHarvestWindows` on both halves
   (`RecordingOptimizer.TransferTerminalFieldsToSecondHalf`, design D13). A real launched miner is cut
   at orbit / SOI / landing boundaries at commit, so its harvest data is gone after commit.
+  (Step A changes this: the windows now survive, each on the half holding its StartUT.)
   Connection windows survive a split (partitioned by UT, `Recording.cs` ~1491).
 - The player has no control: `RouteBuilder.BuildRoute` has one production caller
   (`RouteCreationService.CreatePausedFromCandidate`), the create dialog

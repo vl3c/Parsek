@@ -1971,7 +1971,7 @@ namespace Parsek
             }
 
             // 10. Transfer terminal-state fields to second half (represents end-of-recording state)
-            TransferTerminalFieldsToSecondHalf(original, second);
+            TransferTerminalFieldsToSecondHalf(original, second, splitUT);
 
             // 11. Copy shared fields to both halves
             second.Controllers = original.Controllers != null
@@ -2194,8 +2194,9 @@ namespace Parsek
         /// SplitAtSection step 10: transfer terminal-state fields from the original
         /// (first half) to the newly-allocated second half (which represents the
         /// end-of-recording state). The first half keeps its start-state fields.
+        /// <paramref name="splitUT"/> is the cut, which partitions the harvest windows.
         /// </summary>
-        private static void TransferTerminalFieldsToSecondHalf(Recording original, Recording second)
+        private static void TransferTerminalFieldsToSecondHalf(Recording original, Recording second, double splitUT)
         {
             // The first half's _vessel.craft describes the second half's end once the snapshot
             // moves: the next sidecar write deletes it, so no load hands the head a snapshot
@@ -2214,23 +2215,26 @@ namespace Parsek
             // original.StartResources unchanged (keeps the recording-start resources)
             // second.StartResources stays null (no snapshot at environment boundary)
 
-            // M2 (plan D13): a split run manifest would leave an END describing
-            // the original FULL span on the first half, and harvest windows can
-            // land on the wrong side of the cut - semantically wrong data the
-            // gain analysis would consume. NULL both new fields on BOTH halves;
-            // the presence gate degrades the tree to legacy analysis (clean
-            // degrade, never wrong math).
-            int voidedHarvestWindows = original.RouteHarvestWindows?.Count ?? 0;
+            // Logistics D13: a split run manifest would leave an END describing the original
+            // FULL span on the first half, so the run manifest is voided on BOTH halves and
+            // the harvest presence gate (every lineage leg needs a complete run manifest)
+            // degrades the tree to the legacy analysis. The harvest windows are measured
+            // spans of their own, so they survive: each goes to the half that holds its
+            // StartUT, whole (Recording.MoveRouteHarvestWindowsTo). With the run manifest
+            // gone the analysis never reads them on these halves, so no route verdict moves.
             bool voidedRunManifest = original.RouteRunManifest != null;
             original.RouteRunManifest = null;
-            original.RouteHarvestWindows = null;
             second.RouteRunManifest = null;
-            second.RouteHarvestWindows = null;
-            if (voidedRunManifest || voidedHarvestWindows > 0)
+            original.MoveRouteHarvestWindowsTo(second, splitUT,
+                out int harvestWindowsMoved, out int harvestWindowsKept, out int harvestWindowsStraddling);
+            if (voidedRunManifest || harvestWindowsMoved > 0 || harvestWindowsKept > 0)
             {
                 ParsekLog.Verbose("Optimizer",
-                    $"Split: run manifest + {voidedHarvestWindows.ToString(CultureInfo.InvariantCulture)} " +
-                    $"harvest window(s) voided on both halves (recording={original.RecordingId})");
+                    $"Split: run manifest voided on both halves (had={(voidedRunManifest ? "1" : "0")}), " +
+                    $"harvest windows kept by start UT first={harvestWindowsKept.ToString(CultureInfo.InvariantCulture)} " +
+                    $"second={harvestWindowsMoved.ToString(CultureInfo.InvariantCulture)} " +
+                    $"straddling={harvestWindowsStraddling.ToString(CultureInfo.InvariantCulture)} " +
+                    $"(recording={original.RecordingId}, splitUT={splitUT.ToString("R", CultureInfo.InvariantCulture)})");
             }
 
             // Inventory manifests: same pattern — second half gets end
