@@ -14,7 +14,7 @@
 
 ### A persistent universe on a timeline you can rewind
 
-Every flight is recorded and placed on one timeline, along with every contract, purchase and reward. Move the timeline to any date: rewind to an earlier launch, or use Warp to time in the Timeline window to jump back or forward. Going back restores the date, research and buildings of that moment, and everything you already flew replays around you as ghosts - full replicas of your ships that fly their recorded paths, with engine flames and staging. When a replay ends, a ship that survived becomes a real vessel again where it ended, crew and all. Costs and rewards apply once, when the clock reaches them.
+Every flight is recorded and placed on one timeline, along with every contract, purchase and reward. Move the timeline to any date: rewind to an earlier launch, or use Warp to time in the Timeline window to jump back or forward. Going back restores the date, research and buildings of that moment, and everything you already flew replays around you: full replicas of your ships flying their recorded paths, with engine flames and staging. When a replay ends, a ship that survived becomes a real vessel again where it ended, crew and all. Costs and rewards apply once, when the clock reaches them.
 
 ### Parallel missions
 
@@ -38,7 +38,7 @@ Every mission gets a NASA-style profile, built from what you flew: its phases (A
 
 ### And more
 
-- **Follow any ghost** with the camera. While your own ship is landed or in a stable orbit, it follows at any distance, even to another planet.
+- **Watch any flight** - follow any replaying flight with the camera. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
 - **A career that stays consistent** - funds, science and contracts count in time order, and on KSP's own screens anything a later flight needs is greyed out with a short reason.
 
 Full details: [user guide](docs/user-guide.md).
@@ -49,13 +49,13 @@ The only mods Parsek is tested with. Any other mod may work, or may conflict.
 
 | Mod | Notes |
 |-----|-------|
-| [PersistentRotation](https://github.com/MarkusA380/PersistentRotation) | Ghosts keep spinning through time warp, as your vessel did. |
+| [PersistentRotation](https://github.com/MarkusA380/PersistentRotation) | Replayed ships keep spinning through time warp, as your vessel did. |
 | [KSP Community Fixes](https://github.com/KSPModdingLibs/KSPCommunityFixes) | Fully compatible. |
-| [Waterfall](https://github.com/post-kerbin-mining-corporation/Waterfall) | Fully compatible, including config packs like [Stock Waterfall Effects](https://github.com/KnightofStJohn/StockWaterfallEffects); ghosts use simpler stock-style plumes. |
-| [ReStock](https://github.com/PorktoberRevolution/ReStocked) / ReStock+ | Fully compatible, also with Waterfall packs; ghosts keep ReStock's plumes. |
+| [Waterfall](https://github.com/post-kerbin-mining-corporation/Waterfall) | Fully compatible, including config packs like [Stock Waterfall Effects](https://github.com/KnightofStJohn/StockWaterfallEffects); replayed ships use simpler stock-style plumes. |
+| [ReStock](https://github.com/PorktoberRevolution/ReStocked) / ReStock+ | Fully compatible, also with Waterfall packs; replayed ships keep ReStock's plumes. |
 | [Better Time Warp](https://github.com/linuxgurugamer/BetterTimeWarp) | Fully compatible, including its higher warp rates. |
-| [Firefly](https://github.com/M1rageDev/Firefly) | Fully compatible. Your ship keeps Firefly's reentry effects; ghosts show stock-style reentry flames. |
-| [B9PartSwitch](https://github.com/KSPModStewards/B9PartSwitch) | Fully compatible. Ghosts show the part variant you picked (tested with Utility Weight). |
+| [Firefly](https://github.com/M1rageDev/Firefly) | Fully compatible. Your ship keeps Firefly's reentry effects; replayed ships show stock-style reentry flames. |
+| [B9PartSwitch](https://github.com/KSPModStewards/B9PartSwitch) | Fully compatible. Replayed ships show the part variant you picked (tested with Utility Weight). |
 | [Kopernicus](https://github.com/Kopernicus/Kopernicus) | Compatible with the stock solar system; planet packs are not tested. |
 | [Community Tech Tree](https://github.com/post-kerbin-mining-corporation/CommunityTechTree) | Fully compatible. |
 | [Distant Object Enhancement](https://github.com/net-lisias-ksp/DistantObject) | Fully compatible. |
@@ -75,7 +75,7 @@ Parsek 1.0 is a public beta: features may still change, and any change that affe
 
 ## What's Next
 
-Planned: a competitive multiplayer space race, with rivals' flights playing as ghosts in your game. See the [roadmap](docs/roadmap.md).
+Planned: a competitive multiplayer space race, with rivals' flights replaying in your game. See the [roadmap](docs/roadmap.md).
 
 ## Building from Source
 
