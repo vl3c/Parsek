@@ -4,7 +4,7 @@
 
 ![Parsek](img/ksp-parsek-stylized.jpg)
 
-*Persistent universe KSP with a timeline you can rewind: parallel and rewatchable missions, re-flyable dropped stages, and automated supply routes.*
+*Persistent universe KSP with a timeline you can rewind: parallel and rewatchable missions, re-flyable dropped stages, automated supply routes and more.*
 
 **Time-rewind mission recording and logistics for KSP1.** A persistent universe on a single timeline: finish a mission and go back to fly a new one in parallel, turn a cargo run into an automated supply route that keeps delivering to the vessels it docked with, go back and fly the stages you dropped, rewatch any of your missions, and get a NASA-style profile of every mission.
 
