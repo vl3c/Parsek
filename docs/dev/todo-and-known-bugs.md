@@ -20,6 +20,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## EVE2-LAUNCH-SAVE-GZIP-FNAME: Eve 2's launch save `parsek_rw_a58d88.sfs.gz` carries a gzip file-name header that Parsek's reader refuses [FILED 2026-12-12 from the owner's Steam save "Parsek C1" (logs on the owner's PC, `logs\2026-12-12_2321_steam-tech-sci`, `findings.md`, analyzer reports in `analysis2\`); OPEN; rewind, save files, medium]
+
+What happened: the recording analyzer (Dec 12 build) reports `INV9 unparsable-rewind-save recording=fea01c0b... rewindId=parsek_rw_a58d88 damaged=unsupported-flags` on tree "Eve 2 - Fly-by". The file `Parsek/Saves/parsek_rw_a58d88.sfs.gz` (403700 bytes, written 2026-12-12 12:06 UTC) is a valid gzip that a standard tool decodes, but its header flag byte is 8 (FNAME, embedded name `parsek_rw_a58d88.sfs`, gzip mtime 12:06:00 UTC). Parsek's own writer (`RewindFileContainer`) writes flag byte 0 and its reader refuses any other flags (`ReasonUnsupportedFlags`), so the analyzer finding is not an old-analyzer artifact: the game would refuse this launch save too. The other 10 launch saves and the 3 rewind points in that save have flags 0. The session's KSP.log (21:57-23:20) never touches it.
+
+Still to find out: which writer produced an FNAME gzip at 12:06 UTC (a session or script that compressed the plain `.sfs` with a stock gzip writer, or a Parsek path that writes through a library stream), and whether Rewind to Launch on Eve 2 fails in game. Fix options: make the reader skip the optional FEXTRA / FNAME / FCOMMENT / FHCRC header fields per RFC 1952 (the file itself is intact), and find the writer.
+
+---
+
 ## ~~WATCH-BOARD-FOLLOWS-AT-ONCE~~: a watched kerbal boarding a vessel held the camera 3 s, then counted 5 s, before moving to that vessel [FILED 2026-12-12 from the owner's Steam rewatch of 'Minmus 9 - CL' (build b4ff7bce80; logs on the owner's PC, `logs\2026-12-12_2153_steam-rewatch-6issues`, KSP.log 21:38:00-21:38:08); owner request: move the focus to the boarded vessel at once; FIXED 2026-12-12, branch `rewatch-board-follow` (1.0.5); design `docs/dev/design-mission-rewatch.md` 14.1 rule 6; xUnit `WatchContinuedPastBranchTests` (board / dock follow cells); watch, rewatch, medium]
 
 Cause: Valentina Kerman's EVA recording (#327) ends Boarded at UT 28009514.32, 2.6 s after its Board branch point (bpUT 28009511.72), the boarding animation. `GhostPlaybackLogic.RecordingContinuedPastBranchPoint` (the GS-8 guard: end UT past `bp.UT + CoalesceWindow + 1 s`) read that as "the vessel flew on past the split", so `FindNextWatchTarget` refused the different-vessel child (the lander's continuation, ghost #332, already spawned at 21:38:00.73), the watch held 3 s on the Boarded ending, the far watch ended, and the rewatch's next-ship pick counted "Next: Minmus 9 - CL Lander in 5" before the jump at 21:38:08.7.
