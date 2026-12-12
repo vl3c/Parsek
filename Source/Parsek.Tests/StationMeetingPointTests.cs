@@ -250,5 +250,334 @@ namespace Parsek.Tests
             Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, KerbinMu, out TwoBodyOrbit orbit));
             Assert.True(Dist(orbit.GetPositionAtUT(1234.0), mp.Inertial) < 1e-3);
         }
+
+        // ---- The meeting point's velocity (owner ruling 2026-12-12, fable review E1) ---------
+
+        private static OrbitSegment Conic(double sma, double ecc, double inc = 5.0)
+            => new OrbitSegment
+            {
+                startUT = 0.0, endUT = 1e7, bodyName = "Kerbin",
+                semiMajorAxis = sma, eccentricity = ecc, inclination = inc,
+                longitudeOfAscendingNode = 30.0, argumentOfPeriapsis = 40.0,
+                meanAnomalyAtEpoch = 0.5, epoch = 0.0,
+            };
+
+        private static TwoBodyOrbit StoredOrbit(OrbitSegment seg)
+        {
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, KerbinMu, out TwoBodyOrbit o));
+            return o;
+        }
+
+        private static Vector3d VelocityOf(OrbitSegment seg, double ut)
+        {
+            StoredOrbit(seg).GetStateAtUT(ut, out _, out Vector3d v);
+            return v;
+        }
+
+        // The recorder's view of a vessel on the conic: body-fixed samples at each UT.
+        private static TrajectoryPoint SampleOn(OrbitSegment seg, double ut)
+        {
+            Vector3d p = StoredOrbit(seg).GetPositionAtUT(ut);
+            Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(p, Kerbin, ut,
+                out double lat, out double lon, out double alt));
+            return Sample(ut, lat, lon, alt, Unit(0f, 0f, 0f, 1f));
+        }
+
+        [Theory]
+        [InlineData(700000.0, 0.001, 0.02)]
+        [InlineData(700000.0, 0.001, 1.0)]
+        [InlineData(700000.0, 0.001, 10.0)]
+        [InlineData(1000000.0, 0.3, 0.02)]
+        [InlineData(1000000.0, 0.3, 5.0)]
+        [InlineData(1000000.0, 0.3, 10.0)]
+        [InlineData(10000000.0, 0.001, 10.0)]
+        public void CoastingVelocity_OnAConic_IsTheConicVelocity(double sma, double ecc, double span)
+        {
+            OrbitSegment seg = Conic(sma, ecc);
+            TwoBodyOrbit o = StoredOrbit(seg);
+            // Near periapsis for the eccentric orbit, where the acceleration and its rate peak.
+            double ta = 0.98 * o.Period;
+            double tb = ta + span;
+            Vector3d pa = o.GetPositionAtUT(ta), pb = o.GetPositionAtUT(tb);
+            foreach (double ut in new[] { ta, 0.5 * (ta + tb), tb, tb + 0.9, ta - 0.9 })
+            {
+                Assert.True(StationMeetingPointMath.TryCoastingVelocity(pa, ta, pb, tb, ut, KerbinMu, out Vector3d v));
+                double err = Dist(v, VelocityOf(seg, ut));
+                Assert.True(err < 0.005, "span " + span + " ut " + ut + " error " + err + " m/s");
+                // Either order.
+                Assert.True(StationMeetingPointMath.TryCoastingVelocity(pb, tb, pa, ta, ut, KerbinMu, out Vector3d w));
+                Assert.True(Dist(v, w) < 1e-9);
+            }
+        }
+
+        [Fact]
+        public void CoastingVelocity_RefusesAZeroOrLongSpanOrAFarInstant()
+        {
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            TwoBodyOrbit o = StoredOrbit(seg);
+            Vector3d p0 = o.GetPositionAtUT(100.0);
+            Assert.False(StationMeetingPointMath.TryCoastingVelocity(p0, 100.0, p0, 100.0, 100.0, KerbinMu, out _));
+            double tooLong = 100.0 + StationMeetingPointMath.MaxVelocitySampleSpanSeconds + 0.5;
+            Assert.False(StationMeetingPointMath.TryCoastingVelocity(
+                p0, 100.0, o.GetPositionAtUT(tooLong), tooLong, 100.0, KerbinMu, out _));
+            Assert.False(StationMeetingPointMath.TryCoastingVelocity(
+                p0, 100.0, o.GetPositionAtUT(101.0), 101.0, 105.0, KerbinMu, out _));
+            Assert.False(StationMeetingPointMath.TryCoastingVelocity(
+                p0, 100.0, o.GetPositionAtUT(101.0), 101.0, 100.0, 0.0, out _));
+        }
+
+        // ---- A dock's station velocity: the station's, never the docking ship's ----------------
+
+        private const double DockUT = 2002.25;
+
+        // The docking ship: on the station's path at the dock, closing at `closing` m/s prograde
+        // (its own conic through the station's position with that extra speed).
+        private static OrbitSegment ClosingConic(OrbitSegment station, double ut, double closing)
+        {
+            StoredOrbit(station).GetStateAtUT(ut, out Vector3d p, out Vector3d v);
+            double m = Math.Sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+            var nv = new Vector3d(v.x + v.x / m * closing, v.y + v.y / m * closing, v.z + v.z / m * closing);
+            return StationOrbitMatchTests.SegmentFromState(p, nv, ut);
+        }
+
+        private static Recording ChaserClosingAt(OrbitSegment station, double closing)
+        {
+            OrbitSegment chaserConic = ClosingConic(station, DockUT, closing);
+            var pts = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 10; i++)
+                pts.Add(SampleOn(chaserConic, 1998.0 + 0.5 * i));
+            return ChaserWith(Absolute(1998.0, DockUT, pts.ToArray()));
+        }
+
+        private static Recording StackWith(params TrackSection[] sections)
+        {
+            var rec = new Recording { RecordingId = "stack", VesselPersistentId = 222 };
+            rec.TrackSections.AddRange(sections);
+            return rec;
+        }
+
+        private static TrackSection Coasting(TrackSection sec)
+        {
+            sec.environment = SegmentEnvironment.ExoBallistic;
+            return sec;
+        }
+
+        // The stack after the dock: samples on the station's conic from `first`, every `step` s.
+        private static Recording StackOn(OrbitSegment station, double first, double step, int count,
+            SegmentEnvironment env = SegmentEnvironment.ExoBallistic)
+        {
+            var pts = new List<TrajectoryPoint>();
+            for (int i = 0; i < count; i++)
+                pts.Add(SampleOn(station, first + step * i));
+            TrackSection sec = Absolute(DockUT, first + step * Math.Max(0, count - 1) + 0.02, pts.ToArray());
+            sec.environment = env;
+            return StackWith(sec);
+        }
+
+        private static StationLiveOrbit LiveOn(OrbitSegment seg) => new StationLiveOrbit
+        {
+            Found = true, Elements = seg, BodyGravParameter = KerbinMu, BodyRadius = KerbinRadius,
+            BodyHasAtmosphere = true, BodyAtmosphereDepth = 70000.0,
+        };
+
+        // catches: the docking ship's samples (which close on the station at its contact speed)
+        // being read as the station's velocity: an unchanged station would then read Moved by
+        // the closing speed (the LSD-2 fixture's dock source read 0.93 m/s that way).
+        [Fact]
+        public void FromDockBranchPoint_TheChasersSamplesNeverGiveTheVelocity()
+        {
+            OrbitSegment station = Conic(700000.0, 0.001);
+            Recording chaser = ChaserClosingAt(station, 0.93);
+
+            // Between samples, on a sample, past the last within the clamp: a position, no velocity.
+            foreach (double dockUT in new[] { 2001.75, DockUT, 2002.9 })
+            {
+                Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, dockUT, Bodies, out StationMeetingPoint mp));
+                Assert.False(mp.HasVelocity, "dock " + dockUT);
+                Assert.Equal(StationVelocitySource.None, mp.VelocitySource);
+                Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, dockUT, null, null, Bodies, out mp));
+                Assert.False(mp.HasVelocity, "dock " + dockUT + " (no stack, no station recording)");
+            }
+
+            // A chaser on rails at the dock (a checkpoint conic): still no velocity.
+            var onRails = new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = 0.0, endUT = 5000.0,
+                checkpoints = new List<OrbitSegment> { ClosingConic(station, DockUT, 0.93) },
+            };
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(ChaserWith(onRails), DockUT, Bodies, out StationMeetingPoint c));
+            Assert.False(c.HasVelocity);
+
+            // Without a velocity the unchanged station matches on the distance alone.
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, DockUT, Bodies, out StationMeetingPoint m));
+            StationOrbitMatchResult r = StationOrbitMatch.Classify(m, null, LiveOn(station));
+            Assert.Equal(StationOrbitClass.Match, r.Class);
+            Assert.True(double.IsNaN(r.SpeedDeltaMetersPerSecond));
+        }
+
+        // catches: the stack's velocity not carried back to the dock UT (2.5 s of gravity is
+        // about 19 m/s in low orbit), the couple's own sample at the dock read as a coasting
+        // one, or the docking ship's velocity winning over the stack's.
+        [Theory]
+        [InlineData(0.04, 3.0)]   // LSD-1's shape: first sample 0.04 s after the dock, 3 s apart
+        [InlineData(0.06, 1.22)]  // LSD-2's shape
+        [InlineData(2.5, 0.2)]
+        [InlineData(9.5, 0.5)]
+        public void FromDockBranchPoint_TheDockedStackGivesTheStationVelocity(double firstAfter, double step)
+        {
+            OrbitSegment station = Conic(700000.0, 0.001);
+            Recording chaser = ChaserClosingAt(station, 0.93);
+            Recording stack = StackOn(station, DockUT + firstAfter, step, 4);
+            // The couple's own sample AT the dock (the merged child's seed) is not a coasting one.
+            stack.TrackSections[0].frames.Insert(0, SampleOn(ClosingConic(station, DockUT, 0.93), DockUT));
+
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, DockUT, stack, null, Bodies,
+                out StationMeetingPoint mp));
+            Assert.True(mp.HasVelocity);
+            Assert.Equal(StationVelocitySource.DockedStack, mp.VelocitySource);
+            double err = Dist(mp.InertialVelocity, VelocityOf(station, DockUT));
+            Assert.True(err < 0.01, "stack velocity error " + err + " m/s");
+
+            StationOrbitMatchResult r = StationOrbitMatch.Classify(mp, null, LiveOn(station));
+            Assert.Equal(StationOrbitClass.Match, r.Class);
+            Assert.True(r.SpeedDeltaMetersPerSecond < 0.01, "speed delta " + r.SpeedDeltaMetersPerSecond);
+        }
+
+        // catches: a stack that burned right after the dock, or one first sampled long after it,
+        // being read as the station's velocity at the dock; the station's own recording not
+        // taking over; and the stack winning over it when both exist.
+        [Fact]
+        public void FromDockBranchPoint_StackRefusals_FallBackToTheStationRecording()
+        {
+            OrbitSegment station = Conic(700000.0, 0.001);
+            Recording chaser = ChaserClosingAt(station, 0.93);
+            Recording burning = StackOn(station, DockUT + 0.05, 0.5, 4, SegmentEnvironment.ExoPropulsive);
+            Recording late = StackOn(station, DockUT + StationMeetingPointMath.MaxVelocitySampleSpanSeconds + 1.0, 0.5, 4);
+            Recording single = StackOn(station, DockUT + 0.05, 0.5, 1);
+            var pts = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 8; i++)
+                pts.Add(SampleOn(station, 1999.0 + 0.5 * i));
+            Recording own = StackWith(Coasting(Absolute(1999.0, 2003.0, pts.ToArray())));
+
+            foreach (Recording stack in new[] { burning, late, single, null })
+            {
+                Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, DockUT, stack, null, Bodies,
+                    out StationMeetingPoint none));
+                Assert.False(none.HasVelocity);
+
+                Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, DockUT, stack, own, Bodies,
+                    out StationMeetingPoint mp));
+                Assert.True(mp.HasVelocity);
+                Assert.Equal(StationVelocitySource.StationRecording, mp.VelocitySource);
+                double err = Dist(mp.InertialVelocity, VelocityOf(station, DockUT));
+                Assert.True(err < 0.01, "station recording velocity error " + err + " m/s");
+            }
+
+            // Both: the stack decides.
+            Recording good = StackOn(station, DockUT + 0.05, 0.5, 4);
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, DockUT, good, own, Bodies,
+                out StationMeetingPoint both));
+            Assert.Equal(StationVelocitySource.DockedStack, both.VelocitySource);
+
+            // A station recording that does not coast there, or is sampled too sparsely, gives none.
+            TrackSection burningSection = Absolute(1999.0, 2003.0, pts.ToArray());
+            burningSection.environment = SegmentEnvironment.ExoPropulsive;
+            Recording ownBurning = StackWith(burningSection);
+            Recording ownSparse = StackWith(Coasting(Absolute(1980.0, 2030.0, SampleOn(station, 1980.0), SampleOn(station, 2030.0))));
+            foreach (Recording bad in new[] { ownBurning, ownSparse })
+            {
+                Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, DockUT, null, bad, Bodies,
+                    out StationMeetingPoint mp));
+                Assert.False(mp.HasVelocity);
+            }
+        }
+
+        // catches: a stack or station on rails (a checkpoint conic) giving no velocity, or the
+        // conic read at the wrong instant.
+        [Fact]
+        public void FromDockBranchPoint_StackOrStationOnRails_GivesTheConicVelocity()
+        {
+            OrbitSegment station = Conic(700000.0, 0.01, 3.0);
+            Recording chaser = ChaserClosingAt(station, 0.93);
+            var rails = new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                environment = SegmentEnvironment.ExoBallistic,
+                startUT = DockUT + 0.5,
+                endUT = 5000.0,
+                checkpoints = new List<OrbitSegment> { station },
+            };
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, DockUT, StackWith(rails), null, Bodies,
+                out StationMeetingPoint mp));
+            Assert.Equal(StationVelocitySource.DockedStack, mp.VelocitySource);
+            Assert.True(Dist(mp.InertialVelocity, VelocityOf(station, DockUT)) < 1e-6);
+
+            rails.startUT = 0.0;
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, DockUT, null, StackWith(rails), Bodies,
+                out StationMeetingPoint own));
+            Assert.Equal(StationVelocitySource.StationRecording, own.VelocitySource);
+            Assert.True(Dist(own.InertialVelocity, VelocityOf(station, DockUT)) < 1e-6);
+        }
+
+        // catches: the conic carry going the wrong way in time or dropping the gravity term.
+        [Fact]
+        public void CarryOnConic_IsTheConicVelocityAtTheOtherInstant()
+        {
+            OrbitSegment seg = Conic(1000000.0, 0.3);
+            TwoBodyOrbit o = StoredOrbit(seg);
+            o.GetStateAtUT(500.0, out Vector3d p, out Vector3d v);
+            foreach (double to in new[] { 500.0, 497.5, 510.0, 300.0 })
+            {
+                Assert.True(StationMeetingPointMath.TryCarryOnConic(p, v, 500.0, to, KerbinMu, out Vector3d w));
+                Assert.True(Dist(w, VelocityOf(seg, to)) < 1e-6, "to " + to);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void FromRelativeSection_CarriesTheStationVelocity(bool ownerIsStation)
+        {
+            // The station on a conic; the chaser held 300 m off it in the station's frame (a
+            // fixed attitude), sampled every 0.2 s the way the recorder writes a Relative section.
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            Quaternion a = Unit(0.1f, 0.7f, -0.2f, 0.6f);
+            Quaternion f = Unit(-0.3f, 0.2f, 0.5f, 0.75f);
+            var offset = new Vector3(120f, -40f, 300f);
+            var frames = new List<TrajectoryPoint>();
+            var shadow = new List<TrajectoryPoint>();
+            for (int i = 0; i < 6; i++)
+            {
+                double ut = 3000.0 + 0.2 * i;
+                TrajectoryPoint st = SampleOn(seg, ut);
+                if (ownerIsStation)
+                {
+                    shadow.Add(st);
+                    continue;
+                }
+                TrackSection one = AuthorRelativeSection(ut, st.latitude, st.longitude, st.altitude, a, f, offset);
+                frames.Add(one.frames[0]);
+                shadow.Add(one.bodyFixedFrames[0]);
+            }
+            var sec = new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative,
+                startUT = 3000.0,
+                endUT = 3001.0,
+                anchorVesselId = 999,
+                frames = ownerIsStation ? new List<TrajectoryPoint>() : frames,
+                bodyFixedFrames = shadow,
+            };
+
+            // The first sample (velocity from the next one) and the last (from the previous one).
+            foreach (double notBefore in new[] { 3000.0, 3001.0 })
+            {
+                Assert.True(StationMeetingPointMath.TryFromRelativeSection(sec, notBefore, ownerIsStation, Bodies,
+                    out StationMeetingPoint mp));
+                Assert.True(mp.HasVelocity);
+                double err = Dist(mp.InertialVelocity, VelocityOf(seg, mp.UT));
+                Assert.True(err < 0.01, "notBefore " + notBefore + " velocity error " + err + " m/s");
+            }
+        }
     }
 }

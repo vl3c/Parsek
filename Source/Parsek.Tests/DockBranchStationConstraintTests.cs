@@ -516,9 +516,44 @@ namespace Parsek.Tests
                 " reason=" + (r1.Reason ?? r1.Match.Reason ?? "-"));
             Assert.Equal(StationLockState.Locked, r1.State);
             Assert.True(r1.DockSourced);
+            // The station's velocity at the dock is the docked stack's (its first coasting
+            // samples after the dock), not the docking ship's contact velocity (0.93 m/s off).
+            // Measured 0.087 m/s (the docking ship itself read 0.93 m/s: its closing speed).
+            AssertSpeedReading(output, "LSD-2 dock source", r1.Match.SpeedDeltaMetersPerSecond,
+                r1.Meeting.VelocitySource, StationVelocitySource.DockedStack, 0.0, 0.3);
+            Assert.Equal("f049901e1f4641ffae490b2f52b1d55e", docks[0].DockedStack?.RecordingId);
+            Assert.Null(docks[0].StationRecording);
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(docks[0].Carrier, docks[0].UT,
+                StationMeetingPointTests.Bodies, out StationMeetingPoint chaserOnly));
+            Assert.False(chaserOnly.HasVelocity, "the docking ship's own samples must never give the station's velocity");
             Assert.Equal(1, CountVesselOrbital(y));
             Assert.True(Math.Abs(r1.BiasSeconds) < 0.05 * r1.Match.PeriodSeconds,
                 "the live stack 2.5 s after the dock should sit close to the recorded meeting point");
+        }
+
+        // The speed check's reading over a real fixture (owner ruling 2026-12-12, fable review
+        // E1): where the station's recorded velocity came from and how far the live station's
+        // differs, written to the test output and bounded under the speed limit.
+        internal static void AssertSpeedReading(ITestOutputHelper output, string label,
+            double speedDelta, StationVelocitySource from, StationVelocitySource expectedFrom,
+            double atLeast, double atMost)
+        {
+            output.WriteLine(label + ": speedDelta=" + speedDelta.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)
+                + " m/s speedFrom=" + from + " limit=" + StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(expectedFrom, from);
+            Assert.InRange(speedDelta, atLeast, atMost);
+            Assert.True(atMost < StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond);
+        }
+
+        /// <summary>The speedDelta= / speedFrom= tokens of a StationMeeting or Station loop line.</summary>
+        internal static double ParseSpeedDelta(string line, out StationVelocitySource from)
+        {
+            var d = System.Text.RegularExpressions.Regex.Match(line, @" speedDelta=([0-9.]+)m/s");
+            var f = System.Text.RegularExpressions.Regex.Match(line, @" speedFrom=([A-Za-z]+)");
+            Assert.True(d.Success, "no speedDelta in: " + line);
+            Assert.True(f.Success, "no speedFrom in: " + line);
+            from = (StationVelocitySource)Enum.Parse(typeof(StationVelocitySource), f.Groups[1].Value);
+            return double.Parse(d.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
         }
 
         internal static ConfigNode FindNodeWithChild(ConfigNode node, string childName)
@@ -628,6 +663,12 @@ namespace Parsek.Tests
             Assert.Equal(LiveStationMatch.Link, live.LastMatch);
             Assert.Equal(StationOrbitClass.Match, after.Match.Class);
             Assert.Equal(StationLockState.Locked, after.State);
+            // The dock's meeting point: the docked stack (be48cb1e + the station, its first
+            // samples 0.04 s and 3.04 s after the dock) against the undock-returned piece,
+            // measured 0.152 m/s.
+            Assert.True(after.DockSourced);
+            AssertSpeedReading(output, "LSD-1 dock source", after.Match.SpeedDeltaMetersPerSecond,
+                after.Meeting.VelocitySource, StationVelocitySource.DockedStack, 0.0, 0.4);
             Assert.Equal(1, CountVesselOrbital(y));
             Assert.Equal(recordedPid, y.Constraints.Single(k => k.Kind == ConstraintKind.VesselOrbital).AnchorVesselPid);
         }

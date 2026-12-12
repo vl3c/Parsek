@@ -97,9 +97,9 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void TheWalkIsNotVacuous()
         {
-            Assert.Equal(73, LogisticsHoldClauses.All.Count);
+            Assert.Equal(83, LogisticsHoldClauses.All.Count);
             Assert.Equal(12, LogisticsRejectClauses.All.Count);
-            Assert.Equal(73, DeclaredConstants(typeof(LogisticsHoldClauses)).Count);
+            Assert.Equal(83, DeclaredConstants(typeof(LogisticsHoldClauses)).Count);
             Assert.Equal(12, DeclaredConstants(typeof(LogisticsRejectClauses)).Count);
         }
 
