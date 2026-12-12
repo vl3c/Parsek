@@ -463,7 +463,7 @@ is `docs/dev/design-ui-basic-advanced.md` section 4.5. In short:
   `Collapse this mission` / `Expand this mission`), the muted summary (body, duration, crew,
   outcome, and in Advanced the amber `Next launch T- ...` of a looping mission), then
   (Advanced) `Loop [x] every [N] [unit]` (there is no delete); `Rewind` or `Forward` in the Interact
-  column under `Watch`, at the same width. A route-bound tree reads `Looped by route` instead of the loop row.
+  column under `Watch`, at the same width. A route-bound tree draws a `Route` button instead of the loop row (both modes, left of Log; it opens the Logistics window on that route).
 - Loop toggle (`CommitMissionLoopToggle` -> `MissionStore.SetLoopEnabled(mission, on, UT)`) is
   not drawn on a route-bound tree (`RouteTreeGuard` mutual exclusion: logistics is the
   downstream consumer).

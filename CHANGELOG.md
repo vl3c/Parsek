@@ -40,6 +40,8 @@ Not released yet.
 
 - **A supply route's row has a Watch button** that follows its delivery ghost in flight; Log moved
   into the route's details, under Rename and Delete.
+- **A mission run by a supply route has a Route button** (was the words "Run by route") that opens
+  Logistics on that route.
 - **A route's Update parts button is now Add docked modules**, with a hover that says when to
   press it.
 - **Route intervals and transit times read in game time** ("4m 42s", "1y 3d 2h"), not decimal

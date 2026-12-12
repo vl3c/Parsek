@@ -264,8 +264,8 @@ steps = [
 
   # --- the Missions window over a route-bound corpus ---
   # What is new here against GUI-1's pair of the same two tabs is the DATA: four missions,
-  # three of them route-backed, so the Missions tab draws the `Looped by route` header
-  # label with its greyed Loop control and the Recordings tab draws the route-bound greyed
+  # three of them route-backed, so the Missions tab draws the `Route` button in place of
+  # the Loop control and the Recordings tab draws the route-bound greyed
   # Loop toggles (`AnyRecordingRouteBound` scans every committed recording). Neither needs
   # a click; both are invisible on a corpus with no routes.
   { cmd = "UiAction", args = { op = "open", window = "missions" }, expect = "OK" },
