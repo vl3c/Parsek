@@ -138,8 +138,8 @@ namespace Parsek
 
         /// <summary>
         /// The ledger rows the state an in-session load goes back to already held, for the
-        /// live-only pass's cheat judgement (<see cref="LiveOnlyIncome.ShouldDropOnLoad"/>): a
-        /// cheat row is judged by when it was made, never by its UT. A stock revert's target
+        /// live-only pass's judgement (<see cref="LiveOnlyIncome.ShouldDropOnLoad"/>): a cheat
+        /// row or a mission or mod income row is judged by when it was made, never by its UT. A stock revert's target
         /// holds the remembered rows of its flight entry (the set the revert prune keeps, O2);
         /// a backwards in-session load's save holds its own <c>GAME_STATE/LEDGER</c> rows.
         /// Null (the UT decides) for every other kind, for a revert with no remembered target

@@ -655,8 +655,9 @@ namespace Parsek.Tests
             Assert.False(LiveOnlyIncome.ShouldDropOnLoad(row, LoadKind.StockRevert, 185795.0, null));
             Assert.True(LiveOnlyIncome.ShouldDropOnLoad(row, LoadKind.StockRevert, 185788.0, null));
         }
-        // Mission income: a plain rewind drops it after the loaded UT (a cheat row is kept,
-        // owner ruling 2026-12-11), so the held-window cut stays visible.
+        // Mission income: a plain rewind keeps it on both sides of the save's UT (owner ruling
+        // 2026-12-11, "keep it, count it once"); the walk at the wound-back clock still credits
+        // the lead window's income, which the rewind save's world holds.
         private static GameAction MissionIncome(double ut, float funds) =>
             new GameAction
             {
@@ -668,25 +669,25 @@ namespace Parsek.Tests
             };
 
         [Fact]
-        public void PlainRewind_KeepsLiveOnlyIncomeEarnedInTheLeadWindow_DropsOnlyIncomeAfterTheSave()
+        public void PlainRewind_KeepsLiveOnlyIncomeEarnedInTheLeadWindow_AndAfterTheSave()
         {
             var window = MissionIncome(SaveUT - 5.0, 1000f);
             var after = MissionIncome(SaveUT + 30.0, 500f);
             AddAll(FundsSeed(10000f), window, after);
 
-            // The defect: the wound-back clock as the drop UT forgets the window's income.
-            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(window, LoadKind.PlainRewind,
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(window, LoadKind.PlainRewind,
                 ParsekScenario.ResolvePlainRewindBreakUT(WoundBackUT, SaveUT), null));
 
             double worldUT = ParsekScenario.ResolvePlainRewindWorldUT(WoundBackUT, SaveUT, double.NaN);
             Assert.Equal(SaveUT, worldUT);
-            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, worldUT));
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, worldUT));
             Assert.Contains(window, Ledger.Actions);
-            Assert.DoesNotContain(after, Ledger.Actions);
+            Assert.Contains(after, Ledger.Actions);
 
             LedgerHeldWindow.SetAtRewind(WoundBackUT, SaveUT, double.NaN);
             LedgerOrchestrator.RecalculateAndPatch(WoundBackUT, suppressSuspiciousDrawdownWarnings: true);
-            // The rewind save's world holds the cheat: the pool is not written 1000 low.
+            // The rewind save's world holds the window's income: the pool is not written 1000
+            // low, and the kept income after the save waits for its own UT.
             Assert.Equal(11000.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
         }
 

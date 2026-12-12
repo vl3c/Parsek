@@ -13,7 +13,8 @@ namespace Parsek.Tests
     /// back, a Re-Fly start, a Discard Re-fly) and re-applied when the clock reaches it; a
     /// stock revert and an unannounced backwards load drop only a cheat made after the loaded
     /// state was saved (judged by the rows that state held, never by UT), a cold load reads the
-    /// save's own ledger, and mission and mod income keep the 2026-10-26 drop (ruling Q4).
+    /// save's own ledger. Mission and mod income follow the same keep rule (owner ruling
+    /// 2026-12-11 "keep it, count it once", <see cref="ModIncomeKeepCountOnceTests"/>).
     /// A re-applied cheat loss stops at 0 and is not held for in advance (ruling Q3).
     /// </summary>
     [Collection("Sequential")]
@@ -136,15 +137,16 @@ namespace Parsek.Tests
         }
 
         // catches: a cheat row dropped on Parsek's own time travel, a cheat kept on a stock
-        // revert or a quickload, mission or mod income kept anywhere it used to drop, a
+        // revert or a quickload with no held set, mission or mod income judged apart from a
+        // cheat (owner ruling 2026-12-11, "keep it, count it once"), a
         // contract completion and its strategy leg judged apart, or a row on or before the
         // loaded UT dropped.
         [Theory]
         [InlineData("Cold", false, false)]
         [InlineData("InSessionOther", false, false)]
-        [InlineData("PlainRewind", false, true)]
-        [InlineData("ReFlyStart", false, true)]
-        [InlineData("DiscardReFly", false, true)]
+        [InlineData("PlainRewind", false, false)]
+        [InlineData("ReFlyStart", false, false)]
+        [InlineData("DiscardReFly", false, false)]
         [InlineData("StockRevert", true, true)]
         [InlineData("QuickloadFlight", true, true)]
         public void EveryLoadKind_x_EveryLiveOnlyRowKind(string kindName, bool dropsCheats, bool dropsOtherIncome)
@@ -168,8 +170,9 @@ namespace Parsek.Tests
             Assert.Contains(rows.CheatGainBefore, Ledger.Actions);
             Assert.Equal((dropsCheats ? 7 : 0) + (dropsOtherIncome ? 2 : 0), dropped);
 
-            bool keepsCheats = !dropsCheats && dropsOtherIncome;
-            Assert.Equal(keepsCheats, LiveOnlyIncome.IsTimelineTravelLoad(kind));
+            Assert.Equal(dropsCheats, dropsOtherIncome);
+            bool keepsCheats = LiveOnlyIncome.IsTimelineTravelLoad(kind);
+            Assert.Equal(keepsCheats, StockShadowTakeBack.IsTimeTravelLoad(kind) && !dropsCheats);
             if (keepsCheats)
             {
                 string kept = logLines.Single(l => l.Contains("[INFO][LiveOnlyIncome]")
@@ -181,8 +184,12 @@ namespace Parsek.Tests
                     "ContractComplete@180", "ReputationEarning@180", "KerbalHire@190",
                 })
                     Assert.Contains(named, kept);
-                Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]")
-                    && l.Contains("kind=" + kind) && l.Contains("dropped 2 live-only income row(s)"));
+                string keptIncome = logLines.Single(l => l.Contains("[INFO][LiveOnlyIncome]")
+                    && l.Contains("Time-travel load kind=" + kind + " loadedUT=100: kept 2 mission or mod income "
+                        + "row(s) after it, re-applied when the clock reaches them and counted once"));
+                Assert.Contains("FundsEarning reason=Mission funds=300@195", keptIncome);
+                Assert.Contains("FundsEarning reason=SomeModReason funds=400@196", keptIncome);
+                Assert.DoesNotContain(logLines, l => l.Contains("dropped") && l.Contains("live-only income row(s)"));
             }
             else
             {
@@ -216,15 +223,17 @@ namespace Parsek.Tests
         }
 
         // catches: the Re-Fly start's second pass (on the restored bundle) dropping the cheat
-        // the in-session pass kept.
+        // or the mission income the in-session pass kept.
         [Fact]
-        public void ReFlyBundleRestore_KeepsTheCheat_DropsMissionIncome()
+        public void ReFlyBundleRestore_KeepsTheCheat_AndMissionIncome()
         {
             RowSet rows = AddRows();
-            Assert.Equal(2, LiveOnlyIncome.DropAfterReFlyBundleRestore(100, 120));
+            Assert.Equal(0, LiveOnlyIncome.DropAfterReFlyBundleRestore(100, 120));
             foreach (GameAction cheat in rows.CheatsAfter)
                 Assert.Contains(cheat, Ledger.Actions);
-            Assert.DoesNotContain(rows.Mission, Ledger.Actions);
+            Assert.Contains(rows.Mission, Ledger.Actions);
+            Assert.Contains(rows.Mod, Ledger.Actions);
+            Assert.Contains(logLines, l => l.Contains("Time-travel load kind=ReFlyStart loadedUT=100: kept 2 mission or mod income row(s)"));
             Assert.Contains(logLines, l => l.Contains("Time-travel load kind=ReFlyStart loadedUT=100: kept 7 cheat row(s)"));
         }
 
@@ -349,10 +358,11 @@ namespace Parsek.Tests
             Assert.DoesNotContain(cheat, Ledger.Actions);
         }
 
-        // catches: the held set keeping mission or mod income (ruling Q4: only the reason and
-        // the load kind decide for those), or a held row with no id matching.
+        // catches: the held set judging mission or mod income apart from a cheat (owner ruling
+        // 2026-12-11, "keep it, count it once": the same held rule), or a held row with no id
+        // matching.
         [Fact]
-        public void HeldSet_KeepsCheatsOnly()
+        public void HeldSet_KeepsCheatsAndModIncomeAlike()
         {
             var mission = new GameAction
             {
@@ -361,8 +371,9 @@ namespace Parsek.Tests
             };
             var cheat = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 5000, 150);
             Func<string, bool> everything = id => true;
-            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(mission, LoadKind.QuickloadFlight, 100, null, everything));
-            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(mission, LoadKind.StockRevert, 100, null, everything));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(mission, LoadKind.QuickloadFlight, 100, null, everything));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(mission, LoadKind.StockRevert, 100, null, everything));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(mission, LoadKind.StockRevert, 100, null, id => false));
             Assert.False(LiveOnlyIncome.ShouldDropOnLoad(cheat, LoadKind.QuickloadFlight, 100, null, everything));
             Assert.False(LiveOnlyIncome.ShouldDropOnLoad(cheat, LoadKind.StockRevert, 100, null, everything));
             Assert.True(LiveOnlyIncome.ShouldDropOnLoad(cheat, LoadKind.StockRevert, 100, null, id => false));

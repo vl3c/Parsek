@@ -1001,7 +1001,9 @@ namespace Parsek
         /// </summary>
         internal void ProcessLabEarning(GameAction action)
         {
-            double credit = (double)action.ScienceAwarded;
+            // Mission and mod income another timeline already earned is not credited again
+            // (LiveOnlyIncomeAbsorb; 0 on every other row).
+            double credit = (double)action.ScienceAwarded - (double)action.LiveOnlyAbsorbed;
             if (!(credit > 0.0))
             {
                 action.EffectiveScience = 0f;
@@ -1386,7 +1388,7 @@ namespace Parsek
                 case GameActionType.ScienceLabEarning:
                     // A repeated orbital survey is not counted (3.15 step 7).
                     if (!action.Effective) return false;
-                    delta = (double)action.ScienceAwarded;
+                    delta = (double)action.ScienceAwarded - (double)action.LiveOnlyAbsorbed;
                     return true;
                 case GameActionType.StrategyActivate:
                     delta = -(double)action.SetupScienceCost;

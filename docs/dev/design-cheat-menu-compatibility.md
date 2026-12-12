@@ -6,7 +6,10 @@ that could break the Parsek systems, ledger, recording consistency, saves"), own
 2026-12-07 (decision cards: a rewind undoes every cheat change; Hack Gravity is refused; "every
 cheat gain and loss gets its own ledger row, so everything is consistent"). Amended by owner
 ruling 2026-12-11 (todo CHEAT-REAPPLY-ON-TIMELINE-TRAVEL): a cheat is re-applied from the timeline
-after Parsek's own time travel instead of undone by it (rules 1, 2 and 4). Audit write-up with the
+after Parsek's own time travel instead of undone by it (rules 1, 2 and 4); mission and mod income
+follows the same rule and is counted once against a repeat of its reason (owner ruling 2026-12-11
+"keep it, count it once", todo MOD-INCOME-KEEP-COUNT-ONCE; design
+`docs/parsek-game-actions-and-resources-recorder-design.md` 3.15 item 9). Audit write-up with the
 full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)".
 
 ## 1. Game rules for the player

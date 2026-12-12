@@ -115,8 +115,9 @@ namespace Parsek
         RestoredWorldCarry,
         /// <summary>Live-only ledger rows (<c>GameAction.IncomeReason</c> set: debug-menu cheats,
         /// mission and mod income) after the load's cutoff: <c>LiveOnlyIncome.ShouldDropOnLoad</c>
-        /// keeps the cheats on Parsek's own time travel (owner ruling 2026-12-11) and drops the
-        /// rest on a time-travel load.</summary>
+        /// keeps every one on Parsek's own time travel (owner rulings 2026-12-11; mission and mod
+        /// income counted once, <c>LiveOnlyIncomeAbsorb</c>) and, on a stock revert or a backwards
+        /// load, drops only the ones made after the loaded state was saved.</summary>
         LiveOnlyLedgerRows,
     }
 
@@ -904,23 +905,26 @@ namespace Parsek
                         + "retire of the untagged rows made after the save. Live-only rows (cheats, mission and mod "
                         + "income) have their own cell: LiveOnlyLedgerRows";
 
-        // Owner ruling 2026-12-11 (todo CHEAT-REAPPLY-ON-TIMELINE-TRAVEL): a debug-menu cheat
-        // row is kept on Parsek's own time travel and re-applied when the clock reaches it;
-        // mission and mod income keep the 2026-10-26 drop (design 3.15 item 9).
+        // Owner rulings 2026-12-11 (todos CHEAT-REAPPLY-ON-TIMELINE-TRAVEL and
+        // MOD-INCOME-KEEP-COUNT-ONCE): every live-only row is kept on Parsek's own time travel
+        // and re-applied when the clock reaches it; mission and mod income is counted once
+        // against a repeat of its reason (design 3.15 item 9).
         private const string LiveOnlyCheatsKept =
             "LiveOnlyIncome.DropAfterTimeTravelLoad -> ShouldDropOnLoad keeps every cheat row (reason Cheating: a "
             + "currency change, a debug-menu contract completion with its strategy legs, a Create kerbal hire) "
             + "after the loaded UT, re-applied by the recalculation when the clock reaches it (owner ruling "
-            + "2026-12-11), and drops mission and mod income after it (StockPoolReference.ForgetCounted)";
+            + "2026-12-11), and keeps mission and mod income after it the same way, counted once: the walk "
+            + "credits the larger of what each timeline earned under its reason and currency "
+            + "(LiveOnlyIncomeAbsorb, owner ruling 2026-12-11 \"keep it, count it once\"); nothing is dropped";
 
         // A stock revert and a backwards in-session load undo only the cheats made after the
         // loaded state was saved (review of 9e5c19a4e7): judged by row id against what that
         // state held, never by UT, so a cheat an earlier rewind kept stays.
         private const string LiveOnlyDroppedCheatsHeldKept =
             "ParsekScenario.OnLoad in-session branch -> LiveOnlyIncome.DropAfterTimeTravelLoad at the loaded world "
-            + "UT drops mission and mod income after it and every cheat row after it the loaded state did not hold "
-            + "(ResolveRowsHeldByLoadedState: a cheat made after that state was saved), except a debug-menu Create "
-            + "kerbal a committed recording flew; a cheat row it held (an earlier rewind kept it as committed "
+            + "UT drops every cheat row and every mission or mod income row after it the loaded state did not hold "
+            + "(ResolveRowsHeldByLoadedState: one made after that state was saved), except a debug-menu Create "
+            + "kerbal a committed recording flew; a row it held (an earlier rewind kept it as committed "
             + "future) stays and is re-applied when the clock reaches it";
 
         private static LoadReconcileDecision DecideLiveOnlyLedgerRows(LoadKind kind)
@@ -934,16 +938,16 @@ namespace Parsek
                         + "(a cheat an earlier rewind kept as committed future included); "
                         + "StockShadowTakeBack.IsTimeTravelLoad(Cold) is false, so no live-only pass runs");
                 case LoadKind.PlainRewind:
-                    return Today(LoadReconcileAction.Prune,
+                    return Today(LoadReconcileAction.Keep,
                         "ParsekScenario plain-rewind branch at ResolvePlainRewindWorldUT -> " + LiveOnlyCheatsKept);
                 case LoadKind.ReFlyStart:
-                    return Today(LoadReconcileAction.Prune,
+                    return Today(LoadReconcileAction.Keep,
                         "ParsekScenario.OnLoad in-session branch, then again on the restored bundle "
                         + "(RewindInvoker.PostLoad -> LiveOnlyIncome.DropAfterReFlyBundleRestore): " + LiveOnlyCheatsKept);
                 case LoadKind.DiscardReFly:
-                    return Today(LoadReconcileAction.Prune,
+                    return Today(LoadReconcileAction.Keep,
                         "ParsekScenario.OnLoad in-session branch at the loaded world UT -> " + LiveOnlyCheatsKept
-                        + "; a cheat made before the Re-Fly start stays, as the difficulty settings carry (owner "
+                        + "; a cheat or income row made before the Re-Fly start stays, as the difficulty settings carry (owner "
                         + "ruling Q1)");
                 case LoadKind.StockRevert:
                     return Today(LoadReconcileAction.Prune,

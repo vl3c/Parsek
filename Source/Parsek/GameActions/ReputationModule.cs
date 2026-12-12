@@ -339,7 +339,9 @@ namespace Parsek
             }
 
             // A strategy conversion leg earns its cause's share (design 3.15 step 7; 1 elsewhere).
-            float nominal = action.NominalRep * action.ConversionShare;
+            // Mission and mod income another timeline already earned is not credited again
+            // (LiveOnlyIncomeAbsorb, nominal units; 0 on every other row).
+            float nominal = (action.NominalRep - action.LiveOnlyAbsorbed) * action.ConversionShare;
             var result = ApplyReputationCurve(nominal, runningRep);
 
             action.EffectiveRep = result.actualDelta;

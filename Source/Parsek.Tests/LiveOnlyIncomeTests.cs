@@ -188,8 +188,9 @@ namespace Parsek.Tests
                 && l.Contains("Cheating currency query: nothing filed here"));
         }
 
-        // catches: a rewind keeping income earned after the loaded moment, or the next update
-        // carrying it back as a removed row's adjustment.
+        // catches: a stock revert (with no remembered held set) keeping income earned after the
+        // loaded moment, or the next update carrying it back as a removed row's adjustment; and
+        // a plain rewind dropping it (owner ruling 2026-12-11: kept, counted once).
         [Fact]
         public void TimeTravelLoad_DropsIncomeAfterTheLoadedUT_AndTheReferenceForgetsIt()
         {
@@ -202,11 +203,17 @@ namespace Parsek.Tests
             Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.Cold, 100));
             Assert.Equal(2, Ledger.Actions.Count(a => a.IsLiveOnlyIncome));
 
-            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+            Assert.Equal(2, Ledger.Actions.Count(a => a.IsLiveOnlyIncome));
+            Assert.True(StockPoolReference.Funds.Counted.ContainsKey(lateId));
+            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=PlainRewind")
+                && l.Contains("kept 1 mission or mod income row(s)"));
+
+            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.StockRevert, 100));
             Assert.Single(Ledger.Actions.Where(a => a.IsLiveOnlyIncome));
             Assert.Equal(50, Ledger.Actions.Single(a => a.IsLiveOnlyIncome).UT);
             Assert.False(StockPoolReference.Funds.Counted.ContainsKey(lateId));
-            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=PlainRewind")
+            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=StockRevert")
                 && l.Contains("dropped 1 live-only income row(s)") && l.Contains("forgotten=1"));
 
             // A row exactly at the loaded UT was in the loaded state: kept.
@@ -220,8 +227,9 @@ namespace Parsek.Tests
         {
             var income = new GameAction { Type = GameActionType.FundsEarning, UT = 10, IncomeReason = "Mission" };
             var plain = new GameAction { Type = GameActionType.FundsEarning, UT = 10 };
-            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.PlainRewind, 9.9, null));
-            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.PlainRewind, 10, null));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.StockRevert, 9.9, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.StockRevert, 10, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.PlainRewind, 9.9, null));
             Assert.False(LiveOnlyIncome.ShouldDropOnLoad(plain, LoadKind.PlainRewind, 0, null));
             Assert.False(LiveOnlyIncome.ShouldDropOnLoad(null, LoadKind.PlainRewind, 0, null));
         }
@@ -314,11 +322,12 @@ namespace Parsek.Tests
             return live;
         }
 
-        // catches: a Re-Fly start bringing dropped income back. OnLoad's in-session drop runs
+        // catches: a Re-Fly start dropping income on either pass. OnLoad's in-session pass runs
         // first, then RewindInvoker.ConsumePostLoad replaces the whole ledger with the bundle it
-        // captured before the invoke, which still holds the income earned after the rewind point.
+        // captured before the invoke; both keep the income earned after the rewind point (owner
+        // ruling 2026-12-11, "keep it, count it once").
         [Fact]
-        public void ReFlyStart_BundleRestore_DoesNotBringDroppedIncomeBack()
+        public void ReFlyStart_BundleRestore_KeepsTheIncome()
         {
             MilestoneStore.ResetForTesting();
             GroupHierarchyStore.ResetForTesting();
@@ -330,21 +339,17 @@ namespace Parsek.Tests
                 string lateId = Ledger.Actions.Single(a => a.IsLiveOnlyIncome && a.UT == 800).ActionId;
                 ReconciliationBundle bundle = ReconciliationBundle.Capture();
 
-                Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.ReFlyStart, 500));
-                Assert.DoesNotContain(Ledger.Actions, a => a.ActionId == lateId);
+                Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.ReFlyStart, 500));
+                Assert.Contains(Ledger.Actions, a => a.ActionId == lateId);
                 ReconciliationBundle.Restore(bundle);
-                Assert.Contains(Ledger.Actions, a => a.ActionId == lateId);   // the defect's shape
 
-                StockPoolReference.Funds.Counted[lateId] = new CountedRow { Effect = 900, Stepped = 900 };
-                Assert.Equal(1, LiveOnlyIncome.DropAfterReFlyBundleRestore(500, 510));
-                Assert.DoesNotContain(Ledger.Actions, a => a.ActionId == lateId);
-                Assert.Single(Ledger.Actions.Where(a => a.IsLiveOnlyIncome));
-                Assert.Equal(300, Ledger.Actions.Single(a => a.IsLiveOnlyIncome).UT);
-                Assert.False(StockPoolReference.Funds.Counted.ContainsKey(lateId));
+                Assert.Equal(0, LiveOnlyIncome.DropAfterReFlyBundleRestore(500, 510));
+                Assert.Contains(Ledger.Actions, a => a.ActionId == lateId);
+                Assert.Equal(2, Ledger.Actions.Count(a => a.IsLiveOnlyIncome));
                 Assert.Contains(logLines, l => l.Contains("[LiveOnlyIncome]") && l.Contains("Re-Fly bundle restore")
                     && l.Contains("ut=500"));
                 Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=ReFlyStart")
-                    && l.Contains("dropped 1 live-only income row(s)"));
+                    && l.Contains("kept 1 mission or mod income row(s)") && l.Contains("id=" + lateId));
             }
             finally
             {

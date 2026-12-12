@@ -383,8 +383,9 @@ namespace Parsek.Tests
         }
 
         // catches: owner ruling 2026-12-11 (todo CHEAT-REAPPLY-ON-TIMELINE-TRAVEL) drifting from
-        // the table: Parsek's own time travel names the kept cheats, a stock revert or quickload
-        // drops every live-only row after the cutoff, a cold load reads the save's ledger.
+        // the table: Parsek's own time travel keeps every live-only row (cheats, and mission and
+        // mod income counted once), a stock revert or quickload drops the ones the loaded state
+        // did not hold, a cold load reads the save's ledger.
         [Fact]
         public void LiveOnlyLedgerRowsCells_MatchTheLiveOnlyIncomeRule()
         {
@@ -392,11 +393,13 @@ namespace Parsek.Tests
             {
                 var d = LoadReconcilePolicy.Decide(kind, LoadStateCategory.LiveOnlyLedgerRows);
                 Assert.Null(d.KnownGapTodoId);
-                Assert.Equal(StockShadowTakeBack.IsTimeTravelLoad(kind)
+                Assert.Equal(StockShadowTakeBack.IsTimeTravelLoad(kind) && !LiveOnlyIncome.IsTimelineTravelLoad(kind)
                         ? LoadReconcileAction.Prune
                         : (kind == LoadKind.Cold ? LoadReconcileAction.Save : LoadReconcileAction.Keep),
                     d.Action);
                 Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps every cheat row"));
+                Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps mission and mod income")
+                    && d.Reason.Contains("LiveOnlyIncomeAbsorb"));
                 Assert.Equal(kind == LoadKind.StockRevert || kind == LoadKind.QuickloadFlight,
                     d.Reason.Contains("ResolveRowsHeldByLoadedState"));
             }
