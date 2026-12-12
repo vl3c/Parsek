@@ -961,7 +961,7 @@ namespace Parsek.Logistics
             // (owner request 2026-12-12). Signature-gated and cached on the route.
             int stationLegKeys = 0;
             int hiddenPartRecordings = 0;
-            IntermediateStopRender stopRender = ResolveIntermediateStopRender(route);
+            RouteIntermediateStopRender stopRender = ResolveIntermediateStopRender(route);
             if (stopRender != null)
             {
                 foreach (string key in stopRender.ExcludedIntervalKeys)
@@ -1039,27 +1039,11 @@ namespace Parsek.Logistics
             return derived;
         }
 
-        /// <summary>
-        /// The middle-stop render trim of a multi-stop route (owner request 2026-12-12):
-        /// <see cref="ExcludedIntervalKeys"/> are the composition intervals of each middle
-        /// stop's station leg after the transporter undocks (they would leave a ghost of the
-        /// station parked on the real one), and <see cref="HiddenPartPidsByRecordingId"/> maps
-        /// each docked-stretch recording to the station parts its loop ghost hides, so the
-        /// docked stretch draws the transporter alone. Runtime only.
-        /// </summary>
-        internal sealed class IntermediateStopRender
-        {
-            internal readonly HashSet<string> ExcludedIntervalKeys = new HashSet<string>(StringComparer.Ordinal);
-            internal readonly Dictionary<string, HashSet<uint>> HiddenPartPidsByRecordingId =
-                new Dictionary<string, HashSet<uint>>(StringComparer.Ordinal);
-            internal readonly HashSet<string> StationLegRecordingIds = new HashSet<string>(StringComparer.Ordinal);
-        }
-
         /// <summary>UT tolerance matching a stop's recorded dock UT to the tree's dock branch point.</summary>
         internal const double StopDockMatchToleranceSeconds = 1.0;
 
         /// <summary>
-        /// Derives the <see cref="IntermediateStopRender"/> of a route over its backing
+        /// Derives the <see cref="RouteIntermediateStopRender"/> of a route over its backing
         /// tree. Pure. Only a route with two or more stops has middle stops; every stop but
         /// the last is one. For each middle stop: the Dock / Board branch point at its
         /// recorded dock UT starts the docked stretch, followed through chain segments to
@@ -1070,10 +1054,10 @@ namespace Parsek.Logistics
         /// window (its endpoint part set, less any transport part). A stop whose shape does
         /// not resolve is left as drawn today and logged.
         /// </summary>
-        internal static IntermediateStopRender ComputeIntermediateStopRender(
+        internal static RouteIntermediateStopRender ComputeIntermediateStopRender(
             RecordingTree tree, IList<RouteStop> stops, string routeIdForLog = null)
         {
-            var result = new IntermediateStopRender();
+            var result = new RouteIntermediateStopRender();
             if (tree?.Recordings == null || tree.BranchPoints == null || stops == null || stops.Count < 2)
                 return result;
             var ic = CultureInfo.InvariantCulture;
@@ -1398,7 +1382,7 @@ namespace Parsek.Logistics
         // Signature-gated cache of ComputeIntermediateStopRender on the route: the backing
         // tree's topology signature plus the stops' recorded dock UTs. Null for a route with
         // fewer than two stops or no backing tree.
-        private static IntermediateStopRender ResolveIntermediateStopRender(Route route)
+        private static RouteIntermediateStopRender ResolveIntermediateStopRender(Route route)
         {
             if (route.Stops == null || route.Stops.Count < 2 || string.IsNullOrEmpty(route.BackingMissionTreeId))
                 return null;
@@ -1410,7 +1394,7 @@ namespace Parsek.Logistics
             if (route.IntermediateStopRenderCache != null
                 && string.Equals(signature, route.IntermediateStopRenderSignature, StringComparison.Ordinal))
                 return route.IntermediateStopRenderCache;
-            IntermediateStopRender derived = ComputeIntermediateStopRender(tree, route.Stops, route.Id);
+            RouteIntermediateStopRender derived = ComputeIntermediateStopRender(tree, route.Stops, route.Id);
             route.IntermediateStopRenderCache = derived;
             route.IntermediateStopRenderSignature = signature;
             return derived;

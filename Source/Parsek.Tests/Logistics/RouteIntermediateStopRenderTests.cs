@@ -122,7 +122,7 @@ namespace Parsek.Tests.Logistics
         {
             RecordingTree tree = BuildTwoStopTree("t-two");
 
-            RouteBackingMission.IntermediateStopRender render =
+            RouteIntermediateStopRender render =
                 RouteBackingMission.ComputeIntermediateStopRender(tree, TwoStops(), "r-two");
 
             Assert.Contains("stationA", render.StationLegRecordingIds);
@@ -147,7 +147,7 @@ namespace Parsek.Tests.Logistics
             tree.Recordings["dockedA"].RouteConnectionWindows[0].EndpointPartPersistentIds =
                 new List<uint> { 2, 10, 11 };
 
-            RouteBackingMission.IntermediateStopRender render =
+            RouteIntermediateStopRender render =
                 RouteBackingMission.ComputeIntermediateStopRender(tree, TwoStops(), "r-overlap");
 
             Assert.Equal(new HashSet<uint> { 10, 11 }, render.HiddenPartPidsByRecordingId["dockedA"]);
@@ -158,7 +158,7 @@ namespace Parsek.Tests.Logistics
         {
             RecordingTree tree = BuildTwoStopTree("t-nowin", withWindow: false);
 
-            RouteBackingMission.IntermediateStopRender render =
+            RouteIntermediateStopRender render =
                 RouteBackingMission.ComputeIntermediateStopRender(tree, TwoStops(), "r-nowin");
 
             Assert.Contains("stationA", render.StationLegRecordingIds);
@@ -171,7 +171,7 @@ namespace Parsek.Tests.Logistics
             RecordingTree tree = BuildTwoStopTree("t-single");
             var stops = new List<RouteStop> { new RouteStop { RecordedDockUT = 2500 } };
 
-            RouteBackingMission.IntermediateStopRender render =
+            RouteIntermediateStopRender render =
                 RouteBackingMission.ComputeIntermediateStopRender(tree, stops, "r-single");
 
             Assert.Empty(render.StationLegRecordingIds);
@@ -189,7 +189,7 @@ namespace Parsek.Tests.Logistics
                 new RouteStop { RecordedDockUT = 2500 }
             };
 
-            RouteBackingMission.IntermediateStopRender render =
+            RouteIntermediateStopRender render =
                 RouteBackingMission.ComputeIntermediateStopRender(tree, stops, "r-miss");
 
             Assert.Empty(render.StationLegRecordingIds);
@@ -211,7 +211,7 @@ namespace Parsek.Tests.Logistics
             BranchPoint undock = tree.BranchPoints.Find(b => b.Id == "undockA-bp");
             undock.ParentRecordingIds = new List<string> { "dockedA2" };
 
-            RouteBackingMission.IntermediateStopRender render =
+            RouteIntermediateStopRender render =
                 RouteBackingMission.ComputeIntermediateStopRender(tree, TwoStops(), "r-chain");
 
             Assert.True(render.HiddenPartPidsByRecordingId.ContainsKey("dockedA"));
@@ -259,7 +259,6 @@ namespace Parsek.Tests.Logistics
             Assert.False(set.IsMember(idxStation), "the station's own leg after the undock must not draw");
 
             Assert.True(set.TryGetUnitForMember(idxDockedA, out GhostPlaybackLogic.LoopUnit unit));
-            Assert.True(unit.HasMemberHiddenParts);
             Assert.True(unit.TryGetMemberHiddenPartPids(idxDockedA, out HashSet<uint> pids));
             Assert.Equal(new HashSet<uint> { 10, 11, 12 }, pids);
             Assert.False(unit.TryGetMemberHiddenPartPids(idxLaunch, out _));

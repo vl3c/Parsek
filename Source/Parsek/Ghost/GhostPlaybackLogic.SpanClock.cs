@@ -238,9 +238,6 @@ namespace Parsek
                     && pids != null && pids.Count > 0;
             }
 
-            /// <summary>True when any member of this unit hides parts.</summary>
-            internal bool HasMemberHiddenParts => memberHiddenPartPids != null && memberHiddenPartPids.Count > 0;
-
             /// <summary>
             /// This member's trimmed render START (interval-level start-trim), or <paramref name="fallback"/>
             /// (the recording's own StartUT) when the member is not trimmed. Drives the member's render

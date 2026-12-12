@@ -428,7 +428,7 @@ namespace Parsek.Logistics
         /// <see cref="IntermediateStopRenderSignature"/> changes. Null until the first
         /// derivation.
         /// </summary>
-        public RouteBackingMission.IntermediateStopRender IntermediateStopRenderCache;
+        public RouteIntermediateStopRender IntermediateStopRenderCache;
 
         /// <summary>Runtime-only cache key of <see cref="IntermediateStopRenderCache"/>: the
         /// backing tree's topology signature plus the stops' recorded dock UTs.</summary>
