@@ -111,8 +111,8 @@ namespace Parsek
         /// The largest difference (m/s) between the live station's velocity where it passes
         /// nearest the meeting point and the recorded station's velocity there that still
         /// matches (owner ruling 2026-12-12: a station that changed speed at the meeting point
-        /// has moved, though its path still passes the point). 2 m/s, pending the owner's pick
-        /// between 2 and 0.4 (the move-limit impulse): an undock push or a docking contact is
+        /// has moved, though its path still passes the point). 2 m/s (owner ruling 2026-12-12,
+        /// picked over the move-limit impulse 0.4): an undock push or a docking contact is
         /// ordinary play and moves a station about 1 m/s (LSD-1's station took 1.26 m/s from
         /// the undock after its recorded dock), while a real burn is tens of m/s. One constant,
         /// so the pick is a one-line change.

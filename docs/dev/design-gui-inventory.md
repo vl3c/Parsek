@@ -11,7 +11,7 @@ held because its station left the recorded orbit, and `Supply route <route> resu
 is back on its recorded orbit` when the hold ends (`StationLoopCancel.ObserveRouteHold`, one per
 transition, at most one per route every 10 s, never on the first tick after a load or a pause).
 The loop stop message now names the cause and the fix (`Loop stopped: <station> was moved off
-the orbit <mission> docked with - put it back on that orbit to resume`, and the speed, other
+the orbit <mission> docked with. Put it back on that orbit to resume.`, the owner's wording, and the speed, other
 body, unstable and gone variants). The Logistics hold text (existing row and hover) names the
 station's cause. No new window, dialog, overlay or control.
 

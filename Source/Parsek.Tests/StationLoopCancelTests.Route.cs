@@ -454,7 +454,7 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "Supply route Station Supply paused: Station Alpha was moved off the orbit the route was"
-                    + " recorded to - put it back to resume deliveries",
+                    + " recorded to. Put it back to resume deliveries.",
             }, RouteHoldMessages());
             Assert.Contains(logLines, l => l.Contains("Station route hold screen message") && l.Contains(" held text='"));
 
@@ -472,7 +472,7 @@ namespace Parsek.Tests
             RouteOrchestrator.Tick(1106.0, env);
             RouteOrchestrator.Tick(1107.0, env);
             Assert.Equal(2, RouteHoldMessages().Count);
-            Assert.Equal("Supply route Station Supply resumed: Station Alpha is back on its recorded orbit",
+            Assert.Equal("Supply route Station Supply resumed: Station Alpha is back on its recorded orbit.",
                 RouteHoldMessages()[1]);
         }
 

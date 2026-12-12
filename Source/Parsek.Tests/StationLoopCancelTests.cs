@@ -200,7 +200,7 @@ namespace Parsek.Tests
             Assert.Equal(0, Build(f, mission).Count);
             Assert.Single(screenMessages);
             Assert.Equal("Loop stopped: Station Alpha was moved off the orbit Loopy docked with"
-                + " - put it back on that orbit to resume", screenMessages[0]);
+                + ". Put it back on that orbit to resume.", screenMessages[0]);
             Assert.Single(CancelLines(), l => l.Contains("Station loop cancelled:"));
 
             // Still cancelled with another reading: the reason is logged and refreshed, no message.
@@ -210,14 +210,14 @@ namespace Parsek.Tests
             Assert.Contains(CancelLines(), l => l.Contains("Station loop still cancelled, reading changed")
                 && l.Contains("class=OtherBody"));
             Assert.Equal("Loop stopped: Station Alpha now orbits another body"
-                + " - put it back on the orbit the mission docked with to resume", StationLoopCancel.StandingReason("m1"));
+                + ". Put it back on the orbit the mission docked with to resume.", StationLoopCancel.StandingReason("m1"));
 
             clock += StationLoopCancel.MinMessageSpacingSeconds;
             f.Source.Station = MatchStation();
             Assert.Equal(1, Build(f, mission).Count);
             Assert.Equal(1, Build(f, mission).Count);
             Assert.Equal(2, screenMessages.Count);
-            Assert.Equal("Loop resumed: Station Alpha is back on the orbit Loopy docked with",
+            Assert.Equal("Loop resumed: Station Alpha is back on the orbit Loopy docked with.",
                 screenMessages[1]);
             Assert.Null(StationLoopCancel.StandingReason("m1"));
             Assert.Contains(CancelLines(), l => l.Contains("Station loop resumed:"));
@@ -575,42 +575,42 @@ namespace Parsek.Tests
         {
             const string S = "Station Alpha", M = "Loopy";
             Assert.Equal("Loop stopped: Station Alpha was moved off the orbit Loopy docked with"
-                + " - put it back on that orbit to resume",
+                + ". Put it back on that orbit to resume.",
                 StationLoopCancel.FormatStoppedMessage(S, M, StationOrbitClass.Moved, false, true));
             Assert.Equal("Loop stopped: Station Alpha now passes the point where Loopy docked at a different speed"
-                + " - put it back on its old orbit to resume",
+                + ". Put it back on its old orbit to resume.",
                 StationLoopCancel.FormatStoppedMessage(S, M, StationOrbitClass.Moved, true, true));
             Assert.Equal("Loop stopped: Station Alpha now orbits another body"
-                + " - put it back on the orbit Loopy docked with to resume",
+                + ". Put it back on the orbit Loopy docked with to resume.",
                 StationLoopCancel.FormatStoppedMessage(S, M, StationOrbitClass.OtherBody, false, true));
             Assert.Equal("Loop stopped: Station Alpha is no longer in a stable orbit"
-                + " - put it back on the orbit Loopy docked with to resume",
+                + ". Put it back on the orbit Loopy docked with to resume.",
                 StationLoopCancel.FormatStoppedMessage(S, M, StationOrbitClass.NotAnOrbit, false, true));
-            Assert.Equal("Loop stopped: Station Alpha is gone - Loopy cannot loop without it",
+            Assert.Equal("Loop stopped: Station Alpha is gone. Loopy cannot loop without it.",
                 StationLoopCancel.FormatStoppedMessage(S, M, StationOrbitClass.Gone, false, true));
-            Assert.Equal("Loop resumed: Station Alpha is back on the orbit Loopy docked with",
+            Assert.Equal("Loop resumed: Station Alpha is back on the orbit Loopy docked with.",
                 StationLoopCancel.FormatResumedMessage(S, M, true));
 
             // A mission that only met the station (a station-relative approach, no dock).
             Assert.Equal("Loop stopped: Station Alpha was moved off the orbit Loopy met it on"
-                + " - put it back on that orbit to resume",
+                + ". Put it back on that orbit to resume.",
                 StationLoopCancel.FormatStoppedMessage(S, M, StationOrbitClass.Moved, false, false));
             Assert.Equal("Loop stopped: Station Alpha now passes the point where Loopy met it at a different speed"
-                + " - put it back on its old orbit to resume",
+                + ". Put it back on its old orbit to resume.",
                 StationLoopCancel.FormatStoppedMessage(S, M, StationOrbitClass.Moved, true, false));
-            Assert.Equal("Loop resumed: Station Alpha is back on the orbit Loopy met it on",
+            Assert.Equal("Loop resumed: Station Alpha is back on the orbit Loopy met it on.",
                 StationLoopCancel.FormatResumedMessage(S, M, false));
 
             // Unknown names.
             Assert.Equal("Loop stopped: the station was moved off the orbit the mission docked with"
-                + " - put it back on that orbit to resume",
+                + ". Put it back on that orbit to resume.",
                 StationLoopCancel.FormatStoppedMessage(null, "", StationOrbitClass.Moved, false, true));
 
             // The standing reason is the stop message for "the mission" (the hover sits on the
             // mission's row), plus the miss of a station moved off its orbit; the speed cause
             // never quotes a distance (its miss is inside the limit).
             Assert.Equal("Loop stopped: Station Alpha was moved off the orbit the mission docked with"
-                + " (it now passes 12.3 km away) - put it back on that orbit to resume",
+                + " (it now passes 12.3 km away). Put it back on that orbit to resume.",
                 StationLoopCancel.FormatStandingReason(S, StationOrbitClass.Moved, 123, false, true));
             Assert.Equal(StationLoopCancel.FormatStoppedMessage(S, null, StationOrbitClass.Moved, false, true),
                 StationLoopCancel.FormatStandingReason(S, StationOrbitClass.Moved, -1, false, true));
@@ -620,10 +620,10 @@ namespace Parsek.Tests
                 foreach (bool docked in new[] { false, true })
                     Assert.Equal(StationLoopCancel.FormatStoppedMessage(S, null, cls, false, docked),
                         StationLoopCancel.FormatStandingReason(S, cls, 5, false, docked));
-            Assert.Equal("Loop stopped: Station Alpha is gone - the mission cannot loop without it",
+            Assert.Equal("Loop stopped: Station Alpha is gone. The mission cannot loop without it.",
                 StationLoopCancel.FormatStandingReason(S, StationOrbitClass.Gone, -1, false, true));
             Assert.Equal("Loop stopped: Station Alpha now passes the point where the mission met it at a different"
-                + " speed - put it back on its old orbit to resume",
+                + " speed. Put it back on its old orbit to resume.",
                 StationLoopCancel.FormatStandingReason(S, StationOrbitClass.Moved, 0, true, false));
         }
 
@@ -634,22 +634,22 @@ namespace Parsek.Tests
         {
             const string R = "Fuel Run", S = "Station Alpha";
             Assert.Equal("Supply route Fuel Run paused: Station Alpha was moved off the orbit the route was"
-                + " recorded to - put it back to resume deliveries",
+                + " recorded to. Put it back to resume deliveries.",
                 StationLoopCancel.FormatRoutePausedMessage(R, S, StationOrbitClass.Moved, false));
             Assert.Equal("Supply route Fuel Run paused: Station Alpha now passes the docking point at a different"
-                + " speed - put it back on its recorded orbit to resume deliveries",
+                + " speed. Put it back on its recorded orbit to resume deliveries.",
                 StationLoopCancel.FormatRoutePausedMessage(R, S, StationOrbitClass.Moved, true));
             Assert.Equal("Supply route Fuel Run paused: Station Alpha now orbits another body"
-                + " - put it back on its recorded orbit to resume deliveries",
+                + ". Put it back on its recorded orbit to resume deliveries.",
                 StationLoopCancel.FormatRoutePausedMessage(R, S, StationOrbitClass.OtherBody, false));
             Assert.Equal("Supply route Fuel Run paused: Station Alpha is no longer in a stable orbit"
-                + " - put it back on its recorded orbit to resume deliveries",
+                + ". Put it back on its recorded orbit to resume deliveries.",
                 StationLoopCancel.FormatRoutePausedMessage(R, S, StationOrbitClass.NotAnOrbit, false));
-            Assert.Equal("Supply route Fuel Run paused: Station Alpha is gone - the route cannot deliver without it",
+            Assert.Equal("Supply route Fuel Run paused: Station Alpha is gone. The route cannot deliver without it.",
                 StationLoopCancel.FormatRoutePausedMessage(R, S, StationOrbitClass.Gone, false));
-            Assert.Equal("Supply route Fuel Run resumed: Station Alpha is back on its recorded orbit",
+            Assert.Equal("Supply route Fuel Run resumed: Station Alpha is back on its recorded orbit.",
                 StationLoopCancel.FormatRouteResumedMessage(R, S));
-            Assert.Equal("Supply route resumed: the station is back on its recorded orbit",
+            Assert.Equal("Supply route resumed: the station is back on its recorded orbit.",
                 StationLoopCancel.FormatRouteResumedMessage(null, ""));
         }
 
@@ -746,10 +746,10 @@ namespace Parsek.Tests
             Assert.Equal(0, afterMove.Count);
             Assert.Single(screenMessages);
             Assert.Equal("Loop stopped: Fixture Station was moved off the orbit BDock Loop docked with"
-                + " - put it back on that orbit to resume", screenMessages[0]);
+                + ". Put it back on that orbit to resume.", screenMessages[0]);
             Assert.Contains("Fixture Station was moved off the orbit the mission docked with (it now passes ",
                 StationLoopCancel.StandingReason("fx"));
-            Assert.EndsWith(" km away) - put it back on that orbit to resume", StationLoopCancel.StandingReason("fx"));
+            Assert.EndsWith(" km away). Put it back on that orbit to resume.", StationLoopCancel.StandingReason("fx"));
 
             live.Live[livePid] = saved;
             clock += StationLoopCancel.MinMessageSpacingSeconds;

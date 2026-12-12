@@ -558,8 +558,8 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
   is compared with the recorded station's velocity at the meeting instant, and a difference
   above the speed limit is class `Moved` too (`StationOrbitMatchResult.SpeedDeltaMetersPerSecond`,
   `MovedBySpeed`). The speed limit is its own constant,
-  `StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond` = **2 m/s** (owner card pending:
-  2 m/s recommended, or the distance limit's 0.4 m/s; one line either way). Why 2 m/s: an undock
+  `StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond` = **2 m/s** (owner ruling
+  2026-12-12 by card, over the distance limit's 0.4 m/s). Why 2 m/s: an undock
   push or a docking contact is ordinary play and moves a station about 1 m/s (the LSD-1 host's
   station took 1.26 m/s from the undock after its recorded dock and would read Moved under
   0.4 m/s), while a real burn is tens of m/s. The distance limit keeps the 0.4 m/s impulse
@@ -694,12 +694,12 @@ at the recorded phase against a station that was no longer there.
   or route stopped, so the player understands that changing the station it was recorded against
   is what stopped it): one screen message when a loop stops, naming the cause and the fix, and
   one when it resumes. The cause reads the class: "Loop stopped: <station> was moved off the
-  orbit <mission> docked with - put it back on that orbit to resume" (Moved), "... now passes
-  the point where <mission> docked at a different speed - put it back on its old orbit to
-  resume" (Moved by the speed alone), "... now orbits another body - put it back on the orbit
-  <mission> docked with to resume", "... is no longer in a stable orbit - ..." and "<station> is
-  gone - <mission> cannot loop without it"; the resume is "Loop resumed: <station> is back on the
-  orbit <mission> docked with". A mission that only met the station (a station-relative
+  orbit <mission> docked with. Put it back on that orbit to resume." (Moved; the owner's wording,
+  2026-12-12), "... now passes the point where <mission> docked at a different speed. Put it
+  back on its old orbit to resume." (Moved by the speed alone), "... now orbits another body.
+  Put it back on the orbit <mission> docked with to resume.", "... is no longer in a stable
+  orbit. ..." and "<station> is gone. <mission> cannot loop without it."; the resume is "Loop
+  resumed: <station> is back on the orbit <mission> docked with." A mission that only met the station (a station-relative
   approach, no dock) reads "met it on" / "met it" in place of "docked with" / "docked". A
   message posts at its transition or never: at most one per mission every 10 real seconds, so
   a station flickering across the limit posts no message per frame, and a transition inside the
@@ -711,7 +711,7 @@ at the recorded phase against a station that was no longer there.
   summary hover carries the standing reason in place of the generic "Not aligned" explanation:
   the stop message's words for "the mission" (the hover sits on its row), with the miss of a
   station moved off its orbit, e.g. "Loop stopped: <station> was moved off the orbit the
-  mission docked with (it now passes 1.2 km away) - put it back on that orbit to resume".
+  mission docked with (it now passes 1.2 km away). Put it back on that orbit to resume."
 - **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
   after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
   `Station loop resumed:` once per change, with the class, miss, limit, reason and the speed
@@ -753,10 +753,10 @@ message at its transition into the hold and one out of it, the loop's discipline
 (`StationLoopCancel.ObserveRouteHold`, called by the route tick right after the unit resolves
 through `RouteStationOrbitGate.ObserveHold`, which alone knows whether the station is one of
 the route's stops): "Supply route <route> paused: <station> was moved off the orbit the route
-was recorded to - put it back to resume deliveries" (the other causes as in the hold clause,
-with "- put it back on its recorded orbit to resume deliveries", Gone with "- the route cannot
-deliver without it") and "Supply route <route> resumed: <station> is back on its recorded
-orbit". The first tick after a load, or after the route stopped running (paused, broken), seeds
+was recorded to. Put it back to resume deliveries." (the other causes as in the hold clause,
+with ". Put it back on its recorded orbit to resume deliveries.", Gone with ". The route cannot
+deliver without it.") and "Supply route <route> resumed: <station> is back on its recorded
+orbit.". The first tick after a load, or after the route stopped running (paused, broken), seeds
 without a message (`ForgetRouteHold`); a route never held never posts; a change of cause while
 held posts nothing. Logs: `Station route hold seeded:`, `Station route hold screen message:` /
 `... suppressed`, `Station route hold reading changed:`, `Station route hold memory dropped:`. The route runs again at the first crossing after the station matches (Q2). The route clock

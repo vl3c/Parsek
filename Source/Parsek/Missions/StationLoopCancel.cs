@@ -239,20 +239,20 @@ namespace Parsek
         }
 
         /// <summary>The screen message at the transition to cancelled: the cause and the fix,
-        /// e.g. "Loop stopped: Station Alpha was moved off the orbit Loopy docked with - put it
-        /// back on that orbit to resume". Pure.</summary>
+        /// e.g. "Loop stopped: Station Alpha was moved off the orbit Loopy docked with. Put it
+        /// back on that orbit to resume." (owner's wording, 2026-12-12). Pure.</summary>
         internal static string FormatStoppedMessage(
             string stationName, string missionName, StationOrbitClass cls, bool movedBySpeed, bool docked)
         {
             return "Loop stopped: " + FormatStationCause(stationName, missionName, cls, movedBySpeed, docked)
-                + " - " + LoopFix(missionName, cls, movedBySpeed, docked);
+                + ". " + AsSentence(LoopFix(missionName, cls, movedBySpeed, docked));
         }
 
         /// <summary>The screen message at the transition back to looping. Pure.</summary>
         internal static string FormatResumedMessage(string stationName, string missionName, bool docked)
         {
             return "Loop resumed: " + NameOr(stationName, StationFallbackName)
-                + " is back on " + RecordedOrbit(missionName, docked);
+                + " is back on " + RecordedOrbit(missionName, docked) + ".";
         }
 
         /// <summary>
@@ -269,14 +269,14 @@ namespace Parsek
                 ? " (it now passes " + (miss100 / 10.0).ToString("F1", CultureInfo.InvariantCulture) + " km away)"
                 : "";
             return "Loop stopped: " + FormatStationCause(stationName, null, cls, movedBySpeed, docked)
-                + detail + " - " + LoopFix(null, cls, movedBySpeed, docked);
+                + detail + ". " + AsSentence(LoopFix(null, cls, movedBySpeed, docked));
         }
 
         /// <summary>
         /// The screen message when a supply route is held for its station (the transition into
         /// the hold): the route, the cause and the fix, e.g. "Supply route Fuel Run paused:
-        /// Station Alpha was moved off the orbit the route was recorded to - put it back to
-        /// resume deliveries". Pure.
+        /// Station Alpha was moved off the orbit the route was recorded to. Put it back to
+        /// resume deliveries." Pure.
         /// </summary>
         internal static string FormatRoutePausedMessage(
             string routeName, string stationName, StationOrbitClass cls, bool movedBySpeed)
@@ -304,14 +304,23 @@ namespace Parsek
                     fix = "put it back to resume deliveries";
                     break;
             }
-            return RouteHead(routeName) + " paused: " + cause + " - " + fix;
+            return RouteHead(routeName) + " paused: " + cause + ". " + AsSentence(fix);
         }
 
         /// <summary>The screen message when a supply route's station hold ends. Pure.</summary>
         internal static string FormatRouteResumedMessage(string routeName, string stationName)
         {
             return RouteHead(routeName) + " resumed: " + NameOr(stationName, StationFallbackName)
-                + " is back on its recorded orbit";
+                + " is back on its recorded orbit.";
+        }
+
+        // The fix half as its own sentence (owner wording 2026-12-12: "Loop stopped: <station> was
+        // moved off the orbit <mission> docked with. Put it back on that orbit to resume.").
+        private static string AsSentence(string fix)
+        {
+            if (string.IsNullOrEmpty(fix))
+                return "";
+            return char.ToUpperInvariant(fix[0]) + fix.Substring(1) + ".";
         }
 
         private static string RouteHead(string routeName)
