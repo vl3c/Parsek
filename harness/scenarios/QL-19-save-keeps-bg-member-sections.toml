@@ -26,9 +26,8 @@ tier = "nightly"
 #
 # WHY IT REDS WITHOUT THE FIX. The save's background checkpoint line is a required token
 # (it moves the probe's sections into its recording before the quicksave is written), and
-# the commit after the load must merge the probe's recording with no flat head: a head kept
-# out or recovered means the save carried flat samples with no section over them, both
-# forbidden below.
+# the F9's hydration reads the probe's sidecar back: without the fix it reads
+# `points=N ... trackSections=0` (flat points only), which is forbidden below.
 #
 # FAST-LANE CHECKLIST (harness/README.md). 1 reuse: QL-18's host and its recorder-freeing
 # pattern; QL-18 itself saves with the probe on rails (sections already moved by the pack),
@@ -103,8 +102,12 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  # A flat head at the merge means a save wrote samples no section covers.
-  "MergeTree: flat head kept out ",
+  # A recording read back from a save with samples and no section is the bug itself: the
+  # quicksave wrote the probe's recording without the sections the recorder held. (Kerbal X's
+  # own recording always carries sections, #327's active checkpoint.) The merge's own
+  # `flat head kept out` line cannot gate this: for a recording whose first section is
+  # Relative it prints `reason=first-section-not-absolute-frames` whether or not a head exists.
+  "ReadBinaryTrajectoryFile: recording=\\S+ [^\\r\\n]*\\bpoints=[1-9][0-9]* orbitSegments=[0-9]+ trackSections=0 ",
   "MergeTree: recovered flat head as section ",
   "RecordingInvariants WARN INV2-UNCOVERED-SPAN ",
   "RecordingInvariants FAIL ",
