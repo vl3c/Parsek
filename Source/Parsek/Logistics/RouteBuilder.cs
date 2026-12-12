@@ -58,6 +58,10 @@ namespace Parsek.Logistics
         /// defaults to <see cref="Guid.NewGuid()"/> and exists so tests can seed
         /// a deterministic id (e.g. to exercise duplicate-id rejection paths in
         /// <see cref="RouteStore.AddRoute"/>).
+        /// <paramref name="trim"/> names the loop start the analysis was made for
+        /// (plan-route-loop-start-choice.md 2.1); null builds whatever start the
+        /// analysis carries (Default for every untrimmed analysis), and a choice
+        /// that disagrees with the analysis rejects <c>trim-choice-mismatch</c>.
         /// </summary>
         internal static RouteBuildOutcome BuildRoute(
             RouteAnalysisResult analysis,
@@ -66,7 +70,8 @@ namespace Parsek.Logistics
             Game.Modes mode,
             Func<string> idFactory = null,
             RouteStatus initialStatus = RouteStatus.Active,
-            bool allowIntervalBelowTransit = false)
+            bool allowIntervalBelowTransit = false,
+            RouteTrimChoice trim = null)
         {
             if (analysis == null || !analysis.IsEligible)
             {
@@ -109,6 +114,17 @@ namespace Parsek.Logistics
             }
 
             var ic = CultureInfo.InvariantCulture;
+
+            if (trim != null && !TrimChoiceMatchesAnalysis(trim, analysis))
+            {
+                ParsekLog.Info(Tag,
+                    $"BuildRoute rejected: trim-choice-mismatch source={source.RecordingId ?? "<none>"} " +
+                    $"asked {RouteTrimChoice.Describe(trim)} analysis startKind={analysis.StartKind} " +
+                    $"startWindow={analysis.StartWindowId ?? "<none>"} " +
+                    $"endWindow={analysis.EndWindowId ?? "<none>"}");
+                return new RouteBuildOutcome { RejectReason = "trim-choice-mismatch" };
+            }
+            bool isStopStart = analysis.StartKind == RouteStartKind.Stop;
 
             // (CRE-4) Root-unresolvable reject. The route span is [root.StartUT ..
             // undockUT] and the loop clock's anchor / epoch is rootLaunchUT. When a
@@ -306,6 +322,12 @@ namespace Parsek.Logistics
             {
                 excludedIntervalKeys.UnionWith(
                     RouteBackingMission.ComputeStartExcludedIntervalKeys(committedTree, spanStartUT));
+                // A stop start also drops what separated from the carrier before
+                // the start and the depots left behind at earlier stops (plan 2.5).
+                if (isStopStart)
+                    excludedIntervalKeys.UnionWith(
+                        RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
+                            committedTree, spanStartUT, IntermediateStopDockUTs(analysisStops)));
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
                     committedTree, excludedIntervalKeys,
                     out double selectionStartUT, out double selectionEndUT);
@@ -324,7 +346,7 @@ namespace Parsek.Logistics
                 }
             }
 
-            if (TryResolveRouteOrigin(analysis, source, originRec,
+            if (TryResolveRouteOrigin(analysis, source, originRec, isStopStart,
                     out RouteEndpoint origin, out string originLabel,
                     out bool isKscOrigin, out bool isHarvestOrigin,
                     out bool isPickupOrigin) is { } originReject)
@@ -418,7 +440,7 @@ namespace Parsek.Logistics
                 ? inputs.Name
                 : RouteCreationFormatters.GenerateDefaultRouteName(analysis, committedTree);
 
-            BuildRouteCostManifests(analysis, isHarvestOrigin, isPickupOrigin, isKscOrigin, ic,
+            BuildRouteCostManifests(analysis, isHarvestOrigin, isPickupOrigin, isKscOrigin, isStopStart, ic,
                 out Dictionary<string, double> costManifest,
                 out List<InventoryPayloadItem> inventoryCostManifest);
 
@@ -517,6 +539,9 @@ namespace Parsek.Logistics
                 // launch-rooted routes (sparse in the codec). Anchors the
                 // M-MIS-9 start-side freeze prong.
                 RecordedOriginUndockUT = isMidTreeOrigin ? spanStartUT : -1.0,
+                StartKind = isStopStart ? RouteStartKind.Stop : RouteStartKind.Default,
+                StartWindowId = isStopStart ? analysis.StartWindowId : null,
+                EndWindowId = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId,
                 LoopAnchorUT = loopAnchorUT,
                 LastObservedLoopCycleIndex = -1,
                 // M5 (D3): a fresh route starts with the residual-modulo anchor
@@ -530,6 +555,23 @@ namespace Parsek.Logistics
                 recordedDockUT, transitDuration, dispatchInterval, cadenceMultiplier,
                 recordingIds, excludedIntervalKeys, creationTreeRecordingIds, stops,
                 isMultiStop, mode, ic);
+            if (isStopStart)
+            {
+                ParsekLog.Info(Tag,
+                    $"Built route loop start id={routeId} startKind=Stop " +
+                    $"startWindow={analysis.StartWindowId ?? "<none>"} " +
+                    $"spanStartUT={spanStartUT.ToString("R", ic)} " +
+                    $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)} " +
+                    $"cost=[{FormatCostManifest(costManifest, ic)}] " +
+                    $"costParts={inventoryCostManifest.Count.ToString(ic)}");
+            }
+            if (!string.IsNullOrEmpty(route.EndWindowId))
+            {
+                ParsekLog.Info(Tag,
+                    $"Built route loop end id={routeId} endWindow={route.EndWindowId} " +
+                    $"spanEndUT={recordedDockUT.ToString("R", ic)} " +
+                    $"stops={stops.Count.ToString(ic)}");
+            }
 
             return new RouteBuildOutcome { Route = route };
         }
@@ -554,14 +596,19 @@ namespace Parsek.Logistics
             RouteAnalysisResult analysis,
             Recording source,
             Recording originRec,
+            bool isStopStart,
             out RouteEndpoint origin,
             out string originLabel,
             out bool isKscOrigin,
             out bool isHarvestOrigin,
             out bool isPickupOrigin)
         {
+            // A stop start's origin is its start window's depot, whatever the
+            // tree root proves (plan 2.2), so it skips the KSC and start-docked
+            // branches and takes the mid-tree one.
             isKscOrigin =
-                !string.IsNullOrEmpty(originRec.LaunchSiteName)
+                !isStopStart
+                && !string.IsNullOrEmpty(originRec.LaunchSiteName)
                 && HomeWorld.IsHomeBodyName(originRec.StartBodyName);
 
             // M3 pickup direction (plan D8): an originless PURE-PICKUP run loads
@@ -604,7 +651,7 @@ namespace Parsek.Logistics
                 };
                 originLabel = "ksc";
             }
-            else if (RouteAnalysisEngine.HasDockedOriginProof(originRec))
+            else if (!isStopStart && RouteAnalysisEngine.HasDockedOriginProof(originRec))
             {
                 RouteOriginProof originProof = originRec.RouteOriginProof;
                 if (!string.IsNullOrEmpty(originProof.StartDockedOriginBodyName))
@@ -696,7 +743,8 @@ namespace Parsek.Logistics
                     IsSurface = originWindowEndpoint.IsSurface
                 };
                 originLabel =
-                    "midtree:pid=" + origin.VesselPersistentId.ToString(CultureInfo.InvariantCulture);
+                    (isStopStart ? "stop:pid=" : "midtree:pid=")
+                    + origin.VesselPersistentId.ToString(CultureInfo.InvariantCulture);
             }
             else if (analysis.IsHarvestOrigin && analysis.FirstHarvestWindow != null)
             {
@@ -882,10 +930,24 @@ namespace Parsek.Logistics
             bool isHarvestOrigin,
             bool isPickupOrigin,
             bool isKscOrigin,
+            bool isStopStart,
             CultureInfo ic,
             out Dictionary<string, double> costManifest,
             out List<InventoryPayloadItem> inventoryCostManifest)
         {
+            if (isStopStart)
+            {
+                // Stop start (plan 2.3): the start depot pays what the provenance
+                // clamp draws from its witnessed load, never more; transit fuel
+                // stays free (the docked-origin contract).
+                costManifest = analysis.OriginDrawManifest != null
+                    ? new Dictionary<string, double>(analysis.OriginDrawManifest)
+                    : new Dictionary<string, double>();
+                inventoryCostManifest = analysis.OriginDrawInventory != null
+                    ? RouteProofMetadata.CloneInventoryPayloadItems(analysis.OriginDrawInventory)
+                    : new List<InventoryPayloadItem>();
+                return;
+            }
             if (isHarvestOrigin || isPickupOrigin)
             {
                 costManifest = new Dictionary<string, double>();
@@ -914,6 +976,44 @@ namespace Parsek.Logistics
                         ic);
                 }
             }
+        }
+
+        /// <summary>
+        /// True when <paramref name="trim"/> asks for the start and end
+        /// <paramref name="analysis"/> was made for.
+        /// </summary>
+        internal static bool TrimChoiceMatchesAnalysis(RouteTrimChoice trim, RouteAnalysisResult analysis)
+        {
+            RouteStartKind asked = RouteTrimChoice.StartKindOf(trim);
+            if (asked != analysis.StartKind)
+                return false;
+            string askedEnd = string.IsNullOrEmpty(trim?.EndWindowId) ? null : trim.EndWindowId;
+            string analysisEnd = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId;
+            if (!string.Equals(askedEnd, analysisEnd, StringComparison.Ordinal))
+                return false;
+            return asked != RouteStartKind.Stop
+                || string.Equals(trim.Start.WindowId, analysis.StartWindowId, StringComparison.Ordinal);
+        }
+
+        // The dock UTs of every analysis stop but the last.
+        private static List<double> IntermediateStopDockUTs(List<RouteAnalysisStop> stops)
+        {
+            var uts = new List<double>();
+            for (int i = 0; i < stops.Count - 1; i++)
+                uts.Add(stops[i].DockUT);
+            return uts;
+        }
+
+        private static string FormatCostManifest(Dictionary<string, double> manifest, CultureInfo ic)
+        {
+            if (manifest == null || manifest.Count == 0)
+                return string.Empty;
+            var names = new List<string>(manifest.Keys);
+            names.Sort(StringComparer.Ordinal);
+            var parts = new List<string>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+                parts.Add(names[i] + ":" + manifest[names[i]].ToString("R", ic));
+            return string.Join(",", parts);
         }
 
         /// <summary>
@@ -1127,6 +1227,43 @@ namespace Parsek.Logistics
                 return false;
             }
             return dockUT > rootLaunchUT && dockUT < undockUT;
+        }
+
+        /// <summary>
+        /// The span <see cref="BuildRoute"/> builds for <paramref name="analysis"/>: the last
+        /// stop's dock minus the span start (the origin undock on a mid-tree or stop-start
+        /// run, else the tree root's start, else the source's start). NaN when the analysis
+        /// is not eligible or has no stop. A trim and a creation with a trim choice size the
+        /// interval they hand the builder from it, so the builder keeps the cadence
+        /// multiplier N they ask for.
+        /// </summary>
+        internal static double ResolveRunSpanSeconds(RouteAnalysisResult analysis, RecordingTree tree)
+        {
+            if (analysis == null || !analysis.IsEligible || analysis.SourceRecording == null)
+                return double.NaN;
+            List<RouteAnalysisStop> stops = ResolveAnalysisStops(analysis);
+            RouteConnectionWindow last = stops[stops.Count - 1].ConnectionWindow;
+            if (last == null)
+                return double.NaN;
+            double spanStartUT;
+            if (analysis.IsMidTreeDockedOrigin)
+            {
+                if (analysis.OriginConnectionWindow == null)
+                    return double.NaN;
+                spanStartUT = analysis.OriginConnectionWindow.UndockUT;
+            }
+            else if (tree?.Recordings != null
+                && !string.IsNullOrEmpty(tree.RootRecordingId)
+                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root)
+                && root != null)
+            {
+                spanStartUT = root.StartUT;
+            }
+            else
+            {
+                spanStartUT = analysis.SourceRecording.StartUT;
+            }
+            return last.DockUT - spanStartUT;
         }
 
         /// <summary>

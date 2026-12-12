@@ -10,6 +10,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
+  installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
 - **A rewatch no longer ends when a watched kerbal places a ground experiment;** it goes on until
   the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
@@ -171,6 +173,8 @@ Not released yet.
 
 ### Fixed
 
+- **A part placed on the ground no longer shows up late in a replay** when the game was saved
+  and loaded soon after. (MERGE-DROPS-FLAT-HEAD-BEFORE-FIRST-SECTION)
 - **Hovering a long help text no longer widens a Parsek window,** such as a mission's event chain in
   the Missions window.
 - **A supply route no longer shows Broken after a reload** when nothing about its flight changed.

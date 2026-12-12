@@ -59,14 +59,16 @@ namespace Parsek.TestCommands
             string action = ArgOrNull(cmd, "action");
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "routecommand start action={0} tree={1} route={2} name={3} interval={4} "
-                + "partner={5} cadence={6}",
+                + "partner={5} cadence={6} start={7} end={8}",
                 action ?? string.Empty,
                 ArgOrNull(cmd, "tree") ?? string.Empty,
                 ArgOrNull(cmd, "route") ?? string.Empty,
                 ArgOrNull(cmd, "name") ?? string.Empty,
                 ArgOrNull(cmd, "interval") ?? string.Empty,
                 ArgOrNull(cmd, TestCommandRouteCommand.PartnerArg) ?? string.Empty,
-                ArgOrNull(cmd, TestCommandRouteCommand.CadenceArg) ?? string.Empty));
+                ArgOrNull(cmd, TestCommandRouteCommand.CadenceArg) ?? string.Empty,
+                ArgOrNull(cmd, TestCommandRouteCommand.StartArg) ?? string.Empty,
+                ArgOrNull(cmd, TestCommandRouteCommand.EndArg) ?? string.Empty));
 
             if (string.IsNullOrEmpty(action))
             {
@@ -121,6 +123,15 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (!TestCommandRouteCommand.TryParseTrimArgs(
+                    ArgOrNull(cmd, TestCommandRouteCommand.StartArg),
+                    ArgOrNull(cmd, TestCommandRouteCommand.EndArg),
+                    startRequired: false, out TestCommandRouteCommand.RouteTrimArgs trimArgs))
+            {
+                RejectTrimArgs(TestCommandRouteCommand.ActionCreate, cmd);
+                return;
+            }
+
             RecordingTree tree = FindCommittedTreeByIdForSeal(treeArg);
             bool treeFound = tree != null;
             bool dismissed = treeFound && RouteStore.IsCandidateDismissed(treeArg);
@@ -161,6 +172,18 @@ namespace Parsek.TestCommands
 
             var candidate = new RouteCandidate { Tree = tree, Analysis = analysis };
 
+            RouteTrimChoice trim = null;
+            List<string> cargoWindowIds = null;
+            if (trimArgs.Any)
+            {
+                cargoWindowIds = RouteTrimService.CargoWindowIds(analysis);
+                if (!TestCommandRouteCommand.TryResolveTrimChoice(trimArgs, cargoWindowIds, out trim))
+                {
+                    RejectTrimArgs(TestCommandRouteCommand.ActionCreate, cmd);
+                    return;
+                }
+            }
+
             // Absent interval= means "the route's snapped minimum": the SAME helper both
             // production create paths funnel their default through, so a driven create
             // and a player create produce the identical interval for one analysis.
@@ -174,11 +197,13 @@ namespace Parsek.TestCommands
 
             RouteCreationService.RouteCreateOutcome outcome =
                 RouteCreationService.CreatePausedFromCandidate(
-                    candidate, nameArg, interval, mode, TryGetRouteCommandUT());
+                    candidate, nameArg, interval, mode, TryGetRouteCommandUT(), trim);
 
             if (outcome.Route == null)
             {
-                string msg = TestCommandRouteCommand.BuildRejectedMsg(outcome.RejectReason);
+                string msg = outcome.RejectReason == RouteTrimRefusals.NotEligible
+                    ? TestCommandRouteCommand.TrimRefusedMsg(outcome.RejectReason, outcome.TrimRefusalDetail)
+                    : TestCommandRouteCommand.BuildRejectedMsg(outcome.RejectReason);
                 ParsekLog.Warn(Tag, $"routecommand rejected reason={msg} tree={treeArg}");
                 SetExecResult("REJECTED", null, msg);
                 return;
@@ -196,7 +221,7 @@ namespace Parsek.TestCommands
                 route.Stops != null ? route.Stops.Count : 0,
                 outcome.ManualLoopsCleared));
 
-            SetExecResult("OK", Payload(
+            var createPayload = Payload(
                 Kv("action", TestCommandRouteCommand.ActionCreate),
                 Kv("created", Bool(true)),
                 Kv("route", route.Id ?? string.Empty),
@@ -209,7 +234,25 @@ namespace Parsek.TestCommands
                     route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("cadence", Int(route.CadenceMultiplier)),
                 Kv("stops", Int(route.Stops != null ? route.Stops.Count : 0)),
-                Kv("manualLoopsCleared", Int(outcome.ManualLoopsCleared))), null);
+                Kv("manualLoopsCleared", Int(outcome.ManualLoopsCleared)));
+            if (trim != null)
+            {
+                createPayload.Add(Kv(TestCommandRouteCommand.StartArg,
+                    TestCommandRouteCommand.FormatStartArg(trim, cargoWindowIds)));
+                createPayload.Add(Kv(TestCommandRouteCommand.EndArg,
+                    Int(TestCommandRouteCommand.EndNumberOf(trim, cargoWindowIds))));
+            }
+            SetExecResult("OK", createPayload, null);
+        }
+
+        private void RejectTrimArgs(string action, ParsedCommand cmd)
+        {
+            ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                "routecommand rejected reason={0} action={1} start={2} end={3}",
+                TestCommandRouteCommand.TrimArgInvalidReason, action,
+                ArgOrNull(cmd, TestCommandRouteCommand.StartArg) ?? string.Empty,
+                ArgOrNull(cmd, TestCommandRouteCommand.EndArg) ?? string.Empty));
+            SetExecResult("REJECTED", null, TestCommandRouteCommand.TrimArgInvalidReason);
         }
 
         /// <summary>True when a stored route already claims this analysis's source
@@ -269,6 +312,12 @@ namespace Parsek.TestCommands
                         return;
                     case TestCommandRouteCommand.ActionDelete:
                         RouteCommandDelete(sel);
+                        return;
+                    case TestCommandRouteCommand.ActionTrim:
+                        RouteCommandTrim(cmd, sel);
+                        return;
+                    case TestCommandRouteCommand.ActionSections:
+                        RouteCommandSections(sel);
                         return;
                     default: // ActionSetCadence (IsKnownAction already filtered the rest)
                         RouteCommandSetCadence(cmd, sel);
@@ -374,6 +423,143 @@ namespace Parsek.TestCommands
                 routeId, route.Name ?? string.Empty, sel.MatchKind ?? "<none>", before,
                 Bool(abandoned != null), RouteStore.CommittedRoutes.Count));
             SetExecResult("OK", payload, null);
+        }
+
+        // ----- action=trim -----
+
+        /// <summary>
+        /// Drives <c>RouteTrimService.Apply</c>, the call the Trim window's Apply button
+        /// makes (plan-route-loop-start-choice.md 2.8). <c>start=</c> / <c>end=</c> number
+        /// the Default run's cargo windows in dock order (1-based). Every refusal is the
+        /// service's own token; <c>trim-not-eligible</c> carries the analysis or builder
+        /// reason after it.
+        /// </summary>
+        private void RouteCommandTrim(ParsedCommand cmd, RouteSelection sel)
+        {
+            Route route = sel.Route;
+            if (!TestCommandRouteCommand.TryParseTrimArgs(
+                    ArgOrNull(cmd, TestCommandRouteCommand.StartArg),
+                    ArgOrNull(cmd, TestCommandRouteCommand.EndArg),
+                    startRequired: true, out TestCommandRouteCommand.RouteTrimArgs args))
+            {
+                RejectTrimArgs(TestCommandRouteCommand.ActionTrim, cmd);
+                return;
+            }
+
+            RecordingTree tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
+            RouteAnalysisResult defaultAnalysis = tree != null
+                ? RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic)
+                : null;
+            List<string> cargoWindowIds = RouteTrimService.CargoWindowIds(defaultAnalysis);
+            RouteTrimChoice choice = null;
+            if (tree != null && cargoWindowIds.Count > 0
+                && !TestCommandRouteCommand.TryResolveTrimChoice(args, cargoWindowIds, out choice))
+            {
+                RejectTrimArgs(TestCommandRouteCommand.ActionTrim, cmd);
+                return;
+            }
+            if (choice == null)
+            {
+                // No tree or no Default run to number the windows against: the service
+                // answers with its own token (source missing, not eligible).
+                choice = new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Default } };
+            }
+
+            Game.Modes mode = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Mode : Game.Modes.SANDBOX;
+            RouteTrimApplyOutcome outcome = RouteTrimService.Apply(
+                route, choice, TryGetRouteCommandUT(), mode, RouteCommandEndpointName);
+
+            if (!outcome.Applied)
+            {
+                string msg = TestCommandRouteCommand.TrimRefusedMsg(outcome.Refusal, outcome.RefusalDetail);
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "routecommand rejected reason={0} action=trim route={1} {2}",
+                    msg, route.Id ?? string.Empty, RouteTrimChoice.Describe(choice)));
+                SetExecResult("REJECTED", null, msg);
+                return;
+            }
+
+            DirtyRouteLegibilityCache();
+            RouteTrimChoice now = RouteTrimService.CurrentChoice(route);
+            string start = TestCommandRouteCommand.FormatStartArg(now, cargoWindowIds);
+            int end = TestCommandRouteCommand.EndNumberOf(now, cargoWindowIds);
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "routecommand complete action=trim route={0} name='{1}' match={2} start={3} end={4} " +
+                "spanStartUT={5} spanEndUT={6} stops={7} transit={8}",
+                route.Id ?? string.Empty, route.Name ?? string.Empty, sel.MatchKind ?? "<none>", start, end,
+                route.DispatchWindowEpochUT.ToString("R", CultureInfo.InvariantCulture),
+                route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture),
+                route.Stops != null ? route.Stops.Count : 0,
+                route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)));
+            SetExecResult("OK", Payload(
+                Kv("action", TestCommandRouteCommand.ActionTrim),
+                Kv("route", route.Id ?? string.Empty),
+                Kv("name", route.Name ?? string.Empty),
+                Kv("match", sel.MatchKind ?? string.Empty),
+                Kv(TestCommandRouteCommand.StartArg, start),
+                Kv(TestCommandRouteCommand.EndArg, Int(end)),
+                Kv("spanStartUT", route.DispatchWindowEpochUT.ToString("R", CultureInfo.InvariantCulture)),
+                Kv("spanEndUT", route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture)),
+                Kv("stops", Int(route.Stops != null ? route.Stops.Count : 0)),
+                Kv("transit", route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)),
+                Kv("status", route.Status.ToString())), null);
+        }
+
+        // ----- action=sections -----
+
+        /// <summary>
+        /// Read-only: the Trim window's rows for the route (<c>RouteTrimService.BuildSections</c>),
+        /// one <c>section&lt;i&gt;</c> group per row and one log line per row.
+        /// </summary>
+        private void RouteCommandSections(RouteSelection sel)
+        {
+            Route route = sel.Route;
+            RouteTrimSectionSet set = RouteTrimService.BuildSections(route);
+            if (set.Refusal != null)
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "routecommand rejected reason={0} action=sections route={1}",
+                    set.Refusal, route.Id ?? string.Empty));
+                SetExecResult("REJECTED", null, set.Refusal);
+                return;
+            }
+            for (int i = 0; i < set.Rows.Count; i++)
+            {
+                RouteTrimSection row = set.Rows[i];
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "routecommand sections route={0} index={1} kind={2} window={3} startUT={4} " +
+                    "canStart={5} canEnd={6} ticked={7}",
+                    route.Id ?? string.Empty, i, row.Kind,
+                    row.CargoWindowNumber > 0 ? row.CargoWindowNumber.ToString(CultureInfo.InvariantCulture) : "-",
+                    row.StartUT.ToString("R", CultureInfo.InvariantCulture),
+                    Bool(row.CanStartHere), Bool(row.CanEndHere), Bool(row.Ticked)));
+            }
+            var payload = Payload(
+                Kv("action", TestCommandRouteCommand.ActionSections),
+                Kv("route", route.Id ?? string.Empty),
+                Kv("name", route.Name ?? string.Empty),
+                Kv("match", sel.MatchKind ?? string.Empty),
+                Kv("count", Int(set.Rows.Count)),
+                Kv("cargoWindows", Int(set.CargoWindowIds.Count)));
+            payload.AddRange(TestCommandRouteCommand.BuildSectionsPayloadBody(set.Rows));
+            SetExecResult("OK", payload, null);
+        }
+
+        /// <summary>An endpoint's live vessel name for the Trimmed history row, else its place.</summary>
+        private static string RouteCommandEndpointName(RouteEndpoint endpoint)
+        {
+            try
+            {
+                if (endpoint.VesselPersistentId != 0u && FlightGlobals.fetch != null
+                    && FlightGlobals.FindVessel(endpoint.VesselPersistentId, out Vessel found)
+                    && found != null && !string.IsNullOrEmpty(found.vesselName))
+                    return found.vesselName;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose(Tag, $"routecommand endpoint name lookup threw {ex.GetType().Name}; using the place");
+            }
+            return RouteCreationFormatters.FormatEndpointPlace(endpoint);
         }
 
         // ----- action=rescan -----

@@ -53,6 +53,13 @@ namespace Parsek.Logistics
         /// stop). Written only when the press changed something. A route-only type (numbers
         /// from <see cref="FirstRouteOnlyType"/> on have no ledger counterpart).</summary>
         RouteDepotConfigurationUpdated = 100,
+
+        /// <summary>The player trimmed a paused route's loop (plan-route-loop-start-choice.md
+        /// 2.1): the start and end it now runs between, named at the trim, in
+        /// <see cref="RouteEvent.RouteTrimFrom"/> / <see cref="RouteEvent.RouteTrimTo"/>, and
+        /// the choice in <see cref="RouteEvent.RouteEndpointReason"/>. Added after route events
+        /// left the ledger, so its number is not a reserved <see cref="GameActionType"/> id.</summary>
+        RouteTrimmed = 101,
     }
 
     /// <summary>
@@ -109,7 +116,8 @@ namespace Parsek.Logistics
         /// <summary>True on a dispatched event whose cycle the player's Send Once armed.</summary>
         public bool RouteSendOnce;
 
-        /// <summary>The reason of a pause, resume or lost endpoint; the detail token of a held run.</summary>
+        /// <summary>The reason of a pause, resume or lost endpoint; the detail token of a held
+        /// run; the trim choice (<see cref="RouteTrimChoice.Describe"/>) of a trim.</summary>
         public string RouteEndpointReason;
 
         /// <summary>The eligibility failure kind of a held run; None otherwise.</summary>
@@ -133,6 +141,12 @@ namespace Parsek.Logistics
 
         /// <summary>A depot configuration row: inventory volume limit in litres added minus removed.</summary>
         public double RouteDepotInventoryVolumeDelta;
+
+        /// <summary>Where a trimmed route now starts, named at the trim; null otherwise.</summary>
+        public string RouteTrimFrom;
+
+        /// <summary>Where a trimmed route now ends, named at the trim; null otherwise.</summary>
+        public string RouteTrimTo;
 
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private static readonly NumberStyles NS = NumberStyles.Float;
@@ -186,6 +200,10 @@ namespace Parsek.Logistics
                 n.AddValue("depotInventorySlots", RouteDepotInventorySlotDelta.ToString(IC));
             if (RouteDepotInventoryVolumeDelta != 0.0)
                 n.AddValue("depotInventoryVolume", RouteDepotInventoryVolumeDelta.ToString("R", IC));
+            if (!string.IsNullOrEmpty(RouteTrimFrom))
+                n.AddValue("routeTrimFrom", RouteTrimFrom);
+            if (!string.IsNullOrEmpty(RouteTrimTo))
+                n.AddValue("routeTrimTo", RouteTrimTo);
         }
 
         /// <summary>
@@ -226,6 +244,8 @@ namespace Parsek.Logistics
                 RouteId = routeId,
                 RouteCycleId = n.GetValue("routeCycleId"),
                 RouteEndpointReason = n.GetValue("routeEndpointReason"),
+                RouteTrimFrom = n.GetValue("routeTrimFrom"),
+                RouteTrimTo = n.GetValue("routeTrimTo"),
                 RouteResourceManifest = ReadResourceManifest(n, "resource"),
                 RouteRequestedResourceManifest = ReadResourceManifest(n, "requestedResource"),
                 RouteInventoryManifest = ReadInventoryManifest(n, InventoryManifestNode),

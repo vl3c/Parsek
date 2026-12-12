@@ -247,6 +247,42 @@ namespace Parsek.Logistics
         /// </summary>
         public Recording OriginSourceRecording;
 
+        /// <summary>
+        /// The start the analysis was asked for (plan-route-loop-start-choice.md
+        /// 2.1). Default on every analysis made without a trim choice.
+        /// </summary>
+        public RouteStartKind StartKind;
+
+        /// <summary>The chosen start window's id on a Stop start; null otherwise.</summary>
+        public string StartWindowId;
+
+        /// <summary>
+        /// The chosen end window's id when the analysis was asked to end the loop
+        /// at that stop (windows after it ignored); null otherwise.
+        /// </summary>
+        public string EndWindowId;
+
+        /// <summary>
+        /// Why a trimmed analysis refused, as a short machine token (for example
+        /// <c>start-window-no-load</c> or <c>no-delivery-after-clamp</c>). Null on
+        /// every untrimmed analysis and on every eligible one. A trim refusal
+        /// reuses an existing <see cref="Status"/> (shape refusals
+        /// <see cref="RouteAnalysisStatus.MidRecordingStartTrimUnsupported"/>,
+        /// cargo refusals <see cref="RouteAnalysisStatus.NoDeliveryManifest"/>),
+        /// so the near-miss surfaces keep their closed status set.
+        /// </summary>
+        public string TrimRefusalReason;
+
+        /// <summary>
+        /// Stop start: what the provenance clamp draws from the start depot's
+        /// witnessed load per run (plan 2.3), the route's CostManifest. Null
+        /// unless <see cref="StartKind"/> is Stop and eligible.
+        /// </summary>
+        public Dictionary<string, double> OriginDrawManifest;
+
+        /// <summary>Stored-part mirror of <see cref="OriginDrawManifest"/>.</summary>
+        public List<InventoryPayloadItem> OriginDrawInventory;
+
         public bool IsEligible => Status == RouteAnalysisStatus.Eligible;
     }
 
@@ -302,13 +338,14 @@ namespace Parsek.Logistics
     /// <c>UndockUT</c> + the tree root launch. (design §0: "geometry no longer
     /// scanned bespoke; proof verification unchanged".)
     /// </summary>
-    internal static class RouteAnalysisEngine
+    internal static partial class RouteAnalysisEngine
     {
         private const double ResourceEpsilon = 1e-9;
 
         internal static RouteAnalysisResult AnalyzeTree(
             RecordingTree tree,
-            RouteAnalysisLogMode logMode = RouteAnalysisLogMode.Diagnostic)
+            RouteAnalysisLogMode logMode = RouteAnalysisLogMode.Diagnostic,
+            RouteTrimChoice trim = null)
         {
             if (tree?.Recordings == null || tree.Recordings.Count == 0)
                 return MissingProof(logMode);
@@ -360,6 +397,11 @@ namespace Parsek.Logistics
             {
                 originRec = rootRec;
             }
+
+            // A trim choice other than Default takes its own path; Default (or
+            // no choice) runs exactly the untrimmed analysis.
+            if (!RouteTrimChoice.IsDefaultChoice(trim))
+                return AnalyzeTrimmed(ordered, originRec, tree, sourcePathIds, trim, logMode);
 
             return AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
         }

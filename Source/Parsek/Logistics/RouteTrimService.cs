@@ -1,0 +1,656 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek.Logistics
+{
+    /// <summary>The kind of one row of the Trim window (plan-route-loop-start-choice.md 2.1).</summary>
+    internal enum RouteTrimSectionKind
+    {
+        /// <summary>From the tree root to the first cargo stop (the Default start).</summary>
+        LaunchLeg = 0,
+
+        /// <summary>Docked at a cargo stop: dead time, follows the row before it (R11).</summary>
+        DockedStop = 1,
+
+        /// <summary>From one cargo stop's undock to the next stop's dock.</summary>
+        Flight = 2,
+
+        /// <summary>The mining stretch of a Harvest start (Step C fills it).</summary>
+        Mining = 3,
+
+        /// <summary>After the last undock: never part of a route.</summary>
+        Tail = 4
+    }
+
+    /// <summary>
+    /// One row of the Trim window. Rows always describe the DEFAULT run of the tree, so
+    /// every trim can be undone; <see cref="Ticked"/> says whether the row is inside the
+    /// route's current trim.
+    /// </summary>
+    internal sealed class RouteTrimSection
+    {
+        public RouteTrimSectionKind Kind;
+        public double StartUT;
+        public double DurationSeconds;
+
+        /// <summary>DockedStop: its own cargo window. LaunchLeg / Flight: the window it
+        /// arrives at. Tail: the last window. Null on a Mining row.</summary>
+        public string WindowId;
+
+        /// <summary>Flight / Tail: the cargo window it departs from; null otherwise.</summary>
+        public string FromWindowId;
+
+        /// <summary>The 1-based number of <see cref="WindowId"/> among the Default run's
+        /// cargo windows in dock order (the seam's <c>stop:&lt;n&gt;</c>); 0 when none.</summary>
+        public int CargoWindowNumber;
+
+        /// <summary>DockedStop: how the stop connects (docking port or claw).</summary>
+        public RouteConnectionKind ConnectionKind;
+
+        /// <summary>Flight / Tail: the stop it departs from. DockedStop: null.</summary>
+        public RouteEndpoint? FromEndpoint;
+
+        /// <summary>LaunchLeg / Flight: the stop it arrives at. DockedStop: its stop.</summary>
+        public RouteEndpoint? ToEndpoint;
+
+        /// <summary>LaunchLeg: the Default origin (KSC, depot, harvest) for its label.</summary>
+        public RouteCreationFormatters.RouteOriginIdentity Origin;
+
+        /// <summary>Mining: the body mined on; null otherwise.</summary>
+        public string BodyName;
+
+        /// <summary>DockedStop: what the Default run loads and delivers there.</summary>
+        public Dictionary<string, double> Load;
+        public List<InventoryPayloadItem> InventoryLoad;
+        public Dictionary<string, double> Delivery;
+        public List<InventoryPayloadItem> InventoryDelivery;
+
+        /// <summary>The DockedStop of a mid-tree Default origin, and the Flight leaving it.</summary>
+        public bool IsDefaultOrigin;
+
+        /// <summary>A route may start with this row (LaunchLeg, the Flight leaving the
+        /// Default origin, a Flight whose departure stop can start a route).</summary>
+        public bool CanStartHere;
+
+        /// <summary>The trim token why a Flight row cannot start a route; null otherwise.</summary>
+        public string StartRefusal;
+
+        /// <summary>A Default-start route may end at the stop this row arrives at.</summary>
+        public bool CanEndHere;
+
+        /// <summary>The token why it cannot; null otherwise.</summary>
+        public string EndRefusal;
+
+        /// <summary>Never part of a route: the Tail, and the docked time at a mid-tree
+        /// Default origin.</summary>
+        public bool AlwaysExcluded;
+
+        /// <summary>Inside the route's current trim (everything but the Tail for an
+        /// untrimmed route or a candidate).</summary>
+        public bool Ticked;
+    }
+
+    /// <summary>The rows of one tree plus what built them.</summary>
+    internal sealed class RouteTrimSectionSet
+    {
+        public List<RouteTrimSection> Rows = new List<RouteTrimSection>();
+
+        /// <summary>The Default run's cargo windows in dock order: the mid-tree origin
+        /// window first when the Default origin is one, then every stop's window.</summary>
+        public List<string> CargoWindowIds = new List<string>();
+
+        /// <summary>The Default analysis the rows came from.</summary>
+        public RouteAnalysisResult DefaultAnalysis;
+
+        /// <summary>Why no rows were built (<see cref="RouteTrimRefusals"/> token); null on success.</summary>
+        public string Refusal;
+    }
+
+    /// <summary>The result of <see cref="RouteTrimService.SelectionToChoice"/>.</summary>
+    internal struct RouteTrimSelection
+    {
+        public RouteTrimChoice Choice;
+        public string Refusal;
+        public string Sentence;
+        public bool Ok => Refusal == null && Choice != null;
+    }
+
+    /// <summary>
+    /// Trimming a supply route's loop (plan-route-loop-start-choice.md 2.1, R9 to R11): the
+    /// Trim window's rows, the tick rules, the mapping from ticked rows to a
+    /// <see cref="RouteTrimChoice"/>, the preview and the apply. Pure except for the store
+    /// write in <see cref="Apply"/>.
+    /// </summary>
+    internal static partial class RouteTrimService
+    {
+        private const string Tag = "Route";
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+
+        // ---------------------------------------------------------------------
+        // Sections
+        // ---------------------------------------------------------------------
+
+        /// <summary>
+        /// The rows for a stored route: its source tree's Default run, ticked as the route
+        /// is trimmed now. No rows (<see cref="RouteTrimRefusals.SourceMissing"/>) when the
+        /// tree is gone.
+        /// </summary>
+        internal static RouteTrimSectionSet BuildSections(Route route)
+        {
+            RecordingTree tree = route != null ? RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId) : null;
+            if (tree == null)
+            {
+                ParsekLog.Info(Tag, $"Trim sections: route={RouteIds.Short(route?.Id)} refused reason={RouteTrimRefusals.SourceMissing}");
+                return new RouteTrimSectionSet { Refusal = RouteTrimRefusals.SourceMissing };
+            }
+            return BuildSections(tree, RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet), CurrentChoice(route));
+        }
+
+        /// <summary>The trim <paramref name="route"/> carries now; null when untrimmed.</summary>
+        internal static RouteTrimChoice CurrentChoice(Route route)
+        {
+            if (route == null)
+                return null;
+            var choice = new RouteTrimChoice
+            {
+                Start = new RouteStartChoice
+                {
+                    Kind = route.StartKind,
+                    WindowId = route.StartKind == RouteStartKind.Stop ? route.StartWindowId : null
+                },
+                EndWindowId = string.IsNullOrEmpty(route.EndWindowId) ? null : route.EndWindowId
+            };
+            return RouteTrimChoice.IsDefaultChoice(choice) ? null : choice;
+        }
+
+        /// <summary>
+        /// The rows for <paramref name="tree"/> from its Default analysis, ticked for
+        /// <paramref name="currentTrim"/> (null = untrimmed: every row but the excluded
+        /// ones). Runs one Quiet analysis per Flight row (can it start a route) and one per
+        /// arriving row (can a Default-start route end there); built when the window opens
+        /// or the seam asks, never per frame (plan L8).
+        /// </summary>
+        internal static RouteTrimSectionSet BuildSections(
+            RecordingTree tree, RouteAnalysisResult defaultAnalysis, RouteTrimChoice currentTrim)
+        {
+            var set = new RouteTrimSectionSet { DefaultAnalysis = defaultAnalysis };
+            if (tree == null)
+            {
+                set.Refusal = RouteTrimRefusals.SourceMissing;
+                return set;
+            }
+            if (defaultAnalysis == null || !defaultAnalysis.IsEligible)
+            {
+                set.Refusal = RouteTrimRefusals.NotEligible;
+                ParsekLog.Info(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} refused " +
+                    $"reason={set.Refusal} status={(defaultAnalysis != null ? defaultAnalysis.Status.ToString() : "<null>")}");
+                return set;
+            }
+
+            List<CargoWindow> windows = CollectCargoWindows(defaultAnalysis);
+            for (int i = 0; i < windows.Count; i++)
+                set.CargoWindowIds.Add(windows[i].Window.WindowId);
+            if (windows.Count == 0)
+            {
+                set.Refusal = RouteTrimRefusals.NotEligible;
+                return set;
+            }
+
+            bool midTree = defaultAnalysis.IsMidTreeDockedOrigin;
+            if (!midTree)
+                set.Rows.Add(LaunchLegRow(tree, defaultAnalysis, windows[0], 1));
+            for (int i = 0; i < windows.Count; i++)
+            {
+                set.Rows.Add(DockedRow(windows[i], i + 1, isDefaultOrigin: midTree && i == 0));
+                if (i + 1 < windows.Count)
+                    set.Rows.Add(FlightRow(windows[i], windows[i + 1], i + 2, departsDefaultOrigin: midTree && i == 0));
+            }
+            set.Rows.Add(TailRow(tree, windows[windows.Count - 1]));
+
+            int startable = FillStartAndEnd(set, tree);
+            TickForChoice(set, currentTrim);
+
+            int ticked = 0;
+            for (int i = 0; i < set.Rows.Count; i++)
+                if (set.Rows[i].Ticked) ticked++;
+            ParsekLog.Info(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} rows={set.Rows.Count.ToString(IC)} " +
+                $"cargoWindows={windows.Count.ToString(IC)} midTreeOrigin={midTree} startable={startable.ToString(IC)} " +
+                $"ticked={ticked.ToString(IC)} {RouteTrimChoice.Describe(currentTrim)}");
+            return set;
+        }
+
+        /// <summary>The Default run's cargo window ids in dock order (the seam's
+        /// <c>stop:&lt;n&gt;</c> numbering); empty when the analysis is not eligible.</summary>
+        internal static List<string> CargoWindowIds(RouteAnalysisResult defaultAnalysis)
+        {
+            var ids = new List<string>();
+            if (defaultAnalysis == null || !defaultAnalysis.IsEligible)
+                return ids;
+            List<CargoWindow> windows = CollectCargoWindows(defaultAnalysis);
+            for (int i = 0; i < windows.Count; i++)
+                ids.Add(windows[i].Window.WindowId);
+            return ids;
+        }
+
+        private struct CargoWindow
+        {
+            public RouteConnectionWindow Window;
+            public Recording Source;
+            public RouteAnalysisStop Stop; // null for a mid-tree Default origin window
+        }
+
+        private static List<CargoWindow> CollectCargoWindows(RouteAnalysisResult analysis)
+        {
+            var windows = new List<CargoWindow>();
+            if (analysis.IsMidTreeDockedOrigin && analysis.OriginConnectionWindow != null)
+            {
+                windows.Add(new CargoWindow
+                {
+                    Window = analysis.OriginConnectionWindow,
+                    Source = analysis.OriginSourceRecording
+                });
+            }
+            List<RouteAnalysisStop> stops = RouteBuilder.ResolveAnalysisStops(analysis);
+            for (int i = 0; i < stops.Count; i++)
+            {
+                if (stops[i]?.ConnectionWindow == null)
+                    continue;
+                windows.Add(new CargoWindow
+                {
+                    Window = stops[i].ConnectionWindow,
+                    Source = stops[i].SourceRecording,
+                    Stop = stops[i]
+                });
+            }
+            windows.Sort((a, b) => a.Window.DockUT.CompareTo(b.Window.DockUT));
+            return windows;
+        }
+
+        private static RouteTrimSection LaunchLegRow(
+            RecordingTree tree, RouteAnalysisResult analysis, CargoWindow first, int arrivalNumber)
+        {
+            double startUT = RootStartUT(tree, analysis);
+            return new RouteTrimSection
+            {
+                Kind = RouteTrimSectionKind.LaunchLeg,
+                StartUT = startUT,
+                DurationSeconds = first.Window.DockUT - startUT,
+                WindowId = first.Window.WindowId,
+                CargoWindowNumber = arrivalNumber,
+                ToEndpoint = first.Window.EndpointAtDock,
+                Origin = RouteCreationFormatters.ResolveOriginIdentity(analysis, tree),
+                CanStartHere = true
+            };
+        }
+
+        private static RouteTrimSection DockedRow(CargoWindow w, int number, bool isDefaultOrigin)
+        {
+            var row = new RouteTrimSection
+            {
+                Kind = RouteTrimSectionKind.DockedStop,
+                StartUT = w.Window.DockUT,
+                DurationSeconds = w.Window.UndockUT - w.Window.DockUT,
+                WindowId = w.Window.WindowId,
+                CargoWindowNumber = number,
+                ConnectionKind = w.Window.TransferKind,
+                ToEndpoint = w.Window.EndpointAtDock,
+                IsDefaultOrigin = isDefaultOrigin,
+                AlwaysExcluded = isDefaultOrigin
+            };
+            if (w.Stop != null)
+            {
+                row.Load = w.Stop.ResourceLoadManifest;
+                row.InventoryLoad = w.Stop.InventoryLoadManifest;
+                row.Delivery = w.Stop.ResourceDeliveryManifest;
+                row.InventoryDelivery = w.Stop.InventoryDeliveryManifest;
+            }
+            else
+            {
+                // The mid-tree Default origin loads here; its own delivery side is dropped.
+                Dictionary<string, double> load = RouteAnalysisEngine.BuildResourceLoadManifest(
+                    w.Window, w.Source?.RecordingId, RouteAnalysisLogMode.Quiet);
+                List<InventoryPayloadItem> inventory = RouteAnalysisEngine.BuildInventoryLoadManifest(w.Window);
+                row.Load = load != null && load.Count > 0 ? load : null;
+                row.InventoryLoad = inventory != null && inventory.Count > 0 ? inventory : null;
+            }
+            return row;
+        }
+
+        private static RouteTrimSection FlightRow(
+            CargoWindow from, CargoWindow to, int arrivalNumber, bool departsDefaultOrigin)
+        {
+            return new RouteTrimSection
+            {
+                Kind = RouteTrimSectionKind.Flight,
+                StartUT = from.Window.UndockUT,
+                DurationSeconds = to.Window.DockUT - from.Window.UndockUT,
+                WindowId = to.Window.WindowId,
+                FromWindowId = from.Window.WindowId,
+                CargoWindowNumber = arrivalNumber,
+                FromEndpoint = from.Window.EndpointAtDock,
+                ToEndpoint = to.Window.EndpointAtDock,
+                IsDefaultOrigin = departsDefaultOrigin
+            };
+        }
+
+        private static RouteTrimSection TailRow(RecordingTree tree, CargoWindow last)
+        {
+            double startUT = last.Window.UndockUT;
+            double endUT = CarrierEndUT(tree, last.Source, startUT);
+            return new RouteTrimSection
+            {
+                Kind = RouteTrimSectionKind.Tail,
+                StartUT = startUT,
+                DurationSeconds = Math.Max(0.0, endUT - startUT),
+                WindowId = last.Window.WindowId,
+                FromWindowId = last.Window.WindowId,
+                FromEndpoint = last.Window.EndpointAtDock,
+                AlwaysExcluded = true
+            };
+        }
+
+        /// <summary>The latest end of the carrier line after <paramref name="fromUT"/>: the
+        /// recordings sharing the last window's chain that start at or after its undock.</summary>
+        private static double CarrierEndUT(RecordingTree tree, Recording carrier, double fromUT)
+        {
+            double endUT = fromUT;
+            string chainId = carrier?.ChainId;
+            if (string.IsNullOrEmpty(chainId) || tree?.Recordings == null)
+                return endUT;
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                if (rec == null || !string.Equals(rec.ChainId, chainId, StringComparison.Ordinal))
+                    continue;
+                if (rec.StartUT + 1e-6 < fromUT)
+                    continue;
+                if (rec.EndUT > endUT)
+                    endUT = rec.EndUT;
+            }
+            return endUT;
+        }
+
+        private static double RootStartUT(RecordingTree tree, RouteAnalysisResult analysis)
+        {
+            if (tree?.Recordings != null && !string.IsNullOrEmpty(tree.RootRecordingId)
+                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root) && root != null)
+            {
+                return root.StartUT;
+            }
+            return analysis.SourceRecording != null ? analysis.SourceRecording.StartUT : 0.0;
+        }
+
+        /// <summary>
+        /// Fills <see cref="RouteTrimSection.CanStartHere"/> on each Flight row (a Quiet Stop
+        /// analysis at its departure stop) and <see cref="RouteTrimSection.CanEndHere"/> on
+        /// each row arriving at a stop (a Quiet Default-start analysis ending there).
+        /// Returns how many rows can start a route.
+        /// </summary>
+        private static int FillStartAndEnd(RouteTrimSectionSet set, RecordingTree tree)
+        {
+            string lastWindowId = set.CargoWindowIds[set.CargoWindowIds.Count - 1];
+            int startable = 0;
+            for (int i = 0; i < set.Rows.Count; i++)
+            {
+                RouteTrimSection row = set.Rows[i];
+                if (row.Kind == RouteTrimSectionKind.Flight)
+                {
+                    if (row.IsDefaultOrigin)
+                    {
+                        row.CanStartHere = true;
+                    }
+                    else
+                    {
+                        RouteAnalysisResult probe = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                            StopChoice(row.FromWindowId, null));
+                        row.CanStartHere = probe != null && probe.IsEligible;
+                        row.StartRefusal = row.CanStartHere ? null : RefusalOf(probe);
+                    }
+                }
+                if (row.CanStartHere)
+                    startable++;
+                if (row.Kind == RouteTrimSectionKind.LaunchLeg || row.Kind == RouteTrimSectionKind.Flight)
+                {
+                    bool atLast = string.Equals(row.WindowId, lastWindowId, StringComparison.Ordinal);
+                    RouteAnalysisResult probe = atLast
+                        ? set.DefaultAnalysis
+                        : RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                            new RouteTrimChoice
+                            {
+                                Start = new RouteStartChoice { Kind = RouteStartKind.Default },
+                                EndWindowId = row.WindowId
+                            });
+                    row.CanEndHere = probe != null && probe.IsEligible;
+                    row.EndRefusal = row.CanEndHere ? null : RefusalOf(probe);
+                }
+            }
+            return startable;
+        }
+
+        /// <summary>The analysis refusal of <paramref name="probe"/>: its trim token, else its status.</summary>
+        internal static string RefusalOf(RouteAnalysisResult probe)
+        {
+            if (probe == null)
+                return RouteTrimRefusals.NotEligible;
+            if (!string.IsNullOrEmpty(probe.TrimRefusalReason))
+                return probe.TrimRefusalReason;
+            return probe.Status.ToString();
+        }
+
+        internal static RouteTrimChoice StopChoice(string startWindowId, string endWindowId)
+        {
+            return new RouteTrimChoice
+            {
+                Start = new RouteStartChoice { Kind = RouteStartKind.Stop, WindowId = startWindowId },
+                EndWindowId = endWindowId
+            };
+        }
+
+        /// <summary>Ticks the rows inside <paramref name="trim"/> (null = untrimmed).</summary>
+        private static void TickForChoice(RouteTrimSectionSet set, RouteTrimChoice trim)
+        {
+            List<RouteTrimSection> rows = set.Rows;
+            int startRow = FindStartRow(rows, trim);
+            int endRow = FindEndRow(rows, trim?.EndWindowId);
+            if (startRow < 0 || endRow < 0 || endRow < startRow)
+            {
+                ParsekLog.Info(Tag, $"Trim sections: current trim not found in the rows " +
+                    $"({RouteTrimChoice.Describe(trim)} startRow={startRow.ToString(IC)} endRow={endRow.ToString(IC)}); " +
+                    "nothing ticked");
+                return;
+            }
+            for (int i = startRow; i <= endRow; i++)
+                rows[i].Ticked = !rows[i].AlwaysExcluded;
+            // The end stop's docked row is ticked with the row arriving there (R11).
+            if (endRow + 1 < rows.Count && rows[endRow + 1].Kind == RouteTrimSectionKind.DockedStop)
+                rows[endRow + 1].Ticked = true;
+        }
+
+        private static int FindStartRow(List<RouteTrimSection> rows, RouteTrimChoice trim)
+        {
+            RouteStartKind kind = RouteTrimChoice.StartKindOf(trim);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                RouteTrimSection row = rows[i];
+                switch (kind)
+                {
+                    case RouteStartKind.Default:
+                        if (row.Kind == RouteTrimSectionKind.LaunchLeg
+                            || (row.Kind == RouteTrimSectionKind.Flight && row.IsDefaultOrigin))
+                            return i;
+                        break;
+                    case RouteStartKind.Stop:
+                        if (row.Kind == RouteTrimSectionKind.Flight
+                            && string.Equals(row.FromWindowId, trim.Start.WindowId, StringComparison.Ordinal))
+                            return i;
+                        break;
+                    case RouteStartKind.Harvest:
+                        if (row.Kind == RouteTrimSectionKind.Mining)
+                            return i;
+                        break;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>The last moving row inside the trim: the one arriving at the end window,
+        /// or, with no end window, the one arriving at the last stop.</summary>
+        private static int FindEndRow(List<RouteTrimSection> rows, string endWindowId)
+        {
+            int found = -1;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                RouteTrimSection row = rows[i];
+                if (row.Kind != RouteTrimSectionKind.LaunchLeg && row.Kind != RouteTrimSectionKind.Flight)
+                    continue;
+                if (string.IsNullOrEmpty(endWindowId)
+                    || string.Equals(row.WindowId, endWindowId, StringComparison.Ordinal))
+                    found = i;
+            }
+            return found;
+        }
+
+        // ---------------------------------------------------------------------
+        // Tick rules and selection
+        // ---------------------------------------------------------------------
+
+        /// <summary>
+        /// True when row <paramref name="index"/>'s checkbox can be clicked (R11): never the
+        /// Tail or an always-excluded row; a docked row only while the row before it is
+        /// ticked; every other row always.
+        /// </summary>
+        internal static bool IsTickable(List<RouteTrimSection> sections, bool[] ticked, int index)
+        {
+            if (sections == null || index < 0 || index >= sections.Count)
+                return false;
+            RouteTrimSection row = sections[index];
+            if (row.Kind == RouteTrimSectionKind.Tail || row.AlwaysExcluded)
+                return false;
+            if (row.Kind == RouteTrimSectionKind.DockedStop)
+                return index > 0 && ticked != null && index - 1 < ticked.Length && ticked[index - 1];
+            return true;
+        }
+
+        /// <summary>
+        /// The ticks after a click on row <paramref name="changedIndex"/> (R11; -1 = no
+        /// click, just normalize). A moving row carries the docked row after it: ticking it
+        /// ticks that row, unticking it unticks it. A docked row whose previous row is not
+        /// ticked is unticked; the Tail and always-excluded rows are never ticked. Returns a
+        /// new array. Pure.
+        /// </summary>
+        internal static bool[] NormalizeTicks(List<RouteTrimSection> sections, bool[] ticked, int changedIndex)
+        {
+            int n = sections != null ? sections.Count : 0;
+            var result = new bool[n];
+            for (int i = 0; i < n; i++)
+                result[i] = ticked != null && i < ticked.Length && ticked[i];
+            if (changedIndex >= 0 && changedIndex < n
+                && sections[changedIndex].Kind != RouteTrimSectionKind.DockedStop
+                && changedIndex + 1 < n
+                && sections[changedIndex + 1].Kind == RouteTrimSectionKind.DockedStop)
+            {
+                result[changedIndex + 1] = result[changedIndex];
+            }
+            for (int i = 0; i < n; i++)
+            {
+                RouteTrimSection row = sections[i];
+                if (row.Kind == RouteTrimSectionKind.Tail || row.AlwaysExcluded)
+                    result[i] = false;
+                else if (row.Kind == RouteTrimSectionKind.DockedStop && (i == 0 || !result[i - 1]))
+                    result[i] = false;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Maps ticked rows to a <see cref="RouteTrimChoice"/>, or a refusal token with its
+        /// sentence (R9, R11). The ticked rows must be one unbroken run. The first ticked row
+        /// names the start: the launch leg (or the Flight leaving a mid-tree Default origin)
+        /// is Default, another Flight is a Stop start at the stop it departs from, Mining is
+        /// Harvest; a docked row is never first. The end is the stop the last ticked moving
+        /// row arrives at (its docked row ticked or not), null when that is the last stop.
+        /// Pure.
+        /// </summary>
+        internal static RouteTrimSelection SelectionToChoice(List<RouteTrimSection> sections, bool[] ticked)
+        {
+            int n = sections != null ? sections.Count : 0;
+            int first = -1, last = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (ticked == null || i >= ticked.Length || !ticked[i])
+                    continue;
+                if (first < 0) first = i;
+                last = i;
+            }
+            if (first < 0)
+                return Refuse(RouteTrimRefusals.NothingTicked);
+            for (int i = first; i <= last; i++)
+            {
+                if (!ticked[i])
+                    return Refuse(RouteTrimRefusals.Gap);
+                if (sections[i].Kind == RouteTrimSectionKind.Tail || sections[i].AlwaysExcluded)
+                    return Refuse(RouteTrimRefusals.TailTicked);
+            }
+
+            RouteTrimSection head = sections[first];
+            RouteStartChoice start;
+            switch (head.Kind)
+            {
+                case RouteTrimSectionKind.DockedStop:
+                    return Refuse(RouteTrimRefusals.DockedFirst);
+                case RouteTrimSectionKind.Mining:
+                    start = new RouteStartChoice { Kind = RouteStartKind.Harvest };
+                    break;
+                case RouteTrimSectionKind.Flight when !head.IsDefaultOrigin:
+                    if (!head.CanStartHere)
+                        return Refuse(head.StartRefusal ?? RouteTrimRefusals.NotEligible);
+                    start = new RouteStartChoice { Kind = RouteStartKind.Stop, WindowId = head.FromWindowId };
+                    break;
+                default:
+                    start = new RouteStartChoice { Kind = RouteStartKind.Default };
+                    break;
+            }
+
+            int endRow = last;
+            while (endRow > first && sections[endRow].Kind == RouteTrimSectionKind.DockedStop)
+                endRow--;
+            RouteTrimSection tail = sections[endRow];
+            if (tail.Kind == RouteTrimSectionKind.Mining)
+                return Refuse(RouteTrimRefusals.EndsAtMining);
+            if (tail.Kind == RouteTrimSectionKind.DockedStop || string.IsNullOrEmpty(tail.WindowId))
+                return Refuse(RouteTrimRefusals.EndsWithoutStop);
+
+            string lastStopWindowId = LastStopWindowId(sections);
+            string endWindowId = string.Equals(tail.WindowId, lastStopWindowId, StringComparison.Ordinal)
+                ? null
+                : tail.WindowId;
+            return new RouteTrimSelection
+            {
+                Choice = new RouteTrimChoice { Start = start, EndWindowId = endWindowId }
+            };
+        }
+
+        private static string LastStopWindowId(List<RouteTrimSection> sections)
+        {
+            for (int i = sections.Count - 1; i >= 0; i--)
+                if (sections[i].Kind == RouteTrimSectionKind.DockedStop)
+                    return sections[i].WindowId;
+            return null;
+        }
+
+        private static RouteTrimSelection Refuse(string token)
+        {
+            return new RouteTrimSelection { Refusal = token, Sentence = RouteTrimRefusals.Sentence(token) };
+        }
+
+        /// <summary>The ticks <see cref="BuildSections(RecordingTree, RouteAnalysisResult, RouteTrimChoice)"/> made.</summary>
+        internal static bool[] TicksOf(List<RouteTrimSection> sections)
+        {
+            int n = sections != null ? sections.Count : 0;
+            var ticks = new bool[n];
+            for (int i = 0; i < n; i++)
+                ticks[i] = sections[i].Ticked;
+            return ticks;
+        }
+    }
+}
