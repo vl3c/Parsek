@@ -36,6 +36,7 @@ namespace Parsek
             // for a carrier whose approach the new set draws the same way.
             if (!ReferenceEquals(previous, currentLoopUnits))
             {
+                loopPartMaskGeneration++;
                 if (seamMarkerRuntime.TrackedMemberCount > 0)
                     ParsekLog.Verbose("SeamMarker",
                         "unit set replaced - reset seam cursors for "
@@ -44,6 +45,22 @@ namespace Parsek
                 seamMarkerRuntime.Reset();
                 RetainStationApproachRuntime(previous, currentLoopUnits);
             }
+        }
+
+        // Bumped on every unit-set replacement so a part mask the new set adds (or changes)
+        // reaches a ghost that is already built.
+        private int loopPartMaskGeneration;
+
+        /// <summary>
+        /// Hides the parts the ghost's loop unit masks for this member (a supply route's docked
+        /// stretch at a middle stop draws only the transporter, not the station it docked to).
+        /// Runs after the frame's part events; re-applies only when the part-event cursor moved,
+        /// the ghost was re-primed (a loop reuse reactivates every part) or the unit set was
+        /// replaced, so an unmasked ghost costs one dictionary lookup.
+        /// </summary>
+        internal void ApplyLoopUnitPartMask(int index, GhostPlaybackState state)
+        {
+            GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, index, state);
         }
 
         /// <summary>

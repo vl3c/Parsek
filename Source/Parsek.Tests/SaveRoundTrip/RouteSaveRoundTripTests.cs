@@ -46,6 +46,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 new FieldSpec(typeof(Route))
                     .NotPersisted(RuntimeCache,
                         "AutoExcludedNewIntervalKeys", "AutoExcludeTopologySignature",
+                        "IntermediateStopRenderCache", "IntermediateStopRenderSignature",
                         "CachedLoopUnit", "LoopUnitBuilderSignature", "LoopUnitTopologySignature",
                         "LoopUnitStationReadingsEpoch")
                     .Then(o => SortInventory(((Route)o).InventoryCostManifest)),

@@ -201,6 +201,7 @@ namespace Parsek
             // Playback iterators rewind to cycle start.
             state.playbackIndex = 0;
             state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
             state.flagEventIndex = 0;
             state.appearanceCount = 0;
             state.hadVisibleRenderersLastFrame = false;

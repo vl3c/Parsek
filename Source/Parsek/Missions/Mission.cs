@@ -53,6 +53,12 @@ namespace Parsek
         // playback from the recording's start instead of resuming mid-mission.
         public double LoopAnchorUT = double.NaN;
 
+        // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved,
+        // never in MissionStore): recording id -> part persistentIds the loop ghost of that
+        // recording hides. A multi-stop route's docked stretch at a middle stop draws only
+        // the transporter, not the station it docked to. Null = hide nothing.
+        public Dictionary<string, HashSet<uint>> RouteHiddenPartPidsByRecordingId;
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost

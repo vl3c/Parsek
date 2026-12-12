@@ -1526,6 +1526,55 @@ namespace Parsek
             if (t != null) t.gameObject.SetActive(false);
         }
 
+        /// <summary>
+        /// Hides the parts <paramref name="units"/> masks for member <paramref name="index"/> (a
+        /// supply route's docked stretch at a middle stop draws only the transporter, not the
+        /// station it docked to). Called after the frame's part events by the flight engine and
+        /// the Space Center driver. Re-applies only when the part-event cursor moved, the ghost
+        /// was re-primed (cursor reset to -1) or the unit set changed (<paramref name="generation"/>),
+        /// so an unmasked ghost costs one dictionary lookup on those frames and nothing otherwise.
+        /// </summary>
+        internal static void ApplyLoopUnitPartMask(
+            LoopUnitSet units, int generation, int index, GhostPlaybackState state)
+        {
+            if (state?.ghost == null || units == null || units.Count == 0)
+                return;
+            if (state.loopPartMaskCursor == state.partEventIndex
+                && state.loopPartMaskGeneration == generation)
+                return;
+            state.loopPartMaskCursor = state.partEventIndex;
+            state.loopPartMaskGeneration = generation;
+            if (!units.TryGetUnitForMember(index, out LoopUnit unit)
+                || !unit.TryGetMemberHiddenPartPids(index, out HashSet<uint> pids))
+                return;
+            int hidden = HideGhostParts(state, pids);
+            if (hidden > 0)
+                ParsekLog.VerboseRateLimited("Engine", "loop-part-mask-" + index.ToString(CultureInfo.InvariantCulture),
+                    $"Ghost #{index} \"{state.vesselName}\" loop part mask: hid {hidden.ToString(CultureInfo.InvariantCulture)} " +
+                    $"of {pids.Count.ToString(CultureInfo.InvariantCulture)} station part(s) (route middle stop draws the transporter only)",
+                    5.0);
+        }
+
+        /// <summary>
+        /// Hides each listed part of the ghost (and silences its audio) that is still active.
+        /// Returns how many were hidden this call. Used for a loop unit's member part mask.
+        /// </summary>
+        internal static int HideGhostParts(GhostPlaybackState state, HashSet<uint> persistentIds)
+        {
+            if (state?.ghost == null || persistentIds == null)
+                return 0;
+            int hidden = 0;
+            foreach (uint pid in persistentIds)
+            {
+                Transform t = GhostVisualBuilder.FindGhostPartTransform(state.ghost, pid);
+                if (t == null || !t.gameObject.activeSelf)
+                    continue;
+                SetGhostPartActive(state, pid, false);
+                hidden++;
+            }
+            return hidden;
+        }
+
         internal static void SetGhostPartActive(GameObject ghost, uint persistentId, bool active)
         {
             if (ghost == null) return;

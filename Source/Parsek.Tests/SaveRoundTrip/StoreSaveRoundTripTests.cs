@@ -104,6 +104,12 @@ namespace Parsek.Tests.SaveRoundTrip
                 Save = MissionStore.Save, Reset = MissionStore.ResetForTesting, Load = MissionStore.Load,
                 Spec = () => new FieldSpec(typeof(MissionStore))
                     .Derived("test-only logging switch", "SuppressLogging"),
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(Mission))
+                        .NotPersisted("supply route render mask, set only on a route-owned Mission that is never stored",
+                            "RouteHiddenPartPidsByRecordingId"),
+                },
             },
             new StoreCase
             {
