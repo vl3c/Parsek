@@ -1423,7 +1423,9 @@ namespace Parsek
         private static void ArmColdReturnAndLoadCore()
         {
             ParsekScenario.ArmColdReturnForRewatch();
+            RewatchReturnBodyTraceProbe.AtRequest(GameScenes.SPACECENTER, "rewatch-return", false, CameraDrone.Is);
             ParsekFlight.LoadSpaceCenterPastTheSceneExitInterceptor("rewatch-return");
+            RewatchReturnBodyTraceProbe.AtRequest(GameScenes.SPACECENTER, "rewatch-return", true, CameraDrone.Is);
         }
 
         /// <summary>
@@ -1446,7 +1448,9 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ReturnToMainMenuCore()
         {
+            RewatchReturnBodyTraceProbe.AtRequest(GameScenes.MAINMENU, "rewatch-return-main-menu", false, CameraDrone.Is);
             ParsekFlight.LoadScenePastTheSceneExitInterceptor(GameScenes.MAINMENU, "rewatch-return-main-menu");
+            RewatchReturnBodyTraceProbe.AtRequest(GameScenes.MAINMENU, "rewatch-return-main-menu", true, CameraDrone.Is);
         }
 
         /// <summary>
