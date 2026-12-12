@@ -10,42 +10,42 @@
 
 > **Read this before installing.** Parsek changes many of KSP's core systems: career, crew, contracts, saving and loading, time warp and how vessels appear. **Most other mods are not supported** - only those under [Supported Mods](#supported-mods) are tested. Parsek backs up an existing save the first time it opens it.
 
-## Main Features
+## Features
 
-### Timeline and rewind
+### A persistent universe on a timeline you can rewind
 
-Your whole game lives on one timeline. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. Rewind to any earlier launch, or use Warp to time in the Timeline window to jump to any date, back or forward. Going back returns the date, research and buildings to that moment, and everything you already flew replays around you as ghost vessels: full replicas of your ships flying their recorded paths, with real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all. Nothing is ever paid twice, and a rewind cannot break a flight you already flew.
+Every flight is recorded and placed on one timeline, along with every contract, purchase and reward. Move the timeline to any date: rewind to an earlier launch, or use Warp to time in the Timeline window to jump back or forward. Going back restores the date, research and buildings of that moment, and everything you already flew replays around you as ghosts - full replicas of your ships that fly their recorded paths, with engine flames and staging. When a replay ends, a ship that survived becomes a real vessel again where it ended, crew and all. Costs and rewards apply once, when the clock reaches them.
 
 ### Parallel missions
 
-A two-year trip to Duna no longer freezes your space program. Rewind to the day after it launched and fly a Mun landing, a station crew swap and a rescue; the Duna ship keeps flying through all of them, and they all happen in the same game.
-
-### Logistics and supply routes
-
-Fly a cargo run once and turn it into an automated supply route. It repeats on its own and delivers the same cargo to the same vessels every run, on one planet or between planets, and routes chain, so one depot can feed others. A route can carry cargo its own run mined, and routes cost no funds.
-
-### Re-Fly unfinished flights
-
-When you stage or undock, a piece you did not fly that has a probe core or crew, such as a spent stage that crashed or a probe left coasting, becomes an unfinished flight. Go back to that separation and fly it: land the stage for recovery, or take the probe where it was meant to go. Your original flight still plays out as recorded.
-
-### Mission Profile
-
-Every mission gets a NASA-style mission profile, built automatically from what you flew. It lists the phases (Ascent, Kerbin orbit, Transfer to Mun, Mun orbit, Reentry) and names each burn, stage separation, docking and landing, with its time, the delta-v spent and left, and the orbit reached.
+A two-year trip to Duna no longer freezes your space program. Go back to the day after it launched and fly a Mun landing, a crew swap and a rescue while the Duna ship keeps flying, all in the same game.
 
 ### Mission Rewatch
 
-Rewatch any of your missions from the Space Center: it replays from launch to the end with the camera following its ships, you can warp ahead to any later row of its profile, and when it ends you are back exactly where you were.
+Rewatch any mission from the Space Center. It replays from launch with the camera on its ships, you can warp ahead to any later event, and when it ends you are back exactly where you were.
 
-### Also
+### Re-Fly dropped stages
 
-- **Follow any ghost** - point the camera at any ghost vessel and follow it. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
-- **Missions and Timeline windows** - every flight is a mission with a step-by-step log, and the Timeline lists every flight and career event in time order. On KSP's own screens, anything a later flight needs is greyed out with a short reason.
+When you stage or undock, the piece you did not fly becomes an unfinished flight if it has a probe core or crew and crashed or was left coasting. Go back to the separation and fly it yourself: land the stage for recovery, or take the probe where it was meant to go. Your original flight still plays out as recorded.
+
+### Automated supply routes
+
+Fly a cargo run once and turn it into a supply route: a replay of that run that repeats on a schedule and delivers the same cargo to the vessels it docked with, on one body or between planets. Routes cost no funds, can carry cargo the run mined itself, and can chain, so a vessel one route supplies can be the start of the next.
+
+### Mission Profile
+
+Every mission gets a NASA-style profile, built from what you flew: its phases (Ascent, Kerbin orbit, Transfer to Mun, Mun orbit, Reentry) and each burn, separation, docking and landing, with its time, the delta-v spent and left, and the orbit reached. Each mission also keeps a step-by-step log.
+
+### And more
+
+- **Follow any ghost** with the camera. While your own ship is landed or in a stable orbit, it follows at any distance, even to another planet.
+- **A career that stays consistent** - funds, science and contracts count in time order, and on KSP's own screens anything a later flight needs is greyed out with a short reason.
 
 Full details: [user guide](docs/user-guide.md).
 
 ## Supported Mods
 
-These are the only mods Parsek is tested with. Any other mod may work, or may conflict with Parsek.
+The only mods Parsek is tested with. Any other mod may work, or may conflict.
 
 | Mod | Notes |
 |-----|-------|
@@ -63,17 +63,19 @@ These are the only mods Parsek is tested with. Any other mod may work, or may co
 
 ## Installation
 
-Requires KSP 1.12.x. Install [HarmonyKSP](https://github.com/KSPModdingLibs/HarmonyKSP) 2.2.1+, [ClickThroughBlocker](https://github.com/linuxgurugamer/ClickThroughBlocker) 2.1.10+ and [ToolbarControl](https://github.com/linuxgurugamer/ToolbarControl) 0.1.9+ first, then copy the `Parsek` folder into `GameData/`. Open the Parsek window from the toolbar at the Space Center or in flight.
+Install Parsek with [CKAN](https://github.com/KSP-CKAN/CKAN): search for **Parsek** and CKAN adds everything it needs. Requires KSP 1.12.x. Open the Parsek window from the toolbar at the Space Center or in flight.
 
-**Uninstalling** removes only `GameData/Parsek`. Your saves still open in plain KSP; recordings simply stop playing, and the `<Name> (pre-Parsek ...)` backup in the Load menu is your career as it was before Parsek. Details: [user guide, Uninstalling](docs/user-guide.md#uninstalling).
+Manual install: copy the `Parsek` folder into `GameData/`, together with [HarmonyKSP](https://github.com/KSPModdingLibs/HarmonyKSP), [ClickThroughBlocker](https://github.com/linuxgurugamer/ClickThroughBlocker) and [ToolbarControl](https://github.com/linuxgurugamer/ToolbarControl).
+
+**To uninstall**, delete `GameData/Parsek`. Your saves still open in plain KSP; recordings just stop playing, and the `<Name> (pre-Parsek ...)` backup in the Load menu is your career as it was before Parsek. Details: [user guide](docs/user-guide.md#uninstalling).
 
 ## Save Compatibility
 
-Saves from version 0.10.7 on keep loading in every later version. Parsek 1.0 is a public beta: features may still change, and any change that affects saves is in the release notes.
+Parsek 1.0 is a public beta: features may still change, and any change that affects saves is in the release notes.
 
 ## What's Next
 
-A competitive multiplayer space race, where rivals' flights play out as ghosts in your game, is planned. See the [roadmap](docs/roadmap.md).
+Planned: a competitive multiplayer space race, with rivals' flights playing as ghosts in your game. See the [roadmap](docs/roadmap.md).
 
 ## Building from Source
 
