@@ -21,8 +21,18 @@ namespace Parsek
     ///
     /// Pure computation — no KSP state access.
     /// </summary>
-    internal class ScienceModule : IResourceModule, ICashflowProjectionModule, IStockPoolModule, IReservedFloorModule
+    internal class ScienceModule : IResourceModule, ICashflowProjectionModule, IStockPoolModule, IReservedFloorModule,
+        ISpendableCurveModule
     {
+        /// <summary>What is spendable at every UT after the last visible walk
+        /// (<see cref="Parsek.SpendableCurve"/>); the Timeline's columns read it.</summary>
+        public SpendableCurve SpendableCurve { get; private set; }
+
+        public void SetSpendableCurve(SpendableCurve curve)
+        {
+            SpendableCurve = curve;
+        }
+
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>Per-subject tracking state for the hard-cap walk.</summary>

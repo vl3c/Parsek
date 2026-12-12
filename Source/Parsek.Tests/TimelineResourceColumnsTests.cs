@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The Timeline's Funds / Science columns (owner request 2026-12-12): the short number
+    /// format, the blank-while-repeating rule, the game-mode gate and the window width.
+    /// </summary>
+    [Collection("Sequential")]
+    public class TimelineResourceColumnsTests : IDisposable
+    {
+        public TimelineResourceColumnsTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+        }
+
+        // catches: a cell wider than the column, a rounded-UP number (the cell must never
+        // show more than can be spent), or culture-dependent decimals.
+        [Theory]
+        [InlineData(0.0, "0")]
+        [InlineData(0.9, "0")]
+        [InlineData(950.7, "950")]
+        [InlineData(9999.99, "9999")]
+        [InlineData(10000.0, "10k")]
+        [InlineData(12599.0, "12.5k")]
+        [InlineData(99999.0, "99.9k")]
+        [InlineData(100000.0, "100k")]
+        [InlineData(250999.0, "250k")]
+        [InlineData(1000000.0, "1m")]
+        [InlineData(1529999.0, "1.52m")]
+        [InlineData(1520000.0, "1.52m")]
+        [InlineData(1500000.0, "1.5m")]
+        [InlineData(15290000.0, "15.2m")]
+        [InlineData(152900000.0, "152m")]
+        [InlineData(1529000000.0, "1.52b")]
+        [InlineData(-500.0, "0")]
+        public void FormatCompact_ThreeSignificantDigits_RoundedDown(double value, string expected)
+        {
+            var saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture =
+                    new System.Globalization.CultureInfo("de-DE");
+                Assert.Equal(expected, TimelineResourceColumns.FormatCompact(value));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        [Fact]
+        public void FormatCompact_NaN_IsBlank()
+        {
+            Assert.Equal("", TimelineResourceColumns.FormatCompact(double.NaN));
+        }
+
+        // catches: a cell text longer than the measured widest one ("99.9k"), which would
+        // clip in the fixed-width column.
+        [Fact]
+        public void FormatCompact_NeverLongerThanTheWidestCellBelowABillion()
+        {
+            int widest = TimelineResourceColumns.WidestCellText.Length;
+            for (double v = 0; v < 1e9; v = v * 1.37 + 1)
+                Assert.True(TimelineResourceColumns.FormatCompact(v).Length <= widest,
+                    "too wide at " + v.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        // catches: a repeat printed (the owner asked for blanks), a change left blank, or the
+        // first row in view / after the divider left blank inside a run.
+        [Fact]
+        public void ShouldPrint_BlanksOnlyARepeatThatIsNotForced()
+        {
+            Assert.True(TimelineResourceColumns.ShouldPrint("12k", null, false));
+            Assert.False(TimelineResourceColumns.ShouldPrint("12k", "12k", false));
+            Assert.True(TimelineResourceColumns.ShouldPrint("12k", "12k", true));
+            Assert.True(TimelineResourceColumns.ShouldPrint("12.5k", "12k", false));
+            Assert.False(TimelineResourceColumns.ShouldPrint("", null, true));
+        }
+
+        [Fact]
+        public void Columns_FollowTheGameMode()
+        {
+            Assert.True(TimelineResourceColumns.ShowsFunds(Game.Modes.CAREER));
+            Assert.True(TimelineResourceColumns.ShowsScience(Game.Modes.CAREER));
+            Assert.False(TimelineResourceColumns.ShowsFunds(Game.Modes.SCIENCE_SANDBOX));
+            Assert.True(TimelineResourceColumns.ShowsScience(Game.Modes.SCIENCE_SANDBOX));
+            Assert.False(TimelineResourceColumns.ShowsFunds(Game.Modes.SANDBOX));
+            Assert.False(TimelineResourceColumns.ShowsScience(Game.Modes.SANDBOX));
+            Assert.False(TimelineResourceColumns.ShowsFunds(null));
+            Assert.False(TimelineResourceColumns.ShowsScience(null));
+        }
+
+        [Fact]
+        public void FirstRowInView_IsTheFirstRowWhoseBottomIsBelowTheScroll()
+        {
+            var tops = new List<float> { 0, 20, 40, 60 };
+            var heights = new List<float> { 20, 20, 20, 20 };
+            Assert.Equal(0, TimelineResourceColumns.FirstRowInView(tops, heights, 0));
+            Assert.Equal(1, TimelineResourceColumns.FirstRowInView(tops, heights, 20));
+            Assert.Equal(2, TimelineResourceColumns.FirstRowInView(tops, heights, 45));
+            Assert.Equal(0, TimelineResourceColumns.FirstRowInView(new List<float>(), new List<float>(), 45));
+            Assert.Equal(0, TimelineResourceColumns.FirstRowInView(null, null, 45));
+        }
+
+        // catches: a header hover cut off in the Timeline's one-line help strip.
+        [Fact]
+        public void HeaderTooltips_FitTheTimelineStrip()
+        {
+            int budget = TooltipEchoBudgetTests.BudgetChars(TimelineWindowUI.DefaultWindowWidth, TooltipEchoBox.SingleLine);
+            Assert.True(TimelineResourceColumns.FundsHeaderTooltip.Length <= budget);
+            Assert.True(TimelineResourceColumns.ScienceHeaderTooltip.Length <= budget);
+        }
+
+        // catches: the window widened less than the two columns take, so the event text
+        // loses room it had before the columns.
+        [Fact]
+        public void Window_WidenedByAtLeastTheTwoColumns()
+        {
+            float columns = 2f * (TimelineWindowUI.ResourceColumnFallbackWidth + TimelineWindowUI.ResourceColumnGap);
+            Assert.True(TimelineWindowUI.DefaultWindowWidth >= 820f + columns);
+            Assert.True(TimelineWindowUI.MinWindowWidth >= 610f + columns);
+        }
+
+        [Fact]
+        public void ResolveResourceColumnWidth_FitsTheWiderOfCellAndHeader()
+        {
+            Assert.Equal(49f, TimelineWindowUI.ResolveResourceColumnWidth(40.2f, 44.5f));
+            Assert.Equal(TimelineWindowUI.ResourceColumnFallbackWidth,
+                TimelineWindowUI.ResolveResourceColumnWidth(float.NaN, float.NaN));
+        }
+
+        // catches: cells computed against the wrong entries, or a missing curve showing zeros
+        // instead of blanks.
+        [Fact]
+        public void ComputeResourceCells_ReadsTheCurveAtEachEntryTime()
+        {
+            var curve = SpendableCurve.Build(
+                new[] { new SpendableCurve.DeltaRow { UT = 200, Delta = 20000 } },
+                new[]
+                {
+                    new SpendableCurve.BalancePoint { UT = 0, Balance = 5000 },
+                    new SpendableCurve.BalancePoint { UT = 200, Balance = 25000 },
+                },
+                double.PositiveInfinity, 25000);
+            var entries = new List<TimelineEntry>
+            {
+                new TimelineEntry { UT = 100 },
+                null,
+                new TimelineEntry { UT = 300 },
+            };
+
+            string[] cells = TimelineWindowUI.ComputeResourceCells(entries, curve);
+
+            Assert.Equal(new[] { "5000", "", "25k" }, cells);
+            Assert.Null(TimelineWindowUI.ComputeResourceCells(entries, null));
+            Assert.Equal("", TimelineWindowUI.CellText(null, 0));
+            Assert.Equal("", TimelineWindowUI.CellText(cells, 7));
+        }
+
+        // catches: the refresh line misreporting whether the column at the clock agrees
+        // with the stock widget's available (the TL-3 lane pins fundsMatch=True on it).
+        [Fact]
+        public void DescribeNowAgreement_ReportsTheColumnAndTheAvailable()
+        {
+            var curve = SpendableCurve.Build(
+                new[] { new SpendableCurve.DeltaRow { UT = 200, Delta = -1000 } },
+                new[] { new SpendableCurve.BalancePoint { UT = 0, Balance = 5000 } },
+                100, 5000);
+            Assert.Equal("fundsNow=4000.0 fundsAvailable=4000.2 fundsMatch=True",
+                TimelineWindowUI.DescribeNowAgreement("funds", curve, 4000.2, 100));
+            Assert.Equal("fundsNow=4000.0 fundsAvailable=5000.0 fundsMatch=False",
+                TimelineWindowUI.DescribeNowAgreement("funds", curve, 5000, 100));
+            Assert.Equal("scienceNow=n/a", TimelineWindowUI.DescribeNowAgreement("science", null, 3, 100));
+        }
+    }
+}

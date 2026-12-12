@@ -935,15 +935,17 @@ fast-forward and warp-to-time - which is why its launcher is kept in Basic.
 
 Hosts: `ParsekFlight` and `ParsekKSC`; not the Tracking Station. Input lock
 `Parsek_TimelineWindow` on CAMERACONTROLS while the mouse is inside. First opened to the left of
-the main window at 820 x max(600, main window height).
+the main window at 940 x max(600, main window height) (820 before the Funds / Science columns,
+2026-12-12).
 
 Structure, top-down (`DrawTimelineWindow`): the filter area (two or three rows, below), the From / To
 sliders while `Custom` is lit, the entry scroll view with a "now" divider, the warp row, the
-single-line echo strip, `Close`, the resize handle and drag. Minimum size 610 x 150
+single-line echo strip, `Close`, the resize handle and drag. Minimum size 730 x 150
 (`MinWindowWidth`): every filter row sits on one six-cell grid (`FilterRowCellWidth` over
 `ComputeFilterCellWidth`, the same width for every row), the widest labels (`Recordings`,
 `Strategies`, `Milestones`) fit the 93 px cell floor, and six floor cells plus margins and
-chrome are 608 px.
+chrome are 608 px; the Funds / Science columns add about 120 px to every row, so the floor is
+730 and the description keeps the room it had at 610.
 
 Filter area (`DrawFilterBar` + `DrawTimeRangeFilterBar`). Every filter button has the grid
 cell's width and every row is left-aligned, so a row of fewer than six buttons leaves its
@@ -980,8 +982,20 @@ unused cells empty on the right.
 
 Row model: one row per `TimelineEntry` surviving `IsEntryVisible`; the list is built by
 `TimelineBuilder.Build` from `EffectiveState.ComputeERS()` + `ComputeELS()` +
-`MilestoneStore.Milestones` and sorted by UT only. **There are no sort controls and no header
-row** - chronological is the only order. Cells: a time label as wide as the widest date (`timeColumnWidth`, measured once from `TimeColumnWidestLabel`; the now divider's label keeps its own width), a
+`MilestoneStore.Milestones` and sorted by UT only. **There are no sort controls** -
+chronological is the only order. The one header row, above the scroll view so it stays in
+sight, names the Funds / Science columns (`DrawResourceColumnHeader`, grey, right-aligned,
+hovers `TimelineResourceColumns.FundsHeaderTooltip` / `ScienceHeaderTooltip`), drawn only in a
+game mode that has a column. Cells: a time label as wide as the widest date (`timeColumnWidth`, measured once from `TimeColumnWidestLabel`; the now divider's label keeps its own width),
+then in Career the Funds and Science cells (Science mode: Science only; Sandbox: neither), each
+8 px after the previous cell and as wide as `99.9k` or its header (`resourceColumnWidth`),
+right-aligned in the row's colour: what is spendable at the row's UT
+(`SpendableCurve.SpendableAt`, the ledger's curve installed by every walk), in the short floored
+format of `TimelineResourceColumns.FormatCompact` (`950`, `12.5k`, `1.52m`), blank while it
+repeats the drawn row above except on the first row in view and the first row after the now
+divider (`TimelineResourceColumns.ShouldPrint`; always one Label either way, so Layout and
+Repaint emit the same controls; texts recomputed only when the cached timeline or a curve
+object changes, `RefreshResourceCellsIfStale`), a
 14 px gutter, an expanding description label, then zero or more right-aligned action buttons.
 Identical visible rows at the same time (same source, type, text, colour and style, under 1 s
 apart, same side of now, same recording for a recording row) draw as one row whose text ends
