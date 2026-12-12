@@ -1511,7 +1511,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | H25-serialization | nightly | gloops-airshow | seam | - | - | Serialization | LIVE-PROVEN 2026-08-04 |
 | H26-log-contracts | nightly | career-pad-craft | seam | - | - | LogContracts | LIVE-PROVEN 2026-08-04 |
 | H27-diagnostics | nightly | gloops-airshow +inj all-synthetic | seam | - | - | Diagnostics | LIVE-PROVEN 2026-08-04 |
-| H28-map-presence | nightly | gloops-airshow +inj all-synthetic | seam | - | - | MapPresence | RE-PINNED 2026-08-05 |
+| H28-map-presence | nightly | gloops-airshow +inj all-synthetic | seam | - | - | MapPresence | RE-PINNED AND FLOWN GREEN 2026-12-12 (tod... |
 | H29-localized-name | nightly | gloops-airshow | seam | - | - | LocalizedName | LIVE-PROVEN 2026-08-04 |
 | H30-ghost-audio | nightly | gloops-airshow +inj all-synthetic | seam | - | - | GhostAudio | LIVE-PROVEN 2026-08-04 |
 | H31-crew-reservation | nightly | b2-lko-craft | seam | Kerbin | - | CrewReservation | LIVE-PROVEN 2026-08-04 |
