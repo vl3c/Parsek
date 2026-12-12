@@ -102,13 +102,17 @@ namespace Parsek
             }
             if (pendingCreate != null)
             {
-                // Spawns the informed confirm once on the click frame; the actual
-                // RouteBuilder.BuildRoute (+ TryActivate on "Create and Activate")
-                // runs in the dialog button callbacks (see
-                // SpawnCreateRouteConfirmation), never here, so a route is created
-                // only on an explicit confirm and the candidate / legibility caches
-                // are dirtied in-callback once the route actually exists.
-                SpawnCreateRouteConfirmation(pendingCreate);
+                // Opens the Route Trim window's create form (plan-route-loop-start-choice.md
+                // 2.7): the player ticks which part of the flight the route repeats, and its
+                // Create Paused / Create and Activate press builds through
+                // CreateRouteFromTrimWindow, so a route is created only on that press.
+                RouteTrimWindowUI trimWindow = ParsekWindowSet.Of(parentUI)?.GetRouteTrimUI();
+                string refusal = trimWindow != null
+                    ? trimWindow.OpenForCandidate(pendingCreate)
+                    : "no-route-trim-window";
+                if (refusal != null)
+                    ParsekLog.Warn("UI",
+                        $"Logistics: Create route tree={ShortId(pendingCreate.Tree?.Id)} create form refused reason={refusal}");
             }
             if (pendingCadenceRoute != null)
             {
@@ -454,91 +458,50 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Spawns the informed "Create Supply Route?" confirm for a candidate: a
-        /// window-owned <see cref="MultiOptionDialog"/> rendering
-        /// <see cref="RouteCreationFormatters.BuildSummaryBlock"/> (the SAME summary
-        /// the post-commit auto-dialog shows) with three buttons: "Create Paused"
-        /// (the existing window-create behavior), "Create and Activate" (build then
-        /// <see cref="RouteOrchestrator.TryActivate"/>), and "Cancel". Mirrors
-        /// <see cref="SpawnDeleteRouteConfirmation"/>: the candidate is captured into
-        /// a LOCAL so the closures do not depend on the <c>pendingCreate</c> instance
-        /// field that <see cref="ApplyPendingActions"/> nulls this frame, and each
-        /// create callback runs the build DIRECTLY in the closure (the
-        /// dialog-callback fires asynchronously, outside the draw pass, so setting a
-        /// frame-reset deferred field would be silently clobbered before
-        /// ApplyPendingActions reads it). After a build the callback dirties both
-        /// the candidate cache (the promoted run leaves the Candidates list) and the
-        /// legibility cache (the new route's cells appear immediately). This is now the
-        /// ONLY route-creation confirm in the mod: the post-commit auto-dialog that used to
-        /// share the geometry was deleted 2026-09-11 as unreachable (GUI census D4), leaving
-        /// <see cref="RouteCreationDialog"/> as a pure span helper.
+        /// The Route Trim window's create press (its Create Paused / Create and Activate,
+        /// handed to it by <see cref="ParsekWindowSet"/>): builds the route from
+        /// <paramref name="cand"/> with the ticked <paramref name="trim"/> (null = the whole
+        /// flight) and, with <paramref name="activate"/>, activates it. Returns null when the
+        /// route was built, else the sentence the window shows in place of its result line.
         /// </summary>
-        private void SpawnCreateRouteConfirmation(RouteCandidate candidate)
+        internal string CreateRouteFromTrimWindow(RouteCandidate cand, RouteTrimChoice trim, bool activate)
         {
-            if (candidate?.Analysis == null || candidate.Tree == null)
-            {
-                ParsekLog.Warn("UI", "Logistics: Create Route confirm - null candidate/analysis/tree, ignored");
-                return;
-            }
+            return HandleCreateRouteChoice(cand,
+                activate
+                    ? LogisticsCreatePresentation.CreateRouteChoice.CreateAndActivate
+                    : LogisticsCreatePresentation.CreateRouteChoice.CreatePaused,
+                trim);
+        }
 
-            // Capture into locals so the (asynchronous) button closures do not depend
-            // on a mutable instance field that ApplyPendingActions nulls this frame.
-            RouteCandidate cand = candidate;
-            Game.Modes mode = HighLogic.CurrentGame != null
-                ? HighLogic.CurrentGame.Mode
-                : Game.Modes.SANDBOX;
-            // Same summary call the post-commit auto-dialog makes (analysis +
-            // tree); passing cand.Tree makes the Transit line resolve the real
-            // [root..dock] span so the dialog matches the route that gets built.
-            candidateDisplayCache.TryGetValue(cand.Tree.Id ?? "<no-tree>", out CandidateDisplay display);
-            string body = StockFontText.ForStockUi(RouteCreationFormatters.BuildSummaryBlock(cand.Analysis, cand.Tree,
-                StructureListWindowUI.ResolvePartTitle, display?.DestinationName));
-
-            ParsekLog.Info("UI",
-                $"Logistics: Create Route confirm dialog spawned tree={ShortId(cand.Tree.Id)} mode={mode}");
-
-            PopupDialog.SpawnPopupDialog(
-                new Vector2(0.5f, 0.5f),
-                new Vector2(0.5f, 0.5f),
-                new MultiOptionDialog(
-                    "ParsekLogisticsCreateRouteConfirm",
-                    body,
-                    "Create Supply Route?",
-                    HighLogic.UISkin,
-                    new DialogGUIButton("Create Paused", () =>
-                        HandleCreateRouteChoice(cand, LogisticsCreatePresentation.CreateRouteChoice.CreatePaused)),
-                    new DialogGUIButton("Create and Activate", () =>
-                        HandleCreateRouteChoice(cand, LogisticsCreatePresentation.CreateRouteChoice.CreateAndActivate)),
-                    new DialogGUIButton("Cancel", () =>
-                        HandleCreateRouteChoice(cand, LogisticsCreatePresentation.CreateRouteChoice.Cancel))),
-                false, HighLogic.UISkin);
+        /// <summary>The Route Trim window's Apply changed a route: the route's cells and
+        /// detail are re-derived next frame (the window posts no message).</summary>
+        internal void OnRouteTrimmed()
+        {
+            lastLegibilityComputeRealtime = -1f;
         }
 
         /// <summary>
-        /// Runs the in-callback work for a Create Route confirm button. The pure
-        /// <see cref="LogisticsCreatePresentation"/> decision drives the branch:
-        /// <see cref="LogisticsCreatePresentation.ShouldBuild"/> gates the build and
-        /// <see cref="LogisticsCreatePresentation.ShouldActivate"/> gates the
-        /// post-build <see cref="RouteOrchestrator.TryActivate"/>, so the button ->
-        /// effect mapping is unit-tested off the IMGUI path. The build runs DIRECTLY
-        /// here (this is a dialog-button callback, fired asynchronously outside the
-        /// draw pass; the SpawnDeleteRouteConfirmation precedent) so a frame-reset
-        /// deferred field would be clobbered at frame top before ApplyPendingActions
-        /// reads it. After a build both caches are dirtied so the promoted run leaves
-        /// the Candidates list and the new route's cells appear immediately.
+        /// Runs a create press. The pure <see cref="LogisticsCreatePresentation"/> decision
+        /// drives the branch: <see cref="LogisticsCreatePresentation.ShouldBuild"/> gates the
+        /// build and <see cref="LogisticsCreatePresentation.ShouldActivate"/> gates the
+        /// post-build <see cref="RouteOrchestrator.TryActivate"/>, so the button -> effect
+        /// mapping is unit-tested off the IMGUI path. After a build both caches are dirtied
+        /// so the promoted run leaves the Candidates list and the new route's cells appear
+        /// immediately. Returns null on a build, else the refusal sentence.
         /// </summary>
-        private void HandleCreateRouteChoice(RouteCandidate cand, LogisticsCreatePresentation.CreateRouteChoice choice)
+        private string HandleCreateRouteChoice(RouteCandidate cand,
+            LogisticsCreatePresentation.CreateRouteChoice choice, RouteTrimChoice trim)
         {
             if (!LogisticsCreatePresentation.ShouldBuild(choice))
             {
                 ParsekLog.Verbose("UI",
                     $"Logistics: Create Route cancelled tree={ShortId(cand?.Tree?.Id)}");
-                return;
+                return null;
             }
             if (RewatchEditLock.RefuseEdit("logistics-create-route"))
-                return;
+                return RewatchHooks.NotWhileRewatchingText;
 
-            Route r = CreateRouteFromCandidate(cand);
+            Route r = CreateRouteFromCandidate(cand, trim, out string refusal);
             bool activated = false;
             if (r != null && LogisticsCreatePresentation.ShouldActivate(choice))
                 activated = RouteOrchestrator.TryActivate(r, TryGetCurrentUT());
@@ -558,7 +521,9 @@ namespace Parsek
             }
 
             ParsekLog.Info("UI",
-                $"Logistics: Create Route choice={choice} tree={ShortId(cand?.Tree?.Id)} result={(r != null ? "created" : "rejected")} activated={activated}");
+                $"Logistics: Create Route choice={choice} tree={ShortId(cand?.Tree?.Id)} " +
+                $"trim=[{RouteTrimChoice.Describe(trim)}] result={(r != null ? "created" : "rejected")} activated={activated}");
+            return r != null ? null : refusal;
         }
 
         /// <summary>
@@ -586,7 +551,7 @@ namespace Parsek
         /// Builds (and stores) a Paused route from a candidate via the single
         /// <see cref="RouteCreationService.CreatePausedFromCandidate"/> funnel and
         /// returns the built <see cref="Route"/> (or null on a null candidate or a
-        /// builder reject). The H6 confirm callbacks call this to build, then the
+        /// builder reject). The Route Trim window's create press calls this to build, then the
         /// "Create and Activate" branch additionally calls
         /// <see cref="RouteOrchestrator.TryActivate"/> on the returned non-null
         /// route; returning the route keeps a single AddRoute +
@@ -600,11 +565,13 @@ namespace Parsek
         /// one-shot "manual loop turned off" toast, and this window's own grep-stable
         /// Info lines.</para>
         /// </summary>
-        private Route CreateRouteFromCandidate(RouteCandidate candidate)
+        private Route CreateRouteFromCandidate(RouteCandidate candidate, RouteTrimChoice trim, out string refusal)
         {
+            refusal = null;
             if (candidate?.Analysis == null || candidate.Tree == null)
             {
                 ParsekLog.Warn("UI", "Logistics: Create Route - null candidate/analysis/tree, ignored");
+                refusal = RouteTrimRefusals.Sentence(RouteTrimRefusals.SourceMissing);
                 return null;
             }
 
@@ -627,7 +594,8 @@ namespace Parsek
                     name: null, // RouteBuilder generates a default name
                     intervalSeconds: interval,
                     mode: mode,
-                    currentUT: TryGetCurrentUT());
+                    currentUT: TryGetCurrentUT(),
+                    trim: trim);
 
             if (outcome.Route != null)
             {
@@ -665,7 +633,11 @@ namespace Parsek
             }
 
             ParsekLog.Info("UI",
-                $"Logistics: Create Route rejected tree={ShortId(candidate.Tree.Id)} reason={outcome.RejectReason ?? "<none>"}");
+                $"Logistics: Create Route rejected tree={ShortId(candidate.Tree.Id)} reason={outcome.RejectReason ?? "<none>"} " +
+                $"trimDetail={outcome.TrimRefusalDetail ?? "<none>"}");
+            refusal = outcome.TrimRefusalDetail != null
+                ? RouteTrimRefusals.Sentence(outcome.TrimRefusalDetail)
+                : RouteTrimRefusals.UnknownSentence;
             return null;
         }
     }

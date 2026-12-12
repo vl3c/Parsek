@@ -132,6 +132,12 @@ namespace Parsek.TestCommands
         /// confirm dialog (<see cref="TestCommandUiWarpTime"/>). The one op in the family that
         /// presses a button whose action moves the clock.</summary>
         Warp = 23,
+
+        /// <summary><c>op=trim window=routetrim [trimRow= trimTick=] [trimPress=]</c>: read
+        /// the Route Trim window back, set one row's Use box through the window's own click
+        /// body, or press Apply / Create Paused / Create and Activate / Cancel through its
+        /// own press body (<see cref="TestCommandUiRouteTrim"/>). Single-phase.</summary>
+        Trim = 24,
     }
 
     /// <summary>What one settle poll of a TWO-PHASE <c>UiAction</c> op concludes.</summary>
@@ -285,6 +291,7 @@ namespace Parsek.TestCommands
         internal const string EditOpToken = "edit";
         internal const string MockOpToken = "mock";
         internal const string WarpOpToken = "warp";
+        internal const string TrimOpToken = "trim";
 
         /// <summary>The <c>recording=</c>-less spelling the payload and the log line echo
         /// for an ALL-recordings flip. A sentinel token rather than an empty value, the
@@ -309,6 +316,11 @@ namespace Parsek.TestCommands
         /// <summary>The Mission Profile window (MissionProfileWindowUI), opened from a
         /// mission's Profile button; populated through <c>op=target mission=</c>.</summary>
         internal const string ProfileWindow = "profile";
+        /// <summary>The Route Trim window (RouteTrimWindowUI), opened from a route's Trim...
+        /// button or a candidate's Create route; populated through <c>op=target route=</c>
+        /// (the trim form) or <c>op=target mission=</c> (a drawn candidate's create
+        /// form) and driven by <c>op=trim</c>.</summary>
+        internal const string RouteTrimWindow = "routetrim";
         internal const string SettingsWindow = "settings";
         internal const string SpawnControlWindow = "spawncontrol";
         internal const string TestRunnerWindow = "testrunner";
@@ -667,6 +679,12 @@ namespace Parsek.TestCommands
             // calls the production opener.
             NewSpec(ProfileWindow, true, true),
 
+            // RouteTrimWindowUI, titled "Parsek - Trim Route: <route>" or "Parsek - Create
+            // Route: <name>": a route's recorded flight as ticked sections. Its own id, rect
+            // and open state. Populated through `op=target route=` / `mission=`, which call
+            // the production openers, and driven through `op=trim`.
+            NewSpec(RouteTrimWindow, true, true),
+
             // SettingsWindowUI. NO tabs: its six sections all draw in one pass, and three
             // of them are hidden in Basic - so the Basic/Advanced pair of captures IS the
             // section coverage.
@@ -727,7 +745,7 @@ namespace Parsek.TestCommands
             DescribeOpToken, PointerOpToken, FindOpToken, ExpandOpToken, TargetOpToken,
             PickerOpToken, DialogOpToken, PlaybackOpToken, RaiseOpToken,
             DismissOpToken, RunOpToken, StateOpToken, SortOpToken, SelectOpToken,
-            EditOpToken, MockOpToken, WarpOpToken,
+            EditOpToken, MockOpToken, WarpOpToken, TrimOpToken,
         });
 
         /// <summary>A window's tab tokens, comma-joined, or the empty string when it has
@@ -772,6 +790,7 @@ namespace Parsek.TestCommands
                 case EditOpToken: op = UiActionOp.Edit; break;
                 case MockOpToken: op = UiActionOp.Mock; break;
                 case WarpOpToken: op = UiActionOp.Warp; break;
+                case TrimOpToken: op = UiActionOp.Trim; break;
                 default:
                     rejectReason = OpArgInvalidReason;
                     return false;
@@ -807,6 +826,7 @@ namespace Parsek.TestCommands
                 case UiActionOp.Edit: return EditOpToken;
                 case UiActionOp.Mock: return MockOpToken;
                 case UiActionOp.Warp: return WarpOpToken;
+                case UiActionOp.Trim: return TrimOpToken;
                 default: return string.Empty;
             }
         }
@@ -841,7 +861,7 @@ namespace Parsek.TestCommands
                || op == UiActionOp.Run || op == UiActionOp.State
                || op == UiActionOp.Sort || op == UiActionOp.Select
                || op == UiActionOp.Edit
-               || op == UiActionOp.Warp;
+               || op == UiActionOp.Warp || op == UiActionOp.Trim;
 
         // ----- the two-phase ops -----
 
@@ -992,7 +1012,7 @@ namespace Parsek.TestCommands
         /// </summary>
         internal static bool OpRequiresWindowOpen(UiActionOp op)
             => op == UiActionOp.State || op == UiActionOp.Sort || op == UiActionOp.Edit
-               || op == UiActionOp.Warp;
+               || op == UiActionOp.Warp || op == UiActionOp.Trim;
 
         /// <summary>
         /// One settle poll of a two-phase op.
