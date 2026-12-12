@@ -25,6 +25,9 @@ namespace Parsek
     ///   for a source hold, "-" otherwise.</item>
     ///   <item>RoutePaused / RouteResumed / RouteEndpointLost: state rows ("Paused",
     ///   "Paused after the run", "Activated", "Stopped: destination lost", ...).</item>
+    ///   <item>RouteDepotConfigurationUpdated: "Depot configuration updated: +2 parts, -0 parts;
+    ///   LiquidFuel +360, Oxidizer +440; inventory +2 slots" - an Add docked modules press that
+    ///   changed the parts the route's endpoints use; located "-" (it spans every endpoint).</item>
     /// </list>
     /// Cargo reads amount first everywhere ("150.0 LiquidFuel, 40.0 Oxidizer"), as the Sent
     /// cost and a short delivery do. Stored parts in a held reason are named by
@@ -133,6 +136,13 @@ namespace Parsek
                         break;
                     case RouteEventType.RouteResumed:
                         step = Row(a.UT, StructureStepKind.Terminal, ResumedLabel(a.RouteEndpointReason),
+                            StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
+                        break;
+                    case RouteEventType.RouteDepotConfigurationUpdated:
+                        step = Row(a.UT, StructureStepKind.Terminal,
+                            RouteDepotConfigurationChange.FormatHistoryRow(
+                                a.RouteDepotPartsAdded, a.RouteDepotPartsRemoved, a.RouteDepotCapacityDelta,
+                                a.RouteDepotInventorySlotDelta, a.RouteDepotInventoryVolumeDelta),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     case RouteEventType.RouteEndpointLost:

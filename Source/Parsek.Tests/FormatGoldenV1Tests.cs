@@ -292,7 +292,9 @@ namespace Parsek.Tests
 
             Assert.Equal(new[] { G.RouteName0, G.RouteName1 }, RouteStore.CommittedRoutes.Select(r => r.Name));
             Assert.Equal(G.DormantRouteName, Assert.Single(RouteStore.DormantRoutes).Name);
-            Assert.Equal(Enum.GetValues(typeof(RouteEventType)).Length, RouteEventLog.Events.Count);
+            // The frozen golden holds one event per route event type that existed when it was
+            // written (eight); a type added since is not in it.
+            Assert.Equal(8, RouteEventLog.Events.Count);
             Assert.Equal(450.25, RouteStore.StateFloorUT);
 
             Assert.Equal(G.StandIn, LedgerOrchestrator.Kerbals.Slots[G.Pilot].Chain.Single());

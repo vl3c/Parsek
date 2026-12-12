@@ -412,6 +412,7 @@ namespace Parsek.Tests
                 new object[] { "LogisticsWindowUI.Actions.cs", "void SpawnDeleteRouteConfirmation(", refuse },
                 new object[] { "LogisticsWindowUI.Actions.cs", "void SpawnDeleteDormantRouteConfirmation(", refuse },
                 new object[] { "LogisticsWindowUI.Actions.cs", "void HandleCreateRouteChoice(", refuse },
+                new object[] { "LogisticsWindowUI.Actions.cs", "void ApplyConfirmedUpdateParts(", refuse },
                 new object[] { "LogisticsWindowUI.Rows.cs", "void DrawRouteInteractCell(", grey },
                 new object[] { "LogisticsWindowUI.Rows.cs", "void DrawIntervalCell(", grey },
                 new object[] { "LogisticsWindowUI.Rows.cs", "void CommitIntervalEdit(", refuse },
