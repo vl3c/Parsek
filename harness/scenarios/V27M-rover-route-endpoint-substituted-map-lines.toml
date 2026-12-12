@@ -334,7 +334,7 @@ required  = [
   "Endpoint resolved: step=root-part rootPartUId=3962694490 pid=2875537755 reason=-",
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0",
   # ---- the route still ghost-drives after it ----
-  "SelectGhostDrivingBackingMissions: ghostDriving=1 skippedByStatus=0 skippedNull=0 totalRoutes=1",
+  "SelectGhostDrivingBackingMissions: ghostDriving=1 skippedByStatus=0 skippedNull=0 skippedByStation=0 totalRoutes=1",
   "\\[Mission\\] Mission loop units rebuilt \\(signature changed\\): committed=5 routeMissions=1",
   # ---- the flight map, opened only after the rebind ----
   "entermapview ok mapOpen=true already=false",

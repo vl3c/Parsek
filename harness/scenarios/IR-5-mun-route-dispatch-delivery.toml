@@ -21,7 +21,10 @@ id = "IR-5-mun-route-dispatch-delivery"
 # ago on the never-anchored clock). The cycle fires whole in one tick (single-stop path:
 # no `LoopRoute(multi)` line and no `ArmedPause:` line), then pauses
 # `delivered-then-paused`. A long TimeJump would epoch-shift the 45-recording corpus, so
-# the wait is a warp, never a jump.
+# the wait is a warp, never a jump. The warp runs at the Space Center (IR-6's phase C
+# shape): in FLIGHT the active vessel (the Kerbin-orbit Depot) caps rails warp at 100x by
+# altitude (measured 2026-12-12_1544 / _1554: `ceilingIndex=4 clamped=true`, 87.68M
+# reached in 540 s), while the Space Center offers the full ladder.
 #
 # THE STATION PATCH (`partResources`, added on this lane's branch). As harvested the
 # Depot holds LiquidFuel 939.02/1080 and Oxidizer 1147.69/1320 over two tanks
@@ -67,8 +70,10 @@ steps = [
   { cmd = "RouteCommand", args = { action = "send-once", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK", budget = 120 },
   # Save clock 87625311.31; B32 measured the load landing within 8 s of it. The send
   # restarts the loop clock at the press; the first faithful window's dock crossing is
-  # 96383848.28 (header), so warp 52 s past it, in two legs so each stays inside the
-  # 540 s deferred-warp budget even if the ladder stops at 10000x (4.4M s per leg).
+  # 96383848.28 (header), so warp 52 s past it, at the Space Center (no active vessel to
+  # cap the ladder), in two legs so each stays inside the 540 s deferred-warp budget even
+  # if the ladder stops at 10000x (4.4M s per leg).
+  { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "92000000", maxRate = "100000" },    expect = "OK", budget = 540 },
   { cmd = "WarpToUT",   args = { ut = "96383900", maxRate = "100000" },    expect = "OK", budget = 540 },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
@@ -118,7 +123,8 @@ skippedCycles   = { min = 0, max = 0 }
 statuses        = { Paused = { min = 1, max = 2 }, Active = { min = 0, max = 1 } }
 
 [runtime]
-# Budget arithmetic (M-A5 S8): LoadGame is deferred, 660 s at worst; the WarpToUT crosses
+# Budget arithmetic (M-A5 S8): LoadGame is deferred, 660 s at worst; the scene exit 120 s;
+# the WarpToUT crosses
 # about 8.76M s of rails warp in two legs of 540 s each (about 90 s in all at 100000x,
 # about 880 s if the ladder stops at 10000x); the route verb, SaveGame and the fast verbs
 # add their own budgets. 2700 clears it.
