@@ -272,7 +272,9 @@ Game rule, as the player sees it:
   kerbal its Create kerbal made keep their own rows and tiers; only funds, science and
   reputation changes are grouped.
 - Mission rewards and other mods' unconverted income (`Income (Mission) +500`) are not cheats
-  and keep their own rows and colours.
+  and keep their own rows and colours. A rewind keeps them like a cheat (a future row until the
+  clock reaches it); the row shows what the mod paid, while the walk counts a repeat of the same
+  reason once (owner ruling 2026-12-11, game-actions design 3.15 item 9).
 
 The rows are built from the effective ledger like every other ledger row, so a rewind to before a
 cheat keeps its row as a future row, and loading a save made before the cheat, or reverting the flight it was made in, removes the row with it. The Actions window keeps one row per ledger row

@@ -493,6 +493,7 @@ namespace Parsek
             internal float TakeBackRep;
             internal float TakeBackScience;
             internal string TakeBackWitness;
+            internal float LiveOnlyAbsorbed;
             internal float ConversionShare;
         }
 
@@ -526,6 +527,7 @@ namespace Parsek
                     TakeBackRep = a.TakeBackRep,
                     TakeBackScience = a.TakeBackScience,
                     TakeBackWitness = a.TakeBackWitness,
+                    LiveOnlyAbsorbed = a.LiveOnlyAbsorbed,
                     ConversionShare = a.ConversionShare
                 });
             }
@@ -557,6 +559,7 @@ namespace Parsek
                 a.TakeBackRep = s.TakeBackRep;
                 a.TakeBackScience = s.TakeBackScience;
                 a.TakeBackWitness = s.TakeBackWitness;
+                a.LiveOnlyAbsorbed = s.LiveOnlyAbsorbed;
                 a.ConversionShare = s.ConversionShare;
             }
         }
@@ -1054,6 +1057,12 @@ namespace Parsek
             else
                 ParsekLog.Verbose("RecalcEngine", "PrePass stable action list; skipped second sort");
 
+            // 2c. Count it once (owner ruling 2026-12-11): mission and mod income a time travel
+            // kept is absorbed against a repeat of its reason and currency, in walk order, before
+            // the pool modules read the credited part (design 3.15 item 9).
+            LiveOnlyIncome.ApplyAbsorb(sorted, StockShadowTakeBack.BreakList,
+                StockShadowTakeBack.EligibleFromCaptureSequence);
+
             // 3. Walk sorted actions.
             int firstTierDispatches = 0;
             int strategyDispatches = 0;
@@ -1180,6 +1189,9 @@ namespace Parsek
                 sorted[i].TakeBackRep = 0f;
                 sorted[i].TakeBackScience = 0f;
                 sorted[i].TakeBackWitness = null;
+                // Mission and mod income counted once (owner ruling 2026-12-11) is decided again
+                // after the pre-pass (LiveOnlyIncome.ApplyAbsorb).
+                sorted[i].LiveOnlyAbsorbed = 0f;
                 // A conversion leg walks at its full captured amount until the leg pass
                 // rescales it (design 3.15 step 7).
                 sorted[i].ConversionShare = 1f;

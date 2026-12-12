@@ -67,6 +67,8 @@ Not released yet.
   cycles; a copy waiting for its next run has no Tracking Station row. (MAP-ICON-LOOP-GROUPS)
 - **Every cheat to funds, science, reputation or a contract is booked on the timeline;** a rewind
   to before it applies it again when the clock gets there. (CHEAT-REAPPLY-ON-TIMELINE-TRAVEL)
+- **Mission and mod rewards are kept after a rewind too;** if paid again you keep the larger of
+  the two, never both. (MOD-INCOME-KEEP-COUNT-ONCE)
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
 - **A kerbal made with the debug menu's Create kerbal is a free hire;** after a rewind to before
   it he comes back when the clock gets there.
@@ -265,6 +267,8 @@ Not released yet.
   no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
 - **A contract a recorded flight already finished closes when a later flight's clock passes it,**
   so stock cannot pay it again. (CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK)
+- **A reward stock pays again after a revert and a reload is taken back once more,** so the career
+  does not keep it twice. (MOD-INCOME-KEEP-COUNT-ONCE)
 - **Loading a save after a rewind and a fast-forward no longer takes a reward back twice,**
   so the career keeps what its timeline earned. (TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT)
 - **Loading a save from an older Parsek no longer takes back a reward already taken back once.**

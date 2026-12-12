@@ -583,7 +583,8 @@ namespace Parsek
                     $"id={action.ActionId} (" + (LiveOnlyIncome.IsCheatRow(action)
                         ? "a cheat: re-applied after a rewind to before it, undone by loading a save made "
                             + "before it or reverting its flight)"
-                        : "kept on this timeline; a rewind to before it drops it)"));
+                        : "mission or mod income: re-applied after a rewind to before it and counted once against "
+                            + "a repeat of its reason, undone by loading a save made before it or reverting its flight)"));
             }
 
             var dispatch = StrategyConversionCapture.DecideRecalcDispatch(

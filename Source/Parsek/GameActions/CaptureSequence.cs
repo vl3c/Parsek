@@ -122,6 +122,24 @@ namespace Parsek
                 if (events[i].captureSequence > result)
                     result = events[i].captureSequence;
             }
+            long breakFloor = MaxBreakHighWater(StockShadowTakeBack.Breaks);
+            if (breakFloor > result)
+                result = breakFloor;
+            return result;
+        }
+
+        /// <summary>Pure: the largest capture high water among <paramref name="breaks"/>
+        /// (0 for none). Every number issued after a break must be above it.</summary>
+        internal static long MaxBreakHighWater(IReadOnlyList<TimelineBreak> breaks)
+        {
+            long result = 0;
+            if (breaks == null)
+                return 0;
+            for (int i = 0; i < breaks.Count; i++)
+            {
+                if (breaks[i].CaptureHighWater > result)
+                    result = breaks[i].CaptureHighWater;
+            }
             return result;
         }
 

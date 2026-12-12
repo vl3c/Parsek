@@ -10,9 +10,7 @@ namespace Parsek
     /// Alt+F12 cheat menu, a Making History mission reward, a mod's own reason) is filed as an
     /// untagged row at its own UT naming that reason (<see cref="GameAction.IncomeReason"/>),
     /// instead of reaching the ledger later as a <see cref="GameActionType.StockPoolAdjustment"/>
-    /// dated at the next update. It counts on the timeline it was earned on. A time-travel
-    /// load to before a mission or mod earning drops it: a mod whose state rolled back with
-    /// the save then pays it again once; a mod whose state does not roll back loses it.
+    /// dated at the next update. It counts on the timeline it was earned on.
     ///
     /// <para>Positive evidence only. <c>TransactionReasons.None</c> is NOT income: it is the
     /// reason Parsek's own pool writes (<see cref="KspStatePatcher"/>) and other mods' pool
@@ -29,19 +27,24 @@ namespace Parsek
     /// at the amount stock applied (<see cref="BuildCheatChangeRow"/>): a gain as the income
     /// row above, a loss as its spending counterpart. The currency query door files nothing
     /// for <c>Cheating</c>, so no change is filed twice, and the pool measurement then finds
-    /// nothing left to adjust. A cheat row (these, the debug-menu contract completion with its
-    /// strategy legs, <see cref="CheatLedgerScope"/>, and the debug-menu Create kerbal,
-    /// <see cref="CheatKerbalCreation"/>) is re-applied from the timeline after Parsek's own
-    /// time travel (owner ruling 2026-12-11, <see cref="ShouldDropOnLoad"/>): a Rewind to
-    /// Launch, Warp to game start, Warp back, Re-Fly start or Discard Re-fly keeps it, and the
-    /// recalculation applies it when the clock reaches it. A load of a save made before the
-    /// cheat (a quickload or the Load Game menu read the save's own ledger) does not have it,
-    /// and a stock revert undoes a cheat made during the reverted flight. Both judge by when
-    /// the cheat was made, never by its UT: a cheat an earlier rewind kept as committed future
-    /// is in every save written since and in the revert target's rows, so it stays
-    /// (the held set <see cref="ShouldDropOnLoad"/> reads).</para>
+    /// nothing left to adjust. A cheat row is one of these, the debug-menu contract completion
+    /// with its strategy legs (<see cref="CheatLedgerScope"/>) or the debug-menu Create kerbal
+    /// (<see cref="CheatKerbalCreation"/>).</para>
+    ///
+    /// <para>Kept on time travel (owner rulings 2026-12-11). Every live-only row, a cheat row
+    /// and mission or mod income alike, is re-applied from the timeline after Parsek's own time
+    /// travel (<see cref="ShouldDropOnLoad"/>): a Rewind to Launch, Warp to game start, Warp
+    /// back, Re-Fly start or Discard Re-fly keeps it, and the recalculation applies it when the
+    /// clock reaches it. A load of a save made before it (a quickload or the Load Game menu
+    /// read the save's own ledger) does not have it, and a stock revert undoes one made during
+    /// the reverted flight. Both judge by when the row was made, never by its UT: one an
+    /// earlier rewind kept as committed future is in every save written since and in the
+    /// revert target's rows, so it stays (the held set <see cref="ShouldDropOnLoad"/> reads).
+    /// Mission and mod income is counted once (<see cref="DecideAbsorb"/>): a mod whose
+    /// state rolled back with the load may pay the same reason again, and the walk credits the
+    /// larger of what each timeline earned under that reason and currency, never the sum.</para>
     /// </summary>
-    internal static class LiveOnlyIncome
+    internal static partial class LiveOnlyIncome
     {
         internal const string Tag = "LiveOnlyIncome";
 
@@ -271,24 +274,33 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: a live-only row that is not a cheat: income a Making History mission or a mod
+        /// paid under a reason no ledger channel converts (<see cref="BuildRows"/>).
+        /// </summary>
+        internal static bool IsModIncomeRow(GameAction row)
+        {
+            return row != null && row.IsLiveOnlyIncome && !IsCheatRow(row);
+        }
+
+        /// <summary>
         /// Pure: the row a load of <paramref name="kind"/> to <paramref name="loadedUT"/> drops
         /// from the in-memory ledger. Only a live-only row captured after the loaded clock
         /// (<see cref="LedgerHeldWindow.CaptureMomentUT"/>, so a row dated at the ledger
         /// held-through UT is judged at the clock it was earned at) on a time-travel load
         /// (<see cref="StockShadowTakeBack.IsTimeTravelLoad"/>) is a candidate. A cheat row
-        /// (<see cref="IsCheatRow"/>) is kept on Parsek's own time travel
-        /// (<see cref="IsTimelineTravelLoad"/>, owner ruling 2026-12-11) and re-applied when the
-        /// clock reaches it. On a stock revert or an unannounced backwards load a cheat row is
-        /// judged by when it was made, never by its UT: one the loaded state already held
-        /// (<paramref name="heldByLoadedState"/> names its id: the revert target's rows for a
-        /// revert, the loaded save's own ledger for a backwards load) was made before that state
-        /// was saved, an earlier rewind kept it as committed future, and it stays; one made after
-        /// is dropped. With no held set (a save with no ledger node, a revert with no remembered
-        /// target) the UT decides, as before. On those two kinds the debug-menu KerbalHire row of
-        /// a kerbal the debug menu made (<see cref="CheatKerbalCreation"/>) is also kept when
+        /// (<see cref="IsCheatRow"/>) and mission or mod income (<see cref="IsModIncomeRow"/>)
+        /// are kept on Parsek's own time travel (<see cref="IsTimelineTravelLoad"/>, owner
+        /// rulings 2026-12-11) and re-applied when the clock reaches them. On a stock revert or
+        /// an unannounced backwards load such a row is judged by when it was made, never by its
+        /// UT: one the loaded state already held (<paramref name="heldByLoadedState"/> names its
+        /// id: the revert target's rows for a revert, the loaded save's own ledger for a
+        /// backwards load) was made before that state was saved, an earlier rewind kept it as
+        /// committed future, and it stays; one made after is dropped. With no held set (a save
+        /// with no ledger node, a revert with no remembered target) the UT decides, as before.
+        /// On those two kinds the debug-menu KerbalHire row of a kerbal the debug menu made
+        /// (<see cref="CheatKerbalCreation"/>) is also kept when
         /// <paramref name="flownByCommittedRecording"/> names him: a committed flight carried
-        /// him, so the row stays as the record of how he was made. Every other candidate
-        /// (mission and mod income on every time-travel kind) is dropped.
+        /// him, so the row stays as the record of how he was made.
         /// </summary>
         internal static bool ShouldDropOnLoad(
             GameAction row, LoadKind kind, double loadedUT, Func<string, bool> flownByCommittedRecording,
@@ -298,7 +310,7 @@ namespace Parsek
                 return false;
             if (!StockShadowTakeBack.IsTimeTravelLoad(kind))
                 return false;
-            if (IsKeptCheat(row, kind, heldByLoadedState))
+            if (IsKeptCheat(row, kind, heldByLoadedState) || IsKeptModIncome(row, kind, heldByLoadedState))
                 return false;
             if (row.Type == GameActionType.KerbalHire && flownByCommittedRecording != null
                 && !string.IsNullOrEmpty(row.KerbalName) && flownByCommittedRecording(row.KerbalName))
@@ -314,6 +326,21 @@ namespace Parsek
         internal static bool IsKeptCheat(GameAction row, LoadKind kind, Func<string, bool> heldByLoadedState)
         {
             if (!IsCheatRow(row))
+                return false;
+            return IsTimelineTravelLoad(kind) || IsHeldByLoadedState(row, heldByLoadedState);
+        }
+
+        /// <summary>
+        /// Pure: mission or mod income (<see cref="IsModIncomeRow"/>) a load of
+        /// <paramref name="kind"/> keeps past the loaded UT, by the cheat rule
+        /// (<see cref="IsKeptCheat"/>, owner ruling 2026-12-11 "keep it, count it once"): every
+        /// one on Parsek's own time travel, and on any other time-travel load one the loaded
+        /// state already held. A repeat of its reason on the new timeline is absorbed by the
+        /// walk (<see cref="DecideAbsorb"/>), so it is never paid twice.
+        /// </summary>
+        internal static bool IsKeptModIncome(GameAction row, LoadKind kind, Func<string, bool> heldByLoadedState)
+        {
+            if (!IsModIncomeRow(row))
                 return false;
             return IsTimelineTravelLoad(kind) || IsHeldByLoadedState(row, heldByLoadedState);
         }
@@ -342,8 +369,8 @@ namespace Parsek
         /// The Re-Fly start's second pass: <c>RewindInvoker.ConsumePostLoad</c> replaces the
         /// whole ledger with the pre-invoke reconciliation bundle AFTER OnLoad's in-session pass
         /// ran, and that capture still holds the income earned after the rewind point, so the
-        /// rule runs again on the restored ledger (a cheat row is kept again, mission and mod
-        /// income dropped again). The UT is the loaded quicksave's own clock
+        /// rule runs again on the restored ledger (a cheat row and mission or mod income are kept
+        /// again). The UT is the loaded quicksave's own clock
         /// (<paramref name="loadedSaveUT"/>, the in-session pass's UT), else
         /// <paramref name="fallbackUT"/> (the live clock just after the load, else the rewind
         /// point's UT), raised to the ledger held-through UT the load installed.
@@ -388,6 +415,7 @@ namespace Parsek
             KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
             int keptMadeKerbals = 0;
             var keptCheats = new List<GameAction>();
+            var keptModIncome = new List<GameAction>();
             Func<string, bool> flown = name => kerbals != null && kerbals.IsKerbalInAnyRecording(name);
             List<GameAction> removed = Ledger.RemoveWhere(row =>
             {
@@ -398,6 +426,10 @@ namespace Parsek
                     if (IsKeptCheat(row, kind, heldByLoadedState))
                     {
                         keptCheats.Add(row);
+                    }
+                    else if (IsKeptModIncome(row, kind, heldByLoadedState))
+                    {
+                        keptModIncome.Add(row);
                     }
                     else if (row.Type == GameActionType.KerbalHire)
                     {
@@ -431,13 +463,21 @@ namespace Parsek
                     $"{keptCheats.Count.ToString(IC)} cheat row(s) after it, re-applied when the clock reaches them: " +
                     FormatKeptRows(keptCheats));
             }
+            if (keptModIncome.Count > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"Time-travel load kind={kind} loadedUT={loadedUT.ToString("R", IC)}: kept " +
+                    $"{keptModIncome.Count.ToString(IC)} mission or mod income row(s) after it, re-applied when the " +
+                    "clock reaches them and counted once against a repeat of the same reason: " +
+                    FormatKeptIncomeRows(keptModIncome));
+            }
             if (removed.Count > 0 || keptMadeKerbals > 0)
                 ParsekLog.Info(Tag,
                     $"Time-travel load kind={kind} loadedUT={loadedUT.ToString("R", IC)}: dropped " +
                     $"{removed.Count.ToString(IC)} live-only income row(s) earned after it " +
                     $"(reference rows forgotten={forgotten.ToString(IC)} " +
                     $"keptMadeKerbals={keptMadeKerbals.ToString(IC)})");
-            else if (keptCheats.Count == 0)
+            else if (keptCheats.Count == 0 && keptModIncome.Count == 0)
                 ParsekLog.Verbose(Tag,
                     $"Time-travel load kind={kind} loadedUT={loadedUT.ToString("R", IC)}: no live-only income after it");
             return removed.Count;
@@ -452,6 +492,23 @@ namespace Parsek
             var parts = new List<string>();
             for (int i = 0; i < rows.Count && i < MaxNamedRows; i++)
                 parts.Add(rows[i].Type + "@" + rows[i].UT.ToString("R", IC));
+            string text = string.Join(", ", parts.ToArray());
+            if (rows.Count > MaxNamedRows)
+                text += " (+" + (rows.Count - MaxNamedRows).ToString(IC) + " more)";
+            return text;
+        }
+
+        /// <summary>Pure: <c>Type reason=R amount@UT id=I</c> of each row, the first
+        /// <see cref="MaxNamedRows"/>, with the count of the rest.</summary>
+        internal static string FormatKeptIncomeRows(IList<GameAction> rows)
+        {
+            if (rows == null || rows.Count == 0)
+                return "(none)";
+            var parts = new List<string>();
+            for (int i = 0; i < rows.Count && i < MaxNamedRows; i++)
+                parts.Add(rows[i].Type + " reason=" + (rows[i].IncomeReason ?? "(none)") + " "
+                    + FormatAmount(rows[i]) + "@" + rows[i].UT.ToString("R", IC)
+                    + " id=" + (rows[i].ActionId ?? "(none)"));
             string text = string.Join(", ", parts.ToArray());
             if (rows.Count > MaxNamedRows)
                 text += " (+" + (rows.Count - MaxNamedRows).ToString(IC) + " more)";

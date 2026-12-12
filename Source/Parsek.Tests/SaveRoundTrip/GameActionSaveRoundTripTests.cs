@@ -44,7 +44,7 @@ namespace Parsek.Tests.SaveRoundTrip
             "TakeBackFunds", "TakeBackRep", "TakeBackScience", "TakeBackWitness",
             "HasScienceCaptureIdentity", "HasEventCaptureIdentity",
             "EffectiveScience", "Affordable", "UnaffordableRunningScience", "EffectiveRep",
-            "TransformedFundsReward", "TransformedScienceReward", "TransformedRepReward",
+            "TransformedFundsReward", "TransformedScienceReward", "TransformedRepReward", "LiveOnlyAbsorbed",
         };
 
         private static readonly string[] ContractOutcome = { "ContractId", "ContractTitle" };

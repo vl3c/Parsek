@@ -553,8 +553,9 @@ namespace Parsek
             }
 
             // A strategy conversion leg earns its cause's share (design 3.15 step 7); every
-            // other row carries 1.
-            double amount = (double)action.FundsAwarded * action.ConversionShare;
+            // other row carries 1. Mission and mod income another timeline already earned is
+            // not credited again (LiveOnlyIncome.DecideAbsorb; 0 on every other row).
+            double amount = CreditedFundsEarning(action);
             runningBalance += amount;
             totalEarnings += amount;
 
@@ -564,6 +565,14 @@ namespace Parsek
                 $"runningBalance={runningBalance.ToString("R", IC)}, " +
                 $"totalEarnings={totalEarnings.ToString("R", IC)}, " +
                 $"recordingId={action.RecordingId ?? "(none)"}");
+        }
+
+        /// <summary>Pure: the funds a FundsEarning row credits: its captured amount less the
+        /// part counted once (<see cref="GameAction.LiveOnlyAbsorbed"/>), times its conversion
+        /// share.</summary>
+        internal static double CreditedFundsEarning(GameAction action)
+        {
+            return ((double)action.FundsAwarded - (double)action.LiveOnlyAbsorbed) * action.ConversionShare;
         }
 
         /// <summary>
@@ -1079,7 +1088,7 @@ namespace Parsek
             {
                 case GameActionType.FundsEarning:
                     if (!action.Effective) return false;
-                    delta = (double)action.FundsAwarded * action.ConversionShare;
+                    delta = CreditedFundsEarning(action);
                     return true;
                 case GameActionType.MilestoneAchievement:
                     if (!action.Effective) return false;
