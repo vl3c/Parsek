@@ -16,11 +16,11 @@
 
 ### Timeline and rewind
 
-Your whole game lives on one timeline. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. Rewind to any earlier launch and the date, research and buildings go back to that moment, while everything you already flew replays around you as ghost vessels: full replicas of your ships flying their recorded paths, with real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all. Nothing is ever paid twice, and a rewind cannot break a flight you already flew.
+Your whole game lives on one timeline. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. Rewind to any earlier launch, or type any past date in the Timeline window, and the date, research and buildings go back to that moment, while everything you already flew replays around you as ghost vessels: full replicas of your ships flying their recorded paths, with real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all. Nothing is ever paid twice, and a rewind cannot break a flight you already flew.
 
 ### Parallel missions
 
-A two-year trip to Duna no longer freezes your space program. Rewind to its launch and fly a Mun landing, a station crew swap and a rescue while it is on its way; the Duna ship keeps flying through all of them, and they all happen in the same game.
+A two-year trip to Duna no longer freezes your space program. Rewind to the day after it launched and fly a Mun landing, a station crew swap and a rescue; the Duna ship keeps flying through all of them, and they all happen in the same game.
 
 ### Logistics and supply routes
 
