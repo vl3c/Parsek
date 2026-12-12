@@ -432,7 +432,7 @@ namespace Parsek
                     }
                     if (fallbackIdx >= 0)
                     {
-                        if (RecordingContinuedPastBranchPoint(currentRec, bp))
+                        if (WatchRefusesDifferentVesselPastBranch("FindNextWatchTarget", currentRec, bp))
                         {
                             LogContinuedPastBranchPointSkip("FindNextWatchTarget", currentRec, bp);
                             return -1;
@@ -587,6 +587,46 @@ namespace Parsek
                 return false;
 
             return endUT > bp.UT + coalesce + WatchSplitEndSlackSeconds;
+        }
+
+        /// <summary>
+        /// True when <paramref name="rec"/> ended by merging into another vessel at
+        /// <paramref name="bp"/>: an EVA kerbal that boarded (terminal Boarded at a Board point) or
+        /// a ship absorbed at a dock (terminal Docked at a Dock point). Such a recording has no
+        /// flight of its own after the merge, so the vessel it merged into is where the watched
+        /// flight went, even when its last samples run past the branch UT (a board's recording
+        /// keeps the kerbal's climb into the hatch, seconds after the Board point).
+        /// </summary>
+        internal static bool EndedByMergeAtBranchPoint(Recording rec, BranchPoint bp)
+        {
+            if (rec == null || bp == null || !rec.TerminalStateValue.HasValue)
+                return false;
+            TerminalState t = rec.TerminalStateValue.Value;
+            return (t == TerminalState.Boarded && bp.Type == BranchPointType.Board)
+                || (t == TerminalState.Docked && bp.Type == BranchPointType.Dock);
+        }
+
+        /// <summary>
+        /// The watch's refusal to follow a different-vessel child of <paramref name="bp"/>: the
+        /// recording flew on past the branch (<see cref="RecordingContinuedPastBranchPoint"/>)
+        /// and did not end by merging there (<see cref="EndedByMergeAtBranchPoint"/>, owner
+        /// request 2026-12-12: a boarding hands the camera to the boarded vessel at once).
+        /// </summary>
+        internal static bool WatchRefusesDifferentVesselPastBranch(string site, Recording rec, BranchPoint bp)
+        {
+            if (!RecordingContinuedPastBranchPoint(rec, bp))
+                return false;
+            if (!EndedByMergeAtBranchPoint(rec, bp))
+                return true;
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.VerboseRateLimited("Watch",
+                "merge-past-branch-" + site + "-" + rec.RecordingId,
+                site + ": rec '" + rec.VesselName + "' (" + rec.RecordingId + ") ended "
+                    + rec.TerminalStateValue.Value + " at branch " + bp.Id + " type=" + bp.Type
+                    + " bpUT=" + bp.UT.ToString("F2", ic)
+                    + " recEndUT=" + rec.EndUT.ToString("F2", ic)
+                    + " - following the vessel it merged into");
+            return false;
         }
 
         private static void LogContinuedPastBranchPointSkip(string site, Recording rec, BranchPoint bp)
@@ -754,7 +794,7 @@ namespace Parsek
                     if (sawActiveFallback)
                         return false;
                     if (!double.IsNaN(fallbackActivationUT)
-                        && RecordingContinuedPastBranchPoint(currentRec, bp))
+                        && WatchRefusesDifferentVesselPastBranch("TryGetPendingWatchActivationUT", currentRec, bp))
                     {
                         LogContinuedPastBranchPointSkip("TryGetPendingWatchActivationUT", currentRec, bp);
                         return false;

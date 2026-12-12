@@ -176,6 +176,7 @@ namespace Parsek
                 LogisticsRoutePresentation.BrokenShortReason(leg.Status), leg);
 
             GUILayout.EndHorizontal();
+            CaptureRevealRow(route);
 
             if (expanded)
                 DrawRouteDetail(route, currentUT);

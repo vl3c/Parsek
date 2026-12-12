@@ -22,6 +22,8 @@ Not released yet.
   you leave through the Esc menu, which asks first. (REWATCH-KEYS-STEP-ESC-LEAVES)
 - **The Profile's stop button for a running rewatch warp reads 1x,** centred, so it says the press
   drops the warp back to 1x.
+- **When a watched kerbal boards a vessel, or a ship docks, the camera moves to that vessel at
+  once,** with no wait and no countdown. (WATCH-BOARD-FOLLOWS-AT-ONCE)
 - **A rewatch moves on to the next mission vessel still flying** after a countdown, and ends only
   when none is left; a crash plays its explosion first. (REWATCH-WHOLE-MISSION-END)
 - **In a rewatch, real ships cannot be touched:** no part menus, no crew hatch EVA or transfer, no
@@ -42,6 +44,8 @@ Not released yet.
 
 - **A supply route's row has a Watch button** that follows its delivery ghost in flight; Log moved
   into the route's details, under Rename and Delete.
+- **A mission run by a supply route has a Route button** (was the words "Run by route") that opens
+  Logistics on that route.
 - **A route's Update parts button is now Add docked modules**, with a hover that says when to
   press it.
 - **Route intervals and transit times read in game time** ("4m 42s", "1y 3d 2h"), not decimal
