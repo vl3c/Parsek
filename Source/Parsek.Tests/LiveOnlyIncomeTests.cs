@@ -235,6 +235,87 @@ namespace Parsek.Tests
         }
 
         // ------------------------------------------------------------------
+        // The door's deferred walk cuts at the clock (todo CHEAT-REAPPLY-STALE-CUTOFF)
+        // ------------------------------------------------------------------
+
+        // catches: the play-test flicker of 2026-12-12 (KSP.log 12:22:23.698-.909). Two cheat
+        // gains filed 0.04 s apart; the second one's own ksc-clock walk patched it into stock,
+        // then the FIRST one's deferred walk ran with a cutoff at the first row's UT, read the
+        // second row as future and patched funds down by its amount for one walk. The deferred
+        // walk must cut at the clock once the clock has passed its row.
+        [Fact]
+        public void DeferredWalk_CutsAtTheClock_SoALaterCheatRowIsNotFuture()
+        {
+            var deferred = new List<Action>();
+            LedgerOrchestrator.DeferOneFrameForTesting = a => deferred.Add(a);
+            double now = 28231912.099984083;
+            LedgerOrchestrator.NowUtProviderForTesting = () => now;
+            try
+            {
+                LedgerOrchestrator.Initialize();
+                // A committed row later on the timeline, so the walks take the cutoff path.
+                Ledger.AddAction(new GameAction
+                {
+                    UT = 28300000.0, Type = GameActionType.FundsSpending, FundsSpent = 10f,
+                    FundsSpendingSource = FundsSpendingSource.VesselBuild,
+                });
+
+                LedgerOrchestrator.OnLiveOnlyIncome(28231912.099984083,
+                    new List<GameAction> { LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 100000.0, 28231912.099984083) },
+                    "Cheating");
+                now = 28231912.139984082;
+                LedgerOrchestrator.OnLiveOnlyIncome(28231912.139984082,
+                    new List<GameAction> { LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 100000.0, 28231912.139984082) },
+                    "Cheating");
+                Assert.Equal(2, deferred.Count);
+                logLines.Clear();
+
+                // The first row's walk runs a frame later, after the second row is filed.
+                deferred[0]();
+
+                Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
+                    && l.Contains("Deferred live-event recalc: reason=live-only-income eventUT=28231912.099984083 "
+                        + "nowUT=28231912.139984082 -> cutoff at now"));
+                Assert.Contains(logLines, l => l.Contains("Live-event recalc decision: reason=live-only-income "
+                    + "eventUT=28231912.139984082"));
+                Assert.DoesNotContain(logLines, l => l.Contains("cutoffUT=28231912.099984083"));
+            }
+            finally
+            {
+                LedgerOrchestrator.DeferOneFrameForTesting = null;
+                LedgerOrchestrator.NowUtProviderForTesting = null;
+            }
+        }
+
+        // A clock behind the row (a rewind ran in between) keeps the row's UT, the KSC door's rule.
+        [Fact]
+        public void DeferredWalk_ClockBehindTheRow_KeepsTheRowUT()
+        {
+            var deferred = new List<Action>();
+            LedgerOrchestrator.DeferOneFrameForTesting = a => deferred.Add(a);
+            LedgerOrchestrator.NowUtProviderForTesting = () => 50.0;
+            try
+            {
+                LedgerOrchestrator.Initialize();
+                LedgerOrchestrator.OnLiveOnlyIncome(100.0,
+                    new List<GameAction> { LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 500.0, 100.0) },
+                    "Cheating");
+                Assert.Single(deferred);
+                logLines.Clear();
+
+                deferred[0]();
+
+                Assert.DoesNotContain(logLines, l => l.Contains("Deferred live-event recalc"));
+                Assert.Contains(logLines, l => l.Contains("Live-event recalc decision: reason=live-only-income eventUT=100 "));
+            }
+            finally
+            {
+                LedgerOrchestrator.DeferOneFrameForTesting = null;
+                LedgerOrchestrator.NowUtProviderForTesting = null;
+            }
+        }
+
+        // ------------------------------------------------------------------
         // The pool: income stepped, not adjusted, and the same end value
         // ------------------------------------------------------------------
 
