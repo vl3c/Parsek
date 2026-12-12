@@ -21,10 +21,7 @@ namespace Parsek
     //
     // The rule. Group the rows by reason and currency and walk them in walk order. Each
     // timeline keeps a running total of the rows that belong to it. A row credits the rise of
-    // the largest total among the timelines still open at its moment; the rest of its amount
-    // is absorbed. A left timeline is open up to its last moment (TimelineBreak.LastMomentUT,
-    // the latest thing it recorded): a payment after that is income it never had, so it is
-    // not capped by that timeline (owner's default for question 1, pending his answer). So at every UT the pool holds the
+    // the largest total; the rest of its amount is absorbed. So at every UT the pool holds the
     // most any one timeline earned by then: a repeat on the new timeline credits only what it
     // earns beyond the kept row (new 1000 against kept 800 credits 200), a smaller repeat
     // credits nothing and the kept row stands, and a kept row the clock reaches after a repeat
@@ -125,22 +122,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: timeline <paramref name="timeline"/> still caps a row earned at
-        /// <paramref name="momentUT"/> on timeline <paramref name="own"/>: it is the row's own
-        /// timeline, the current one, a left timeline whose last moment is unknown (a break an
-        /// older build recorded), or one that lasted to at least that moment
-        /// (<see cref="TimelineBreak.LastMomentUT"/>). A payment after a left timeline's last
-        /// moment is income that timeline never had, so its total does not cap it.
-        /// </summary>
-        internal static bool IsOpenAt(double momentUT, int own, int timeline, IList<TimelineBreak> breaks)
-        {
-            if (timeline == own || breaks == null || timeline >= breaks.Count)
-                return true;
-            double? last = breaks[timeline].LastMomentUT;
-            return !last.HasValue || !(momentUT > last.Value);
-        }
-
-        /// <summary>
         /// Pure: the decision for every absorb row of <paramref name="sorted"/> (walk order) that
         /// does not credit its whole amount. Empty with no break: one timeline, every row
         /// credited in full. <paramref name="eraStart"/> is the take-back era
@@ -171,17 +152,14 @@ namespace Parsek
                 }
                 int own = TimelineOf(row.CaptureSequence, breaks);
                 double moment = LedgerHeldWindow.CaptureMomentUT(row);
-                var open = new bool[current + 1];
-                for (int t = 0; t <= current; t++)
-                    open[t] = IsOpenAt(moment, own, t, breaks);
-                double before = MaxTotal(sums, open, -1);
-                double otherBefore = MaxTotal(sums, open, own);
+                double before = MaxTotal(sums);
+                double otherBefore = MaxTotalExcept(sums, own);
                 for (int t = own; t <= current; t++)
                 {
                     if (IsOnTimeline(moment, own, t, breaks))
                         sums[t] += amount;
                 }
-                double credited = MaxTotal(sums, open, -1) - before;
+                double credited = MaxTotal(sums) - before;
                 if (credited < 0.0) credited = 0.0;
                 if (credited > amount) credited = amount;
                 double absorbed = amount - credited;
@@ -205,12 +183,19 @@ namespace Parsek
             return decisions;
         }
 
-        // The largest total among the open timelines, leaving out skip (-1: none).
-        private static double MaxTotal(double[] sums, bool[] open, int skip)
+        private static double MaxTotal(double[] sums)
         {
             double max = 0.0;
             for (int i = 0; i < sums.Length; i++)
-                if (i != skip && open[i] && sums[i] > max) max = sums[i];
+                if (sums[i] > max) max = sums[i];
+            return max;
+        }
+
+        private static double MaxTotalExcept(double[] sums, int skip)
+        {
+            double max = 0.0;
+            for (int i = 0; i < sums.Length; i++)
+                if (i != skip && sums[i] > max) max = sums[i];
             return max;
         }
 

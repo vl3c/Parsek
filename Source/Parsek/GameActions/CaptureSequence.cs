@@ -143,54 +143,6 @@ namespace Parsek
             return result;
         }
 
-        /// <summary>
-        /// The latest capture moment of everything captured after
-        /// <paramref name="afterExclusive"/> and at or before <paramref name="throughInclusive"/>:
-        /// every ledger row the ledger physically holds (<see cref="LedgerHeldWindow.CaptureMomentUT"/>)
-        /// and every game-state event (its UT). NaN when nothing was. A time-travel load reads it
-        /// as the last moment of the timeline it leaves (<see cref="TimelineBreak.LastMomentUT"/>).
-        /// </summary>
-        internal static double LastCaptureMomentBetween(long afterExclusive, long throughInclusive)
-        {
-            return LastCaptureMomentBetween(Ledger.Actions, GameStateStore.Events, afterExclusive, throughInclusive);
-        }
-
-        /// <summary>Pure core of <see cref="LastCaptureMomentBetween(long, long)"/>.</summary>
-        internal static double LastCaptureMomentBetween(
-            IReadOnlyList<GameAction> rows, IReadOnlyList<GameStateEvent> events,
-            long afterExclusive, long throughInclusive)
-        {
-            double result = double.NaN;
-            if (rows != null)
-            {
-                for (int i = 0; i < rows.Count; i++)
-                {
-                    GameAction a = rows[i];
-                    if (a == null || a.CaptureSequence <= afterExclusive || a.CaptureSequence > throughInclusive)
-                        continue;
-                    result = Later(result, LedgerHeldWindow.CaptureMomentUT(a));
-                }
-            }
-            if (events != null)
-            {
-                for (int i = 0; i < events.Count; i++)
-                {
-                    long c = events[i].captureSequence;
-                    if (c <= afterExclusive || c > throughInclusive)
-                        continue;
-                    result = Later(result, events[i].ut);
-                }
-            }
-            return result;
-        }
-
-        private static double Later(double current, double candidate)
-        {
-            if (double.IsNaN(candidate) || double.IsInfinity(candidate))
-                return current;
-            return double.IsNaN(current) || candidate > current ? candidate : current;
-        }
-
         /// <summary>Parses a saved value: a positive number, <see cref="Unsequenced"/> for any
         /// negative one, 0 ("none yet") when absent or unreadable.</summary>
         internal static long Parse(string value) => CaptureSequenceCodec.Parse(value);

@@ -20,8 +20,7 @@ namespace Parsek
         internal bool OnCurrentTimeline;
         /// <summary>The row's own timeline total of its group, this row included.</summary>
         internal double OwnTimelineTotal;
-        /// <summary>The largest total of the group over the other timelines still open at this
-        /// row's moment (<see cref="LiveOnlyIncome.IsOpenAt"/>), before this row.</summary>
+        /// <summary>The largest total of the group over the other timelines, at this row.</summary>
         internal double OtherTimelineTotal;
     }
 }
