@@ -31,6 +31,51 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = true;
         }
 
+        // ---------- Empty == null (ROUTE-PROOF-HASH-EMPTY-VS-NULL) ----------
+
+        // Steam play test 2026-12-12: the undock bind copied a measured-empty transport
+        // inventory into RouteOriginProof.StartTransportInventory as an EMPTY list. The
+        // route built in that session stored the hash of the empty list; the codec drops
+        // empty lists, so after the next cold load the recording hashed as null and the
+        // route flipped to SourceChanged ("Broken: flight changed").
+        [Fact]
+        public void Hash_EmptyListsHashAsTheirSavedCopy()
+        {
+            var rec = RecordingWithProof();
+            rec.RouteOriginProof = new RouteOriginProof
+            {
+                StartDockedOriginRootPartUId = 4242,
+                StartDockedOriginBindState = StartDockedOriginBindState.BoundAtUndock,
+                StartDockedOriginPickupValidated = true,
+                StartTransportInventory = new List<InventoryPayloadItem>(),
+                EndTransportInventory = new List<InventoryPayloadItem>(),
+                StartTransportResources = new Dictionary<string, ResourceAmount>(),
+            };
+            rec.RouteConnectionWindows[0].DockEndpointInventory = new List<InventoryPayloadItem>();
+            rec.RouteConnectionWindows[0].EndpointPartPersistentIds = new List<uint>();
+            string inMemory = RouteProofHasher.ComputeRouteProofHashFromRecording(rec);
+
+            var node = new ConfigNode("RECORDING");
+            RouteProofCodec.SerializeRouteProofMetadata(node, rec);
+            var reloaded = new Recording { RecordingId = rec.RecordingId };
+            RouteProofCodec.DeserializeRouteProofMetadata(node, reloaded);
+            Assert.Null(reloaded.RouteOriginProof.StartTransportInventory);
+
+            Assert.Equal(inMemory, RouteProofHasher.ComputeRouteProofHashFromRecording(reloaded));
+        }
+
+        [Fact]
+        public void Hash_EmptyAndNullListsHashTheSame()
+        {
+            var a = RecordingWithProof();
+            a.RouteOriginProof = new RouteOriginProof { StartTransportInventory = null };
+            var b = RecordingWithProof();
+            b.RouteOriginProof = new RouteOriginProof { StartTransportInventory = new List<InventoryPayloadItem>() };
+            Assert.Equal(
+                RouteProofHasher.ComputeRouteProofHashFromRecording(a),
+                RouteProofHasher.ComputeRouteProofHashFromRecording(b));
+        }
+
         // ---------- Fixture helpers ----------
 
         private static InventoryPayloadItem InvItem(string identity, string part, int qty)

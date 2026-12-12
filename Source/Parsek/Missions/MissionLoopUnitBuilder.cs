@@ -658,6 +658,8 @@ namespace Parsek
             //    optional re-aim plan + synodic schedule drive the flight engine's per-window transfer
             //    substitution).
             memberArray = memberIndices.ToArray();
+            Dictionary<int, HashSet<uint>> memberHiddenPartPids =
+                ResolveMemberHiddenPartPids(mission, indexById, memberArray);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -673,7 +675,8 @@ namespace Parsek
                 transferMemberRecordingId,
                 seamMarkers,
                 renderSpanEndUT,
-                stationApproach);
+                stationApproach,
+                memberHiddenPartPids);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -687,6 +690,34 @@ namespace Parsek
                 stationLock);
 
             return true;
+        }
+
+        /// <summary>
+        /// The per-member hidden part sets of a route-owned backing mission
+        /// (<see cref="Mission.RouteHiddenPartPidsByRecordingId"/>), keyed by committed index
+        /// and kept only for the unit's own members. Null when the mission hides nothing.
+        /// Pure.
+        /// </summary>
+        internal static Dictionary<int, HashSet<uint>> ResolveMemberHiddenPartPids(
+            Mission mission, Dictionary<string, int> indexById, int[] memberIndices)
+        {
+            if (mission?.RouteHiddenPartPidsByRecordingId == null
+                || mission.RouteHiddenPartPidsByRecordingId.Count == 0
+                || indexById == null || memberIndices == null)
+                return null;
+            var members = new HashSet<int>(memberIndices);
+            Dictionary<int, HashSet<uint>> result = null;
+            foreach (var kv in mission.RouteHiddenPartPidsByRecordingId)
+            {
+                if (string.IsNullOrEmpty(kv.Key) || kv.Value == null || kv.Value.Count == 0)
+                    continue;
+                if (!indexById.TryGetValue(kv.Key, out int idx) || !members.Contains(idx))
+                    continue;
+                if (result == null)
+                    result = new Dictionary<int, HashSet<uint>>();
+                result[idx] = kv.Value;
+            }
+            return result;
         }
 
         /// <summary>

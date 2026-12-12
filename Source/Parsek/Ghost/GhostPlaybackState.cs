@@ -32,6 +32,11 @@ namespace Parsek
         public int playbackIndex;
         public int kscPlaybackFrameSourceKey;
         public int partEventIndex;
+        // The loop-unit part mask (a supply route's docked middle-stop stretch hides the
+        // station's parts) was last applied at this part-event cursor and unit-set generation;
+        // -1 = not applied to the current ghost hierarchy. Never persisted.
+        public int loopPartMaskCursor = -1;
+        public int loopPartMaskGeneration = -1;
         public long loopCycleIndex = -1;
         // An own-end loop copy's own clock: the live UT at which recorded UT 0 would play for its cycle
         // under the schedule that drove it last. A cycle number means nothing once the player edits

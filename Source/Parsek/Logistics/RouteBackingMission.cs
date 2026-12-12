@@ -956,6 +956,26 @@ namespace Parsek.Logistics
                 }
             }
 
+            // Middle stops of a multi-stop route: the station's own leg after the transporter
+            // undocks is not drawn, and the docked stretch draws only the transporter
+            // (owner request 2026-12-12). Signature-gated and cached on the route.
+            int stationLegKeys = 0;
+            int hiddenPartRecordings = 0;
+            IntermediateStopRender stopRender = ResolveIntermediateStopRender(route);
+            if (stopRender != null)
+            {
+                foreach (string key in stopRender.ExcludedIntervalKeys)
+                {
+                    if (!string.IsNullOrEmpty(key) && mission.ExcludedIntervalKeys.Add(key))
+                        stationLegKeys++;
+                }
+                if (stopRender.HiddenPartPidsByRecordingId.Count > 0)
+                {
+                    mission.RouteHiddenPartPidsByRecordingId = stopRender.HiddenPartPidsByRecordingId;
+                    hiddenPartRecordings = stopRender.HiddenPartPidsByRecordingId.Count;
+                }
+            }
+
             mission.LoopPlayback = true;
             mission.LoopIntervalSeconds = route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
@@ -970,6 +990,7 @@ namespace Parsek.Logistics
                 $"BuildMission: id={missionId} tree={route.BackingMissionTreeId ?? "<null>"} " +
                 $"excludedKeys={copied.ToString(ic)} " +
                 $"autoExcludedKeys={autoExcludedCount.ToString(ic)} " +
+                $"stationLegKeys={stationLegKeys.ToString(ic)} hiddenPartRecordings={hiddenPartRecordings.ToString(ic)} " +
                 $"loopInterval={route.DispatchInterval.ToString("R", ic)} " +
                 $"loopAnchorUT={route.LoopAnchorUT.ToString("R", ic)} " +
                 $"currentUT={currentUT.ToString("R", ic)} (render phase owned by loop clock, anchor floored to spanEnd)",
@@ -1015,6 +1036,383 @@ namespace Parsek.Logistics
                     $"for tree {route.BackingMissionTreeId}; the tree changed after route creation " +
                     "(backing selection frozen to creation-time members)");
             }
+            return derived;
+        }
+
+        /// <summary>
+        /// The middle-stop render trim of a multi-stop route (owner request 2026-12-12):
+        /// <see cref="ExcludedIntervalKeys"/> are the composition intervals of each middle
+        /// stop's station leg after the transporter undocks (they would leave a ghost of the
+        /// station parked on the real one), and <see cref="HiddenPartPidsByRecordingId"/> maps
+        /// each docked-stretch recording to the station parts its loop ghost hides, so the
+        /// docked stretch draws the transporter alone. Runtime only.
+        /// </summary>
+        internal sealed class IntermediateStopRender
+        {
+            internal readonly HashSet<string> ExcludedIntervalKeys = new HashSet<string>(StringComparer.Ordinal);
+            internal readonly Dictionary<string, HashSet<uint>> HiddenPartPidsByRecordingId =
+                new Dictionary<string, HashSet<uint>>(StringComparer.Ordinal);
+            internal readonly HashSet<string> StationLegRecordingIds = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        /// <summary>UT tolerance matching a stop's recorded dock UT to the tree's dock branch point.</summary>
+        internal const double StopDockMatchToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Derives the <see cref="IntermediateStopRender"/> of a route over its backing
+        /// tree. Pure. Only a route with two or more stops has middle stops; every stop but
+        /// the last is one. For each middle stop: the Dock / Board branch point at its
+        /// recorded dock UT starts the docked stretch, followed through chain segments to
+        /// the Undock branch point that ends it. The undock child that is not on the
+        /// transporter's line (the recordings leading to the LAST stop's dock) is the
+        /// station's leg: it and everything descending from it are excluded. The docked
+        /// stretch's recordings hide the station parts named by the stop's route connection
+        /// window (its endpoint part set, less any transport part). A stop whose shape does
+        /// not resolve is left as drawn today and logged.
+        /// </summary>
+        internal static IntermediateStopRender ComputeIntermediateStopRender(
+            RecordingTree tree, IList<RouteStop> stops, string routeIdForLog = null)
+        {
+            var result = new IntermediateStopRender();
+            if (tree?.Recordings == null || tree.BranchPoints == null || stops == null || stops.Count < 2)
+                return result;
+            var ic = CultureInfo.InvariantCulture;
+            string rid = routeIdForLog ?? "<no-id>";
+
+            RouteStop last = stops[stops.Count - 1];
+            BranchPoint lastDock = last != null ? FindDockBranchPoint(tree, last.RecordedDockUT) : null;
+            if (lastDock == null)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"IntermediateStopRender: route={rid} tree={tree.Id ?? "<null>"} no dock branch point at the last stop " +
+                    $"(dockUT={(last != null ? last.RecordedDockUT.ToString("R", ic) : "<null>")}) -> nothing trimmed");
+                return result;
+            }
+            HashSet<string> transporterLine = CollectAncestorRecordingIds(tree, lastDock.ParentRecordingIds);
+
+            int resolved = 0;
+            int unresolved = 0;
+            for (int i = 0; i < stops.Count - 1; i++)
+            {
+                RouteStop stop = stops[i];
+                if (stop == null || stop.RecordedDockUT < 0)
+                {
+                    unresolved++;
+                    continue;
+                }
+                BranchPoint dock = FindDockBranchPoint(tree, stop.RecordedDockUT);
+                if (dock == null || dock.ChildRecordingIds == null || dock.ChildRecordingIds.Count == 0)
+                {
+                    unresolved++;
+                    ParsekLog.Verbose(Tag,
+                        $"IntermediateStopRender: route={rid} stop={i.ToString(ic)} no dock branch point at " +
+                        $"dockUT={stop.RecordedDockUT.ToString("R", ic)} -> stop drawn as recorded");
+                    continue;
+                }
+
+                // The docked stretch: the dock child, then its chain successors, up to the undock.
+                var docked = new List<Recording>();
+                BranchPoint undock = null;
+                Recording cur = FindRecording(tree, dock.ChildRecordingIds[0]);
+                int guard = 0;
+                while (cur != null && guard++ < 64)
+                {
+                    docked.Add(cur);
+                    BranchPoint next = FindChildBranchPoint(tree, cur);
+                    if (next != null)
+                    {
+                        if (next.Type == BranchPointType.Undock)
+                            undock = next;
+                        break;
+                    }
+                    cur = FindChainSuccessor(tree, cur);
+                }
+
+                // Station parts the docked stretch hides.
+                HashSet<uint> stationParts = FindStationPartPids(docked, stop.RecordedDockUT);
+                if (stationParts != null && stationParts.Count > 0)
+                {
+                    for (int d = 0; d < docked.Count; d++)
+                    {
+                        if (!string.IsNullOrEmpty(docked[d].RecordingId))
+                            result.HiddenPartPidsByRecordingId[docked[d].RecordingId] = stationParts;
+                    }
+                }
+
+                // The station's leg after the undock.
+                int stationLegs = 0;
+                if (undock != null && undock.ChildRecordingIds != null)
+                {
+                    bool transporterContinues = false;
+                    for (int c = 0; c < undock.ChildRecordingIds.Count; c++)
+                    {
+                        if (transporterLine.Contains(undock.ChildRecordingIds[c] ?? ""))
+                            transporterContinues = true;
+                    }
+                    if (transporterContinues)
+                    {
+                        for (int c = 0; c < undock.ChildRecordingIds.Count; c++)
+                        {
+                            string childId = undock.ChildRecordingIds[c];
+                            if (string.IsNullOrEmpty(childId) || transporterLine.Contains(childId))
+                                continue;
+                            CollectDescendantRecordingIds(tree, childId, result.StationLegRecordingIds);
+                            stationLegs++;
+                        }
+                    }
+                }
+                resolved++;
+                ParsekLog.Verbose(Tag,
+                    $"IntermediateStopRender: route={rid} stop={i.ToString(ic)} dockUT={stop.RecordedDockUT.ToString("R", ic)} " +
+                    $"dockedRecordings={docked.Count.ToString(ic)} hiddenStationParts={(stationParts?.Count ?? 0).ToString(ic)} " +
+                    $"undock={(undock != null ? undock.UT.ToString("R", ic) : "<none>")} stationLegs={stationLegs.ToString(ic)}");
+            }
+
+            if (result.StationLegRecordingIds.Count > 0)
+            {
+                MissionStructure structure = MissionStructureBuilder.Build(tree);
+                List<MissionCompositionNode> roots = MissionCompositionBuilder.Build(structure);
+                if (roots != null)
+                {
+                    for (int r = 0; r < roots.Count; r++)
+                        CollectKeysRootedAt(roots[r], result.StationLegRecordingIds, result.ExcludedIntervalKeys);
+                }
+            }
+
+            ParsekLog.Verbose(Tag,
+                $"IntermediateStopRender: route={rid} tree={tree.Id ?? "<null>"} middleStops={(stops.Count - 1).ToString(ic)} " +
+                $"resolved={resolved.ToString(ic)} unresolved={unresolved.ToString(ic)} " +
+                $"stationLegRecordings={result.StationLegRecordingIds.Count.ToString(ic)} " +
+                $"excludedKeys={result.ExcludedIntervalKeys.Count.ToString(ic)} " +
+                $"hiddenPartRecordings={result.HiddenPartPidsByRecordingId.Count.ToString(ic)}");
+            return result;
+        }
+
+        // The Dock / Board branch point nearest dockUT, within the match tolerance.
+        private static BranchPoint FindDockBranchPoint(RecordingTree tree, double dockUT)
+        {
+            if (double.IsNaN(dockUT) || dockUT < 0)
+                return null;
+            BranchPoint best = null;
+            double bestDelta = StopDockMatchToleranceSeconds;
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp == null || (bp.Type != BranchPointType.Dock && bp.Type != BranchPointType.Board))
+                    continue;
+                double delta = Math.Abs(bp.UT - dockUT);
+                if (delta <= bestDelta)
+                {
+                    bestDelta = delta;
+                    best = bp;
+                }
+            }
+            return best;
+        }
+
+        private static BranchPoint FindBranchPoint(RecordingTree tree, string id)
+        {
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp != null && string.Equals(bp.Id, id, StringComparison.Ordinal))
+                    return bp;
+            }
+            return null;
+        }
+
+        // The branch point rec ends at: its ChildBranchPointId, else the branch point that
+        // lists it as a parent.
+        private static BranchPoint FindChildBranchPoint(RecordingTree tree, Recording rec)
+        {
+            if (!string.IsNullOrEmpty(rec.ChildBranchPointId))
+            {
+                BranchPoint byId = FindBranchPoint(tree, rec.ChildBranchPointId);
+                if (byId != null)
+                    return byId;
+            }
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp?.ParentRecordingIds != null && bp.ParentRecordingIds.Contains(rec.RecordingId))
+                    return bp;
+            }
+            return null;
+        }
+
+        // The branch point rec starts at: its ParentBranchPointId, else the branch point
+        // that lists it as a child.
+        private static BranchPoint FindParentBranchPoint(RecordingTree tree, Recording rec)
+        {
+            if (!string.IsNullOrEmpty(rec.ParentBranchPointId))
+            {
+                BranchPoint byId = FindBranchPoint(tree, rec.ParentBranchPointId);
+                if (byId != null)
+                    return byId;
+            }
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp?.ChildRecordingIds != null && bp.ChildRecordingIds.Contains(rec.RecordingId))
+                    return bp;
+            }
+            return null;
+        }
+
+        private static Recording FindRecording(RecordingTree tree, string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return null;
+            return tree.Recordings.TryGetValue(id, out Recording rec) ? rec : null;
+        }
+
+        // The next segment of rec's chain in the same tree (ChainIndex + 1), or null.
+        private static Recording FindChainSuccessor(RecordingTree tree, Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex < 0)
+                return null;
+            foreach (Recording other in tree.Recordings.Values)
+            {
+                if (other != null && other.ChainIndex == rec.ChainIndex + 1
+                    && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal))
+                    return other;
+            }
+            return null;
+        }
+
+        // The previous segment of rec's chain in the same tree (ChainIndex - 1), or null.
+        private static Recording FindChainPredecessor(RecordingTree tree, Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex <= 0)
+                return null;
+            foreach (Recording other in tree.Recordings.Values)
+            {
+                if (other != null && other.ChainIndex == rec.ChainIndex - 1
+                    && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal))
+                    return other;
+            }
+            return null;
+        }
+
+        // Every recording on the way to the given recordings: chain predecessors and the
+        // parents of each recording's parent branch point, transitively.
+        private static HashSet<string> CollectAncestorRecordingIds(RecordingTree tree, List<string> startIds)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var stack = new Stack<string>();
+            if (startIds != null)
+            {
+                for (int i = 0; i < startIds.Count; i++)
+                    if (!string.IsNullOrEmpty(startIds[i])) stack.Push(startIds[i]);
+            }
+            while (stack.Count > 0)
+            {
+                string id = stack.Pop();
+                if (!seen.Add(id))
+                    continue;
+                Recording rec = FindRecording(tree, id);
+                if (rec == null)
+                    continue;
+                Recording prev = FindChainPredecessor(tree, rec);
+                if (prev != null && !string.IsNullOrEmpty(prev.RecordingId))
+                    stack.Push(prev.RecordingId);
+                {
+                    BranchPoint bp = FindParentBranchPoint(tree, rec);
+                    if (bp?.ParentRecordingIds != null)
+                    {
+                        for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                            if (!string.IsNullOrEmpty(bp.ParentRecordingIds[p])) stack.Push(bp.ParentRecordingIds[p]);
+                    }
+                }
+            }
+            return seen;
+        }
+
+        // rootId and every recording descending from it: chain successors and the children
+        // of each recording's child branch point, transitively.
+        private static void CollectDescendantRecordingIds(RecordingTree tree, string rootId, HashSet<string> into)
+        {
+            var stack = new Stack<string>();
+            stack.Push(rootId);
+            while (stack.Count > 0)
+            {
+                string id = stack.Pop();
+                if (string.IsNullOrEmpty(id) || !into.Add(id))
+                    continue;
+                Recording rec = FindRecording(tree, id);
+                if (rec == null)
+                    continue;
+                Recording next = FindChainSuccessor(tree, rec);
+                if (next != null && !string.IsNullOrEmpty(next.RecordingId))
+                    stack.Push(next.RecordingId);
+                {
+                    BranchPoint bp = FindChildBranchPoint(tree, rec);
+                    if (bp?.ChildRecordingIds != null)
+                    {
+                        for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                            stack.Push(bp.ChildRecordingIds[c]);
+                    }
+                }
+            }
+        }
+
+        // The station part pids of the docked stretch: the endpoint part set of the route
+        // connection window recorded at this dock, less any transport part. Null when no
+        // window names the station's parts.
+        private static HashSet<uint> FindStationPartPids(List<Recording> docked, double dockUT)
+        {
+            for (int d = 0; d < docked.Count; d++)
+            {
+                List<RouteConnectionWindow> windows = docked[d].RouteConnectionWindows;
+                if (windows == null)
+                    continue;
+                for (int w = 0; w < windows.Count; w++)
+                {
+                    RouteConnectionWindow win = windows[w];
+                    if (win == null || win.EndpointPartPersistentIds == null || win.EndpointPartPersistentIds.Count == 0)
+                        continue;
+                    if (!double.IsNaN(win.DockUT) && Math.Abs(win.DockUT - dockUT) > StopDockMatchToleranceSeconds)
+                        continue;
+                    var pids = new HashSet<uint>(win.EndpointPartPersistentIds);
+                    if (win.TransportPartPersistentIds != null)
+                        pids.ExceptWith(win.TransportPartPersistentIds);
+                    return pids;
+                }
+            }
+            return null;
+        }
+
+        // Adds every selectable interval key whose leg is one of the given recordings.
+        private static void CollectKeysRootedAt(
+            MissionCompositionNode node, HashSet<string> recordingIds, HashSet<string> into)
+        {
+            if (node == null)
+                return;
+            if (node.IsSelectable && !string.IsNullOrEmpty(node.HeadLegId)
+                && recordingIds.Contains(StripSegMarker(node.HeadLegId)))
+                into.Add(node.HeadLegId);
+            for (int i = 0; i < node.Children.Count; i++)
+                CollectKeysRootedAt(node.Children[i], recordingIds, into);
+        }
+
+        // Signature-gated cache of ComputeIntermediateStopRender on the route: the backing
+        // tree's topology signature plus the stops' recorded dock UTs. Null for a route with
+        // fewer than two stops or no backing tree.
+        private static IntermediateStopRender ResolveIntermediateStopRender(Route route)
+        {
+            if (route.Stops == null || route.Stops.Count < 2 || string.IsNullOrEmpty(route.BackingMissionTreeId))
+                return null;
+            RecordingTree tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
+            var sb = new System.Text.StringBuilder(ComputeTopologySignature(tree));
+            for (int i = 0; i < route.Stops.Count; i++)
+                sb.Append('|').Append((route.Stops[i]?.RecordedDockUT ?? -1.0).ToString("R", CultureInfo.InvariantCulture));
+            string signature = sb.ToString();
+            if (route.IntermediateStopRenderCache != null
+                && string.Equals(signature, route.IntermediateStopRenderSignature, StringComparison.Ordinal))
+                return route.IntermediateStopRenderCache;
+            IntermediateStopRender derived = ComputeIntermediateStopRender(tree, route.Stops, route.Id);
+            route.IntermediateStopRenderCache = derived;
+            route.IntermediateStopRenderSignature = signature;
             return derived;
         }
 

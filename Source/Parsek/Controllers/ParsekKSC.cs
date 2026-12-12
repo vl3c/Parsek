@@ -151,6 +151,8 @@ namespace Parsek
         // before its first loop instance is left out, so its first run plays as an ordinary
         // recording), and the per-recording loop just reads that.
         private GhostPlaybackLogic.LoopUnitSet currentLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+        // Bumped whenever currentLoopUnits is replaced, so a loop part mask reaches built ghosts.
+        private int loopPartMaskGeneration;
 
         // The loop turn-back's orbit-only bodies per replayed set (todo
         // LOOP-BODY-FIXED-PHASE-MISMATCH); BeginFrame once per Update.
@@ -981,6 +983,7 @@ namespace Parsek
                     JudgeKscWaterDeaths(recIdx, rec, state, targetUT, destroyedEnd: false);
                     GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, targetUT, state,
                         allowTransientEffects: !justSpawned);
+                    GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, recIdx, state);
                     GhostPlaybackLogic.ApplyFlagEvents(state, rec, targetUT);
                 }
                 if (positioned)
@@ -1092,8 +1095,11 @@ namespace Parsek
             // inside NotePlan. Instant no-op when the manifest env gate is unarmed.
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
                 "KSC", signature, cachedLoopUnits, committed, unioned);
+            GhostPlaybackLogic.LoopUnitSet previousLoopUnits = currentLoopUnits;
             currentLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
                 "KSC", cachedLoopUnits, currentLoopUnits, routeSelectUT);
+            if (!ReferenceEquals(previousLoopUnits, currentLoopUnits))
+                loopPartMaskGeneration++;
         }
 
         /// <summary>
@@ -1849,6 +1855,7 @@ namespace Parsek
                     JudgeKscWaterDeaths(recIdx, rec, primaryState, loopUT, destroyedEnd: false);
                     GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, loopUT, primaryState,
                         allowTransientEffects: !primaryCycleChanged);
+                    GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, recIdx, primaryState);
                     GhostPlaybackLogic.ApplyFlagEvents(primaryState, rec, loopUT);
                 }
                 if (primaryPositioned)
@@ -1995,6 +2002,7 @@ namespace Parsek
                 {
                     JudgeKscWaterDeaths(recIdx, rec, ovState, loopUT, destroyedEnd: false);
                     GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, loopUT, ovState);
+                    GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, recIdx, ovState);
                     GhostPlaybackLogic.ApplyFlagEvents(ovState, rec, loopUT);
                 }
                 if (positioned)
@@ -2052,6 +2060,7 @@ namespace Parsek
             GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, endUT, state,
                 allowTransientEffects: !suppressVisualFx
                     && overshootSeconds <= GhostPlaybackEngine.EndEventEffectsMaxOvershootSeconds);
+            GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, recIdx, state);
             GhostPlaybackLogic.ApplyFlagEvents(state, rec, endUT);
         }
 

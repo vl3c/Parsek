@@ -682,6 +682,7 @@ namespace Parsek
         {
             if (state == null || traj == null) return 0;
             state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
             var visualPolicy = HiddenPrimeVisualPolicy();
             if (!visualPolicy.skipPartEvents)
                 ApplyPartStateForFrame(index, traj, state, ut, visualPolicy.allowTransientEffects);
@@ -710,6 +711,7 @@ namespace Parsek
             if (!skipPartEvents)
             {
                 ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects);
+                ApplyLoopUnitPartMask(index, state);
                 // Flag events are applied earlier in RenderInRangeGhost, before zone check (#249).
             }
 

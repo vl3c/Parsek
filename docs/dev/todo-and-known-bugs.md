@@ -20,6 +20,36 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~ROUTE-PROOF-HASH-EMPTY-VS-NULL~~: a multi-stop supply route showed Broken after a reload though nothing about its flight changed [FILED 2026-12-12 from the owner's Steam play test of 2026-12-12 (build 7e80f3501b, route "Fuel Transporter 2", a pickup at Fuel Rover 1 then a delivery; logs on the owner's PC, `logs/2026-12-12_1538_steam-route-multistop/findings-multistop.md`); FIXED 2026-12-12, branch `claude/project-thread-xb7ffs` (1.0.5); design `docs/parsek-logistics-supply-routes-design.md` (source immutability contract); xUnit `RouteProofHashTests.Hash_EmptyListsHashAsTheirSavedCopy`, `Hash_EmptyAndNullListsHashTheSame`; logistics, high]
+
+What happened: after a main-menu cold load the route flipped to `SourceChanged` (`route-proof-hash-drift`, stored d8bb10c5946adb22, saved recording 003b8f15a0008435). The only difference was `RouteOriginProof.StartTransportInventory`: the undock bind copied the transport half's measured EMPTY inventory list, and `RouteProofCodec` writes nothing for an empty list and reads it back as missing, while `RouteProofHasher` spelled an empty list differently from a missing one. Every route whose proof carries an empty list and is built in the session that captured it broke at the next load.
+
+Fix: `RouteProofHasher` hashes an empty part-id list, resource manifest or inventory list as `=null`, the spelling of its saved copy. A route already flipped to Broken stays Broken (`SourceChanged` never recovers by itself): delete it and build it again.
+
+Owed: a live lane that builds a route in the same session as its commit, cold-loads and expects the route Active.
+
+---
+
+## ~~ROUTE-MIDDLE-STOP-STATION-GHOST~~: a multi-stop route's ghost drew the transporter and the stop's vessel as one while docked, and left the stop's vessel ghost behind after the undock [FILED 2026-12-12 from the same play test (ghosts #384 and #386 on top of the real Fuel Rover 1); FIXED 2026-12-12, branch `claude/project-thread-xb7ffs` (1.0.5); owner request: draw only the transporter, and no stop ghost after the transporter leaves; design `docs/parsek-logistics-supply-routes-design.md` (middle-stop render); xUnit `RouteIntermediateStopRenderTests`; logistics, ghosts, medium]
+
+What happened: the route-owned Mission renders `[launch .. last dock]` and trimmed only the TERMINAL undock's children, so a middle stop's docked stretch (the dock-merged recording holds the transporter and the station) drew as one combined ghost on top of the real station, and the station's own leg after the undock (recording 0e08c8c8, 11 s) stayed a loop member and left a station ghost parked there.
+
+Fix: `RouteBackingMission.ComputeIntermediateStopRender` finds each middle stop's dock, docked stretch and undock in the backing tree; the undock child off the transporter's line and its descendants become extra excluded interval keys, and the docked stretch's recordings carry a part mask (the stop's connection window endpoint parts less the transport parts) through `Mission.RouteHiddenPartPidsByRecordingId` into `LoopUnit.TryGetMemberHiddenPartPids`, applied after each frame's part events by the flight engine and the Space Center driver (`GhostPlaybackLogic.ApplyLoopUnitPartMask`).
+
+Owed: a lane on a multi-stop host with a foreign station (a trimmed copy of the play-test tree, or a forged one) asserting the station leg is not a loop member and the docked ghost hides the station parts.
+
+---
+
+## ~~ROUTE-SEND-PAUSED-GHOST-MID-DRIVE~~: Send on a paused supply route did not show the delivery vehicle's ghost leaving at the press [FILED 2026-12-12 from the owner's Steam play test of 2026-12-12 (build 7e80f3501b, route "Test Fuel Supply Route 1", KSC to Fuel Rover 1; logs on the owner's PC, `logs/2026-12-12_1454_steam-route-send/findings-route-send.md`); FIXED 2026-12-12, branch `claude/project-thread-xb7ffs` (1.0.5); design `docs/parsek-logistics-supply-routes-design.md` (Force dispatch now); xUnit `RouteOrchestratorTests.TrySendOneCycleNow_*`; logistics, ghosts, medium]
+
+What happened: `RouteOrchestrator.TrySendOneCycleNow` un-paused a Paused route but kept its loop clock on the old `LoopAnchorUT`. The paused route's clock kept running, so at the press the backing mission's loop instance was already partway along (or past) its drive and the delivery fired at the next un-delivered dock crossing; the player saw no ghost leave. Activate restarts the clock (`RestartLoopObservation`), Send did not.
+
+Fix: Send on a Paused loop route with no run under way (`RouteOrchestrator.IsRunUnderWay`, moved from the UI's `IsRunInFlight`, which now forwards) restarts the loop clock at the press like Activate (anchor to now, cycle and per-stop cursors to -1, window anchor reset), with no `RouteResumed` row (a Send stays bracketed by its `routeSendOnce` dispatch and the automatic pause). A route paused mid-run keeps its cursors so the next tick finishes that run; an Active route keeps its clock. `TrySendOneCycleNow:` logs `loopRestarted=`, the cursor and the anchor change.
+
+Owed: re-fly the lanes that press Send on a paused route (RVR-7, RVR-2, IR-5, H58) on this build.
+
+---
+
 ## ~~RESPAWN-DUP-SAVE-STAMP~~: going back to a launch left two copies of a landed ship whose flight had been replayed and spawned again after that launch [FILED 2026-12-12 from the owner's Steam play test of 2026-12-12 (build 4eb153059e, Warp to Time back onto the Minmus 9 launch save `parsek_rw_1eaa35`; logs `logs/steam-playtest-2026-12-12/2026-12-12_1230_steam-play-2026-12-12`); FIXED 2026-12-12, branch `respawn-dedup-linked` (1.0.5); design `docs/parsek-flight-recorder-design.md` 4.12 (the strip scope's save-stamp pass); xUnit `RewindSaveStampRespawnDedupTests` (new); lane `RLH-9-rewind-strips-earlier-respawn-save-holds` (new, never flown); rewind, spawn, high]
 
 What happened: after the 12:10:21 plain rewind onto `parsek_rw_1eaa35` (UT 27756239.56), "Mun 5 - SPL" (#146, recording 90436c50) and "Mun 6 - SPL" (#158, recording d62a311f) each stood twice on the Mun, the second copy nudged 15 m (`De-overlap for #146 "Mun 5 - SPL": nudged 15.0m`, `Vessel spawned for #146 "Mun 5 - SPL" pid=2589155248`; #158 pid=3913009799). The rewind save, written 2026-12-11, holds each lander once (pids 1644947707 / 4130271533) and its own Parsek scenario stamps the recordings with exactly those pids (`spawnedPid`). Memory stamped them with later spawns of the same recordings (1602102498 from the 11:53:15 spawn after the cold load, 2907308785 from the 11:33:45 Space Center spawn after the 11:33 rewind). Both recordings were latched in replay scope, so the strip scope (`RewindSpawnScope.ResolveRewindSpawnStripScope`, keyed only on memory's `SpawnedVesselPersistentId`) stripped pids the save did not hold (`Rewind strip scope: strip spawned pid=1602102498 ... via holder-replays`), the save's copies survived as pre-existing (`Keeping vessel 'Mun 5 - SPL' (pid=1644947707, ...) - pre-existing in launch/rewind quicksave`), the playback reset cleared the spawn state and the Space Center past-end spawn ran again: its dedup (`VesselSpawner.TryAdoptExistingSourceVesselForSpawn`) adopts only the recording's own source vessel, never an earlier Parsek spawn.

@@ -807,39 +807,11 @@ namespace Parsek
         internal const string UpdatePartsInFlightReason =
             "A run is under way; update parts after it has delivered";
 
-        /// <summary>
-        /// True while a run of <paramref name="route"/> is under way, i.e. its cargo was
-        /// gated (and the origin debited) against the part sets the route held at dispatch
-        /// and some of it is still to be written: a self-timer run in transit or with its
-        /// arrival pending delivery, or a multi-stop loop cycle that has fired some of its
-        /// stops but not all (each stop keeps the cycle it last fired; they agree between
-        /// cycles). The self-timer's cycle-start stamp is not read: a delivery never clears
-        /// it. A single-stop loop run fires in one tick and is never under way here. A paused
-        /// route keeps its stop cursors and stays under way: Send un-pauses it without
-        /// resetting them, so the next tick finishes that cycle on its pre-pause dispatch,
-        /// and Activate resets them (the button is live again either way).
-        /// </summary>
+        /// <summary>True while a run of <paramref name="route"/> is under way
+        /// (<see cref="RouteOrchestrator.IsRunUnderWay"/>).</summary>
         internal static bool IsRunInFlight(Route route)
         {
-            if (route == null)
-                return false;
-            if (route.Status == RouteStatus.InTransit || route.PendingDeliveryUT.HasValue)
-                return true;
-            if (route.Stops == null || route.Stops.Count < 2)
-                return false;
-            bool any = false;
-            long lowest = long.MaxValue;
-            long highest = long.MinValue;
-            for (int i = 0; i < route.Stops.Count; i++)
-            {
-                RouteStop stop = route.Stops[i];
-                if (stop == null)
-                    continue;
-                any = true;
-                if (stop.LastFiredCycleIndex < lowest) lowest = stop.LastFiredCycleIndex;
-                if (stop.LastFiredCycleIndex > highest) highest = stop.LastFiredCycleIndex;
-            }
-            return any && highest > lowest;
+            return RouteOrchestrator.IsRunUnderWay(route);
         }
 
         /// <summary>Why Update parts is greyed, or empty when it is live. Live on every
