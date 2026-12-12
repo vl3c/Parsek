@@ -231,6 +231,31 @@ namespace Parsek.Tests
                 Assert.Equal(FarWatchGapDecisions.ChooseEndSpawnHold(t), FarWatchGapDecisions.ChoosePastEndHold(t));
         }
 
+        // catches: REWATCH-STEP-LANDED-GHOST-CAMERA, a [ ] step (or any re-key / watch entry) onto
+        // a landed ghost already past its end holding the drone where the previous target left
+        // it (the camera frame and terrain clamp are the drone's), a drone that followed the
+        // recording to its end being moved, or the inertial end-orbit placement changing.
+        [Theory]
+        [InlineData((int)FarWatchEndSpawnHold.BodyFixed, false, (int)FarWatchPastEndHoldSpot.AtTheGhost)]
+        [InlineData((int)FarWatchEndSpawnHold.BodyFixed, true, (int)FarWatchPastEndHoldSpot.WhereTheDroneStands)]
+        [InlineData((int)FarWatchEndSpawnHold.Inertial, false, (int)FarWatchPastEndHoldSpot.EndOrbit)]
+        [InlineData((int)FarWatchEndSpawnHold.Inertial, true, (int)FarWatchPastEndHoldSpot.EndOrbit)]
+        public void PastEndHoldSpot_PlacesAtTheGhostOnlyForABodyFixedHoldNotFollowed(int hold, bool followed, int want)
+        {
+            Assert.Equal((FarWatchPastEndHoldSpot)want,
+                FarWatchGapDecisions.ChoosePastEndHoldSpot((FarWatchEndSpawnHold)hold, followed));
+        }
+
+        // catches: the placement line losing the jump or the pose source the diagnosis reads.
+        [Fact]
+        public void PastEndGhostPlacementLine_NamesRecordingSourceBodyJumpAndOffset()
+        {
+            Assert.Equal("past-end hold placed the drone at the ghost (not followed to its end) rec=#331 id=rec_p source=drawn body=Minmus jumpM=130612.4 offsetM=50",
+                FarWatchGapDecisions.FormatPastEndGhostPlacementLine(331, "rec_p", "drawn", "Minmus", 130612.44, 50.0));
+            Assert.Equal("past-end hold placed the drone at the ghost (not followed to its end) rec=#0 id=(null) source=(none) body=(none) jumpM=0.0 offsetM=0",
+                FarWatchGapDecisions.FormatPastEndGhostPlacementLine(0, null, null, null, 0.0, 0.0));
+        }
+
         // catches: the past-end line FW-15 pins losing a field, or printing in another form.
         [Fact]
         public void PastEndHoldLine_NamesModeTerminalRecordingClockAndBody()
@@ -435,6 +460,21 @@ namespace Parsek.Tests
             Assert.Contains("FarWatchGapDecisions.ChoosePastEndHold(terminal)", holdBody);
             Assert.Contains("FormatPastEndHoldLine(", holdBody);
             Assert.DoesNotContain("WriteState(", holdBody);
+            // REWATCH-STEP-LANDED-GHOST-CAMERA: the body-fixed hold of a recording the drone
+            // never followed starts above the ghost; the hold where the drone stands is the fallback.
+            int spot = holdBody.IndexOf("FarWatchGapDecisions.ChoosePastEndHoldSpot(hold, droneFollowWritten)", StringComparison.Ordinal);
+            int place = holdBody.IndexOf("spot != FarWatchPastEndHoldSpot.AtTheGhost || !TryPlacePastEndHoldAtGhost(index, rec)", StringComparison.Ordinal);
+            int standHold = holdBody.IndexOf("SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());", StringComparison.Ordinal);
+            Assert.True(spot >= 0 && spot < place && place < standHold,
+                "the past-end hold spot must gate the hold where the drone stands");
+            string atGhost = Body(src, "private bool TryPlacePastEndHoldAtGhost(");
+            int drawn = atGhost.IndexOf("host.TryGetWatchedGhostRootPoseForFarWatch(", StringComparison.Ordinal);
+            int traj = atGhost.IndexOf("TryResolvePlaybackWorldPosition(index, rec, null, endUT,", StringComparison.Ordinal);
+            int holdReset = atGhost.IndexOf("surfaceHeld = false;", StringComparison.Ordinal);
+            int near = atGhost.IndexOf("PlaceDroneNear(body, ghost, Vector3d.zero, true, CameraDrone.SpawnOffsetMeters,", StringComparison.Ordinal);
+            Assert.True(drawn >= 0 && drawn < traj && traj < holdReset && holdReset < near,
+                "the drawn pose comes first, then the trajectory, then a held placement above the ghost");
+            Assert.Contains("FormatPastEndGhostPlacementLine(", atGhost);
             string releaseBody = Body(src, "private void ReleasePastEndHold(");
             Assert.Contains("followSampled = false;", releaseBody);
             Assert.Contains("followJumpPending = true;", releaseBody);
