@@ -579,7 +579,7 @@ namespace Parsek.Tests
                 Assert.True(err < 0.01, "notBefore " + notBefore + " velocity error " + err + " m/s");
             }
         }
-    
+
         // ---- Reading the station's velocity from samples: no single short pair decides --------
 
         // A sample stamped `ut` whose position is the conic's at `ut - skew` (the recorder wrote a
@@ -678,5 +678,5 @@ namespace Parsek.Tests
             double err = Dist(v, VelocityOf(station, DockUT));
             Assert.True(err < 0.01, "error " + err + " m/s");
         }
-}
+    }
 }
