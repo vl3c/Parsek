@@ -568,19 +568,26 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
   keeps the speed difference near zero (the nearest point of the same orbit is the meeting
   point, at the same velocity). The recorded velocity is the STATION's, in the stored frame of
   the meeting point (`StationMeetingPoint.InertialVelocity`, `VelocitySource`), never the
-  docking ship's (at contact it still closes on the station): a Relative section gives the
-  coasting velocity of the reconstructed station between the meeting sample and its neighbour,
-  each lifted at its own UT (`StationMeetingPointMath.TryCoastingVelocity`: the chord less the
-  point-mass gravity and its rate of change; pairs more than 10 s apart give none); a Dock
-  branch point gives the docked stack's first coasting samples (or checkpoint conic) after the
-  dock, the first within 10 s, carried back to the dock UT on the conic of that state
-  (`TryStationVelocityAfterDock`; the stack moves with the station, the docking ship's share of
-  the closing speed being its mass fraction), else a recording of the station itself from
-  another tree around the dock UT (`TryStationVelocityAround`), else none. A section that does
-  not coast (`ExoPropulsive`) gives none. With no velocity the distance alone decides. Fixture
-  readings: LSD-2 (`bdock-recorded`) dock source 0.087 m/s from the docked stack (the docking
+  docking ship's (at contact it still closes on the station). Every sample-based velocity is
+  read by `StationMeetingPointMath.TryRobustSampleVelocity`: up to 8 samples of the station
+  spread over at most 10 s around the instant (the section's own first and last samples left
+  out while two others remain: the recorder writes them a physics frame off their UT, todo
+  ROUTE-STATION-SPEED-CHECK-FALSE-MOVED), one reading per pair (`TryCoastingVelocity`: the
+  chord less the point-mass gravity and its rate of change, carried to the instant on its
+  conic), the reading closest to the others kept when at least half agree within 1 m/s, and
+  the mean of those weighted by span squared; with no agreement there is no velocity. A
+  Relative section gives the reconstructed station's samples around the meeting sample; a Dock
+  branch point gives the docked stack's coasting samples (or checkpoint conic) in the 10 s
+  after the dock, carried back to the dock UT (`TryStationVelocityAfterDock`; the stack moves
+  with the station, the docking ship's share of the closing speed being its mass fraction),
+  else a recording of the station itself from another tree around the dock UT
+  (`TryStationVelocityAround`), else none. A section that does not coast (`ExoPropulsive`)
+  gives none. With no velocity the distance alone decides. Fixture readings: LSD-2
+  (`bdock-recorded`) dock source 0.087 m/s from the docked stack (the docking
   ship's own velocity read 0.93 m/s); LSD-1 (`bdock-relative-recorded`) relative source
-  1.255 m/s (the undock push), dock source 0.152 m/s from the docked stack; all Match.
+  1.255 m/s (the undock push), dock source 0.152 m/s from the docked stack; all Match. On
+  `interbody-route-recorded` (no station moved) the Mun Depot reads 0.03 m/s and the Duna
+  depot 0.56 m/s; the single-pair reading before the robust read gave 38.8 and about 67 m/s.
 
 Built: step 1 (the meeting-point measurement), step 2 (the live orbit match,
 `StationMeetingPoint` / `StationOrbitMatch`), step 3 (the live timing lock, 5.5), step 4 (the
