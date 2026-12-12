@@ -15,6 +15,12 @@ namespace Parsek
         // speed), so the head is refused rather than trusted.
         private const double HeadStepMaxAllowanceMeters = 20000.0;
         private const double HeadUtTolerance = 1e-6;
+        // The head takes the first section's environment label. A surface label is only
+        // trusted for a head that stayed on the surface: a stationary label refuses a head
+        // that moved faster than a placement settle, and any surface label refuses a head
+        // whose altitude strays far from the first frame's (a flight that landed later).
+        private const double HeadStationaryMaxSpeed = 5.0;
+        private const double HeadSurfaceMaxAltitudeSpreadMeters = 200.0;
 
         /// <summary>
         /// Flat points that lie strictly before the first resolved TrackSection and that no
@@ -113,6 +119,12 @@ namespace Parsek
                     reason = stepReason;
                     return false;
                 }
+            }
+
+            if (!HeadFitsSurfaceLabel(source.Points, headCount, first, out string labelReason))
+            {
+                reason = labelReason;
+                return false;
             }
 
             TrajectoryPoint lastHead = source.Points[headCount - 1];
@@ -255,6 +267,31 @@ namespace Parsek
             {
                 reason = "discontinuous";
                 return false;
+            }
+            return true;
+        }
+
+        internal static bool HeadFitsSurfaceLabel(
+            List<TrajectoryPoint> points, int headCount, TrackSection first, out string reason)
+        {
+            reason = null;
+            bool stationary = first.environment == SegmentEnvironment.SurfaceStationary;
+            if (!stationary && first.environment != SegmentEnvironment.SurfaceMobile)
+                return true;
+            double firstAlt = first.frames[0].altitude;
+            for (int i = 0; i < headCount; i++)
+            {
+                TrajectoryPoint p = points[i];
+                if (stationary && SpeedOf(p) > HeadStationaryMaxSpeed)
+                {
+                    reason = "surface-label-head-moving";
+                    return false;
+                }
+                if (Math.Abs(p.altitude - firstAlt) > HeadSurfaceMaxAltitudeSpreadMeters)
+                {
+                    reason = "surface-label-head-altitude";
+                    return false;
+                }
             }
             return true;
         }

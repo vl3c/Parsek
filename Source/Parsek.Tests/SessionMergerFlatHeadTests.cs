@@ -342,6 +342,41 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TryBuildFlatHeadSection_MovingHeadUnderAStationaryLabel_IsRefused()
+        {
+            // A rover that drove, then parked before the save: its drive must not be
+            // stored under the parked section's SurfaceStationary label.
+            var driving = new Vector3(0f, 0f, 8f);
+            List<TrajectoryPoint> head = Run(1000.0, 1004.0, 0.5, velocity: driving);
+            List<TrajectoryPoint> first = Run(1004.5, 1010.0, 0.5);
+            var flat = new List<TrajectoryPoint>(head);
+            flat.AddRange(first);
+            Recording rec = Rec("rec-rover", flat, Section(first));
+
+            Assert.False(SessionMerger.TryBuildFlatHeadSection(
+                rec, rec.TrackSections, rec.TrackSections, out _, out _, out string reason));
+            Assert.Equal("surface-label-head-moving", reason);
+        }
+
+        [Fact]
+        public void TryBuildFlatHeadSection_AirborneHeadUnderASurfaceLabel_IsRefused()
+        {
+            // A plane that landed before the save: its flight must not be stored under the
+            // landed section's surface label, even at a slow final approach.
+            var slow = new Vector3(0f, 0f, 3f);
+            List<TrajectoryPoint> head = Run(1000.0, 1002.0, 0.5, alt: 400.0, velocity: slow);
+            head.AddRange(Run(1002.5, 1003.0, 0.5, alt: 0.0, velocity: slow));
+            List<TrajectoryPoint> first = Run(1003.5, 1010.0, 0.5);
+            var flat = new List<TrajectoryPoint>(head);
+            flat.AddRange(first);
+            Recording rec = Rec("rec-plane", flat, Section(first, env: SegmentEnvironment.SurfaceMobile));
+
+            Assert.False(SessionMerger.HeadFitsSurfaceLabel(
+                rec.Points, head.Count, rec.TrackSections[0], out string reason));
+            Assert.Equal("surface-label-head-altitude", reason);
+        }
+
+        [Fact]
         public void TryBuildFlatHeadSection_NoHead_ReportsNoHead()
         {
             List<TrajectoryPoint> first = Run(1000.0, 1010.0, 0.5);
