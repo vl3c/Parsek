@@ -2680,6 +2680,21 @@ namespace Parsek
             TryExtendRenderIntoFall(
                 unit, i, liveUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref loopUT);
 
+            // Station approach (looped station dock, owner ruling Q4: the ghost docks and
+            // disappears): the members after the dock, and a timing-only carrier docked early, are
+            // hidden while the live station exists, the flight engine's own rule
+            // (IsUnitMemberHiddenByStationApproach), so no map, Tracking Station or Space Center
+            // surface draws them beside the live station. Inert on a unit with no plan.
+            if (decision == UnitMemberRenderDecision.Render
+                && unit.StationApproach != null
+                && IsUnitMemberHiddenByStationApproach(
+                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery))
+            {
+                LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
+                renderHidden = true;
+                return liveUT;
+            }
+
             // Descent trigger (re-aim looped arrival, docs/dev/plans/reaim-descent-trigger.md): the post-parking
             // body-fixed approach clip (deorbit->reentry->landing for a surface mission, OR the rendezvous/docking
             // approach for an orbital one) lives in a SET of chain-tail members AFTER the destination arrival.

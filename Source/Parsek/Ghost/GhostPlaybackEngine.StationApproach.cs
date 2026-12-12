@@ -13,7 +13,7 @@ namespace Parsek
     // The watch hand-off and the end of a watched line read the same hide
     // (IsUnitMemberHiddenByStationApproach): a member the rule hides is not live for the camera,
     // so a watch on the docking ship ends at the dock and takes the ordinary end hold.
-    internal partial class GhostPlaybackEngine
+    internal partial class GhostPlaybackEngine : IStationApproachLiveQuery
     {
         /// <summary>Per carrier recording: the stretch and measures of the cycle being drawn.</summary>
         internal sealed class StationApproachRuntime
@@ -188,17 +188,10 @@ namespace Parsek
         /// </summary>
         internal bool IsUnitMemberHiddenByStationApproach(
             in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT)
-        {
-            LoopStationApproachPlan plan = unit.StationApproach;
-            if (plan == null || memberIndex < 0 || GhostPlaybackLogic.UnitMemberOverlaps(unit))
-                return false;
-            if (memberIndex == plan.CarrierIndex)
-                return plan.Mode == StationApproachMode.TimingOnly
-                    && ResolveStationApproachFrame(unit, memberIndex, currentUT, spanLoopUT).Stretch
-                        == StationApproachStretch.Docked
-                    && IsStationLiveThisFrame(plan, currentUT);
-            return plan.IsHiddenAfterDock(memberIndex) && IsStationLiveThisFrame(plan, currentUT);
-        }
+            => GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(unit, memberIndex, currentUT, spanLoopUT, this);
+
+        bool IStationApproachLiveQuery.IsStationLive(LoopStationApproachPlan plan, double frameUT)
+            => IsStationLiveThisFrame(plan, frameUT);
 
         /// <summary>
         /// True when the watched carrier's line ends at the station dock this frame: the station
@@ -323,8 +316,7 @@ namespace Parsek
             }
 
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
-                && plan.IsHiddenAfterDock(i)
-                && IsStationLiveThisFrame(plan, ctx.currentUT))
+                && GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(plan, i, ctx.currentUT, this))
             {
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
                 if (ParsekLog.IsVerboseEnabled)

@@ -61,4 +61,53 @@ namespace Parsek
             return vessels[index];
         }
     }
+
+    /// <summary>
+    /// The station approach's live query for the scenes with no flight engine and for the flight
+    /// map (<see cref="GhostPlaybackLogic.SceneStationApproachLiveQuery"/>): the live station the
+    /// flight positioner draws against, resolved through the same rule
+    /// (<see cref="LoopStationAnchor.DecideIdentity"/> over <see cref="LiveStationVessels.Find"/>),
+    /// read once per station per frame UT however many map, Tracking Station and Space Center
+    /// surfaces ask. Reads live vessels only; changes nothing.
+    /// </summary>
+    internal sealed class SceneStationLiveQuery : IStationApproachLiveQuery, ILoopStationLiveLookup
+    {
+        internal static readonly SceneStationLiveQuery Shared = new SceneStationLiveQuery();
+
+        private struct Reading
+        {
+            internal double UT;
+            internal bool Live;
+        }
+
+        private readonly LiveStationIdentityCache identities =
+            new LiveStationIdentityCache(LoopStationAnchor.Tag, "scene-hide");
+        private readonly Dictionary<KeyValuePair<uint, string>, Reading> readings =
+            new Dictionary<KeyValuePair<uint, string>, Reading>();
+
+        public bool IsStationLive(LoopStationApproachPlan plan, double frameUT)
+        {
+            if (plan == null)
+                return false;
+            var key = new KeyValuePair<uint, string>(plan.StationPid, plan.StationGuid);
+            if (readings.TryGetValue(key, out Reading r) && r.UT == frameUT)
+                return r.Live;
+            if (readings.Count >= 64)
+                readings.Clear();
+            bool live = LoopStationAnchor.DecideIdentity(identities.For(plan.StationPid, plan.StationGuid), this)
+                == LoopStationAnchorDecision.LiveAnchored;
+            readings[key] = new Reading { UT = frameUT, Live = live };
+            return live;
+        }
+
+        LiveStationMatch ILoopStationLiveLookup.ResolveLiveStation(
+            LiveStationIdentity station, out bool pidHeldByOtherLaunch)
+        {
+            LiveStationVessels.Find(station, out LiveStationMatch match, out pidHeldByOtherLaunch);
+            return match;
+        }
+
+        /// <summary>Forgets the per-UT readings (tests).</summary>
+        internal void ResetForTesting() => readings.Clear();
+    }
 }

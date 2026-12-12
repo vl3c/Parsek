@@ -900,6 +900,7 @@ name = "Parsek.GhostPlaybackLogic"
 reason = "the ghost playback rules; only the statics below are tagged, the rest stay in the untagged pin set"
 [type.fields]
 splashBoxByPartName = "process: prefab drag cube box per part name for the ghost water splash, read once per name (prefab drag cubes never change after the game loads)"
+sceneStationHideLogKeys = "process: composed rate-limit keys of the scene station hide line, one per member index, built once (a log key, no state)"
 
 [[type]]
 name = "Parsek.GhostVisualBuilder"

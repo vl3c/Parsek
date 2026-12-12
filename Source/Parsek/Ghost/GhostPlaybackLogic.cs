@@ -88,6 +88,8 @@ namespace Parsek
             activeExplosionOneShotAudioSources.Clear();
             pausedExplosionOneShotAudioSources.Clear();
             EnforceLoopedAudioPlaybackCapOverrideForTesting = null;
+            StationApproachLiveQueryOverrideForTesting = null;
+            SceneStationLiveQuery.Shared.ResetForTesting();
         }
 
         /// <summary>

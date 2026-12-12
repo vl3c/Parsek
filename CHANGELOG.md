@@ -47,6 +47,8 @@ Not released yet.
   for the last seconds before docking. (LOOPED-DOCK-LIVE-STATION)
 - **A supply route held for an off-orbit station stays held right after loading a save.**
   (LOOPED-DOCK-LIVE-STATION)
+- **After a looped ship docks with the real station, the map, Tracking Station and Space Center**
+  no longer draw the docked ship beside the station. (LOOPED-DOCK-LIVE-STATION)
 - **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
   them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
 - **Rewind-to-Launch saves made from now on take about a tenth of the space.** An older Parsek

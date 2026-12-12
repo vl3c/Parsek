@@ -1355,6 +1355,22 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   in-game `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow` (H23), and the GS-13 / V23M
   re-point, carrier (`previous=-` only) and kept-hidden requirements, SLM-2's kept pause.
 
+### A docked looped ship disappears on the map too (looped station dock review E3, 2026-12-12)
+
+- Owner ruling Q4 of the looped station dock: the ghost docks with the live station and
+  disappears. `ResolveTrackingStationSampleUT` reports `renderHidden` for a member the station
+  approach rule hides (`GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach`: a member after the
+  dock, or a timing-only carrier docked early, while the live station exists), the same predicate
+  the flight engine hides its 3D ghost by. It is asked right after the fall extension and before
+  the descent branch, so every surface above follows it as an out-of-window member: no ghost map
+  vessel created, an existing one kept hidden (`LoopHidden`), no marker, no polyline. The Space
+  Center asks the same predicate in `ParsekKSC.UpdateUnitMemberKsc`. The live station is read
+  through `GhostPlaybackLogic.SceneStationApproachLiveQuery` (`SceneStationLiveQuery`, the
+  positioner's identity rule, one reading per station per frame UT). Inert on a unit with no
+  station approach plan. The carrier's map icon is not skewed onto the 3D ghost's approach
+  (todo LOOPED-DOCK-LIVE-STATION, review follow-up E3). Gates: `StationApproachPlanTests`
+  (SceneHide partial).
+
 ### Stock per-frame work a ghost map vessel skips (todo MAP-ICON-FRAME-COST, 2026-12-11)
 
 `Patches/GhostMapStockCostPatches.cs` (PR #3149), ghost map vessels only (the camera drone and
