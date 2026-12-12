@@ -32,7 +32,9 @@ namespace Parsek
                 sectionIdx,
                 section);
 
-            if (!target.HasAnchorRecordingId)
+            // A foreign-anchored section names its station by pid alone (no recording of the
+            // tree is that vessel), so a missing anchor recording id is its shape, not a defect.
+            if (!target.HasAnchorRecordingId && !IsForeignAnchoredRelativeDraw(traj, section))
             {
                 string key =
                     "relative-section-missing-anchor-recording-id|" +
@@ -298,6 +300,8 @@ namespace Parsek
             // A section the recorder anchored to a live vessel outside the tree (another
             // mission's station) names no recording to resolve against, so its body-fixed
             // frames are the playback surface: the same samples an Absolute approach holds.
+            // Where its own shadow stops short of its end, the next foreign section's shadow
+            // (which starts at that sample) carries the UT (ResolveForeignAnchoredShadowSectionIndex).
             if (!parentAnchored
                 && IsForeignAnchoredRelativeDraw(traj, target.Section)
                 && TryPositionBodyFixedPrimary(
@@ -305,7 +309,8 @@ namespace Parsek
                     traj,
                     state,
                     playbackUT,
-                    "foreign-anchor-body-fixed"))
+                    "foreign-anchor-body-fixed",
+                    ResolveForeignAnchoredShadowSectionIndex(traj, target.SectionIndex, playbackUT)))
             {
                 usedBodyFixedPrimary = true;
                 return true;
@@ -356,12 +361,45 @@ namespace Parsek
                 && ForeignAnchorSection.IsForeignAnchored(section, traj.LoopAnchorVesselId);
         }
 
+        /// <summary>
+        /// The section whose body-fixed shadow draws a foreign-anchored Relative section at
+        /// <paramref name="playbackUT"/>: <paramref name="sectionIndex"/> itself when its shadow
+        /// covers the UT, else the neighbouring foreign-anchored section on the same station
+        /// whose shadow does (the recorder starts a section's samples at the previous one's last
+        /// sample, which can lie before the section's start: LSD-1's carrier ends section 16's
+        /// shadow 0.12 s before section 17 starts, right before the meeting). Otherwise
+        /// <paramref name="sectionIndex"/> (the draw then fails as before). Pure.
+        /// </summary>
+        internal static int ResolveForeignAnchoredShadowSectionIndex(
+            IPlaybackTrajectory traj, int sectionIndex, double playbackUT)
+        {
+            List<TrackSection> sections = traj?.TrackSections;
+            if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count)
+                return sectionIndex;
+            TrackSection own = sections[sectionIndex];
+            if (ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(own, playbackUT, out _, out _))
+                return sectionIndex;
+            for (int step = -1; step <= 1; step += 2)
+            {
+                int n = sectionIndex + step;
+                if (n < 0 || n >= sections.Count)
+                    continue;
+                TrackSection neighbour = sections[n];
+                if (neighbour.anchorVesselId == own.anchorVesselId
+                    && IsForeignAnchoredRelativeDraw(traj, neighbour)
+                    && ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(neighbour, playbackUT, out _, out _))
+                    return n;
+            }
+            return sectionIndex;
+        }
+
         private bool TryPositionBodyFixedPrimary(
             int index,
             IPlaybackTrajectory traj,
             GhostPlaybackState state,
             double playbackUT,
-            string phase)
+            string phase,
+            int explicitSectionIndex = -1)
         {
             if (positioner == null || traj == null || state?.ghost == null)
                 return false;
@@ -369,8 +407,12 @@ namespace Parsek
             // The active Relative section determines which bodyFixedFrames list
             // we lerp through. Other reference frames have no body-fixed contract
             // (Absolute sections already render world positions; Orbital
-            // checkpoints are computed from orbit state).
-            int sectionIndex = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
+            // checkpoints are computed from orbit state). A caller that already
+            // picked the section (the foreign-anchored shadow) passes it.
+            int sectionIndex = explicitSectionIndex >= 0
+                && traj.TrackSections != null && explicitSectionIndex < traj.TrackSections.Count
+                ? explicitSectionIndex
+                : TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
             if (sectionIndex < 0)
                 return false;
             TrackSection section = traj.TrackSections[sectionIndex];
