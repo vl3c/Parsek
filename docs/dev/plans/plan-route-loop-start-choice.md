@@ -279,7 +279,7 @@ Built after the owner has seen the mock (R9, R10, R11 are his changes to it).
 
 ### 2.8 Automation seam
 
-`RouteCommand` gains two actions (create is unchanged):
+`RouteCommand` gains two actions, and `action=create` gains the optional `start=` / `end=` args (absent = today):
 
 - `action=trim route=<id> start=default|stop:<n>|mining [end=<n>]` (n = 1-based index among the
   cargo windows of the Default analysis in DockUT order). Calls `RouteTrimService.Apply`. Refusals:
