@@ -68,7 +68,7 @@ Manual install: copy the `Parsek` folder into `GameData/`, together with [Harmon
 
 ## Save Compatibility
 
-Parsek 1.0 is a public beta: features may still change, and any change that affects saves is in the release notes.
+Parsek is now in public beta: features may still change, and any change that affects saves is in the release notes.
 
 ## What's Next
 
