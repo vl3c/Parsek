@@ -181,7 +181,7 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "partaction rejected",
-  "routecommand rejected",
+  "routecommand (?:rejected|refused)",
   # The defect: a source-ref fingerprint drift at the load, and the flip it causes.
   "SourceChanged/[a-z-]+-drift id=",
   "status=SourceChanged",
