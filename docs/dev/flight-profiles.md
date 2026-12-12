@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 175 |
 | seam-only lanes | 649 |
-| LIVE-PROVEN date in status row | 704 |
-| no LIVE-PROVEN date | 120 |
+| LIVE-PROVEN date in status row | 705 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -141,7 +141,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RFQ | 2 | - | 2 | - | - | - | 2 |
 | RH | 1 | - | - | 1 | - | - | - |
 | RL | 1 | - | 1 | - | - | - | 1 |
-| RLH | 9 | - | 8 | 1 | - | - | 8 |
+| RLH | 9 | - | 8 | 1 | - | - | 9 |
 | RR | 1 | - | 1 | - | - | - | 1 |
 | RS | 1 | - | 1 | - | - | - | 1 |
 | RSC | 3 | - | 3 | - | - | - | 3 |
@@ -405,7 +405,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 547 | 143 | 476 | RF 30, RW 28, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +117 |
+| Kerbin | 547 | 143 | 477 | RF 30, RW 28, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +117 |
 | Mun | 86 | 15 | 76 | RW 24, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +22 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2109,7 +2109,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RLH-6-rewind-replaces-ship-reflown-earlier | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-11 |
 | RLH-7-rewind-ground-science-carried-across-scene | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
 | RLH-8-second-rewind-copies-unrecorded-ship-once | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
-| RLH-9-rewind-strips-earlier-respawn-save-holds | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | FLOWN 2026-12-12_1159, PASS attempt 1 (25... |
+| RLH-9-rewind-strips-earlier-respawn-save-holds | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |
 
 ### RR (1)
 
