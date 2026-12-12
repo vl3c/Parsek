@@ -43,11 +43,22 @@ tier = "operator"
 #     carrier be48cb1e and the dock at 8851.55;
 #   - the three stretches in order (None->Lead, Lead->HandOver, HandOver->Final);
 #   - the dock line with the ghost on the live station at the port (ghostToStation under
-#     100 m: the recorded offset at the dock is the port-to-port distance);
+#     100 m: the recorded offset at the dock is the port-to-port distance) and the cycle's
+#     largest seam jump under 5000 m (`maxSeamJump=`, added 2026-12-11, not yet flown; see
+#     SEAM below);
 #   - the after-dock hide of a member after the dock;
 #   - no `station lost mid-cycle` (the station is the live, loaded vessel).
-# The seam witness (`seamJump=`, `maxSeamJump=`), the final stretch's step excess and
-# every number are read from the flight, never gated here.
+# The per-stretch `seamJump=`, the final stretch's step excess and every other number are
+# read from the flight, never gated here.
+#
+# SEAM (2026-12-11, branch `looped-dock-seamjump`). The first green flight logged
+# `maxSeamJump=1064971.78m`: in the lead the carrier's foreign-anchored sections (14 to 16)
+# were drawn from their body-fixed shadow without the knob's frame shift (5753.35 s, 96 deg
+# of Kerbin's turn), so the lead drifted to about 1064 km from the station and the hand-over
+# jumped onto it. With the shadow derotated, the headless walk over this fixture
+# (LoopedDockLeadDerotationTests) closes the lead from 132 km at the ramp to 2.2 km at most
+# over its last 150 s and about 350 m at the meeting, with a hand-over seam of a few metres;
+# the 5000 m bar leaves room for the flight's frame steps.
 #
 # TIMING (re-pinned 2026-12-11 from the first flight of 874219eba, which stopped one parking
 # rev short, and the headless walk LoopedDockLoiterExtensionTests over this fixture). The
@@ -125,7 +136,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch None->Lead member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch Lead->HandOver member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch HandOver->Final member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
-  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach origin=(skewed-clock|window-end) [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach origin=(skewed-clock|window-end) [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m [^\\r\\n]*maxSeamJump=(?:[0-9]{1,3}|[1-4][0-9]{3})\\.[0-9]{2}m ",
   "\\[Parsek\\]\\[VERBOSE\\]\\[StationApproach\\] after-dock hide: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ loopUT=[0-9.]+ station pid=3620499050 is live",
 ]
 forbidden = [

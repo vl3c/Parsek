@@ -23,7 +23,7 @@ tier = "operator"
 # focuses tree 2's committed tip, the docked vessel carrying the station's pid, so the
 # live station is the active vessel and the ghost is drawn next to it.
 #
-# WHAT IS GATED (pre-registered, never flown):
+# WHAT IS GATED (pre-registered; flown green 2026-12-11_2217):
 #   - the unit build's plan line: `[StationApproach] MissionLoopUnit: ... tree=8c677bba...
 #     station approach plan: mode=TimingOnly station=3620499050 ... dock=8949.27 ...`;
 #   - the carrier's lead stretch starts (`stretch None->Lead ... mode=TimingOnly`);
@@ -67,7 +67,7 @@ tier = "operator"
 # =====================================================================================
 description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), timing only: on bdock-recorded in flight, loop tree 2 (whose recorded approach to tree 1's station is all Absolute) and fly one cycle through the dock: the docking ship is drawn on its recorded path at a skewed clock and must be under 1000 m from the live station at the dock, then it disappears and the recordings after the dock stay undrawn while the live station exists."
 instanceProfile = "stock-minimal"
-tags = ["LSD2", "missions", "loop", "docking", "station", "pending-flight"]
+tags = ["LSD2", "missions", "loop", "docking", "station", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-recorded"

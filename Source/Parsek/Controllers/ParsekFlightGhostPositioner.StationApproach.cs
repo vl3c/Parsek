@@ -56,20 +56,12 @@ namespace Parsek
                     return false;
             }
             var target = new RelativeSectionPlaybackTarget(traj.RecordingId, sectionIndex, section);
-            bool drawn;
-            activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
-            try
-            {
-                // A final frame past the section's end (up to the dock) samples the shadow at its
-                // last frame; its weight-1 live pose replaces that sample below.
-                drawn = ((IGhostPositioner)this).TryPositionFromBodyFixedPrimary(
-                    index, traj, state, LoopStationAnchor.ResolveBodyFixedSampleUT(section, frame.PositionUT),
-                    target, out _, out _);
-            }
-            finally
-            {
-                activeBodyFixedShiftSeconds = 0.0;
-            }
+            // A final frame past the section's end (up to the dock) samples the shadow at its
+            // last frame; its weight-1 live pose replaces that sample below. The body-fixed
+            // primary entry derotates the shadow by the frame shift stamped on the state.
+            bool drawn = ((IGhostPositioner)this).TryPositionFromBodyFixedPrimary(
+                index, traj, state, LoopStationAnchor.ResolveBodyFixedSampleUT(section, frame.PositionUT),
+                target, out _, out _);
             if (!drawn)
                 return false;
             if (decision == LoopStationAnchorDecision.LiveAnchored)
