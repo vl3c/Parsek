@@ -109,7 +109,8 @@ namespace Parsek.Tests
             // column headers, the plain-bucket fold, the chain expand, the Flights fold,
             // the row cross-link), so a removal still reds this row.
             yield return new object[] { "UI/KerbalsWindowUI.cs", 760f, 5, TooltipEchoBox.DoubleLine };
-            // Timeline: DefaultWindowWidth = 820.
+            // Timeline: DefaultWindowWidth = 940 since the Funds / Science columns
+            // (2026-12-12; it was 820).
             // Single-line strip: longest literal is 93 chars; watch-button tooltips cap
             // at 77 ("No active ghost - recording is in the past/future ...").
             // Margin 0 as of 2026-08-29: the file carries exactly 14 literal tooltips
@@ -127,7 +128,7 @@ namespace Parsek.Tests
             // Floor 19 (2026-09-28): the "now" divider label carries NowDividerTooltip. The
             // row hovers are runtime-built; TimelineRowHovers_FitTheTimelineStrip pins them.
             // Floor 18 (2026-10-04): the Archived filter button and its tooltip are gone.
-            yield return new object[] { "UI/TimelineWindowUI.cs", 820f, 18, TooltipEchoBox.SingleLine };
+            yield return new object[] { "UI/TimelineWindowUI.cs", 940f, 18, TooltipEchoBox.SingleLine };
             // Recordings: DefaultWindowWidth = 1355, held by this budget: wider columns come out
             // of the expanding Name column, never out of a wider window (2026-09-26).
             // Single-line strip: the window's whole help corpus was trimmed to fit one

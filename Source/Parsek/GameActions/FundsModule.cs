@@ -24,8 +24,18 @@ namespace Parsek
     /// Second-tier: reads Effective flags set by first-tier modules (Milestones, Contracts).
     /// Pure computation — no KSP state access.
     /// </summary>
-    internal class FundsModule : IResourceModule, ICashflowProjectionModule, IStockPoolModule, IReservedFloorModule
+    internal class FundsModule : IResourceModule, ICashflowProjectionModule, IStockPoolModule, IReservedFloorModule,
+        ISpendableCurveModule
     {
+        /// <summary>What is spendable at every UT after the last visible walk
+        /// (<see cref="Parsek.SpendableCurve"/>); the Timeline's columns read it.</summary>
+        public SpendableCurve SpendableCurve { get; private set; }
+
+        public void SetSpendableCurve(SpendableCurve curve)
+        {
+            SpendableCurve = curve;
+        }
+
         private const string Tag = "Funds";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
