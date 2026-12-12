@@ -386,6 +386,7 @@ call KerbalsModule.ReadLoadedSaveUT
 call LedgerHeldWindow.ResolveLedgerNowUT
 call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
+call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
@@ -555,6 +556,7 @@ call KerbalsModule.ReadLoadedSaveUT
 call LedgerHeldWindow.ResolveLedgerNowUT
 call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
+call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
@@ -728,6 +730,7 @@ call KerbalsModule.ReadLoadedSaveUT
 call LedgerHeldWindow.ResolveLedgerNowUT
 call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
+call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
@@ -914,6 +917,7 @@ call KerbalsModule.ReadLoadedSaveUT
 call LedgerHeldWindow.ResolveLedgerNowUT
 call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
+call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
@@ -1084,6 +1088,7 @@ call KerbalsModule.ReadLoadedSaveUT
 call LedgerHeldWindow.ResolveLedgerNowUT
 call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
+call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad

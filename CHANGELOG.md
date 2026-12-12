@@ -65,11 +65,11 @@ Not released yet.
   pieces shows one icon; a target on a ghost moves to the ship it becomes. (MAP-ICON-GROUND-ENDINGS)
 - **A looped mission shows one map icon per replayed vessel,** the same one across its cuts and
   cycles; a copy waiting for its next run has no Tracking Station row. (MAP-ICON-LOOP-GROUPS)
-- **Every cheat change to funds, science or reputation, up or down, is booked on the timeline;**
-  a rewind to before it undoes it, as it does a contract completed from the debug menu.
+- **Every cheat to funds, science, reputation or a contract is booked on the timeline;** a rewind
+  to before it applies it again when the clock gets there. (CHEAT-REAPPLY-ON-TIMELINE-TRAVEL)
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
-- **A kerbal made with the debug menu's Create kerbal is a free hire;** a rewind to before it
-  removes them unless a committed flight carried them.
+- **A kerbal made with the debug menu's Create kerbal is a free hire;** after a rewind to before
+  it he comes back when the clock gets there.
 - **Mining done with Infinite propellant or electricity on cannot feed a supply route:** stock
   converters then skip their inputs. (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE)
 - **A debug-menu kerbal a committed flight carried keeps his made stats** after a rewind, even

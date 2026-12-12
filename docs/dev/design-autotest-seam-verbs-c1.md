@@ -977,6 +977,30 @@ accounted whatever DID happen.
 > singleton must be live, the default `career-not-ready` defer). Manifest kind `tech-unlock`;
 > payload `scienceAfter`.
 
+> Update (2026-12-12, lane RW-28, owner ruling 2026-12-11: debug-menu cheat rows kept across a
+> rewind). Two sub-actions drive the stock debug menu's calls. `cheat-currency
+> pool=funds|science|reputation amount=<finite non-zero number>` makes the call the Alt+F12
+> cheat menu's Career button makes (decompiled `CheatsCareer`): `Funding.AddFunds(amount,
+> TransactionReasons.Cheating)`, `ResearchAndDevelopment.CheatAddScience(amount)` or
+> `Reputation.AddReputation(amount, TransactionReasons.Cheating)`, so Parsek's changed
+> handlers file the live-only row as for the player. A negative amount larger than the funds
+> or science pool is refused `insufficient-funds` / `insufficient-science` (the menu's minus
+> buttons return before the call); reputation has no floor. The effect is confirmed by the pool
+> moving by the amount (science within a float's rounding; reputation, which passes stock's
+> gain curve, in the amount's direction); otherwise `cheat-not-applied` (gate class). Arg
+> refusals `unknown-pool`, `amount-arg-invalid`. Manifest kind `cheat-currency`; payload
+> `after`, `before`, `delta`. `debug-complete-contract contract=<guid>|active-first` makes the
+> call the debug menu's contract button makes on an Active contract (decompiled
+> `ScreenContractExistingItem.OnLeftButtonClicked`): `Contract.Complete()`, inside the scope
+> `ContractDebugCompleteCallerScopePatch` opens around that handler (entered only when Parsek is
+> not inert, as its prefix does), so `ContractDebugCompletePatch`'s backstop and the
+> `CheatLedgerScope` run as for the button. Confirmed by the contract reading `Completed`;
+> still Active is the backstop's `blocked-committed` (career class), any other state
+> `complete-not-applied` (gate class). Refusals `unknown-contract` (arg class),
+> `contract-not-active` (career class). Manifest kind `contract-complete`; payload `state`,
+> `fundsAfter`, `contract` (the guid, for `active-first`). Dispatch for both: CAREER, any scene.
+> hlib pins the sub-action set (`KSCACTION_ACTIONS`, mirrored on `ParseKind`).
+
 **Payload.** `OK action=<action> target=<target> applied=true` plus an observed-after
 field for logging only (`scienceAfter` / `fundsAfter` / `level` / `crewCount`). The
 observed-after values are for the KSP.log / debugging; they are NEVER the oracle's

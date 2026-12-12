@@ -9,11 +9,13 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Owner ruling 2026-12-07: a rewind undoes every cheat change to money, science and
-    /// reputation. Every cheat change (menu or console, Add or Set, up or down) is filed when
-    /// it happens as its own live-only row under <c>Cheating</c>, at the amount stock applied;
-    /// a contract the debug menu completes files its completion live-only too, and is refused
-    /// when the committed timeline resolves the contract later.
+    /// Owner ruling 2026-12-07: every cheat change (menu or console, Add or Set, up or down) is
+    /// filed when it happens as its own live-only row under <c>Cheating</c>, at the amount
+    /// stock applied; a contract the debug menu completes files its completion live-only too,
+    /// and is refused when the committed timeline resolves the contract later. Owner ruling
+    /// 2026-12-11: Parsek's own time travel keeps the rows and re-applies them; a stock revert
+    /// or quickload drops the ones made after the loaded state was saved
+    /// (<see cref="CheatReapplyOnTimelineTravelTests"/>; with no held set, as here, the UT decides).
     /// </summary>
     [Collection("Sequential")]
     public class CheatCurrencyLedgerTests : IDisposable
@@ -223,7 +225,8 @@ namespace Parsek.Tests
             module.ProcessAction(loss);
 
             Assert.True(loss.Affordable);
-            Assert.Equal(balance - (double)loss.FundsSpent, module.GetRunningBalance(), 9);
+            // Stock's 0 clamp absorbs the float overshoot (owner ruling Q3 2026-12-11).
+            Assert.Equal(0.0, module.GetRunningBalance(), 9);
             Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
             Assert.Contains(logLines, l => l.Contains("[Funds]") && l.Contains("Live-only funds loss"));
         }
@@ -344,12 +347,13 @@ namespace Parsek.Tests
         }
 
         // ------------------------------------------------------------------
-        // Time travel drops gains and losses alike
+        // A stock revert drops gains and losses alike; a rewind keeps them
         // ------------------------------------------------------------------
 
-        // catches: a rewind keeping a cheat loss (or gain) made after the loaded moment.
+        // catches: a revert keeping a cheat loss (or gain) made after the loaded moment, or a
+        // rewind dropping one (owner ruling 2026-12-11).
         [Fact]
-        public void TimeTravelLoad_DropsCheatGainsAndLossesAfterTheLoadedUT()
+        public void StockRevert_DropsCheatGainsAndLossesAfterTheLoadedUT_ARewindKeepsThem()
         {
             Assert.True(LiveOnlyIncome.CaptureCheatChange(StockPool.Funds, 5000, 50));
             Assert.True(LiveOnlyIncome.CaptureCheatChange(StockPool.Funds, -2000, 150));
@@ -358,7 +362,9 @@ namespace Parsek.Tests
             Assert.Equal(4, Ledger.Actions.Count(a => a.IsLiveOnlyIncome));
             Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("Live-only loss filed"));
 
-            Assert.Equal(3, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+            Assert.Equal(4, Ledger.Actions.Count(a => a.IsLiveOnlyIncome));
+            Assert.Equal(3, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.StockRevert, 100));
             GameAction kept = Ledger.Actions.Single(a => a.IsLiveOnlyIncome);
             Assert.Equal(GameActionType.FundsEarning, kept.Type);
             Assert.Equal(50.0, kept.UT);
@@ -401,10 +407,10 @@ namespace Parsek.Tests
                 && l.Contains("Stamped ContractComplete live-only (reason=Cheating) at test"));
         }
 
-        // catches: a debug-menu completion booked as an ordinary completion that a rewind
-        // keeps (and re-applies to the loaded save's Active contract as committed future).
+        // catches: a debug-menu completion booked as an ordinary completion (a quickload
+        // would keep it), or one a rewind drops (owner ruling 2026-12-11 keeps it).
         [Fact]
-        public void DebugCompletion_InsideTheScope_IsLiveOnly_AndARewindDropsIt()
+        public void DebugCompletion_InsideTheScope_IsLiveOnly_ARewindKeepsIt_AQuickloadDropsIt()
         {
             LedgerOrchestrator.Initialize();
             var evt = new GameStateEvent
@@ -441,6 +447,8 @@ namespace Parsek.Tests
             LedgerOrchestrator.OnKscSpending(later);
             Assert.Null(Ledger.Actions.Single(a => a.Type == GameActionType.ContractComplete && a.ContractId == "c-real").IncomeReason);
 
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 200));
+            Assert.Contains(row, Ledger.Actions);
             Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.QuickloadFlight, 200));
             Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.ContractComplete && a.ContractId == "c-debug");
         }

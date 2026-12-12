@@ -436,7 +436,7 @@ namespace Parsek
                         made++;
                         ParsekLog.Info(Tag,
                             $"Committed hire applied: '{name}' was made by the debug menu and is not on the " +
-                            "loaded roster; made again as made (a committed recording flew him)");
+                            "loaded roster; made again as made (his creation row is on the timeline)");
                         continue;
                     }
                     if (createdMade == false)

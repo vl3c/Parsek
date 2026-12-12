@@ -1830,8 +1830,11 @@ namespace Parsek
             StockShadowTakeBack.NoteLoad(
                 refinedLoadKind, loadedWorldUT, CaptureSequence.CurrentHighWater());
             // Live-only income (design 3.15 step 9): the same load forgets income no
-            // ledger channel converts that was earned after the loaded UT.
-            LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT);
+            // ledger channel converts that was earned after the loaded UT. A cheat row the
+            // loaded state already held (an earlier rewind kept it) stays: a revert or a
+            // backwards load undoes only the cheats made after that state was saved.
+            LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT,
+                ResolveRowsHeldByLoadedState(refinedLoadKind, revertKind, node));
             // The same load forgets the player's flag removals after the loaded UT.
             ReconcileRemovedReplayFlagsAtLoad(refinedLoadKind, loadedWorldUT);
             // A stock revert forgets the unrecorded departures of the reverted flight.

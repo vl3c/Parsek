@@ -197,7 +197,8 @@ namespace Parsek
             + "a leg naming no cause, or whose cause row is missing or ambiguous, is applied as captured)";
         private const string LiveOnlyBy =
             "LiveOnlyIncome (filed untagged at its event UT under its stock reason, a cheat's gain or loss from the "
-            + "changed event at the amount stock applied; a time-travel load to before it drops it)";
+            + "changed event at the amount stock applied; a time-travel load to before it drops it, except that "
+            + "Parsek's own time travel keeps a cheat row, owner ruling 2026-12-11)";
         private const string PurchaseStateBy =
             " (PurchaseOwnershipBook: not charged while the walk owns the item, bought by a purchase captured after the row; PurchaseAlreadyOwned)";
 
