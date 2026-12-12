@@ -30,11 +30,15 @@ Fly a cargo run once and turn it into an automated supply route. It repeats on i
 
 When you stage or undock, the piece you did not fly, such as a spent booster that crashed or a probe left coasting, becomes an unfinished flight. Go back to that separation and fly it: land the booster for recovery, or take the probe where it was meant to go. Your original flight still plays out as recorded.
 
+### Mission Profile
+
+Every mission gets a NASA-style mission profile, built automatically from what you flew: its phases (Ascent, Kerbin orbit, Transfer to Mun, Mun orbit, Reentry), each burn named (circularization, transfer, capture, correction), stage separations, dockings and landings, with the time, the delta-v spent and left, and the orbit each one reached.
+
 ### Also
 
-- **Mission Rewatch** - replay a past mission from launch to the end with the camera following its ships, jump straight to any burn or landing, then return to exactly where you were.
+- **Mission Rewatch** - replay a past mission from launch to the end with the camera following its ships, jump straight to any row of its profile, then return to exactly where you were.
 - **Follow any replay** - point the camera at any ghost vessel and follow it. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
-- **Missions and Timeline windows** - every flight is a mission with a profile of its phases and burns and a step-by-step log, and the Timeline lists every flight and career event in time order. On KSP's own screens, anything a later flight needs is greyed out with a short reason.
+- **Missions and Timeline windows** - every flight is a mission with a step-by-step log, and the Timeline lists every flight and career event in time order. On KSP's own screens, anything a later flight needs is greyed out with a short reason.
 
 Full details: [user guide](docs/user-guide.md).
 
