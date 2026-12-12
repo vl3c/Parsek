@@ -748,16 +748,6 @@ namespace Parsek
         /// line that names the identity. Derived; null when the row takes nothing back.</summary>
         public string TakeBackWitness;
 
-        /// <summary>
-        /// Count it once (owner ruling 2026-12-11): the part of a mission or mod income row's
-        /// captured amount (its own units: funds, science, NOMINAL reputation) the walk does not
-        /// credit because another timeline already earned that much under the same reason and
-        /// currency (<see cref="LiveOnlyIncomeAbsorb"/>). Set before the module walk, reset with
-        /// <see cref="Effective"/>, NOT serialized: the ledger rows, their capture order and the
-        /// saved timeline breaks decide it again on every walk.
-        /// </summary>
-        public float LiveOnlyAbsorbed;
-
         /// <summary>True when the walk set any take-back amount on this row.</summary>
         internal bool HasTakeBack => TakeBackFunds != 0f || TakeBackRep != 0f || TakeBackScience != 0f;
 
@@ -1434,6 +1424,17 @@ namespace Parsek
         public float TransformedScienceReward;
         /// <summary>Transformed rep reward after strategy application (derived, not serialized).</summary>
         public float TransformedRepReward;
+
+        /// <summary>
+        /// Count it once (owner ruling 2026-12-11): the part of a mission or mod income row's
+        /// captured amount (its own units: funds, science, NOMINAL reputation) the walk does not
+        /// credit because another timeline already earned that much under the same reason and
+        /// currency (<see cref="LiveOnlyIncomeAbsorb"/>). Set before the module walk, reset with
+        /// <see cref="Effective"/>, NOT serialized: the ledger rows, their capture order and the
+        /// saved timeline breaks decide it again on every walk. Declared last: the codec golden
+        /// fills fields in declaration order.
+        /// </summary>
+        public float LiveOnlyAbsorbed;
 
         // ================================================================
         // Serialization

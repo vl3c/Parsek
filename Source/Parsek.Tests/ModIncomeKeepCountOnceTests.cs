@@ -426,6 +426,21 @@ namespace Parsek.Tests
             Assert.Equal(takeBack, n2.TakeBackFunds);
         }
 
+        // catches: an absorb a previous walk stamped surviving the next walk once the row that
+        // caused it is gone (the derived field not reset with the others).
+        [Fact]
+        public void ReWalk_AfterTheRepeatIsGone_TheKeptRowCreditsInFull()
+        {
+            var kept = Funds("K", 150, 10, 800f);
+            var repeat = Funds("N", 120, 20, 500f);
+            StockShadowTakeBack.AddBreakForTesting(10, 100);
+            Assert.Equal(800.0, WalkFunds(null, kept, repeat), 3);
+            Assert.Equal(500f, kept.LiveOnlyAbsorbed);
+
+            Assert.Equal(800.0, WalkFunds(null, kept), 3);
+            Assert.Equal(0f, kept.LiveOnlyAbsorbed);
+        }
+
         // catches: a cheat row absorbed by the count-once (the cheat rule keeps every cheat
         // and replays it; no owner ruling counts a repeated cheat once).
         [Fact]
