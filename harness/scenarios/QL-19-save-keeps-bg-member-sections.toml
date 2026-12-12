@@ -34,7 +34,9 @@ tier = "nightly"
 # also caught the rewind-point save at the decouple (the probe's one seed point, its section
 # opened at that save's UT). The quicksave wrote the probe with 91 points and 1 section and
 # the F9 read it back that way; RecordingInvariants 2/2, no ERROR. The forbid became the
-# load-to-commit required token.
+# load-to-commit required token. `2026-12-12_2346` PASS attempt 1 (144 s, copy lease, DLL sha256
+# 766e6860f1ea): checkpoint `loaded=1 flushed=1 sectionsMoved=1 reopened=1`, the F9 read the
+# probe `points=90 ... trackSections=1`, RecordingInvariants 2/2.
 #
 # FAST-LANE CHECKLIST (harness/README.md). 1 reuse: QL-18's host and its recorder-freeing
 # pattern; QL-18 itself saves with the probe on rails (sections already moved by the pack),
