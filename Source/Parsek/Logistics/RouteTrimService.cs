@@ -390,8 +390,9 @@ namespace Parsek.Logistics
         /// <summary>
         /// Fills <see cref="RouteTrimSection.CanStartHere"/> on each Flight row (a Quiet Stop
         /// analysis at its departure stop) and <see cref="RouteTrimSection.CanEndHere"/> on
-        /// each row arriving at a stop (a Quiet Default-start analysis ending there).
-        /// Returns how many rows can start a route.
+        /// each row arriving at a stop (a Quiet Default-start analysis ending there). Each
+        /// eligible probe is also built dry (<see cref="ProbeRefusal"/>), so a row offers
+        /// only what the builder accepts. Returns how many rows can start a route.
         /// </summary>
         private static int FillStartAndEnd(RouteTrimSectionSet set, RecordingTree tree)
         {
@@ -408,10 +409,11 @@ namespace Parsek.Logistics
                     }
                     else
                     {
+                        RouteTrimChoice startChoice = StopChoice(row.FromWindowId, null);
                         RouteAnalysisResult probe = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
-                            StopChoice(row.FromWindowId, null));
-                        row.CanStartHere = probe != null && probe.IsEligible;
-                        row.StartRefusal = row.CanStartHere ? null : RefusalOf(probe);
+                            startChoice);
+                        row.StartRefusal = ProbeRefusal(tree, probe, startChoice);
+                        row.CanStartHere = row.StartRefusal == null;
                     }
                 }
                 if (row.CanStartHere)
@@ -419,16 +421,18 @@ namespace Parsek.Logistics
                 if (row.Kind == RouteTrimSectionKind.LaunchLeg || row.Kind == RouteTrimSectionKind.Flight)
                 {
                     bool atLast = string.Equals(row.WindowId, lastWindowId, StringComparison.Ordinal);
+                    RouteTrimChoice endChoice = atLast
+                        ? null
+                        : new RouteTrimChoice
+                        {
+                            Start = new RouteStartChoice { Kind = RouteStartKind.Default },
+                            EndWindowId = row.WindowId
+                        };
                     RouteAnalysisResult probe = atLast
                         ? set.DefaultAnalysis
-                        : RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
-                            new RouteTrimChoice
-                            {
-                                Start = new RouteStartChoice { Kind = RouteStartKind.Default },
-                                EndWindowId = row.WindowId
-                            });
-                    row.CanEndHere = probe != null && probe.IsEligible;
-                    row.EndRefusal = row.CanEndHere ? null : RefusalOf(probe);
+                        : RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, endChoice);
+                    row.EndRefusal = ProbeRefusal(tree, probe, endChoice);
+                    row.CanEndHere = row.EndRefusal == null;
                 }
             }
             return startable;
@@ -445,12 +449,16 @@ namespace Parsek.Logistics
         /// </summary>
         private static bool InsertMiningRow(RouteTrimSectionSet set, RecordingTree tree)
         {
+            var harvestChoice = new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } };
             RouteAnalysisResult probe = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
-                new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
-            if (probe == null || !probe.IsEligible || !(probe.HarvestStartUT > 0.0))
+                harvestChoice);
+            string refusal = ProbeRefusal(tree, probe, harvestChoice);
+            if (refusal == null && !(probe.HarvestStartUT > 0.0))
+                refusal = RouteTrimRefusals.NotEligible;
+            if (refusal != null)
             {
                 ParsekLog.Verbose(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} no mining row " +
-                    $"reason={RefusalOf(probe)}");
+                    $"reason={refusal}");
                 return false;
             }
             double t = probe.HarvestStartUT;
@@ -532,6 +540,29 @@ namespace Parsek.Logistics
         }
 
         /// <summary>The analysis refusal of <paramref name="probe"/>: its trim token, else its status.</summary>
+        /// <summary>
+        /// Null when <paramref name="choice"/> (null = the untrimmed route) both analyses
+        /// eligible and builds: <paramref name="probe"/> is built dry into a scratch route
+        /// that is never stored, so a start or end the builder would refuse (a span the
+        /// excluded intervals cannot match, the <c>origin-span-mismatch</c> family) is
+        /// refused on the row too. Otherwise the analysis token or the builder's reason.
+        /// </summary>
+        internal static string ProbeRefusal(RecordingTree tree, RouteAnalysisResult probe, RouteTrimChoice choice)
+        {
+            if (probe == null || !probe.IsEligible)
+                return RefusalOf(probe);
+            RouteTrimChoice trim = RouteTrimChoice.IsDefaultChoice(choice) ? null : choice;
+            RouteBuilder.RouteBuildOutcome built = BuildScratch(
+                probe, tree, trim, 1, RouteAnalysisLogMode.Quiet, Game.Modes.SANDBOX);
+            if (built.Route != null)
+                return null;
+            string reason = string.IsNullOrEmpty(built.RejectReason) ? RouteTrimRefusals.NotEligible : built.RejectReason;
+            ParsekLog.Verbose(Tag, $"Trim sections: tree={RouteIds.Short(tree?.Id)} probe eligible but build refused " +
+                $"start={trim?.Start?.Kind.ToString() ?? "Default"} startWindow={trim?.Start?.WindowId ?? "<none>"} " +
+                $"end={trim?.EndWindowId ?? "<none>"} reason={reason}");
+            return reason;
+        }
+
         internal static string RefusalOf(RouteAnalysisResult probe)
         {
             if (probe == null)

@@ -29,6 +29,7 @@ namespace Parsek.Logistics
             internal const string EveryStopIsOrigin = "every-stop-is-origin";
             internal const string EndWindowNotFound = "end-window-not-found";
             internal const string EndNotAfterStart = "end-not-after-start";
+            internal const string EndStopDeliversNothing = "end-stop-delivers-nothing";
         }
 
         private static RouteAnalysisResult AnalyzeTrimmed(
@@ -66,20 +67,95 @@ namespace Parsek.Logistics
                 ordered = ordered.GetRange(0, endIndex + 1);
             }
 
+            RouteAnalysisResult result;
             if (kind == RouteStartKind.Stop)
-                return AnalyzeStopStart(ordered, originRec, tree, sourcePathIds, trim, logMode);
-            if (kind == RouteStartKind.Harvest)
-                return AnalyzeHarvestStart(ordered, tree, sourcePathIds, trim, logMode);
+                result = AnalyzeStopStart(ordered, originRec, tree, sourcePathIds, trim, logMode);
+            else if (kind == RouteStartKind.Harvest)
+                result = AnalyzeHarvestStart(ordered, tree, sourcePathIds, trim, logMode);
+            else
+                result = AnalyzeDefaultStartWithEnd(ordered, originRec, tree, sourcePathIds, trim,
+                    droppedAfterEnd, logMode);
 
-            // Default start with an end window: the untrimmed analysis over the
-            // windows up to the end.
+            // The clamp dropped the flight's last stops: the loop ends at an
+            // earlier stop, and the route names it. The analysis is re-run with
+            // that end asked for, so the stored choice rebuilds this very route.
+            if (result.IsEligible && result.EndWindowDerived && string.IsNullOrEmpty(endWindowId))
+            {
+                var settled = new RouteTrimChoice { Start = trim.Start, EndWindowId = result.EndWindowId };
+                LogTrimVerdict(logMode, tree, trim, "end-derived",
+                    $"loop end derived endWindow={result.EndWindowId} " +
+                    "(the clamp left nothing to deliver or load at the stops after it)");
+                RouteAnalysisResult rerun = AnalyzeTrimmed(ordered, originRec, tree, sourcePathIds, settled, logMode);
+                if (rerun.IsEligible)
+                    rerun.EndWindowDerived = true;
+                return rerun;
+            }
+            return result;
+        }
+
+        // Default start with an end window: the untrimmed analysis over the
+        // windows up to the end, which must end at a stop that delivers.
+        private static RouteAnalysisResult AnalyzeDefaultStartWithEnd(
+            List<WindowOnRecording> ordered,
+            Recording originRec,
+            RecordingTree tree,
+            HashSet<string> sourcePathIds,
+            RouteTrimChoice trim,
+            int droppedAfterEnd,
+            RouteAnalysisLogMode logMode)
+        {
             RouteAnalysisResult result = AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
-            result.EndWindowId = endWindowId;
+            result.EndWindowId = trim.EndWindowId;
+            if (result.IsEligible)
+            {
+                string endRefusal = CheckLoopEnd(result.Stops, ordered, trim, out _);
+                if (endRefusal != null)
+                    return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest, endRefusal, tree, trim,
+                        ordered[ordered.Count - 1], logMode);
+            }
             LogTrimVerdict(logMode, tree, trim, result.IsEligible ? null : result.Status.ToString(),
                 (result.IsEligible ? "eligible" : $"refused status={result.Status}") +
                 $" windowsAfterEnd={droppedAfterEnd.ToString(CultureInfo.InvariantCulture)} " +
                 $"stops={(result.Stops?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}");
             return result;
+        }
+
+        /// <summary>
+        /// The end rule of a trimmed loop: the stop the loop ends at must deliver
+        /// (a resource or a stored part) after the clamp, so no trimmed route only
+        /// debits its last depot every cycle. With an end window asked for, that
+        /// window must be the last kept stop; with none, a last kept stop before
+        /// the flight's last window (the clamp dropped the stops after it) is the
+        /// derived end (<paramref name="derivedEndWindowId"/>). Returns the refusal
+        /// token, or null. Pure.
+        /// </summary>
+        private static string CheckLoopEnd(
+            List<RouteAnalysisStop> stops,
+            List<WindowOnRecording> ordered,
+            RouteTrimChoice trim,
+            out string derivedEndWindowId)
+        {
+            derivedEndWindowId = null;
+            RouteAnalysisStop last = stops != null && stops.Count > 0 ? stops[stops.Count - 1] : null;
+            string lastId = last?.ConnectionWindow?.WindowId;
+            if (last == null || !StopDelivers(last))
+                return TrimRefusal.EndStopDeliversNothing;
+            if (!string.IsNullOrEmpty(trim?.EndWindowId))
+            {
+                return string.Equals(lastId, trim.EndWindowId, StringComparison.Ordinal)
+                    ? null
+                    : TrimRefusal.EndStopDeliversNothing;
+            }
+            string flightLastId = ordered != null && ordered.Count > 0 ? ordered[ordered.Count - 1].Window?.WindowId : null;
+            if (!string.Equals(lastId, flightLastId, StringComparison.Ordinal))
+                derivedEndWindowId = lastId;
+            return null;
+        }
+
+        private static bool StopDelivers(RouteAnalysisStop stop)
+        {
+            return (stop.ResourceDeliveryManifest != null && stop.ResourceDeliveryManifest.Count > 0)
+                || (stop.InventoryDeliveryManifest != null && stop.InventoryDeliveryManifest.Count > 0);
         }
 
         private static int IndexOfWindow(List<WindowOnRecording> ordered, string windowId)
@@ -224,6 +300,10 @@ namespace Parsek.Logistics
             if (!anyStopElsewhere)
                 return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
                     TrimRefusal.EveryStopIsOrigin, tree, trim, start, logMode);
+            string endRefusal = CheckLoopEnd(stops, ordered, trim, out string derivedEnd);
+            if (endRefusal != null)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest, endRefusal, tree, trim,
+                    ordered[ordered.Count - 1], logMode);
 
             RouteAnalysisStop anchor = stops[0];
             LogTrimVerdict(logMode, tree, trim, null,
@@ -254,7 +334,8 @@ namespace Parsek.Logistics
                 OriginSourceRecording = origin.Source,
                 StartKind = RouteStartKind.Stop,
                 StartWindowId = w.WindowId,
-                EndWindowId = string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId,
+                EndWindowId = derivedEnd ?? (string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId),
+                EndWindowDerived = derivedEnd != null,
                 OriginDrawManifest = clamp.OriginDraw,
                 OriginDrawInventory = clamp.OriginInventoryDraw
             };

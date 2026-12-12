@@ -271,6 +271,10 @@ namespace Parsek.Logistics
             if (!anyDelivery)
                 return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
                     TrimRefusal.NoDeliveryAfterClamp, tree, trim, default, logMode);
+            string endRefusal = CheckLoopEnd(stops, ordered, trim, out string derivedEnd);
+            if (endRefusal != null)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest, endRefusal, tree, trim,
+                    ordered[ordered.Count - 1], logMode);
 
             Dictionary<string, double> harvested = SumPools(rawBefore);
             Dictionary<string, double> plausibleHarvest = SumPools(plausibleBefore);
@@ -312,7 +316,8 @@ namespace Parsek.Logistics
                 HarvestStartUT = startUT,
                 StartKind = RouteStartKind.Harvest,
                 StartWindowId = null,
-                EndWindowId = string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId
+                EndWindowId = derivedEnd ?? (string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId),
+                EndWindowDerived = derivedEnd != null
             };
         }
 

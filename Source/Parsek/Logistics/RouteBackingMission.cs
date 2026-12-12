@@ -296,16 +296,17 @@ namespace Parsek.Logistics
         /// its depot-side offshoot; an interval of another owner line that began
         /// before the start is a pre-start separation. Anything that separates
         /// from the carrier after the start stays drawn.</item>
-        /// <item>the depot-side offshoot of every intermediate stop's undock
-        /// (the Undock branch point following each of
-        /// <paramref name="intermediateStopDockUTs"/>), so a depot left behind at
-        /// an earlier stop does not draw a ghost or stretch the loop span.</item>
+        /// <item>the depot-side offshoot of every undock between the start and
+        /// <paramref name="lastDockUT"/>, the loop's last dock
+        /// (<see cref="CollectSpanOffshoots"/>, read from the tree, so a stop the
+        /// clamp dropped is cut like a kept one), so a depot left behind at an
+        /// earlier stop does not draw a ghost or stretch the loop span.</item>
         /// </list>
         /// Returns an empty set on any guard failure or when no carrier line is
         /// found (logged); the caller's span check then refuses the build.
         /// </summary>
         internal static HashSet<string> ComputeStopStartExcludedIntervalKeys(
-            RecordingTree tree, double segmentStartUT, IList<double> intermediateStopDockUTs)
+            RecordingTree tree, double segmentStartUT, double lastDockUT)
         {
             var excluded = new HashSet<string>();
             var ic = CultureInfo.InvariantCulture;
@@ -344,16 +345,9 @@ namespace Parsek.Logistics
                 return excluded;
             }
 
-            var offshootLegIds = new HashSet<string>(StringComparer.Ordinal);
-            int intermediateUndocks = 0;
-            if (intermediateStopDockUTs != null)
-            {
-                for (int i = 0; i < intermediateStopDockUTs.Count; i++)
-                {
-                    if (AddUndockChildrenAfter(tree, intermediateStopDockUTs[i], offshootLegIds))
-                        intermediateUndocks++;
-                }
-            }
+            int intermediateUndocks = CollectSpanOffshoots(tree, structure, roots,
+                edgeUT + OriginUndockEdgeSlackSeconds, lastDockUT,
+                out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys);
 
             int scanned = 0;
             int preStart = 0;
@@ -361,7 +355,7 @@ namespace Parsek.Logistics
             double boundary = edgeUT + BoundaryEpsilonSeconds;
             for (int i = 0; i < roots.Count; i++)
             {
-                WalkAndClassifyStopStart(roots[i], boundary, carrierOwners, offshootLegIds,
+                WalkAndClassifyStopStart(roots[i], boundary, carrierOwners, offshootLegIds, stationLineKeys,
                     inheritedExcluded: false, excluded, ref scanned, ref preStart, ref offshoots);
             }
 
@@ -381,7 +375,8 @@ namespace Parsek.Logistics
         /// Pure. Excludes every selectable interval that ends at or before T; every
         /// interval of another owner line than the carrier that began before T, with
         /// everything below it (a dropped stage, a parked transfer stage); and the
-        /// depot-side offshoot of every intermediate stop's undock. The carrier lines
+        /// depot-side offshoot of every undock between T and <paramref name="lastDockUT"/>
+        /// (<see cref="CollectSpanOffshoots"/>). The carrier lines
         /// are the owners of the intervals that straddle T and whose head leg is on the
         /// way to the route's last stop (<paramref name="arrivalRecordingIds"/>, the
         /// last stop's dock-merged recording: chain predecessors and branch parents),
@@ -392,7 +387,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static HashSet<string> ComputeHarvestStartExcludedIntervalKeys(
             RecordingTree tree, double startUT, IList<string> arrivalRecordingIds,
-            IList<double> intermediateStopDockUTs)
+            double lastDockUT)
         {
             var excluded = new HashSet<string>();
             var ic = CultureInfo.InvariantCulture;
@@ -435,17 +430,13 @@ namespace Parsek.Logistics
                 WalkAndClassifyStart(roots[i], boundary, noUndockChildren, excluded,
                     ref scanned, ref endedBefore, ref kept);
 
-            var offshootLegIds = new HashSet<string>(StringComparer.Ordinal);
-            if (intermediateStopDockUTs != null)
-            {
-                for (int i = 0; i < intermediateStopDockUTs.Count; i++)
-                    AddUndockChildrenAfter(tree, intermediateStopDockUTs[i], offshootLegIds);
-            }
+            int undocks = CollectSpanOffshoots(tree, structure, roots, startUT, lastDockUT,
+                out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys);
             int walked = 0;
             int preStart = 0;
             int offshoots = 0;
             for (int i = 0; i < roots.Count; i++)
-                WalkAndClassifyStopStart(roots[i], boundary, carrierOwners, offshootLegIds,
+                WalkAndClassifyStopStart(roots[i], boundary, carrierOwners, offshootLegIds, stationLineKeys,
                     inheritedExcluded: false, excluded, ref walked, ref preStart, ref offshoots);
 
             ParsekLog.Verbose(Tag,
@@ -453,7 +444,7 @@ namespace Parsek.Logistics
                 $"startUT={startUT.ToString("R", ic)} carriers=[{string.Join(",", SortedOrdinal(carrierOwners))}] " +
                 $"scanned={scanned.ToString(ic)} endedBefore={endedBefore.ToString(ic)} " +
                 $"preStartSeparations={preStart.ToString(ic)} intermediateOffshoots={offshoots.ToString(ic)} " +
-                $"excluded={excluded.Count.ToString(ic)}");
+                $"intermediateUndocks={undocks.ToString(ic)} excluded={excluded.Count.ToString(ic)}");
             return excluded;
         }
 
@@ -495,31 +486,123 @@ namespace Parsek.Logistics
                 CollectCarrierOwners(node.Children[i], minStartUT, maxStartUT, originUndockChildLegIds, carrierOwners);
         }
 
-        // The children of the first Undock branch point at or after dockUT: the
-        // undock that ends an intermediate stop's docked stretch.
-        private static bool AddUndockChildrenAfter(RecordingTree tree, double dockUT, HashSet<string> ids)
+        /// <summary>
+        /// The depot offshoots inside a trimmed loop's span, read from the tree alone
+        /// (never from the stops the provenance clamp kept, so a stop the clamp drops,
+        /// where the transport still docks in the recording, is cut the same way as a
+        /// kept one): for every Undock branch point after <paramref name="afterUT"/>
+        /// and before <paramref name="lastDockUT"/>, its children that are not on the
+        /// transporter's line (the ancestry of the Dock branch point at the last dock)
+        /// and every recording below them that does not rejoin that line.
+        /// <paramref name="offshootLegIds"/> holds those recordings (an interval
+        /// headed by one, or by a <c>/segN</c> / <c>@dockM</c> key of one, is an
+        /// offshoot); <paramref name="stationLineKeys"/> holds the keys of every
+        /// selectable interval, starting at or after its undock, of a through-line
+        /// one of them belongs to (PR #3177's shape: when the docked recording keeps
+        /// the station's identity, the station's leg after the undock is a
+        /// <c>/segN</c> interval of the docked recording's line). With no Dock branch
+        /// point at the last dock the transporter's line is unknown and every child
+        /// counts (the carrier-owner check then keeps the transporter's own line).
+        /// Returns the number of undocks that contributed. Pure.
+        /// </summary>
+        internal static int CollectSpanOffshoots(
+            RecordingTree tree, MissionStructure structure, List<MissionCompositionNode> roots,
+            double afterUT, double lastDockUT,
+            out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys)
         {
-            if (tree.BranchPoints == null || double.IsNaN(dockUT) || double.IsInfinity(dockUT))
-                return false;
-            BranchPoint next = null;
+            offshootLegIds = new HashSet<string>(StringComparer.Ordinal);
+            stationLineKeys = new HashSet<string>(StringComparer.Ordinal);
+            if (tree?.BranchPoints == null || tree.Recordings == null
+                || double.IsNaN(afterUT) || double.IsNaN(lastDockUT) || double.IsInfinity(lastDockUT))
+                return 0;
+
+            BranchPoint lastDock = FindDockBranchPoint(tree, lastDockUT);
+            HashSet<string> transporterLine = lastDock != null
+                ? CollectAncestorRecordingIds(tree, lastDock.ParentRecordingIds)
+                : null;
+
+            var legsByUndock = new List<KeyValuePair<double, HashSet<string>>>();
             for (int i = 0; i < tree.BranchPoints.Count; i++)
             {
                 BranchPoint bp = tree.BranchPoints[i];
                 if (bp == null || bp.Type != BranchPointType.Undock || bp.ChildRecordingIds == null
-                    || bp.UT < dockUT)
+                    || !(bp.UT > afterUT) || !(bp.UT < lastDockUT - BoundaryEpsilonSeconds))
                     continue;
-                if (next == null || bp.UT < next.UT)
-                    next = bp;
+                var legs = new HashSet<string>(StringComparer.Ordinal);
+                for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                {
+                    string childId = bp.ChildRecordingIds[c];
+                    if (string.IsNullOrEmpty(childId)
+                        || (transporterLine != null && transporterLine.Contains(childId)))
+                        continue;
+                    CollectOffshootDescendants(tree, childId, transporterLine, legs);
+                }
+                if (legs.Count == 0)
+                    continue;
+                offshootLegIds.UnionWith(legs);
+                legsByUndock.Add(new KeyValuePair<double, HashSet<string>>(bp.UT, legs));
             }
-            if (next == null)
-                return false;
-            for (int c = 0; c < next.ChildRecordingIds.Count; c++)
+
+            // Through-lines are only read when a station leg's undock exists, and only
+            // when the transporter's line is known (with every child counted, the
+            // transporter's own line would hold one).
+            if (legsByUndock.Count > 0 && transporterLine != null && structure != null && roots != null)
             {
-                string cid = next.ChildRecordingIds[c];
-                if (!string.IsNullOrEmpty(cid))
-                    ids.Add(cid);
+                MissionThroughLineView view = MissionThroughLineBuilder.Build(structure);
+                if (view != null)
+                {
+                    for (int k = 0; k < legsByUndock.Count; k++)
+                    {
+                        var heads = new HashSet<string>(StringComparer.Ordinal);
+                        foreach (var line in view.ByHeadId)
+                        {
+                            List<string> members = line.Value?.MemberLegIds;
+                            if (members == null)
+                                continue;
+                            for (int m = 0; m < members.Count; m++)
+                            {
+                                if (members[m] != null && legsByUndock[k].Value.Contains(members[m]))
+                                {
+                                    heads.Add(line.Key);
+                                    break;
+                                }
+                            }
+                        }
+                        double fromUT = legsByUndock[k].Key - BoundaryEpsilonSeconds;
+                        for (int r = 0; r < roots.Count; r++)
+                            CollectStationLineKeys(roots[r], heads, fromUT, stationLineKeys);
+                    }
+                }
             }
-            return true;
+            return legsByUndock.Count;
+        }
+
+        // rootId and every recording below it (chain successors, child branch points),
+        // stopping at any recording on the transporter's line (a later dock back into it).
+        private static void CollectOffshootDescendants(
+            RecordingTree tree, string rootId, HashSet<string> transporterLine, HashSet<string> into)
+        {
+            var stack = new Stack<string>();
+            stack.Push(rootId);
+            while (stack.Count > 0)
+            {
+                string id = stack.Pop();
+                if (string.IsNullOrEmpty(id) || (transporterLine != null && transporterLine.Contains(id))
+                    || !into.Add(id))
+                    continue;
+                Recording rec = FindRecording(tree, id);
+                if (rec == null)
+                    continue;
+                Recording next = FindChainSuccessor(tree, rec);
+                if (next != null && !string.IsNullOrEmpty(next.RecordingId))
+                    stack.Push(next.RecordingId);
+                BranchPoint bp = FindChildBranchPoint(tree, rec);
+                if (bp?.ChildRecordingIds != null)
+                {
+                    for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                        stack.Push(bp.ChildRecordingIds[c]);
+                }
+            }
         }
 
         // Excludes the intervals of a non-carrier owner line that began before
@@ -527,8 +610,8 @@ namespace Parsek.Logistics
         // below it until a carrier interval resumes the walk.
         private static void WalkAndClassifyStopStart(
             MissionCompositionNode node, double boundary, HashSet<string> carrierOwners,
-            HashSet<string> offshootLegIds, bool inheritedExcluded, HashSet<string> excluded,
-            ref int scanned, ref int preStart, ref int offshoots)
+            HashSet<string> offshootLegIds, HashSet<string> stationLineKeys, bool inheritedExcluded,
+            HashSet<string> excluded, ref int scanned, ref int preStart, ref int offshoots)
         {
             if (node == null)
                 return;
@@ -538,7 +621,17 @@ namespace Parsek.Logistics
                 && !string.IsNullOrEmpty(node.OwnerHeadId))
             {
                 scanned++;
-                if (carrierOwners.Contains(node.OwnerHeadId))
+                if (stationLineKeys.Contains(node.HeadLegId))
+                {
+                    // A station leg that continues the docked recording's line: when the
+                    // transport flew into that dock on the carrier line, the line follows
+                    // the station's identity out of the undock, so the carrier check
+                    // below would keep it.
+                    excluded.Add(node.HeadLegId);
+                    offshoots++;
+                    childExcluded = true;
+                }
+                else if (carrierOwners.Contains(node.OwnerHeadId))
                 {
                     childExcluded = false;
                 }
@@ -563,7 +656,7 @@ namespace Parsek.Logistics
             for (int i = 0; i < node.Children.Count; i++)
             {
                 WalkAndClassifyStopStart(node.Children[i], boundary, carrierOwners, offshootLegIds,
-                    childExcluded, excluded, ref scanned, ref preStart, ref offshoots);
+                    stationLineKeys, childExcluded, excluded, ref scanned, ref preStart, ref offshoots);
             }
         }
 
@@ -1001,7 +1094,7 @@ namespace Parsek.Logistics
             if (route.StartKind == RouteStartKind.Stop && route.RecordedOriginUndockUT > 0.0)
             {
                 HashSet<string> stopStartTrim = ComputeStopStartExcludedIntervalKeys(
-                    tree, route.RecordedOriginUndockUT, IntermediateStopDockUTs(route));
+                    tree, route.RecordedOriginUndockUT, route.RecordedDockUT);
                 foreach (string key in stopStartTrim)
                 {
                     if (!route.ExcludedIntervalKeys.Contains(key) && autoExcluded.Add(key))
@@ -1015,7 +1108,7 @@ namespace Parsek.Logistics
             {
                 HashSet<string> harvestStartTrim = ComputeHarvestStartExcludedIntervalKeys(
                     tree, route.SpanStartFloorUT, new List<string> { route.DockMemberRecordingId },
-                    IntermediateStopDockUTs(route));
+                    route.RecordedDockUT);
                 foreach (string key in harvestStartTrim)
                 {
                     if (!route.ExcludedIntervalKeys.Contains(key) && autoExcluded.Add(key))
@@ -1031,22 +1124,6 @@ namespace Parsek.Logistics
                 $"total={autoExcluded.Count.ToString(ic)} " +
                 $"knownBases={knownBaseIds.Count.ToString(ic)}");
             return autoExcluded;
-        }
-
-        // The persisted dock UTs of every stop but the last (multi-stop routes
-        // stamp RecordedDockUT per stop; a single-stop route has none).
-        internal static List<double> IntermediateStopDockUTs(Route route)
-        {
-            var uts = new List<double>();
-            if (route?.Stops == null)
-                return uts;
-            for (int i = 0; i < route.Stops.Count - 1; i++)
-            {
-                double ut = route.Stops[i]?.RecordedDockUT ?? -1.0;
-                if (ut > 0.0)
-                    uts.Add(ut);
-            }
-            return uts;
         }
 
         // Recursively classifies each selectable composition node against the

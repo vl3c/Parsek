@@ -37,7 +37,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The short player sentence for <paramref name="token"/>: a selection, apply or
-        /// analysis trim token. A builder reject reason or an unknown token reads
+        /// analysis trim token, or the span-mismatch builder reasons a row's dry build
+        /// carries. Any other builder reject reason or an unknown token reads
         /// <see cref="UnknownSentence"/>. Pure.
         /// </summary>
         internal static string Sentence(string token)
@@ -70,7 +71,8 @@ namespace Parsek.Logistics
             }
         }
 
-        /// <summary>The sentence of a route analysis trim token; null for any other.</summary>
+        /// <summary>The sentence of a route analysis trim token, or of a builder reason a
+        /// row's dry build can carry; null for any other.</summary>
         private static string AnalysisSentence(string token)
         {
             switch (token)
@@ -102,6 +104,11 @@ namespace Parsek.Logistics
                     return "Every later stop is the starting depot itself.";
                 case "end-not-after-start":
                     return "The route must end after it starts.";
+                case "end-stop-delivers-nothing":
+                    return "A route must end at a stop that receives cargo.";
+                case "origin-span-mismatch":
+                case "harvest-span-mismatch":
+                    return "The recorded flight cannot be cut cleanly at that point.";
                 default:
                     return null;
             }

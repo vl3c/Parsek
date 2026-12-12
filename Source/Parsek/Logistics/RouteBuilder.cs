@@ -336,11 +336,12 @@ namespace Parsek.Logistics
                 excludedIntervalKeys.UnionWith(
                     RouteBackingMission.ComputeStartExcludedIntervalKeys(committedTree, spanStartUT));
                 // A stop start also drops what separated from the carrier before
-                // the start and the depots left behind at earlier stops (plan 2.5).
+                // the start and the depot side of every undock before the last dock,
+                // read from the tree, so a stop the clamp dropped is cut too (plan 2.5).
                 if (isStopStart)
                     excludedIntervalKeys.UnionWith(
                         RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
-                            committedTree, spanStartUT, IntermediateStopDockUTs(analysisStops)));
+                            committedTree, spanStartUT, recordedDockUT));
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
                     committedTree, excludedIntervalKeys,
                     out double selectionStartUT, out double selectionEndUT);
@@ -365,7 +366,7 @@ namespace Parsek.Logistics
                     RouteBackingMission.ComputeHarvestStartExcludedIntervalKeys(
                         committedTree, spanStartUT,
                         new List<string> { (lastAnalysisStop.SourceRecording ?? source).RecordingId },
-                        IntermediateStopDockUTs(analysisStops)));
+                        recordedDockUT));
                 // The carrier interval that straddles T starts before it (the
                 // floor clips it), so the derived start may only be earlier.
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
@@ -1034,7 +1035,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// True when <paramref name="trim"/> asks for the start and end
-        /// <paramref name="analysis"/> was made for.
+        /// <paramref name="analysis"/> was made for (a choice with no end also
+        /// matches an end the analysis derived, <see cref="RouteAnalysisResult.EndWindowDerived"/>).
         /// </summary>
         internal static bool TrimChoiceMatchesAnalysis(RouteTrimChoice trim, RouteAnalysisResult analysis)
         {
@@ -1043,19 +1045,13 @@ namespace Parsek.Logistics
                 return false;
             string askedEnd = string.IsNullOrEmpty(trim?.EndWindowId) ? null : trim.EndWindowId;
             string analysisEnd = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId;
-            if (!string.Equals(askedEnd, analysisEnd, StringComparison.Ordinal))
+            // A choice with no end matches the end the analysis derived when the
+            // clamp dropped the flight's last stops.
+            bool derivedForNoEnd = askedEnd == null && analysis.EndWindowDerived;
+            if (!derivedForNoEnd && !string.Equals(askedEnd, analysisEnd, StringComparison.Ordinal))
                 return false;
             return asked != RouteStartKind.Stop
                 || string.Equals(trim.Start.WindowId, analysis.StartWindowId, StringComparison.Ordinal);
-        }
-
-        // The dock UTs of every analysis stop but the last.
-        private static List<double> IntermediateStopDockUTs(List<RouteAnalysisStop> stops)
-        {
-            var uts = new List<double>();
-            for (int i = 0; i < stops.Count - 1; i++)
-                uts.Add(stops[i].DockUT);
-            return uts;
         }
 
         private static string FormatCostManifest(Dictionary<string, double> manifest, CultureInfo ic)
