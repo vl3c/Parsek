@@ -6,8 +6,6 @@
 
 *Persistent universe KSP with a timeline you can rewind: parallel and rewatchable missions, re-flyable dropped stages, automated supply routes, mission profiles and more.*
 
-**Time-rewind mission recording and logistics for KSP1.** A persistent universe on a single timeline: finish a mission and go back to fly a new one in parallel, turn a cargo run into an automated supply route that keeps delivering to the vessels it docked with, go back and fly the stages you dropped, rewatch any of your missions, and get a NASA-style profile of every mission.
-
 > **Developed with AI assistance.** Parsek's code and documentation are written with AI (Claude Code) under human supervision, so treat everything in this repository as AI-generated.
 
 > **Read this before installing.** Parsek changes many of KSP's core systems: career, crew, contracts, saving and loading, time warp and how vessels appear. **Most other mods are not supported** - only those under [Supported Mods](#supported-mods) are tested. Parsek backs up an existing save the first time it opens it.
