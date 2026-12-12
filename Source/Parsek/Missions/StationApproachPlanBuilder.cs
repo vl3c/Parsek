@@ -139,7 +139,9 @@ namespace Parsek
         /// than <see cref="LoopStationAnchor.RunGapToleranceSeconds"/> before this one, inside the
         /// member window. The recorder closes the Relative section at every environment change (a
         /// braking burn, say), so one approach is stored as several pieces: the meeting is the
-        /// first piece's start. The run as a whole needs anchor-local frames and a piece with two
+        /// first piece's start. A piece that starts at or before the member window's start is not
+        /// added (a carrier whose recording begins mid-approach keeps the later pieces as its run,
+        /// so the meeting leaves a lead stretch inside the window). The run as a whole needs anchor-local frames and a piece with two
         /// body-fixed samples; a short piece inside it is carried by its neighbours. False when
         /// none. Pure apart from the installed link rule.
         /// </summary>
@@ -174,6 +176,7 @@ namespace Parsek
                 TrackSection cur = sections[first];
                 if (!IsStationSection(carrier, prev, stationPid, stationGuid)
                     || prev.endUT < win.StartUT + WindowEpsilonSeconds
+                    || prev.startUT <= win.StartUT + WindowEpsilonSeconds
                     || cur.startUT - prev.endUT > LoopStationAnchor.RunGapToleranceSeconds
                     || prev.startUT > cur.startUT)
                     break;

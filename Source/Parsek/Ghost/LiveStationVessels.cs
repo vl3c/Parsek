@@ -82,19 +82,23 @@ namespace Parsek
 
         private readonly LiveStationIdentityCache identities =
             new LiveStationIdentityCache(LoopStationAnchor.Tag, "scene-hide");
-        private readonly Dictionary<KeyValuePair<uint, string>, Reading> readings =
-            new Dictionary<KeyValuePair<uint, string>, Reading>();
+        // Keyed by the identity the cache de-duplicates per (pid, guid): a reference key, so a
+        // per-frame lookup neither boxes nor reflects (KeyValuePair has no IEquatable).
+        private readonly Dictionary<LiveStationIdentity, Reading> readings =
+            new Dictionary<LiveStationIdentity, Reading>();
 
         public bool IsStationLive(LoopStationApproachPlan plan, double frameUT)
         {
             if (plan == null)
                 return false;
-            var key = new KeyValuePair<uint, string>(plan.StationPid, plan.StationGuid);
+            LiveStationIdentity key = identities.For(plan.StationPid, plan.StationGuid);
+            if (key == null)
+                return false;
             if (readings.TryGetValue(key, out Reading r) && r.UT == frameUT)
                 return r.Live;
             if (readings.Count >= 64)
                 readings.Clear();
-            bool live = LoopStationAnchor.DecideIdentity(identities.For(plan.StationPid, plan.StationGuid), this)
+            bool live = LoopStationAnchor.DecideIdentity(key, this)
                 == LoopStationAnchorDecision.LiveAnchored;
             readings[key] = new Reading { UT = frameUT, Live = live };
             return live;

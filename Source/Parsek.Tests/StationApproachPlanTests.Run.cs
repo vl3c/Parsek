@@ -131,6 +131,35 @@ namespace Parsek.Tests
             Assert.Contains("no lead stretch", lateReason);
         }
 
+        // catches: the run walk reaching back into a piece that starts at or before the carrier's
+        // window (a recording that begins mid-approach): the meeting would be the window start,
+        // no lead stretch, and the plan the last-piece rule used to build would be refused (clean
+        // review of the R1 fix, 2026-12-12). The run keeps the later piece instead.
+        [Fact]
+        public void Plan_CarrierStartingMidApproach_RunKeepsThePiecesInsideItsWindow()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(
+                StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            Recording chaser = committed[0];
+            chaser.TrackSections.Add(Piece(150.0, 190.0, 150.0, 190.0, 3000.0, 400.0));
+            chaser.TrackSections.Add(Piece(190.0, 200.0, 190.0, 200.0, 400.0, 2.0));
+            SetForeignAnchor(chaser, StationMeetingDiagnosticTests.StationPid, StationMeetingDiagnosticTests.StationGuid, 150.0);
+            var windows = StationMeetingDiagnosticTests.Windows((0, 160.0, 200.0), (1, 200.0, 300.0));
+
+            Assert.True(StationApproachPlanBuilder.FindApproachRun(
+                chaser, windows[0], StationMeetingDiagnosticTests.StationPid, StationMeetingDiagnosticTests.StationGuid,
+                200.0, out int first, out int last));
+            Assert.Equal(2, first);
+            Assert.Equal(2, last);
+
+            LoopStationApproachPlan plan = StationApproachPlanBuilder.TryBuild(
+                Locked(), tree, windows, committed, StationLockedSchedule(), out string reason);
+            Assert.True(plan != null, reason);
+            Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
+            Assert.Equal(190.0, plan.MeetingUT, 9);
+            Assert.Equal(160.0, plan.RampStartUT, 9);
+        }
+
         // catches: the plan builder matching the dock and the run pieces by pid / guid equality
         // while the lock is link-aware (review D4): a station re-keyed by an undock (new pid and
         // guid, joined to the recorded one by a link row) locks, and the plan then found no dock.

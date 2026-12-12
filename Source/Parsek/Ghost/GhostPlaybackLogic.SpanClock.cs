@@ -2621,7 +2621,10 @@ namespace Parsek
         ///   HiddenOutsideWindow) returns liveUT with renderHidden=true so the caller skips creation
         ///   / tears down the ghost / skips the marker for this frame.
         ///
-        /// Pure: no logging (per-frame callers own rate-limiting). Inert when <paramref name="units"/>
+        /// Not pure since the station approach hide: for a member of a unit with a station approach
+        /// plan it reads the live station through <see cref="SceneStationApproachLiveQuery"/> and
+        /// logs one rate-limited Verbose line. Otherwise no logging (per-frame callers own
+        /// rate-limiting). Inert when <paramref name="units"/>
         /// is <see cref="LoopUnitSet.Empty"/>: returns liveUT / renderHidden=false for every index.
         /// </summary>
         internal static double ResolveTrackingStationSampleUT(
