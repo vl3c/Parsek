@@ -548,6 +548,27 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1200.0, clipped[2].StartUT);
         }
 
+        // catches (review finding 6): the route Watch picking a member the mining
+        // start's loop never draws (the launch, which ends before the floor).
+        [Fact]
+        public void RouteWatchMembers_ClipAtTheBackingMissionsFloor()
+        {
+            RecordingTree tree = BuildMiningTree(OreAndFuel(), new List<RouteHarvestWindow> { Drill() });
+            var committed = new List<Recording> { tree.Recordings["root"], tree.Recordings["mine"] };
+            var structure = MissionStructureBuilder.Build(tree);
+            var view = MissionThroughLineBuilder.Build(structure);
+            var compRoots = MissionCompositionBuilder.Build(structure);
+            var backing = new Mission("m-route", tree.Id, "Route") { SpanStartFloorUT = 1200.0 };
+
+            var windows = MissionsWindowUI.ComputeRouteWatchMemberWindows(backing, view, compRoots, committed);
+
+            Assert.False(windows.ContainsKey(0), "the launch ends before the floor");
+            Assert.Equal(1200.0, windows[1].StartUT);
+            backing.SpanStartFloorUT = -1.0;
+            Assert.True(MissionsWindowUI.ComputeRouteWatchMemberWindows(backing, view, compRoots, committed)
+                .ContainsKey(0));
+        }
+
         // catches: the M-MIS-9 freeze not re-deriving the mining start's trim (a
         // re-keyed pre-start interval would then draw), or a Default route taking it.
         [Fact]
