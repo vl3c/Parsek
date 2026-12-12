@@ -33,8 +33,8 @@ Not released yet.
 
 ### Changed
 
-- **The Timeline shows the funds and science you could spend at each row's time,** in two short
-  columns after the date; repeats are left blank.
+- **The Timeline shows the funds and science you could spend at each row's time,** in two
+  tight columns after the date (repeats left blank); Timeline and Kerbals dates drop their commas.
 - **A looped flight to a station now launches when the real station lines up with the docking,**
   or waits until it does. (LOOPED-DOCK-LIVE-STATION)
 - **A looped ship now meets and docks with the real station,** then disappears into it.

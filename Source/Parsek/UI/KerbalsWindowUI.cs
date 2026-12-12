@@ -985,7 +985,7 @@ namespace Parsek
         /// </summary>
         internal static string FormatRowDate(double ut)
         {
-            try { return KSPUtil.PrintDateCompact(ut, true); }
+            try { return TimelineWindowUI.DropDateCommas(KSPUtil.PrintDateCompact(ut, true)); }
             catch
             {
                 return ut.ToString("F0", System.Globalization.CultureInfo.InvariantCulture);

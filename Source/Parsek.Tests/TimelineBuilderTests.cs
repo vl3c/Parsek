@@ -2873,8 +2873,8 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(104.2f, 111f)]
-        [InlineData(100f, 106f)]
+        [InlineData(104.2f, 108f)]
+        [InlineData(100f, 103f)]
         [InlineData(0f, 120f)]
         [InlineData(float.NaN, 120f)]
         public void ResolveTimeColumnWidth_FitsTheMeasuredLabel(float measured, float expected)
