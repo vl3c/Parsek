@@ -579,5 +579,104 @@ namespace Parsek.Tests
                 Assert.True(err < 0.01, "notBefore " + notBefore + " velocity error " + err + " m/s");
             }
         }
+
+        // ---- Reading the station's velocity from samples: no single short pair decides --------
+
+        // A sample stamped `ut` whose position is the conic's at `ut - skew` (the recorder wrote a
+        // section's first / last sample a physics frame off its UT on the interbody fixture).
+        private static TrajectoryPoint SkewedSampleOn(OrbitSegment seg, double ut, double skew)
+        {
+            TrajectoryPoint p = SampleOn(seg, ut - skew);
+            p.ut = ut;
+            return p;
+        }
+
+        private static StationMeetingPointMath.SamplePosition OwnPositions => (TrajectoryPoint s, out Vector3d p) =>
+        {
+            p = StationMeetingPointMath.BodyFixedToStoredInertial(s.latitude, s.longitude, s.altitude, Kerbin, s.ut);
+            return true;
+        };
+
+        // catches: a section's first sample a physics frame (0.02 s) off its UT deciding the
+        // velocity through one 0.2 s pair: about 2,200 m/s * 0.02 s / 0.2 s = 220 m/s off, a
+        // false "station moved" (todo ROUTE-STATION-SPEED-CHECK-FALSE-MOVED, 38.8 m/s at the Mun).
+        [Fact]
+        public void RobustVelocity_ASectionEdgeSampleAFrameOff_IsLeftOut()
+        {
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            var pts = new List<TrajectoryPoint> { SkewedSampleOn(seg, 5000.0, 0.02) };
+            for (int i = 1; i < 15; i++)
+                pts.Add(SampleOn(seg, 5000.0 + 0.2 * i));
+            pts.Add(SkewedSampleOn(seg, 5003.0, -0.02));
+
+            // The old single pair: the edge sample and its neighbour.
+            Vector3d p0 = StationMeetingPointMath.BodyFixedToStoredInertial(pts[0].latitude, pts[0].longitude, pts[0].altitude, Kerbin, pts[0].ut);
+            Vector3d p1 = StationMeetingPointMath.BodyFixedToStoredInertial(pts[1].latitude, pts[1].longitude, pts[1].altitude, Kerbin, pts[1].ut);
+            Assert.True(StationMeetingPointMath.TryCoastingVelocity(p0, pts[0].ut, p1, pts[1].ut, 5000.0, KerbinMu, out Vector3d single));
+            Assert.True(Dist(single, VelocityOf(seg, 5000.0)) > 50.0);
+
+            foreach (double ut in new[] { 5000.0, 5001.5, 5003.0 })
+            {
+                Assert.True(StationMeetingPointMath.TryRobustSampleVelocity(pts, 5000.0, 5003.0, ut,
+                    ut - StationMeetingPointMath.VelocityWindowSeconds, ut + StationMeetingPointMath.VelocityWindowSeconds,
+                    Kerbin, OwnPositions, out Vector3d v));
+                double err = Dist(v, VelocityOf(seg, ut));
+                Assert.True(err < 0.01, "ut " + ut + " error " + err + " m/s");
+            }
+        }
+
+        // catches: one bad interior sample (9 m off) pulling the reading: the pairs that hold it
+        // disagree with the rest and are left out.
+        [Fact]
+        public void RobustVelocity_OneBadInteriorSample_TheOtherPairsDecide()
+        {
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            var pts = new List<TrajectoryPoint>();
+            for (int i = 0; i < 8; i++)
+                pts.Add(i == 3 ? SkewedSampleOn(seg, 6000.0 + 0.5 * i, 0.004) : SampleOn(seg, 6000.0 + 0.5 * i));
+            Assert.True(StationMeetingPointMath.TryRobustSampleVelocity(pts, 5990.0, 6010.0, 6000.0,
+                5995.0, 6005.0, Kerbin, OwnPositions, out Vector3d v));
+            double err = Dist(v, VelocityOf(seg, 6000.0));
+            Assert.True(err < 0.05, "error " + err + " m/s");
+        }
+
+        // catches: samples that do not agree on a velocity still giving one (and with it a false
+        // "moved"): with no agreement there is no velocity, and the distance alone decides.
+        [Fact]
+        public void RobustVelocity_SamplesThatDisagree_GiveNoVelocity()
+        {
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            var pts = new List<TrajectoryPoint>
+            {
+                SampleOn(seg, 7000.0),
+                SkewedSampleOn(seg, 7000.2, 0.02),
+                SkewedSampleOn(seg, 7000.4, -0.03),
+            };
+            Assert.False(StationMeetingPointMath.TryRobustSampleVelocity(pts, 6990.0, 7010.0, 7000.0,
+                6995.0, 7005.0, Kerbin, OwnPositions, out _));
+
+            // Only two usable samples: one pair, taken as it is (nothing to compare it with).
+            Assert.True(StationMeetingPointMath.TryRobustSampleVelocity(pts.GetRange(0, 2), 6990.0, 7010.0, 7000.0,
+                6995.0, 7005.0, Kerbin, OwnPositions, out _));
+        }
+
+        // catches: a docked stack whose last sample in the window is the section's end sample a
+        // frame off (bdock-relative-recorded: samples 0.04 s, 3.04 s and 3.12 s after the dock,
+        // the last one off): the two interior samples decide.
+        [Fact]
+        public void StationVelocityAfterDock_TheSectionsEndSampleIsLeftOut()
+        {
+            OrbitSegment station = Conic(700000.0, 0.001);
+            var pts = new List<TrajectoryPoint>
+            {
+                SampleOn(station, DockUT + 0.04),
+                SampleOn(station, DockUT + 3.04),
+                SkewedSampleOn(station, DockUT + 3.12, 0.02),
+            };
+            TrackSection sec = Coasting(Absolute(DockUT + 0.02, DockUT + 3.12, pts.ToArray()));
+            Assert.True(StationMeetingPointMath.TryStationVelocityAfterDock(StackWith(sec), DockUT, Kerbin, out Vector3d v));
+            double err = Dist(v, VelocityOf(station, DockUT));
+            Assert.True(err < 0.01, "error " + err + " m/s");
+        }
     }
 }

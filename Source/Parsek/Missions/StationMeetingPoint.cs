@@ -13,9 +13,12 @@ namespace Parsek
     //
     // VELOCITY. The STATION's velocity at E, in the same stored frame, from recorded data of the
     // station itself, never of the docking ship (which closes on it at its contact speed). A
-    // Relative section gives the station at two samples (each lifted to the stored frame at its
-    // own UT): their coasting velocity, the chord velocity with the point-mass gravity and its
-    // rate of change taken out (StationMeetingPointMath.TryCoastingVelocity). A Dock branch point
+    // Relative section gives the station at its samples nearest E (each lifted to the stored
+    // frame at its own UT): each neighbouring pair's coasting velocity, the chord velocity with
+    // the point-mass gravity and its rate of change taken out
+    // (StationMeetingPointMath.TryCoastingVelocity), and the readings must agree
+    // (TryRobustSampleVelocity: one sample a physics frame off its UT reads tens of m/s off over
+    // a 0.2 s pair, so no single pair decides). A Dock branch point
     // gives it from the docked stack's first coasting samples after the dock (the stack moves
     // with the station: the docking ship's share of the closing speed is its mass fraction),
     // else from a recording of the station itself around the dock, either carried to the dock UT
@@ -107,7 +110,7 @@ namespace Parsek
         /// thousandth of the station speed limit
         /// (<see cref="StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond"/>). Recorded
         /// samples near a meeting are far denser; a sparser pair leaves the velocity unknown. The
-        /// same bound caps how far after the dock the docked stack's first sample may sit.
+        /// same bound caps how far after the dock the docked stack's first section may start.
         /// </summary>
         internal const double MaxVelocitySampleSpanSeconds = 10.0;
 
@@ -236,27 +239,29 @@ namespace Parsek
                 if (!TryBuild(source, s.bodyName, s.ut, lat, lon, alt, body, out meeting))
                     return false;
 
-                // The velocity: the station at the next shadow sample (else the previous one) of
-                // the same section and body, lifted at its own UT.
-                for (int pass = 0; pass < 2 && !meeting.HasVelocity; pass++)
+                // The velocity: the station at the section's samples nearest E (same body), each
+                // lifted at its own UT, read robustly (TryRobustSampleVelocity).
+                BodyRotation sampleBody = body;
+                List<TrajectoryPoint> localSamples = local;
+                bool owner = ownerIsStation;
+                string bodyName = s.bodyName;
+                if (TryRobustSampleVelocity(shadow, section.startUT, section.endUT, s.ut, s.ut - VelocityWindowSeconds,
+                        s.ut + VelocityWindowSeconds, sampleBody,
+                        (TrajectoryPoint n, out Vector3d pn) =>
+                        {
+                            pn = default;
+                            if (!string.Equals(n.bodyName, bodyName, StringComparison.Ordinal)
+                                || !TryStationLatLonAltAtShadowSample(n, localSamples, owner, sampleBody.Radius,
+                                    out double nLat, out double nLon, out double nAlt))
+                                return false;
+                            pn = BodyFixedToStoredInertial(nLat, nLon, nAlt, sampleBody, n.ut);
+                            return true;
+                        },
+                        out Vector3d velocity))
                 {
-                    int k = pass == 0 ? i + 1 : i - 1;
-                    if (k < 0 || k >= shadow.Count)
-                        continue;
-                    TrajectoryPoint n = shadow[k];
-                    if (!IsFinite(n.ut) || n.ut == s.ut
-                        || !string.Equals(n.bodyName, s.bodyName, StringComparison.Ordinal)
-                        || !TryStationLatLonAltAtShadowSample(n, local, ownerIsStation, body.Radius,
-                            out double nLat, out double nLon, out double nAlt))
-                        continue;
-                    Vector3d pn = BodyFixedToStoredInertial(nLat, nLon, nAlt, body, n.ut);
-                    if (TryCoastingVelocity(meeting.Inertial, s.ut, pn, n.ut, s.ut, body.GravParameter,
-                            out Vector3d velocity))
-                    {
-                        meeting.InertialVelocity = velocity;
-                        meeting.HasVelocity = true;
-                        meeting.VelocitySource = StationVelocitySource.SectionSamples;
-                    }
+                    meeting.InertialVelocity = velocity;
+                    meeting.HasVelocity = true;
+                    meeting.VelocitySource = StationVelocitySource.SectionSamples;
                 }
                 return true;
             }
@@ -533,11 +538,9 @@ namespace Parsek
         /// <paramref name="stack"/> (the dock branch point's merged child): its first track
         /// section that ends after the dock, read only when it coasts (not
         /// <see cref="SegmentEnvironment.ExoPropulsive"/>) on <paramref name="body"/>. An orbital
-        /// checkpoint's conic gives the velocity at the dock UT directly; samples give the
-        /// coasting velocity of the first two samples strictly after the dock (the stack's own
-        /// motion, past the couple's sample), at the first of them, carried back to the dock UT
-        /// on the conic that state defines. The first sample must sit within
-        /// <see cref="MaxVelocitySampleSpanSeconds"/> of the dock. A stack moves with the
+        /// checkpoint's conic gives the velocity at the dock UT directly; samples after the dock
+        /// (the stack's own motion, past the couple's sample) give it through
+        /// <see cref="TryRobustSampleVelocity"/>, carried back to the dock UT. A stack moves with the
         /// station: the docking ship's share of its closing speed is its mass fraction of the
         /// stack. False when nothing qualifies. Pure.
         /// </summary>
@@ -565,19 +568,9 @@ namespace Parsek
                     : sec.frames;
                 if (samples == null)
                     return false;
-                int first = -1;
-                for (int k = 0; k < samples.Count; k++)
-                {
-                    if (IsFinite(samples[k].ut) && samples[k].ut > dockUT + CoverEpsilonSeconds)
-                    {
-                        first = k;
-                        break;
-                    }
-                }
-                if (first < 0 || first + 1 >= samples.Count
-                    || samples[first].ut - dockUT > MaxVelocitySampleSpanSeconds)
-                    return false;
-                return TryCarriedSampleVelocity(samples[first], samples[first + 1], dockUT, body, out velocity);
+                // Past the couple's sample: the stack's own motion.
+                return TryRobustSampleVelocity(samples, sec.startUT, sec.endUT, dockUT, dockUT + CoverEpsilonSeconds,
+                    dockUT + MaxVelocitySampleSpanSeconds, body, OwnSamplePosition(body), out velocity);
             }
             return false;
         }
@@ -586,11 +579,8 @@ namespace Parsek
         /// The station's velocity at <paramref name="ut"/> from a recording of the station itself
         /// (<paramref name="station"/>): the track section covering <paramref name="ut"/>, read
         /// only when it coasts on <paramref name="body"/>. A checkpoint's conic gives it directly;
-        /// samples give the coasting velocity of the pair that brackets <paramref name="ut"/>
-        /// (else the nearest sample and its neighbour), at its sample nearer
-        /// <paramref name="ut"/>, carried to <paramref name="ut"/> on its conic; the sample must
-        /// sit within <see cref="MaxVelocitySampleSpanSeconds"/>. False when nothing qualifies.
-        /// Pure.
+        /// the section's samples nearest <paramref name="ut"/> give it through
+        /// <see cref="TryRobustSampleVelocity"/>. False when nothing qualifies. Pure.
         /// </summary>
         internal static bool TryStationVelocityAround(
             Recording station, double ut, in BodyRotation body, out Vector3d velocity)
@@ -619,43 +609,189 @@ namespace Parsek
             List<TrajectoryPoint> samples = section.referenceFrame == ReferenceFrame.Relative
                 ? section.bodyFixedFrames
                 : section.frames;
-            if (samples == null || samples.Count < 2)
-                return false;
-            int after = samples.Count - 1;
-            for (int k = 0; k < samples.Count; k++)
-            {
-                if (samples[k].ut >= ut)
-                {
-                    after = k;
-                    break;
-                }
-            }
-            int ia = after > 0 ? after - 1 : 0;
-            int ib = ia + 1;
-            TrajectoryPoint a = samples[ia];
-            TrajectoryPoint b = samples[ib];
-            bool aNearer = Math.Abs(a.ut - ut) <= Math.Abs(b.ut - ut);
-            return aNearer
-                ? TryCarriedSampleVelocity(a, b, ut, body, out velocity)
-                : TryCarriedSampleVelocity(b, a, ut, body, out velocity);
+            return TryRobustSampleVelocity(samples, section.startUT, section.endUT, ut, ut - VelocityWindowSeconds,
+                ut + VelocityWindowSeconds, body, OwnSamplePosition(body), out velocity);
         }
 
-        // The coasting velocity of two samples on `body`, taken at `near`'s UT, carried to `ut`
-        // on the conic of that state (an exact coast, so the carry adds no error of its own).
-        private static bool TryCarriedSampleVelocity(
-            TrajectoryPoint near, TrajectoryPoint other, double ut, in BodyRotation body, out Vector3d velocity)
+        /// <summary>The station's stored-frame position at one recorded sample; false when the
+        /// sample does not give one.</summary>
+        internal delegate bool SamplePosition(TrajectoryPoint sample, out Vector3d position);
+
+        // A recording's own sample on `body` (the sample is the station itself).
+        private static SamplePosition OwnSamplePosition(BodyRotation body)
+        {
+            return (TrajectoryPoint s, out Vector3d p) =>
+            {
+                p = default;
+                if (!string.Equals(s.bodyName, body.BodyName, StringComparison.Ordinal))
+                    return false;
+                p = BodyFixedToStoredInertial(s.latitude, s.longitude, s.altitude, body, s.ut);
+                return IsFinite(p.x) && IsFinite(p.y) && IsFinite(p.z);
+            };
+        }
+
+        /// <summary>How far (s) either side of the instant a velocity reading looks for samples,
+        /// so that any two of them span at most <see cref="MaxVelocitySampleSpanSeconds"/>. A
+        /// reading taken off the instant is carried to it on its conic (exact for a coast).</summary>
+        internal const double VelocityWindowSeconds = 0.5 * MaxVelocitySampleSpanSeconds;
+
+        /// <summary>The most samples, spread evenly over the window, one velocity reading uses.</summary>
+        internal const int MaxVelocitySamples = 8;
+
+        /// <summary>
+        /// How far apart (m/s) two pair readings may be and still read as the same velocity:
+        /// half the speed limit (<see cref="StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond"/>),
+        /// so an accepted reading cannot straddle the limit by more than its own spread. A
+        /// sample whose position is a physics frame off its stamped UT (seen on a Relative
+        /// section's opening sample, todo ROUTE-STATION-SPEED-CHECK-FALSE-MOVED) reads tens of
+        /// m/s off over a 0.2 s pair.
+        /// </summary>
+        internal const double VelocityPairAgreementMetersPerSecond = 1.0;
+
+        /// <summary>
+        /// The station's velocity at <paramref name="ut"/> from the recorded samples of
+        /// <paramref name="samples"/> inside [<paramref name="afterUT"/>, <paramref name="untilUT"/>]
+        /// (a window no wider than <see cref="MaxVelocitySampleSpanSeconds"/>), robust to a bad
+        /// sample. A section's own first and last samples (at <paramref name="sectionStartUT"/> /
+        /// <paramref name="sectionEndUT"/>) are left out while two others remain: in the recorded
+        /// saves checked (todo ROUTE-STATION-SPEED-CHECK-FALSE-MOVED: the Mun and Duna depots of
+        /// interbody-route-recorded, the docked stack of bdock-relative-recorded) those were the
+        /// samples whose position sat a physics frame off their UT. Up to <see cref="MaxVelocitySamples"/> usable samples (distinct UTs, a position
+        /// from <paramref name="position"/>), spread evenly over the window, give one reading per
+        /// pair of them: the pair's coasting velocity (<see cref="TryCoastingVelocity"/>) at its
+        /// sample nearer <paramref name="ut"/>, carried to <paramref name="ut"/> on its conic. The
+        /// reading closest to all the others is kept when at least half of the readings lie
+        /// within <see cref="VelocityPairAgreementMetersPerSecond"/> of it, and the velocity is
+        /// the mean of those weighted by the square of their span (a position error of e metres
+        /// reads as e / span m/s, so wide pairs decide); else the samples disagree and there is
+        /// no velocity (the distance alone decides, never a false "moved"). Recorded positions
+        /// carry real sub-metre noise (a turning ship's reference point moves) and a finite
+        /// difference over a fraction of a second turns that into m/s, so no single short pair is
+        /// trusted. Pure.
+        /// </summary>
+        internal static bool TryRobustSampleVelocity(
+            List<TrajectoryPoint> samples, double sectionStartUT, double sectionEndUT,
+            double ut, double afterUT, double untilUT,
+            in BodyRotation body, SamplePosition position, out Vector3d velocity)
         {
             velocity = new Vector3d(double.NaN, double.NaN, double.NaN);
-            if (!IsFinite(near.ut) || !IsFinite(other.ut) || near.ut == other.ut
-                || Math.Abs(near.ut - ut) > MaxVelocitySampleSpanSeconds
-                || !string.Equals(near.bodyName, body.BodyName, StringComparison.Ordinal)
-                || !string.Equals(other.bodyName, body.BodyName, StringComparison.Ordinal))
+            if (samples == null || samples.Count < 2 || position == null || !IsFinite(ut)
+                || !IsFinite(afterUT) || !IsFinite(untilUT)
+                || !TrajectoryMath.BoundaryFrame.IsUsable(body))
                 return false;
-            Vector3d pn = BodyFixedToStoredInertial(near.latitude, near.longitude, near.altitude, body, near.ut);
-            Vector3d po = BodyFixedToStoredInertial(other.latitude, other.longitude, other.altitude, body, other.ut);
-            if (!TryCoastingVelocity(pn, near.ut, po, other.ut, near.ut, body.GravParameter, out Vector3d vNear))
+
+            // The usable samples in the window, by UT, one per UT; the section's own first and
+            // last samples only when fewer than two others are left.
+            List<KeyValuePair<double, Vector3d>> distinct =
+                CollectWindowSamples(samples, sectionStartUT, sectionEndUT, afterUT, untilUT, position, true);
+            if (distinct.Count < 2)
+                distinct = CollectWindowSamples(samples, sectionStartUT, sectionEndUT, afterUT, untilUT, position, false);
+            if (distinct.Count < 2)
                 return false;
-            return TryCarryOnConic(pn, vNear, near.ut, ut, body.GravParameter, out velocity);
+            var picked = new List<KeyValuePair<double, Vector3d>>(MaxVelocitySamples);
+            if (distinct.Count <= MaxVelocitySamples)
+            {
+                picked.AddRange(distinct);
+            }
+            else
+            {
+                for (int k = 0; k < MaxVelocitySamples; k++)
+                    picked.Add(distinct[(int)Math.Round(k * (distinct.Count - 1) / (double)(MaxVelocitySamples - 1))]);
+            }
+
+            double mu = body.GravParameter;
+            var readings = new List<Vector3d>();
+            var weights = new List<double>();
+            for (int i = 0; i < picked.Count; i++)
+            {
+                for (int j = i + 1; j < picked.Count; j++)
+                {
+                    KeyValuePair<double, Vector3d> a = picked[i];
+                    KeyValuePair<double, Vector3d> b = picked[j];
+                    KeyValuePair<double, Vector3d> near = Math.Abs(a.Key - ut) <= Math.Abs(b.Key - ut) ? a : b;
+                    if (!TryCoastingVelocity(a.Value, a.Key, b.Value, b.Key, near.Key, mu, out Vector3d vNear)
+                        || !TryCarryOnConic(near.Value, vNear, near.Key, ut, mu, out Vector3d carried))
+                        continue;
+                    double span = b.Key - a.Key;
+                    readings.Add(carried);
+                    weights.Add(span * span);
+                }
+            }
+            if (readings.Count == 0)
+                return false;
+            if (readings.Count == 1)
+            {
+                velocity = readings[0];
+                return true;
+            }
+
+            int best = -1;
+            double bestSum = double.PositiveInfinity;
+            for (int i = 0; i < readings.Count; i++)
+            {
+                double sum = 0.0;
+                for (int j = 0; j < readings.Count; j++)
+                    sum += Distance(readings[i], readings[j]);
+                if (sum < bestSum)
+                {
+                    bestSum = sum;
+                    best = i;
+                }
+            }
+            int agreeing = 0;
+            double wsum = 0.0, mx = 0.0, my = 0.0, mz = 0.0;
+            for (int j = 0; j < readings.Count; j++)
+            {
+                if (!(Distance(readings[best], readings[j]) <= VelocityPairAgreementMetersPerSecond))
+                    continue;
+                agreeing++;
+                double w = weights[j];
+                wsum += w;
+                mx += w * readings[j].x; my += w * readings[j].y; mz += w * readings[j].z;
+            }
+            // At least half the readings, and never one alone against another.
+            if (agreeing < 2 || 2 * agreeing < readings.Count || !(wsum > 0.0))
+                return false;
+            velocity = new Vector3d(mx / wsum, my / wsum, mz / wsum);
+            return IsFinite(velocity.x) && IsFinite(velocity.y) && IsFinite(velocity.z);
+        }
+
+        /// <summary>How close (s) to its section's start or end a sample counts as that
+        /// boundary's sample.</summary>
+        internal const double SectionBoundarySampleSeconds = 1e-6;
+
+        private static List<KeyValuePair<double, Vector3d>> CollectWindowSamples(
+            List<TrajectoryPoint> samples, double sectionStartUT, double sectionEndUT,
+            double afterUT, double untilUT, SamplePosition position, bool skipBoundary)
+        {
+            var usable = new List<KeyValuePair<double, Vector3d>>();
+            for (int k = 0; k < samples.Count; k++)
+            {
+                TrajectoryPoint s = samples[k];
+                if (!IsFinite(s.ut) || s.ut < afterUT || s.ut > untilUT)
+                    continue;
+                if (skipBoundary
+                    && (Math.Abs(s.ut - sectionStartUT) <= SectionBoundarySampleSeconds
+                        || Math.Abs(s.ut - sectionEndUT) <= SectionBoundarySampleSeconds))
+                    continue;
+                if (!position(s, out Vector3d p) || !IsFinite(p.x) || !IsFinite(p.y) || !IsFinite(p.z))
+                    continue;
+                usable.Add(new KeyValuePair<double, Vector3d>(s.ut, p));
+            }
+            usable.Sort((x, y) => x.Key.CompareTo(y.Key));
+            var distinct = new List<KeyValuePair<double, Vector3d>>(usable.Count);
+            for (int k = 0; k < usable.Count; k++)
+            {
+                if (distinct.Count == 0 || distinct[distinct.Count - 1].Key != usable[k].Key)
+                    distinct.Add(usable[k]);
+            }
+            return distinct;
+        }
+
+        private static double Distance(Vector3d a, Vector3d b)
+        {
+            double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+            return Math.Sqrt(dx * dx + dy * dy + dz * dz);
         }
 
         /// <summary>The velocity at <paramref name="toUT"/> of a body coasting under the
