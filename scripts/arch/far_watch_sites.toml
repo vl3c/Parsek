@@ -64,6 +64,7 @@ members = [
 "Parsek.GhostPlaybackEngine::FormatActiveVesselWorldPosForLog()" = { count = 1, codes = ["CAMERA-OK"], audit = "B Ghost/GhostPlaybackEngine.LoopPlayback.cs:1824" }
 "Parsek.LedgerRolloutAdoption::TryReadActiveVesselRolloutContextCore(Parsek.LedgerRolloutAdoption/RolloutAdoptionContext&)" = { count = 1, codes = ["UNREACHABLE"], audit = "B GameActions/LedgerRolloutAdoption.cs:737" }
 "Parsek.RenderProbeAddon::ReadVesselSample()" = { count = 1, codes = ["CAMERA-OK"], audit = "todo RENDER-PROBE-WHITE-MASK: the render probe logs whichever vessel holds focus (drone or ship) with an isDrone flag; it reads, never acts on it" }
+"Parsek.RewatchReturnBodyTrace::DescribeActiveCore(FlightGlobals,System.Func`2<Vessel,bool>)" = { count = 1, codes = ["CAMERA-OK"], audit = "todo REWATCH-RETURN-KSC-GROUND-BLACK: the rewatch return body trace logs whichever vessel holds focus across the scene change, with a drone flag; it reads, never acts on it" }
 "Parsek.ParsekFlight::BuildFarWatchEntryInputs(int32,bool,bool)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the far-watch entry admission reads the ship it will park" }
 "Parsek.ParsekFlight::CaptureFreshRolloutVesselPidIfApplicable()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1058,1063" }
 "Parsek.ParsekFlight::ConsumeFreshRecordingAfterDiscardedRestore(bool)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:497" }

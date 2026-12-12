@@ -419,6 +419,20 @@ namespace Parsek
             return state == RewatchState.Entering && sceneIsFlight && dronePid != 0;
         }
 
+        /// <summary>
+        /// The return to the Space Center (6.3) asks for the load right after a physics step,
+        /// before the frame's Updates, when the game runs: stock's scene request nulls
+        /// <c>FlightGlobals.currentMainBody</c> and the load lands before the next frame, so
+        /// only the Updates after the request see the null. Terrain mods that reload a body
+        /// only when they see the main body change (Parallax, from its own Update) miss it when
+        /// the request comes from an Update that runs after theirs, and leave the KSC ground
+        /// unloaded. A paused game runs no physics step, so it loads at once.
+        /// </summary>
+        internal static bool ShouldDeferReturnLoadToPhysicsStep(bool sceneIsFlight, bool hostAlive, float timeScale)
+        {
+            return sceneIsFlight && hostAlive && timeScale > 0f;
+        }
+
         /// <summary>The countdown UT (owner ruling 2026-12-01): the root's start minus 10 s, never below 0.</summary>
         internal static double CountdownUT(double rootStartUT)
         {
