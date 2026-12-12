@@ -157,20 +157,27 @@ namespace Parsek
         internal const float MinWindowWidth = 730f;
         internal const float MinWindowHeight = 150f;
         private const float ApproxRowHeight = 20f;
-        // The time column fits the widest date label (KSP's compact date, a three-digit
-        // year and day), measured once in the label style; the countdown row's "T- 1y 200d"
-        // is shorter. A fixed 160 px used to leave a wide gap before the event text.
-        private const string TimeColumnWidestLabel = "Y999, D999, 00:00";
+        // The time column fits the widest date label (KSP's compact date without its commas,
+        // owner request 2026-12-12: a four-digit year, a three-digit day (Kerbin has 426),
+        // hours and minutes), measured once in the label style; the countdown row's
+        // "T- 1y 200d" is shorter. A fixed 160 px used to leave a wide gap before the event text.
+        internal const string TimeColumnWidestLabel = "Y9999 D999 00:00";
         private const float TimeColumnFallbackWidth = 120f;
         private float timeColumnWidth = TimeColumnFallbackWidth;
 
         // Funds / Science columns (TimelineResourceColumns): what the player could spend at
-        // each row's time, from the ledger's SpendableCurve. Each column is as wide as its
-        // widest cell ("99.9k") or its header, measured once; the cell texts are computed per
-        // entry when the cached timeline or a curve changes, never per frame.
+        // each row's time, from the ledger's SpendableCurve. Each column is as wide as the
+        // widest cell the list holds or its header, measured when the cell texts are computed
+        // (the cached timeline or a curve changed), never per frame, so it never moves on a
+        // scroll. Tight gaps (owner request 2026-12-12: "too much empty space").
         internal const float ResourceColumnFallbackWidth = 52f;
-        internal const float ResourceColumnGap = 8f;
-        private float resourceColumnWidth = ResourceColumnFallbackWidth;
+        internal const float ResourceColumnGap = 6f;
+        // The gap between the last left column and the event text: 14 px with no resource
+        // column (the room the row buttons leave on the right), 8 px after one.
+        internal const float DescriptionGap = 14f;
+        internal const float DescriptionGapAfterResourceColumns = 8f;
+        private float fundsColumnWidth = ResourceColumnFallbackWidth;
+        private float scienceColumnWidth = ResourceColumnFallbackWidth;
         private List<TimelineEntry> resourceCellsTimeline;
         private SpendableCurve resourceCellsFundsCurve;
         private SpendableCurve resourceCellsScienceCurve;
@@ -753,10 +760,8 @@ namespace Parsek
 
             timeColumnWidth = ResolveTimeColumnWidth(
                 timelineGrayStyle.CalcSize(new GUIContent(TimeColumnWidestLabel)).x);
-            resourceColumnWidth = ResolveResourceColumnWidth(
-                timelineGrayStyle.CalcSize(new GUIContent(TimelineResourceColumns.WidestCellText)).x,
-                Math.Max(timelineGrayStyle.CalcSize(new GUIContent(TimelineResourceColumns.FundsHeader)).x,
-                    timelineGrayStyle.CalcSize(new GUIContent(TimelineResourceColumns.ScienceHeader)).x));
+            // A restyle re-measures the resource columns at the next refresh.
+            resourceCellsTimeline = null;
 
             // Toggle button: "on" state reuses the button's own rounded-corner texture
             // but tints it darker via the on-state background color trick. Explicit
@@ -2284,7 +2289,7 @@ namespace Parsek
             if (float.IsNaN(measuredWidestLabel) || float.IsInfinity(measuredWidestLabel)
                 || measuredWidestLabel <= 0f)
                 return TimeColumnFallbackWidth;
-            return (float)System.Math.Ceiling(measuredWidestLabel) + 6f;
+            return (float)System.Math.Ceiling(measuredWidestLabel) + 3f;
         }
 
         internal static bool TryConsumeCountdownTimeLabel(
@@ -2305,8 +2310,17 @@ namespace Parsek
             if (showCountdownTime)
                 return ParsekTimeFormat.FormatCountdown(entryUT - currentUT);
 
-            try { return KSPUtil.PrintDateCompact(entryUT, true); }
+            try { return DropDateCommas(KSPUtil.PrintDateCompact(entryUT, true)); }
             catch { return entryUT.ToString("F0", System.Globalization.CultureInfo.InvariantCulture); }
+        }
+
+        /// <summary>Pure: KSP's compact date "Y4, D20, 01:01" as "Y4 D20 01:01" (owner request
+        /// 2026-12-12: narrower, no commas). Stock writes ", " between the parts
+        /// (decompiled <c>KSPUtil.DefaultDateTimeFormatter.PrintDateCompact</c>, KSP 1.12.5).</summary>
+        internal static string DropDateCommas(string stockCompactDate)
+        {
+            if (string.IsNullOrEmpty(stockCompactDate)) return stockCompactDate ?? "";
+            return stockCompactDate.Replace(", ", " ");
         }
 
         /// <summary>Pure: a resource column's width from its widest cell and header, with
@@ -2316,7 +2330,7 @@ namespace Parsek
             float w = Math.Max(measuredWidestCell, measuredWidestHeader);
             if (float.IsNaN(w) || float.IsInfinity(w) || w <= 0f)
                 return ResourceColumnFallbackWidth;
-            return (float)System.Math.Ceiling(w) + 4f;
+            return (float)System.Math.Ceiling(w) + 2f;
         }
 
         /// <summary>Pure: a row's cell text, empty when the array does not cover it.</summary>
@@ -2357,6 +2371,8 @@ namespace Parsek
             resourceCellsScienceCurve = science;
             fundsCellText = ComputeResourceCells(cachedTimeline, funds);
             scienceCellText = ComputeResourceCells(cachedTimeline, science);
+            fundsColumnWidth = MeasureResourceColumn(fundsCellText, TimelineResourceColumns.FundsHeader);
+            scienceColumnWidth = MeasureResourceColumn(scienceCellText, TimelineResourceColumns.ScienceHeader);
 
             double nowUT = double.NaN;
             try { nowUT = Planetarium.GetUniversalTime(); } catch { }
@@ -2386,6 +2402,26 @@ namespace Parsek
                 + " " + pool + "Match=" + match;
         }
 
+        /// <summary>A resource column's width: its header or the widest cell the list holds,
+        /// whichever is wider. Measured once per refresh, each distinct text once.</summary>
+        private float MeasureResourceColumn(string[] cells, string header)
+        {
+            if (timelineGrayStyle == null) return ResourceColumnFallbackWidth;
+            float widest = 0f;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (cells != null)
+            {
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    string c = cells[i];
+                    if (string.IsNullOrEmpty(c) || !seen.Add(c)) continue;
+                    widest = Math.Max(widest, timelineGrayStyle.CalcSize(new GUIContent(c)).x);
+                }
+            }
+            return ResolveResourceColumnWidth(widest,
+                timelineGrayStyle.CalcSize(new GUIContent(header)).x);
+        }
+
         private GUIStyle RightAligned(GUIStyle style)
         {
             GUIStyle right;
@@ -2400,11 +2436,11 @@ namespace Parsek
 
         /// <summary>One Funds / Science cell: always one Label (Layout and Repaint draw the
         /// same controls), its text blank while it repeats the row above.</summary>
-        private void DrawResourceCell(string text, ref string previous, bool force, GUIStyle style)
+        private void DrawResourceCell(string text, ref string previous, bool force, GUIStyle style, float width)
         {
             bool print = TimelineResourceColumns.ShouldPrint(text, previous, force);
             GUILayout.Space(ResourceColumnGap);
-            GUILayout.Label(print ? text : "", RightAligned(style), GUILayout.Width(resourceColumnWidth));
+            GUILayout.Label(print ? text : "", RightAligned(style), GUILayout.Width(width));
             if (!string.IsNullOrEmpty(text))
                 previous = text;
         }
@@ -2425,14 +2461,14 @@ namespace Parsek
                 GUILayout.Space(ResourceColumnGap);
                 GUILayout.Label(new GUIContent(TimelineResourceColumns.FundsHeader,
                     TimelineResourceColumns.FundsHeaderTooltip),
-                    RightAligned(timelineGrayStyle), GUILayout.Width(resourceColumnWidth));
+                    RightAligned(timelineGrayStyle), GUILayout.Width(fundsColumnWidth));
             }
             if (drawScienceColumn)
             {
                 GUILayout.Space(ResourceColumnGap);
                 GUILayout.Label(new GUIContent(TimelineResourceColumns.ScienceHeader,
                     TimelineResourceColumns.ScienceHeaderTooltip),
-                    RightAligned(timelineGrayStyle), GUILayout.Width(resourceColumnWidth));
+                    RightAligned(timelineGrayStyle), GUILayout.Width(scienceColumnWidth));
             }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
@@ -2477,13 +2513,15 @@ namespace Parsek
             // Funds / Science columns, right-aligned, blank while they repeat the row above.
             bool forcePrint = drawRow == firstRowInView;
             if (drawFundsColumn)
-                DrawResourceCell(CellText(fundsCellText, rowIndex), ref previousFundsCell, forcePrint, style);
+                DrawResourceCell(CellText(fundsCellText, rowIndex), ref previousFundsCell, forcePrint, style, fundsColumnWidth);
             if (drawScienceColumn)
-                DrawResourceCell(CellText(scienceCellText, rowIndex), ref previousScienceCell, forcePrint, style);
+                DrawResourceCell(CellText(scienceCellText, rowIndex), ref previousScienceCell, forcePrint, style, scienceColumnWidth);
 
-            // Visual spacer between UT and description — matches the breathing room
-            // that appears before the R / FF / L / Go to buttons on the far right.
-            GUILayout.Space(14f);
+            // Visual spacer between the left columns and the description: the breathing room
+            // before the R / FF / L / Go to buttons on the far right, tighter after a
+            // resource column.
+            GUILayout.Space(drawFundsColumn || drawScienceColumn
+                ? DescriptionGapAfterResourceColumns : DescriptionGap);
 
             // Description text.
             string description = FormatRepeatedRowText(entry.DisplayText, repeatCount);

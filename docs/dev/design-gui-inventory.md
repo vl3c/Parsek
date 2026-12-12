@@ -999,8 +999,8 @@ chronological is the only order. The one header row, above the scroll view so it
 sight, names the Funds / Science columns (`DrawResourceColumnHeader`, grey, right-aligned,
 hovers `TimelineResourceColumns.FundsHeaderTooltip` / `ScienceHeaderTooltip`), drawn only in a
 game mode that has a column. Cells: a time label as wide as the widest date (`timeColumnWidth`, measured once from `TimeColumnWidestLabel`; the now divider's label keeps its own width),
-then in Career the Funds and Science cells (Science mode: Science only; Sandbox: neither), each
-8 px after the previous cell and as wide as `99.9k` or its header (`resourceColumnWidth`),
+then in Career the Funds and Science cells (headers `Funds` / `Sci`; Science mode: Science only; Sandbox: neither), each
+6 px after the previous cell and as wide as the widest cell the list holds or its header (`fundsColumnWidth` / `scienceColumnWidth`, measured at each cell refresh, never per frame), with 8 px before the description (14 px with no column),
 right-aligned in the row's colour: what is spendable at the row's UT
 (`SpendableCurve.SpendableAt`, the ledger's curve installed by every walk), in the short floored
 format of `TimelineResourceColumns.FormatCompact` (`950`, `12.5k`, `1.52m`), blank while it
@@ -2526,7 +2526,7 @@ class of defect the Milestones `Rewards` overflow belongs to:
 |---|---|
 | Recordings tab | `ColW_*` 20 / 30 / expand / 120 / 80 / 110 / 70 / 120 / 60 / 60 / 90 / 50 / 60 / 90 / 80 (header order; `UI/RecordingsTableUI.cs`); `ColHeaderHeight` 32; body row height 29 measured |
 | Missions tab | 20 / 30 / expand / 120 / 110 / 85 / 120 / 116 (`ColW_*`; Interact = `InteractButtonWidth` 100 + 2 x `InteractCellInset` 8); Interact pair halves 48 + gap 4; loop grid column A 70 (`ColW_HeaderButton`), column B 92, Log slot 100, `LoopCellWidth` 192; `ColHeaderHeight` 32; `CompositionRowMinHeight` 22 |
-| Timeline | `timeColumnWidth` measured from `Y999, D999, 00:00` (was a fixed 160), every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
+| Timeline | `timeColumnWidth` measured from `Y9999 D999 00:00` (dates printed without commas since 2026-12-12; was `Y999, D999, 00:00`, before that a fixed 160), every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
 | Kerbals | Roster 210 / 220 / expand; Flights 130 / expand / 110 (`KerbalsWindowUI.ColW_*`) |
 | Logistics | routes 30 / expand / 95 / 180 / 150 / 80 / 135 / 240 / 120 / 190 = 1220 fixed; candidates 30 / expand / 95 / 180 / 260 / 80 / 190 = 835 fixed (`UI/LogisticsWindowUI.cs:343-372`). The `MinWindowWidth` comment at `:383-389` is stale: it still totals a 90 px Next column and claims about 1175 |
 | Structure | 28 / 110 / expand / 95 / 185 / 140 (`UI/StructureListWindowUI.cs:62-67`) |

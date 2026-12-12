@@ -1221,9 +1221,12 @@ namespace Parsek.Tests
             // try/catch fallback behind it is exercised where it can be: the builders'
             // own no-formatter path (Flights_DateCell_FallsBackToInvariantRawUtWithNo-
             // Formatter) pins the invariant raw-UT spelling.
+            // The Timeline alone prints it without the commas (owner request 2026-12-12,
+            // a narrower time column); the Kerbals cells and the reservation hovers that
+            // share FormatRowDate keep stock's form.
             Assert.Equal(
                 TimelineWindowUI.FormatTimelineEntryTimeLabel(12045.6, 0.0, false),
-                KerbalsWindowUI.FormatRowDate(12045.6));
+                TimelineWindowUI.DropDateCommas(KerbalsWindowUI.FormatRowDate(12045.6)));
         }
 
         // ------------------------------------------------------------------

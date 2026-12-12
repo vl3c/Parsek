@@ -133,7 +133,7 @@ namespace Parsek.Tests
         [Fact]
         public void ResolveResourceColumnWidth_FitsTheWiderOfCellAndHeader()
         {
-            Assert.Equal(49f, TimelineWindowUI.ResolveResourceColumnWidth(40.2f, 44.5f));
+            Assert.Equal(47f, TimelineWindowUI.ResolveResourceColumnWidth(40.2f, 44.5f));
             Assert.Equal(TimelineWindowUI.ResourceColumnFallbackWidth,
                 TimelineWindowUI.ResolveResourceColumnWidth(float.NaN, float.NaN));
         }
@@ -180,6 +180,33 @@ namespace Parsek.Tests
             Assert.Equal("fundsNow=4000.0 fundsAvailable=5000.0 fundsMatch=False",
                 TimelineWindowUI.DescribeNowAgreement("funds", curve, 5000, 100));
             Assert.Equal("scienceNow=n/a", TimelineWindowUI.DescribeNowAgreement("science", null, 3, 100));
+        }
+
+        [Theory]
+        [InlineData("Y4, D20, 01:01", "Y4 D20 01:01")]
+        [InlineData("Y12, D426, 05:59", "Y12 D426 05:59")]
+        [InlineData("Y1, D01", "Y1 D01")]
+        [InlineData("", "")]
+        [InlineData(null, "")]
+        public void DropDateCommas_LeavesSpacesOnly(string stock, string expected)
+        {
+            Assert.Equal(expected, TimelineWindowUI.DropDateCommas(stock));
+        }
+
+        [Fact]
+        public void TimeColumn_FitsTheLongestDateWithoutCommas()
+        {
+            // A four-digit year, a three-digit day (Kerbin's 426), hours and minutes.
+            string widest = TimelineWindowUI.TimeColumnWidestLabel;
+            Assert.DoesNotContain(",", widest);
+            Assert.True(widest.Length >= "Y9999 D426 05:59".Length);
+        }
+
+        [Fact]
+        public void Headers_AreShort()
+        {
+            Assert.Equal("Funds", TimelineResourceColumns.FundsHeader);
+            Assert.Equal("Sci", TimelineResourceColumns.ScienceHeader);
         }
     }
 }

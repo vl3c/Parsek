@@ -320,7 +320,7 @@ Timeline (section 3).
   Recordings tab.
 
 **Zone 2: Entry List** - a flat chronological list (no sort controls) with a
-`-- <date> (now)` divider at the current UT. Each row is a time label as wide as the widest date (`Y999, D999, 00:00`, measured once), the Funds and Science columns, the description
+`-- <date> (now)` divider at the current UT. Each row is a time label as wide as the widest date (KSP's compact date without its commas, `Y4 D20 01:01`; width measured once from `Y9999 D999 00:00`), the Funds and Sci columns, the description
 and right-aligned action buttons.
 
 The Funds and Science columns (owner request 2026-12-12; placement after the date, owner's
