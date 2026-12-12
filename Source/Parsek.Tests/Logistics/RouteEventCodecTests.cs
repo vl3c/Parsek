@@ -396,12 +396,19 @@ namespace Parsek.Tests.Logistics
         }
 
         // The route event types keep the ledger's old names and numbers (log lines that
-        // print a type read as they always did), and each is a reserved ledger id.
+        // print a type read as they always did), and each is a reserved ledger id. A type
+        // added after route events left the ledger takes a number from FirstRouteOnlyType on,
+        // which names no ledger type at all.
         [Fact]
         public void EventTypes_MirrorTheReservedLedgerIds()
         {
             foreach (RouteEventType t in Enum.GetValues(typeof(RouteEventType)))
             {
+                if ((int)t >= RouteEvent.FirstRouteOnlyType)
+                {
+                    Assert.False(Enum.IsDefined(typeof(GameActionType), (int)t), t.ToString());
+                    continue;
+                }
                 var ledgerType = (GameActionType)(int)t;
                 Assert.Equal(t.ToString(), ledgerType.ToString());
                 Assert.True(LedgerLoadMigration.IsReservedRouteActionType(ledgerType));

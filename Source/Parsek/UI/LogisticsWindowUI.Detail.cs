@@ -399,7 +399,8 @@ namespace Parsek
                     // Re-captures every endpoint's current parts as its own (owner ruling
                     // 2026-10-07). Greyed with its reason while a run is under way: that run's
                     // cargo was gated against the part sets it dispatched with. The action
-                    // logs the per-endpoint counts; the hover dates the last press.
+                    // logs the per-endpoint counts and posts the depot configuration notice
+                    // (owner request 2026-12-12); the hover dates the last press.
                     string reason = LogisticsRoutePresentation.UpdatePartsDisabledReason(route);
                     bool live = string.IsNullOrEmpty(reason);
                     // A rewatch greys it too, its reason first (its save is put back when it ends).

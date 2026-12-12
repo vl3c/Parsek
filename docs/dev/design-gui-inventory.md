@@ -3,6 +3,16 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-12, the Add docked modules notice (owner request V 2026-12-12): one
+screen message joins (3.14, **106** producers, was 105): every press of a route's `Add docked
+modules` posts `Depot configuration updated for '<route>': +2 parts (Oxidizer +440, LiquidFuel
++360, inventory +2 slots)` (at most three resources, largest change first, then `+N more`), or
+`Depot configuration for '<route>' is unchanged` when the press changed nothing
+(`RouteEndpointPartAdoption.AnnounceDepotChange`, one per press). The owner asked for a
+notification on the press itself, so this one button posts on a no-op too (an owner override of
+the no-op message rule, not a precedent). A press that changed something also writes a Route
+History row (3.7, `RouteDepotConfigurationUpdated`). No new window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-12, the supply route station hold and the loop stop wording (todo
 LOOPED-DOCK-LIVE-STATION review follow-up E1, owner request V 2026-12-12,
 `docs/dev/design-mission-phasing-alignment.md` 5.8 / 5.9): two screen messages join (3.14,
@@ -1279,9 +1289,19 @@ legibility cache). It greys, with `A run is under way; add modules after it has 
 hover, while a run's cargo is still to be written (`LogisticsRoutePresentation.IsRunInFlight`:
 a self-timer run in transit or pending delivery, or a multi-stop loop cycle that has fired some
 stops but not all, Paused included, since Send finishes that cycle and Activate resets it);
-every status is otherwise live. A press posts no screen message and draws no outcome line: its
-outcome is the `Endpoint part adoption:` Info line with the per-endpoint part counts and
-left-out craft sizes, and the hover's date. It shows in Basic because it changes which parts
+every status is otherwise live. A press posts one screen message (owner request 2026-12-12, 3.14)
+and draws no outcome line. The message compares the parts the endpoint part scope used before the
+press (each endpoint's earlier adoption, else its recorded set, over the vessel as it is now)
+with the parts it uses after, summed over the origin and every stop: `Depot configuration updated
+for '<route>': +2 parts (Oxidizer +440, LiquidFuel +360, inventory +2 slots +600 L)` (parts
+added and removed, the resource capacity those parts carry, largest change first, at most three
+then `+N more`, and the inventory slots and volume limit in litres), or `Depot configuration for
+'<route>' is unchanged` (`: no endpoint vessel could be read` when none resolved). The owner asked
+for the notice on every press, so the unchanged message is an owner override of the no-op rule
+for this button. A press that changed something also writes a Route History row (3.7). The log
+carries the `Endpoint part adoption:` Info line with the per-endpoint part counts and left-out
+craft sizes, and the `Depot configuration change:` Info line with the totals and each endpoint's
+`+added/-removed`; the hover keeps its date. It shows in Basic because it changes which parts
 take cargo, not when a route runs (4.6 of `design-ui-basic-advanced.md`).
 
 **Candidates table** (on the route grid): `#` 30; Route, expanding, two lines in the route
@@ -1418,6 +1438,7 @@ Route History rows (N is the run's position in dispatch order):
 | RoutePaused | `Paused` (a player Pause), `Paused after the run` (delivered, partly delivered, or delivered on a replayed crossing), `Paused after a held run`, `Stopped: flight missing` / `flight changed` | `-` |
 | RouteResumed | `Activated` (player), `Resumed` (automatic) | `-` |
 | RouteEndpointLost | `Stopped: destination lost` / `origin lost` | `-` |
+| RouteDepotConfigurationUpdated | `Depot configuration updated: +2 parts, -0 parts; LiquidFuel +360, Oxidizer +440; inventory +2 slots +600 L` (`RouteDepotConfigurationChange.FormatHistoryRow`): an `Add docked modules` press that changed the parts the route's endpoints use (3.6), with both part counts always, every resource capacity change in ordinal order, and the inventory clause only when slots or volume moved; an unchanged press writes no row. Like every route row it is retired by a load back past its time, while the adoption itself stays on the route | `-` |
 
 Amounts read amount first in every row (`150.0 LiquidFuel, 40.0 Oxidizer`, resources in ordinal
 order, then `N stored part(s)`), as the Sent cost, a short delivery and the Logistics window's
@@ -1752,7 +1773,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (105 producers)
+### 3.14 Screen messages (106 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1803,6 +1824,10 @@ Two have joined (105, 2026-12-12, todo LOOPED-DOCK-LIVE-STATION review follow-up
 `Supply route <route> paused: <station> ...` and `Supply route <route> resumed: <station> is back
 on its recorded orbit` (`Missions/StationLoopCancel.ObserveRouteHold`), one per transition of a
 loop route held for its station; the loop pair's wording now names the cause and the fix.
+One has joined (106, 2026-12-12, owner request): the `Add docked modules` press notice
+`Depot configuration updated for '<route>': ...` / `Depot configuration for '<route>' is
+unchanged` (`RouteEndpointPartAdoption.AnnounceDepotChange`), one per press; it posts on a press
+that changed nothing because the owner asked for a notification on the press itself.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1814,7 +1839,7 @@ loop route held for its station; the loop pair's wording now names the cause and
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
 | Mission Rewatch | 5 (`RewatchSession`, four through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end or a pause-menu exit, 11.17), `Restoring your save...` on every leave, `Warping to <row> (<body>), T+<time>` when a jump starts (13), and `Next: <vessel> in N` before the camera moves to the next mission vessel (14); the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
 | Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
-| Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
+| Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per press, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
