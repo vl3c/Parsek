@@ -157,13 +157,17 @@ namespace Parsek
         internal const float MinWindowWidth = 730f;
         internal const float MinWindowHeight = 150f;
         private const float ApproxRowHeight = 20f;
-        // The time column fits the widest date label (KSP's compact date without its commas,
-        // owner request 2026-12-12: a four-digit year, a three-digit day (Kerbin has 426),
-        // hours and minutes), measured once in the label style; the countdown row's
-        // "T- 1y 200d" is shorter. A fixed 160 px used to leave a wide gap before the event text.
-        internal const string TimeColumnWidestLabel = "Y9999 D999 00:00";
+        // The time column fits the widest label the list actually draws (owner request
+        // 2026-12-12: KSP's compact date without its commas, sized by the longest date in
+        // the list, so the event text gains the room; the window keeps its width): the widest
+        // entry date, measured when the cell texts are refreshed, and the countdown row's
+        // "T- ..." label, measured when its text changes. A fixed 160 px, then a width for
+        // the longest possible date, used to leave a wide gap before the event text.
         private const float TimeColumnFallbackWidth = 120f;
         private float timeColumnWidth = TimeColumnFallbackWidth;
+        private float listDateLabelWidth;
+        private string countdownLabelText;
+        private float countdownLabelWidth;
 
         // Funds / Science columns (TimelineResourceColumns): what the player could spend at
         // each row's time, from the ledger's SpendableCurve. Each column is as wide as the
@@ -758,10 +762,9 @@ namespace Parsek
             timelineCountdownStyle = new GUIStyle(GUI.skin.label);
             timelineCountdownStyle.normal.textColor = ParsekUI.CountdownTextColor;
 
-            timeColumnWidth = ResolveTimeColumnWidth(
-                timelineGrayStyle.CalcSize(new GUIContent(TimeColumnWidestLabel)).x);
-            // A restyle re-measures the resource columns at the next refresh.
+            // A restyle re-measures the date and resource columns at the next refresh.
             resourceCellsTimeline = null;
+            countdownLabelText = null;
 
             // Toggle button: "on" state reuses the button's own rounded-corner texture
             // but tints it darker via the on-state background color trick. Explicit
@@ -1937,6 +1940,19 @@ namespace Parsek
             if (measureOpenScroll)
                 openScrollRowTops.Clear();
 
+            // Identical visible rows at the same time draw as one row with an "(xN)" count.
+            // Folded before the header so the time column can fit the countdown row's label.
+            int repeatsHidden = CollapseRepeatedRows(cachedTimeline, e => IsEntryVisible(e, currentUT),
+                currentUT, drawRowIndices, drawRowCounts);
+            if (repeatsHidden != lastLoggedRepeatsHidden)
+            {
+                lastLoggedRepeatsHidden = repeatsHidden;
+                ParsekLog.Verbose("Timeline",
+                    "Repeated rows: " + repeatsHidden.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " identical same-time row(s) folded into an (xN) count");
+            }
+            UpdateTimeColumnWidth(currentUT);
+
             DrawResourceColumnHeader();
 
             // The first row in view prints its numbers even inside a run of equal ones,
@@ -1960,17 +1976,6 @@ namespace Parsek
             bool dividerDrawn = false;
             bool countdownRowDrawn = false;
             rowHover.BeginList(Event.current.type == EventType.Repaint);
-
-            // Identical visible rows at the same time draw as one row with an "(xN)" count.
-            int repeatsHidden = CollapseRepeatedRows(cachedTimeline, e => IsEntryVisible(e, currentUT),
-                currentUT, drawRowIndices, drawRowCounts);
-            if (repeatsHidden != lastLoggedRepeatsHidden)
-            {
-                lastLoggedRepeatsHidden = repeatsHidden;
-                ParsekLog.Verbose("Timeline",
-                    "Repeated rows: " + repeatsHidden.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " identical same-time row(s) folded into an (xN) count");
-            }
 
             for (int r = 0; r < drawRowIndices.Count; r++)
             {
@@ -2371,6 +2376,7 @@ namespace Parsek
             resourceCellsScienceCurve = science;
             fundsCellText = ComputeResourceCells(cachedTimeline, funds);
             scienceCellText = ComputeResourceCells(cachedTimeline, science);
+            listDateLabelWidth = MeasureWidestDateLabel(cachedTimeline);
             fundsColumnWidth = MeasureResourceColumn(fundsCellText, TimelineResourceColumns.FundsHeader);
             scienceColumnWidth = MeasureResourceColumn(scienceCellText, TimelineResourceColumns.ScienceHeader);
 
@@ -2382,7 +2388,63 @@ namespace Parsek
                 + " fundsCurve=" + (funds != null) + " scienceCurve=" + (science != null)
                 + " fundsColumn=" + drawFundsColumn + " scienceColumn=" + drawScienceColumn
                 + " " + DescribeNowAgreement("funds", funds, LedgerOrchestrator.Funds?.GetAvailableFunds(), nowUT)
-                + " " + DescribeNowAgreement("science", science, LedgerOrchestrator.Science?.GetAvailableScience(), nowUT));
+                + " " + DescribeNowAgreement("science", science, LedgerOrchestrator.Science?.GetAvailableScience(), nowUT)
+                + " dateColumn=" + listDateLabelWidth.ToString("F0", ic));
+        }
+
+        /// <summary>The widest date label the list draws (each distinct text measured once),
+        /// 0 for an empty list.</summary>
+        private float MeasureWidestDateLabel(IReadOnlyList<TimelineEntry> entries)
+        {
+            if (timelineGrayStyle == null || entries == null) return 0f;
+            float widest = 0f;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                TimelineEntry e = entries[i];
+                if (e == null) continue;
+                string label = FormatTimelineEntryTimeLabel(e.UT, e.UT, showCountdownTime: false);
+                if (string.IsNullOrEmpty(label) || !seen.Add(label)) continue;
+                widest = Math.Max(widest, timelineGrayStyle.CalcSize(new GUIContent(label)).x);
+            }
+            return widest;
+        }
+
+        /// <summary>Sets the time column for this frame: the widest list date or the
+        /// countdown row's label, whichever is wider. The countdown text is re-measured
+        /// only when it changes; it is the same for the Layout and Repaint passes of one
+        /// frame (one clock).</summary>
+        private void UpdateTimeColumnWidth(double currentUT)
+        {
+            float countdown = 0f;
+            int row = FirstFutureDrawRow(cachedTimeline, drawRowIndices, currentUT);
+            if (row >= 0 && timelineCountdownStyle != null)
+            {
+                string text = FormatTimelineEntryTimeLabel(
+                    cachedTimeline[drawRowIndices[row]].UT, currentUT, showCountdownTime: true);
+                if (!string.Equals(text, countdownLabelText, StringComparison.Ordinal))
+                {
+                    countdownLabelText = text;
+                    countdownLabelWidth = timelineCountdownStyle.CalcSize(new GUIContent(text)).x;
+                }
+                countdown = countdownLabelWidth;
+            }
+            timeColumnWidth = ResolveTimeColumnWidth(Math.Max(listDateLabelWidth, countdown));
+        }
+
+        /// <summary>Pure: the first drawn row strictly after now (the countdown row,
+        /// <see cref="TryConsumeCountdownTimeLabel"/>), -1 when every drawn row is past.</summary>
+        internal static int FirstFutureDrawRow(
+            IReadOnlyList<TimelineEntry> entries, List<int> drawRowIndices, double currentUT)
+        {
+            if (entries == null || drawRowIndices == null) return -1;
+            for (int r = 0; r < drawRowIndices.Count; r++)
+            {
+                int i = drawRowIndices[r];
+                if (i >= 0 && i < entries.Count && entries[i] != null && entries[i].UT > currentUT)
+                    return r;
+            }
+            return -1;
         }
 
         /// <summary>
