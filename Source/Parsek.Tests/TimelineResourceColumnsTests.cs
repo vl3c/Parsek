@@ -158,10 +158,10 @@ namespace Parsek.Tests
                 new TimelineEntry { UT = 300 },
             };
 
-            string[] cells = TimelineWindowUI.ComputeResourceCells(entries, curve);
+            string[] cells = TimelineWindowUI.ComputeResourceCells(entries, curve, double.NaN, double.NaN);
 
             Assert.Equal(new[] { "5000", "", "25k" }, cells);
-            Assert.Null(TimelineWindowUI.ComputeResourceCells(entries, null));
+            Assert.Null(TimelineWindowUI.ComputeResourceCells(entries, null, double.NaN, double.NaN));
             Assert.Equal("", TimelineWindowUI.CellText(null, 0));
             Assert.Equal("", TimelineWindowUI.CellText(cells, 7));
         }
@@ -262,7 +262,7 @@ namespace Parsek.Tests
                 new TimelineEntry { UT = 300 },  // past the window
             };
 
-            string[] before = TimelineWindowUI.ComputeResourceCells(entries, curve);
+            string[] before = TimelineWindowUI.ComputeResourceCells(entries, curve, double.NaN, double.NaN);
             string[] after = TimelineWindowUI.ComputeResourceCells(entries, curve, 100, 150);
 
             // Without the window the first held row misses the second held earning.

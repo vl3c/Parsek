@@ -2382,15 +2382,9 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the Funds / Science cell text of every entry, from the curves (null when a
-        /// curve is missing, so the column stays blank).
-        /// </summary>
-        internal static string[] ComputeResourceCells(IReadOnlyList<TimelineEntry> entries, SpendableCurve curve)
-            => ComputeResourceCells(entries, curve, double.NaN, double.NaN);
-
-        /// <summary>
-        /// Pure: as above, with the clock and the ledger's held-through UT, so a row inside
-        /// the held window reads the curve where the ledger's now is
-        /// (<see cref="ResolveCellReadUT"/>).
+        /// curve is missing, so the column stays blank). With the clock and the ledger's
+        /// held-through UT, a row inside the held window reads the curve where the ledger's
+        /// now is (<see cref="ResolveCellReadUT"/>); NaN for either reads every row at its own UT.
         /// </summary>
         internal static string[] ComputeResourceCells(
             IReadOnlyList<TimelineEntry> entries, SpendableCurve curve, double clockUT, double heldThroughUT)
