@@ -109,14 +109,14 @@ namespace Parsek
         /// <summary>The largest multiplier the width samples cover (two digits).</summary>
         internal const int StepperSampleMaxMultiplier = 99;
 
-        /// <summary>The Every readout on a flat schedule: "2x (~4.0d)".</summary>
+        /// <summary>The Every readout on a flat schedule: "2x (~4d 2h)".</summary>
         internal const string CadenceReadoutFormat = "{0}x (~{1})";
 
         /// <summary>
         /// The value texts the shared stepper cell must hold: every windowed Every readout up
         /// to <see cref="StepperSampleMaxMultiplier"/> ("1x (every window)", "23x (every 23rd
-        /// window)"), the flat readout with a two-digit multiplier and a four-digit day count
-        /// ("99x (~9999.9d)"), and a three-digit Priority. The window measures each with its
+        /// window)"), the flat readout with a two-digit multiplier and its widest compact
+        /// duration ("99x (~99y 425d)"), and a three-digit Priority. The window measures each with its
         /// label style once, so both steppers get one value width.
         /// </summary>
         internal static List<string> StepperValueSamples()
@@ -124,7 +124,7 @@ namespace Parsek
             var samples = new List<string>(StepperSampleMaxMultiplier + 2);
             for (int n = 1; n <= StepperSampleMaxMultiplier; n++)
                 samples.Add(RouteWindowBasisPresentation.FormatWindowedCadence(n));
-            samples.Add(string.Format(IC, CadenceReadoutFormat, StepperSampleMaxMultiplier, "9999.9d"));
+            samples.Add(string.Format(IC, CadenceReadoutFormat, StepperSampleMaxMultiplier, "99y 425d"));
             samples.Add("999");
             return samples;
         }
@@ -459,11 +459,12 @@ namespace Parsek
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// The read-only Every cell ("every 4.0d"; "every window" / "every 2nd window" for a
-        /// route that runs on launch windows). Basic's form of the Advanced stepper, and the
-        /// form every mode shows for a Send-armed route, whose schedule does not apply to
-        /// its single run. <paramref name="formattedInterval"/> is the window's decimal
-        /// duration (the same text the stepper field holds).
+        /// The read-only Every cell ("4m 42s"; "window" / "2nd window" for a route that runs
+        /// on launch windows). The column header already says Every, so the cell carries no
+        /// "every" of its own. Basic's form of the Advanced stepper, and the form every mode
+        /// shows for a Send-armed route, whose schedule does not apply to its single run.
+        /// <paramref name="formattedInterval"/> is the interval in the house game-time format
+        /// (the same text the stepper field holds).
         /// </summary>
         internal static string FormatEveryReadOnly(bool windowedBasis, int multiplier, string formattedInterval)
         {
@@ -471,12 +472,12 @@ namespace Parsek
             {
                 int n = Route.ClampCadenceMultiplier(multiplier);
                 return n == 1
-                    ? "every window"
-                    : "every " + RouteWindowBasisPresentation.Ordinal(n) + " window";
+                    ? "window"
+                    : RouteWindowBasisPresentation.Ordinal(n) + " window";
             }
             if (string.IsNullOrEmpty(formattedInterval) || formattedInterval == "-")
                 return "-";
-            return "every " + formattedInterval;
+            return formattedInterval;
         }
 
         /// <summary>The read-only Every cell's hover.</summary>

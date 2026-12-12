@@ -74,7 +74,7 @@ namespace Parsek.Tests.Logistics
         }
 
         // The shared stepper value cell holds the widest Every readout: every windowed
-        // form up to two digits, the flat two-digit / four-digit-day form, a Priority;
+        // form up to two digits, the flat two-digit / widest-compact-duration form, a Priority;
         // a narrow measure keeps the floor, NaN never wins.
         [Fact]
         public void StepperValueCell_IsTheWidestMeasuredSamplePlusPadding()
@@ -82,7 +82,7 @@ namespace Parsek.Tests.Logistics
             var samples = LogisticsRoutePresentation.StepperValueSamples();
             Assert.Contains("1x (every window)", samples);
             Assert.Contains("23x (every 23rd window)", samples);
-            Assert.Contains("99x (~9999.9d)", samples);
+            Assert.Contains("99x (~99y 425d)", samples);
             Assert.Contains("999", samples);
             System.Func<string, float> measure = s => s.Length * 7f;
             float longest = 0f;

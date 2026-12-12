@@ -425,7 +425,7 @@ namespace Parsek
             // null for a flat route). Read by the Advanced stepper and the Every hover.
             public RouteWindowBasis Basis;
             public string BasisLabel;
-            // The read-only Every cell ("every 4.0d" / "every 2nd window") and its hover.
+            // The read-only Every cell ("4m 42s" / "2nd window") and its hover.
             public string EveryText;
             public string EveryTooltip;
 
@@ -645,7 +645,7 @@ namespace Parsek
         // into the Route cell's second line.
         private const float ColW_Delivers = 200f;
         // The Every column holds the Advanced inline "[-] field [+] Nx" stepper or Basic's
-        // read-only "every 4.0d"; one width so a mode switch never moves a column.
+        // read-only "4m 42s"; one width so a mode switch never moves a column.
         private const float ColW_Interval = 150f;
         private const float ColW_Runs = 80f;       // Advanced only: "3" / "3, 1 held"
         private const float ColW_NextDelivery = 135f; // the amber "T- 1y 291d" countdown (+ " (!)")
