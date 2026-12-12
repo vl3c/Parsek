@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 175 |
 | seam-only lanes | 646 |
-| LIVE-PROVEN date in status row | 701 |
-| no LIVE-PROVEN date | 120 |
+| LIVE-PROVEN date in status row | 702 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -100,7 +100,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 1 | - | - | 1 | - | - | 1 |
 | LS | 2 | - | 2 | - | - | - | 2 |
-| LSD | 3 | - | - | 3 | - | - | 1 |
+| LSD | 3 | - | - | 3 | - | - | 2 |
 | LT | 5 | - | 5 | - | - | - | 4 |
 | LX | 2 | - | - | 2 | - | - | 2 |
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
@@ -422,7 +422,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 3 | 1 | - | V 2, B 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 177 | 7 | 150 | H 62, RVR 19, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +35 |
+| (none derived) | 177 | 7 | 151 | H 62, RVR 19, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +35 |
 
 ## Lanes per timeline operation
 
@@ -1728,7 +1728,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | FLOWN 2026-12-10_2330, RED ON THE SPEC ONLY |
-| LSD-1-looped-dock-live-station | operator | bdock-relative-recorded | seam | - | warp | - | AUTHORED 2026-12-11; FLOWN GREEN 2026-12-... |
+| LSD-1-looped-dock-live-station | operator | bdock-relative-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
 
 ### LT (5)
