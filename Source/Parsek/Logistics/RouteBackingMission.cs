@@ -1076,6 +1076,8 @@ namespace Parsek.Logistics
 
             int resolved = 0;
             int unresolved = 0;
+            // Per middle stop with a station leg: the undock UT and that stop's station legs.
+            var stationLegsByUndock = new List<KeyValuePair<double, HashSet<string>>>();
             for (int i = 0; i < stops.Count - 1; i++)
             {
                 RouteStop stop = stops[i];
@@ -1135,13 +1137,19 @@ namespace Parsek.Logistics
                     }
                     if (transporterContinues)
                     {
+                        var stopLegs = new HashSet<string>(StringComparer.Ordinal);
                         for (int c = 0; c < undock.ChildRecordingIds.Count; c++)
                         {
                             string childId = undock.ChildRecordingIds[c];
                             if (string.IsNullOrEmpty(childId) || transporterLine.Contains(childId))
                                 continue;
-                            CollectDescendantRecordingIds(tree, childId, result.StationLegRecordingIds);
+                            CollectDescendantRecordingIds(tree, childId, stopLegs);
                             stationLegs++;
+                        }
+                        if (stopLegs.Count > 0)
+                        {
+                            result.StationLegRecordingIds.UnionWith(stopLegs);
+                            stationLegsByUndock.Add(new KeyValuePair<double, HashSet<string>>(undock.UT, stopLegs));
                         }
                     }
                 }
@@ -1152,14 +1160,41 @@ namespace Parsek.Logistics
                     $"undock={(undock != null ? undock.UT.ToString("R", ic) : "<none>")} stationLegs={stationLegs.ToString(ic)}");
             }
 
-            if (result.StationLegRecordingIds.Count > 0)
+            if (stationLegsByUndock.Count > 0)
             {
+                // The station leg is not always its own through-line: when the docked recording
+                // carries the STATION's identity (KSP keeps the dominant vessel's), the station's
+                // leg after the undock continues that line as a "/segN" interval whose key names
+                // the docked recording. So the keys are found by line, not by key name: every
+                // selectable interval of a through-line holding one of the stop's station legs
+                // that starts at or after that stop's undock. The transporter's continuation is
+                // the undock's other child, so it is never on such a line.
                 MissionStructure structure = MissionStructureBuilder.Build(tree);
                 List<MissionCompositionNode> roots = MissionCompositionBuilder.Build(structure);
-                if (roots != null)
+                MissionThroughLineView view = MissionThroughLineBuilder.Build(structure);
+                if (roots != null && view != null)
                 {
-                    for (int r = 0; r < roots.Count; r++)
-                        CollectKeysRootedAt(roots[r], result.StationLegRecordingIds, result.ExcludedIntervalKeys);
+                    for (int k = 0; k < stationLegsByUndock.Count; k++)
+                    {
+                        var stationHeads = new HashSet<string>(StringComparer.Ordinal);
+                        foreach (var line in view.ByHeadId)
+                        {
+                            List<string> members = line.Value?.MemberLegIds;
+                            if (members == null)
+                                continue;
+                            for (int m = 0; m < members.Count; m++)
+                            {
+                                if (members[m] != null && stationLegsByUndock[k].Value.Contains(members[m]))
+                                {
+                                    stationHeads.Add(line.Key);
+                                    break;
+                                }
+                            }
+                        }
+                        double fromUT = stationLegsByUndock[k].Key - BoundaryEpsilonSeconds;
+                        for (int r = 0; r < roots.Count; r++)
+                            CollectStationLineKeys(roots[r], stationHeads, fromUT, result.ExcludedIntervalKeys);
+                    }
                 }
             }
 
@@ -1366,17 +1401,19 @@ namespace Parsek.Logistics
             return null;
         }
 
-        // Adds every selectable interval key whose leg is one of the given recordings.
-        private static void CollectKeysRootedAt(
-            MissionCompositionNode node, HashSet<string> recordingIds, HashSet<string> into)
+        // Adds the key of every selectable interval on one of the given through-lines that
+        // starts at or after fromUT.
+        private static void CollectStationLineKeys(
+            MissionCompositionNode node, HashSet<string> lineHeads, double fromUT, HashSet<string> into)
         {
             if (node == null)
                 return;
             if (node.IsSelectable && !string.IsNullOrEmpty(node.HeadLegId)
-                && recordingIds.Contains(StripSegMarker(node.HeadLegId)))
+                && !string.IsNullOrEmpty(node.OwnerHeadId) && lineHeads.Contains(node.OwnerHeadId)
+                && node.StartUT >= fromUT)
                 into.Add(node.HeadLegId);
             for (int i = 0; i < node.Children.Count; i++)
-                CollectKeysRootedAt(node.Children[i], recordingIds, into);
+                CollectStationLineKeys(node.Children[i], lineHeads, fromUT, into);
         }
 
         // Signature-gated cache of ComputeIntermediateStopRender on the route: the backing

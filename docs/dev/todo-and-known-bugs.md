@@ -34,9 +34,9 @@ Owed: a live lane that builds a route in the same session as its commit, cold-lo
 
 What happened: the route-owned Mission renders `[launch .. last dock]` and trimmed only the TERMINAL undock's children, so a middle stop's docked stretch (the dock-merged recording holds the transporter and the station) drew as one combined ghost on top of the real station, and the station's own leg after the undock (recording 0e08c8c8, 11 s) stayed a loop member and left a station ghost parked there.
 
-Fix: `RouteBackingMission.ComputeIntermediateStopRender` finds each middle stop's dock, docked stretch and undock in the backing tree; the undock child off the transporter's line and its descendants become extra excluded interval keys, and the docked stretch's recordings carry a part mask (the stop's connection window endpoint parts less the transport parts) through `Mission.RouteHiddenPartPidsByRecordingId` into `LoopUnit.TryGetMemberHiddenPartPids`, applied after each frame's part events by the flight engine and the Space Center driver (`GhostPlaybackLogic.ApplyLoopUnitPartMask`).
+Fix: `RouteBackingMission.ComputeIntermediateStopRender` finds each middle stop's dock, docked stretch and undock in the backing tree; every interval of the through-line holding the undock child off the transporter's line, from the undock on, becomes an extra excluded interval key (by line, not by key name: the docked recording can carry the station's identity, so the station leg is then a `/segN` interval of the docked line, which lane RVR-22's first flight showed), and the docked stretch's recordings carry a part mask (the stop's connection window endpoint parts less the transport parts) through `Mission.RouteHiddenPartPidsByRecordingId` into `LoopUnit.TryGetMemberHiddenPartPids`, applied after each frame's part events by the flight engine and the Space Center driver (`GhostPlaybackLogic.ApplyLoopUnitPartMask`).
 
-Owed: a lane on a multi-stop host with a foreign station (a trimmed copy of the play-test tree, or a forged one) asserting the station leg is not a loop member and the docked ghost hides the station parts.
+Lane RVR-22 (rover-relay-c, the middle stop at the relay) asserts the station keys and the part mask. Owed: a lane on a multi-stop host with a FOREIGN station (a trimmed copy of the play-test tree, or a forged one).
 
 ---
 

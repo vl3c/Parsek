@@ -129,8 +129,6 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain("midA2B", render.StationLegRecordingIds);
             Assert.DoesNotContain("launch", render.StationLegRecordingIds);
             Assert.NotEmpty(render.ExcludedIntervalKeys);
-            foreach (string key in render.ExcludedIntervalKeys)
-                Assert.StartsWith("stationA", key);
 
             Assert.True(render.HiddenPartPidsByRecordingId.TryGetValue("dockedA", out HashSet<uint> pids));
             Assert.Equal(new HashSet<uint> { 10, 11, 12 }, pids);
@@ -263,6 +261,99 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new HashSet<uint> { 10, 11, 12 }, pids);
             Assert.False(unit.TryGetMemberHiddenPartPids(idxLaunch, out _));
             Assert.False(unit.TryGetMemberHiddenPartPids(idxMid, out _));
+        }
+
+        // The play-test / rover-relay-c shape: the docked recording carries the STATION's
+        // identity (KSP keeps the dominant vessel), so the station's leg after the undock
+        // continues the docked recording's through-line instead of heading its own, and the
+        // transporter's continuation is the new line. No chain ids, branch points by id.
+        //   launchC  C [111..155]   -> dock (stop 0)
+        //   dockedB  B [155..212]   window transport {1,2}, endpoint {10,11,12}
+        //   stationB B [212.5..227] (undock child, the station's own leg)
+        //   transC   C [212..274]   (undock child, flies on) -> dock (last stop)
+        //   dockedA  C [274..335]   -> terminal undock: tailC (C) and stationA (A)
+        private static RecordingTree BuildDominantStationTree(string treeId)
+        {
+            Recording R(string id, string vessel, uint pid, double start, double end, string parentBp, string childBp)
+            {
+                return new Recording
+                {
+                    RecordingId = id, VesselName = vessel, VesselPersistentId = pid,
+                    ExplicitStartUT = start, ExplicitEndUT = end,
+                    ParentBranchPointId = parentBp, ChildBranchPointId = childBp
+                };
+            }
+            var launchC = R("launchC", "C", 1, 111, 155, null, "bp-dock0");
+            var dockedB = R("dockedB", "B", 2, 155, 212, "bp-dock0", "bp-undock0");
+            var stationB = R("stationB", "B", 2, 212.5, 227, "bp-undock0", null);
+            var transC = R("transC", "C", 1, 212, 274, "bp-undock0", "bp-dock1");
+            var dockedA = R("dockedA", "C", 1, 274, 335, "bp-dock1", "bp-undock1");
+            var tailC = R("tailC", "C", 1, 335, 350, "bp-undock1", null);
+            var stationA = R("stationA", "A", 3, 335.5, 340, "bp-undock1", null);
+            dockedB.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                new RouteConnectionWindow
+                {
+                    WindowId = "w0", DockUT = 155, UndockUT = 212,
+                    TransportPartPersistentIds = new List<uint> { 1, 2 },
+                    EndpointPartPersistentIds = new List<uint> { 10, 11, 12 }
+                }
+            };
+            var tree = new RecordingTree { Id = treeId, RootRecordingId = "launchC" };
+            foreach (var r in new[] { launchC, dockedB, stationB, transC, dockedA, tailC, stationA })
+                tree.Recordings[r.RecordingId] = r;
+            tree.BranchPoints.Add(BP("bp-dock0", BranchPointType.Dock, new[] { "launchC" }, new[] { "dockedB" }, 155));
+            tree.BranchPoints.Add(BP("bp-undock0", BranchPointType.Undock, new[] { "dockedB" }, new[] { "stationB", "transC" }, 212));
+            tree.BranchPoints.Add(BP("bp-dock1", BranchPointType.Dock, new[] { "transC" }, new[] { "dockedA" }, 274));
+            tree.BranchPoints.Add(BP("bp-undock1", BranchPointType.Undock, new[] { "dockedA" }, new[] { "tailC", "stationA" }, 335));
+            return tree;
+        }
+
+        // catches: the station-leg exclusion keyed on interval key names, which misses the leg
+        // when it continues the docked recording's line as a "/segN" interval (RVR-22 flight
+        // 2026-12-12_1611 logged stationLegs=1 but stationLegKeys=0 on rover-relay-c).
+        [Fact]
+        public void BuildMission_StationIdentityDockedRecording_StationLegStillNotMember()
+        {
+            const string treeId = "t-dominant";
+            RecordingTree tree = BuildDominantStationTree(treeId);
+            RecordingStore.CommittedTrees.Add(tree);
+            var committed = new List<Recording>(tree.Recordings.Values);
+            int idxDockedB = committed.FindIndex(r => r.RecordingId == "dockedB");
+            int idxStation = committed.FindIndex(r => r.RecordingId == "stationB");
+            int idxTrans = committed.FindIndex(r => r.RecordingId == "transC");
+            var stops = new List<RouteStop>
+            {
+                new RouteStop { RecordedDockUT = 155 },
+                new RouteStop { RecordedDockUT = 274 }
+            };
+
+            RouteIntermediateStopRender render =
+                RouteBackingMission.ComputeIntermediateStopRender(tree, stops, "r-dominant");
+            Assert.Contains("stationB", render.StationLegRecordingIds);
+            Assert.NotEmpty(render.ExcludedIntervalKeys);
+
+            var builder = new RouteFixtureBuilder()
+                .WithId("route-dominant")
+                .WithBackingMissionTreeId(treeId)
+                .WithSchedule(163.0, 163.0)
+                .WithLoopAnchorUT(111.0);
+            foreach (RouteStop stop in stops)
+                builder.WithStop(stop);
+            Route route = builder.Build();
+            foreach (string key in RouteBackingMission.ComputeExcludedIntervalKeys(
+                         tree, segmentEndUT: 274.0, launchUT: 111.0))
+                route.ExcludedIntervalKeys.Add(key);
+            Mission mission = RouteBackingMission.BuildMission(route, currentUT: 100000.0);
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { mission }, new[] { tree }, committed, AutoInterval);
+
+            Assert.True(set.IsMember(idxDockedB), "the docked stretch still draws (transporter only)");
+            Assert.True(set.IsMember(idxTrans), "the transporter after the undock must draw");
+            Assert.False(set.IsMember(idxStation), "the station's own leg after the undock must not draw");
+            Assert.True(set.TryGetUnitForMember(idxDockedB, out GhostPlaybackLogic.LoopUnit unit));
+            Assert.True(unit.TryGetMemberHiddenPartPids(idxDockedB, out HashSet<uint> pids));
+            Assert.Equal(new HashSet<uint> { 10, 11, 12 }, pids);
         }
 
         [Fact]
