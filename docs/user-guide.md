@@ -266,7 +266,7 @@ Whenever a watch ends and the camera comes back to your vessel, time warp drops 
 
 ### Mission Rewatch
 
-At the Space Center, each mission's **Watch** button in the Missions window reads **Rewatch**: it replays the whole mission from its launch while you watch, then brings you back to exactly where you were. It is greyed, with the reason in its hover, when the mission has no launch save (a rare safety check also greys it in the unusual case that a Re-Fly or a merge was left unfinished).
+At the Space Center, each mission's **Watch** button in the Missions window reads **Rewatch**: it replays the whole mission from its launch while you watch, then brings you back to exactly where you were. It is greyed, with the reason in its hover, when the mission has no launch save, or while a Re-Fly, a merge or a Merge / Discard question is unfinished.
 
 - Press **Rewatch** and confirm. Your save is copied, the mission's launch save loads, and the flight opens 10 seconds before liftoff with the camera on the launch vehicle. Every other recording plays and real craft appear as usual; you only watch.
 - The **Rewatching:** box at the top shows the mission, the watched vessel and the mission clock (T+). `]` / `[` step to the next / previous flying vessel of the mission (debris is skipped); during a time warp the first press only brings time back to 1x (stopping a Profile warp) and the next press steps. **W** does nothing. **V** changes the camera mode as in any watch. In map view, **Tab** puts the map camera back on the watched vessel.
