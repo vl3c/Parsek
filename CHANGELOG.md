@@ -12,6 +12,8 @@ Not released yet.
 
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
   installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
+- **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down
+  with the camera in the ground. (REWATCH-STEP-LANDED-GHOST-CAMERA)
 - **A rewatch no longer ends when a watched kerbal places a ground experiment;** it goes on until
   the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
