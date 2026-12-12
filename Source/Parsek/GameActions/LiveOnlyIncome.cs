@@ -40,11 +40,11 @@ namespace Parsek
     /// the reverted flight. Both judge by when the row was made, never by its UT: one an
     /// earlier rewind kept as committed future is in every save written since and in the
     /// revert target's rows, so it stays (the held set <see cref="ShouldDropOnLoad"/> reads).
-    /// Mission and mod income is counted once (<see cref="LiveOnlyIncomeAbsorb"/>): a mod whose
+    /// Mission and mod income is counted once (<see cref="DecideAbsorb"/>): a mod whose
     /// state rolled back with the load may pay the same reason again, and the walk credits the
     /// larger of what each timeline earned under that reason and currency, never the sum.</para>
     /// </summary>
-    internal static class LiveOnlyIncome
+    internal static partial class LiveOnlyIncome
     {
         internal const string Tag = "LiveOnlyIncome";
 
@@ -336,7 +336,7 @@ namespace Parsek
         /// (<see cref="IsKeptCheat"/>, owner ruling 2026-12-11 "keep it, count it once"): every
         /// one on Parsek's own time travel, and on any other time-travel load one the loaded
         /// state already held. A repeat of its reason on the new timeline is absorbed by the
-        /// walk (<see cref="LiveOnlyIncomeAbsorb"/>), so it is never paid twice.
+        /// walk (<see cref="DecideAbsorb"/>), so it is never paid twice.
         /// </summary>
         internal static bool IsKeptModIncome(GameAction row, LoadKind kind, Func<string, bool> heldByLoadedState)
         {

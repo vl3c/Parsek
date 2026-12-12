@@ -4,78 +4,48 @@ using System.Globalization;
 
 namespace Parsek
 {
-    /// <summary>The walk's decision for one mission or mod income row (<see cref="LiveOnlyIncomeAbsorb"/>).</summary>
-    internal struct LiveOnlyAbsorbDecision
+    // Count it once (owner ruling 2026-12-11, "keep it, count it once"; design 3.15 item 9).
+    // Mission and mod income (IsModIncomeRow) is kept on Parsek's
+    // own time travel, but a mod whose state rolled back with the load may pay the same thing
+    // again on the new timeline (the player flies the same Making History mission again). The
+    // ledger cannot tell one payment from another beyond its reason and currency, so it counts
+    // them once: what the walk credits under one reason and one currency is the LARGER of what
+    // each timeline earned, never the sum and never a debt.
+    //
+    // Timelines. Every TimelineBreak (a time-travel load that kept the
+    // ledger) starts a new timeline. A row belongs to the timeline it was captured on (the
+    // number of breaks captured before it) and to every later timeline whose break loaded a
+    // state at or after the moment it was earned (LedgerHeldWindow.CaptureMomentUT):
+    // a row earned before a break's loaded UT is history both sides share, one earned after it
+    // is that timeline's abandoned future.
+    //
+    // The rule. Group the rows by reason and currency and walk them in walk order. Each
+    // timeline keeps a running total of the rows that belong to it. A row credits the rise of
+    // the largest total; the rest of its amount is absorbed. So at every UT the pool holds the
+    // most any one timeline earned by then: a repeat on the new timeline credits only what it
+    // earns beyond the kept row (new 1000 against kept 800 credits 200), a smaller repeat
+    // credits nothing and the kept row stands, and a kept row the clock reaches after a repeat
+    // already covered it credits only what it adds beyond that repeat (credit it once). A row
+    // of another reason or currency, a cheat row, and every row of a career with no break are
+    // untouched. A row walked once keeps its decision: only a row earlier in walk order changes
+    // it, and a row captured after the last break is never dated before that break's UT.
+    //
+    // Take-back. Stock paid a row captured on the current timeline (or one earlier rows
+    // the current timeline shares) in full, live. Its absorbed part is stock's duplicate
+    // payment and is taken back by the next update like any other (design 3.15 step 5,
+    // GameAction.TakeBackFunds); only rows of the take-back era are. A kept row
+    // of an abandoned future was never paid on this timeline: the write applies its credited
+    // part when the clock reaches it, and nothing is taken back for it.
+    //
+    // Pure over the rows, their capture order and the breaks, all saved with the ledger,
+    // so a re-walk and a reload decide the same.
+    internal static partial class LiveOnlyIncome
     {
-        internal GameAction Row;
-        /// <summary>The captured amount (funds, science, or nominal reputation).</summary>
-        internal double Amount;
-        /// <summary>What the walk credits it: the rise of the largest timeline total.</summary>
-        internal double Credited;
-        /// <summary><see cref="Amount"/> less <see cref="Credited"/>.</summary>
-        internal double Absorbed;
-        /// <summary>The absorbed part stock paid on the current timeline, taken back by the
-        /// next update (design 3.15 step 5); 0 for a row stock's state does not hold.</summary>
-        internal double TakeBack;
-        /// <summary>The timeline the row was captured on (breaks captured before it).</summary>
-        internal int Timeline;
-        /// <summary>True when the row belongs to the current timeline (a repeat paid live, or
-        /// history the current timeline shares); false for a kept row of an abandoned future.</summary>
-        internal bool OnCurrentTimeline;
-        /// <summary>The row's own timeline total of its group, this row included.</summary>
-        internal double OwnTimelineTotal;
-        /// <summary>The largest total of the group over the other timelines, at this row.</summary>
-        internal double OtherTimelineTotal;
-    }
-
-    /// <summary>
-    /// Count it once (owner ruling 2026-12-11, "keep it, count it once"; design 3.15 item 9).
-    /// Mission and mod income (<see cref="LiveOnlyIncome.IsModIncomeRow"/>) is kept on Parsek's
-    /// own time travel, but a mod whose state rolled back with the load may pay the same thing
-    /// again on the new timeline (the player flies the same Making History mission again). The
-    /// ledger cannot tell one payment from another beyond its reason and currency, so it counts
-    /// them once: what the walk credits under one reason and one currency is the LARGER of what
-    /// each timeline earned, never the sum and never a debt.
-    ///
-    /// <para>Timelines. Every <see cref="TimelineBreak"/> (a time-travel load that kept the
-    /// ledger) starts a new timeline. A row belongs to the timeline it was captured on (the
-    /// number of breaks captured before it) and to every later timeline whose break loaded a
-    /// state at or after the moment it was earned (<see cref="LedgerHeldWindow.CaptureMomentUT"/>):
-    /// a row earned before a break's loaded UT is history both sides share, one earned after it
-    /// is that timeline's abandoned future.</para>
-    ///
-    /// <para>The rule. Group the rows by reason and currency and walk them in walk order. Each
-    /// timeline keeps a running total of the rows that belong to it. A row credits the rise of
-    /// the largest total; the rest of its amount is absorbed. So at every UT the pool holds the
-    /// most any one timeline earned by then: a repeat on the new timeline credits only what it
-    /// earns beyond the kept row (new 1000 against kept 800 credits 200), a smaller repeat
-    /// credits nothing and the kept row stands, and a kept row the clock reaches after a repeat
-    /// already covered it credits only what it adds beyond that repeat (credit it once). A row
-    /// of another reason or currency, a cheat row, and every row of a career with no break are
-    /// untouched. A row walked once keeps its decision: only a row earlier in walk order changes
-    /// it, and a row captured after the last break is never dated before that break's UT.</para>
-    ///
-    /// <para>Take-back. Stock paid a row captured on the current timeline (or one earlier rows
-    /// the current timeline shares) in full, live. Its absorbed part is stock's duplicate
-    /// payment and is taken back by the next update like any other (design 3.15 step 5,
-    /// <see cref="GameAction.TakeBackFunds"/>); only rows of the take-back era are. A kept row
-    /// of an abandoned future was never paid on this timeline: the write applies its credited
-    /// part when the clock reaches it, and nothing is taken back for it.</para>
-    ///
-    /// <para>Pure over the rows, their capture order and the breaks, all saved with the ledger,
-    /// so a re-walk and a reload decide the same.</para>
-    /// </summary>
-    internal static class LiveOnlyIncomeAbsorb
-    {
-        internal const string Tag = LiveOnlyIncome.Tag;
-
-        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
-
         /// <summary>Pure: a mission or mod income gain the rule groups (a funds, science or
         /// reputation earning under a non-cheat unconverted reason).</summary>
         internal static bool IsAbsorbRow(GameAction row)
         {
-            if (!LiveOnlyIncome.IsModIncomeRow(row))
+            if (!IsModIncomeRow(row))
                 return false;
             switch (row.Type)
             {
@@ -157,7 +127,7 @@ namespace Parsek
         /// credited in full. <paramref name="eraStart"/> is the take-back era
         /// (<see cref="StockShadowTakeBack.EligibleFromCaptureSequence"/>).
         /// </summary>
-        internal static List<LiveOnlyAbsorbDecision> Decide(
+        internal static List<LiveOnlyAbsorbDecision> DecideAbsorb(
             IList<GameAction> sorted, IList<TimelineBreak> breaks, long eraStart)
         {
             var decisions = new List<LiveOnlyAbsorbDecision>();
@@ -182,18 +152,18 @@ namespace Parsek
                 }
                 int own = TimelineOf(row.CaptureSequence, breaks);
                 double moment = LedgerHeldWindow.CaptureMomentUT(row);
-                double before = Max(sums);
-                double otherBefore = MaxExcept(sums, own);
+                double before = MaxTotal(sums);
+                double otherBefore = MaxTotalExcept(sums, own);
                 for (int t = own; t <= current; t++)
                 {
                     if (IsOnTimeline(moment, own, t, breaks))
                         sums[t] += amount;
                 }
-                double credited = Max(sums) - before;
+                double credited = MaxTotal(sums) - before;
                 if (credited < 0.0) credited = 0.0;
                 if (credited > amount) credited = amount;
                 double absorbed = amount - credited;
-                if (!(absorbed > LiveOnlyIncome.MinAmount))
+                if (!(absorbed > MinAmount))
                     continue;
                 bool paidOnThisTimeline = IsOnTimeline(moment, own, current, breaks)
                     && !row.ParsekAuthored && StockShadowTakeBack.IsInEra(row.CaptureSequence, eraStart);
@@ -213,7 +183,7 @@ namespace Parsek
             return decisions;
         }
 
-        private static double Max(double[] sums)
+        private static double MaxTotal(double[] sums)
         {
             double max = 0.0;
             for (int i = 0; i < sums.Length; i++)
@@ -221,7 +191,7 @@ namespace Parsek
             return max;
         }
 
-        private static double MaxExcept(double[] sums, int skip)
+        private static double MaxTotalExcept(double[] sums, int skip)
         {
             double max = 0.0;
             for (int i = 0; i < sums.Length; i++)
@@ -236,10 +206,10 @@ namespace Parsek
         /// decision; the projection and probe walks run under a suppressed log). Returns the
         /// decisions.
         /// </summary>
-        internal static List<LiveOnlyAbsorbDecision> Apply(
+        internal static List<LiveOnlyAbsorbDecision> ApplyAbsorb(
             IList<GameAction> sorted, IList<TimelineBreak> breaks, long eraStart)
         {
-            List<LiveOnlyAbsorbDecision> decisions = Decide(sorted, breaks, eraStart);
+            List<LiveOnlyAbsorbDecision> decisions = DecideAbsorb(sorted, breaks, eraStart);
             for (int i = 0; i < decisions.Count; i++)
             {
                 LiveOnlyAbsorbDecision d = decisions[i];
@@ -259,13 +229,13 @@ namespace Parsek
                 }
                 ParsekLog.InfoRateLimited(Tag,
                     "absorb-" + (row.ActionId ?? row.UT.ToString("R", IC)) + "-" + d.Credited.ToString("R", IC),
-                    FormatDecision(d));
+                    FormatAbsorbDecision(d));
             }
             return decisions;
         }
 
         /// <summary>Pure: the Info line of one decision.</summary>
-        internal static string FormatDecision(LiveOnlyAbsorbDecision d)
+        internal static string FormatAbsorbDecision(LiveOnlyAbsorbDecision d)
         {
             GameAction row = d.Row;
             return "Counted once: reason=" + (row?.IncomeReason ?? "(none)")

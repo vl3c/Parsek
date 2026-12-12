@@ -116,7 +116,7 @@ namespace Parsek
         /// <summary>Live-only ledger rows (<c>GameAction.IncomeReason</c> set: debug-menu cheats,
         /// mission and mod income) after the load's cutoff: <c>LiveOnlyIncome.ShouldDropOnLoad</c>
         /// keeps every one on Parsek's own time travel (owner rulings 2026-12-11; mission and mod
-        /// income counted once, <c>LiveOnlyIncomeAbsorb</c>) and, on a stock revert or a backwards
+        /// income counted once, <c>LiveOnlyIncome.DecideAbsorb</c>) and, on a stock revert or a backwards
         /// load, drops only the ones made after the loaded state was saved.</summary>
         LiveOnlyLedgerRows,
     }
@@ -915,7 +915,7 @@ namespace Parsek
             + "after the loaded UT, re-applied by the recalculation when the clock reaches it (owner ruling "
             + "2026-12-11), and keeps mission and mod income after it the same way, counted once: the walk "
             + "credits the larger of what each timeline earned under its reason and currency "
-            + "(LiveOnlyIncomeAbsorb, owner ruling 2026-12-11 \"keep it, count it once\"); nothing is dropped";
+            + "(LiveOnlyIncome.DecideAbsorb, owner ruling 2026-12-11 \"keep it, count it once\"); nothing is dropped";
 
         // A stock revert and a backwards in-session load undo only the cheats made after the
         // loaded state was saved (review of 9e5c19a4e7): judged by row id against what that

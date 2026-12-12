@@ -11,7 +11,7 @@ namespace Parsek.Tests
     /// Parsek's own time travel like a kept cheat, dropped on a stock revert or a backwards load
     /// only when it was made after the loaded state was saved, and counted once against a repeat
     /// of the same reason and currency: the walk credits the larger of what each timeline earned,
-    /// never the sum and never a debt (<see cref="LiveOnlyIncomeAbsorb"/>).
+    /// never the sum and never a debt (<see cref="LiveOnlyIncome.DecideAbsorb"/>).
     /// </summary>
     [Collection("Sequential")]
     public class ModIncomeKeepCountOnceTests : IDisposable
@@ -99,7 +99,7 @@ namespace Parsek.Tests
             => list.Select(b => new TimelineBreak { CaptureHighWater = b.hw, UT = b.ut, Kind = "PlainRewind" }).ToList();
 
         private static List<LiveOnlyAbsorbDecision> Decide(List<TimelineBreak> breaks, params GameAction[] rows)
-            => LiveOnlyIncomeAbsorb.Decide(RecalculationEngine.SortActions(rows.ToList()), breaks, 1);
+            => LiveOnlyIncome.DecideAbsorb(RecalculationEngine.SortActions(rows.ToList()), breaks, 1);
 
         private static LiveOnlyAbsorbDecision Of(List<LiveOnlyAbsorbDecision> ds, GameAction row)
             => ds.Single(d => d.Row == row);
@@ -535,10 +535,10 @@ namespace Parsek.Tests
             GameAction repeat = Funds("R", 1100, 0, 800f);
             Ledger.AddAction(repeat);
             Assert.True(repeat.CaptureSequence > flightHigh);
-            Assert.Equal(2, LiveOnlyIncomeAbsorb.TimelineOf(repeat.CaptureSequence, StockShadowTakeBack.BreakList));
+            Assert.Equal(2, LiveOnlyIncome.TimelineOf(repeat.CaptureSequence, StockShadowTakeBack.BreakList));
 
             Assert.Equal(800.0, WalkFunds(null, Ledger.Actions.ToArray()), 3);
-            var d = Of(LiveOnlyIncomeAbsorb.Decide(RecalculationEngine.SortActions(Ledger.Actions.ToList()),
+            var d = Of(LiveOnlyIncome.DecideAbsorb(RecalculationEngine.SortActions(Ledger.Actions.ToList()),
                 StockShadowTakeBack.BreakList, StockShadowTakeBack.EligibleFromCaptureSequence), repeat);
             Assert.True(d.OnCurrentTimeline);
             Assert.Equal(800.0, d.TakeBack, 6);
@@ -557,7 +557,7 @@ namespace Parsek.Tests
             Assert.Empty(Decide(Breaks((10, 100)), kept, repeat));
             StockShadowTakeBack.AddBreakForTesting(10, 100);
             Assert.Equal(1600.0, WalkFunds(null, kept, repeat), 3);
-            Assert.False(LiveOnlyIncomeAbsorb.IsAbsorbRow(kept));
+            Assert.False(LiveOnlyIncome.IsAbsorbRow(kept));
         }
 
         // catches: three timelines summed or one of them ignored: kept 800 (timeline 0), a
@@ -585,16 +585,16 @@ namespace Parsek.Tests
         public void TimelineMembership_Boundaries()
         {
             var breaks = Breaks((10, 100));
-            Assert.Equal(0, LiveOnlyIncomeAbsorb.TimelineOf(10, breaks));
-            Assert.Equal(1, LiveOnlyIncomeAbsorb.TimelineOf(11, breaks));
-            Assert.Equal(0, LiveOnlyIncomeAbsorb.TimelineOf(0, breaks));
-            Assert.Equal(0, LiveOnlyIncomeAbsorb.TimelineOf(5, null));
-            Assert.Equal(2, LiveOnlyIncomeAbsorb.TimelineOf(31, Breaks((10, 100), (30, 90))));
-            Assert.True(LiveOnlyIncomeAbsorb.IsOnTimeline(100, 0, 1, breaks));
-            Assert.False(LiveOnlyIncomeAbsorb.IsOnTimeline(100.5, 0, 1, breaks));
-            Assert.True(LiveOnlyIncomeAbsorb.IsOnTimeline(100.5, 0, 0, breaks));
-            Assert.False(LiveOnlyIncomeAbsorb.IsOnTimeline(50, 1, 0, breaks));
-            Assert.False(LiveOnlyIncomeAbsorb.IsOnTimeline(50, 0, 2, breaks));
+            Assert.Equal(0, LiveOnlyIncome.TimelineOf(10, breaks));
+            Assert.Equal(1, LiveOnlyIncome.TimelineOf(11, breaks));
+            Assert.Equal(0, LiveOnlyIncome.TimelineOf(0, breaks));
+            Assert.Equal(0, LiveOnlyIncome.TimelineOf(5, null));
+            Assert.Equal(2, LiveOnlyIncome.TimelineOf(31, Breaks((10, 100), (30, 90))));
+            Assert.True(LiveOnlyIncome.IsOnTimeline(100, 0, 1, breaks));
+            Assert.False(LiveOnlyIncome.IsOnTimeline(100.5, 0, 1, breaks));
+            Assert.True(LiveOnlyIncome.IsOnTimeline(100.5, 0, 0, breaks));
+            Assert.False(LiveOnlyIncome.IsOnTimeline(50, 1, 0, breaks));
+            Assert.False(LiveOnlyIncome.IsOnTimeline(50, 0, 2, breaks));
 
             // Shared history: a row before the loaded UT credits once on both sides.
             var shared = Funds("S", 90, 5, 800f);
@@ -609,11 +609,11 @@ namespace Parsek.Tests
         {
             var kept = Funds("K", 150, 10, 800f);
             var repeat = Funds("N", 200, 20, 800f);
-            var oldEra = LiveOnlyIncomeAbsorb.Decide(
+            var oldEra = LiveOnlyIncome.DecideAbsorb(
                 RecalculationEngine.SortActions(new List<GameAction> { kept, repeat }), Breaks((10, 100)), 25);
             Assert.Equal(0.0, Of(oldEra, repeat).TakeBack, 6);
             Assert.Equal(800.0, Of(oldEra, repeat).Absorbed, 6);
-            var noEra = LiveOnlyIncomeAbsorb.Decide(
+            var noEra = LiveOnlyIncome.DecideAbsorb(
                 RecalculationEngine.SortActions(new List<GameAction> { kept, repeat }), Breaks((10, 100)), 0);
             Assert.Equal(0.0, Of(noEra, repeat).TakeBack, 6);
             repeat.ParsekAuthored = true;

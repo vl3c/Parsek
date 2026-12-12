@@ -399,7 +399,7 @@ namespace Parsek.Tests
                     d.Action);
                 Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps every cheat row"));
                 Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps mission and mod income")
-                    && d.Reason.Contains("LiveOnlyIncomeAbsorb"));
+                    && d.Reason.Contains("LiveOnlyIncome.DecideAbsorb"));
                 Assert.Equal(kind == LoadKind.StockRevert || kind == LoadKind.QuickloadFlight,
                     d.Reason.Contains("ResolveRowsHeldByLoadedState"));
             }

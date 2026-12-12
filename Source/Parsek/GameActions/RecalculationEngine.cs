@@ -1060,7 +1060,7 @@ namespace Parsek
             // 2c. Count it once (owner ruling 2026-12-11): mission and mod income a time travel
             // kept is absorbed against a repeat of its reason and currency, in walk order, before
             // the pool modules read the credited part (design 3.15 item 9).
-            LiveOnlyIncomeAbsorb.Apply(sorted, StockShadowTakeBack.BreakList,
+            LiveOnlyIncome.ApplyAbsorb(sorted, StockShadowTakeBack.BreakList,
                 StockShadowTakeBack.EligibleFromCaptureSequence);
 
             // 3. Walk sorted actions.
@@ -1190,7 +1190,7 @@ namespace Parsek
                 sorted[i].TakeBackScience = 0f;
                 sorted[i].TakeBackWitness = null;
                 // Mission and mod income counted once (owner ruling 2026-12-11) is decided again
-                // after the pre-pass (LiveOnlyIncomeAbsorb.Apply).
+                // after the pre-pass (LiveOnlyIncome.Apply).
                 sorted[i].LiveOnlyAbsorbed = 0f;
                 // A conversion leg walks at its full captured amount until the leg pass
                 // rescales it (design 3.15 step 7).

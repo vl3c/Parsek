@@ -1002,7 +1002,7 @@ namespace Parsek
         internal void ProcessLabEarning(GameAction action)
         {
             // Mission and mod income another timeline already earned is not credited again
-            // (LiveOnlyIncomeAbsorb; 0 on every other row).
+            // (LiveOnlyIncome.DecideAbsorb; 0 on every other row).
             double credit = (double)action.ScienceAwarded - (double)action.LiveOnlyAbsorbed;
             if (!(credit > 0.0))
             {
