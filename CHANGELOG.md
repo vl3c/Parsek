@@ -267,6 +267,8 @@ Not released yet.
   no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
 - **A contract a recorded flight already finished closes when a later flight's clock passes it,**
   so stock cannot pay it again. (CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK)
+- **A reward stock pays again after a revert and a reload is taken back once more,** so the career
+  does not keep it twice. (MOD-INCOME-KEEP-COUNT-ONCE)
 - **Loading a save after a rewind and a fast-forward no longer takes a reward back twice,**
   so the career keeps what its timeline earned. (TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT)
 - **Loading a save from an older Parsek no longer takes back a reward already taken back once.**

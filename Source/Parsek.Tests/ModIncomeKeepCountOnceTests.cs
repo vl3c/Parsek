@@ -472,6 +472,81 @@ namespace Parsek.Tests
             Assert.Equal(10.0, LedgerOrchestrator.Science.GetProjectionMinBalance(), 1);
         }
 
+        // ------------------------------------------------------------------
+        // The capture counter stays above every saved break
+        // ------------------------------------------------------------------
+
+        // catches: a cold load restarting the capture counter from the rows alone, below a
+        // saved break whose rows a revert or a backwards load deleted, so a new row reads as
+        // captured before that break.
+        [Fact]
+        public void ColdLoad_TheNextCaptureIsAboveEverySavedBreak()
+        {
+            Ledger.AddAction(Funds("a", 50, 4, 10f));
+            Ledger.AddAction(Funds("b", 60, 10, 10f));
+            StockShadowTakeBack.AddBreakForTesting(15, 30, "PlainRewind");
+            StockShadowTakeBack.AddBreakForTesting(20, 40, "StockRevert");
+            StockShadowTakeBack.AddBreakForTesting(12, 35, "QuickloadFlight");
+            ConfigNode node = Ledger.BuildSaveNode();
+
+            Ledger.ResetForTesting();
+            Assert.True(Ledger.LoadFromNode(node));
+
+            Assert.Equal(20, CaptureSequence.CurrentHighWater());
+            Assert.Equal(21, CaptureSequence.Next());
+            Assert.Equal(0, CaptureSequence.MaxBreakHighWater(null));
+            Assert.Equal(20, CaptureSequence.MaxBreakHighWater(StockShadowTakeBack.Breaks));
+        }
+
+        // catches: the review's sequence. A rewind keeps mission income K at 1000; a flight
+        // launched at 900 is reverted (its rows pruned, a break recorded at its high water);
+        // the save is reloaded cold and the flight paid again after 1000. A counter restarted
+        // from the rows puts the repeat on the rewind's timeline, not the revert's, so it reads
+        // as an abandoned future: no take-back, and stock keeps both payments.
+        [Fact]
+        public void RevertThenColdReload_ARepeatIsOnTheCurrentTimeline_AndTakenBack()
+        {
+            GameAction kept = Funds("K", 1000, 5, 800f);
+            Ledger.AddAction(kept);
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 500, CaptureSequence.CurrentHighWater()));
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 500));
+
+            // The flight launched at 900 captures ten rows, then is reverted.
+            var flight = new List<GameAction>();
+            for (int i = 0; i < 10; i++)
+            {
+                GameAction r = Funds(null, 950 + i, 0, 1f, "FlightReason");
+                Ledger.AddAction(r);
+                flight.Add(r);
+            }
+            long flightHigh = flight[flight.Count - 1].CaptureSequence;
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.StockRevert, 900, CaptureSequence.CurrentHighWater()));
+            Assert.Equal(10, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.StockRevert, 900, id => id == "K"));
+            Assert.DoesNotContain(Ledger.Actions, a => a.IncomeReason == "FlightReason");
+
+            // Save, quit, cold reload.
+            ConfigNode node = Ledger.BuildSaveNode();
+            Ledger.ResetForTesting();
+            StockShadowTakeBack.ResetForTesting();
+            Assert.True(Ledger.LoadFromNode(node));
+            Assert.Equal(2, StockShadowTakeBack.Breaks.Count);
+
+            // Relaunch: the mod pays the same mission again after the kept row's UT.
+            GameAction repeat = Funds("R", 1100, 0, 800f);
+            Ledger.AddAction(repeat);
+            Assert.True(repeat.CaptureSequence > flightHigh);
+            Assert.Equal(2, LiveOnlyIncomeAbsorb.TimelineOf(repeat.CaptureSequence, StockShadowTakeBack.BreakList));
+
+            Assert.Equal(800.0, WalkFunds(null, Ledger.Actions.ToArray()), 3);
+            var d = Of(LiveOnlyIncomeAbsorb.Decide(RecalculationEngine.SortActions(Ledger.Actions.ToList()),
+                StockShadowTakeBack.BreakList, StockShadowTakeBack.EligibleFromCaptureSequence), repeat);
+            Assert.True(d.OnCurrentTimeline);
+            Assert.Equal(800.0, d.TakeBack, 6);
+            Assert.Equal(800f, repeat.TakeBackFunds);
+            // The old take-back witness reads the same counter: K is forgotten for the repeat.
+            Assert.True(StockShadowTakeBack.IsWitnessForgotten(IdentityWitness.Of(kept, "K"), repeat.CaptureSequence));
+        }
+
         // catches: a cheat row absorbed by the count-once (the cheat rule keeps every cheat
         // and replays it; no owner ruling counts a repeated cheat once).
         [Fact]
