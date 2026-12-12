@@ -28,6 +28,8 @@ namespace Parsek
     ///   <item>RouteDepotConfigurationUpdated: "Depot configuration updated: +2 parts, -0 parts;
     ///   LiquidFuel +360, Oxidizer +440; inventory +2 slots" - an Add docked modules press that
     ///   changed the parts the route's endpoints use; located "-" (it spans every endpoint).</item>
+    ///   <item>RouteTrimmed: "Trimmed: now runs from Depot B to Depot A", the start and end
+    ///   named at the trim (<see cref="TrimmedLabel"/>).</item>
     /// </list>
     /// Cargo reads amount first everywhere ("150.0 LiquidFuel, 40.0 Oxidizer"), as the Sent
     /// cost and a short delivery do. Stored parts in a held reason are named by
@@ -150,6 +152,10 @@ namespace Parsek
                             a.RouteEndpointReason != null
                                 && a.RouteEndpointReason.StartsWith("origin-", StringComparison.Ordinal)
                                 ? "Stopped: origin lost" : "Stopped: destination lost",
+                            StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
+                        break;
+                    case RouteEventType.RouteTrimmed:
+                        step = Row(a.UT, StructureStepKind.Terminal, TrimmedLabel(a.RouteTrimFrom, a.RouteTrimTo),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     default:
@@ -284,6 +290,20 @@ namespace Parsek
                 default:
                     return "Paused";
             }
+        }
+
+        /// <summary>
+        /// The row label of a trim: <c>Trimmed: now runs from &lt;from&gt; to &lt;to&gt;</c>, the
+        /// names the trim stored; <c>Trimmed</c> alone when it stored neither.
+        /// </summary>
+        internal static string TrimmedLabel(string from, string to)
+        {
+            bool hasFrom = !string.IsNullOrEmpty(from);
+            bool hasTo = !string.IsNullOrEmpty(to);
+            if (!hasFrom && !hasTo)
+                return "Trimmed";
+            return "Trimmed: now runs from " + (hasFrom ? from : StructureLocationFormatter.Missing)
+                + " to " + (hasTo ? to : StructureLocationFormatter.Missing);
         }
 
         /// <summary>The state row label of a RouteResumed reason.</summary>

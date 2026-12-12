@@ -254,11 +254,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheActionVocabularyIsExactlyTheNineTokens()
+        public void TheActionVocabularyIsExactlyTheElevenTokens()
         {
             Assert.Equal(
                 new[] { "create", "send-once", "pause", "activate",
-                        "link", "unlink", "set-cadence", "rescan", "delete" },
+                        "link", "unlink", "set-cadence", "rescan", "delete", "trim", "sections" },
                 TestCommandRouteCommand.KnownActions);
             // Every admitted action is either create or a route operation - no token can
             // pass IsKnownAction and then fall through both appliers.

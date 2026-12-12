@@ -1004,6 +1004,10 @@ namespace Parsek.Tests
 
             foreach (RouteEventType type in Enum.GetValues(typeof(RouteEventType)))
             {
+                // The frozen v1 golden predates the route-only types; the generator keeps
+                // reproducing it.
+                if ((int)type >= RouteEvent.FirstRouteOnlyType)
+                    continue;
                 var e = rt.Build<RouteEvent>();
                 e.Type = type;
                 RouteEventLog.Add(e);
