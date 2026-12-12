@@ -10,7 +10,7 @@
 
 > **Developed with AI assistance.** Parsek's code and documentation are written with AI (Claude Code) under human supervision, so treat everything in this repository as AI-generated.
 
-> **Read this before installing.** Parsek changes many of KSP's core systems: career, crew, contracts, saving and loading, time warp and how vessels appear. **Most other mods are not supported** - only those under [Supported Mods](#supported-mods) are tested. Start a new career or keep a copy of your save (Parsek also backs up an existing save the first time it opens it).
+> **Read this before installing.** Parsek changes many of KSP's core systems: career, crew, contracts, saving and loading, time warp and how vessels appear. **Most other mods are not supported** - only those under [Supported Mods](#supported-mods) are tested. Parsek backs up an existing save the first time it opens it.
 
 ## Main Features
 
