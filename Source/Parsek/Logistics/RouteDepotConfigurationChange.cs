@@ -138,14 +138,19 @@ namespace Parsek.Logistics
         /// inventory +2 slots)</c>, the resources largest change first, at most
         /// <see cref="MessageResourceCap"/> then <c>+N more</c>. Unchanged:
         /// <c>Depot configuration for 'Fuel run' is unchanged</c>, with
-        /// <c>: no endpoint vessel could be read</c> when the press read none.
+        /// <c>: no endpoint vessel could be read</c> when the press read none. A press that moved
+        /// no part but stored a different adoption (<paramref name="adoptionStored"/>):
+        /// <c>Depot configuration recorded for 'Fuel run' (no storage change)</c>.
         /// </summary>
         internal static string FormatScreenMessage(
-            string routeName, DepotConfigurationChange change, bool anyEndpointRead)
+            string routeName, DepotConfigurationChange change, bool anyEndpointRead,
+            bool adoptionStored = false)
         {
             string forRoute = string.IsNullOrEmpty(routeName) ? "" : " for '" + routeName + "'";
             if (change == null || !change.Changed)
             {
+                if (adoptionStored)
+                    return "Depot configuration recorded" + forRoute + " (no storage change)";
                 return "Depot configuration" + forRoute + " is unchanged"
                     + (anyEndpointRead ? "" : ": no endpoint vessel could be read");
             }

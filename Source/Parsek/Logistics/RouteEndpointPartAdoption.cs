@@ -146,6 +146,14 @@ namespace Parsek.Logistics
             /// <summary>True for a <see cref="PreviewCurrentParts(Route)"/> dry run: nothing was
             /// stored.</summary>
             public bool IsPreview;
+            /// <summary>The route's stored adoptions after the run differ from those before it
+            /// (an entry added, replaced with another part set, or pruned; a different
+            /// <see cref="RouteEndpointAdoptedParts.AdoptedUT"/> alone does not count). For a
+            /// preview: what the press WOULD store differs. It can be true while
+            /// <see cref="Change"/> is unchanged: an endpoint with no recorded set already used
+            /// the whole vessel, so adopting it moves no part, yet a ship docked later then
+            /// stays out.</summary>
+            public bool AdoptionsChanged;
             /// <summary>The change in the parts the endpoints use, summed over every adopted
             /// endpoint (<see cref="RouteDepotConfigurationChange"/>), normalized.</summary>
             public readonly DepotConfigurationChange Change = new DepotConfigurationChange();
@@ -478,9 +486,11 @@ namespace Parsek.Logistics
         /// <summary>
         /// The press's outcome for the player (owner request 2026-12-12): writes one
         /// <see cref="RouteEventType.RouteDepotConfigurationUpdated"/> row to the route event
-        /// log when the press changed the parts the endpoints use (the Route History shows it),
+        /// log when the press changed the parts the endpoints use (the Route History shows it;
+        /// a press that only stored a different adoption writes none),
         /// posts one screen message on every press, changed or not (the owner asked for a
-        /// notification on the press itself), and logs one Info line with the change. Returns
+        /// notification on the press itself; a stored-only press says the configuration was
+        /// recorded), and logs one Info line with the change. Returns
         /// the message posted; null for a null route or result.
         /// </summary>
         internal static string AnnounceDepotChange(Route route, double ut, AdoptionResult result)
@@ -492,7 +502,7 @@ namespace Parsek.Logistics
             if (row != null)
                 RouteEventLog.Add(row);
             string message = RouteDepotConfigurationChange.FormatScreenMessage(
-                route.Name, result.Change, result.AdoptedCount > 0);
+                route.Name, result.Change, result.AdoptedCount > 0, result.AdoptionsChanged);
             ParsekLog.Info(Tag, FormatDepotChangeLine(route, ut, result, row != null));
             ParsekLog.ScreenMessage(message, 6f);
             return message;
@@ -527,7 +537,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// <c>Depot configuration change: route=X ut=U changed=true partsAdded=2 partsRemoved=0
         /// capacity=[LiquidFuel:+360,Oxidizer:+440] inventorySlots=+2 inventoryVolume=+600
-        /// rowWritten=true [origin:+0/-0; stop1:+2/-0]</c>, the per-endpoint added / removed
+        /// rowWritten=true adoptionsChanged=true [origin:+0/-0; stop1:+2/-0]</c>, the per-endpoint added / removed
         /// counts for every adopted endpoint (stops 1-based).
         /// </summary>
         internal static string FormatDepotChangeLine(Route route, double ut, AdoptionResult result, bool rowWritten)
@@ -547,6 +557,7 @@ namespace Parsek.Logistics
                 + " ut=" + ut.ToString("R", IC)
                 + " " + RouteDepotConfigurationChange.FormatLogBody(result.Change)
                 + " rowWritten=" + (rowWritten ? "true" : "false")
+                + " adoptionsChanged=" + (result.AdoptionsChanged ? "true" : "false")
                 + " [" + sb + "]";
         }
 
@@ -556,6 +567,11 @@ namespace Parsek.Logistics
 
         /// <summary>The confirm dialog's line when the preview could update no endpoint.</summary>
         internal const string ConfirmNoEndpointLine = "Nothing would change: no endpoint could be updated.";
+
+        /// <summary>The confirm dialog's line when the press moves no part but would store a
+        /// different adoption (<see cref="AdoptionResult.AdoptionsChanged"/>).</summary>
+        internal const string ConfirmRecordOnlyLine =
+            "No storage changes now; Update records the modules docked now as the depot configuration, so ships docked later stay out.";
 
         /// <summary>The confirm dialog's closing hint under a list that changes something.</summary>
         internal const string ConfirmVisitorHint = "Smaller docked ships are added too: undock visiting ships first.";
@@ -580,18 +596,28 @@ namespace Parsek.Logistics
         /// Smaller docked ships are added too: undock visiting ships first.
         /// </code>
         /// One block per endpoint that changes, a Total block only when more than one does, the
-        /// endpoints that were not updated (not found, refused) after them. A preview that
-        /// changes nothing opens with <see cref="ConfirmNothingLine"/> (or
-        /// <see cref="ConfirmNoEndpointLine"/> when no endpoint was updated) and lists the
-        /// endpoints not updated. Pure.
+        /// endpoints that were not updated (not found, refused) after them. A preview that moves
+        /// no part but would store a different adoption (<see cref="WouldUpdate"/> without a
+        /// change) asks the same question over <see cref="ConfirmRecordOnlyLine"/> in place of
+        /// the blocks. A preview that would do neither opens with
+        /// <see cref="ConfirmNothingLine"/> (or <see cref="ConfirmNoEndpointLine"/> when no
+        /// endpoint was updated) and lists the endpoints not updated. Pure.
         /// </summary>
         internal static string FormatConfirmBody(string routeName, AdoptionResult preview)
         {
             var sb = new StringBuilder();
             bool changed = preview != null && preview.Change.Changed;
-            if (!changed)
+            bool update = WouldUpdate(preview);
+            if (!update)
             {
                 sb.Append(preview != null && preview.AdoptedCount > 0 ? ConfirmNothingLine : ConfirmNoEndpointLine);
+            }
+            else if (!changed)
+            {
+                sb.Append(string.IsNullOrEmpty(routeName)
+                    ? "Update the depot configuration?"
+                    : "Update the depot configuration of '" + routeName + "'?");
+                sb.Append("\n\n").Append(ConfirmRecordOnlyLine);
             }
             else
             {
@@ -627,9 +653,23 @@ namespace Parsek.Logistics
                 }
             }
 
-            if (changed)
+            if (update)
                 sb.Append("\n\n").Append(ConfirmVisitorHint);
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// True when the confirm dialog offers Update: the press would change the parts the
+        /// endpoints use (<see cref="AdoptionResult.Change"/>) or store a different adoption
+        /// (<see cref="AdoptionResult.AdoptionsChanged"/>) for at least one endpoint it read. A
+        /// press that reads no endpoint would only prune entries no endpoint names, which the
+        /// scope never consults; that stays Close-only (the next press that reads an endpoint
+        /// prunes them). Pure.
+        /// </summary>
+        internal static bool WouldUpdate(AdoptionResult preview)
+        {
+            return preview != null
+                && (preview.Change.Changed || (preview.AdoptionsChanged && preview.AdoptedCount > 0));
         }
 
         private static void AppendChangeBlock(StringBuilder sb, string label, DepotConfigurationChange change)
@@ -748,6 +788,7 @@ namespace Parsek.Logistics
             }
 
             RouteDepotConfigurationChange.Normalize(result.Change);
+            result.AdoptionsChanged = AdoptionsDiffer(route.AdoptedEndpointParts, entries);
             if (!apply)
             {
                 // The working copy is dropped: the route keeps the adoptions it had.
@@ -757,6 +798,52 @@ namespace Parsek.Logistics
             route.AdoptedEndpointParts = entries.Count > 0 ? entries : null;
             ParsekLog.Info(Tag, FormatAdoptionLine(route, ut, result));
             return result;
+        }
+
+        /// <summary>
+        /// True when the two adoption lists do not hold the same entries, in any order: same
+        /// count, and every entry of <paramref name="after"/> pairs with one of
+        /// <paramref name="before"/> on its binding (root part flightID, vessel persistentId,
+        /// normalized launch guid) and its part set. <see cref="RouteEndpointAdoptedParts.AdoptedUT"/>
+        /// is ignored: a press that re-adopts the same parts stores nothing new. A null list
+        /// equals an empty one. Pure.
+        /// </summary>
+        internal static bool AdoptionsDiffer(
+            IReadOnlyList<RouteEndpointAdoptedParts> before, IReadOnlyList<RouteEndpointAdoptedParts> after)
+        {
+            int beforeCount = before?.Count ?? 0;
+            int afterCount = after?.Count ?? 0;
+            if (beforeCount != afterCount) return true;
+            if (afterCount == 0) return false;
+            var used = new bool[beforeCount];
+            for (int a = 0; a < afterCount; a++)
+            {
+                bool paired = false;
+                for (int b = 0; b < beforeCount && !paired; b++)
+                {
+                    if (used[b] || !SameAdoption(after[a], before[b])) continue;
+                    used[b] = true;
+                    paired = true;
+                }
+                if (!paired) return true;
+            }
+            return false;
+        }
+
+        private static bool SameAdoption(RouteEndpointAdoptedParts x, RouteEndpointAdoptedParts y)
+        {
+            if (x == null || y == null) return x == null && y == null;
+            if (x.EndpointRootPartUId != y.EndpointRootPartUId
+                || x.EndpointVesselPersistentId != y.EndpointVesselPersistentId
+                || !string.Equals(VesselLaunchIdentity.NormalizeGuid(x.EndpointLaunchGuid),
+                    VesselLaunchIdentity.NormalizeGuid(y.EndpointLaunchGuid), StringComparison.Ordinal))
+            {
+                return false;
+            }
+            int xCount = x.PartFlightIds?.Count ?? 0;
+            int yCount = y.PartFlightIds?.Count ?? 0;
+            if (xCount != yCount) return false;
+            return xCount == 0 || x.PartFlightIds.SetEquals(y.PartFlightIds);
         }
 
         /// <param name="stopIndex">-1 for the origin.</param>
@@ -992,6 +1079,7 @@ namespace Parsek.Logistics
                 + " refused=" + result.RefusedCount.ToString(IC)
                 + " unresolved=" + result.UnresolvedCount.ToString(IC)
                 + " pruned=" + result.PrunedCount.ToString(IC)
+                + " adoptionsChanged=" + (result.AdoptionsChanged ? "true" : "false")
                 + " [" + sb + "]"
                 + (result.IsPreview
                     ? " - preview only, nothing stored"

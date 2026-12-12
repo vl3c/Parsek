@@ -610,6 +610,81 @@ namespace Parsek.Tests.Logistics
                 RouteEndpointPartAdoption.FormatConfirmBody(route.Name, null));
         }
 
+        // The reviewer's case (PR #3178): a never-recorded station with a smaller module docked.
+        // Its scope already used the whole vessel, so the press moves no part, yet it stores an
+        // adoption that keeps a ship docked later out.
+        // catches: the dialog offering only Close (the press could no longer record the
+        // configuration), the body opening with the nothing line, a row written for a press
+        // that moved no part, or the "unchanged" message after a press that stored something.
+        [Fact]
+        public void Preview_NoRecordedSet_NoStorageChange_StillOffersTheUpdate()
+        {
+            Route route = StationRoute();
+            Func<RouteEndpoint, HashSet<uint>> noRecorded = ep => null;
+
+            RouteEndpointPartAdoption.AdoptionResult preview =
+                RouteEndpointPartAdoption.PreviewCurrentParts(route, 300.0, Capture, noRecorded);
+
+            Assert.False(preview.Change.Changed);
+            Assert.True(preview.AdoptionsChanged);
+            Assert.True(RouteEndpointPartAdoption.WouldUpdate(preview));
+            Assert.Null(route.AdoptedEndpointParts);
+            string body = RouteEndpointPartAdoption.FormatConfirmBody(route.Name, preview);
+            Assert.False(body.StartsWith(RouteEndpointPartAdoption.ConfirmNothingLine, StringComparison.Ordinal));
+            Assert.Equal(
+                "Update the depot configuration of 'Fuel run'?\n" +
+                "\nNo storage changes now; Update records the modules docked now as the depot configuration, so ships docked later stay out." +
+                "\n\nSmaller docked ships are added too: undock visiting ships first.",
+                body);
+            Assert.Contains(logLines, l => l.Contains("Endpoint part adoption preview: route=")
+                && l.Contains("adoptionsChanged=true"));
+
+            RouteEndpointPartAdoption.AdoptionResult applied =
+                RouteEndpointPartAdoption.AdoptCurrentParts(route, 300.0, Capture, noRecorded);
+            string message = RouteEndpointPartAdoption.AnnounceDepotChange(route, 300.0, applied);
+
+            RouteEndpointAdoptedParts entry = Assert.Single(route.AdoptedEndpointParts);
+            Assert.Equal(100u, entry.EndpointRootPartUId);
+            Assert.Equal(new HashSet<uint> { 100u, 101u, 102u, 103u, 200u, 201u }, entry.PartFlightIds);
+            Assert.Equal("Depot configuration recorded for 'Fuel run' (no storage change)", message);
+            Assert.Empty(RouteEventLog.Events);
+            Assert.Contains(logLines, l => l.Contains("Depot configuration change:")
+                && l.Contains("changed=false") && l.Contains("rowWritten=false") && l.Contains("adoptionsChanged=true"));
+
+            // Pressed again later: same parts, only AdoptedUT would move, so nothing to offer.
+            RouteEndpointPartAdoption.AdoptionResult again =
+                RouteEndpointPartAdoption.PreviewCurrentParts(route, 900.0, Capture, noRecorded);
+            Assert.False(again.AdoptionsChanged);
+            Assert.False(RouteEndpointPartAdoption.WouldUpdate(again));
+            Assert.Equal(RouteEndpointPartAdoption.ConfirmNothingLine,
+                RouteEndpointPartAdoption.FormatConfirmBody(route.Name, again));
+            Assert.Equal("Depot configuration for 'Fuel run' is unchanged",
+                RouteDepotConfigurationChange.FormatScreenMessage(route.Name, again.Change, true, again.AdoptionsChanged));
+        }
+
+        // catches: the stored-adoption comparison counting AdoptedUT or entry order as a change,
+        // or missing a pruned entry, a different part set or a different binding.
+        [Fact]
+        public void AdoptionsDiffer_IgnoresUtAndOrder_SeesPartsBindingsAndPrunes()
+        {
+            RouteEndpointAdoptedParts A(uint root, double ut, params uint[] ids) => new RouteEndpointAdoptedParts
+            {
+                EndpointRootPartUId = root, AdoptedUT = ut, PartFlightIds = new HashSet<uint>(ids),
+            };
+            var before = new List<RouteEndpointAdoptedParts> { A(1u, 10.0, 1u, 2u), A(5u, 10.0, 5u) };
+
+            Assert.False(RouteEndpointPartAdoption.AdoptionsDiffer(null, new List<RouteEndpointAdoptedParts>()));
+            Assert.False(RouteEndpointPartAdoption.AdoptionsDiffer(before,
+                new List<RouteEndpointAdoptedParts> { A(5u, 99.0, 5u), A(1u, 99.0, 2u, 1u) }));
+            Assert.True(RouteEndpointPartAdoption.AdoptionsDiffer(before,
+                new List<RouteEndpointAdoptedParts> { A(1u, 10.0, 1u, 2u) }));
+            Assert.True(RouteEndpointPartAdoption.AdoptionsDiffer(before,
+                new List<RouteEndpointAdoptedParts> { A(1u, 10.0, 1u, 2u, 3u), A(5u, 10.0, 5u) }));
+            Assert.True(RouteEndpointPartAdoption.AdoptionsDiffer(before,
+                new List<RouteEndpointAdoptedParts> { A(1u, 10.0, 1u, 2u), A(6u, 10.0, 5u) }));
+            Assert.True(RouteEndpointPartAdoption.AdoptionsDiffer(null, before));
+        }
+
         // catches: the per-endpoint changes not summing to the press total.
         [Fact]
         public void AddTo_SumsEveryField()
@@ -652,6 +727,7 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("\"Confirm: Update depot configuration\"", actions);
             Assert.Contains("\"ParsekLogisticsUpdatePartsConfirm\"", actions);
             Assert.Contains("PreviewCurrentParts(route)", actions);
+            Assert.Contains("RouteEndpointPartAdoption.WouldUpdate(preview)", actions);
             int apply = actions.IndexOf("private void ApplyConfirmedUpdateParts", StringComparison.Ordinal);
             Assert.True(apply >= 0);
             string body = actions.Substring(apply);

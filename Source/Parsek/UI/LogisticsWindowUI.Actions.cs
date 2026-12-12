@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -83,8 +84,21 @@ namespace Parsek
             if (pendingConfirmUpdatePartsRoute != null)
             {
                 // Same one-shot confirm shape: the dialog lists what the press would change
-                // (a dry run, nothing stored); the adoption runs in its Update callback.
-                SpawnUpdatePartsConfirmation(pendingConfirmUpdatePartsRoute);
+                // (a dry run, nothing stored); the adoption runs in its Update callback. The
+                // field is cleared before the spawn, so a throw in the dry run is logged once
+                // here instead of retrying every frame.
+                Route updatePartsRoute = pendingConfirmUpdatePartsRoute;
+                pendingConfirmUpdatePartsRoute = null;
+                try
+                {
+                    SpawnUpdatePartsConfirmation(updatePartsRoute);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("UI",
+                        $"Logistics: Update parts route={ShortId(updatePartsRoute.Id)} confirm dialog failed: " +
+                        $"{ex.GetType().Name}: {ex.Message}");
+                }
             }
             if (pendingCreate != null)
             {
@@ -317,8 +331,9 @@ namespace Parsek
         /// what a press would change, per endpoint and in total, the storage first of all
         /// (<see cref="RouteEndpointPartAdoption.FormatConfirmBody"/> over a
         /// <see cref="RouteEndpointPartAdoption.PreviewCurrentParts(Route)"/> dry run that
-        /// stores nothing). When the preview changes something the buttons are Update and
-        /// Cancel; Update runs <see cref="RouteEndpointPartAdoption.AdoptCurrentParts(Route)"/>
+        /// stores nothing). When the preview changes something (the parts the endpoints use,
+        /// or only the adoption it would store: <see cref="RouteEndpointPartAdoption.WouldUpdate"/>)
+        /// the buttons are Update and Cancel; Update runs <see cref="RouteEndpointPartAdoption.AdoptCurrentParts(Route)"/>
         /// again, so what lands is the world at that moment (the post-press screen message
         /// says what really changed), never the preview replayed. When it changes nothing the
         /// one button is Close. Same shape as <see cref="SpawnDeleteRouteConfirmation"/>: the
@@ -332,12 +347,14 @@ namespace Parsek
 
             string routeId = route.Id;
             RouteEndpointPartAdoption.AdoptionResult preview = RouteEndpointPartAdoption.PreviewCurrentParts(route);
-            bool changes = preview.Change.Changed;
+            bool changes = RouteEndpointPartAdoption.WouldUpdate(preview);
             string body = StockFontText.ForStockUi(RouteEndpointPartAdoption.FormatConfirmBody(route.Name, preview));
 
             ParsekLog.Info("UI",
                 $"Logistics: Update parts route={ShortId(routeId)} confirm dialog spawned " +
                 $"wouldChange={(changes ? "true" : "false")} " +
+                $"storageChange={(preview.Change.Changed ? "true" : "false")} " +
+                $"adoptionsChanged={(preview.AdoptionsChanged ? "true" : "false")} " +
                 $"partsAdded={preview.Change.PartsAdded.ToString(CultureInfo.InvariantCulture)} " +
                 $"partsRemoved={preview.Change.PartsRemoved.ToString(CultureInfo.InvariantCulture)} " +
                 $"updatable={preview.AdoptedCount.ToString(CultureInfo.InvariantCulture)}/" +
@@ -408,7 +425,8 @@ namespace Parsek
                 $"Logistics: Update parts route={ShortId(routeId)} confirmed " +
                 $"adopted={result.AdoptedCount.ToString(CultureInfo.InvariantCulture)}/" +
                 $"{result.Endpoints.Count.ToString(CultureInfo.InvariantCulture)} " +
-                $"changed={(result.Change.Changed ? "true" : "false")}");
+                $"changed={(result.Change.Changed ? "true" : "false")} " +
+                $"adoptionsChanged={(result.AdoptionsChanged ? "true" : "false")}");
             // Refresh the hover's date and the capacity line next frame.
             lastLegibilityComputeRealtime = -1f;
         }
