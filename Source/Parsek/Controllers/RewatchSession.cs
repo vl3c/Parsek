@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -1423,7 +1424,31 @@ namespace Parsek
         private static void ArmColdReturnAndLoadCore()
         {
             ParsekScenario.ArmColdReturnForRewatch();
+            ParsekFlight host = ParsekFlight.Instance;
+            bool inFlight = HighLogic.LoadedSceneIsFlight;
+            float timeScale = UnityEngine.Time.timeScale;
+            if (RewatchDecisions.ShouldDeferReturnLoadToPhysicsStep(inFlight, host != null, timeScale))
+            {
+                ParsekLog.Info(Tag, "Return load: asked for after the next physics step, before the frame's Updates");
+                host.StartCoroutine(LoadSpaceCenterAfterPhysicsStep());
+                return;
+            }
+            ParsekLog.Info(Tag, "Return load: asked for at once (inFlight=" + inFlight + " host=" + (host != null)
+                + " timeScale=" + timeScale.ToString("R", ic) + ")");
+            LoadSpaceCenterForReturn();
+        }
+
+        private static IEnumerator LoadSpaceCenterAfterPhysicsStep()
+        {
+            yield return new UnityEngine.WaitForFixedUpdate();
+            LoadSpaceCenterForReturn();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void LoadSpaceCenterForReturn()
+        {
             RewatchReturnBodyTraceProbe.AtRequest(GameScenes.SPACECENTER, "rewatch-return", false, CameraDrone.Is);
+            RewatchReturnMainBodyPatch.ArmForThisFrame();
             ParsekFlight.LoadSpaceCenterPastTheSceneExitInterceptor("rewatch-return");
             RewatchReturnBodyTraceProbe.AtRequest(GameScenes.SPACECENTER, "rewatch-return", true, CameraDrone.Is);
         }

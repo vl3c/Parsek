@@ -280,6 +280,24 @@ namespace Parsek.Tests
             Assert.False(RewatchDecisions.ShouldReapplyDroneIdentity(RewatchState.Watching, true, 7u));
         }
 
+        [Fact]
+        public void ReturnLoad_HoldsStockFixedUpdateOnlyInTheRequestFrame()
+        {
+            Assert.True(RewatchReturnMainBodyPatch.ShouldSkip(42, 42));
+            Assert.False(RewatchReturnMainBodyPatch.ShouldSkip(42, 43));
+            Assert.False(RewatchReturnMainBodyPatch.ShouldSkip(-1, 42));
+        }
+
+        [Fact]
+        public void ReturnLoad_WaitsForAPhysicsStepOnlyInARunningFlight()
+        {
+            Assert.True(RewatchDecisions.ShouldDeferReturnLoadToPhysicsStep(true, true, 1f));
+            Assert.True(RewatchDecisions.ShouldDeferReturnLoadToPhysicsStep(true, true, 4f));
+            Assert.False(RewatchDecisions.ShouldDeferReturnLoadToPhysicsStep(true, true, 0f));
+            Assert.False(RewatchDecisions.ShouldDeferReturnLoadToPhysicsStep(true, false, 1f));
+            Assert.False(RewatchDecisions.ShouldDeferReturnLoadToPhysicsStep(false, true, 1f));
+        }
+
         // ------------------------------------------------------------------ countdown (5.4)
 
         [Fact]
