@@ -1,6 +1,6 @@
 # Plan: trimming a supply route's loop (depot start, mining-site start, Trim window)
 
-Status: PLAN rev 2, 2026-12-12, on main d7d79fd. Owner rulings of 2026-12-12 are binding (section 1).
+Status: PLAN rev 3, 2026-12-12, on main d7d79fd. Owner rulings of 2026-12-12 are binding (section 1).
 Analysis for the owner: https://claude.ai/artifact/HHP4D7sHptsDWPVVtrzr9M
 
 ## 0. Problem
@@ -46,14 +46,22 @@ What exists (verified in code):
   working before the transports").
 - R5. The miner may be separate from the refiner: route 1 extracts ore and delivers it to a
   refinery, route 2 takes fuel from the refinery. Must work naturally.
-- R6. A new route starts at the LAUNCH (today's automatic origin). The player trims afterwards.
+- R6. A new route starts at the LAUNCH by default (today's automatic origin): the Trim window
+  opens at creation with everything ticked (R10).
 - R7. A ship left docked at the delivery depot gets no route (an undock is still required). The
   list of missions that cannot become routes says the mission did not end with an undocking.
   Keep it simple.
 - R9. Trim UI (14:37Z): "use the start-end checkbox system to trim like we have for Mission loops,
   probably in a separate window and a Trim button in the route dropdown". The owner sees the
-  planned UI before it is built. Mock: https://claude.ai/artifact/H4TrG7iqKeBVy1dT1a1GKj . Open
-  card: may the END be trimmed too (drop the last stops; recommended) or the start only.
+  planned UI before it is built. Mock: https://claude.ai/artifact/H4TrG7iqKeBVy1dT1a1GKj . Card
+  answered 15:14Z: "Start and end" (the last stops can be dropped too).
+- R10 (15:23Z). "put Trim below Log; and we should show the Trim window when we create the route
+  so the player can choose exactly what shape they wants the route to be". Create route opens the
+  window in create mode; it replaces the `Create Supply Route?` confirm box (supervisor reading,
+  shown to the owner in the mock).
+- R11 (15:26Z). "the docked segments - this is dead time, should be grayed out and enabled only if
+  previous section is selected; otherwise it makes no sense to start a route with a docked
+  segment". A docked row is never the first ticked row.
 - R8. Opus agents implement, a clean-context Opus agent reviews every PR, Fable supervises and
   reviews the finished work.
 - Standing: logistics has no money; committed recordings are immutable; no time paradoxes; the Trim
@@ -86,12 +94,13 @@ sealed class RouteTrimChoice { RouteStartChoice Start; string EndWindowId; }  //
 
 An END choice names the cargo window whose dock ends the run: windows after it are ignored (their
 deliveries and pickups do not happen), the span ends at its dock, and it must keep a non-empty
-delivery or load after the clamp. The END choice is built as its own commit so it can be dropped
-if the owner picks "start only" (R9 card).
+delivery or load after the clamp (R9: the owner picked "Start and end").
 
-Creation does not change (R6): `RouteCandidate`, the candidate list, the create dialog and
-`CreatePausedFromCandidate` keep passing no choice. A tree is a candidate exactly when the Default
-analysis is eligible, as today. (Later: a tree that is only eligible when trimmed.)
+Creation (R10): the candidate list is unchanged (a tree is a candidate exactly when the Default
+analysis is eligible, as today; later: a tree that is only eligible when trimmed), but
+`RouteCreationService.CreatePausedFromCandidate` takes an optional `RouteTrimChoice` (null =
+today) so the window in create mode can create the trimmed shape directly. The seam's
+`action=create` gains the same optional `start=` / `end=` args as `action=trim`.
 
 Trimming an EXISTING route is `Logistics/RouteTrimService.cs` (new, pure except for the store
 write in Apply):
@@ -105,10 +114,20 @@ write in Apply):
   after the last undock (always excluded, drawn greyed). Rows come from the DEFAULT analysis of
   the tree plus the start options, never from the route's current trim, so every trim can be
   undone.
+- Row rules (R11). The rows the player really chooses are the MOVING / WORKING rows: `LaunchLeg`,
+  `Flight`, `Mining`. A `DockedStop` row is dead time: drawn greyed, its checkbox enabled only
+  while the row before it is ticked, ticked by default with it, and unticked automatically when
+  that row is unticked. `NormalizeTicks(sections, ticked[], changedIndex)` applies those
+  consequences after each click (pure, tested).
 - `SelectionToChoice(sections, ticked[])` maps ticked rows to a `RouteTrimChoice` or a refusal:
-  the ticked rows must be one unbroken run; its first row must be the launch leg (Default), a
-  docked stop that can start (Stop) or the mining row (Harvest); its last row must be a docked
-  stop. Reasons are short player sentences (shown in the window's hover strip).
+  the ticked rows must be one unbroken run. First ticked row: the launch leg = Default; a `Flight`
+  row = Stop start at the depot that flight DEPARTS from (the docked row before it; refused with a
+  sentence when that depot cannot start a route: no load there, a grapple, nothing delivered
+  after the clamp); the `Mining` row = Harvest. A docked row is never first. The END is the stop
+  the last ticked `Flight` row arrives at, whether or not its docked row is ticked (docked time at
+  the last stop is never in the span); when that is the last stop of the recording the END choice
+  is null. A selection whose last ticked row is `Mining` or `LaunchLeg` with no stop is refused.
+  Reasons are short player sentences (shown in the window's hover strip).
 - `Preview(route, choice)` runs the analysis and `RouteBuilder.BuildRoute` into a scratch `Route`
   (no store write) and returns origin, stops with clamped manifests, transit, and what is no
   longer delivered compared with the Default run.
@@ -224,11 +243,17 @@ Mirror the new clock field in `RouteLoadReconcile.ClockDefinitionMatches`,
 
 ### 2.7 UI: the Trim button and the Trim window (R9)
 
-Built only after the owner approves the mock. No change to the create dialog or the candidate
-rows.
+Built after the owner has seen the mock (R9, R10, R11 are his changes to it).
 
+- Create mode (R10): `Create route` on a candidate row opens the window titled `Parsek - Create
+  Route: <default name>` with every row ticked (the tail excluded), a `Route:` result line, and
+  the buttons `Create Paused`, `Create and Activate`, `Cancel`. It replaces the
+  `ParsekLogisticsCreateRouteConfirm` dialog: remove the dialog, its `raise popup=createroute`
+  seam row and its design-gui-inventory row in the same PR (22 dialogs -> 21), and keep the
+  summary facts the dialog showed (origin, destination, cargo, picks up, transit) in the result
+  lines.
 - Route detail block (`LogisticsWindowUI.Detail.cs`): a new full-width single `Trim...` on its own
-  line under `Add docked modules` (both modes; `Link round-trip...` moves down one line). Greyed
+  line under `Log` (both modes; `Add docked modules` and `Link round-trip...` move down one line). Greyed
   with its reason on hover when Apply would be refused for a standing reason (`Pause the route to
   trim it`, `A run is under way; trim after it has delivered`, `The mission this route was built
   from no longer exists`). Hover otherwise: `Choose which part of the recorded flight this route
@@ -237,7 +262,7 @@ rows.
   `LogTableWindowFrame`: header row, body box, hover strip). Columns `Use` (checkbox), `Section`,
   `Starts`, `Takes`, `Cargo`. Rows are `RouteTrimService.BuildSections` in Mission Profile wording:
   `Launch from <site>, flight to <depot>`, `Docked at <depot>` (`loads ...` / `delivers ...`),
-  `Flight to <depot>`, `Mining and refining on <body>` (`makes ...`), `After undocking from
+  `Flight from <depot> to <depot>`, `Mining and refining on <body>` (`makes ...`), `After undocking from
   <depot>` (unticked, disabled, `always left out: a route ends at its last dock`).
 - Under the rows: `Now: <from> -> <to>. Delivers ... One run takes ...`, `After trim: ...` (the
   preview, green label), and one amber line naming cargo that is no longer delivered or, for a
