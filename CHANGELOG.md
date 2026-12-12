@@ -165,6 +165,8 @@ Not released yet.
 
 ### Fixed
 
+- **Hovering a long help text no longer widens a Parsek window,** such as a mission's event chain in
+  the Missions window.
 - **A supply route no longer shows Broken after a reload** when nothing about its flight changed.
   (ROUTE-PROOF-HASH-EMPTY-VS-NULL)
 - **A route's ghost draws only the transporter at a middle stop,** and leaves no stop ghost behind.
