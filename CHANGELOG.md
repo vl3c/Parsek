@@ -167,8 +167,6 @@ Not released yet.
 
 - **A supply route no longer shows Broken after a reload** when nothing about its flight changed.
   (ROUTE-PROOF-HASH-EMPTY-VS-NULL)
-- **Supply routes to a Mun or Duna station no longer pause as "station moved"** when it never moved.
-  (ROUTE-STATION-SPEED-CHECK-FALSE-MOVED)
 - **A route's ghost draws only the transporter at a middle stop,** and leaves no stop ghost behind.
   (ROUTE-MIDDLE-STOP-STATION-GHOST)
 - **Send on a paused supply route starts its run at the press,** so the delivery ghost is seen
