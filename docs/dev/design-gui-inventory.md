@@ -3,6 +3,18 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-12, the supply route station hold and the loop stop wording (todo
+LOOPED-DOCK-LIVE-STATION review follow-up E1, owner request V 2026-12-12,
+`docs/dev/design-mission-phasing-alignment.md` 5.8 / 5.9): two screen messages join (3.14,
+**105** producers, was 103): `Supply route <route> paused: <station> ...` when a loop route is
+held because its station left the recorded orbit, and `Supply route <route> resumed: <station>
+is back on its recorded orbit` when the hold ends (`StationLoopCancel.ObserveRouteHold`, one per
+transition, at most one per route every 10 s, never on the first tick after a load or a pause).
+The loop stop message now names the cause and the fix (`Loop stopped: <station> was moved off
+the orbit <mission> docked with. Put it back on that orbit to resume.`, the owner's wording, and the speed, other
+body, unstable and gone variants). The Logistics hold text (existing row and hover) names the
+station's cause. No new window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-11, the looped station dock stops and resumes (todo
 LOOPED-DOCK-LIVE-STATION step 6, `docs/dev/design-mission-phasing-alignment.md` 5.8): two screen
 messages join (3.14, **103** producers, was 101): `Loop stopped: <station> is no longer on the
@@ -1738,7 +1750,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (103 producers)
+### 3.14 Screen messages (105 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1785,6 +1797,10 @@ second, so one countdown is one event). Two have joined (103, 2026-12-11, todo
 LOOPED-DOCK-LIVE-STATION step 6): `Loop stopped: <station> is no longer on the orbit <mission>
 was recorded to` and `Loop resumed: <station> is back on the orbit <mission> was recorded to`
 (`Missions/StationLoopCancel.Observe`), one per transition of a looped station mission.
+Two have joined (105, 2026-12-12, todo LOOPED-DOCK-LIVE-STATION review follow-up E1):
+`Supply route <route> paused: <station> ...` and `Supply route <route> resumed: <station> is back
+on its recorded orbit` (`Missions/StationLoopCancel.ObserveRouteHold`), one per transition of a
+loop route held for its station; the loop pair's wording now names the cause and the fix.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1798,7 +1814,7 @@ was recorded to` and `Loop resumed: <station> is back on the orbit <mission> was
 | Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
-| Looped station dock | 2 (`Missions/StationLoopCancel.cs`) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit, `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11) |
+| Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |

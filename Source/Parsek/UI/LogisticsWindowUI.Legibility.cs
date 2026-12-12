@@ -237,7 +237,7 @@ namespace Parsek
                 return;
             const RouteDispatchEvaluator.EligibilityFailureKind kind =
                 RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost;
-            string detail = RouteStationOrbitGate.FormatDetail(stationStop, reading.Class);
+            string detail = RouteStationOrbitGate.FormatDetail(stationStop, reading);
             bool recorded = route.LastHoldKind == kind
                 && string.Equals(route.LastHoldDetail, detail, System.StringComparison.Ordinal);
             leg.HoldShort = LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0);
