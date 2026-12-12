@@ -6,7 +6,7 @@
 
 *One timeline you can rewind: fly missions in parallel, re-fly the stages you dropped, and run supply routes that fly themselves.*
 
-**Time-rewind mission recording and logistics for KSP1.** A persistent universe on a single timeline: finish a mission and go back to fly a new one in parallel, turn a cargo run into an automated supply route that keeps delivering to the vessels it docked with, go back and fly the stages you dropped, and get a NASA-style profile of every mission.
+**Time-rewind mission recording and logistics for KSP1.** A persistent universe on a single timeline: finish a mission and go back to fly a new one in parallel, turn a cargo run into an automated supply route that keeps delivering to the vessels it docked with, go back and fly the stages you dropped, rewatch any of your missions, and get a NASA-style profile of every mission.
 
 > **Developed with AI assistance.** Parsek's code and documentation are written with AI (Claude Code) under human supervision, so treat everything in this repository as AI-generated.
 
@@ -34,9 +34,12 @@ When you stage or undock, a piece you did not fly that has a probe core or crew,
 
 Every mission gets a NASA-style mission profile, built automatically from what you flew. It lists the phases (Ascent, Kerbin orbit, Transfer to Mun, Mun orbit, Reentry) and names each burn, stage separation, docking and landing, with its time, the delta-v spent and left, and the orbit reached.
 
+### Mission Rewatch
+
+Rewatch any of your missions from the Space Center: it replays from launch to the end with the camera following its ships, you can warp ahead to any later row of its profile, and when it ends you are back exactly where you were.
+
 ### Also
 
-- **Mission Rewatch** - from the Space Center, replay a past mission from launch to the end with the camera following its ships, warp ahead to any later row of its profile, then return to exactly where you were.
 - **Follow any ghost** - point the camera at any ghost vessel and follow it. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
 - **Missions and Timeline windows** - every flight is a mission with a step-by-step log, and the Timeline lists every flight and career event in time order. On KSP's own screens, anything a later flight needs is greyed out with a short reason.
 
