@@ -1187,6 +1187,90 @@ namespace Parsek.Logistics
             return harvested;
         }
 
+        /// <summary>One D5 bridged boundary gain (plan D5) found for a mining-site start.</summary>
+        internal sealed class BridgedHarvestGain
+        {
+            /// <summary>Where the gain lands: the later leg's StartUT.</summary>
+            public double BoundaryUT;
+            public Dictionary<string, double> Witnessed;
+            public Dictionary<string, double> Plausible;
+        }
+
+        /// <summary>
+        /// The D5 bridged boundary gains of a mining-site start
+        /// (plan-route-loop-start-choice.md 2.4): every chain seam leg N -> N+1
+        /// where one side is in <paramref name="harvestRecordings"/>, the seam lies
+        /// at or after <paramref name="fromUT"/> (leg N ended at or after it, so
+        /// both legs' sides of the seam are inside the loop), both legs carry a
+        /// run manifest of the same pid scope, a converter was open at the
+        /// boundary and its window was not under the free-inputs cheat. The same
+        /// gates as <see cref="ComputeHarvestedTotals"/>; an optimizer-cut piece
+        /// carries no run manifest, so a cut seam never bridges (the split keeps
+        /// a straddling window whole on the first half instead). Pure.
+        /// </summary>
+        internal static List<BridgedHarvestGain> CollectBridgedHarvestGains(
+            RecordingTree tree, List<Recording> harvestRecordings, double fromUT)
+        {
+            var gains = new List<BridgedHarvestGain>();
+            if (tree?.Recordings == null || harvestRecordings == null || harvestRecordings.Count == 0)
+                return gains;
+            var members = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < harvestRecordings.Count; i++)
+            {
+                if (harvestRecordings[i]?.RecordingId != null)
+                    members.Add(harvestRecordings[i].RecordingId);
+            }
+
+            var ids = new List<string>(tree.Recordings.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            for (int r = 0; r < ids.Count; r++)
+            {
+                Recording legN1 = tree.Recordings[ids[r]];
+                Recording legN = FindChainPredecessor(tree, legN1);
+                if (legN == null || !(members.Contains(legN.RecordingId) || members.Contains(legN1.RecordingId)))
+                    continue;
+                if (legN.EndUT < fromUT)
+                    continue;
+                BridgedHarvestGain gain = TryBridge(legN, legN1);
+                if (gain != null)
+                    gains.Add(gain);
+            }
+            return gains;
+        }
+
+        private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1)
+        {
+            RouteRunCargoManifest mN = legN.RouteRunManifest;
+            RouteRunCargoManifest mN1 = legN1.RouteRunManifest;
+            if (mN == null || mN1 == null || mN1.StartTransportResources == null)
+                return null;
+            if (!ScopeEquals(ToScopeSet(mN.TransportPartPersistentIds), ToScopeSet(mN1.TransportPartPersistentIds)))
+                return null;
+            if (!WindowOpenAtBoundary(legN, legN1) || BoundaryWindowFreeInputsCheat(legN, legN1))
+                return null;
+
+            var gain = new BridgedHarvestGain
+            {
+                BoundaryUT = legN1.StartUT,
+                Witnessed = new Dictionary<string, double>(StringComparer.Ordinal),
+                Plausible = new Dictionary<string, double>(StringComparer.Ordinal)
+            };
+            Dictionary<string, double> rates = BoundaryPlausibleRates(legN, legN1);
+            double gapSeconds = legN1.StartUT - legN.EndUT;
+            foreach (KeyValuePair<string, ResourceAmount> kvp in mN1.StartTransportResources)
+            {
+                if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
+                    continue;
+                double delta = kvp.Value.amount - GetAmount(mN.EndTransportResources, kvp.Key);
+                if (delta <= 0.0)
+                    continue;
+                AddTo(gain.Witnessed, kvp.Key, delta);
+                AddTo(gain.Plausible, kvp.Key,
+                    Math.Min(delta, RouteHarvestCapture.ComputePlausibleLimit(rates, kvp.Key, gapSeconds)));
+            }
+            return gain.Witnessed.Count > 0 ? gain : null;
+        }
+
         // D5 bridge condition (c): leg N's LAST window closed at the recording
         // stop, or leg N+1's FIRST window opened at the recording start.
         private static bool WindowOpenAtBoundary(Recording legN, Recording legN1)

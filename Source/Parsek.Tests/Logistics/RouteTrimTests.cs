@@ -532,9 +532,9 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteAnalysisEngine.TrimRefusal.StartIsDefaultOrigin, result.TrimRefusalReason);
         }
 
-        // catches: the mining start being reached before Step C builds it.
+        // catches: a mining start offered on a flight that mined nothing.
         [Fact]
-        public void Analyze_HarvestStart_NotBuiltYet_Refused()
+        public void Analyze_HarvestStart_NothingMined_Refused()
         {
             RecordingTree tree = BuildKscShuttleTree();
 
@@ -543,10 +543,10 @@ namespace Parsek.Tests.Logistics
                 new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
 
             Assert.False(result.IsEligible);
-            Assert.Equal(RouteAnalysisEngine.TrimRefusal.HarvestStartNotBuilt, result.TrimRefusalReason);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, result.TrimRefusalReason);
             // A Quiet caller still gets the verdict line (rate-limited).
             Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim refused")
-                && l.Contains("reason=harvest-start-not-built"));
+                && l.Contains("reason=no-contributing-harvest"));
         }
 
         // catches (C7 through the analysis): stored parts follow the same clamp.

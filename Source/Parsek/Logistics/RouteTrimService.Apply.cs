@@ -415,6 +415,7 @@ namespace Parsek.Logistics
             to.CreationTreeRecordingIds = from.CreationTreeRecordingIds;
             to.RecordedDockUT = from.RecordedDockUT;
             to.RecordedOriginUndockUT = from.RecordedOriginUndockUT;
+            to.SpanStartFloorUT = from.SpanStartFloorUT;
             to.StartKind = from.StartKind;
             to.StartWindowId = from.StartWindowId;
             to.EndWindowId = from.EndWindowId;

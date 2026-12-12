@@ -16,7 +16,11 @@ namespace Parsek.Logistics
         /// <summary>From one cargo stop's undock to the next stop's dock.</summary>
         Flight = 2,
 
-        /// <summary>The mining stretch of a Harvest start (Step C fills it).</summary>
+        /// <summary>
+        /// The mining stretch of a Harvest start: from T, the first harvest window that
+        /// made delivered cargo, to the departure toward the next stop. Cut out of the
+        /// moving row that holds T; never an end.
+        /// </summary>
         Mining = 3,
 
         /// <summary>After the last undock: never part of a route.</summary>
@@ -60,7 +64,8 @@ namespace Parsek.Logistics
         /// <summary>Mining: the body mined on; null otherwise.</summary>
         public string BodyName;
 
-        /// <summary>DockedStop: what the Default run loads and delivers there.</summary>
+        /// <summary>DockedStop: what the Default run loads and delivers there. Mining: what
+        /// the mining makes per run (in <see cref="Load"/>).</summary>
         public Dictionary<string, double> Load;
         public List<InventoryPayloadItem> InventoryLoad;
         public Dictionary<string, double> Delivery;
@@ -209,6 +214,8 @@ namespace Parsek.Logistics
             set.Rows.Add(TailRow(tree, windows[windows.Count - 1]));
 
             int startable = FillStartAndEnd(set, tree);
+            if (InsertMiningRow(set, tree))
+                startable++;
             TickForChoice(set, currentTrim);
 
             int ticked = 0;
@@ -425,6 +432,103 @@ namespace Parsek.Logistics
                 }
             }
             return startable;
+        }
+
+        /// <summary>
+        /// Cuts the Mining row (plan 2.4) out of the moving row that holds T when a Quiet
+        /// Harvest analysis of <paramref name="tree"/> is eligible: the part before T keeps
+        /// its kind and start (it arrives at no stop, so it is never an end), the Mining row
+        /// runs from T to the departure toward the next stop (the end of the last harvest
+        /// window opened before that stop's dock), and a Flight row from there to the stop
+        /// keeps the arrival (it cannot start a route: the mining before it is the start).
+        /// True when the row was added.
+        /// </summary>
+        private static bool InsertMiningRow(RouteTrimSectionSet set, RecordingTree tree)
+        {
+            RouteAnalysisResult probe = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
+            if (probe == null || !probe.IsEligible || !(probe.HarvestStartUT > 0.0))
+            {
+                ParsekLog.Verbose(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} no mining row " +
+                    $"reason={RefusalOf(probe)}");
+                return false;
+            }
+            double t = probe.HarvestStartUT;
+            for (int i = 0; i < set.Rows.Count; i++)
+            {
+                RouteTrimSection row = set.Rows[i];
+                if (row.Kind != RouteTrimSectionKind.LaunchLeg && row.Kind != RouteTrimSectionKind.Flight)
+                    continue;
+                double arrivalUT = row.StartUT + row.DurationSeconds;
+                if (!(t >= row.StartUT && t < arrivalUT))
+                    continue;
+
+                double departureUT = MiningDepartureUT(tree, t, arrivalUT);
+                RouteTrimSection mining = new RouteTrimSection
+                {
+                    Kind = RouteTrimSectionKind.Mining,
+                    StartUT = t,
+                    DurationSeconds = departureUT - t,
+                    BodyName = probe.FirstHarvestWindow?.BodyName,
+                    Load = probe.PlausibleHarvestedManifest != null && probe.PlausibleHarvestedManifest.Count > 0
+                        ? new Dictionary<string, double>(probe.PlausibleHarvestedManifest)
+                        : null,
+                    CanStartHere = true,
+                    EndRefusal = RouteTrimRefusals.EndsAtMining
+                };
+                RouteTrimSection departure = new RouteTrimSection
+                {
+                    Kind = RouteTrimSectionKind.Flight,
+                    StartUT = departureUT,
+                    DurationSeconds = arrivalUT - departureUT,
+                    WindowId = row.WindowId,
+                    CargoWindowNumber = row.CargoWindowNumber,
+                    ToEndpoint = row.ToEndpoint,
+                    StartRefusal = RouteTrimRefusals.DepartsMining,
+                    CanEndHere = row.CanEndHere,
+                    EndRefusal = row.EndRefusal
+                };
+                // The part before T arrives nowhere.
+                row.DurationSeconds = t - row.StartUT;
+                row.WindowId = null;
+                row.CargoWindowNumber = 0;
+                row.ToEndpoint = null;
+                row.CanEndHere = false;
+                row.EndRefusal = RouteTrimRefusals.EndsAtMining;
+                set.Rows.Insert(i + 1, mining);
+                set.Rows.Insert(i + 2, departure);
+                ParsekLog.Info(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} mining row " +
+                    $"startUT={t.ToString("R", IC)} departureUT={departureUT.ToString("R", IC)} " +
+                    $"body={mining.BodyName ?? "<none>"} cutRow={i.ToString(IC)} kind={row.Kind}");
+                return true;
+            }
+            ParsekLog.Info(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} no mining row " +
+                $"reason=start-outside-moving-rows startUT={t.ToString("R", IC)}");
+            return false;
+        }
+
+        // Where the transport leaves the mining site: the latest end of a harvest window
+        // that opened in [startUT, arrivalUT), at most the arrival.
+        private static double MiningDepartureUT(RecordingTree tree, double startUT, double arrivalUT)
+        {
+            double departure = startUT;
+            if (tree?.Recordings != null)
+            {
+                foreach (Recording rec in tree.Recordings.Values)
+                {
+                    if (rec?.RouteHarvestWindows == null)
+                        continue;
+                    for (int w = 0; w < rec.RouteHarvestWindows.Count; w++)
+                    {
+                        RouteHarvestWindow hw = rec.RouteHarvestWindows[w];
+                        if (hw == null || hw.IsOpen || hw.StartUT < startUT || hw.StartUT >= arrivalUT)
+                            continue;
+                        if (hw.EndUT > departure)
+                            departure = hw.EndUT;
+                    }
+                }
+            }
+            return Math.Min(departure, arrivalUT);
         }
 
         /// <summary>The analysis refusal of <paramref name="probe"/>: its trim token, else its status.</summary>

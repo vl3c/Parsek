@@ -20,6 +20,7 @@ namespace Parsek.Logistics
         internal const string TailTicked = "trim-tail-ticked";
         internal const string EndsWithoutStop = "trim-ends-without-stop";
         internal const string EndsAtMining = "trim-ends-at-mining";
+        internal const string DepartsMining = "trim-departs-mining";
 
         // ---- apply and the seam ----
         internal const string ArgInvalid = "trim-arg-invalid";
@@ -55,6 +56,7 @@ namespace Parsek.Logistics
                 case TailTicked: return "The flight after the last stop is never part of a route.";
                 case EndsWithoutStop: return "The route must end at a stop.";
                 case EndsAtMining: return "The route must end at a stop, not at the mining site.";
+                case DepartsMining: return "A route that mines starts at the mining site; tick it too.";
                 case ArgInvalid: return "That trim choice is not valid.";
                 case NotEligible: return UnknownSentence;
                 case RouteMissing: return "That route no longer exists.";
@@ -73,8 +75,8 @@ namespace Parsek.Logistics
         {
             switch (token)
             {
-                case "harvest-start-not-built":
-                    return "A route cannot start at a mining site yet.";
+                case "no-contributing-harvest":
+                    return "Nothing mined on this flight is delivered at a later stop.";
                 case "unknown-start-kind":
                     return "That start is not known.";
                 case "no-tree":
@@ -95,7 +97,7 @@ namespace Parsek.Logistics
                 case "start-is-default-origin":
                     return "The route already starts at that stop.";
                 case "no-delivery-after-clamp":
-                    return "Nothing loaded at that stop is delivered later.";
+                    return "Nothing taken on after the start is delivered later.";
                 case "every-stop-is-origin":
                     return "Every later stop is the starting depot itself.";
                 case "end-not-after-start":

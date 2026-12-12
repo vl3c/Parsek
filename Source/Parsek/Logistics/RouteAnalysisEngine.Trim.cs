@@ -15,7 +15,7 @@ namespace Parsek.Logistics
         /// <summary>Refusal tokens of a trimmed analysis (<see cref="RouteAnalysisResult.TrimRefusalReason"/>).</summary>
         internal static class TrimRefusal
         {
-            internal const string HarvestStartNotBuilt = "harvest-start-not-built";
+            internal const string NoContributingHarvest = "no-contributing-harvest";
             internal const string UnknownStartKind = "unknown-start-kind";
             internal const string NoTree = "no-tree";
             internal const string StartWindowNotFound = "start-window-not-found";
@@ -40,10 +40,8 @@ namespace Parsek.Logistics
             RouteAnalysisLogMode logMode)
         {
             RouteStartKind kind = RouteTrimChoice.StartKindOf(trim);
-            if (kind == RouteStartKind.Harvest)
-                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
-                    TrimRefusal.HarvestStartNotBuilt, tree, trim, default, logMode);
-            if (kind != RouteStartKind.Stop && kind != RouteStartKind.Default)
+            if (kind != RouteStartKind.Stop && kind != RouteStartKind.Default
+                && kind != RouteStartKind.Harvest)
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.UnknownStartKind, tree, trim, default, logMode);
 
@@ -69,7 +67,9 @@ namespace Parsek.Logistics
             }
 
             if (kind == RouteStartKind.Stop)
-                return AnalyzeStopStart(ordered, originRec, tree, trim, logMode);
+                return AnalyzeStopStart(ordered, originRec, tree, sourcePathIds, trim, logMode);
+            if (kind == RouteStartKind.Harvest)
+                return AnalyzeHarvestStart(ordered, tree, sourcePathIds, trim, logMode);
 
             // Default start with an end window: the untrimmed analysis over the
             // windows up to the end.
@@ -101,13 +101,17 @@ namespace Parsek.Logistics
         /// the loop and W's own delivery side is dropped. The later windows'
         /// deliveries pass the provenance clamp (plan 2.3), which replaces the
         /// run-level gain and flow-closure gates: an untracked gain or a flow
-        /// that does not close is simply not delivered. A stop left with neither
+        /// that does not close is simply not delivered. What the transport mined
+        /// after the start undock joins each later stop's pool (plan 2.3's
+        /// harvest term, the same windows and bridges a Harvest start reads),
+        /// so mined cargo is delivered without a debit. A stop left with neither
         /// a delivery nor a load is dropped.
         /// </summary>
         private static RouteAnalysisResult AnalyzeStopStart(
             List<WindowOnRecording> ordered,
             Recording originRec,
             RecordingTree tree,
+            HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             RouteAnalysisLogMode logMode)
         {
@@ -168,18 +172,11 @@ namespace Parsek.Logistics
             if (reject != null)
                 return StampTrim(reject, trim);
 
-            var clampStops = new List<RouteProvenanceClampStop>(built.Count - 1);
-            for (int i = 1; i < built.Count; i++)
-            {
-                clampStops.Add(new RouteProvenanceClampStop
-                {
-                    Delivery = built[i].Resources,
-                    InventoryDelivery = built[i].Inventory,
-                    Load = built[i].LoadResources,
-                    InventoryLoad = built[i].LoadInventory,
-                    HarvestBefore = null
-                });
-            }
+            List<PerWindowManifests> later = built.GetRange(1, built.Count - 1);
+            List<Dictionary<string, double>> harvestBefore = HarvestBeforeEachStop(
+                tree, CollectHarvestWindows(tree, sourcePathIds), later, w.UndockUT, plausible: true,
+                out int harvestBridges);
+            List<RouteProvenanceClampStop> clampStops = ClampStops(later, harvestBefore);
             RouteProvenanceClampResult clamp =
                 RouteProvenanceClamp.Apply(origin.LoadResources, origin.LoadInventory, clampStops);
 
@@ -237,6 +234,8 @@ namespace Parsek.Logistics
                 $"droppedStops={droppedStops.ToString(CultureInfo.InvariantCulture)} " +
                 $"clampReduced={clamp.ReducedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"clampDropped={clamp.DroppedEntries.ToString(CultureInfo.InvariantCulture)} " +
+                $"harvest=[{FormatAmounts(SumPools(harvestBefore))}] " +
+                $"harvestBridges={harvestBridges.ToString(CultureInfo.InvariantCulture)} " +
                 $"originDraw=[{FormatAmounts(clamp.OriginDraw)}] " +
                 $"originDrawParts={clamp.OriginInventoryDraw.Count.ToString(CultureInfo.InvariantCulture)}");
 

@@ -125,6 +125,19 @@ namespace Parsek.Logistics
                 return new RouteBuildOutcome { RejectReason = "trim-choice-mismatch" };
             }
             bool isStopStart = analysis.StartKind == RouteStartKind.Stop;
+            // A mining-site start (plan 2.4) begins at T, the first contributing
+            // harvest window's open, which lies inside a recording: the backing
+            // mission's span floor clips the carrier there.
+            bool isHarvestStart = analysis.StartKind == RouteStartKind.Harvest;
+            if (isHarvestStart && (committedTree == null || !analysis.IsHarvestOrigin
+                || analysis.FirstHarvestWindow == null || !(analysis.HarvestStartUT > 0.0)))
+            {
+                ParsekLog.Info(Tag,
+                    $"BuildRoute rejected: harvest-start-unresolvable source={source.RecordingId ?? "<none>"} " +
+                    $"tree={(committedTree != null ? committedTree.Id ?? "<none>" : "<null>")} " +
+                    $"harvestStartUT={analysis.HarvestStartUT.ToString("R", CultureInfo.InvariantCulture)}");
+                return new RouteBuildOutcome { RejectReason = "harvest-start-unresolvable" };
+            }
 
             // (CRE-4) Root-unresolvable reject. The route span is [root.StartUT ..
             // undockUT] and the loop clock's anchor / epoch is rootLaunchUT. When a
@@ -179,7 +192,7 @@ namespace Parsek.Logistics
             }
             double spanStartUT = isMidTreeOrigin
                 ? analysis.OriginConnectionWindow.UndockUT
-                : rootLaunchUT;
+                : isHarvestStart ? analysis.HarvestStartUT : rootLaunchUT;
 
             // M4a (plan D4): resolve the ordered per-stop collection. A1 fills
             // analysis.Stops ascending by DockUT (single entry on a single-window
@@ -346,7 +359,34 @@ namespace Parsek.Logistics
                 }
             }
 
-            if (TryResolveRouteOrigin(analysis, source, originRec, isStopStart,
+            if (isHarvestStart)
+            {
+                excludedIntervalKeys.UnionWith(
+                    RouteBackingMission.ComputeHarvestStartExcludedIntervalKeys(
+                        committedTree, spanStartUT,
+                        new List<string> { (lastAnalysisStop.SourceRecording ?? source).RecordingId },
+                        IntermediateStopDockUTs(analysisStops)));
+                // The carrier interval that straddles T starts before it (the
+                // floor clips it), so the derived start may only be earlier.
+                bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
+                    committedTree, excludedIntervalKeys,
+                    out double selectionStartUT, out double selectionEndUT);
+                if (!spanResolved
+                    || selectionStartUT > spanStartUT + OriginSpanMatchToleranceSeconds
+                    || Math.Abs(selectionEndUT - recordedDockUT) > OriginSpanMatchToleranceSeconds)
+                {
+                    ParsekLog.Info(Tag,
+                        $"BuildRoute rejected: harvest-span-mismatch source={source.RecordingId ?? "<none>"} " +
+                        $"tree={committedTree.Id ?? "<none>"} " +
+                        $"expectedStart<={spanStartUT.ToString("R", ic)} expectedEnd={recordedDockUT.ToString("R", ic)} " +
+                        $"derivedStart={(spanResolved ? selectionStartUT.ToString("R", ic) : "<none>")} " +
+                        $"derivedEnd={(spanResolved ? selectionEndUT.ToString("R", ic) : "<none>")} " +
+                        $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)}");
+                    return new RouteBuildOutcome { RejectReason = "harvest-span-mismatch" };
+                }
+            }
+
+            if (TryResolveRouteOrigin(analysis, source, originRec, isStopStart || isHarvestStart,
                     out RouteEndpoint origin, out string originLabel,
                     out bool isKscOrigin, out bool isHarvestOrigin,
                     out bool isPickupOrigin) is { } originReject)
@@ -539,7 +579,10 @@ namespace Parsek.Logistics
                 // launch-rooted routes (sparse in the codec). Anchors the
                 // M-MIS-9 start-side freeze prong.
                 RecordedOriginUndockUT = isMidTreeOrigin ? spanStartUT : -1.0,
-                StartKind = isStopStart ? RouteStartKind.Stop : RouteStartKind.Default,
+                StartKind = isStopStart ? RouteStartKind.Stop
+                    : isHarvestStart ? RouteStartKind.Harvest
+                    : RouteStartKind.Default,
+                SpanStartFloorUT = isHarvestStart ? spanStartUT : -1.0,
                 StartWindowId = isStopStart ? analysis.StartWindowId : null,
                 EndWindowId = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId,
                 LoopAnchorUT = loopAnchorUT,
@@ -564,6 +607,16 @@ namespace Parsek.Logistics
                     $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)} " +
                     $"cost=[{FormatCostManifest(costManifest, ic)}] " +
                     $"costParts={inventoryCostManifest.Count.ToString(ic)}");
+            }
+            if (isHarvestStart)
+            {
+                ParsekLog.Info(Tag,
+                    $"Built route loop start id={routeId} startKind=Harvest " +
+                    $"window={analysis.FirstHarvestWindow.WindowId ?? "<none>"} " +
+                    $"body={analysis.FirstHarvestWindow.BodyName ?? "<none>"} " +
+                    $"spanStartUT={spanStartUT.ToString("R", ic)} " +
+                    $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)} " +
+                    $"caps={(route.HarvestCaps?.Count ?? 0).ToString(ic)}");
             }
             if (!string.IsNullOrEmpty(route.EndWindowId))
             {
@@ -596,18 +649,19 @@ namespace Parsek.Logistics
             RouteAnalysisResult analysis,
             Recording source,
             Recording originRec,
-            bool isStopStart,
+            bool isTrimmedStart,
             out RouteEndpoint origin,
             out string originLabel,
             out bool isKscOrigin,
             out bool isHarvestOrigin,
             out bool isPickupOrigin)
         {
-            // A stop start's origin is its start window's depot, whatever the
-            // tree root proves (plan 2.2), so it skips the KSC and start-docked
-            // branches and takes the mid-tree one.
+            // A trimmed start's origin is its start, whatever the tree root
+            // proves: a stop start's is its start window's depot (plan 2.2, the
+            // mid-tree branch), a mining-site start's the mining site (plan 2.4,
+            // the harvest branch), so both skip the KSC and start-docked branches.
             isKscOrigin =
-                !isStopStart
+                !isTrimmedStart
                 && !string.IsNullOrEmpty(originRec.LaunchSiteName)
                 && HomeWorld.IsHomeBodyName(originRec.StartBodyName);
 
@@ -651,7 +705,7 @@ namespace Parsek.Logistics
                 };
                 originLabel = "ksc";
             }
-            else if (!isStopStart && RouteAnalysisEngine.HasDockedOriginProof(originRec))
+            else if (!isTrimmedStart && RouteAnalysisEngine.HasDockedOriginProof(originRec))
             {
                 RouteOriginProof originProof = originRec.RouteOriginProof;
                 if (!string.IsNullOrEmpty(originProof.StartDockedOriginBodyName))
@@ -743,7 +797,7 @@ namespace Parsek.Logistics
                     IsSurface = originWindowEndpoint.IsSurface
                 };
                 originLabel =
-                    (isStopStart ? "stop:pid=" : "midtree:pid=")
+                    (isTrimmedStart ? "stop:pid=" : "midtree:pid=")
                     + origin.VesselPersistentId.ToString(CultureInfo.InvariantCulture);
             }
             else if (analysis.IsHarvestOrigin && analysis.FirstHarvestWindow != null)
@@ -1246,7 +1300,13 @@ namespace Parsek.Logistics
             if (last == null)
                 return double.NaN;
             double spanStartUT;
-            if (analysis.IsMidTreeDockedOrigin)
+            if (analysis.StartKind == RouteStartKind.Harvest)
+            {
+                if (!(analysis.HarvestStartUT > 0.0))
+                    return double.NaN;
+                spanStartUT = analysis.HarvestStartUT;
+            }
+            else if (analysis.IsMidTreeDockedOrigin)
             {
                 if (analysis.OriginConnectionWindow == null)
                     return double.NaN;

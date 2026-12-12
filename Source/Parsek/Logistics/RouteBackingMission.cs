@@ -374,6 +374,107 @@ namespace Parsek.Logistics
             return excluded;
         }
 
+        /// <summary>
+        /// Mining-site counterpart of <see cref="ComputeStopStartExcludedIntervalKeys"/>
+        /// (plan-route-loop-start-choice.md 2.4 and 2.5) for a route whose loop starts at
+        /// T, the first contributing harvest window's open, which is no branch point.
+        /// Pure. Excludes every selectable interval that ends at or before T; every
+        /// interval of another owner line than the carrier that began before T, with
+        /// everything below it (a dropped stage, a parked transfer stage); and the
+        /// depot-side offshoot of every intermediate stop's undock. The carrier lines
+        /// are the owners of the intervals that straddle T and whose head leg is on the
+        /// way to the route's last stop (<paramref name="arrivalRecordingIds"/>, the
+        /// last stop's dock-merged recording: chain predecessors and branch parents),
+        /// so a separate miner that only fed the transport is not drawn. The carrier interval that straddles T stays; the backing
+        /// mission's span floor (<see cref="Mission.SpanStartFloorUT"/>) clips it to T.
+        /// Returns an empty set on any guard failure or when no carrier is found
+        /// (logged); the caller's span check then refuses the build.
+        /// </summary>
+        internal static HashSet<string> ComputeHarvestStartExcludedIntervalKeys(
+            RecordingTree tree, double startUT, IList<string> arrivalRecordingIds,
+            IList<double> intermediateStopDockUTs)
+        {
+            var excluded = new HashSet<string>();
+            var ic = CultureInfo.InvariantCulture;
+            if (tree?.Recordings == null || double.IsNaN(startUT) || double.IsInfinity(startUT)
+                || startUT <= 0.0 || arrivalRecordingIds == null || arrivalRecordingIds.Count == 0)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"ComputeHarvestStartExcludedIntervalKeys: guard tree={(tree == null ? "<null>" : tree.Id ?? "<null>")} " +
+                    $"startUT={startUT.ToString("R", ic)} -> empty");
+                return excluded;
+            }
+
+            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            List<MissionCompositionNode> roots = MissionCompositionBuilder.Build(structure);
+            if (roots == null || roots.Count == 0)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"ComputeHarvestStartExcludedIntervalKeys: no composition roots tree={tree.Id ?? "<null>"} -> empty");
+                return excluded;
+            }
+
+            HashSet<string> onTheWay = CollectAncestorRecordingIds(tree, new List<string>(arrivalRecordingIds));
+            double boundary = startUT + BoundaryEpsilonSeconds;
+            var carrierOwners = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < roots.Count; i++)
+                CollectHarvestCarrierOwners(roots[i], boundary, onTheWay, carrierOwners);
+            if (carrierOwners.Count == 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"ComputeHarvestStartExcludedIntervalKeys: no carrier interval holds the mining start " +
+                    $"tree={tree.Id ?? "<null>"} startUT={startUT.ToString("R", ic)} -> empty (the span check decides)");
+                return excluded;
+            }
+
+            int scanned = 0;
+            int endedBefore = 0;
+            int kept = 0;
+            var noUndockChildren = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < roots.Count; i++)
+                WalkAndClassifyStart(roots[i], boundary, noUndockChildren, excluded,
+                    ref scanned, ref endedBefore, ref kept);
+
+            var offshootLegIds = new HashSet<string>(StringComparer.Ordinal);
+            if (intermediateStopDockUTs != null)
+            {
+                for (int i = 0; i < intermediateStopDockUTs.Count; i++)
+                    AddUndockChildrenAfter(tree, intermediateStopDockUTs[i], offshootLegIds);
+            }
+            int walked = 0;
+            int preStart = 0;
+            int offshoots = 0;
+            for (int i = 0; i < roots.Count; i++)
+                WalkAndClassifyStopStart(roots[i], boundary, carrierOwners, offshootLegIds,
+                    inheritedExcluded: false, excluded, ref walked, ref preStart, ref offshoots);
+
+            ParsekLog.Verbose(Tag,
+                $"ComputeHarvestStartExcludedIntervalKeys: tree={tree.Id ?? "<null>"} " +
+                $"startUT={startUT.ToString("R", ic)} carriers=[{string.Join(",", SortedOrdinal(carrierOwners))}] " +
+                $"scanned={scanned.ToString(ic)} endedBefore={endedBefore.ToString(ic)} " +
+                $"preStartSeparations={preStart.ToString(ic)} intermediateOffshoots={offshoots.ToString(ic)} " +
+                $"excluded={excluded.Count.ToString(ic)}");
+            return excluded;
+        }
+
+        // The owner lines of the selectable intervals alive at the mining start
+        // whose head leg is on the way to the last stop.
+        private static void CollectHarvestCarrierOwners(
+            MissionCompositionNode node, double boundary, HashSet<string> onTheWay, HashSet<string> carrierOwners)
+        {
+            if (node == null)
+                return;
+            if (node.IsSelectable && !string.IsNullOrEmpty(node.HeadLegId)
+                && !string.IsNullOrEmpty(node.OwnerHeadId)
+                && node.StartUT < boundary && node.TimingEndUT > boundary
+                && onTheWay.Contains(StripSegMarker(node.HeadLegId)))
+            {
+                carrierOwners.Add(node.OwnerHeadId);
+            }
+            for (int i = 0; i < node.Children.Count; i++)
+                CollectHarvestCarrierOwners(node.Children[i], boundary, onTheWay, carrierOwners);
+        }
+
         // The owner lines of the selectable intervals that begin at the start
         // undock (within [minStartUT .. maxStartUT]) and are not its depot-side
         // offshoot: the cargo carrier's line.
@@ -908,6 +1009,20 @@ namespace Parsek.Logistics
                 }
             }
 
+            // Mining-site starts (plan 2.4) re-derive their start-side trim from
+            // the persisted span floor; no other route has one.
+            if (route.StartKind == RouteStartKind.Harvest && route.SpanStartFloorUT > 0.0)
+            {
+                HashSet<string> harvestStartTrim = ComputeHarvestStartExcludedIntervalKeys(
+                    tree, route.SpanStartFloorUT, new List<string> { route.DockMemberRecordingId },
+                    IntermediateStopDockUTs(route));
+                foreach (string key in harvestStartTrim)
+                {
+                    if (!route.ExcludedIntervalKeys.Contains(key) && autoExcluded.Add(key))
+                        startTrimAdded++;
+                }
+            }
+
             ParsekLog.Verbose(Tag,
                 $"ComputeAutoExcludedNewIntervalKeys: route={route.Id ?? "<no-id>"} " +
                 $"tree={tree.Id ?? "<null>"} scanned={scanned.ToString(ic)} " +
@@ -1180,6 +1295,8 @@ namespace Parsek.Logistics
             // (owner request 2026-12-12). Signature-gated and cached on the route.
             int stationLegKeys = 0;
             int hiddenPartRecordings = 0;
+            if (route.SpanStartFloorUT > 0.0)
+                mission.SpanStartFloorUT = route.SpanStartFloorUT;
             RouteIntermediateStopRender stopRender = ResolveIntermediateStopRender(route);
             if (stopRender != null)
             {

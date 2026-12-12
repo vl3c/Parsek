@@ -376,8 +376,8 @@ namespace Parsek.Tests.Logistics
                 new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
             Assert.False(harvest.Eligible);
             Assert.Equal(RouteTrimRefusals.NotEligible, harvest.Refusal);
-            Assert.Equal(RouteAnalysisEngine.TrimRefusal.HarvestStartNotBuilt, harvest.RefusalDetail);
-            Assert.Equal(RouteTrimRefusals.Sentence(RouteAnalysisEngine.TrimRefusal.HarvestStartNotBuilt),
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, harvest.RefusalDetail);
+            Assert.Equal(RouteTrimRefusals.Sentence(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest),
                 harvest.Sentence);
         }
 
@@ -576,6 +576,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CreationTreeRecordingIds):
                 case nameof(Route.RecordedDockUT):
                 case nameof(Route.RecordedOriginUndockUT):
+                case nameof(Route.SpanStartFloorUT):
                 case nameof(Route.StartKind):
                 case nameof(Route.StartWindowId):
                 case nameof(Route.EndWindowId):
@@ -761,7 +762,7 @@ namespace Parsek.Tests.Logistics
                 new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
             Assert.Null(refused.Route);
             Assert.Equal(RouteTrimRefusals.NotEligible, refused.RejectReason);
-            Assert.Equal(RouteAnalysisEngine.TrimRefusal.HarvestStartNotBuilt, refused.TrimRefusalDetail);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, refused.TrimRefusalDetail);
             Assert.Equal(2, RouteStore.CommittedRoutes.Count);
         }
 

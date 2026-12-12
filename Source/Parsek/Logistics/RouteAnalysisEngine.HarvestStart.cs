@@ -1,0 +1,533 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek.Logistics
+{
+    /// <summary>
+    /// The mining-site start (plan-route-loop-start-choice.md 2.4, Step C): a
+    /// route whose loop starts at the first harvest window that put into the
+    /// transport's tanks a resource the route delivers. Reads only the
+    /// recordings' harvest windows (<see cref="RouteHarvestWindow"/>), their
+    /// connection windows and, for the optional D5 bridges, the run manifests
+    /// of uncut chain pieces; it never needs a run manifest, so it works on an
+    /// optimizer-cut tree whose pieces carry none.
+    /// </summary>
+    internal static partial class RouteAnalysisEngine
+    {
+        /// <summary>A harvest window paired with the recording it lives on.</summary>
+        private struct HarvestOnRecording
+        {
+            public Recording Source;
+            public RouteHarvestWindow Window;
+        }
+
+        /// <summary>The contributing-window closure of a mining-site start.</summary>
+        internal sealed class HarvestStartClosure
+        {
+            /// <summary>The loop start T: the earliest contributing window's StartUT; NaN when none contributes.</summary>
+            public double StartUT = double.NaN;
+            /// <summary>The window at T (its open-time location is the origin display endpoint).</summary>
+            public RouteHarvestWindow FirstWindow;
+            /// <summary>Contributing windows, ordered by StartUT.</summary>
+            public List<RouteHarvestWindow> Contributing = new List<RouteHarvestWindow>();
+            /// <summary>The resource names the closure ended with (delivered names plus every converter input on the way).</summary>
+            public HashSet<string> Needed = new HashSet<string>(StringComparer.Ordinal);
+            /// <summary>Windows skipped because stock's free-inputs cheat was on.</summary>
+            public int FreeInputsCheatSkipped;
+            /// <summary>Windows skipped because they opened while docked inside a kept connection window.</summary>
+            public int OpenedWhileDockedSkipped;
+        }
+
+        /// <summary>
+        /// Computes the contributing-window closure (plan 2.4) over
+        /// <paramref name="windows"/>: a window contributes when its plausible
+        /// harvest gains a needed resource; each contributing window's consumed
+        /// inputs become needed in turn, until nothing changes. ElectricCharge and
+        /// IntakeAir are never needed (<see cref="ResourceTransferability.IsAlwaysIgnored"/>),
+        /// so a fuel cell or a drill's power draw never pulls a window in. A
+        /// window under the free-inputs cheat, an open or malformed one, one that
+        /// opened at or after <paramref name="lastDockUT"/>, and one that opened
+        /// while docked inside a kept connection window are never candidates.
+        /// Pure.
+        /// </summary>
+        internal static HarvestStartClosure ComputeHarvestStartClosure(
+            IList<RouteHarvestWindow> windows,
+            IEnumerable<string> deliveredNames,
+            IList<RouteConnectionWindow> keptConnectionWindows,
+            double lastDockUT)
+        {
+            var closure = new HarvestStartClosure();
+            if (deliveredNames != null)
+            {
+                foreach (string name in deliveredNames)
+                {
+                    if (!string.IsNullOrEmpty(name) && !ResourceTransferability.IsAlwaysIgnored(name))
+                        closure.Needed.Add(name);
+                }
+            }
+
+            var candidates = new List<RouteHarvestWindow>();
+            if (windows != null)
+            {
+                for (int i = 0; i < windows.Count; i++)
+                {
+                    RouteHarvestWindow w = windows[i];
+                    if (w == null || w.IsOpen || double.IsNaN(w.StartUT) || double.IsInfinity(w.StartUT)
+                        || double.IsInfinity(w.EndUT) || w.EndUT < w.StartUT)
+                        continue;
+                    if (!(w.StartUT < lastDockUT))
+                        continue;
+                    if (w.FreeInputsCheat)
+                    {
+                        closure.FreeInputsCheatSkipped++;
+                        continue;
+                    }
+                    if (OpensInsideConnectionWindow(w, keptConnectionWindows))
+                    {
+                        closure.OpenedWhileDockedSkipped++;
+                        continue;
+                    }
+                    candidates.Add(w);
+                }
+            }
+
+            var contributing = new HashSet<RouteHarvestWindow>();
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    RouteHarvestWindow w = candidates[i];
+                    if (contributing.Contains(w) || !GainsNeededResource(w, closure.Needed))
+                        continue;
+                    contributing.Add(w);
+                    changed = true;
+                    AddConsumedInputs(w, closure.Needed);
+                }
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (contributing.Contains(candidates[i]))
+                    closure.Contributing.Add(candidates[i]);
+            }
+            closure.Contributing.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+            if (closure.Contributing.Count > 0)
+            {
+                closure.FirstWindow = closure.Contributing[0];
+                closure.StartUT = closure.FirstWindow.StartUT;
+            }
+            return closure;
+        }
+
+        private static bool OpensInsideConnectionWindow(
+            RouteHarvestWindow w, IList<RouteConnectionWindow> connectionWindows)
+        {
+            if (connectionWindows == null)
+                return false;
+            for (int i = 0; i < connectionWindows.Count; i++)
+            {
+                RouteConnectionWindow c = connectionWindows[i];
+                if (c != null && w.StartUT >= c.DockUT && w.StartUT < c.UndockUT)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool GainsNeededResource(RouteHarvestWindow w, HashSet<string> needed)
+        {
+            foreach (KeyValuePair<string, double> kvp in RouteHarvestCapture.ComputeWindowPlausibleHarvest(w))
+            {
+                if (kvp.Value > RouteHarvestAnalysis.GainEpsilon && needed.Contains(kvp.Key))
+                    return true;
+            }
+            return false;
+        }
+
+        // A converter's inputs: every resource the window ended with less of.
+        private static void AddConsumedInputs(RouteHarvestWindow w, HashSet<string> needed)
+        {
+            if (w.StartTransportResources == null)
+                return;
+            foreach (KeyValuePair<string, ResourceAmount> kvp in w.StartTransportResources)
+            {
+                if (ResourceTransferability.IsAlwaysIgnored(kvp.Key))
+                    continue;
+                double end = 0.0;
+                if (w.EndTransportResources != null
+                    && w.EndTransportResources.TryGetValue(kvp.Key, out ResourceAmount endRa))
+                    end = endRa.amount;
+                if (end - kvp.Value.amount < -RouteHarvestAnalysis.GainEpsilon)
+                    needed.Add(kvp.Key);
+            }
+        }
+
+        /// <summary>
+        /// Harvest start (plan 2.4): the loop starts at T, the first contributing
+        /// harvest window's open. Connection windows that docked before T do not
+        /// happen in the loop; the route is a harvest-origin route whose cargo is
+        /// what was mined at or after T plus what later stops loaded, through the
+        /// provenance clamp (plan 2.3) with that harvest as the origin pool.
+        /// </summary>
+        private static RouteAnalysisResult AnalyzeHarvestStart(
+            List<WindowOnRecording> ordered,
+            RecordingTree tree,
+            HashSet<string> sourcePathIds,
+            RouteTrimChoice trim,
+            RouteAnalysisLogMode logMode)
+        {
+            if (tree == null)
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.NoTree, tree, trim, default, logMode);
+
+            RouteAnalysisResult reject = BuildWindowManifests(ordered, logMode, out List<PerWindowManifests> built);
+            if (reject != null)
+                return StampTrim(reject, trim);
+            reject = DropEmptyGrappleWindows(ref built, logMode, out _, out _);
+            if (reject != null)
+                return StampTrim(reject, trim);
+
+            List<HarvestOnRecording> harvests = CollectHarvestWindows(tree, sourcePathIds);
+            var harvestWindows = new List<RouteHarvestWindow>(harvests.Count);
+            for (int i = 0; i < harvests.Count; i++)
+                harvestWindows.Add(harvests[i].Window);
+
+            // T can only move later as earlier windows drop out, so the loop ends.
+            HarvestStartClosure closure = null;
+            List<PerWindowManifests> kept = built;
+            for (int round = 0; round < 8; round++)
+            {
+                if (kept.Count == 0)
+                    break;
+                closure = ComputeHarvestStartClosure(harvestWindows, DeliveredNames(kept),
+                    ConnectionWindowsOf(kept), kept[kept.Count - 1].Window.DockUT);
+                if (closure.Contributing.Count == 0)
+                    break;
+                List<PerWindowManifests> after = WindowsDockingAtOrAfter(kept, closure.StartUT);
+                if (after.Count == kept.Count)
+                    break;
+                kept = after;
+            }
+
+            if (closure == null || closure.Contributing.Count == 0)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
+                    TrimRefusal.NoContributingHarvest, tree, trim, default, logMode);
+            if (kept.Count == 0)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
+                    TrimRefusal.NoLaterWindow, tree, trim, default, logMode);
+
+            reject = CheckEndpointProof(kept, logMode);
+            if (reject != null)
+                return StampTrim(reject, trim);
+            reject = CheckWindowDirections(kept, midTreeDockedOrigin: false, logMode);
+            if (reject != null)
+                return StampTrim(reject, trim);
+
+            double startUT = closure.StartUT;
+            List<Dictionary<string, double>> rawBefore = HarvestBeforeEachStop(
+                tree, harvests, kept, startUT, plausible: false, out int bridges);
+            List<Dictionary<string, double>> plausibleBefore = HarvestBeforeEachStop(
+                tree, harvests, kept, startUT, plausible: true, out _);
+
+            RouteProvenanceClampResult rawClamp = RouteProvenanceClamp.Apply(null, null, ClampStops(kept, rawBefore));
+            RouteProvenanceClampResult clamp = RouteProvenanceClamp.Apply(null, null, ClampStops(kept, plausibleBefore));
+
+            var stops = new List<RouteAnalysisStop>(kept.Count);
+            int droppedStops = 0;
+            bool anyDelivery = false;
+            for (int i = 0; i < kept.Count; i++)
+            {
+                PerWindowManifests b = kept[i];
+                Dictionary<string, double> delivery = clamp.Deliveries[i];
+                List<InventoryPayloadItem> inventory = clamp.InventoryDeliveries[i];
+                bool hasDelivery = delivery != null || inventory != null;
+                bool hasLoad = (b.LoadResources != null && b.LoadResources.Count > 0)
+                    || (b.LoadInventory != null && b.LoadInventory.Count > 0);
+                if (!hasDelivery && !hasLoad)
+                {
+                    droppedStops++;
+                    continue;
+                }
+                anyDelivery |= hasDelivery;
+                stops.Add(new RouteAnalysisStop
+                {
+                    ConnectionWindow = b.Window,
+                    ResourceDeliveryManifest = delivery,
+                    InventoryDeliveryManifest = inventory,
+                    ResourceLoadManifest = hasLoad && b.LoadResources != null && b.LoadResources.Count > 0
+                        ? b.LoadResources
+                        : null,
+                    InventoryLoadManifest = hasLoad && b.LoadInventory != null && b.LoadInventory.Count > 0
+                        ? b.LoadInventory
+                        : null,
+                    EndpointAtDock = b.Window.EndpointAtDock.Value,
+                    DockUT = b.Window.DockUT,
+                    SourceRecording = b.Source
+                });
+            }
+
+            if (!anyDelivery)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
+                    TrimRefusal.NoDeliveryAfterClamp, tree, trim, default, logMode);
+
+            Dictionary<string, double> harvested = SumPools(rawBefore);
+            Dictionary<string, double> plausibleHarvest = SumPools(plausibleBefore);
+            List<HarvestCapEntry> caps = ComputeDeliveryCaps(rawClamp, clamp, closure.Contributing);
+
+            RouteAnalysisStop anchor = stops[0];
+            LogTrimVerdict(logMode, tree, trim, null,
+                $"eligible harvestStart window={closure.FirstWindow.WindowId ?? "<none>"} " +
+                $"spanStartUT={startUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                $"body={closure.FirstWindow.BodyName ?? "<none>"} " +
+                $"contributing={closure.Contributing.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"needed=[{FormatNames(closure.Needed)}] " +
+                $"cheatSkipped={closure.FreeInputsCheatSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                $"dockedSkipped={closure.OpenedWhileDockedSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                $"bridges={bridges.ToString(CultureInfo.InvariantCulture)} " +
+                $"windowsBeforeStart={(built.Count - kept.Count).ToString(CultureInfo.InvariantCulture)} " +
+                $"stops={stops.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"droppedStops={droppedStops.ToString(CultureInfo.InvariantCulture)} " +
+                $"clampReduced={clamp.ReducedEntries.ToString(CultureInfo.InvariantCulture)} " +
+                $"clampDropped={clamp.DroppedEntries.ToString(CultureInfo.InvariantCulture)} " +
+                $"harvest=[{FormatAmounts(plausibleHarvest)}] " +
+                $"caps={caps.Count.ToString(CultureInfo.InvariantCulture)}");
+
+            return new RouteAnalysisResult
+            {
+                Status = RouteAnalysisStatus.Eligible,
+                SourceRecording = anchor.SourceRecording,
+                ConnectionWindow = anchor.ConnectionWindow,
+                ResourceDeliveryManifest = anchor.ResourceDeliveryManifest,
+                InventoryDeliveryManifest = anchor.InventoryDeliveryManifest,
+                ResourceLoadManifest = anchor.ResourceLoadManifest,
+                InventoryLoadManifest = anchor.InventoryLoadManifest,
+                Stops = stops,
+                IsHarvestOrigin = true,
+                FirstHarvestWindow = closure.FirstWindow,
+                HarvestedManifest = harvested,
+                PlausibleHarvestedManifest = plausibleHarvest,
+                HarvestCaps = caps,
+                HarvestStartUT = startUT,
+                StartKind = RouteStartKind.Harvest,
+                StartWindowId = null,
+                EndWindowId = string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId
+            };
+        }
+
+        private static List<HarvestOnRecording> CollectHarvestWindows(
+            RecordingTree tree, HashSet<string> sourcePathIds)
+        {
+            var result = new List<HarvestOnRecording>();
+            if (tree?.Recordings == null || sourcePathIds == null)
+                return result;
+            var ids = new List<string>(sourcePathIds);
+            ids.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (!tree.Recordings.TryGetValue(ids[i], out Recording rec) || rec?.RouteHarvestWindows == null)
+                    continue;
+                for (int w = 0; w < rec.RouteHarvestWindows.Count; w++)
+                {
+                    if (rec.RouteHarvestWindows[w] != null)
+                        result.Add(new HarvestOnRecording { Source = rec, Window = rec.RouteHarvestWindows[w] });
+                }
+            }
+            return result;
+        }
+
+        private static HashSet<string> DeliveredNames(List<PerWindowManifests> windows)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < windows.Count; i++)
+            {
+                if (windows[i].Resources == null)
+                    continue;
+                foreach (string name in windows[i].Resources.Keys)
+                    names.Add(name);
+            }
+            return names;
+        }
+
+        private static List<RouteConnectionWindow> ConnectionWindowsOf(List<PerWindowManifests> windows)
+        {
+            var list = new List<RouteConnectionWindow>(windows.Count);
+            for (int i = 0; i < windows.Count; i++)
+                list.Add(windows[i].Window);
+            return list;
+        }
+
+        private static List<PerWindowManifests> WindowsDockingAtOrAfter(List<PerWindowManifests> windows, double ut)
+        {
+            var list = new List<PerWindowManifests>(windows.Count);
+            for (int i = 0; i < windows.Count; i++)
+            {
+                if (windows[i].Window.DockUT >= ut)
+                    list.Add(windows[i]);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Per kept stop, the harvest gained since the previous stop: every
+        /// window (not under the cheat, not opened while docked) whose StartUT is
+        /// at or after <paramref name="startUT"/>, in (previous dock, this dock],
+        /// plus the D5 bridged boundary gains whose boundary lies there.
+        /// </summary>
+        private static List<Dictionary<string, double>> HarvestBeforeEachStop(
+            RecordingTree tree,
+            List<HarvestOnRecording> harvests,
+            List<PerWindowManifests> kept,
+            double startUT,
+            bool plausible,
+            out int bridgeCount)
+        {
+            var pools = new List<Dictionary<string, double>>(kept.Count);
+            for (int i = 0; i < kept.Count; i++)
+                pools.Add(new Dictionary<string, double>(StringComparer.Ordinal));
+            List<RouteConnectionWindow> connection = ConnectionWindowsOf(kept);
+
+            for (int h = 0; h < harvests.Count; h++)
+            {
+                RouteHarvestWindow w = harvests[h].Window;
+                if (w.IsOpen || double.IsNaN(w.StartUT) || w.StartUT < startUT || w.FreeInputsCheat
+                    || OpensInsideConnectionWindow(w, connection))
+                    continue;
+                int stop = StopIndexFor(kept, w.StartUT);
+                if (stop < 0)
+                    continue;
+                Dictionary<string, double> gain = plausible
+                    ? RouteHarvestCapture.ComputeWindowPlausibleHarvest(w)
+                    : RouteHarvestCapture.ComputeWindowHarvestedManifest(w);
+                AddAll(pools[stop], gain);
+            }
+
+            bridgeCount = 0;
+            List<RouteHarvestAnalysis.BridgedHarvestGain> bridges =
+                RouteHarvestAnalysis.CollectBridgedHarvestGains(tree, HarvestRecordings(harvests), startUT);
+            for (int i = 0; i < bridges.Count; i++)
+            {
+                int stop = StopIndexFor(kept, bridges[i].BoundaryUT);
+                if (stop < 0)
+                    continue;
+                bridgeCount++;
+                AddAll(pools[stop], plausible ? bridges[i].Plausible : bridges[i].Witnessed);
+            }
+
+            for (int i = 0; i < pools.Count; i++)
+            {
+                if (pools[i].Count == 0)
+                    pools[i] = null;
+            }
+            return pools;
+        }
+
+        // The recordings that carry harvest windows: a D5 bridge needs a window
+        // open at the boundary on one side, so only their chain seams qualify.
+        private static List<Recording> HarvestRecordings(List<HarvestOnRecording> harvests)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var recs = new List<Recording>();
+            for (int i = 0; i < harvests.Count; i++)
+            {
+                Recording rec = harvests[i].Source;
+                if (rec?.RecordingId != null && seen.Add(rec.RecordingId))
+                    recs.Add(rec);
+            }
+            return recs;
+        }
+
+        // The first kept stop whose dock is at or after ut; -1 past the last dock.
+        private static int StopIndexFor(List<PerWindowManifests> kept, double ut)
+        {
+            for (int i = 0; i < kept.Count; i++)
+            {
+                if (ut <= kept[i].Window.DockUT)
+                    return i;
+            }
+            return -1;
+        }
+
+        private static List<RouteProvenanceClampStop> ClampStops(
+            List<PerWindowManifests> kept, List<Dictionary<string, double>> harvestBefore)
+        {
+            var stops = new List<RouteProvenanceClampStop>(kept.Count);
+            for (int i = 0; i < kept.Count; i++)
+            {
+                stops.Add(new RouteProvenanceClampStop
+                {
+                    Delivery = kept[i].Resources,
+                    InventoryDelivery = kept[i].Inventory,
+                    Load = kept[i].LoadResources,
+                    InventoryLoad = kept[i].LoadInventory,
+                    HarvestBefore = harvestBefore[i]
+                });
+            }
+            return stops;
+        }
+
+        /// <summary>
+        /// The plausibility caps of a harvest start: per resource, the delivery
+        /// the witnessed harvest would have allowed against the one the plausible
+        /// harvest allows, reported when the gap exceeds the contributing windows'
+        /// edge slack.
+        /// </summary>
+        private static List<HarvestCapEntry> ComputeDeliveryCaps(
+            RouteProvenanceClampResult raw,
+            RouteProvenanceClampResult plausible,
+            List<RouteHarvestWindow> contributing)
+        {
+            Dictionary<string, double> rawTotals = SumPools(raw.Deliveries);
+            Dictionary<string, double> keptTotals = SumPools(plausible.Deliveries);
+            var slack = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (int i = 0; i < contributing.Count; i++)
+                AddAll(slack, RouteHarvestCapture.ComputeWindowEdgeSlack(contributing[i]));
+
+            var caps = new List<HarvestCapEntry>();
+            if (rawTotals == null)
+                return caps;
+            var names = new List<string>(rawTotals.Keys);
+            names.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < names.Count; i++)
+            {
+                double before = rawTotals[names[i]];
+                double after = 0.0;
+                keptTotals?.TryGetValue(names[i], out after);
+                slack.TryGetValue(names[i], out double edge);
+                if (before - after > RouteHarvestAnalysis.GainEpsilon + edge)
+                    caps.Add(new HarvestCapEntry { Resource = names[i], Recorded = before, Cap = after });
+            }
+            return caps;
+        }
+
+        private static Dictionary<string, double> SumPools(List<Dictionary<string, double>> pools)
+        {
+            var total = new Dictionary<string, double>(StringComparer.Ordinal);
+            if (pools != null)
+            {
+                for (int i = 0; i < pools.Count; i++)
+                    AddAll(total, pools[i]);
+            }
+            return total;
+        }
+
+        private static void AddAll(Dictionary<string, double> into, Dictionary<string, double> from)
+        {
+            if (from == null)
+                return;
+            foreach (KeyValuePair<string, double> kvp in from)
+            {
+                into.TryGetValue(kvp.Key, out double have);
+                into[kvp.Key] = have + kvp.Value;
+            }
+        }
+
+        private static string FormatNames(HashSet<string> names)
+        {
+            var list = new List<string>(names);
+            list.Sort(StringComparer.Ordinal);
+            return string.Join(",", list);
+        }
+    }
+}

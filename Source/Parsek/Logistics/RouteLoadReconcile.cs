@@ -317,6 +317,7 @@ namespace Parsek.Logistics
                 || live.RecordedDockUT != saved.RecordedDockUT
                 || live.ReaimWindowBasisEngaged != saved.ReaimWindowBasisEngaged
                 || live.RecordedOriginUndockUT != saved.RecordedOriginUndockUT
+                || live.SpanStartFloorUT != saved.SpanStartFloorUT
                 || live.StartKind != saved.StartKind
                 || !string.Equals(live.StartWindowId, saved.StartWindowId, StringComparison.Ordinal)
                 || !string.Equals(live.EndWindowId, saved.EndWindowId, StringComparison.Ordinal))

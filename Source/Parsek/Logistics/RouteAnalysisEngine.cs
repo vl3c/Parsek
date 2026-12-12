@@ -283,6 +283,13 @@ namespace Parsek.Logistics
         /// <summary>Stored-part mirror of <see cref="OriginDrawManifest"/>.</summary>
         public List<InventoryPayloadItem> OriginDrawInventory;
 
+        /// <summary>
+        /// Harvest start: T, the first contributing harvest window's StartUT, where
+        /// the loop and the route span begin (plan 2.4). -1 unless
+        /// <see cref="StartKind"/> is Harvest and eligible.
+        /// </summary>
+        public double HarvestStartUT = -1.0;
+
         public bool IsEligible => Status == RouteAnalysisStatus.Eligible;
     }
 
