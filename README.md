@@ -22,7 +22,7 @@ A two-year trip to Duna no longer freezes your space program. Go back to the day
 
 ### Mission Rewatch
 
-Rewatch any mission from the Space Center. It replays from launch with the camera on its ships, you can warp ahead to any later event, and when it ends you are back exactly where you were.
+A special game mode for watching your past missions: pick any mission at the Space Center and it replays from launch with the camera on its ships, you can warp ahead to any later event, and when it ends you are back exactly where you were.
 
 ### Re-Fly dropped stages
 
