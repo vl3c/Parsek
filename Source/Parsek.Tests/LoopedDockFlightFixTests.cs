@@ -265,6 +265,78 @@ namespace Parsek.Tests
                 && l.Contains(" dock=8851.55 "));
         }
 
+        // catches: the plan anchored on the LAST station-relative section (fable review R1): the
+        // carrier's approach to the station is four Relative pieces (14 [8486.43, 8638.75],
+        // 15 [.., 8646.95], 16 [.., 8648.61], 17 [.., 8851.55], split at a braking burn and its
+        // seams), and the old plan met at 8648.61 with the station 97 m away, so the whole lock
+        // correction ran in the lead's Absolute points and the 2250 m -> 97 m closing was never
+        // on the live station. The meeting is piece 14's start, and the hand-over / final read
+        // the anchor-local frames and the body-fixed shadow across all four pieces, including
+        // the 0.12 s at piece 16's end its own frames do not cover.
+        [Fact]
+        public void Lsd1_ApproachRun_MeetsAtTheFirstPieceAndReadsAcrossThePieces()
+        {
+            LoadedFixture f = Load("bdock-relative-recorded", Lsd1Tree);
+            if (f == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+            GhostPlaybackLogic.LoopUnit unit = SingleUnit(MissionLoopUnitBuilder.Build(
+                new List<Mission> { LoopMission(f, Lsd1Tree) }, new[] { f.Tree }, f.Committed, 30.0, f.Source));
+            LoopStationApproachPlan plan = unit.StationApproach;
+            Assert.NotNull(plan);
+            Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
+            Assert.Equal(14, plan.SectionIndex);
+            Assert.Equal(17, plan.LastSectionIndex);
+            Assert.Equal(8486.43, plan.MeetingUT, 2);
+            Assert.Equal(8851.55, plan.SectionEndUT, 2);
+            Assert.InRange(plan.HandOverEndUT, plan.MeetingUT + 20.0, 8638.75);
+            Assert.Contains(logLines, l => l.Contains("[StationApproach]")
+                && l.Contains("tree=" + Lsd1Tree + " station approach plan: mode=LiveApproach")
+                && l.Contains(" meeting=8486.43 ") && l.Contains("section=14..17"));
+
+            Recording carrier = f.Committed.First(r => r.RecordingId == plan.CarrierRecordingId);
+            List<TrackSection> s = carrier.TrackSections;
+            Assert.Equal(8638.75, s[15].startUT, 2);
+            Assert.Equal(8646.95, s[16].startUT, 2);
+            Assert.Equal(8648.61, s[17].startUT, 2);
+
+            // The draw route: every piece of the run, live, and the dock itself in the final.
+            var frame = new LoopStationApproachFrame
+            {
+                Stretch = StationApproachStretch.HandOver, SectionIndex = plan.SectionIndex,
+                LastSectionIndex = plan.LastSectionIndex, DockUT = plan.DockUT, Weight = 0.5,
+            };
+            Assert.True(GhostPlaybackEngine.TryResolveStationApproachTarget(carrier, frame, 8500.0, false, out var t));
+            Assert.Equal(14, t.SectionIndex);
+            frame.Stretch = StationApproachStretch.Final;
+            Assert.True(GhostPlaybackEngine.TryResolveStationApproachTarget(carrier, frame, 8640.0, false, out t));
+            Assert.Equal(15, t.SectionIndex);
+            Assert.True(GhostPlaybackEngine.TryResolveStationApproachTarget(carrier, frame, 8648.55, false, out t));
+            Assert.Equal(16, t.SectionIndex);
+            Assert.True(GhostPlaybackEngine.TryResolveStationApproachTarget(carrier, frame, 8700.0, false, out t));
+            Assert.Equal(17, t.SectionIndex);
+            Assert.True(GhostPlaybackEngine.TryResolveStationApproachTarget(carrier, frame, plan.DockUT, false, out t));
+            Assert.Equal(17, t.SectionIndex);
+
+            // The shadow at piece 16's uncovered end is piece 17's first sample.
+            Assert.True(LoopStationAnchor.TryResolveRunBodyFixedSample(s, 14, 17, 8648.55, out int shadowIdx, out _));
+            Assert.Equal(17, shadowIdx);
+
+            // The anchor-local offset closes from about 2250 m to about 3 m with no step at the
+            // seams: the run's fastest recorded closing is well under 50 m/s (0.5 m per 0.01 s).
+            Assert.True(LoopStationAnchor.TryInterpolateRunOffset(s, 14, 17, plan.MeetingUT, out Vector3d atMeeting, out _));
+            Assert.InRange(atMeeting.magnitude, 2000.0, 2500.0);
+            Assert.True(LoopStationAnchor.TryInterpolateRunOffset(s, 14, 17, plan.DockUT, out Vector3d atDock, out _));
+            Assert.True(atDock.magnitude < 10.0, "offset at the dock " + atDock.magnitude.ToString("R"));
+            double maxStep = 0.0;
+            Vector3d prev = atMeeting;
+            for (double ut = plan.MeetingUT + 0.01; ut <= plan.DockUT; ut += 0.01)
+            {
+                Assert.True(LoopStationAnchor.TryInterpolateRunOffset(s, 14, 17, ut, out Vector3d o, out _));
+                maxStep = Math.Max(maxStep, (o - prev).magnitude);
+                prev = o;
+            }
+            Assert.True(maxStep < 0.5, "offset step " + maxStep.ToString("R"));
+        }
+
         [Fact]
         public void Lsd1_WithoutTheLinkRow_TheTwoIdentitiesStayTwoAnchors()
         {

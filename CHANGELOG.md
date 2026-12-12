@@ -43,6 +43,10 @@ Not released yet.
   when it is back. (LOOPED-DOCK-LIVE-STATION)
 - **A supply route to a station stops while the station is off its recorded orbit,** and
   resumes when it is back. (LOOPED-DOCK-LIVE-STATION)
+- **A looped ship follows the real station from where its recorded approach began,** not only
+  for the last seconds before docking. (LOOPED-DOCK-LIVE-STATION)
+- **A supply route held for an off-orbit station stays held right after loading a save.**
+  (LOOPED-DOCK-LIVE-STATION)
 - **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
   them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
 - **Rewind-to-Launch saves made from now on take about a tenth of the space.** An older Parsek

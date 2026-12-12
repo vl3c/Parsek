@@ -216,6 +216,26 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// Why <see cref="ResolveLoopUnit"/> rebuilds a route's cached loop unit, or null for a
+        /// cache hit: <c>first-build</c> (never primed), <c>builder-inputs-changed</c>,
+        /// <c>tree-topology-changed</c>, or <c>station-readings-reset</c> (a load cleared the
+        /// station readings the last build left for the route's station gate). Pure.
+        /// </summary>
+        internal static string DecideLoopUnitRebuildReason(
+            bool cachePrimed, bool builderKeyHolds, bool topologyKeyHolds, bool stationReadingsHold)
+        {
+            if (!cachePrimed)
+                return "first-build";
+            if (!builderKeyHolds)
+                return "builder-inputs-changed";
+            if (!topologyKeyHolds)
+                return "tree-topology-changed";
+            if (!stationReadingsHold)
+                return "station-readings-reset";
+            return null;
+        }
+
+        /// <summary>
         /// Resolves the route's backing-mission loop unit for this tick. Routes
         /// through the <see cref="LoopUnitResolverForTesting"/> seam when set;
         /// otherwise builds it from live KSP state via the first-class Missions
@@ -289,7 +309,7 @@ namespace Parsek.Logistics
             // non-null static singleton; in xUnit (empty FlightGlobals) it degrades to
             // no phase-lock, byte-identical to the pre-DEL-1 bodyInfo:null path, so
             // tests on the LoopUnitResolverForTesting seam are unaffected.
-            IBodyInfo bodyInfo = FlightGlobalsBodyInfo.Instance;
+            IBodyInfo bodyInfo = LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance;
             TransitedBodyRotationMode tbrMode = ParsekSettings.LandingBodyAlignmentMode;
             // Force-faithful knob (harness-only since the 2026-08-27 settings simplification;
             // set via the M-A2 command seam): read and folded into builderSignature below, so a
@@ -316,12 +336,16 @@ namespace Parsek.Logistics
                 builderSignature, route.LoopUnitBuilderSignature, StringComparison.Ordinal);
             bool topologyKeyHolds = cachePrimed && string.Equals(
                 topologySignature, route.LoopUnitTopologySignature, StringComparison.Ordinal);
-            if (builderKeyHolds && topologyKeyHolds)
+            // The build reads the station of a looped station dock and keeps that reading for the
+            // route's station gate (StationLoopCancel, RouteStationOrbitGate). A load clears the
+            // readings but keeps the route and this cache, so a hit after a load would leave the
+            // gate with no reading (not held) until some other build read the station: rebuild
+            // once per load instead (fable review E4).
+            int readingsEpoch = StationLoopCancel.ReadingsEpoch;
+            bool readingsHold = cachePrimed && route.LoopUnitStationReadingsEpoch == readingsEpoch;
+            string rebuildReason = DecideLoopUnitRebuildReason(cachePrimed, builderKeyHolds, topologyKeyHolds, readingsHold);
+            if (rebuildReason == null)
                 return route.CachedLoopUnit; // steady-state hit: no build, no log
-
-            string rebuildReason = !cachePrimed
-                ? "first-build"
-                : !builderKeyHolds ? "builder-inputs-changed" : "tree-topology-changed";
 
             // Suppress the pure-derivation diagnostic logs the builder pipeline emits
             // (BuildMissionStructure / BuildComposition / ExtractConstraints / Solve /
@@ -374,6 +398,7 @@ namespace Parsek.Logistics
             route.CachedLoopUnit = built ? unit : (GhostPlaybackLogic.LoopUnit?)null;
             route.LoopUnitBuilderSignature = builderSignature;
             route.LoopUnitTopologySignature = topologySignature;
+            route.LoopUnitStationReadingsEpoch = readingsEpoch;
             // Rate-limited per route+reason: a quantization-boundary thrash (loaded
             // anchor under thrust straddling the 1s period floor) rebuilds with a
             // constant reason on every Tick and Logistics-window OnGUI frame; the

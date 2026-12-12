@@ -830,6 +830,14 @@ namespace Parsek.Logistics
         /// </summary>
         internal static System.Func<Route, double, GhostPlaybackLogic.LoopUnit?> LoopUnitResolverForTesting;
 
+        /// <summary>
+        /// Test-only seam: when non-null, the live (cached) <c>ResolveLoopUnit</c> path builds
+        /// with this body source in place of <c>FlightGlobalsBodyInfo.Instance</c>, so a test can
+        /// drive the cache and the station reading its build leaves (a body source that is also
+        /// an <c>IStationGeometrySource</c>) without live KSP. Production never sets it.
+        /// </summary>
+        internal static IBodyInfo LoopUnitBodyInfoForTesting;
+
         // ==================================================================
         // M5 - window-basis transitions (D6)
         // ==================================================================

@@ -594,6 +594,7 @@ reason = "the looped station dock loop cancel's transition memory (step 6): whic
 [type.fields]
 byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, so the first reading after a load seeds it without a message"
 byRouteBacking = "save: runtime only, never saved; the last station reading of each route backing mission (step 7), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
+readingsEpoch = "process: change counter bumped by every clear of the readings (ResetForLoad, ResetForTesting); a route's loop-unit cache keys on it, so it never goes back"
 
 [[type]]
 name = "Parsek.StationLaunchCommitment"

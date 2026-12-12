@@ -55,13 +55,29 @@ namespace Parsek
                 if (decision == LoopStationAnchorDecision.NotForeignAnchored)
                     return false;
             }
-            var target = new RelativeSectionPlaybackTarget(traj.RecordingId, sectionIndex, section);
-            // A final frame past the section's end (up to the dock) samples the shadow at its
-            // last frame; its weight-1 live pose replaces that sample below. The body-fixed
-            // primary entry derotates the shadow by the frame shift stamped on the state.
+            // The body-fixed sample reads across the approach run (a piece whose own shadow stops
+            // short is carried by its neighbour); a final frame past the run's end (up to the dock)
+            // samples the shadow at its last frame, and its weight-1 live pose replaces that sample
+            // below. The body-fixed primary entry derotates the shadow by the frame shift stamped
+            // on the state.
+            int shadowIndex = sectionIndex;
+            TrackSection shadowSection = section;
+            double sampleUT;
+            if (LoopStationAnchor.TryResolveRunBodyFixedSample(
+                    traj.TrackSections, frame.SectionIndex, frame.RunLastSectionIndex, frame.PositionUT,
+                    out int runShadowIndex, out double runSampleUT))
+            {
+                shadowIndex = runShadowIndex;
+                shadowSection = traj.TrackSections[runShadowIndex];
+                sampleUT = runSampleUT;
+            }
+            else
+            {
+                sampleUT = LoopStationAnchor.ResolveBodyFixedSampleUT(section, frame.PositionUT);
+            }
+            var target = new RelativeSectionPlaybackTarget(traj.RecordingId, shadowIndex, shadowSection);
             bool drawn = ((IGhostPositioner)this).TryPositionFromBodyFixedPrimary(
-                index, traj, state, LoopStationAnchor.ResolveBodyFixedSampleUT(section, frame.PositionUT),
-                target, out _, out _);
+                index, traj, state, sampleUT, target, out _, out _);
             if (!drawn)
                 return false;
             if (decision == LoopStationAnchorDecision.LiveAnchored)
@@ -193,8 +209,13 @@ namespace Parsek
             Vector3d bodyFixedPos = ghost.transform.position;
             Quaternion bodyFixedRot = ghost.transform.rotation;
 
-            bool haveOffset = LoopStationAnchor.TryInterpolateRelativeOffset(
-                section.frames, frame.PositionUT, out Vector3d offset, out Quaternion relativeRot);
+            // The recorded offset reads across the approach run, so a hand-over or final stretch
+            // that spans the pieces of one split approach follows it without a step at a seam.
+            bool haveOffset = LoopStationAnchor.TryInterpolateRunOffset(
+                    traj.TrackSections, frame.SectionIndex, frame.RunLastSectionIndex, frame.PositionUT,
+                    out Vector3d offset, out Quaternion relativeRot)
+                || LoopStationAnchor.TryInterpolateRelativeOffset(
+                    section.frames, frame.PositionUT, out offset, out relativeRot);
             if (haveOffset)
             {
                 measure.HasRecordedOffset = true;

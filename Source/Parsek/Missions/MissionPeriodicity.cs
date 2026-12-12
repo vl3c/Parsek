@@ -766,8 +766,8 @@ namespace Parsek
         // Looped station dock (todo LOOPED-DOCK-LIVE-STATION, step 3, owner decision Q1): the most
         // a ghost may be drawn off its recorded clock over its lead stretch to absorb a launch's
         // leftover station phase, as a fraction of loop time (5 percent). The admissible tolerance
-        // of a locked station is min(T * 3 / 360, MaxApproachSkewRate * leadSeconds), floored at
-        // MinStationToleranceSeconds.
+        // of a locked station is min(T * 3 / 360, the leftover the lead skew absorbs at that rate,
+        // LoopStationAnchor.MaxAbsorbableLeftoverSeconds), floored at MinStationToleranceSeconds.
         internal const double MaxApproachSkewRate = 0.05;
 
         // The floor of a locked station's admissible tolerance (seconds).
@@ -1904,20 +1904,26 @@ namespace Parsek
         /// <summary>
         /// The admissible phase tolerance (seconds) of a locked station (owner decision Q1,
         /// todo LOOPED-DOCK-LIVE-STATION step 3): the 3-degree bound
-        /// (<c>T * 3 / 360</c>) or, when the recorded approach cannot absorb that much,
-        /// <c>MaxApproachSkewRate * leadSeconds</c>, whichever is smaller, floored at
-        /// <see cref="MinStationToleranceSeconds"/>. A NaN or non-positive
-        /// <paramref name="leadSeconds"/> (no lead stretch found) leaves the 3-degree bound.
-        /// <paramref name="leadSeconds"/> is capped at one station period by the caller. NaN on
-        /// a degenerate period. Pure.
+        /// (<c>T * 3 / 360</c>) or, when the lead skew cannot absorb that much, the leftover it
+        /// does absorb over <paramref name="leadSeconds"/>
+        /// (<see cref="LoopStationAnchor.MaxAbsorbableLeftoverSeconds"/>, the one limit the skew's
+        /// own clamp reads: <c>0.05 * lead / 1.55</c>), whichever is smaller, floored at
+        /// <see cref="MinStationToleranceSeconds"/>. So an accepted launch's leftover is one the
+        /// skew applies whole, which matters most for a recording with no hand-over (timing only,
+        /// owner ruling Q3); only a lead under about 31 s, where the floor wins, can leave up to
+        /// 1 s over. A NaN or non-positive <paramref name="leadSeconds"/> (no lead stretch found)
+        /// leaves the 3-degree bound. <paramref name="leadSeconds"/> is capped at one station
+        /// period and at the docking ship's own window by the caller. NaN on a degenerate period.
+        /// Pure.
         /// </summary>
         internal static double ComputeStationToleranceSeconds(double periodSeconds, double leadSeconds)
         {
             if (double.IsNaN(periodSeconds) || double.IsInfinity(periodSeconds) || periodSeconds <= 0.0)
                 return double.NaN;
             double bound = periodSeconds * (StationPhaseToleranceDegrees / 360.0);
-            if (!double.IsNaN(leadSeconds) && !double.IsInfinity(leadSeconds) && leadSeconds > 0.0)
-                bound = Math.Min(bound, MaxApproachSkewRate * leadSeconds);
+            double absorbable = LoopStationAnchor.MaxAbsorbableLeftoverSeconds(leadSeconds);
+            if (!double.IsNaN(absorbable))
+                bound = Math.Min(bound, absorbable);
             return Math.Max(bound, MinStationToleranceSeconds);
         }
 

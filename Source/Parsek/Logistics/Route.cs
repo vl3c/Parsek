@@ -426,8 +426,10 @@ namespace Parsek.Logistics
         /// primed yet" (<see cref="LoopUnitBuilderSignature"/> null) or "the
         /// builder yielded no unit for the current inputs" (signature non-null) -
         /// both re-resolve exactly like the pre-cache code would. Invalidated by
-        /// the two signatures below; defaults to null after every load, so the
-        /// first post-load resolve is always a fresh build.
+        /// the two signatures below and by <see cref="LoopUnitStationReadingsEpoch"/>.
+        /// A Cold load rebuilds the routes (null cache); an in-session load keeps
+        /// the route and this cache, and the readings epoch then forces the one
+        /// rebuild that reads the station again.
         /// </summary>
         public GhostPlaybackLogic.LoopUnit? CachedLoopUnit;
 
@@ -458,6 +460,16 @@ namespace Parsek.Logistics
         /// rebuild the counts alone would miss. Null until the first build.
         /// </summary>
         public string LoopUnitTopologySignature;
+
+        /// <summary>
+        /// Runtime-only cache key (NOT serialized): <c>StationLoopCancel.ReadingsEpoch</c>
+        /// at the last <see cref="CachedLoopUnit"/> build. The build reads the station of a
+        /// looped station dock and leaves that reading for the route's station gate
+        /// (<c>RouteStationOrbitGate</c>); every load clears the readings and bumps the epoch,
+        /// so the next resolve rebuilds and the gate has its reading before the tick checks a
+        /// crossing (fable review E4).
+        /// </summary>
+        public int LoopUnitStationReadingsEpoch;
 
         /// <summary>
         /// Recorded dock UT lifted from the leaf (dock-child) recording's

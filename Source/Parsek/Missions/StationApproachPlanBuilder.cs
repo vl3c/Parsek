@@ -17,10 +17,12 @@ namespace Parsek
         /// <paramref name="reason"/> when the unit carries none: the lock is not Locked, the
         /// schedule is not station-locked, no Dock branch point with the locked station sits in a
         /// member window, or the docking member has no lead stretch. The docking member (the
-        /// carrier) is the dock's single parent; a foreign-anchored Relative section of the carrier,
-        /// anchored to the station and running to the dock, makes the plan a live approach (its
-        /// start is the meeting instant), anything else timing only (the meeting instant is the
-        /// dock). Pure.
+        /// carrier) is the dock's single parent; a run of foreign-anchored Relative sections of the
+        /// carrier, anchored to the station and running to the dock, makes the plan a live
+        /// approach (the run's first start is the meeting instant), anything else timing only (the
+        /// meeting instant is the dock). The dock and every run piece match the station through
+        /// the link-aware identity rule the lock uses (<see cref="StationPhaseLock.IsSameStation"/>).
+        /// Pure apart from the installed link rule.
         /// </summary>
         internal static LoopStationApproachPlan TryBuild(
             in StationLockResult stationLock,
@@ -54,8 +56,7 @@ namespace Parsek
             bool haveDock = false;
             for (int i = 0; i < docks.Count && !haveDock; i++)
             {
-                if (docks[i].StationPid != candidate.StationPid
-                    || VesselLaunchIdentity.GuidsConclusivelyDiffer(candidate.StationGuid, docks[i].StationGuid))
+                if (!StationPhaseLock.IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
                     continue;
                 dock = docks[i];
                 haveDock = true;
@@ -91,18 +92,22 @@ namespace Parsek
                 DockBranchPointId = dock.BranchPointId,
             };
 
-            int sectionIndex = FindApproachSection(carrier, win, plan.StationPid, stationGuid, dockUT);
-            if (sectionIndex >= 0)
+            if (FindApproachRun(carrier, win, plan.StationPid, stationGuid, dockUT,
+                    out int firstSection, out int lastSection))
             {
-                TrackSection sec = carrier.TrackSections[sectionIndex];
+                TrackSection firstSec = carrier.TrackSections[firstSection];
+                TrackSection lastSec = carrier.TrackSections[lastSection];
                 plan.Mode = StationApproachMode.LiveApproach;
-                plan.SectionIndex = sectionIndex;
-                plan.SectionStartUT = sec.startUT;
-                plan.SectionEndUT = sec.endUT;
-                plan.MeetingUT = Math.Max(sec.startUT, win.StartUT);
+                plan.SectionIndex = firstSection;
+                plan.LastSectionIndex = lastSection;
+                plan.SectionStartUT = firstSec.startUT;
+                plan.SectionEndUT = lastSec.endUT;
+                plan.MeetingUT = Math.Max(firstSec.startUT, win.StartUT);
                 plan.HandOverEndUT = LoopStationAnchor.ComputeHandOverEndUT(
-                    sec.frames, plan.MeetingUT, sec.endUT, dockUT);
-                plan.StationName = ForeignAnchorName(carrier, plan.StationPid, sec.startUT);
+                    LoopStationAnchor.CollectRunFrames(carrier.TrackSections, firstSection, lastSection),
+                    plan.MeetingUT, lastSec.endUT, dockUT);
+                plan.StationName = ForeignAnchorName(carrier, firstSec.anchorVesselId, firstSec.startUT)
+                    ?? ForeignAnchorName(carrier, plan.StationPid, firstSec.startUT);
             }
             else
             {
@@ -127,38 +132,94 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The carrier's foreign-anchored Relative section anchored to the station (its recorded
-        /// guid not conclusively differing) that starts before the dock and runs to it (ends within
-        /// <see cref="LoopStationAnchor.SectionReachesDockToleranceSeconds"/>), inside the member
-        /// window, with anchor-local frames and at least two body-fixed frames; -1 when none. The
-        /// latest such section wins. Pure.
+        /// The carrier's approach run: the contiguous foreign-anchored Relative sections anchored
+        /// to the station (<see cref="IsStationSection"/>) whose last one starts before the dock
+        /// and runs to it (ends within <see cref="LoopStationAnchor.SectionReachesDockToleranceSeconds"/>),
+        /// walked back while the previous section is another piece on the station starting no more
+        /// than <see cref="LoopStationAnchor.RunGapToleranceSeconds"/> before this one, inside the
+        /// member window. The recorder closes the Relative section at every environment change (a
+        /// braking burn, say), so one approach is stored as several pieces: the meeting is the
+        /// first piece's start. The run as a whole needs anchor-local frames and a piece with two
+        /// body-fixed samples; a short piece inside it is carried by its neighbours. False when
+        /// none. Pure apart from the installed link rule.
         /// </summary>
-        internal static int FindApproachSection(
+        internal static bool FindApproachRun(
             Recording carrier, GhostPlaybackLogic.LoopUnit.MemberWindow win,
-            uint stationPid, string stationGuid, double dockUT)
+            uint stationPid, string stationGuid, double dockUT,
+            out int firstSection, out int lastSection)
         {
+            firstSection = -1;
+            lastSection = -1;
             if (carrier?.TrackSections == null)
-                return -1;
-            int found = -1;
-            for (int i = 0; i < carrier.TrackSections.Count; i++)
+                return false;
+            List<TrackSection> sections = carrier.TrackSections;
+            int last = -1;
+            for (int i = 0; i < sections.Count; i++)
             {
-                TrackSection sec = carrier.TrackSections[i];
-                if (!ForeignAnchorSection.IsForeignAnchored(sec, carrier.LoopAnchorVesselId)
-                    || sec.anchorVesselId != stationPid)
+                TrackSection sec = sections[i];
+                if (!IsStationSection(carrier, sec, stationPid, stationGuid))
                     continue;
                 if (!(sec.startUT < dockUT) || sec.endUT < win.StartUT + WindowEpsilonSeconds)
                     continue;
                 if (sec.endUT < dockUT - LoopStationAnchor.SectionReachesDockToleranceSeconds)
                     continue;
-                if (sec.frames == null || sec.frames.Count == 0
-                    || sec.bodyFixedFrames == null || sec.bodyFixedFrames.Count < 2)
-                    continue;
-                string recordedGuid = ForeignAnchorList.FindGuid(carrier.ForeignAnchors, sec.anchorVesselId, sec.startUT);
-                if (VesselLaunchIdentity.GuidsConclusivelyDiffer(recordedGuid, stationGuid))
-                    continue;
-                found = i;
+                last = i;
             }
-            return found;
+            if (last < 0)
+                return false;
+            int first = last;
+            while (first > 0)
+            {
+                TrackSection prev = sections[first - 1];
+                TrackSection cur = sections[first];
+                if (!IsStationSection(carrier, prev, stationPid, stationGuid)
+                    || prev.endUT < win.StartUT + WindowEpsilonSeconds
+                    || cur.startUT - prev.endUT > LoopStationAnchor.RunGapToleranceSeconds
+                    || prev.startUT > cur.startUT)
+                    break;
+                first--;
+            }
+            int frames = 0;
+            bool haveShadow = false;
+            for (int k = first; k <= last; k++)
+            {
+                TrackSection sec = sections[k];
+                if (sec.frames != null)
+                    frames += sec.frames.Count;
+                if (sec.bodyFixedFrames != null && sec.bodyFixedFrames.Count >= 2)
+                    haveShadow = true;
+            }
+            if (frames == 0 || !haveShadow)
+                return false;
+            firstSection = first;
+            lastSection = last;
+            return true;
+        }
+
+        /// <summary>
+        /// The first section of the carrier's approach run (<see cref="FindApproachRun"/>), or -1.
+        /// Pure apart from the installed link rule.
+        /// </summary>
+        internal static int FindApproachSection(
+            Recording carrier, GhostPlaybackLogic.LoopUnit.MemberWindow win,
+            uint stationPid, string stationGuid, double dockUT)
+            => FindApproachRun(carrier, win, stationPid, stationGuid, dockUT, out int first, out _) ? first : -1;
+
+        /// <summary>
+        /// True when <paramref name="sec"/> is a foreign-anchored Relative section of
+        /// <paramref name="carrier"/> anchored to the station: its anchor pid and the guid the
+        /// carrier's FOREIGN_ANCHOR rows recorded for it name the same vessel as
+        /// (<paramref name="stationPid"/>, <paramref name="stationGuid"/>) by the lock's own
+        /// link-aware rule (<see cref="MissionPeriodicity.IsSameAnchorIdentity"/>: the same pid with
+        /// guids that do not conclusively differ, or two guids joined by a link row). Pure apart
+        /// from the installed link rule.
+        /// </summary>
+        internal static bool IsStationSection(Recording carrier, in TrackSection sec, uint stationPid, string stationGuid)
+        {
+            if (carrier == null || !ForeignAnchorSection.IsForeignAnchored(sec, carrier.LoopAnchorVesselId))
+                return false;
+            string recordedGuid = ForeignAnchorList.FindGuid(carrier.ForeignAnchors, sec.anchorVesselId, sec.startUT);
+            return MissionPeriodicity.IsSameAnchorIdentity(stationPid, stationGuid, sec.anchorVesselId, recordedGuid);
         }
 
         /// <summary>

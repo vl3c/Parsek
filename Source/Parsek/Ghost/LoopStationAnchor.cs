@@ -13,10 +13,12 @@ namespace Parsek
     //   LEAD      the carrier is drawn from its own recorded track at loopUT + skew, the skew
     //             ramping with a smoothstep from 0 to the launch's stored leftover over the lead
     //             stretch (rate at most MaxApproachSkewRate);
-    //   HAND-OVER the first part of the foreign-anchored section: lerp position / slerp attitude
-    //             from the section's body-fixed sample to the live-anchored one (live station
-    //             pose times the recorded offset), smoothstep weight, ending before the recorded
-    //             range first falls under the docking-approach distance and never under 20 s;
+    //   HAND-OVER the first part of the approach run (the foreign-anchored sections on the
+    //             station that reach the dock, read as one: the recorder splits an approach at
+    //             every environment change): lerp position / slerp attitude from the run's
+    //             body-fixed sample to the live-anchored one (live station pose times the
+    //             recorded offset), smoothstep weight, ending before the recorded range first
+    //             falls under the docking-approach distance and never under 20 s;
     //   FINAL     pure live-anchored to the dock; the skew returns to 0 so the ship reaches the
     //             port at the recorded dock instant of the loop clock.
     // A recording with no foreign-anchored section (recorded before step 4) gets the LEAD skew
@@ -92,17 +94,28 @@ namespace Parsek
         /// <summary>Where the lead skew starts ramping (recorded UT): the meeting instant less the
         /// lead stretch, never before the carrier's own window.</summary>
         internal double RampStartUT = double.NaN;
-        /// <summary>The meeting instant E: the foreign section's start (live approach) or the dock
-        /// (timing only). The skew is complete here.</summary>
+        /// <summary>The meeting instant E: the start of the first foreign section of the approach
+        /// run (live approach) or the dock (timing only). The skew is complete here.</summary>
         internal double MeetingUT = double.NaN;
         /// <summary>The hand-over end H (live approach only).</summary>
         internal double HandOverEndUT = double.NaN;
         /// <summary>The dock instant D: the carrier's window end at the Dock branch point.</summary>
         internal double DockUT = double.NaN;
+        /// <summary>The first section of the approach run: the contiguous foreign-anchored
+        /// Relative sections on the station that reach the dock (the recorder splits one approach
+        /// at every environment change, a braking burn included). The meeting is its start.</summary>
         internal int SectionIndex = -1;
+        /// <summary>The run's last section (the one that reaches the dock); -1 or below
+        /// <see cref="SectionIndex"/> means the run is the one section <see cref="SectionIndex"/>.</summary>
+        internal int LastSectionIndex = -1;
+        /// <summary>The run's first section start.</summary>
         internal double SectionStartUT = double.NaN;
+        /// <summary>The run's last section end.</summary>
         internal double SectionEndUT = double.NaN;
         internal string DockBranchPointId;
+
+        /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
+        internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
         /// <summary>Members that descend from the dock (the merged ship + station and everything
         /// after it): left undrawn while the live station exists (owner decision Q4).</summary>
         internal int[] HiddenAfterDockMembers = Array.Empty<int>();
@@ -137,6 +150,7 @@ namespace Parsek
                 && string.Equals(CarrierRecordingId, other.CarrierRecordingId, StringComparison.Ordinal)
                 && string.Equals(DockBranchPointId, other.DockBranchPointId, StringComparison.Ordinal)
                 && SectionIndex == other.SectionIndex
+                && RunLastSectionIndex == other.RunLastSectionIndex
                 && SameInstant(RampStartUT, other.RampStartUT)
                 && SameInstant(MeetingUT, other.MeetingUT)
                 && SameInstant(HandOverEndUT, other.HandOverEndUT)
@@ -167,6 +181,7 @@ namespace Parsek
                 + " handOverEnd=" + Fmt(HandOverEndUT)
                 + " dock=" + Fmt(DockUT)
                 + " section=" + SectionIndex.ToString(ic)
+                + (RunLastSectionIndex > SectionIndex ? ".." + RunLastSectionIndex.ToString(ic) : "")
                 + " dockBp=" + (DockBranchPointId ?? "-")
                 + " hiddenAfterDock=[" + JoinIndices(HiddenAfterDockMembers) + "]";
         }
@@ -208,12 +223,19 @@ namespace Parsek
         internal double WrapSeconds;
         internal uint StationPid;
         internal string StationGuid;
+        /// <summary>The approach run's first section (the plan's <see cref="LoopStationApproachPlan.SectionIndex"/>).</summary>
         internal int SectionIndex;
+        /// <summary>The approach run's last section (the plan's run end); see
+        /// <see cref="RunLastSectionIndex"/>.</summary>
+        internal int LastSectionIndex;
         /// <summary>The plan's dock instant (recorded UT): a live frame past the section's end
         /// is still drawn against the station up to here.</summary>
         internal double DockUT;
 
         internal bool IsActive => Stretch != StationApproachStretch.None;
+
+        /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
+        internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
 
         /// <summary>True when the frame is drawn against the live station (hand-over or final).</summary>
         internal bool IsLiveStretch => Stretch == StationApproachStretch.HandOver
@@ -303,6 +325,11 @@ namespace Parsek
         /// runs to the dock".</summary>
         internal const double SectionReachesDockToleranceSeconds = 1.0;
 
+        /// <summary>Two foreign-anchored sections on the station whose gap is at most this many
+        /// seconds belong to one approach run (the recorder closes and reopens the Relative
+        /// section at an environment change; the next one starts where the last ended).</summary>
+        internal const double RunGapToleranceSeconds = 1.0;
+
         /// <summary>3x^2 - 2x^3 on [0,1], clamped outside; zero slope at both ends. Pure.</summary>
         internal static double Smoothstep(double x)
         {
@@ -315,11 +342,26 @@ namespace Parsek
 
 
         /// <summary>
-        /// The leftover the lead skew can apply over a <paramref name="leadSeconds"/> stretch at no
-        /// more than <see cref="MaxApproachSkewRate"/>: the ramp ends at E - L, so it lasts
-        /// lead - L, and its peak rate is 1.5 |L| / (lead - L). |L| is clamped to
-        /// rate * lead / (1.5 + rate), which keeps the peak under the limit for either sign.
-        /// The rest is left to the hand-over. Pure.
+        /// The largest |leftover| the lead skew can apply over a <paramref name="leadSeconds"/>
+        /// stretch at no more than <see cref="MaxApproachSkewRate"/>: the ramp ends at E - L, so it
+        /// lasts lead - L, and its peak rate is 1.5 |L| / (lead - L); rate * lead / (1.5 + rate)
+        /// keeps that peak under the limit for either sign. The one limit both the lead clamp
+        /// (<see cref="ClampLeftoverToRate"/>) and the schedule's station tolerance
+        /// (MissionPeriodicity.ComputeStationToleranceSeconds) read, so the schedule never accepts
+        /// a launch whose leftover the skew cannot absorb. NaN on a NaN, infinite or non-positive
+        /// lead. Pure.
+        /// </summary>
+        internal static double MaxAbsorbableLeftoverSeconds(double leadSeconds)
+        {
+            if (double.IsNaN(leadSeconds) || double.IsInfinity(leadSeconds) || leadSeconds <= 0.0)
+                return double.NaN;
+            return MaxApproachSkewRate * leadSeconds / (SmoothstepPeakSlope + MaxApproachSkewRate);
+        }
+
+        /// <summary>
+        /// The leftover the lead skew can apply over a <paramref name="leadSeconds"/> stretch:
+        /// clamped to <see cref="MaxAbsorbableLeftoverSeconds"/>. The rest is left to the
+        /// hand-over. Pure.
         /// </summary>
         internal static double ClampLeftoverToRate(double leftoverSeconds, double leadSeconds, out bool clamped)
         {
@@ -327,7 +369,7 @@ namespace Parsek
             if (double.IsNaN(leftoverSeconds) || double.IsInfinity(leftoverSeconds)
                 || double.IsNaN(leadSeconds) || leadSeconds <= 0.0)
                 return double.NaN;
-            double limit = MaxApproachSkewRate * leadSeconds / (SmoothstepPeakSlope + MaxApproachSkewRate);
+            double limit = MaxAbsorbableLeftoverSeconds(leadSeconds);
             if (Math.Abs(leftoverSeconds) <= limit)
                 return leftoverSeconds;
             clamped = true;
@@ -406,6 +448,7 @@ namespace Parsek
                 LeftoverSeconds = leftoverSeconds,
                 AppliedLeftoverSeconds = double.NaN,
                 SectionIndex = -1,
+                LastSectionIndex = -1,
                 DockUT = double.NaN,
             };
             if (plan == null || double.IsNaN(loopUT))
@@ -413,6 +456,7 @@ namespace Parsek
             frame.StationPid = plan.StationPid;
             frame.StationGuid = plan.StationGuid;
             frame.SectionIndex = plan.SectionIndex;
+            frame.LastSectionIndex = plan.RunLastSectionIndex;
             frame.DockUT = plan.DockUT;
 
             double lead = e - a;
@@ -527,6 +571,144 @@ namespace Parsek
             if (positionUT < first)
                 return first;
             return positionUT;
+        }
+
+        /// <summary>
+        /// The run piece a drawn UT belongs to: the latest section of
+        /// [<paramref name="first"/>, <paramref name="last"/>] that starts at or before
+        /// <paramref name="ut"/> (so a UT in a small gap between two pieces stays with the earlier
+        /// one), <paramref name="first"/> before the run. -1 on a bad range. Pure.
+        /// </summary>
+        internal static int ResolveRunSectionAt(IReadOnlyList<TrackSection> sections, int first, int last, double ut)
+        {
+            if (sections == null || first < 0 || last < first || last >= sections.Count)
+                return -1;
+            int found = first;
+            for (int k = first + 1; k <= last; k++)
+            {
+                if (sections[k].startUT <= ut)
+                    found = k;
+                else
+                    break;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// The body-fixed shadow sample a drawn UT reads across the approach run
+        /// [<paramref name="first"/>, <paramref name="last"/>]: the latest piece with at least two
+        /// shadow samples whose first sample is at or before <paramref name="positionUT"/>, the UT
+        /// clamped into that piece's shadow (a UT past it, in a gap or past the run, holds its last
+        /// sample); before every shadow, the first piece's first sample. The recorder starts a
+        /// piece's samples at the previous piece's last one, so a piece whose own shadow is short
+        /// is carried by its neighbour. False when no piece has two samples. Pure.
+        /// </summary>
+        internal static bool TryResolveRunBodyFixedSample(
+            IReadOnlyList<TrackSection> sections, int first, int last, double positionUT,
+            out int sectionIndex, out double sampleUT)
+        {
+            sectionIndex = -1;
+            sampleUT = positionUT;
+            if (sections == null || first < 0 || last < first || last >= sections.Count || double.IsNaN(positionUT))
+                return false;
+            int firstUsable = -1;
+            for (int k = first; k <= last; k++)
+            {
+                List<TrajectoryPoint> shadow = sections[k].bodyFixedFrames;
+                if (shadow == null || shadow.Count < 2)
+                    continue;
+                if (firstUsable < 0)
+                    firstUsable = k;
+                if (shadow[0].ut <= positionUT)
+                    sectionIndex = k;
+            }
+            if (firstUsable < 0)
+                return false;
+            if (sectionIndex < 0)
+            {
+                sectionIndex = firstUsable;
+                sampleUT = sections[firstUsable].bodyFixedFrames[0].ut;
+                return true;
+            }
+            sampleUT = ResolveBodyFixedSampleUT(sections[sectionIndex], positionUT);
+            return true;
+        }
+
+        /// <summary>
+        /// The recorded anchor-local offset and rotation at <paramref name="ut"/> across the
+        /// approach run [<paramref name="first"/>, <paramref name="last"/>]: inside a piece's
+        /// frames, that piece's interpolation; between one piece's last frame and the next piece's
+        /// first, linear between the two; clamped to the run's first / last frame. False when no
+        /// piece has a frame. Pure.
+        /// </summary>
+        internal static bool TryInterpolateRunOffset(
+            IReadOnlyList<TrackSection> sections, int first, int last, double ut,
+            out Vector3d offset, out Quaternion rotation)
+        {
+            offset = Vector3d.zero;
+            rotation = Quaternion.identity;
+            if (sections == null || first < 0 || last < first || last >= sections.Count || double.IsNaN(ut))
+                return false;
+            int firstWithFrames = -1;
+            int at = -1;
+            for (int k = first; k <= last; k++)
+            {
+                List<TrajectoryPoint> frames = sections[k].frames;
+                if (frames == null || frames.Count == 0)
+                    continue;
+                if (firstWithFrames < 0)
+                    firstWithFrames = k;
+                if (frames[0].ut <= ut)
+                    at = k;
+            }
+            if (firstWithFrames < 0)
+                return false;
+            if (at < 0)
+                return TryInterpolateRelativeOffset(sections[firstWithFrames].frames, ut, out offset, out rotation);
+            List<TrajectoryPoint> own = sections[at].frames;
+            TrajectoryPoint lastOwn = own[own.Count - 1];
+            if (ut <= lastOwn.ut)
+                return TryInterpolateRelativeOffset(own, ut, out offset, out rotation);
+            for (int n = at + 1; n <= last; n++)
+            {
+                List<TrajectoryPoint> next = sections[n].frames;
+                if (next == null || next.Count == 0)
+                    continue;
+                TrajectoryPoint firstNext = next[0];
+                double dt = firstNext.ut - lastOwn.ut;
+                double t = dt > 1e-9 ? (ut - lastOwn.ut) / dt : 1.0;
+                if (t < 0.0) t = 0.0;
+                else if (t > 1.0) t = 1.0;
+                offset = new Vector3d(
+                    lastOwn.latitude + (firstNext.latitude - lastOwn.latitude) * t,
+                    lastOwn.longitude + (firstNext.longitude - lastOwn.longitude) * t,
+                    lastOwn.altitude + (firstNext.altitude - lastOwn.altitude) * t);
+                rotation = TrajectoryMath.PureSlerp(lastOwn.rotation, firstNext.rotation, (float)t);
+                return true;
+            }
+            return TryInterpolateRelativeOffset(own, ut, out offset, out rotation);
+        }
+
+        /// <summary>The approach run's anchor-local frames in time order (each piece's frames, a
+        /// sample a piece repeats from its predecessor dropped). Built once per plan build. Pure.</summary>
+        internal static List<TrajectoryPoint> CollectRunFrames(IReadOnlyList<TrackSection> sections, int first, int last)
+        {
+            var result = new List<TrajectoryPoint>();
+            if (sections == null || first < 0 || last < first || last >= sections.Count)
+                return result;
+            for (int k = first; k <= last; k++)
+            {
+                List<TrajectoryPoint> frames = sections[k].frames;
+                if (frames == null)
+                    continue;
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    if (result.Count > 0 && frames[i].ut <= result[result.Count - 1].ut)
+                        continue;
+                    result.Add(frames[i]);
+                }
+            }
+            return result;
         }
 
         /// <summary>

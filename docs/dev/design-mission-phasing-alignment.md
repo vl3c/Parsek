@@ -404,10 +404,14 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
 - **The lock.** The `VesselOrbital` constraint carries `LivePhaseBiasSeconds` (the match
   bias, `E - passUT` in (-T/2, T/2]), `StationLocked` and `StationToleranceSeconds`.
 - **Tolerance (owner decision Q1).** `MissionPeriodicity.ComputeStationToleranceSeconds`:
-  the smaller of the 3-degree bound `T * 3 / 360` and 5% of the chaser's lead (the
-  contiguous in-space stretch of a mission vessel other than the station, on the station's
-  body, ending at the meeting instant, capped at one station period), floored at 1 s. No
-  lead found leaves the 3-degree bound.
+  the smaller of the 3-degree bound `T * 3 / 360` and the leftover the approach's lead skew
+  can absorb, `0.05 * lead / 1.55` (`LoopStationAnchor.MaxAbsorbableLeftoverSeconds`, the
+  same limit the skew clamp reads, so an admitted leftover is never left to the hand-over;
+  the lead is the contiguous in-space stretch of a mission vessel other than the station,
+  on the station's body, ending at the meeting instant, capped at one station period and
+  cut at the docking member's own window start, where the approach's ramp is cut too,
+  `StationPhaseLock.ClipLeadToCarrierWindow`), floored at 1 s. No lead found leaves the
+  3-degree bound.
 - **A second source: the Dock branch point.** A mission whose only evidence of the station
   is a foreign Dock branch point (an Absolute approach such as `bdock-recorded`, an old
   recording, owner decision Q3) gets the same locked constraint from it: period from the
@@ -563,8 +567,10 @@ rule are in `docs/parsek-ghost-trajectory-rendering-design.md` section 7.10.1; t
 section records only how it hangs off the station lock.
 
 - **Plan.** `StationApproachPlanBuilder` builds one plan per station-locked unit at the
-  unit build: `LiveApproach` when the carrier's recording has a Relative section anchored
-  to the locked station before the dock, `TimingOnly` when it has none (every recording
+  unit build: `LiveApproach` when the carrier's recording has a run of Relative sections
+  anchored to the locked station that reaches the dock (the recorder cuts one approach into
+  pieces at a burn; the meeting is the run's first start, `FindApproachRun`; the dock and the
+  sections match the station by the lock's own link-aware rule), `TimingOnly` when it has none (every recording
   committed before step 4, owner decision: old recordings get timing only) or when the
   guids show a different launch of the station. No plan for a unit with no station lock.
 - **Skew.** The carrier's playback clock is skewed by up to 0.05 s per second (the
