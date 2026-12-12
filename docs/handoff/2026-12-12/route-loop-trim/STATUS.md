@@ -23,11 +23,13 @@ Project memory: route-loop-trim-analysis-2026-12-12 (rulings), route-loop-trim-b
 3. Lanes on the PC (Step E, copy lease from the coordinator; dry-check log patterns first): a depot-start lane on `rover-relay-c-recorded` (create, RouteCommand action=trim start=stop:1, dispatch, depot B debited, depot A credited by the clamped amounts; id RVR-22 is taken by PR 3177, use the next free id), a runway-launched miner rover lane for the mining start, re-fly GUI-25 / GUI-26 and one census lane for the windows=13 pin.
 4. Step F: design doc sections (logistics 0.3, 0.8, 5, 19.2 to 19.4; missions design for the span floor), regenerate the design PDFs on the PC (never in the cloud), final Fable review of all PRs (owner asked), update the user guide if the window changed after in-game review.
 
-## Open points for V (not yet asked; plain words)
-- The create form of the Trim window replaces the old "Create Supply Route?" box. Say if the old box should stay as a second step.
-- A refinery does nothing while nobody is near it (stock KSP only catches up 6 hours when the vessel loads), so a fuel route from a refinery waits on its source until the refinery has fuel.
-- A route that starts at a depot station is not paused when that START station is moved to another orbit (only stops are checked today).
-- A stop where the transport docks but, after the trim, neither loads nor delivers is dropped from the route; during that docked stretch the ghost still shows the depot's parts on the transport (owed).
+## Decisions asked of V (cards posted 2026-12-12 22:15Z in the thread; answers arrive there)
+Until V answers, work on the recommended option. Record each answer here and in project memory route-loop-trim-build-2026-12-12.
+1. Create flow (card cmsg_01NPam7EaSmzs45FvR6S3NvS2XwGJGSpLkBLyikLiZeXN3): "Trim window only" (recommended, as built: the old "Create Supply Route?" box is removed) or "Window, then old box". ANSWER: pending.
+2. Refinery ran dry while away (card cmsg_01NPam7EaSmzs45FvR6S3NvS3xCx1fE92dMdqgMhUzjoSZ): "Keep the stock rule" (recommended: the fuel route waits on its source until the refinery has fuel; stock converters only work while loaded and catch up at most 6 hours), "Refine while away" (large new system), or "Decide later". ANSWER: pending.
+3. Start station moved (card cmsg_01NPam7EaSmzs45FvR6S3NvSAL156s1ZAo7MkJD1yR66pD): "Pause it too, build now", "Pause it too, build later" (recommended: file a todo, ship trimming first), or "Leave it as is". ANSWER: pending.
+
+Not a decision, just owed work: a stop the trim leaves with nothing to load or deliver is dropped from the route, and during that docked stretch the ghost still shows the depot's parts on the transport. Hide them the way PR 3177 does for middle stops.
 
 ## Known owed items (in todo ROUTE-LOOP-TRIM)
 - ApplyCapturedLogisticsMetadataToRecording replaces a row's harvest window list when a recorder resumes that recording; kept windows can be lost.
