@@ -6,7 +6,7 @@
 
 *Record, rewind and replay your parallel-sekuential adventures on a single timeline.*
 
-**Time-rewind mission recording and logistics for KSP1.** Parsek puts your whole space program on one timeline you can rewind: fly missions in parallel while your earlier flights replay alongside you, turn a cargo run into an automated supply route that keeps delivering to the vessels it docked with, go back and fly the boosters you dropped, and get a NASA-style profile of every mission.
+**Time-rewind mission recording and logistics for KSP1.** Parsek puts your whole space program on one timeline you can rewind: fly missions in parallel while your earlier flights replay alongside you, turn a cargo run into an automated supply route that keeps delivering to the vessels it docked with, go back and fly the stages you dropped, and get a NASA-style profile of every mission.
 
 > **Developed with AI assistance.** Parsek's code and documentation are written with AI (Claude Code) under human supervision, so treat everything in this repository as AI-generated.
 
