@@ -16,7 +16,7 @@
 
 ### Timeline and rewind
 
-Your whole game lives on one timeline. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. Rewind to any earlier launch, or type any past date in the Timeline window, and the date, research and buildings go back to that moment, while everything you already flew replays around you as ghost vessels: full replicas of your ships flying their recorded paths, with real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all. Nothing is ever paid twice, and a rewind cannot break a flight you already flew.
+Your whole game lives on one timeline. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. Rewind to any earlier launch, or use Warp to time in the Timeline window to jump to any date, back or forward. Going back returns the date, research and buildings to that moment, and everything you already flew replays around you as ghost vessels: full replicas of your ships flying their recorded paths, with real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all. Nothing is ever paid twice, and a rewind cannot break a flight you already flew.
 
 ### Parallel missions
 
