@@ -512,6 +512,29 @@ namespace Parsek.Tests.Logistics
             Assert.Null(RouteTrimService.CurrentChoice(route));
         }
 
+        // catches (review finding 4): Apply not copying the end window (or the start)
+        // of a trim that names both, so the stored choice would not rebuild the route.
+        [Fact]
+        public void Apply_StopStartWithEnd_StoresTheWholeChoice()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true);
+            Route route = BuildDefaultPausedRoute(tree);
+            RouteTrimChoice choice = F.EndAt("w-a", "w-b");
+
+            RouteTrimApplyOutcome outcome = RouteTrimService.Apply(route, choice, Context(tree, new List<RouteEvent>()));
+
+            Assert.True(outcome.Applied, outcome.Refusal + " " + outcome.RefusalDetail);
+            Assert.Equal(RouteStartKind.Stop, route.StartKind);
+            Assert.Equal("w-b", route.StartWindowId);
+            Assert.Equal("w-a", route.EndWindowId);
+            Assert.Equal(-1.0, route.SpanStartFloorUT);
+            Assert.Equal(F.DeliveryDockUT, route.RecordedDockUT);
+            RouteTrimChoice current = RouteTrimService.CurrentChoice(route);
+            Assert.Equal(RouteStartKind.Stop, current.Start.Kind);
+            Assert.Equal("w-b", current.Start.WindowId);
+            Assert.Equal("w-a", current.EndWindowId);
+        }
+
         // catches: each standing refusal, in the gate order, leaving the route untouched.
         [Fact]
         public void Apply_Refusals_LeaveTheRouteUntouched()

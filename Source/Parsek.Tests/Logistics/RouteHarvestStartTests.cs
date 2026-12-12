@@ -519,6 +519,44 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(-1.0, plainBack.SpanStartFloorUT);
         }
 
+        // catches (review finding 4): Apply not copying the span floor or the start
+        // kind of a mining start onto the stored route (the loop would replay from the
+        // landing, or the stored choice would read as a Default route).
+        [Fact]
+        public void Apply_HarvestStart_StoresTheFloorAndTheKind()
+        {
+            RecordingTree tree = BuildMiningTree(OreAndFuel(), new List<RouteHarvestWindow> { Drill() });
+            RouteBuilder.RouteBuildOutcome built = RouteBuilder.BuildRoute(RouteAnalysisEngine.AnalyzeTree(tree), tree,
+                RouteTrimTests.Inputs(100000.0), Game.Modes.SANDBOX, idFactory: () => "route-mine",
+                initialStatus: RouteStatus.Paused, allowIntervalBelowTransit: true);
+            Route route = built.Route;
+            Assert.True(route != null, "reject " + built.RejectReason);
+            Assert.Equal(-1.0, route.SpanStartFloorUT);
+            RouteStore.ResetForTesting();
+            RouteEventLog.ResetForTesting();
+            try
+            {
+                RouteTrimApplyOutcome outcome = RouteTrimService.Apply(route, Mining(), new RouteTrimApplyContext
+                {
+                    Tree = tree,
+                    CurrentUT = 5000.0,
+                    EndpointName = e => "Depot " + e.VesselPersistentId,
+                    EventEmitter = ev => { }
+                });
+
+                Assert.True(outcome.Applied, outcome.Refusal + " " + outcome.RefusalDetail);
+                Assert.Equal(RouteStartKind.Harvest, route.StartKind);
+                Assert.Equal(1200.0, route.SpanStartFloorUT);
+                Assert.True(route.IsHarvestOrigin);
+                Assert.Equal(RouteStartKind.Harvest, RouteTrimChoice.StartKindOf(RouteTrimService.CurrentChoice(route)));
+            }
+            finally
+            {
+                RouteEventLog.ResetForTesting();
+                RouteStore.ResetForTesting();
+            }
+        }
+
         // catches: the member clip missing (the mining leg would replay from the
         // landing, the launch from the pad) or clipping a mission without a floor.
         [Fact]
