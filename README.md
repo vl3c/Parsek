@@ -16,28 +16,28 @@
 
 ### Timeline and rewind
 
-Your whole game lives on one timeline. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. Rewind to any earlier launch and the date, research and buildings go back to that moment, while everything you already flew replays around you as ghost vessels: full replicas of your ships flying their recorded paths, with real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all. Funds, science and contracts are counted in time order too, so a rewind never pays twice or breaks a flight you already flew.
+Your whole game lives on one timeline. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. Rewind to any earlier launch and the date, research and buildings go back to that moment, while everything you already flew replays around you as ghost vessels: full replicas of your ships flying their recorded paths, with real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all. Nothing is ever paid twice, and a rewind cannot break a flight you already flew.
 
 ### Parallel missions
 
-A two-year trip to Duna no longer freezes your space program. Rewind to the day after it launched and fly a Mun landing, a station crew swap and a rescue; the Duna ship keeps flying through all of them, and they all happen in the same game.
+A two-year trip to Duna no longer freezes your space program. Rewind to its launch and fly a Mun landing, a station crew swap and a rescue while it is on its way; the Duna ship keeps flying through all of them, and they all happen in the same game.
 
 ### Logistics and supply routes
 
-Fly a cargo run once and turn it into an automated supply route. It repeats on its own and delivers the same cargo every run, between bases on one planet or between planets, and routes chain into hub-and-spoke networks. A route can carry cargo its own run mined, and routes cost no funds.
+Fly a cargo run once and turn it into an automated supply route. It repeats on its own and delivers the same cargo every run, between bases on one planet or between planets, and routes chain, so one depot can feed others. A route can carry cargo its own run mined, and routes cost no funds.
 
 ### Re-Fly unfinished flights
 
-When you stage or undock, the piece you did not fly, such as a spent booster that crashed or a probe left coasting, becomes an unfinished flight. Go back to that separation and fly it: land the booster for recovery, or take the probe where it was meant to go. Your original flight still plays out as recorded.
+When you stage or undock, a piece you did not fly that has a probe core or crew, such as a booster that crashed or a probe left coasting, becomes an unfinished flight. Go back to that separation and fly it: land the booster for recovery, or take the probe where it was meant to go. Your original flight still plays out as recorded.
 
 ### Mission Profile
 
-Every mission gets a NASA-style mission profile, built automatically from what you flew: its phases (Ascent, Kerbin orbit, Transfer to Mun, Mun orbit, Reentry), each burn named (circularization, transfer, capture, correction), stage separations, dockings and landings, with the time, the delta-v spent and left, and the orbit each one reached.
+Every mission gets a NASA-style mission profile, built automatically from what you flew. It lists the phases (Ascent, Kerbin orbit, Transfer to Mun, Mun orbit, Reentry) and names each burn, stage separation, docking and landing, with its time, the delta-v spent and left, and the orbit reached.
 
 ### Also
 
-- **Mission Rewatch** - replay a past mission from launch to the end with the camera following its ships, jump straight to any row of its profile, then return to exactly where you were.
-- **Follow any replay** - point the camera at any ghost vessel and follow it. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
+- **Mission Rewatch** - from the Space Center, replay a past mission from launch to the end with the camera following its ships, warp ahead to any later row of its profile, then return to exactly where you were.
+- **Follow any ghost** - point the camera at any ghost vessel and follow it. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
 - **Missions and Timeline windows** - every flight is a mission with a step-by-step log, and the Timeline lists every flight and career event in time order. On KSP's own screens, anything a later flight needs is greyed out with a short reason.
 
 Full details: [user guide](docs/user-guide.md).
