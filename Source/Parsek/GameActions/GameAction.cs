@@ -434,7 +434,8 @@ namespace Parsek
         /// lower value). <see cref="GameAction.IncomeReason"/> names the stock reason;
         /// <see cref="GameAction.FundsSpent"/> is the positive amount stock removed. Filed
         /// untagged at its own UT by <see cref="LiveOnlyIncome"/>; Parsek's own time travel to
-        /// before it keeps it (owner ruling 2026-12-11), a quickload or revert drops it. Not a
+        /// before it keeps it (owner ruling 2026-12-11); loading a save made before it or reverting
+        /// the flight it was made in drops it. Not a
         /// purchase: no part, no key, nothing reserved for it, stopped at 0 (owner ruling Q3).
         /// </summary>
         LiveOnly = 9
@@ -529,7 +530,8 @@ namespace Parsek
         /// reputation drop as stock APPLIED it (post-curve, positive magnitude in
         /// <see cref="GameAction.NominalPenalty"/>). Pre-curved like <see cref="Strategy"/>:
         /// <c>ReputationModule</c> never re-curves it. Parsek's own time travel to before it keeps
-        /// it (owner ruling 2026-12-11), a quickload or revert drops it.
+        /// it (owner ruling 2026-12-11); loading a save made before it or reverting the flight it
+        /// was made in drops it.
         /// </summary>
         LiveOnly = 6
     }

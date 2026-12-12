@@ -7,8 +7,10 @@ id = "RW-28-cheat-rows-kept-on-rewind"
 # THE RULE UNDER TEST. A row the debug menu made (`incomeReason = Cheating`: an Alt+F12
 # currency change, a debug-menu contract completion) is live-only. Since the ruling a plain
 # Rewind-to-Launch (and a Re-Fly start or a Discard Re-fly) KEEPS such a row dated after the
-# loaded clock and the walk applies it again when the clock reaches it; F9, a flight
-# quickload and a stock revert still drop it. The load writes one line naming what it kept:
+# loaded clock and the walk applies it again when the clock reaches it; F9 or a flight
+# quickload to a save made before the cheat, and a stock revert of the flight it was made in,
+# still drop it (judged by when it was made, never by UT). The load writes one line naming
+# what it kept:
 #   [LiveOnlyIncome] Time-travel load kind=PlainRewind loadedUT=<R>: kept <N> cheat row(s)
 #   after it, re-applied when the clock reaches them: FundsEarning@<ut>, ContractComplete@<ut>
 # (the wording of branch `cheat-reapply-on-restore`; this lane needs that build).

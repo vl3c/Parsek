@@ -313,6 +313,7 @@ C:KerbalsModule.ReadLoadedSaveUT
 C:StockShadowTakeBack.NoteLoad
 C:CaptureSequence.CurrentHighWater
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
+C:ResolveRowsHeldByLoadedState
 C:ReconcileRemovedReplayFlagsAtLoad
 C:ReconcileUnrecordedDeparturesAtLoad
 C:ForgetStockHeldVesselsAfterTimeTravel

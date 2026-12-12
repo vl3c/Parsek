@@ -13,8 +13,10 @@ namespace Parsek
     /// ruling 2026-12-11: a Rewind, Warp back, Re-Fly start or Discard Re-fly to before it keeps
     /// the rows, completion and legs together (<c>LiveOnlyIncome.ShouldDropOnLoad</c> reads the
     /// reason only), and the walk re-applies them when the clock reaches them: the loaded save's
-    /// Active contract stays Active until then and is filed Completed at that moment, once. A
-    /// quickload, the Load Game menu or a stock revert to before it undoes it. The patch opens the
+    /// Active contract stays Active until then and is filed Completed at that moment, once.
+    /// Loading a save made before the click (a quickload, the Load Game menu) or reverting the
+    /// flight it was made in undoes it; a save written after it, or a revert target that already
+    /// held it, keeps it. The patch opens the
     /// recorder's clock-cause scope with it, so a completion made in flight is filed untagged
     /// at once and never joins the live recording's committed rows. This type names no ledger
     /// or recorder type, so the ledger doors can read it without a cycle.
@@ -74,7 +76,7 @@ namespace Parsek
             ParsekLog.Info(Tag,
                 $"Stamped {action.Type} live-only (reason={action.IncomeReason}) at {door ?? "(door)"} " +
                 $"inside '{what ?? "(cheat)"}' ut={action.UT.ToString("R", CultureInfo.InvariantCulture)}: " +
-                "re-applied after a rewind to before it, undone by a quickload or a revert");
+                "re-applied after a rewind to before it, undone by loading a save made before it or reverting its flight");
             return true;
         }
 

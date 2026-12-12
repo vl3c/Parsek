@@ -1344,8 +1344,8 @@ namespace Parsek
         /// (<see cref="LiveOnlyIncome.BuildCheatChangeRow"/>, at the amount stock applied: a Set
         /// files the difference between the old and the new value). Owner ruling 2026-12-11: a
         /// Rewind, Warp back, Re-Fly start or Discard Re-fly to before it keeps the row and the
-        /// walk re-applies it when the clock reaches it; a quickload, the Load Game menu or a
-        /// stock revert to before it undoes it.
+        /// walk re-applies it when the clock reaches it; loading a save made before it (a
+        /// quickload, the Load Game menu) or a stock revert of the flight it was made in undoes it.
         /// </summary>
         internal static bool IsCheatCurrencyReason(TransactionReasons reason)
         {
@@ -1374,7 +1374,7 @@ namespace Parsek
             }
             ParsekLog.Info("GameStateRecorder",
                 change + " is filed as a live-only " + (delta > 0 ? "gain" : "loss") + ": re-applied after a " +
-                "rewind or Re-Fly to before it, undone by a quickload or a revert");
+                "rewind or Re-Fly to before it, undone by loading a save made before it or reverting its flight");
             return LiveOnlyIncome.CaptureCheatChange(pool, delta, ut);
         }
 

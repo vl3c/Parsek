@@ -34,8 +34,12 @@ namespace Parsek
     /// <see cref="CheatKerbalCreation"/>) is re-applied from the timeline after Parsek's own
     /// time travel (owner ruling 2026-12-11, <see cref="ShouldDropOnLoad"/>): a Rewind to
     /// Launch, Warp to game start, Warp back, Re-Fly start or Discard Re-fly keeps it, and the
-    /// recalculation applies it when the clock reaches it. A quickload, the Load Game menu
-    /// (both read the save's own ledger) and a stock revert still undo it.</para>
+    /// recalculation applies it when the clock reaches it. A load of a save made before the
+    /// cheat (a quickload or the Load Game menu read the save's own ledger) does not have it,
+    /// and a stock revert undoes a cheat made during the reverted flight. Both judge by when
+    /// the cheat was made, never by its UT: a cheat an earlier rewind kept as committed future
+    /// is in every save written since and in the revert target's rows, so it stays
+    /// (the held set <see cref="ShouldDropOnLoad"/> reads).</para>
     /// </summary>
     internal static class LiveOnlyIncome
     {
@@ -274,25 +278,52 @@ namespace Parsek
         /// (<see cref="StockShadowTakeBack.IsTimeTravelLoad"/>) is a candidate. A cheat row
         /// (<see cref="IsCheatRow"/>) is kept on Parsek's own time travel
         /// (<see cref="IsTimelineTravelLoad"/>, owner ruling 2026-12-11) and re-applied when the
-        /// clock reaches it. On a stock revert or an unannounced backwards load the debug-menu
-        /// KerbalHire row of a kerbal the debug menu made (<see cref="CheatKerbalCreation"/>) is
-        /// kept when <paramref name="flownByCommittedRecording"/> names him: a committed flight
-        /// carried him, so the row stays as the record of how he was made. Every other
-        /// candidate (mission and mod income on every time-travel kind) is dropped.
+        /// clock reaches it. On a stock revert or an unannounced backwards load a cheat row is
+        /// judged by when it was made, never by its UT: one the loaded state already held
+        /// (<paramref name="heldByLoadedState"/> names its id: the revert target's rows for a
+        /// revert, the loaded save's own ledger for a backwards load) was made before that state
+        /// was saved, an earlier rewind kept it as committed future, and it stays; one made after
+        /// is dropped. With no held set (a save with no ledger node, a revert with no remembered
+        /// target) the UT decides, as before. On those two kinds the debug-menu KerbalHire row of
+        /// a kerbal the debug menu made (<see cref="CheatKerbalCreation"/>) is also kept when
+        /// <paramref name="flownByCommittedRecording"/> names him: a committed flight carried
+        /// him, so the row stays as the record of how he was made. Every other candidate
+        /// (mission and mod income on every time-travel kind) is dropped.
         /// </summary>
         internal static bool ShouldDropOnLoad(
-            GameAction row, LoadKind kind, double loadedUT, Func<string, bool> flownByCommittedRecording)
+            GameAction row, LoadKind kind, double loadedUT, Func<string, bool> flownByCommittedRecording,
+            Func<string, bool> heldByLoadedState = null)
         {
             if (row == null || !row.IsLiveOnlyIncome || !(LedgerHeldWindow.CaptureMomentUT(row) > loadedUT))
                 return false;
             if (!StockShadowTakeBack.IsTimeTravelLoad(kind))
                 return false;
-            if (IsCheatRow(row) && IsTimelineTravelLoad(kind))
+            if (IsKeptCheat(row, kind, heldByLoadedState))
                 return false;
             if (row.Type == GameActionType.KerbalHire && flownByCommittedRecording != null
                 && !string.IsNullOrEmpty(row.KerbalName) && flownByCommittedRecording(row.KerbalName))
                 return false;
             return true;
+        }
+
+        /// <summary>
+        /// Pure: a cheat row a load of <paramref name="kind"/> keeps past the loaded UT: every
+        /// one on Parsek's own time travel, and on any other time-travel load one the loaded
+        /// state already held (<see cref="IsHeldByLoadedState"/>).
+        /// </summary>
+        internal static bool IsKeptCheat(GameAction row, LoadKind kind, Func<string, bool> heldByLoadedState)
+        {
+            if (!IsCheatRow(row))
+                return false;
+            return IsTimelineTravelLoad(kind) || IsHeldByLoadedState(row, heldByLoadedState);
+        }
+
+        /// <summary>Pure: <paramref name="heldByLoadedState"/> names the row's id (a row with
+        /// no id, or no held set, is not held).</summary>
+        internal static bool IsHeldByLoadedState(GameAction row, Func<string, bool> heldByLoadedState)
+        {
+            return heldByLoadedState != null && row != null && !string.IsNullOrEmpty(row.ActionId)
+                && heldByLoadedState(row.ActionId);
         }
 
         /// <summary>
@@ -303,8 +334,9 @@ namespace Parsek
         /// rows it dropped. A load that is not time travel, or an unknown loaded UT, drops
         /// nothing.
         /// </summary>
-        internal static int DropAfterTimeTravelLoad(LoadKind kind, double loadedUT)
-            => DropAfterTimeTravelLoadCore(kind, loadedUT);
+        internal static int DropAfterTimeTravelLoad(
+            LoadKind kind, double loadedUT, Func<string, bool> heldByLoadedState = null)
+            => DropAfterTimeTravelLoadCore(kind, loadedUT, heldByLoadedState);
 
         /// <summary>
         /// The Re-Fly start's second pass: <c>RewindInvoker.ConsumePostLoad</c> replaces the
@@ -324,7 +356,7 @@ namespace Parsek
             ParsekLog.Verbose(Tag,
                 $"Re-Fly bundle restore: re-applying the live-only income rule at ut={ut.ToString("R", IC)} " +
                 $"(loadedSaveUT={loadedSaveUT.ToString("R", IC)} fallbackUT={fallbackUT.ToString("R", IC)})");
-            return DropAfterTimeTravelLoadCore(LoadKind.ReFlyStart, ut);
+            return DropAfterTimeTravelLoadCore(LoadKind.ReFlyStart, ut, null);
         }
 
         /// <summary>Pure: the UT the Re-Fly bundle restore drops income after.</summary>
@@ -338,7 +370,8 @@ namespace Parsek
         /// <summary>At most this many kept or dropped rows are named one by one.</summary>
         internal const int MaxNamedRows = 20;
 
-        private static int DropAfterTimeTravelLoadCore(LoadKind kind, double loadedUT)
+        private static int DropAfterTimeTravelLoadCore(
+            LoadKind kind, double loadedUT, Func<string, bool> heldByLoadedState)
         {
             if (!StockShadowTakeBack.IsTimeTravelLoad(kind))
                 return 0;
@@ -358,11 +391,11 @@ namespace Parsek
             Func<string, bool> flown = name => kerbals != null && kerbals.IsKerbalInAnyRecording(name);
             List<GameAction> removed = Ledger.RemoveWhere(row =>
             {
-                bool drop = ShouldDropOnLoad(row, kind, loadedUT, flown);
+                bool drop = ShouldDropOnLoad(row, kind, loadedUT, flown, heldByLoadedState);
                 if (!drop && row != null && row.IsLiveOnlyIncome
                     && LedgerHeldWindow.CaptureMomentUT(row) > loadedUT)
                 {
-                    if (IsCheatRow(row) && IsTimelineTravelLoad(kind))
+                    if (IsKeptCheat(row, kind, heldByLoadedState))
                     {
                         keptCheats.Add(row);
                     }
@@ -391,7 +424,7 @@ namespace Parsek
             int forgotten = StockPoolReference.ForgetCounted(dropped);
             if (keptCheats.Count > 0)
             {
-                // The loaded save's pool reference never counted a row made after it, so a kept
+                // The loaded save's pool reference counts no row past its own clock, so a kept
                 // row is not forgotten: the walk steps it once when the clock reaches it.
                 ParsekLog.Info(Tag,
                     $"Time-travel load kind={kind} loadedUT={loadedUT.ToString("R", IC)}: kept " +

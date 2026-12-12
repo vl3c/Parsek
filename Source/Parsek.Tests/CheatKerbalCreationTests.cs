@@ -11,7 +11,8 @@ namespace Parsek.Tests
     /// A kerbal the Alt+F12 debug menu makes (Gameplay > Kerbals > Create) is filed as a free,
     /// live-only KerbalHire row carrying his stats. A Rewind, Re-Fly start or Discard Re-fly to
     /// before the creation keeps the row and the clock reaching it makes him again as made
-    /// (owner ruling Q2 2026-12-11); a stock revert or quickload drops it, unless a committed
+    /// (owner ruling Q2 2026-12-11); a stock revert or quickload drops it when made after the
+    /// loaded state was saved, unless a committed
     /// recording flew him, in which case the row stays and the reached row or the end spawn
     /// makes him again as made.
     /// </summary>

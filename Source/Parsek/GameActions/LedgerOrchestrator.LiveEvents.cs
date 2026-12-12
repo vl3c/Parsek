@@ -581,7 +581,8 @@ namespace Parsek
                     $"type={action.Type} {LiveOnlyIncome.FormatAmount(action)} " +
                     $"reason={reason ?? "(none)"} ut={ut.ToString("R", CultureInfo.InvariantCulture)} " +
                     $"id={action.ActionId} (" + (LiveOnlyIncome.IsCheatRow(action)
-                        ? "a cheat: re-applied after a rewind to before it, undone by a quickload or a revert)"
+                        ? "a cheat: re-applied after a rewind to before it, undone by loading a save made "
+                            + "before it or reverting its flight)"
                         : "kept on this timeline; a rewind to before it drops it)"));
             }
 

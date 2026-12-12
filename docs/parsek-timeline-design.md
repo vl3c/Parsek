@@ -275,7 +275,7 @@ Game rule, as the player sees it:
   and keep their own rows and colours.
 
 The rows are built from the effective ledger like every other ledger row, so a rewind to before a
-cheat keeps its row as a future row, and a quickload or revert to before it removes the row with it. The Actions window keeps one row per ledger row
+cheat keeps its row as a future row, and loading a save made before the cheat, or reverting the flight it was made in, removes the row with it. The Actions window keeps one row per ledger row
 (`Income (Cheating) +500`).
 
 ---

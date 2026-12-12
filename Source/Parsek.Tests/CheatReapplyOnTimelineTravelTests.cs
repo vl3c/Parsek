@@ -11,7 +11,8 @@ namespace Parsek.Tests
     /// (reason <c>Cheating</c>: a currency change, a debug-menu contract completion with its
     /// strategy legs, a Create kerbal) is kept on Parsek's own time travel (a Rewind or Warp
     /// back, a Re-Fly start, a Discard Re-fly) and re-applied when the clock reaches it; a
-    /// stock revert and an unannounced backwards load still drop it, a cold load reads the
+    /// stock revert and an unannounced backwards load drop only a cheat made after the loaded
+    /// state was saved (judged by the rows that state held, never by UT), a cold load reads the
     /// save's own ledger, and mission and mod income keep the 2026-10-26 drop (ruling Q4).
     /// A re-applied cheat loss stops at 0 and is not held for in advance (ruling Q3).
     /// </summary>
@@ -48,6 +49,8 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            ParsekScenario.SetFlightEntryLedgerActionIdsForTesting(null);
+            ParsekScenario.SetPrelaunchEntryLedgerActionIdsForTesting(null);
             CommittedActionDialog.TestHookForTesting = null;
             CheatLedgerScope.ResetForTesting();
             ContractDebugCompleteCallerScopePatch.ResetForTesting();
@@ -223,6 +226,148 @@ namespace Parsek.Tests
                 Assert.Contains(cheat, Ledger.Actions);
             Assert.DoesNotContain(rows.Mission, Ledger.Actions);
             Assert.Contains(logLines, l => l.Contains("Time-travel load kind=ReFlyStart loadedUT=100: kept 7 cheat row(s)"));
+        }
+
+        // ------------------------------------------------------------------
+        // A revert or a backwards load judges a cheat by when it was made
+        // ------------------------------------------------------------------
+
+        private static ConfigNode SaveNodeOfTheLedgerNow()
+        {
+            var scenario = new ConfigNode("SCENARIO");
+            scenario.AddNode(ParsekScenario.GameStateNodeName).AddNode(Ledger.BuildSaveNode());
+            return scenario;
+        }
+
+        // catches (review of 9e5c19a4e7, blocker): a stock revert judging a cheat by UT alone,
+        // so a cheat an earlier rewind kept is deleted by a revert to a launch dated before it;
+        // and the mirror, a cheat the reverted flight made surviving the revert. Revert-to-editor
+        // reads the prelaunch set, Revert-to-Launch the launch set.
+        [Theory]
+        [InlineData("Launch")]
+        [InlineData("Prelaunch")]
+        public void StockRevert_KeepsACheatAnEarlierRewindKept_DropsOneTheRevertedFlightMade(string revertKindName)
+        {
+            var revertKind = (RevertKind)Enum.Parse(typeof(RevertKind), revertKindName);
+            GameAction cheat = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 5000, 150);
+            Ledger.AddAction(cheat);
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+            Assert.Contains(cheat, Ledger.Actions);
+
+            // Launch again at UT 120: the revert target holds the kept cheat. The other set
+            // stays empty, so reading the wrong one drops it.
+            HashSet<string> atEntry = ParsekScenario.CollectLedgerActionIds(Ledger.Actions);
+            if (revertKind == RevertKind.Prelaunch)
+                ParsekScenario.SetPrelaunchEntryLedgerActionIdsForTesting(atEntry);
+            else
+                ParsekScenario.SetFlightEntryLedgerActionIdsForTesting(atEntry);
+            HashSet<string> other = new HashSet<string>();
+            if (revertKind == RevertKind.Prelaunch)
+                ParsekScenario.SetFlightEntryLedgerActionIdsForTesting(other);
+            else
+                ParsekScenario.SetPrelaunchEntryLedgerActionIdsForTesting(other);
+
+            GameAction flightCheat = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 700, 130);
+            GameAction flightMission = new GameAction
+            {
+                UT = 131, Type = GameActionType.FundsEarning, FundsAwarded = 300f,
+                FundsSource = FundsEarningSource.Other, IncomeReason = "Mission",
+            };
+            Ledger.AddAction(flightCheat);
+            Ledger.AddAction(flightMission);
+            logLines.Clear();
+
+            Func<string, bool> held = ParsekScenario.ResolveRowsHeldByLoadedState(
+                LoadKind.StockRevert, revertKind, null);
+            Assert.NotNull(held);
+            Assert.Equal(2, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.StockRevert, 120, held));
+
+            Assert.Contains(cheat, Ledger.Actions);
+            Assert.DoesNotContain(flightCheat, Ledger.Actions);
+            Assert.DoesNotContain(flightMission, Ledger.Actions);
+            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]")
+                && l.Contains("Time-travel load kind=StockRevert loadedUT=120: kept 1 cheat row(s) after it")
+                && l.Contains("FundsEarning@150"));
+            Assert.Contains(logLines, l => l.Contains("[Scenario]") && l.Contains("Live-only pass: rows held")
+                && l.Contains("source=revert-target-" + revertKind));
+
+            // The revert prune agrees: it keeps the same row.
+            ParsekScenario.PruneRevertedFlightLedgerRows(120, revertKind == RevertKind.Prelaunch, revertKind);
+            Assert.Contains(cheat, Ledger.Actions);
+        }
+
+        // catches (review of 9e5c19a4e7, blocker, F9 half): a backwards in-session load to a
+        // save written after a rewind but dated before a kept cheat deleting it by UT; and the
+        // mirror, a cheat made after that save surviving the load.
+        [Fact]
+        public void QuickloadFlight_KeepsACheatTheLoadedSaveHeld_DropsOneMadeAfterTheSave()
+        {
+            GameAction cheat = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 5000, 150);
+            Ledger.AddAction(cheat);
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+
+            ConfigNode quicksaveAt110 = SaveNodeOfTheLedgerNow();
+            GameAction afterSave = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Science, -10, 115);
+            GameAction madeKerbal = CheatKerbalCreation.BuildRow(
+                "Later Kerman", "Pilot", "Male", 2, 0.5f, 0.5f, false, false, 116);
+            Ledger.AddAction(afterSave);
+            Ledger.AddAction(madeKerbal);
+            logLines.Clear();
+
+            Func<string, bool> held = ParsekScenario.ResolveRowsHeldByLoadedState(
+                LoadKind.QuickloadFlight, RevertKind.None, quicksaveAt110);
+            Assert.NotNull(held);
+            Assert.Equal(2, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.QuickloadFlight, 110, held));
+
+            Assert.Contains(cheat, Ledger.Actions);
+            Assert.DoesNotContain(afterSave, Ledger.Actions);
+            Assert.DoesNotContain(madeKerbal, Ledger.Actions);
+            Assert.Contains(logLines, l => l.Contains("Time-travel load kind=QuickloadFlight loadedUT=110: kept 1 cheat row(s)"));
+            Assert.Contains(logLines, l => l.Contains("Live-only pass: rows held")
+                && l.Contains("source=loaded-save-ledger"));
+        }
+
+        // catches: a missing held set read as "every row held" (an older save, a revert with
+        // no remembered target), or a held set offered on a kind that does not use one.
+        [Fact]
+        public void HeldSet_Unknown_LeavesTheUtRule_AndOnlyRevertAndBackwardsLoadsHaveOne()
+        {
+            Assert.Null(ParsekScenario.CollectSavedLedgerActionIds(new ConfigNode("SCENARIO")));
+            Assert.Null(ParsekScenario.CollectSavedLedgerActionIds(null));
+            Assert.Null(ParsekScenario.ResolveRowsHeldByLoadedState(
+                LoadKind.QuickloadFlight, RevertKind.None, new ConfigNode("SCENARIO")));
+            Assert.Null(ParsekScenario.ResolveRowsHeldByLoadedState(LoadKind.StockRevert, RevertKind.Launch, null));
+            foreach (LoadKind kind in new[]
+            {
+                LoadKind.Cold, LoadKind.PlainRewind, LoadKind.ReFlyStart, LoadKind.DiscardReFly, LoadKind.InSessionOther,
+            })
+                Assert.Null(ParsekScenario.ResolveRowsHeldByLoadedState(kind, RevertKind.Launch, SaveNodeOfTheLedgerNow()));
+
+            GameAction cheat = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 5000, 150);
+            Ledger.AddAction(cheat);
+            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.QuickloadFlight, 110, null));
+            Assert.DoesNotContain(cheat, Ledger.Actions);
+        }
+
+        // catches: the held set keeping mission or mod income (ruling Q4: only the reason and
+        // the load kind decide for those), or a held row with no id matching.
+        [Fact]
+        public void HeldSet_KeepsCheatsOnly()
+        {
+            var mission = new GameAction
+            {
+                UT = 150, Type = GameActionType.FundsEarning, FundsAwarded = 300f,
+                FundsSource = FundsEarningSource.Other, IncomeReason = "Mission", ActionId = "m1",
+            };
+            var cheat = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 5000, 150);
+            Func<string, bool> everything = id => true;
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(mission, LoadKind.QuickloadFlight, 100, null, everything));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(mission, LoadKind.StockRevert, 100, null, everything));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(cheat, LoadKind.QuickloadFlight, 100, null, everything));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(cheat, LoadKind.StockRevert, 100, null, everything));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(cheat, LoadKind.StockRevert, 100, null, id => false));
+            cheat.ActionId = null;
+            Assert.False(LiveOnlyIncome.IsHeldByLoadedState(cheat, everything));
         }
 
         // ------------------------------------------------------------------

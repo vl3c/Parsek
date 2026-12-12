@@ -14,7 +14,8 @@ namespace Parsek.Tests
     /// stock applied; a contract the debug menu completes files its completion live-only too,
     /// and is refused when the committed timeline resolves the contract later. Owner ruling
     /// 2026-12-11: Parsek's own time travel keeps the rows and re-applies them; a stock revert
-    /// or quickload drops them (<see cref="CheatReapplyOnTimelineTravelTests"/>).
+    /// or quickload drops the ones made after the loaded state was saved
+    /// (<see cref="CheatReapplyOnTimelineTravelTests"/>; with no held set, as here, the UT decides).
     /// </summary>
     [Collection("Sequential")]
     public class CheatCurrencyLedgerTests : IDisposable

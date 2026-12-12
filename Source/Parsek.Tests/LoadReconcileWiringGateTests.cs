@@ -512,6 +512,22 @@ namespace Parsek.Tests
         private static string ReadParsekSourcePrepared(string relPath)
             => SourceScanText.StripCommentsAndMaskLiterals(ReadParsekSource(relPath));
 
+        // ---- the live-only pass's held rows ----
+
+        // catches: the in-session live-only pass called without the rows the loaded state held,
+        // so a stock revert or a backwards load judges a kept cheat by UT and deletes it
+        // (review of 9e5c19a4e7, blocker). The pure halves are in CheatReapplyOnTimelineTravelTests.
+        [Fact]
+        public void InSessionLiveOnlyPass_PassesTheRowsTheLoadedStateHeld()
+        {
+            string text = ReadParsekSourcePrepared("Controllers/ParsekScenario.cs");
+            var call = new Regex(
+                @"LiveOnlyIncome\.DropAfterTimeTravelLoad\(\s*refinedLoadKind\s*,\s*loadedWorldUT\s*,\s*"
+                + @"ResolveRowsHeldByLoadedState\(\s*refinedLoadKind\s*,\s*revertKind\s*,\s*node\s*\)\s*\)");
+            Assert.Single(call.Matches(text).Cast<Match>());
+            Assert.Equal(1, Occurrences(text, "LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind"));
+        }
+
         // ---- the quickload-resume trim ----
 
         [Fact]

@@ -101,7 +101,8 @@ namespace Parsek.Patches
                 $"Debug menu made kerbal {CheatKerbalCreation.Describe(row)} " +
                 $"ut={ut.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}: filed as a free " +
                 "live-only hire (a rewind or Re-Fly to before it makes him again when the clock reaches it; " +
-                "a quickload or a revert undoes him unless a committed recording flies him)");
+                "loading a save made before him or reverting this flight undoes him unless a committed "
+                + "recording flies him)");
             LedgerOrchestrator.OnLiveOnlyIncome(ut, new System.Collections.Generic.List<GameAction> { row },
                 CheatKerbalCreation.Reason);
         }

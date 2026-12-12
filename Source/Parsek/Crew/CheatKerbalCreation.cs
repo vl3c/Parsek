@@ -19,10 +19,11 @@ namespace Parsek
     /// again with his own stats when the clock reaches it
     /// (<c>KerbalsModule.PromoteReachedCommittedHires</c>), or earlier when a committed
     /// recording's end spawn needs him (<c>VesselSpawner.EnsureCrewExistInRoster</c>), never
-    /// as a random kerbal that only carries his name. A stock revert or an unannounced
-    /// backwards load drops the row, unless a committed recording flew him (a KerbalAssignment
-    /// row tagged to a committed recording names him): then it stays, as the record of how he
-    /// was made.
+    /// as a random kerbal that only carries his name. A stock revert of the flight he was made
+    /// in, or an unannounced backwards load to a save made before him, drops the row (a row
+    /// the loaded state already held, kept by an earlier rewind, stays), unless a committed
+    /// recording flew him (a KerbalAssignment row tagged to a committed recording names him):
+    /// then it stays, as the record of how he was made.
     /// </summary>
     internal static class CheatKerbalCreation
     {

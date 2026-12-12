@@ -913,10 +913,15 @@ namespace Parsek
             + "after the loaded UT, re-applied by the recalculation when the clock reaches it (owner ruling "
             + "2026-12-11), and drops mission and mod income after it (StockPoolReference.ForgetCounted)";
 
-        private const string LiveOnlyAllDropped =
+        // A stock revert and a backwards in-session load undo only the cheats made after the
+        // loaded state was saved (review of 9e5c19a4e7): judged by row id against what that
+        // state held, never by UT, so a cheat an earlier rewind kept stays.
+        private const string LiveOnlyDroppedCheatsHeldKept =
             "ParsekScenario.OnLoad in-session branch -> LiveOnlyIncome.DropAfterTimeTravelLoad at the loaded world "
-            + "UT drops every live-only row after it, cheats included, except a debug-menu Create kerbal a committed "
-            + "recording flew";
+            + "UT drops mission and mod income after it and every cheat row after it the loaded state did not hold "
+            + "(ResolveRowsHeldByLoadedState: a cheat made after that state was saved), except a debug-menu Create "
+            + "kerbal a committed recording flew; a cheat row it held (an earlier rewind kept it as committed "
+            + "future) stays and is re-applied when the clock reaches it";
 
         private static LoadReconcileDecision DecideLiveOnlyLedgerRows(LoadKind kind)
         {
@@ -925,7 +930,8 @@ namespace Parsek
                 case LoadKind.Cold:
                     return Today(LoadReconcileAction.Save,
                         "the cold branch reads the save's own GAME_STATE/LEDGER (LedgerOrchestrator.OnKspLoad): a "
-                        + "live-only row made after that save is not in it, one made before it is its own history; "
+                        + "live-only row made after that save is not in it, one made before it is its own history "
+                        + "(a cheat an earlier rewind kept as committed future included); "
                         + "StockShadowTakeBack.IsTimeTravelLoad(Cold) is false, so no live-only pass runs");
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Prune,
@@ -941,10 +947,12 @@ namespace Parsek
                         + "ruling Q1)");
                 case LoadKind.StockRevert:
                     return Today(LoadReconcileAction.Prune,
-                        LiveOnlyAllDropped + "; the revert prune (PruneRevertedFlightLedgerRows) also removes the "
+                        LiveOnlyDroppedCheatsHeldKept + "; the held rows are the revert target's flight-entry rows, "
+                        + "the set the revert prune (PruneRevertedFlightLedgerRows) keeps when it removes the "
                         + "reverted flight's untagged rows");
                 case LoadKind.QuickloadFlight:
-                    return QuickloadOnly(LoadReconcileAction.Prune, LiveOnlyAllDropped);
+                    return QuickloadOnly(LoadReconcileAction.Prune,
+                        LiveOnlyDroppedCheatsHeldKept + "; the held rows are the loaded save's own GAME_STATE/LEDGER");
                 case LoadKind.InSessionOther:
                     return InSessionOtherOnly(LoadReconcileAction.Keep,
                         "not a time-travel load (StockShadowTakeBack.IsTimeTravelLoad is false): nothing is dropped");

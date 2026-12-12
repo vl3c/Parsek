@@ -79,7 +79,8 @@ namespace Parsek.Patches
     /// Prefix / finalizer on <c>Contracts.Contract.Complete()</c> for a completion the debug
     /// menu makes (<see cref="ContractDebugCompleteCallerScopePatch"/>). Owner rulings
     /// 2026-12-07 and 2026-12-11: a cheat is filed as its own live-only rows, re-applied after
-    /// Parsek's own time travel and undone by a quickload or a stock revert. So:
+    /// Parsek's own time travel and undone by loading a save made before it or by a stock revert
+    /// of the flight it was made in. So:
     /// <list type="bullet">
     /// <item>A contract the committed timeline completes, fails or cancels later is not
     /// completed (the same predicate and wording as the Cancel backstop,
@@ -93,7 +94,8 @@ namespace Parsek.Patches
     /// Discard Re-fly to before the click keeps them as committed future: the loaded save's
     /// Active contract stays Active until the clock reaches the click and is then filed
     /// Completed, once, and a second debug completion before that moment is refused by the
-    /// first item. A quickload or a stock revert to before the click drops them.</item>
+    /// first item. Loading a save made before the click or reverting the flight it was made
+    /// in drops them; a revert target or a save that already held them keeps them.</item>
     /// </list>
     /// Stock order (KSP 1.12.5, decompiled): <c>Complete()</c> checks Active, stamps
     /// <c>dateFinished</c> and calls <c>SetState(Completed)</c>, which pays
@@ -187,7 +189,7 @@ namespace Parsek.Patches
                     "allowing debug-menu completion of guid=" + keyString + " '" + title + "' - no committed " +
                     "resolution after now (nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) + "); " +
                     "its rewards are a cheat, filed live-only: re-applied after a rewind to before it, " +
-                    "undone by a quickload or a revert");
+                    "undone by loading a save made before it or reverting its flight");
                 return true;
             }
 

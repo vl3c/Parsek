@@ -392,7 +392,7 @@ namespace Parsek.Tests
 
             int noteLoad = scenario.IndexOf("refinedLoadKind, loadedWorldUT, CaptureSequence.CurrentHighWater());",
                 StringComparison.Ordinal);
-            int drop = scenario.IndexOf("LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT);",
+            int drop = scenario.IndexOf("LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT, ",
                 StringComparison.Ordinal);
             Assert.True(noteLoad >= 0, "the in-session NoteLoad site not found");
             Assert.True(drop > noteLoad, "the in-session time-travel load no longer drops later live-only income");

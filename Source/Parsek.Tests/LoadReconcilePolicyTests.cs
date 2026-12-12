@@ -397,6 +397,8 @@ namespace Parsek.Tests
                         : (kind == LoadKind.Cold ? LoadReconcileAction.Save : LoadReconcileAction.Keep),
                     d.Action);
                 Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps every cheat row"));
+                Assert.Equal(kind == LoadKind.StockRevert || kind == LoadKind.QuickloadFlight,
+                    d.Reason.Contains("ResolveRowsHeldByLoadedState"));
             }
             Assert.False(LoadReconcilePolicy.IsConsumedEarly(LoadStateCategory.LiveOnlyLedgerRows));
             Assert.Contains("LiveOnlyLedgerRows",

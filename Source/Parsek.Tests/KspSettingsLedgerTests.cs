@@ -527,7 +527,8 @@ namespace Parsek.Tests
         // ================================================================
 
         // catches: a cheat change, up or down, left off the ledger (owner ruling 2026-12-07; a
-        // rewind re-applies it, a quickload or revert undoes it, owner ruling 2026-12-11).
+        // rewind re-applies it, loading a save made before it or reverting its flight undoes it,
+        // owner ruling 2026-12-11).
         [Fact]
         public void CheatCurrency_FilesOneLiveOnlyRowPerChange_GainOrLoss()
         {
@@ -540,7 +541,7 @@ namespace Parsek.Tests
             Assert.Equal(2, lines.Count);
             Assert.Contains(lines, l => l.Contains("[INFO]") && l.Contains("Cheat funds change +100000 (-> 125000)")
                 && l.Contains("is filed as a live-only gain") && l.Contains("re-applied after a rewind or Re-Fly to before it")
-                && l.Contains("undone by a quickload or a revert"));
+                && l.Contains("undone by loading a save made before it or reverting its flight"));
             Assert.Contains(lines, l => l.Contains("Cheat science change -20.5 (-> 0)")
                 && l.Contains("is filed as a live-only loss"));
 
