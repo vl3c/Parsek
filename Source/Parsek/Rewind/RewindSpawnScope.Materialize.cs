@@ -32,10 +32,40 @@ namespace Parsek
             internal readonly HashSet<string> KnownChainKeys = new HashSet<string>(StringComparer.Ordinal);
 
             /// <summary>
+            /// The spawn stamp each of the save's recordings carried when the save was written
+            /// (its <c>spawnedPid</c>, nonzero only), with the recording's own vessel pid so an
+            /// adoption-shaped stamp (spawned pid == vessel pid, craft-baked) can be told apart.
+            /// Keyed by recording id. The stamp in memory can name a later spawn of the same
+            /// recording than the one the save holds (a respawn after an earlier rewind or load),
+            /// so the strip scope reads this one too (todo RESPAWN-DUP-SAVE-STAMP).
+            /// </summary>
+            internal readonly Dictionary<string, (uint spawnedPid, uint vesselPid)> SavedSpawnStamps =
+                new Dictionary<string, (uint spawnedPid, uint vesselPid)>(StringComparer.Ordinal);
+
+            /// <summary>
             /// False when the save carries no Parsek scenario: what it knew cannot be told, so no
             /// recording is brought back on its account.
             /// </summary>
             internal bool HasParsekScenario;
+
+            /// <summary>
+            /// True when the save holds a vessel with <paramref name="pid"/>; gives its launch
+            /// guid (null when unknown).
+            /// </summary>
+            internal bool TryGetVessel(uint pid, out string guid)
+            {
+                guid = null;
+                if (pid == 0)
+                    return false;
+                for (int i = 0; i < Vessels.Count; i++)
+                {
+                    if (Vessels[i].pid != pid)
+                        continue;
+                    guid = Vessels[i].guid;
+                    return true;
+                }
+                return false;
+            }
 
             /// <summary>True when the save's Parsek scenario held <paramref name="recordingId"/>.</summary>
             internal bool KnowsRecording(string recordingId)
@@ -69,8 +99,8 @@ namespace Parsek
             internal string Describe()
             {
                 return string.Format(CultureInfo.InvariantCulture,
-                    "vessels={0} savedRecordings={1} parsekScenario={2}",
-                    Vessels.Count, KnownRecordingIds.Count, HasParsekScenario);
+                    "vessels={0} savedRecordings={1} parsekScenario={2} savedSpawnStamps={3}",
+                    Vessels.Count, KnownRecordingIds.Count, HasParsekScenario, SavedSpawnStamps.Count);
             }
 
             /// <summary>
@@ -154,6 +184,12 @@ namespace Parsek
                     string key = ChainKey(treeId, recordingNodes[r].GetValue("chainId"), pid);
                     if (key != null)
                         KnownChainKeys.Add(key);
+                    uint spawnedPid;
+                    if (!string.IsNullOrEmpty(id)
+                        && uint.TryParse(recordingNodes[r].GetValue("spawnedPid"), NumberStyles.Integer,
+                            CultureInfo.InvariantCulture, out spawnedPid)
+                        && spawnedPid != 0)
+                        SavedSpawnStamps[id] = (spawnedPid, pid);
                 }
             }
         }

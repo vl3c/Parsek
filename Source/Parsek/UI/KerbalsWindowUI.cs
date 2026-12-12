@@ -978,9 +978,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The calendar date a row cell shows: the Timeline's own compact-date form with
-        /// its raw-UT fallback (<c>TimelineWindowUI.FormatTimelineEntryTimeLabel</c>), so
-        /// the two windows date the same flight the same way. A KSP call, which is why
+        /// The calendar date a row cell shows: stock's compact date with the Timeline's
+        /// raw-UT fallback (<c>TimelineWindowUI.FormatTimelineEntryTimeLabel</c>, which also
+        /// drops the commas for its narrow time column). A KSP call, which is why
         /// <see cref="KerbalsPresentation"/> takes it as a delegate.
         /// </summary>
         internal static string FormatRowDate(double ut)

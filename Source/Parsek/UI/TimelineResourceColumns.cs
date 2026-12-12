@@ -12,7 +12,7 @@ namespace Parsek
     internal static class TimelineResourceColumns
     {
         internal const string FundsHeader = "Funds";
-        internal const string ScienceHeader = "Science";
+        internal const string ScienceHeader = "Sci";
 
         internal const string FundsHeaderTooltip =
             "Funds you could spend at that time; what later rows spend is held back, as after a rewind.";

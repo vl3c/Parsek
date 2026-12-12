@@ -725,6 +725,24 @@ holder whose end spawn a continuation superseded re-produces nothing on its own 
 as re-producing the vessel only when the rewind lands before its flight
 (`RewindSpawnScope.HolderReplayReproducesItsSpawn`).
 
+The strip set is keyed on the spawn each recording's stamp names in memory, which a later replay of
+the recording moves to its newest spawn. The rewind save's own Parsek scenario stamps the spawn the
+save holds: when memory has re-spawned the recording since, the save's copy is an earlier spawn of
+the same recording, and a holder whose replay runs again would spawn it a second time next to that
+copy. The save-stamp pass (`RewindSpawnScope.ScopeSaveStampedEarlierSpawns`, todo
+RESPAWN-DUP-SAVE-STAMP) reads each recording's saved stamp (`RewindSaveInventory.SavedSpawnStamps`)
+and strips the save's vessel when the holder re-produces it under the same rule as the memory
+stamp; a saved stamp equal to memory's, one naming a vessel the save lacks, an adoption-shaped
+stamp whose vessel is another launch, and a foreign vessel its tree adopted (transfer, board, dock,
+switch) are left to the memory pass. A holder that does not replay keeps the save's copy as
+committed history (`Rewind strip scope: keep earlier spawn pid=...`), and so does a holder whose
+vessel the player recovered or terminated after the commit: a recovery or termination ledger row
+refuses its end spawn on every replay, with no UT filter, so stripping the save's copy would lose
+the vessel between the save and the recovery. Both passes read that row
+(`RewindSpawnScope.IsEndSpawnRefusedByLedgerRow`): the holder's own replay never counts as
+re-producing its vessel, though a superseding continuation, a chain member or another recording
+flying the vessel still can.
+
 The strip scope's keep set assumes the rewind save holds the kept vessel. A save written before a
 flight in real time does not, when the player went back and flew it at an earlier game time; nor
 does a rewind point's quicksave, written once at its split. The restored-world reconcile

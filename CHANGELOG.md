@@ -37,8 +37,8 @@ Not released yet.
   into the route's details, under Rename and Delete.
 - **A route's Update parts button is now Add docked modules**, with a hover that says when to
   press it.
-- **The Timeline shows the funds and science you could spend at each row's time,** in two short
-  columns after the date; repeats are left blank.
+- **The Timeline shows the funds and science you could spend at each row's time,** in two
+  tight columns after the date (repeats left blank); its dates drop their commas.
 - **A looped flight to a station now launches when the real station lines up with the docking,**
   or waits until it does. (LOOPED-DOCK-LIVE-STATION)
 - **A looped ship now meets and docks with the real station,** then disappears into it.
@@ -162,6 +162,10 @@ Not released yet.
   time, also after docking and undocking or waiting extra orbits. (LOOPED-DOCK-LIVE-STATION)
 - **A ghost's parachute no longer stays open when watching jumps back before the deploy;**
   it folds away like the real chute. (PARTPARITY-STOWED-CANOPY-RENDERED)
+- **Adding funds from the cheat menu several times quickly no longer dips them for a moment**
+  by one of the amounts. (CHEAT-REAPPLY-STALE-CUTOFF)
+- **Going back to a launch no longer leaves two copies of a landed ship** whose flight was replayed
+  and spawned again after that launch. (RESPAWN-DUP-SAVE-STAMP)
 - **A Rewind to Launch no longer brings back a finished Switch-To flight's merge question**
   from the save on disk. (REWIND-RESURRECTS-CLEARED-SWITCH-SESSION)
 - **Going back to a launch or a Re-Fly separation no longer deletes ships and flags you flew**

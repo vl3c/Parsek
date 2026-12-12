@@ -530,8 +530,9 @@ namespace Parsek
             // (WarpToTimeConsumer.RunNextFrame, the repo's one-frame defer host) so the
             // query has finished applying; if the defer never runs, the rows still stand
             // and the next natural recalc picks them up.
+            var deferHost = ResolveKscDeferHost();
             var dispatch = StrategyConversionCapture.DecideRecalcDispatch(
-                written, WarpToTimeConsumer.Instance != null);
+                written, deferHost != null);
             ParsekLog.Verbose(Tag,
                 "OnStrategyCurrencyConversion recalc dispatch=" + dispatch +
                 " written=" + written.ToString(CultureInfo.InvariantCulture));
@@ -539,8 +540,9 @@ namespace Parsek
             if (dispatch == StrategyConversionRecalcDispatch.Deferred)
             {
                 double deferredUt = ut;
-                WarpToTimeConsumer.RunNextFrame(
-                    () => RecalculateAndPatchForLiveTimelineEvent(deferredUt, "strategy-conversion"));
+                deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
+                    ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), "strategy-conversion"),
+                    "strategy-conversion"));
             }
             else if (dispatch == StrategyConversionRecalcDispatch.Immediate)
             {
@@ -558,7 +560,8 @@ namespace Parsek
         /// before a row drops it, except that Parsek's own time travel keeps a cheat row
         /// (<see cref="LiveOnlyIncome.DropAfterTimeTravelLoad"/>, owner ruling 2026-12-11).
         /// Recalculates one frame later, as the conversion door does: a query is still applying
-        /// when the income door runs.
+        /// when the income door runs. The deferred walk cuts at the clock when the clock has
+        /// passed the row (<see cref="ResolveDeferredLiveEventUT"/>).
         /// </summary>
         internal static void OnLiveOnlyIncome(double ut, IList<GameAction> rows, string reason)
         {
@@ -587,13 +590,18 @@ namespace Parsek
                             + "a repeat of its reason, undone by loading a save made before it or reverting its flight)"));
             }
 
+            // The deferred walk cuts at the clock when it has moved past this row: a later
+            // row filed (and patched into stock) in between is not future, and a cut at this
+            // row's UT would patch it back out for one walk (todo CHEAT-REAPPLY-STALE-CUTOFF).
+            var deferHost = ResolveKscDeferHost();
             var dispatch = StrategyConversionCapture.DecideRecalcDispatch(
-                rows.Count, WarpToTimeConsumer.Instance != null);
+                rows.Count, deferHost != null);
             if (dispatch == StrategyConversionRecalcDispatch.Deferred)
             {
                 double deferredUt = ut;
-                WarpToTimeConsumer.RunNextFrame(
-                    () => RecalculateAndPatchForLiveTimelineEvent(deferredUt, "live-only-income"));
+                deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
+                    ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), "live-only-income"),
+                    "live-only-income"));
             }
             else if (dispatch == StrategyConversionRecalcDispatch.Immediate)
             {

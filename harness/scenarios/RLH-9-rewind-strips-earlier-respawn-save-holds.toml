@@ -1,0 +1,295 @@
+schema = 1
+id = "RLH-9-rewind-strips-earlier-respawn-save-holds"
+# =====================================================================================
+# RLH-9: A PLAIN REWIND ONTO A LAUNCH SAVE THAT HOLDS AN EARLIER END SPAWN OF A RECORDING
+# WHOSE IN-MEMORY STAMP NAMES A LATER SPAWN OF THE SAME VESSEL MUST STRIP THE SAVE'S COPY,
+# SO THE RECORDING'S END SPAWN THAT RUNS AGAIN LEAVES ONE VESSEL, NOT TWO (todo
+# RESPAWN-DUP-SAVE-STAMP; fix `RewindSpawnScope.ScopeSaveStampedEarlierSpawns`, branch
+# `respawn-dedup-linked`).
+#
+# THE BUG (play test). A recording R ended long ago and its replay end-spawned S1. A later
+# launch B wrote its launch save while S1 stood in the world; the save's Parsek scenario
+# stamps R with `spawnedPid = S1`. The player then went back further (a plain rewind / warp
+# to an earlier time): R replayed and its end spawn made S2, so MEMORY stamps R with S2 and R
+# is latched in replay scope. A plain Rewind-to-Launch (rewindKind=launch, not a Re-Fly)
+# onto B's launch save: the strip scope read only memory's stamp, stripped S2 (not in the
+# save anyway) and left S1; R, latched, is reset for its end spawn, which ran again at the
+# Space Center (`De-overlap for #i "<R>": nudged 15.0m`, then `Vessel spawned for #i`):
+# two copies of R's vessel. The fix also reads the stamp the rewind save carries
+# (`RewindSaveInventory.SavedSpawnStamps`) and strips the save's earlier copy when the
+# recording replays.
+#
+# HOW THE LANE MAKES THE SHAPE, on `fresh-sandbox` (empty sandbox, UT ~0, nothing on the
+# pad or the Runway). Every game time below is a WarpToUT or a Timeline date:
+#   R   ~300   the stock Jumping Flea from the SPH onto the Runway, recorded 12 s at 1x,
+#              committed, NOT recovered: R's launch save is written at ~300.
+#   forward    warp at the Space Center to 400.
+#   press 1    Warp to Y1 D1 0:06 (360): rewindKind=launch onto R (adjustedUT ~285). R's
+#              forward Flea is stripped (`strip spawned pid=<R launch pid> ... via
+#              holder-replays`, RLH-6's press-2 mechanics), R replays, and its end spawn
+#              makes S1 on the Runway. 15 s settle at 1x, then `ListHandles committed`
+#              (label s1) reads R's memory stamp: S1.
+#   B   ~600   the stock Kerbal X from the VAB onto the LaunchPad, recorded 12 s,
+#              committed: B's launch save is written at ~600 holding S1, stamped on R.
+#              B's Kerbal X is recovered from its Space Center marker so B never spawns
+#              again and its row's stamp stays 0. B is a DIFFERENT craft on purpose: the
+#              rewind's owner strip matches the owner's NAME (with a guid keep, RR-1), so a
+#              Flea B could strip S1 by name and hide the bug.
+#   press 2    Warp to Y1 D1 0:06 (360) again: a rewind onto R's save once more. S1 is
+#              stripped from memory's stamp, R replays and its end spawn makes S2. Settle,
+#              `ListHandles committed` (label s2): R's memory stamp is S2, a pid other than
+#              S1. THE SHAPE: B's save stamps S1, memory stamps S2, R is latched.
+#   forward    warp at the Space Center to 700, save.
+#   press 3    Warp to Y1 D1 0:11 (660): rewindKind=launch onto B (the greatest launch start
+#              at or before the date: R ~300, B ~600; adjustedUT ~585). THE CLAIM.
+#   settle     15 s at 1x at the Space Center, `ListHandles committed` (label s3), save,
+#              quit.
+# WHY THE RUNWAY FOR R AND THE PAD FOR B. R's end spawn must actually make a vessel: a flight
+# parked at the stock Runway spawn point end-spawns (it is ~60 m from the 50 m runway circle,
+# todo KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT; RLH-6's A spawned there on every pass), while a
+# pad flight is retired by the pad circle (RLH-8's Fleas). S1 / S2 then occupy the Runway,
+# which `LaunchFromEditor` refuses as obstructed (`launchfromeditor-site-obstructed`), so B
+# launches from the VAB onto the empty pad. No step of the lane needs the Runway after R.
+#
+# PRE-REGISTERED READINGS (press 3, the window rlh9-before-rewind-3 .. rlh9-rewound-3 unless
+# stated):
+#   - `SetRewindSaveInventory: vessels=N savedRecordings=N parsekScenario=True
+#     savedSpawnStamps=1` (R's stamp S1; B's own row is not committed when its save is
+#     written, so it carries no stamp).
+#   - `Rewind strip scope: strip spawned pid=<S2> of 'Jumping Flea' (id=<R>) via
+#     holder-replays` (memory's stamp) and THE FIX LINE `Rewind strip scope: strip earlier
+#     spawn pid=<S1> of 'Jumping Flea' (id=<R>) the rewind save stamps (memory stamp
+#     pid=<S2>) via holder-replays: its end spawn runs again, so the save's copy would be a
+#     duplicate`, with S1, S2 and R tied by backreference to the s1 / s2 ListHandles marks.
+#   - `Rewind strip scope save stamps: examined=1 sameAsMemory=0 notInSave=0 otherLaunch=0
+#     foreignAdopted=0 stripped=1 keptHistory=0 keptRecoveredOrTerminated=0` (pinned:
+#     examined >= 1, notInSave / otherLaunch / foreignAdopted 0, stripped=1, keptHistory=0,
+#     keptRecoveredOrTerminated=0: nothing in this lane is recovered or terminated).
+#   - `Rewind strip scope: adjustedUT=585.x stripPids=2 keptHistoryPids=0 keptHolders=0
+#     foreignAdoptedPids=0 duplicateHolderEntries=N saveStampStripPids=1` (pinned:
+#     stripPids >= 1, saveStampStripPids=1).
+#   - `Restored-world unrecorded vessel (plain-rewind): skip pid=<S2> ... ('Jumping Flea')
+#     ...: a recording's end spawn made it` (S2 is not copied back).
+#   - After the press (window rlh9-before-rewind-3 .. rlh9-s3): `De-overlap for #i
+#     "Jumping Flea": clear (...)` then `Vessel spawned for #i "Jumping Flea" pid=<S3>`
+#     exactly once, S3 tied to the s3 mark; the occupancy audit `onSeveralVessels=0
+#     assignedNoSeat=0`, read after that spawn line (an audit before R's KSC spawn proves
+#     nothing about the duplicate).
+#   - The produced save (report-only census below): one `Jumping Flea`, no `Kerbal X`.
+#   - A regression (the pre-fix build) reads: `saveStampStripPids=0` or no such key, no
+#     `strip earlier spawn` line, `De-overlap for #i "Jumping Flea": nudged 15.0m`, the
+#     occupancy audit `onSeveralVessels=1` (the Flea's pilot aboard S1 and the new copy) and
+#     two `Jumping Flea` vessels in the produced save.
+# Presses 1 and 2 also pin: R's forward Flea stripped at press 1, S1 spawned and equal to the
+# s1 stamp, S1 stripped by memory's stamp at press 2, S2 spawned and equal to the s2 stamp,
+# and S2 != S1 (Parsek spawns zero `persistentId`, so KSP gives each spawn a fresh pid).
+#
+# SEAM GAP. No seam counts live vessels by name or launch guid (ListHandles kinds:
+# rewindpoints, committed, active, chains, routes, timeline). The one-copy claim is read from
+# the log (the fix line, `saveStampStripPids=1`, one spawn of R after the press with a clear
+# de-overlap, no nudge) and from the produced save's `vesselNames` census, report-only until a
+# reading run; arm it (`gating = true` plus ARMED_ALLOWLIST) after the first green flight if
+# the census reads Jumping Flea 1 / Kerbal X 0.
+#
+# DEPENDS ON THE C# FIX on branch `respawn-dedup-linked` (uncommitted at authoring): the fix
+# line, the save-stamp summary, `saveStampStripPids=` and `savedSpawnStamps=`. Every other
+# line is on main and was LIVE-PROVEN by RLH-6 / RLH-8 (`2026-12-11_2204`, `_1947`). A flight
+# on a DLL without the fix reds on those tokens (that is the wrong-DLL guard as well).
+#
+# FAST-LANE CHECKLIST: (1) reuse: no host flight is a prefix. RLH-8 flies `fresh-sandbox`
+# but its Fleas fly from the pad and never end-spawn; RLH-6's Runway Flea spawns but on
+# `kerbin-splashdown-recorded` with a capsule leg in between and a single post-spawn press.
+# The shape needs two replays of one recording around a later launch save, so a new lane.
+# (2) every wait is an explicit-UT WarpToUT; the 1x waits are R's and B's 12 s and three 15 s
+# settles (the end spawn and the ListHandles read after each press). (3)-(5) no dwell, burn
+# or coast. (6) retry `once` (three scene reloads by button press). (7) recordings 2
+# exactly: R and B. (8) nightly on stock-minimal until measured (predicted ~4 min wall,
+# RLH-8 measured 210 s for a comparable step list). (9) flight_efficiency.py after the first
+# green flight.
+#
+# STATUS: authored 2026-12-12, never flown.
+# =====================================================================================
+tier = "nightly"
+description = "Save-stamped earlier respawn stripped on a plain rewind (todo RESPAWN-DUP-SAVE-STAMP): on fresh-sandbox a recorded Jumping Flea Runway launch R at ~300, a Timeline warp back onto it (R end-spawns S1), a recorded Kerbal X pad launch B at ~600 whose launch save holds S1, a second warp back onto R (R end-spawns S2, memory now stamps S2), and a Timeline warp onto B's save: the rewind must strip the save's S1 by the save's own stamp, so R's end spawn leaves exactly one Flea."
+instanceProfile = "stock-minimal"
+tags = ["RLH-9", "rewind", "rewind-to-launch", "warp-to-time", "timeline", "spawn",
+        "respawn", "strip-scope", "restored-world-reconcile", "recover", "ksc-marker",
+        "list-handles", "sandbox", "editor-route", "ui-action", "timeline-ops"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 4 x 120 WarpToUT + 5 x 60 1x WarpToUT + 2 x (120
+# GoToEditor + 180 LaunchFromEditor + 180 StartRecording + 120 CommitTree + 120
+# ExitToSpaceCenter) + 60 KscMarkerRecover + 3 x 300 post-press settles + 2 x 120 SaveGame
+# = 3720; runtime 4500 adds the inert, ListHandles and UiAction steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-booted" },                              expect = "OK" },
+
+  # ---- R: a Flea on the Runway at ~300, recorded 12 s, left standing ----
+  { cmd = "WarpToUT",       args = { ut = "300", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "r",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "312", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-r-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+
+  # ---- press 1: Warp to time, Y1 D1 0:06 (360), back onto R; R's end spawn makes S1 ----
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-before-back-1" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "6", confirm = "warp" }, expect = "OK" },
+  # The rewind's Space Center load holds this step at the safe point until it settles.
+  { cmd = "MissionMark",    args = { label = "rlh9-back-1" },                              expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "375", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "ListHandles",    args = { kind = "committed" },                label = "s1",    expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-s1-${s1.rec0}-${s1.rec0spawned}-${s1.rec0spawnedPid}" }, expect = "OK" },
+
+  # ---- B: a Kerbal X on the pad at ~600; its launch save holds S1, stamped on R ----
+  { cmd = "WarpToUT",       args = { ut = "600", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Kerbal X" },               expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "612", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-b-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${b.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rlh9-b-recovered" },                         expect = "OK" },
+
+  # ---- press 2: Warp to time, Y1 D1 0:06 (360), back onto R again; R's end spawn makes S2 ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-before-back-2" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "6", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-back-2" },                              expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "375", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "ListHandles",    args = { kind = "committed" },                label = "s2",    expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-s2-${s2.rec0}-${s2.rec0spawned}-${s2.rec0spawnedPid}" }, expect = "OK" },
+
+  # ---- forward past B, then press 3: Warp to time, Y1 D1 0:11 (660), a rewind onto B ----
+  { cmd = "WarpToUT",       args = { ut = "700", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rlh9-01-before-rewind-3" },                  expect = "OK", budget = 120 },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-before-rewind-3" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "11", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-rewound-3" },                           expect = "OK", budget = 300 },
+
+  # ---- settle: R's end spawn runs once; the occupancy audit runs ----
+  { cmd = "WarpToUT",       args = { ut = "675", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "ListHandles",    args = { kind = "committed" },                label = "s3",    expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh9-s3-${s3.rec0}-${s3.rec0spawned}-${s3.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (the H35 claim-is-not-gate rule).
+D14 = ["kerbin", "sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# R and B, one recording each. See FAST-LANE CHECKLIST (7).
+count = { min = 2, max = 2 }
+
+[expectations.recordings.structure]
+# Report-only (no `gating`): two trees; one Flea (R's single end spawn after press 3), no
+# Kerbal X (B recovered, its rewind strips its own launch copy). See SEAM GAP.
+committedTrees = { min = 2, max = 2 }
+vesselNames    = { "Jumping Flea" = 1, "Kerbal X" = 0 }
+
+[expectations.logContracts]
+required = [
+  # ---- the two recorded launches and their launch saves ----
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=Runway situation=PRELAUNCH",
+  "launchfromeditor complete scene=FLIGHT vessel=Kerbal X pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "MISSIONMARK label=rlh9-booted ut=[\\s\\S]*?Captured rewind save at UT 3[0-9]{2}(?:\\.[0-9]+)?: vessel \"Jumping Flea\" in [A-Z_]+ \\(save: parsek_rw_[0-9a-f]+\\)[\\s\\S]*MISSIONMARK label=rlh9-r-committed ut=",
+  "MISSIONMARK label=rlh9-s1-[\\s\\S]*?Captured rewind save at UT 6[0-9]{2}(?:\\.[0-9]+)?: vessel \"Kerbal X\" in [A-Z_]+ \\(save: parsek_rw_[0-9a-f]+\\)[\\s\\S]*MISSIONMARK label=rlh9-b-committed ut=",
+  "kscrecover complete pid=[0-9]+ vessel=Kerbal X scene=SPACECENTER [\\s\\S]*MISSIONMARK label=rlh9-b-recovered ut=",
+  "Committed tree '[^']+' \\(1 recordings\\)\\. Total committed: 2 recordings, 2 trees",
+
+  # ---- press 1: back onto R; R's forward Flea stripped; R's end spawn is S1, memory's stamp ----
+  "MISSIONMARK label=rlh9-before-back-1 ut=[\\s\\S]*?uiaction warp pressed window=timeline date=Y1 D1 0:06 targetUT=360\\.0 plan=rewind rewindKind=launch inFlight=false[\\s\\S]*?MISSIONMARK label=rlh9-back-1 ut=3[6-9][0-9]\\.",
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) [\\s\\S]*MISSIONMARK label=rlh9-before-back-1 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: strip spawned pid=\\1 of 'Jumping Flea' \\(id=[0-9a-f]{32}\\) via holder-replays[\\s\\S]*MISSIONMARK label=rlh9-back-1 ut=",
+  "MISSIONMARK label=rlh9-before-back-1 ut=[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Jumping Flea\" pid=([0-9]+) sit=[A-Z_]+ [\\s\\S]*?MISSIONMARK label=rlh9-s1-[0-9a-f]{32}-true-\\1 ut=",
+
+  # ---- press 2: back onto R again; S1 stripped by memory's stamp; R's end spawn is S2 ----
+  "MISSIONMARK label=rlh9-before-back-2 ut=[\\s\\S]*?uiaction warp pressed window=timeline date=Y1 D1 0:06 targetUT=360\\.0 plan=rewind rewindKind=launch inFlight=false[\\s\\S]*?MISSIONMARK label=rlh9-back-2 ut=3[6-9][0-9]\\.",
+  "MISSIONMARK label=rlh9-s1-([0-9a-f]{32})-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-before-back-2 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: strip spawned pid=\\2 of 'Jumping Flea' \\(id=\\1\\) via holder-replays[\\s\\S]*MISSIONMARK label=rlh9-back-2 ut=",
+  "MISSIONMARK label=rlh9-before-back-2 ut=[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Jumping Flea\" pid=([0-9]+) sit=[A-Z_]+ [\\s\\S]*?MISSIONMARK label=rlh9-s2-[0-9a-f]{32}-true-\\1 ut=",
+  # THE SHAPE: the same row of R, memory now stamps a pid other than the one B's save holds.
+  "MISSIONMARK label=rlh9-s1-([0-9a-f]{32})-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-s2-\\1-true-(?!\\2 )[0-9]+ ut=",
+
+  # ---- press 3: the rewind goes onto B's launch save ----
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?uiaction warp pressed window=timeline date=Y1 D1 0:11 targetUT=660\\.0 plan=rewind rewindKind=launch inFlight=false[\\s\\S]*?MISSIONMARK label=rlh9-rewound-3 ut=6[6-9][0-9]\\.",
+  "Captured rewind save at UT 6[0-9]{2}(?:\\.[0-9]+)?: vessel \"Kerbal X\" in [A-Z_]+ \\(save: (parsek_rw_[0-9a-f]+)\\)[\\s\\S]*MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*Rewind-to-Launch initiated to UT 6[0-9]{2}(?:\\.[0-9]+)? \\(save: \\1\\)",
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?SetRewindSaveInventory: vessels=[0-9]+ savedRecordings=[1-9][0-9]* parsekScenario=True savedSpawnStamps=[1-9][0-9]*[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
+
+  # ---- THE CLAIM: the save's S1 is stripped by the save's own stamp, beside memory's S2 ----
+  "MISSIONMARK label=rlh9-s2-([0-9a-f]{32})-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: strip spawned pid=\\2 of 'Jumping Flea' \\(id=\\1\\) via holder-replays[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
+  "MISSIONMARK label=rlh9-s1-([0-9a-f]{32})-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-s2-\\1-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: strip earlier spawn pid=\\2 of 'Jumping Flea' \\(id=\\1\\) the rewind save stamps \\(memory stamp pid=\\3\\) via holder-replays: its end spawn runs again, so the save's copy would be a duplicate[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope save stamps: examined=[1-9][0-9]* sameAsMemory=[0-9]+ notInSave=0 otherLaunch=0 foreignAdopted=0 stripped=1 keptHistory=0 keptRecoveredOrTerminated=0[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: adjustedUT=5[6-9][0-9]\\.[0-9] stripPids=[1-9][0-9]* keptHistoryPids=[0-9]+ keptHolders=[0-9]+ foreignAdoptedPids=0 duplicateHolderEntries=[0-9]+ saveStampStripPids=1[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
+  # S2 (memory's copy, in the pre-rewind world) is not copied back into B's world.
+  "MISSIONMARK label=rlh9-s2-[0-9a-f]{32}-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?Restored-world unrecorded vessel \\(plain-rewind\\): skip pid=\\1 guid=[0-9a-f]+ \\('Jumping Flea'\\) [^\\r\\n]*: a recording's end spawn made it[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
+  # R's end spawn after the press: a clear spot (S1 gone), one Flea, memory's new stamp S3.
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[KSCSpawn\\] De-overlap for #([0-9]+) \"Jumping Flea\": clear [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \"Jumping Flea\" pid=([0-9]+) sit=[A-Z_]+ [\\s\\S]*?MISSIONMARK label=rlh9-s3-[0-9a-f]{32}-true-\\2 ut=",
+  # The Flea's pilot sits in one vessel after the press.
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Jumping Flea\" [\\s\\S]*\\[RestoredWorld\\] Kerbal occupancy audit \\((?:[^()\\r\\n]|\\([^()\\r\\n]*\\))*\\): vessels=[0-9]+ crewSeats=[0-9]+ onSeveralVessels=0 assignedNoSeat=0",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "goeditor error",
+  "launchfromeditor refused",
+  "launchfromeditor timeout",
+  "startrecording start-refused",
+  "kscrecover rejected",
+  "uiaction rejected reason=warp-",
+  "Pending warp dropped: ",
+  "Pending warp aborted: ",
+  "Rewind aborted for \"",
+  "Rewind target no longer available",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+  # Nothing in this lane is committed history the save keeps: R replays on every press.
+  "Rewind strip scope: keep earlier spawn pid=",
+  # No copy of R's Flea is ever carried back from the pre-rewind world.
+  "Restored-world unrecorded vessel \\([^)]*\\): copy pid=[0-9]+ guid=[0-9a-f]+ \\('Jumping Flea'\\)",
+  # THE PRE-FIX SYMPTOM: R's end spawn after press 3 lands beside the save's S1.
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*De-overlap for #[0-9]+ \"Jumping Flea\": nudged ",
+  # One vessel per recording: no recording end-spawns twice after press 3.
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #([0-9]+) (\"[^\"\\r\\n]*\") [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\2 ",
+  "Kerbal on several vessels after a restored-world load",
+  "Kerbal Assigned with no seat after a restored-world load",
+]
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
