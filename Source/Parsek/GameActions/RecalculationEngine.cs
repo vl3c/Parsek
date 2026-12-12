@@ -1190,7 +1190,7 @@ namespace Parsek
                 sorted[i].TakeBackScience = 0f;
                 sorted[i].TakeBackWitness = null;
                 // Mission and mod income counted once (owner ruling 2026-12-11) is decided again
-                // after the pre-pass (LiveOnlyIncome.Apply).
+                // after the pre-pass (LiveOnlyIncome.ApplyAbsorb).
                 sorted[i].LiveOnlyAbsorbed = 0f;
                 // A conversion leg walks at its full captured amount until the leg pass
                 // rescales it (design 3.15 step 7).
