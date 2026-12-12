@@ -6,7 +6,7 @@
 
 *Record, rewind and replay your parallel-sekuential adventures on a single timeline.*
 
-**Time-rewind mission recording and logistics for KSP1.** Parsek puts your whole space program on one timeline you can rewind: fly missions in parallel while your earlier flights replay alongside you, turn cargo runs into automated supply routes between your bases, go back and fly the boosters you dropped, and get a NASA-style profile of every mission.
+**Time-rewind mission recording and logistics for KSP1.** Parsek puts your whole space program on one timeline you can rewind: fly missions in parallel while your earlier flights replay alongside you, turn a cargo run into an automated supply route that keeps delivering to the vessels it docked with, go back and fly the boosters you dropped, and get a NASA-style profile of every mission.
 
 > **Developed with AI assistance.** Parsek's code and documentation are written with AI (Claude Code) under human supervision, so treat everything in this repository as AI-generated.
 
@@ -24,7 +24,7 @@ A two-year trip to Duna no longer freezes your space program. Rewind to the day 
 
 ### Logistics and supply routes
 
-Fly a cargo run once and turn it into an automated supply route. It repeats on its own and delivers the same cargo every run, between bases on one planet or between planets, and routes chain, so one depot can feed others. A route can carry cargo its own run mined, and routes cost no funds.
+Fly a cargo run once and turn it into an automated supply route. It repeats on its own and delivers the same cargo to the same vessels every run, on one planet or between planets, and routes chain, so one depot can feed others. A route can carry cargo its own run mined, and routes cost no funds.
 
 ### Re-Fly unfinished flights
 
