@@ -30,7 +30,7 @@ When you stage or undock, the piece you did not fly becomes an unfinished flight
 
 ### Automated supply routes
 
-Fly a cargo run once and turn it into a supply route: a replay of that run that repeats on a schedule and delivers the same cargo to the vessels it docked with, on one body or between planets. Routes cost no funds, can carry cargo the run mined itself, and can chain, so a vessel one route supplies can be the start of the next.
+Fly a cargo run once and turn it into a supply route: a replay of that run that repeats on a schedule and delivers the same cargo to the vessels it docked with, on one body or between planets. Routes cost no funds, can carry cargo the run extracted or refined itself, and can chain, so a vessel one route supplies can be the start of the next.
 
 ### Mission Profile
 
