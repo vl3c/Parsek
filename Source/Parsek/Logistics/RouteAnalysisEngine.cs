@@ -2479,7 +2479,7 @@ namespace Parsek.Logistics
             return total;
         }
 
-        internal static void SetStoredPartQuantity(ConfigNode storedPart, int quantity)
+        private static void SetStoredPartQuantity(ConfigNode storedPart, int quantity)
         {
             if (storedPart == null)
                 return;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek.Logistics
 {
@@ -48,6 +49,11 @@ namespace Parsek.Logistics
     /// </summary>
     internal static class RouteProvenanceClamp
     {
+        /// <summary>The amount below which a resource entry counts as zero; the
+        /// same value as the harvest gain epsilon, held here so the clamp names
+        /// no analysis type and stays a leaf the analysis calls.</summary>
+        internal const double AmountEpsilon = 1e-6;
+
         internal static RouteProvenanceClampResult Apply(
             Dictionary<string, double> originLoad,
             List<InventoryPayloadItem> originInventoryLoad,
@@ -130,18 +136,18 @@ namespace Parsek.Logistics
                 otherPool[name] = Pool(otherPool, name) - fromOther;
                 double kept = fromOrigin + fromOther;
 
-                if (fromOrigin > RouteHarvestAnalysis.GainEpsilon)
+                if (fromOrigin > AmountEpsilon)
                 {
                     originDraw.TryGetValue(name, out double drawnSoFar);
                     originDraw[name] = drawnSoFar + fromOrigin;
                 }
 
-                if (kept <= RouteHarvestAnalysis.GainEpsilon)
+                if (kept <= AmountEpsilon)
                 {
                     dropped++;
                     continue;
                 }
-                if (kept < wanted - RouteHarvestAnalysis.GainEpsilon)
+                if (kept < wanted - AmountEpsilon)
                     reduced++;
                 else
                     kept = wanted;
@@ -218,7 +224,10 @@ namespace Parsek.Logistics
                 return copy;
             copy.Quantity = quantity;
             copy.SlotsTaken = ScaleSlots(item.SlotsTaken, quantity, item.Quantity);
-            RouteAnalysisEngine.SetStoredPartQuantity(copy.StoredPartSnapshot, quantity);
+            // The stored-part node's own count, written the way the window
+            // manifests write it.
+            copy.StoredPartSnapshot?.SetValue(
+                "quantity", quantity.ToString(CultureInfo.InvariantCulture), true);
             return copy;
         }
 
