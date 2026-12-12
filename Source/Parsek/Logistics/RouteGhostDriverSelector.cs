@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -88,10 +89,11 @@ namespace Parsek.Logistics
                 if (RouteStationOrbitGate.TryGetBlock(r, mission.Id, out int stationStop, out StationLoopReading reading))
                 {
                     skippedByStation++;
-                    ParsekLog.VerboseRateLimited(Tag, "station-hidden-" + r.Id,
-                        $"SelectGhostDrivingBackingMissions: route {r.Id} ghost hidden: stop {stationStop.ToString(CultureInfo.InvariantCulture)} " +
-                        $"station={reading.StationPid.ToString(CultureInfo.InvariantCulture)} class={reading.Class} " +
-                        "is off the orbit the route was recorded to", 5.0);
+                    // Per frame per held route in every host: the key is cached per route id and
+                    // the text is built only when the limiter emits.
+                    ParsekLog.VerboseRateLimitedComposed(Tag, StationHiddenLogKeys.Get(r.Id),
+                        new StationHiddenLog { RouteId = r.Id, Stop = stationStop, Reading = reading },
+                        StationHiddenFormatter, 5.0);
                     continue;
                 }
                 result.Add(mission);
@@ -111,6 +113,28 @@ namespace Parsek.Logistics
                 $"skippedByStation={skippedByStation.ToString(ic)} " +
                 $"totalRoutes={routes.Count.ToString(ic)}");
             return result;
+        }
+
+        private struct StationHiddenLog
+        {
+            public string RouteId;
+            public int Stop;
+            public StationLoopReading Reading;
+        }
+
+        private static readonly LogKeyCache<string> StationHiddenLogKeys =
+            new LogKeyCache<string>(Tag, id => "station-hidden-" + id);
+
+        private static readonly Func<StationHiddenLog, string> StationHiddenFormatter =
+            FormatStationHiddenLine;
+
+        private static string FormatStationHiddenLine(StationHiddenLog state)
+        {
+            return "SelectGhostDrivingBackingMissions: route " + state.RouteId + " ghost hidden: stop "
+                + state.Stop.ToString(CultureInfo.InvariantCulture)
+                + " station=" + state.Reading.StationPid.ToString(CultureInfo.InvariantCulture)
+                + " class=" + state.Reading.Class
+                + " is off the orbit the route was recorded to";
         }
     }
 }

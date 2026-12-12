@@ -22,8 +22,10 @@ namespace Parsek.Logistics
     ///
     /// <para>The reading is the backing mission's last build. Every build rebuilds when the
     /// station's class or rounded miss changes (the loop-unit signature folds them), and the route
-    /// tick resolves the unit before it checks a crossing, so the eligibility gate reads a current
-    /// reading. A route never read since the last load has no reading and is not held.</para>
+    /// tick resolves the unit before it checks a crossing. After a load the reading is cleared while
+    /// the route's cached unit and station memo survive, so the tick's cache hit does not observe
+    /// again; the first host render build does (the selector includes a route that has no reading).
+    /// A route never read since the last load has no reading and is not held.</para>
     /// </summary>
     internal static class RouteStationOrbitGate
     {
