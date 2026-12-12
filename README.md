@@ -39,7 +39,7 @@ Every mission gets a NASA-style profile, built from what you flew: its phases (A
 ### And more
 
 - **Watch any flight** - follow any replaying flight with the camera. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
-- **A career that stays consistent** - funds, science and contracts count in time order, and on KSP's own screens anything reserved by a later mission is greyed out with a short reason.
+- **A career that stays consistent** - funds, science and contracts count in time order, and on KSP's own screens anything reserved by a later mission is marked with a short explanation.
 
 The [user guide](docs/user-guide.md) explains every feature and window in detail.
 
