@@ -33,6 +33,8 @@ Not released yet.
 
 ### Changed
 
+- **A supply route's row has a Watch button** that follows its delivery ghost in flight; Log moved
+  into the route's details, under Rename and Delete.
 - **The Timeline shows the funds and science you could spend at each row's time,** in two short
   columns after the date; repeats are left blank.
 - **A looped flight to a station now launches when the real station lines up with the docking,**

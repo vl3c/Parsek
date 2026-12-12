@@ -1218,7 +1218,7 @@ state). Every row is two lines tall:
 | 8 | Interact | measured | yes | yes | a 2x2 grid, below |
 
 **Interact grid.** Every cell is the same width: the widest grid label (`Activate`, `Pause`,
-`Cancel`, `Delivering...`, `Pausing...`, `Send`, `Go to`, `Log`) measured in the skin's
+`Cancel`, `Delivering...`, `Pausing...`, `Send`, `Go to`, `Watch`, `W*`) measured in the skin's
 pair-button style at style build, plus 2 px, never below the Missions pair half
 (`LogisticsRoutePresentation.InteractPairWidth`). The column is two cells, the 4 px gap and the
 two 8 px insets (`InteractColumnWidth`); its header cell is a centred `Interact` in the same
@@ -1227,7 +1227,7 @@ width. Each cell is exactly one button in every state.
 | line | cell 1 | cell 2 |
 |---|---|---|
 | 1 | `Activate` (Paused table) / `Pause` (Active table) / live `Cancel` (Send-armed, before launch: `RouteOrchestrator.TryCancelSendOnce` clears the arm and returns the route to Paused with NO ledger row, so its Route History is unchanged; hover `Cancels the run before launch; nothing is spent.`) / greyed `Delivering...` (Send-armed, in flight; hover `Launched on <date>; arrives on <date>, then pauses again. A launched run cannot be called back.`) / greyed `Pausing...` (Pause-armed in flight) | `Send`: live only on an unarmed Paused route; greyed with its reason otherwise (`Already running on its schedule; pause it first to send a single run`, `Already sending one run`, `Already armed: ...`, or `Stopped: <reason>. Fix or delete the route first` on a broken route) |
-| 2 | `Go to`: opens the Missions tab on the mission the route repeats, through `RecordingsTableUI.ShowMissionForRecording` / `MissionsWindowUI.RevealMissionForRecording` (the spelling every window uses); greyed `The mission this route was built from no longer exists` when no recording of its source tree is effective | `Log`: opens the route's Route History window (3.7) |
+| 2 | `Go to`: opens the Missions tab on the mission the route repeats, through `RecordingsTableUI.ShowMissionForRecording` / `MissionsWindowUI.RevealMissionForRecording` (the spelling every window uses); greyed `The mission this route was built from no longer exists` when no recording of its source tree is effective | `Watch` (owner request 2026-12-12): follows the route's ghost with the camera, the mission Watch's behaviour over the route's backing mission (`MissionsWindowUI.ResolveRouteWatchTarget`: the first member ghost of the route's loop at a watchable body and range, near or far watch); `W*` while the camera follows it (a press stops). Always drawn; greyed with its reason (`LogisticsRoutePresentation.DecideRouteWatch`): `Watching only works while you are flying` outside flight, `This route's ghost is not flying right now`, or the watch's own refusal (range, body, rewatch). Read at most every 0.25 s per route |
 
 **Detail block** (`DrawRouteDetail`, the route's basic information). Basic:
 `Delivers each run: <manifest> to <destination>.` (a route that picks cargo up names every
@@ -1253,8 +1253,10 @@ listed once) and the manual-looping clause after
 
 The block has its own Interact column under the row's: every detail line ends in one slot cell
 of the column's width (`DrawDetailSlotCell`), and the first lines carry full-width singles
-(two grid cells and the gap): `Rename` (line 1), `Delete` (line 2; its confirm dialog
-`Confirm: Delete Route`), `Update parts` (line 3, both modes), and in Advanced
+(two grid cells and the gap), owner layout 2026-12-12: `Rename` and `Delete` side by side at
+the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Log` (line 2,
+the route's Route History window, 3.7; it moved here from the row's grid, where Watch took its
+cell), `Update parts` (line 3, both modes), and in Advanced
 `Link round-trip...` / `Unlink` (line 4); every later line keeps a same-width space. A block
 short of lines for its buttons gets one information line (`Delivered so far: ...` or `Not run
 yet.`); only a Basic block with neither a next-run line nor a source mission to name is still

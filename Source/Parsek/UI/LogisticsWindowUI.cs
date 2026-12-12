@@ -630,6 +630,10 @@ namespace Parsek
         // and Repaint passes of one frame always add and drop the same columns.
         private bool drawTuning = true;
 
+        // The route row's Watch (owner request 2026-12-12) is live only in a flight scene;
+        // latched once per pass with drawTuning.
+        private bool drawWatch;
+
         // Column widths. Header and rows use the same constants and live in the
         // same per-section box, so columns line up like the Recordings window.
         private const float ColW_Num = 30f;        // "#" row-index column (per section)
@@ -781,6 +785,7 @@ namespace Parsek
             drawTuning = LogisticsRoutePresentation.ShowsRouteTuning(ParsekUI.AppliedUiComplexityMode);
             if (!drawTuning)
                 DropTuningStateForBasic();
+            drawWatch = parentUI.InFlightMode && parentUI.Flight != null;
 
             double currentUT = TryGetCurrentUT();
             IReadOnlyList<Route> routes = RouteStore.CommittedRoutes;
@@ -1040,9 +1045,10 @@ namespace Parsek
 
         // ----- The detail block's Interact column -----
         //
-        // Rename, Delete, Update parts and (Advanced) Link round-trip... / Unlink sit at the
-        // right of the detail block's first lines, one 100 px single per line, under the row's
-        // Activate / Pause: there is no button row of their own. Every route-detail line
+        // Rename | Delete (a pair, the row's Pause / Send widths), Log, Update parts and
+        // (Advanced) Link round-trip... / Unlink sit at the right of the detail
+        // block's first lines, one 100 px slot per line, under the row's Activate / Pause:
+        // there is no button row of their own. Every route-detail line
         // ends in one slot cell of the same width (a button, or a same-width space), so
         // the label beside it wraps at the same width on every line, and the slot a line
         // gets depends only on its position in the block - which is decided by cached
@@ -1053,10 +1059,17 @@ namespace Parsek
         private Route detailSlotRoute;
         private int detailSlotNext;
 
-        internal const int RenameSlot = 0;
-        internal const int DeleteSlot = 1;
-        internal const int UpdatePartsSlot = 2;
-        internal const int LinkSlot = 3;
+        /// <summary>What a detail slot holds (owner layout 2026-12-12): Rename and Delete side
+        /// by side, Log under them, then Update parts, then Link round-trip... in
+        /// Advanced.</summary>
+        internal enum RouteDetailSlot
+        {
+            RenameDelete,
+            Log,
+            UpdateParts,
+            Link,
+            None,
+        }
 
         // The Missions tab's vessel names for the Flights used line, cached ACROSS frames
         // (MissionVesselNaming.Cache, keyed on StateVersion, DisplayNames.Version and the

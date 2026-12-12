@@ -748,9 +748,10 @@ namespace Parsek.Tests
 
         /// <summary>
         /// Decision 1a, as laid out 2026-10-03: Delete lives in the expanded detail block,
-        /// out of the scan line, as a 100 px single in the block's own Interact column
-        /// (Rename on the first line, Delete on the second, Update parts on the third,
-        /// Link round-trip... on the fourth in Advanced) - never on a button row of its own.
+        /// out of the scan line, in the block's own Interact column (owner layout 2026-12-12:
+        /// Rename | Delete side by side on the first line, Log on the second, Update parts on
+        /// the third, Link round-trip... on the fourth in Advanced) - never on a button row
+        /// of its own.
         /// Every route-detail line ends in that slot cell, so the buttons take the block's
         /// first lines. The row and its Interact cell never arm Delete.
         /// </summary>
@@ -768,7 +769,7 @@ namespace Parsek.Tests
             // BOTH modes (no drawTuning gate), greys it with its reason through the window's
             // disabled-hover pattern while a run is under way, and the click runs the endpoint
             // part adoption on that route and refreshes the cached hover.
-            int updateCase = slotButton.IndexOf("case UpdatePartsSlot:", StringComparison.Ordinal);
+            int updateCase = slotButton.IndexOf("case RouteDetailSlot.UpdateParts:", StringComparison.Ordinal);
             int afterUpdate = updateCase < 0 ? -1 : slotButton.IndexOf("case ", updateCase + 1, StringComparison.Ordinal);
             Assert.True(updateCase >= 0 && afterUpdate > updateCase,
                 "LogisticsWindowUI.DrawDetailSlotButton: Update parts needs its own slot case.");
@@ -830,23 +831,34 @@ namespace Parsek.Tests
                 Assert.True(Regex.IsMatch(prepared,
                         @"void\s+DetailLine\(\s*" + overload + @"\s*\)\s*\{[^}]*DrawDetailSlotCell\(\)"),
                     "LogisticsWindowUI.DetailLine(" + overload + ") must end in DrawDetailSlotCell().");
-            // The Interact grid: line 1 is the state button then Send, line 2 Go to then Log;
-            // every cell the same measured pair width, the column the measured column width
-            // in the header and every row, Go to through the Missions cross-link and Log to
-            // the Route History.
+            // The Interact grid: line 1 is the state button then Send, line 2 Go to then Watch
+            // (owner layout 2026-12-12); every cell the same measured pair width, the column
+            // the measured column width in the header and every row, Go to through the
+            // Missions cross-link. Log opens the Route History from the detail block's slot.
             string grid = MethodBody(prepared, "DrawRouteInteractCell", file);
             int send = grid.IndexOf("SendButtonLabel", StringComparison.Ordinal);
             int goTo = grid.IndexOf("DrawRouteGoToButton(", StringComparison.Ordinal);
-            int log = grid.IndexOf("LogButtonLabel", StringComparison.Ordinal);
+            int watch = grid.IndexOf("DrawRouteWatchButton(route, pair)", StringComparison.Ordinal);
             int line2 = grid.IndexOf("GUILayout.BeginHorizontal()", send < 0 ? 0 : send, StringComparison.Ordinal);
-            Assert.True(send > 0 && line2 > send && goTo > line2 && log > goTo,
-                "LogisticsWindowUI.DrawRouteInteractCell: line 1 must end in Send, line 2 be Go to then Log.");
+            Assert.True(send > 0 && line2 > send && goTo > line2 && watch > goTo,
+                "LogisticsWindowUI.DrawRouteInteractCell: line 1 must end in Send, line 2 be Go to then Watch.");
             Assert.Contains("GUILayout.Width(interactColumnWidth)", grid);
             Assert.DoesNotContain("InteractButtonWidth", grid);
             Assert.Contains("DrawInteractHeaderCell()",
                 MethodBody(prepared, "DrawRouteSortableHeader", file));
             Assert.Contains("ShowMissionForRecording(", MethodBody(prepared, "DrawRouteGoToButton", file));
-            Assert.Contains("OpenRouteHistoryWindow(", grid);
+            Assert.DoesNotContain("OpenRouteHistoryWindow(", grid);
+            int logCase = slotButton.IndexOf("case RouteDetailSlot.Log:", StringComparison.Ordinal);
+            int afterLog = logCase < 0 ? -1 : slotButton.IndexOf("case ", logCase + 1, StringComparison.Ordinal);
+            Assert.True(logCase >= 0 && afterLog > logCase
+                        && slotButton.Substring(logCase, afterLog - logCase).Contains("OpenRouteHistoryWindow("),
+                "LogisticsWindowUI.DrawDetailSlotButton: the Log slot must open the Route History.");
+            // The Watch greys through the window's disabled-hover pattern with the decided
+            // reason, and the click acts only on a live button.
+            string watchButton = MethodBody(prepared, "DrawRouteWatchButton", file);
+            Assert.Contains("GUI.enabled = view.Enabled;", watchButton);
+            Assert.Contains("DisabledHoverEcho.CarryLastControl(view.Enabled", watchButton);
+            Assert.Contains("if (clicked && view.Enabled)", watchButton);
 
             // Decision 3b: the live Cancel of a Send-armed route before launch goes through
             // the dedicated cancel path (TryCancelSendOnce, no ledger row), never TryPause.

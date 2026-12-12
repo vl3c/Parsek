@@ -324,6 +324,44 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The supply route Watch (the Logistics window's route detail, owner request
+        /// 2026-12-12): a route's ghost is its route-owned backing mission's loop members
+        /// (<see cref="RouteBackingMission.BuildMission"/>, the mission
+        /// <see cref="RouteGhostDriverSelector"/> hands the engine), so the target is picked the
+        /// way the mission Watch picks it, over the route's own interval selection.
+        /// <paramref name="anyGhost"/> says whether a member ghost is in the scene at all (the
+        /// button shows only then). -1 when the route draws no ghost (paused, broken) or the
+        /// tree is gone.
+        /// </summary>
+        internal int ResolveRouteWatchTarget(Route route, ParsekFlight flight,
+            out bool isWatchingThisRoute, out bool anyGhost, out string farRefusal)
+        {
+            isWatchingThisRoute = false;
+            anyGhost = false;
+            farRefusal = null;
+            if (route == null || flight == null || !RouteStatusPolicy.GhostDriving(route.Status))
+                return -1;
+            // [ERS-exempt] reason: as the mission Watch, the ghost-engine APIs are keyed on the
+            // RAW committed index.
+            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, route.BackingMissionTreeId);
+            if (committed == null || tree == null)
+                return -1;
+            Mission backing = RouteBackingMission.BuildMission(route, Planetarium.GetUniversalTime());
+            if (backing == null)
+                return -1;
+            var (_, view) = GetMissionView(tree);
+            if (view == null)
+                return -1;
+            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+                view, GetCompositionRoots(tree), committed, backing.ExcludedIntervalKeys,
+                null, out _, out _);
+            return PickMissionWatchTarget(committed.Count, windows.ContainsKey, flight.WatchedRecordingIndex,
+                flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange,
+                out isWatchingThisRoute, out anyGhost, out farRefusal);
+        }
+
+        /// <summary>
         /// Why a mission's "Watch" is greyed out. Watching parents the camera to a live
         /// ghost, so it needs a flight scene AND a ghost of this mission actually flying
         /// at the current moment. Pure for unit testing.
@@ -565,7 +603,18 @@ namespace Parsek
             Func<int, bool> hasGhost, Func<int, bool> onWatchableBody, MissionMemberWatchableAtRange atRange,
             out bool isWatchingThisMission, out string farRefusal)
         {
+            return PickMissionWatchTarget(count, isMember, watchedIdx, hasGhost, onWatchableBody, atRange,
+                out isWatchingThisMission, out _, out farRefusal);
+        }
+
+        /// <summary>As above, plus <paramref name="anyGhost"/>: some member has a live ghost,
+        /// watchable or not (the supply route Watch shows only then). Pure.</summary>
+        internal static int PickMissionWatchTarget(int count, Func<int, bool> isMember, int watchedIdx,
+            Func<int, bool> hasGhost, Func<int, bool> onWatchableBody, MissionMemberWatchableAtRange atRange,
+            out bool isWatchingThisMission, out bool anyGhost, out string farRefusal)
+        {
             isWatchingThisMission = false;
+            anyGhost = false;
             farRefusal = null;
             int target = -1;
             for (int i = 0; i < count; i++)
@@ -574,7 +623,10 @@ namespace Parsek
                     continue;
                 if (i == watchedIdx)
                     isWatchingThisMission = true;
-                if (target < 0 && hasGhost(i) && onWatchableBody(i))
+                bool ghost = hasGhost(i);
+                if (ghost)
+                    anyGhost = true;
+                if (target < 0 && ghost && onWatchableBody(i))
                 {
                     string memberRefusal;
                     if (atRange(i, out memberRefusal))

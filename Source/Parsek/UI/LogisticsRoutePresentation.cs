@@ -749,15 +749,19 @@ namespace Parsek
         /// "Go to", as every window spells the cross-link.</summary>
         internal const string GoToButtonLabel = "Go to";
 
-        /// <summary>Line-2 label: the route's Route History window.</summary>
+        /// <summary>The detail block's Log label: the route's Route History window.</summary>
         internal const string LogButtonLabel = "Log";
+
+        /// <summary>The Log hover (the route's Route History window).</summary>
+        internal const string LogButtonTooltip =
+            "This route's history: every run it sent, picked up and delivered, with its pauses.";
 
         /// <summary>Every label the Interact grid can draw; the pair cell is sized to the
         /// widest of them in the skin's pair-button style.</summary>
         internal static readonly string[] InteractGridLabels =
         {
             ActivateButtonLabel, PauseButtonLabel, CancelButtonLabel, DeliveringButtonLabel, PausingButtonLabel,
-            SendButtonLabel, GoToButtonLabel, LogButtonLabel,
+            SendButtonLabel, GoToButtonLabel, RouteWatchButtonLabel, RouteWatchingButtonLabel,
         };
 
         /// <summary>
@@ -786,6 +790,53 @@ namespace Parsek
             return sourceMissionFound
                 ? string.Empty
                 : "The mission this route was built from no longer exists";
+        }
+
+        // ----- Watch (owner request 2026-12-12) -----
+
+        /// <summary>The route detail's Watch button label (the mission Watch's).</summary>
+        internal const string RouteWatchButtonLabel = "Watch";
+
+        /// <summary>The label while the camera follows this route's ghost (the mission W*).</summary>
+        internal const string RouteWatchingButtonLabel = "W*";
+
+        /// <summary>The Watch hover.</summary>
+        internal const string RouteWatchTooltip = "Follow this route's ghost with the camera";
+
+        /// <summary>The W* hover.</summary>
+        internal const string RouteWatchingTooltip = "Stop watching this route's ghost";
+
+        /// <summary>The greyed Watch's reason outside a flight scene (the mission Watch's).</summary>
+        internal const string RouteWatchNotInFlightReason = "Watching only works while you are flying";
+
+        /// <summary>The greyed Watch's reason when no ghost of the route is in the scene.</summary>
+        internal const string RouteWatchNoGhostReason = "This route's ghost is not flying right now";
+
+        /// <summary>The greyed Watch's reason when a ghost flies but none can be watched and the
+        /// watch gave no reason of its own.</summary>
+        internal const string RouteWatchUnavailableReason = "This route's ghost cannot be watched from here";
+
+        /// <summary>
+        /// The row's Watch state (owner request 2026-12-12): always drawn, live in a flight
+        /// scene when a member ghost of the route can be watched, or is watched (W*, a press
+        /// stops it); greyed with its reason otherwise: outside flight, no ghost flying, or
+        /// the watch's own refusal (too far, another body, a rewatch). Pure.
+        /// </summary>
+        internal static RouteWatchView DecideRouteWatch(bool inFlight, bool anyGhost, bool watching, int target,
+            string farRefusal)
+        {
+            if (!inFlight)
+                return new RouteWatchView { Reason = RouteWatchNotInFlightReason };
+            if (watching)
+                return new RouteWatchView { Enabled = true, Watching = true, Reason = string.Empty };
+            if (target >= 0)
+                return new RouteWatchView { Enabled = true, Reason = string.Empty };
+            if (!anyGhost)
+                return new RouteWatchView { Reason = RouteWatchNoGhostReason };
+            return new RouteWatchView
+            {
+                Reason = string.IsNullOrEmpty(farRefusal) ? RouteWatchUnavailableReason : farRefusal,
+            };
         }
 
         // ----- Update parts (owner ruling 2026-10-07) -----
@@ -1011,5 +1062,13 @@ namespace Parsek
         {
             return n.ToString(IC) + " " + (n == 1 ? one : many);
         }
+    }
+
+    /// <summary>The route detail's Watch slot state (<see cref="LogisticsRoutePresentation.DecideRouteWatch"/>).</summary>
+    internal struct RouteWatchView
+    {
+        public bool Enabled;
+        public bool Watching;
+        public string Reason;
     }
 }
