@@ -31,6 +31,11 @@ Not released yet.
 - **In a rewatch, [ or ] during a time warp first brings time back to 1x;** the next press steps.
   (REWATCH-JUMP-FOLLOWS-ROW-VESSEL)
 
+### Added
+
+- **Add docked modules asks first:** a confirm lists the parts and storage a press would add;
+  after Update the change shows on screen and in the route's Log.
+
 ### Changed
 
 - **A supply route's row has a Watch button** that follows its delivery ghost in flight; Log moved

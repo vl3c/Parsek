@@ -398,8 +398,10 @@ namespace Parsek
                 {
                     // Re-captures every endpoint's current parts as its own (owner ruling
                     // 2026-10-07). Greyed with its reason while a run is under way: that run's
-                    // cargo was gated against the part sets it dispatched with. The action
-                    // logs the per-endpoint counts; the hover dates the last press.
+                    // cargo was gated against the part sets it dispatched with. A press opens
+                    // the confirm that lists what it would change (owner request 2026-12-12,
+                    // SpawnUpdatePartsConfirmation); its Update applies, logs and posts the
+                    // depot configuration notice. The hover dates the last press.
                     string reason = LogisticsRoutePresentation.UpdatePartsDisabledReason(route);
                     bool live = string.IsNullOrEmpty(reason);
                     // A rewatch greys it too, its reason first (its save is put back when it ends).
@@ -416,14 +418,9 @@ namespace Parsek
                     GUI.enabled = prev;
                     if (clicked && live && !RewatchEditLock.RefuseEdit("logistics-update-parts"))
                     {
-                        RouteEndpointPartAdoption.AdoptionResult result =
-                            RouteEndpointPartAdoption.AdoptCurrentParts(route);
-                        ParsekLog.Verbose("UI",
-                            $"Logistics: update parts button route={ShortId(route.Id)} " +
-                            $"adopted={result.AdoptedCount.ToString(CultureInfo.InvariantCulture)}/" +
-                            $"{result.Endpoints.Count.ToString(CultureInfo.InvariantCulture)}");
-                        // Refresh the hover's date and the capacity line next frame.
-                        lastLegibilityComputeRealtime = -1f;
+                        // Opens the confirm next frame top (ApplyPendingActions); nothing is
+                        // adopted until its Update.
+                        pendingConfirmUpdatePartsRoute = route;
                     }
                     return;
                 }

@@ -20,7 +20,10 @@ namespace Parsek.Logistics
     /// an in-session load; every load back in time retires the events after its cutoff
     /// (<see cref="RetireFutureRouteActionsAtRewind"/>: the go-back rewind, the in-session
     /// load reconcile) or restores the Re-Fly bundle's capture retired at its cutoff
-    /// (<see cref="ReplaceAll"/>), and the live clock decides those cycles again.</para>
+    /// (<see cref="ReplaceAll"/>), and the live clock decides those cycles again. A
+    /// player-setting row (a depot configuration update) is kept by every retire, as the
+    /// in-memory route keeps the setting it records
+    /// (<see cref="RouteEventRetire.IsPlayerSettingRow"/>).</para>
     ///
     /// <para>Readers take <see cref="Events"/> directly: no event is ever tombstoned or
     /// superseded, so there is no effective view to compute.</para>
@@ -271,7 +274,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Go-back rewind and in-session load seam: retires every event with UT strictly
-        /// after <paramref name="cutoffUT"/> in place (<see cref="RouteEventRetire.ShouldRetireAtRewind"/>),
+        /// after <paramref name="cutoffUT"/> in place (<see cref="RouteEventRetire.ShouldRetireAtRewind"/>;
+        /// a player-setting row, <see cref="RouteEventRetire.IsPlayerSettingRow"/>, stays),
         /// hands back an independent copy of the kept events for the caller's route-store
         /// reconcile, and gives the retired events to the chain-tip cargo capture
         /// (<see cref="ChainTipRouteCargo.CaptureRetiredRouteCargo"/>) while the route store
@@ -388,7 +392,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// True when the log holds an event the rewind retire would remove at
-        /// <paramref name="cutoffUT"/> (same predicate and strict boundary). Read-only: the
+        /// <paramref name="cutoffUT"/> (same predicate and strict boundary, so a player-setting
+        /// row such as a depot configuration update is never evidence). Read-only: the
         /// in-session load reconcile reads it as evidence that a load went back past route activity.
         /// </summary>
         internal static bool HasEventsAfterUT(double cutoffUT)

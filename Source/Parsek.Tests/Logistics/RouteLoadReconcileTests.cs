@@ -282,6 +282,25 @@ namespace Parsek.Tests.Logistics
             Assert.True(RouteEventLog.HasEventsAfterUT(1200.0));
         }
 
+        // catches: an Add docked modules press after a load's cutoff read as route activity,
+        // running a reconcile for a player setting the in-memory route keeps.
+        [Fact]
+        public void LogEvidence_IgnoresTheDepotConfigurationRow()
+        {
+            RouteEventLog.Add(new RouteEvent
+            {
+                Type = RouteEventType.RouteDepotConfigurationUpdated,
+                UT = 200.0,
+                RouteId = "r",
+                RouteDepotPartsAdded = 1,
+            });
+
+            Assert.False(RouteEventLog.HasEventsAfterUT(100.0));
+            Assert.False(RouteLoadReconcile.HasRouteStateAfterUT(
+                100.0, new List<Route>(), RouteEventLog.HasEventsAfterUT(100.0), out string evidence));
+            Assert.Equal("none", evidence);
+        }
+
         // ------------------------------------------------------------------
         // RestoreLoopPositionFromSave
         // ------------------------------------------------------------------

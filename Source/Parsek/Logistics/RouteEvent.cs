@@ -9,8 +9,9 @@ namespace Parsek.Logistics
     /// game-actions ledger used for route rows before route events left it (todo
     /// LOGISTICS-WITHOUT-MONEY phase 2), so a log line that prints a type (for example
     /// <c>LifecycleMarker: ... type=RoutePaused</c>) reads as it always did. Those ids stay
-    /// reserved in <see cref="GameActionType"/>; nothing writes them to the ledger.
-    /// Serialized BY NAME in the route event log.
+    /// reserved in <see cref="GameActionType"/>; nothing writes them to the ledger. A type
+    /// added after that (number <see cref="RouteEvent.FirstRouteOnlyType"/> or above) was never
+    /// a ledger row. Serialized BY NAME in the route event log.
     /// </summary>
     public enum RouteEventType
     {
@@ -45,12 +46,19 @@ namespace Parsek.Logistics
         /// <summary>A run was held, recorded once per hold episode and reason (design
         /// section 6.7): kind, detail token and measured shortfall.</summary>
         RouteHeld = 36,
+
+        /// <summary>The player's Add docked modules press changed which parts the route's
+        /// endpoints use (owner request 2026-12-12): parts added and removed, and the
+        /// storage those parts carry, in the sparse depot keys. Route-level (no cycle, no
+        /// stop). Written only when the press changed something. A route-only type (numbers
+        /// from <see cref="FirstRouteOnlyType"/> on have no ledger counterpart).</summary>
+        RouteDepotConfigurationUpdated = 100,
     }
 
     /// <summary>
     /// One supply-route event: something a route did on the real-time clock (a cycle sent,
     /// cargo debited, picked up or delivered, a pause, a resume, a held run, a lost
-    /// endpoint). Route events live in the route-owned <see cref="RouteEventLog"/>, persisted
+    /// endpoint), or a change of the parts its endpoints use (Add docked modules). Route events live in the route-owned <see cref="RouteEventLog"/>, persisted
     /// with the route store in the PARSEK scenario node, never in the game-actions ledger:
     /// supply routes are a real-time system that only delivers resources (owner ruling
     /// 2026-10-21). The fields keep the names the ledger rows carried.
@@ -58,6 +66,11 @@ namespace Parsek.Logistics
     internal sealed class RouteEvent
     {
         internal const string NodeName = "EVENT";
+
+        /// <summary>The first <see cref="RouteEventType"/> number that never was a ledger row
+        /// type: every type below it keeps its ledger name and number, every type from it on
+        /// was added after route events left the ledger and names no ledger id.</summary>
+        internal const int FirstRouteOnlyType = 100;
 
         public RouteEventType Type;
 
@@ -105,6 +118,22 @@ namespace Parsek.Logistics
         /// <summary>The measured shortfall of a held run; 0 when none.</summary>
         public double RouteHoldShortfall;
 
+        /// <summary>A depot configuration row: parts that now count as an endpoint's own.</summary>
+        public int RouteDepotPartsAdded;
+
+        /// <summary>A depot configuration row: parts that no longer count as an endpoint's own.</summary>
+        public int RouteDepotPartsRemoved;
+
+        /// <summary>A depot configuration row: per-resource capacity added minus removed
+        /// (signed); null when none moved.</summary>
+        public Dictionary<string, double> RouteDepotCapacityDelta;
+
+        /// <summary>A depot configuration row: inventory slots added minus removed.</summary>
+        public int RouteDepotInventorySlotDelta;
+
+        /// <summary>A depot configuration row: inventory volume limit in litres added minus removed.</summary>
+        public double RouteDepotInventoryVolumeDelta;
+
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private static readonly NumberStyles NS = NumberStyles.Float;
 
@@ -148,6 +177,15 @@ namespace Parsek.Logistics
                 n.AddValue("routeHoldKind", RouteHoldKind.ToString());
             if (RouteHoldShortfall != 0.0)
                 n.AddValue("routeHoldShortfall", RouteHoldShortfall.ToString("R", IC));
+            if (RouteDepotPartsAdded != 0)
+                n.AddValue("depotPartsAdded", RouteDepotPartsAdded.ToString(IC));
+            if (RouteDepotPartsRemoved != 0)
+                n.AddValue("depotPartsRemoved", RouteDepotPartsRemoved.ToString(IC));
+            WriteResourceManifest(n, "depotCapacity", RouteDepotCapacityDelta);
+            if (RouteDepotInventorySlotDelta != 0)
+                n.AddValue("depotInventorySlots", RouteDepotInventorySlotDelta.ToString(IC));
+            if (RouteDepotInventoryVolumeDelta != 0.0)
+                n.AddValue("depotInventoryVolume", RouteDepotInventoryVolumeDelta.ToString("R", IC));
         }
 
         /// <summary>
@@ -220,6 +258,16 @@ namespace Parsek.Logistics
             string shortfall = n.GetValue("routeHoldShortfall");
             if (shortfall != null)
                 double.TryParse(shortfall, NS, IC, out e.RouteHoldShortfall);
+            if (int.TryParse(n.GetValue("depotPartsAdded"), NumberStyles.Integer, IC, out int partsAdded))
+                e.RouteDepotPartsAdded = partsAdded;
+            if (int.TryParse(n.GetValue("depotPartsRemoved"), NumberStyles.Integer, IC, out int partsRemoved))
+                e.RouteDepotPartsRemoved = partsRemoved;
+            e.RouteDepotCapacityDelta = ReadResourceManifest(n, "depotCapacity");
+            if (int.TryParse(n.GetValue("depotInventorySlots"), NumberStyles.Integer, IC, out int slotDelta))
+                e.RouteDepotInventorySlotDelta = slotDelta;
+            string volume = n.GetValue("depotInventoryVolume");
+            if (volume != null)
+                double.TryParse(volume, NS, IC, out e.RouteDepotInventoryVolumeDelta);
             return e;
         }
 
