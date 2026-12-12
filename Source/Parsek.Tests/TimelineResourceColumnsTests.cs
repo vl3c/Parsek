@@ -194,12 +194,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TimeColumn_FitsTheLongestDateWithoutCommas()
+        public void FirstFutureDrawRow_IsTheCountdownRow()
         {
-            // A four-digit year, a three-digit day (Kerbin's 426), hours and minutes.
-            string widest = TimelineWindowUI.TimeColumnWidestLabel;
-            Assert.DoesNotContain(",", widest);
-            Assert.True(widest.Length >= "Y9999 D426 05:59".Length);
+            var entries = new List<TimelineEntry>
+            {
+                new TimelineEntry { UT = 10 },
+                new TimelineEntry { UT = 50 },
+                new TimelineEntry { UT = 120 },
+                new TimelineEntry { UT = 200 },
+            };
+            // Row 1 (entry 1) folded away by a filter; entry 2 is the first drawn future row.
+            var drawn = new List<int> { 0, 2, 3 };
+            Assert.Equal(1, TimelineWindowUI.FirstFutureDrawRow(entries, drawn, 100));
+            // An entry exactly at now is not future (it keeps its date).
+            Assert.Equal(2, TimelineWindowUI.FirstFutureDrawRow(entries, drawn, 120));
+            Assert.Equal(-1, TimelineWindowUI.FirstFutureDrawRow(entries, drawn, 500));
+            Assert.Equal(-1, TimelineWindowUI.FirstFutureDrawRow(null, drawn, 0));
         }
 
         [Fact]

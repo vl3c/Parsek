@@ -323,6 +323,87 @@ namespace Parsek
                 out isWatchingThisMission, out farRefusal);
         }
 
+        /// <summary>The route Watch button's state, read in flight (the Logistics window greys
+        /// it outside flight without asking). Lives here, not in the Logistics window, so only
+        /// the Missions window touches the flight controller.</summary>
+        internal RouteWatchView ReadRouteWatchView(Route route)
+        {
+            ParsekFlight flight = parentUI.Flight;
+            if (flight == null)
+                return LogisticsRoutePresentation.DecideRouteWatch(false, false, false, -1, null);
+            int target = ResolveRouteWatchTarget(route, flight,
+                out bool watching, out bool anyGhost, out string farRefusal);
+            return LogisticsRoutePresentation.DecideRouteWatch(true, anyGhost, watching, target, farRefusal);
+        }
+
+        /// <summary>A press of the route Watch: the mission Watch's enter / exit over the
+        /// route's target.</summary>
+        internal void PressRouteWatch(Route route)
+        {
+            ParsekFlight flight = parentUI.Flight;
+            if (flight == null || route == null)
+                return;
+            int target = ResolveRouteWatchTarget(route, flight,
+                out bool watching, out _, out string farRefusal);
+            string id = route.Id ?? string.Empty;
+            string shortId = id.Length > 8 ? id.Substring(0, 8) : id;
+            switch (RewatchMissionOnly.DecideMissionWatchPress(false, watching, target, flight.WatchedRecordingIndex))
+            {
+                case RewatchMissionOnly.MissionWatchPress.Exit:
+                    flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
+                    ParsekLog.Info("UI", $"Logistics: route watch stop pressed route={shortId} '{route.Name}'");
+                    break;
+                case RewatchMissionOnly.MissionWatchPress.Enter:
+                    flight.EnterWatchMode(target);
+                    ParsekLog.Info("UI",
+                        $"Logistics: route watch entered route={shortId} '{route.Name}' on recording #{target}");
+                    break;
+                default:
+                    ParsekLog.Info("UI",
+                        $"Logistics: route watch pressed but nothing to watch route={shortId} " +
+                        $"reason='{farRefusal ?? string.Empty}'");
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// The supply route Watch (the Logistics window's route detail, owner request
+        /// 2026-12-12): a route's ghost is its route-owned backing mission's loop members
+        /// (<see cref="RouteBackingMission.BuildMission"/>, the mission
+        /// <see cref="RouteGhostDriverSelector"/> hands the engine), so the target is picked the
+        /// way the mission Watch picks it, over the route's own interval selection.
+        /// <paramref name="anyGhost"/> says whether a member ghost is in the scene at all (it
+        /// picks the greyed reason). -1 when the route draws no ghost (paused, broken) or the
+        /// tree is gone.
+        /// </summary>
+        internal int ResolveRouteWatchTarget(Route route, ParsekFlight flight,
+            out bool isWatchingThisRoute, out bool anyGhost, out string farRefusal)
+        {
+            isWatchingThisRoute = false;
+            anyGhost = false;
+            farRefusal = null;
+            if (route == null || flight == null || !RouteStatusPolicy.GhostDriving(route.Status))
+                return -1;
+            // [ERS-exempt] reason: as the mission Watch, the ghost-engine APIs are keyed on the
+            // RAW committed index.
+            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, route.BackingMissionTreeId);
+            if (committed == null || tree == null)
+                return -1;
+            Mission backing = RouteBackingMission.BuildMission(route, Planetarium.GetUniversalTime());
+            if (backing == null)
+                return -1;
+            var (_, view) = GetMissionView(tree);
+            if (view == null)
+                return -1;
+            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+                view, GetCompositionRoots(tree), committed, backing.ExcludedIntervalKeys,
+                null, out _, out _);
+            return PickMissionWatchTarget(committed.Count, windows.ContainsKey, flight.WatchedRecordingIndex,
+                flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange,
+                out isWatchingThisRoute, out anyGhost, out farRefusal);
+        }
+
         /// <summary>
         /// Why a mission's "Watch" is greyed out. Watching parents the camera to a live
         /// ghost, so it needs a flight scene AND a ghost of this mission actually flying
@@ -565,7 +646,18 @@ namespace Parsek
             Func<int, bool> hasGhost, Func<int, bool> onWatchableBody, MissionMemberWatchableAtRange atRange,
             out bool isWatchingThisMission, out string farRefusal)
         {
+            return PickMissionWatchTarget(count, isMember, watchedIdx, hasGhost, onWatchableBody, atRange,
+                out isWatchingThisMission, out _, out farRefusal);
+        }
+
+        /// <summary>As above, plus <paramref name="anyGhost"/>: some member has a live ghost,
+        /// watchable or not (the supply route Watch shows only then). Pure.</summary>
+        internal static int PickMissionWatchTarget(int count, Func<int, bool> isMember, int watchedIdx,
+            Func<int, bool> hasGhost, Func<int, bool> onWatchableBody, MissionMemberWatchableAtRange atRange,
+            out bool isWatchingThisMission, out bool anyGhost, out string farRefusal)
+        {
             isWatchingThisMission = false;
+            anyGhost = false;
             farRefusal = null;
             int target = -1;
             for (int i = 0; i < count; i++)
@@ -574,7 +666,10 @@ namespace Parsek
                     continue;
                 if (i == watchedIdx)
                     isWatchingThisMission = true;
-                if (target < 0 && hasGhost(i) && onWatchableBody(i))
+                bool ghost = hasGhost(i);
+                if (ghost)
+                    anyGhost = true;
+                if (target < 0 && ghost && onWatchableBody(i))
                 {
                     string memberRefusal;
                     if (atRange(i, out memberRefusal))

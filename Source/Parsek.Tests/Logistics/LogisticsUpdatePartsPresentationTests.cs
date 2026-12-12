@@ -148,11 +148,9 @@ namespace Parsek.Tests.Logistics
         {
             string t = LogisticsRoutePresentation.UpdatePartsTooltip;
             Assert.Contains("origin", t);
-            Assert.Contains("each stop", t);
+            Assert.Contains("a stop", t);
+            Assert.Contains("depot configuration", t);
             Assert.Contains("Undock visiting ships first", t);
-            // PR #2043 review: the size rule, in the player's words (a lander at a station
-            // leaves the larger station out; a module as big as the station is left out too).
-            Assert.Contains("each takes only docked craft with fewer parts than itself", t);
             Assert.DoesNotContain("\n", t);
         }
 
@@ -185,12 +183,12 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(75.5, RouteEndpointPartAdoption.LastAdoptedUT(route));
         }
 
-        // The label fits the block's 100 px single (the Interact column's width), so it
-        // stays short; the hover carries the explanation.
+        // The label is no longer than Link round-trip..., the block's longest single, so it
+        // fits; the hover carries the explanation.
         [Fact]
         public void Label_IsShortEnoughForTheDetailSingle()
         {
-            Assert.Equal("Update parts", LogisticsRoutePresentation.UpdatePartsButtonLabel);
+            Assert.Equal("Add docked modules", LogisticsRoutePresentation.UpdatePartsButtonLabel);
             Assert.True(LogisticsRoutePresentation.UpdatePartsButtonLabel.Length
                 <= "Link round-trip...".Length);
         }

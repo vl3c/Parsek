@@ -463,19 +463,73 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain("->", LogisticsRoutePresentation.FormatFromTo("KSC", "Depot"));
         }
 
-        // The detail block's Interact slots: Rename, Delete and Update parts in both modes
-        // (Update parts changes which parts take cargo, not when a route runs, so it is not
-        // route tuning), Link round-trip after them in Advanced, so a Basic block needs three
-        // lines and an Advanced one four, and a mode switch never moves the first three.
+        // The detail block's Interact slots (owner layout 2026-12-12): Rename | Delete on the
+        // first line, Log under them, then Update parts in both modes (it changes which parts
+        // take cargo, not when a route runs, so it is not route tuning), then Link round-trip
+        // in Advanced, so a mode switch never moves the first three.
         [Fact]
-        public void DetailSlots_RenameDeleteUpdatePartsThenLinkInAdvanced()
+        public void DetailSlots_RenameDeleteThenLogThenUpdatePartsThenLinkInAdvanced()
         {
-            Assert.Equal(0, LogisticsWindowUI.RenameSlot);
-            Assert.Equal(1, LogisticsWindowUI.DeleteSlot);
-            Assert.Equal(2, LogisticsWindowUI.UpdatePartsSlot);
-            Assert.Equal(3, LogisticsWindowUI.LinkSlot);
             Assert.Equal(3, LogisticsWindowUI.RouteDetailSlotCount(false));
             Assert.Equal(4, LogisticsWindowUI.RouteDetailSlotCount(true));
+            foreach (bool tuning in new[] { false, true })
+            {
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.RenameDelete, LogisticsWindowUI.RouteDetailSlotAt(0, tuning));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Log, LogisticsWindowUI.RouteDetailSlotAt(1, tuning));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.UpdateParts, LogisticsWindowUI.RouteDetailSlotAt(2, tuning));
+                for (int i = 0; i < LogisticsWindowUI.RouteDetailSlotCount(tuning); i++)
+                    Assert.NotEqual(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(i, tuning));
+            }
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Link, LogisticsWindowUI.RouteDetailSlotAt(3, true));
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(3, false));
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(4, true));
+        }
+
+        // The route row's Watch (owner request 2026-12-12): always drawn, live in flight when
+        // a member ghost of the route can be watched or is watched (W*, a stop), greyed with
+        // its reason otherwise.
+        [Fact]
+        public void RouteWatch_GreyedOutsideFlight()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(false, true, true, 4, null);
+            Assert.False(v.Enabled);
+            Assert.False(v.Watching);
+            Assert.Equal(LogisticsRoutePresentation.RouteWatchNotInFlightReason, v.Reason);
+        }
+
+        [Fact]
+        public void RouteWatch_GreyedWhileNoGhostFlies()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(true, false, false, -1, "far");
+            Assert.False(v.Enabled);
+            Assert.Equal(LogisticsRoutePresentation.RouteWatchNoGhostReason, v.Reason);
+        }
+
+        [Fact]
+        public void RouteWatch_LiveWhenAMemberIsWatchable()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(true, true, false, 7, null);
+            Assert.True(v.Enabled);
+            Assert.False(v.Watching);
+            Assert.Equal(string.Empty, v.Reason);
+        }
+
+        [Fact]
+        public void RouteWatch_GreyedWithTheWatchRefusal()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(true, true, false, -1, "Too far to watch");
+            Assert.False(v.Enabled);
+            Assert.Equal("Too far to watch", v.Reason);
+            RouteWatchView fallback = LogisticsRoutePresentation.DecideRouteWatch(true, true, false, -1, null);
+            Assert.Equal(LogisticsRoutePresentation.RouteWatchUnavailableReason, fallback.Reason);
+        }
+
+        [Fact]
+        public void RouteWatch_WatchingIsALiveStop()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(true, false, true, -1, null);
+            Assert.True(v.Enabled);
+            Assert.True(v.Watching);
         }
 
         // ------------------------------------------------------------------
@@ -503,7 +557,7 @@ namespace Parsek.Tests.Logistics
             float pair = 83f;
             Assert.Equal(2f * pair + MissionsWindowUI.InteractButtonGap + 2f * MissionsWindowUI.InteractCellInset,
                 LogisticsRoutePresentation.InteractColumnWidth(pair));
-            foreach (string label in new[] { "Activate", "Pause", "Cancel", "Delivering...", "Pausing...", "Send", "Go to", "Log" })
+            foreach (string label in new[] { "Activate", "Pause", "Cancel", "Delivering...", "Pausing...", "Send", "Go to", "Watch", "W*" })
                 Assert.Contains(label, LogisticsRoutePresentation.InteractGridLabels);
         }
 

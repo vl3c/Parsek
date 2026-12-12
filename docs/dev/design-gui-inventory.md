@@ -998,7 +998,7 @@ Row model: one row per `TimelineEntry` surviving `IsEntryVisible`; the list is b
 chronological is the only order. The one header row, above the scroll view so it stays in
 sight, names the Funds / Science columns (`DrawResourceColumnHeader`, grey, right-aligned,
 hovers `TimelineResourceColumns.FundsHeaderTooltip` / `ScienceHeaderTooltip`), drawn only in a
-game mode that has a column. Cells: a time label as wide as the widest date (`timeColumnWidth`, measured once from `TimeColumnWidestLabel`; the now divider's label keeps its own width),
+game mode that has a column. Cells: a time label as wide as the widest label the list draws (`timeColumnWidth`: the widest entry date, measured at each cell refresh, or the countdown row's `T- ...` label, measured when its text changes; owner request 2026-12-12, the window keeps its width and the event text gains the room; the now divider's label keeps its own width),
 then in Career the Funds and Science cells (headers `Funds` / `Sci`; Science mode: Science only; Sandbox: neither), each
 6 px after the previous cell and as wide as the widest cell the list holds or its header (`fundsColumnWidth` / `scienceColumnWidth`, measured at each cell refresh, never per frame), with 8 px before the description (14 px with no column),
 right-aligned in the row's colour: what is spendable at the row's UT
@@ -1218,7 +1218,7 @@ state). Every row is two lines tall:
 | 8 | Interact | measured | yes | yes | a 2x2 grid, below |
 
 **Interact grid.** Every cell is the same width: the widest grid label (`Activate`, `Pause`,
-`Cancel`, `Delivering...`, `Pausing...`, `Send`, `Go to`, `Log`) measured in the skin's
+`Cancel`, `Delivering...`, `Pausing...`, `Send`, `Go to`, `Watch`, `W*`) measured in the skin's
 pair-button style at style build, plus 2 px, never below the Missions pair half
 (`LogisticsRoutePresentation.InteractPairWidth`). The column is two cells, the 4 px gap and the
 two 8 px insets (`InteractColumnWidth`); its header cell is a centred `Interact` in the same
@@ -1227,7 +1227,7 @@ width. Each cell is exactly one button in every state.
 | line | cell 1 | cell 2 |
 |---|---|---|
 | 1 | `Activate` (Paused table) / `Pause` (Active table) / live `Cancel` (Send-armed, before launch: `RouteOrchestrator.TryCancelSendOnce` clears the arm and returns the route to Paused with NO ledger row, so its Route History is unchanged; hover `Cancels the run before launch; nothing is spent.`) / greyed `Delivering...` (Send-armed, in flight; hover `Launched on <date>; arrives on <date>, then pauses again. A launched run cannot be called back.`) / greyed `Pausing...` (Pause-armed in flight) | `Send`: live only on an unarmed Paused route; greyed with its reason otherwise (`Already running on its schedule; pause it first to send a single run`, `Already sending one run`, `Already armed: ...`, or `Stopped: <reason>. Fix or delete the route first` on a broken route) |
-| 2 | `Go to`: opens the Missions tab on the mission the route repeats, through `RecordingsTableUI.ShowMissionForRecording` / `MissionsWindowUI.RevealMissionForRecording` (the spelling every window uses); greyed `The mission this route was built from no longer exists` when no recording of its source tree is effective | `Log`: opens the route's Route History window (3.7) |
+| 2 | `Go to`: opens the Missions tab on the mission the route repeats, through `RecordingsTableUI.ShowMissionForRecording` / `MissionsWindowUI.RevealMissionForRecording` (the spelling every window uses); greyed `The mission this route was built from no longer exists` when no recording of its source tree is effective | `Watch` (owner request 2026-12-12): follows the route's ghost with the camera, the mission Watch's behaviour over the route's backing mission (`MissionsWindowUI.ResolveRouteWatchTarget`: the first member ghost of the route's loop at a watchable body and range, near or far watch); `W*` while the camera follows it (a press stops). Always drawn; greyed with its reason (`LogisticsRoutePresentation.DecideRouteWatch`): `Watching only works while you are flying` outside flight, `This route's ghost is not flying right now`, or the watch's own refusal (range, body, rewatch). Read at most every 0.25 s per route |
 
 **Detail block** (`DrawRouteDetail`, the route's basic information). Basic:
 `Delivers each run: <manifest> to <destination>.` (a route that picks cargo up names every
@@ -1253,15 +1253,17 @@ listed once) and the manual-looping clause after
 
 The block has its own Interact column under the row's: every detail line ends in one slot cell
 of the column's width (`DrawDetailSlotCell`), and the first lines carry full-width singles
-(two grid cells and the gap): `Rename` (line 1), `Delete` (line 2; its confirm dialog
-`Confirm: Delete Route`), `Update parts` (line 3, both modes), and in Advanced
+(two grid cells and the gap), owner layout 2026-12-12: `Rename` and `Delete` side by side at
+the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Log` (line 2,
+the route's Route History window, 3.7; it moved here from the row's grid, where Watch took its
+cell), `Add docked modules` (line 3, both modes; `Update parts` until 2026-12-12), and in Advanced
 `Link round-trip...` / `Unlink` (line 4); every later line keeps a same-width space. A block
 short of lines for its buttons gets one information line (`Delivered so far: ...` or `Not run
 yet.`); only a Basic block with neither a next-run line nor a source mission to name is still
 short after it and draws one bare button line. While a route is renamed, its
 name field leads the block without taking a slot and Rename greys with its reason.
 
-`Update parts` (owner ruling 2026-10-07) re-captures every endpoint's current parts
+`Add docked modules` (owner ruling 2026-10-07, renamed from `Update parts` 2026-12-12) re-captures every endpoint's current parts
 (`RouteEndpointPartAdoption.AdoptCurrentParts`): from then on, what is docked to the origin
 and to each stop at the press counts as that endpoint's own, so a module docked to a station
 after the route was made gets cargo (the endpoint part scope otherwise admits only the parts the
@@ -1270,10 +1272,10 @@ only the docked craft with fewer parts than its own (everything behind one docki
 craft): a lander stop parked at a station leaves the larger station out and keeps its own
 parts, and a module as big as the station, or bigger, is left out too. Another stop of the
 route is never taken, nor the route's transport while it is the craft that flew the recorded
-run. Hover: `Counts the parts now docked to the origin and each stop as its own, so later
-modules get cargo; each takes only docked craft with fewer parts than itself. Undock visiting
-ships first.`, plus `Last updated on <date>.` once the route has been updated (from the ~1 Hz
-legibility cache). It greys, with `A run is under way; update parts after it has delivered` on
+run. Hover (owner wording 2026-12-12): `Updates the depot configuration: modules now docked to
+the origin or a stop get cargo too. Undock visiting ships first!` (the size rule stays in this
+section, not in the hover: the owner asked for a short hover), plus `Last updated on <date>.` once the route has been updated (from the ~1 Hz
+legibility cache). It greys, with `A run is under way; add modules after it has delivered` on
 hover, while a run's cargo is still to be written (`LogisticsRoutePresentation.IsRunInFlight`:
 a self-timer run in transit or pending delivery, or a multi-stop loop cycle that has fired some
 stops but not all, Paused included, since Send finishes that cycle and Activate resets it);
@@ -2526,7 +2528,7 @@ class of defect the Milestones `Rewards` overflow belongs to:
 |---|---|
 | Recordings tab | `ColW_*` 20 / 30 / expand / 120 / 80 / 110 / 70 / 120 / 60 / 60 / 90 / 50 / 60 / 90 / 80 (header order; `UI/RecordingsTableUI.cs`); `ColHeaderHeight` 32; body row height 29 measured |
 | Missions tab | 20 / 30 / expand / 120 / 110 / 85 / 120 / 116 (`ColW_*`; Interact = `InteractButtonWidth` 100 + 2 x `InteractCellInset` 8); Interact pair halves 48 + gap 4; loop grid column A 70 (`ColW_HeaderButton`), column B 92, Log slot 100, `LoopCellWidth` 192; `ColHeaderHeight` 32; `CompositionRowMinHeight` 22 |
-| Timeline | `timeColumnWidth` measured from `Y9999 D999 00:00` (dates printed without commas since 2026-12-12; was `Y999, D999, 00:00`, before that a fixed 160), every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
+| Timeline | `timeColumnWidth` fits the widest date in the list or the countdown label (since 2026-12-12, dates printed without commas; was measured from `Y999, D999, 00:00`, before that a fixed 160), every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
 | Kerbals | Roster 210 / 220 / expand; Flights 130 / expand / 110 (`KerbalsWindowUI.ColW_*`) |
 | Logistics | routes 30 / expand / 95 / 180 / 150 / 80 / 135 / 240 / 120 / 190 = 1220 fixed; candidates 30 / expand / 95 / 180 / 260 / 80 / 190 = 835 fixed (`UI/LogisticsWindowUI.cs:343-372`). The `MinWindowWidth` comment at `:383-389` is stale: it still totals a 90 px Next column and claims about 1175 |
 | Structure | 28 / 110 / expand / 95 / 185 / 140 (`UI/StructureListWindowUI.cs:62-67`) |

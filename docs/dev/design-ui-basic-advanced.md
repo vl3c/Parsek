@@ -155,7 +155,7 @@ The test applied to each surface: **can a player complete the core loop (fly -> 
 | Surface | Basic | Rationale |
 |---------|-------|-----------|
 | Timeline | **Keep** | The only access to rewind (`R`), fast-forward (`FF`), and `Warp to time`. Irreplaceable. |
-| Logistics | **Keep** (route tuning hidden, section 4.6) | The only surface for supply routes. Broken-route red tint is a player-visible error channel. Kept visible even for a player with zero routes, per philosophy 7: it is the button that teaches them supply routes exist. See section 10 for the rejected conditional-visibility variant. Inside the window, route tuning is Advanced-only (section 4.6); every route, its read-only interval, status and next run, and Activate / Pause / Cancel / Send / Go to / Log / Rename / Delete show in both modes. |
+| Logistics | **Keep** (route tuning hidden, section 4.6) | The only surface for supply routes. Broken-route red tint is a player-visible error channel. Kept visible even for a player with zero routes, per philosophy 7: it is the button that teaches them supply routes exist. See section 10 for the rejected conditional-visibility variant. Inside the window, route tuning is Advanced-only (section 4.6); every route, its read-only interval, status and next run, and Activate / Pause / Cancel / Send / Go to / Watch / Log / Rename / Delete show in both modes. |
 | Settings | **Keep** | Hosts the mode toggle itself. Must always be reachable. |
 | Missions tab | **Keep** | The player-facing mission abstraction: name and rename, summary, `Profile`, `Log`, `Watch`, `Rewind` / `Forward`, the collapse caret, `Fly` / `Stash` / `Seal`, `Go to` and the Docked partner rows. Sufficient for all routine recording management. Its manual-loop AUTHORING surface (`Warp to...`, the `Loop` toggle and period, the summary countdown, the include checkboxes and the per-vessel interval detail) is the one carve-out: hidden in Basic per section 4.5. |
 | Recordings tab | **Hide** | The raw per-recording table, the mod's densest control surface. Almost everything a normal player needs is expressed at the Mission level; the one known exception is retroactive per-recording playback-disable, accepted as a v1 limitation in section 4.3. This is the single largest complexity reduction available. |
@@ -295,12 +295,12 @@ One key, `UiSurface.LogisticsRouteTuning`, splits the Logistics window by mode.
 |---|---|
 | The editable Every stepper (row and detail) | The Every column, read-only ("every 4.0d", "every 2nd window") |
 | The Runs column ("3, 1 held") | Route (name over a grey from/to line), Delivers, Next (the Missions amber countdown), the Status cell |
-| Priority stepper | The Interact grid: Activate / Pause / Cancel with Send, then Go to and Log |
+| Priority stepper | The Interact grid: Activate / Pause / Cancel with Send, then Go to and Watch |
 | Link round-trip... / Unlink and the link picker | The round-trip pairing note when a route is linked |
 | Flights used | Delivers each run, next run, dated hold / partial lines, Last delivered, run cost, "Built from mission 'X'." |
-| The manual-looping clause after "Built from mission 'X'." | Rename, Delete, Update parts (the detail block's Interact stack), Re-scan for a lost endpoint, the Route History window |
+| The manual-looping clause after "Built from mission 'X'." | Rename and Delete, Log, Add docked modules (the detail block's Interact stack), Re-scan for a lost endpoint, the Route History window |
 
-**Why.** Every, Priority and Link change WHEN a route that already runs makes its runs. Update parts (owner ruling 2026-10-07) changes which parts of its stations take the cargo, not when it runs, so it is endpoint upkeep like Re-scan and stays in Basic; it sits on the block's third line in both modes, before Link, so a mode switch never moves it. A Basic player reads when (Every, Next) without needing to author it, and the Advanced steppers are the window's densest controls. The flight list is a diagnostic. The Every column exists in both modes, so a switch never moves a column or resizes the window (one `MinWindowWidth`).
+**Why.** Every, Priority and Link change WHEN a route that already runs makes its runs. Add docked modules (once `Update parts`; owner ruling 2026-10-07) changes which parts of its stations take the cargo, not when it runs, so it is endpoint upkeep like Re-scan and stays in Basic; it sits on the block's third line in both modes, before Link, so a mode switch never moves it. A Basic player reads when (Every, Next) without needing to author it, and the Advanced steppers are the window's densest controls. The flight list is a diagnostic. The Every column exists in both modes, so a switch never moves a column or resizes the window (one `MinWindowWidth`).
 
 **Philosophy 1 holds.** Nothing here writes a route field. A route retimed, re-prioritised or linked in Advanced keeps that schedule in Basic.
 

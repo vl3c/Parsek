@@ -419,6 +419,7 @@ namespace Parsek.Tests
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawEndpointRescan(", grey },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawMultiStopEndpointRescan(", grey },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawDetailSlotButton(", refuse },
+                new object[] { "LogisticsWindowUI.Detail.cs", "void DrawRouteRenameButton(", refuse },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void CommitRouteRename(", refuse },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawCadenceStepper(", refuse },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawPriorityStepper(", refuse },
