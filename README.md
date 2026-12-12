@@ -53,11 +53,10 @@ Mods tested with Parsek. Many other mods work too; those that change careers, co
 | [KSP Community Fixes](https://github.com/KSPModdingLibs/KSPCommunityFixes) | Fully compatible. |
 | [ReStock](https://github.com/PorktoberRevolution/ReStocked) / ReStock+ | Fully compatible, also with Waterfall packs; replayed ships keep ReStock's plumes. |
 | [Better Time Warp](https://github.com/linuxgurugamer/BetterTimeWarp) | Fully compatible, including its higher warp rates. |
-| [Firefly](https://github.com/M1rageDev/Firefly) | Fully compatible. Your ship keeps Firefly's reentry effects; replayed ships show stock-style reentry flames. |
 | [B9PartSwitch](https://github.com/KSPModStewards/B9PartSwitch) | Fully compatible. Replayed ships show the part variant you picked (tested with Utility Weight). |
 | [Kopernicus](https://github.com/Kopernicus/Kopernicus) | Compatible with the stock solar system; planet packs are not tested. |
 | [Community Tech Tree](https://github.com/post-kerbin-mining-corporation/CommunityTechTree) | Fully compatible. |
-| Visual mods: [Waterfall](https://github.com/post-kerbin-mining-corporation/Waterfall) (also with config packs like [Stock Waterfall Effects](https://github.com/KnightofStJohn/StockWaterfallEffects)), [Scatterer](https://github.com/LGhassen/Scatterer), [EVE](https://github.com/LGhassen/EnvironmentalVisualEnhancements), [Parallax](https://github.com/Gameslinx/Parallax-Continued), [TUFX](https://github.com/KSPModStewards/TUFX), [Deferred](https://github.com/LGhassen/Deferred), [Distant Object Enhancement](https://github.com/net-lisias-ksp/DistantObject) | Used in daily play, no known problems. |
+| Visual mods: [Waterfall](https://github.com/post-kerbin-mining-corporation/Waterfall) (also with config packs like [Stock Waterfall Effects](https://github.com/KnightofStJohn/StockWaterfallEffects)), [Firefly](https://github.com/M1rageDev/Firefly), [Scatterer](https://github.com/LGhassen/Scatterer), [EVE](https://github.com/LGhassen/EnvironmentalVisualEnhancements), [Parallax](https://github.com/Gameslinx/Parallax-Continued), [TUFX](https://github.com/KSPModStewards/TUFX), [Deferred](https://github.com/LGhassen/Deferred), [Distant Object Enhancement](https://github.com/net-lisias-ksp/DistantObject) | Used in daily play, no known problems. |
 
 ## Installation
 
