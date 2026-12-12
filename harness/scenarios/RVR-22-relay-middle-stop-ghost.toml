@@ -1,0 +1,104 @@
+schema = 1
+id = "RVR-22-relay-middle-stop-ghost"
+tier = "nightly"
+# =====================================================================================
+# RVR-22: a multi-stop route's loop ghost at its MIDDLE stop draws only the transporter
+# (todo ROUTE-MIDDLE-STOP-STATION-GHOST, owner request 2026-12-12). Before the fix the
+# docked stretch at the middle stop drew the transporter and the station as one ghost on
+# top of the real station, and the station's own leg after the undock stayed a loop member
+# and left a station ghost parked there (Steam play test 2026-12-12, ghosts #384 / #386).
+#
+# THE HOST is RVR-7's `rover-relay-c-recorded` (header there): relay tree 88c012a6, rover C
+# launches at UT 111.48, docks at B (the MIDDLE stop) at 155.82, the docked recording
+# 39ac117a ("B", 32 parts) runs to the undock at 212.54, whose children are C's
+# continuation 5c847692 and B's own 15 s leg 9fed706a (212.58 -> 227.76, the STATION LEG),
+# then C docks at A (the last stop) at 274.18. Save clock 410.40, active vessel C, all
+# three rovers inside physics range (313 / 731 / 1041 m apart).
+#
+# THE DRIVE. Create the route as RVR-7 does, then ACTIVATE it (not send-once: a send-once
+# fires the whole cycle in one tick and pauses, so no ghost is ever drawn, which is why
+# RVR-7 cannot see the mask). Activate restarts the loop clock at the press (the loop
+# keeps the tree's own 162.74 s span, no phase lock on the landed relay, RVR-7's cMin
+# note), so instance 0 launches at the press P and its docked stretch at B runs
+# P + 44.34 .. P + 101.06 (155.82 - 111.48 .. 212.54 - 111.48). The press lands a few
+# seconds after the 410.40 load, so a 1x WarpToUT to 500 ends inside the docked stretch
+# for any P in 399 .. 455 and the stretch's first frame (where the mask is applied) falls
+# before 500 for any P below 455.
+#
+# WHAT IT PINS: the route build resolves the middle stop (`IntermediateStopRender:` stop 0,
+# 16 station parts, one station leg), the backing Mission carries the extra station-leg
+# key and one masked recording (`BuildMission: ... stationLegKeys= hiddenPartRecordings=1`),
+# and the drawn docked ghost hides B's 16 parts (`loop part mask: hid 16 of 16`). The
+# station leg's absence as a loop member is pinned in xUnit
+# (`RouteIntermediateStopRenderTests`), because its ghost would carry the same vessel name
+# "B" as the docked stretch and no log line tells the two apart by name.
+#
+# NEVER FLOWN (authored 2026-12-12 on branch claude/project-thread-xb7ffs).
+# =====================================================================================
+description = "RVR-22: activate the two-stop relay route on rover-relay-c-recorded and watch its loop ghost dock at the middle stop B: the docked ghost hides B's 16 parts (transporter only) and the route's backing Mission drops B's own leg after the undock. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-ghost", "recorded-fixture", "RVR-22"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" },   expect = "OK", budget = 120 },
+  # Inside the docked stretch at B (header): P + 44.34 .. P + 101.06.
+  { cmd = "WarpToUT",     args = { ut = "500", maxRate = "1" },               expect = "OK", budget = 180 },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=.* name='relay-c' status=Paused",
+  "routecommand complete action=activate route=[0-9a-f]+ name='relay-c' [^\\r\\n]*status=Active",
+  "IntermediateStopRender: route=[0-9a-f]+ stop=0 dockUT=155\\.82[0-9]* dockedRecordings=1 hiddenStationParts=16 undock=212\\.54[0-9]* stationLegs=1",
+  "IntermediateStopRender: route=[0-9a-f]+ tree=88c012a6eed94bf09ff73397a4a31410 middleStops=1 resolved=1 unresolved=0 stationLegRecordings=1 ",
+  "BuildMission: id=[^ ]+ tree=88c012a6eed94bf09ff73397a4a31410 [^\\r\\n]*stationLegKeys=[1-9][0-9]* hiddenPartRecordings=1 ",
+  "Ghost #[0-9]+ \"B\" loop part mask: hid 16 of 16 station part\\(s\\)",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count    = { min = 1, max = 1 }
+dormant  = { min = 0, max = 0 }
+stops    = { min = 2, max = 2 }
+statuses = { Active = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame 300 + the route verbs 240 + a deferred 1x WarpToUT of about 80 s (180 budget) +
+# SaveGame 120 and the fast verbs; 1200 clears it.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
