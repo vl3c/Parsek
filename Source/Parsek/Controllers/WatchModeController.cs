@@ -2504,6 +2504,7 @@ namespace Parsek
             state.currentZone = RenderingZone.Physics;
             state.playbackIndex = 0;
             state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
             state.pauseHidden = false;
             state.explosionFired = false;
         }

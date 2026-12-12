@@ -420,6 +420,21 @@ namespace Parsek.Logistics
         public string AutoExcludeTopologySignature;
 
         /// <summary>
+        /// Runtime-only cache (NOT serialized) of the middle-stop render trim
+        /// (<see cref="RouteBackingMission.ComputeIntermediateStopRender"/>): the interval
+        /// keys of each middle stop's station leg after the transporter undocks, and the
+        /// station part persistentIds the docked stretch hides, so a multi-stop route's
+        /// ghost draws only the transporter. Re-derived when
+        /// <see cref="IntermediateStopRenderSignature"/> changes. Null until the first
+        /// derivation.
+        /// </summary>
+        public RouteIntermediateStopRender IntermediateStopRenderCache;
+
+        /// <summary>Runtime-only cache key of <see cref="IntermediateStopRenderCache"/>: the
+        /// backing tree's topology signature plus the stops' recorded dock UTs.</summary>
+        public string IntermediateStopRenderSignature;
+
+        /// <summary>
         /// Runtime-only cache (M-MIS-11 item 1; NOT serialized, <see cref="RouteCodec"/>
         /// untouched) of the route's built backing-mission loop unit, written by
         /// <c>RouteOrchestrator.ResolveLoopUnit</c>. Null means either "cache not

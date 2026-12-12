@@ -286,7 +286,12 @@ namespace Parsek.Logistics
 
         private static void AppendUintList(StringBuilder sb, string prefix, List<uint> list)
         {
-            if (list == null)
+            // Empty hashes as null: RouteProofCodec writes nothing for an empty list and
+            // reads an absent one back as null, so an in-memory empty list (the undock bind
+            // copies a measured-empty half) must hash as its saved copy will, or a route built
+            // in the session that committed the flight flips to SourceChanged on the next load
+            // (todo ROUTE-PROOF-HASH-EMPTY-VS-NULL).
+            if (list == null || list.Count == 0)
             {
                 sb.Append(prefix).Append("=null\n");
                 return;
@@ -305,7 +310,12 @@ namespace Parsek.Logistics
         private static void AppendResourceManifest(
             StringBuilder sb, string prefix, Dictionary<string, ResourceAmount> manifest)
         {
-            if (manifest == null)
+            // Empty hashes as null: RouteProofCodec writes nothing for an empty list and
+            // reads an absent one back as null, so an in-memory empty list (the undock bind
+            // copies a measured-empty half) must hash as its saved copy will, or a route built
+            // in the session that committed the flight flips to SourceChanged on the next load
+            // (todo ROUTE-PROOF-HASH-EMPTY-VS-NULL).
+            if (manifest == null || manifest.Count == 0)
             {
                 sb.Append(prefix).Append("=null\n");
                 return;
@@ -328,7 +338,12 @@ namespace Parsek.Logistics
         private static void AppendInventoryItems(
             StringBuilder sb, string prefix, List<InventoryPayloadItem> items)
         {
-            if (items == null)
+            // Empty hashes as null: RouteProofCodec writes nothing for an empty list and
+            // reads an absent one back as null, so an in-memory empty list (the undock bind
+            // copies a measured-empty half) must hash as its saved copy will, or a route built
+            // in the session that committed the flight flips to SourceChanged on the next load
+            // (todo ROUTE-PROOF-HASH-EMPTY-VS-NULL).
+            if (items == null || items.Count == 0)
             {
                 sb.Append(prefix).Append("=null\n");
                 return;

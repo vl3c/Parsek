@@ -101,7 +101,10 @@ namespace Parsek.Logistics
         /// in <c>docs/dev/todo-and-known-bugs.md</c>.</para>
         ///
         /// <para>If the route is currently Paused, "Send Once" un-pauses it
-        /// to Active first so the one-shot cycle can dispatch.</para>
+        /// to Active first so the one-shot cycle can dispatch. A Paused loop route
+        /// with no run under way (<see cref="IsRunUnderWay"/>) also restarts its loop
+        /// clock at the press, like Activate, so the run (and its ghost) starts at
+        /// the Send instead of mid-drive on the old anchor.</para>
         ///
         /// <para>Returns true when the one-shot was armed. Returns false (with
         /// an Info log) when the route is null or in a status that blocks
@@ -141,6 +144,22 @@ namespace Parsek.Logistics
             // the timeline together with the auto-pause row that follows delivery.
             route.SendOnceArmed = true;
 
+            // A loop route Paused with no run under way restarts its loop clock at the
+            // press, the way Activate does: the paused clock kept running on the old
+            // anchor, so without the restart the delivery ghost would already be
+            // partway along (or past) its drive and the run would fire at the next
+            // un-delivered dock crossing instead of starting now. A route paused
+            // mid-run (a multi-stop cycle with stops still to fire, a self-timer run
+            // in transit) keeps its cursors so the next tick finishes that run.
+            bool restartedLoop = false;
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            double prevAnchor = route.LoopAnchorUT;
+            if (previousStatus == RouteStatus.Paused && route.IsLoopRoute && !IsRunUnderWay(route))
+            {
+                RestartLoopObservation(route, currentUT);
+                restartedLoop = true;
+            }
+
             // Un-pause so the dispatch evaluator can fire on the next tick.
             if (route.Status == RouteStatus.Paused)
                 route.TransitionTo(RouteStatus.Active, "send-once-arm");
@@ -157,8 +176,46 @@ namespace Parsek.Logistics
                 $"TrySendOneCycleNow: route={ShortIdForLog(route)} " +
                 $"prevStatus={previousStatus} prevNextDispatchUT={previousNext.ToString("R", IC)} " +
                 $"newNextDispatchUT={route.NextDispatchUT.ToString("R", IC)} " +
+                $"loopRestarted={(restartedLoop ? "1" : "0")} " +
+                $"lastObservedLoopCycleIndex {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"loopAnchorUT {prevAnchor.ToString("R", IC)}->{route.LoopAnchorUT.ToString("R", IC)} " +
                 $"PauseAfterCurrentCycle=true (route will dispatch one cycle when conditions allow, then transition to Paused)");
             return true;
+        }
+
+        /// <summary>
+        /// True while a run of <paramref name="route"/> is under way, i.e. its cargo was
+        /// gated (and the origin debited) against the part sets the route held at dispatch
+        /// and some of it is still to be written: a self-timer run in transit or with its
+        /// arrival pending delivery, or a multi-stop loop cycle that has fired some of its
+        /// stops but not all (each stop keeps the cycle it last fired; they agree between
+        /// cycles). The self-timer's cycle-start stamp is not read: a delivery never clears
+        /// it. A single-stop loop run fires in one tick and is never under way here. A paused
+        /// route keeps its stop cursors and stays under way: Send un-pauses it without
+        /// resetting them, so the next tick finishes that cycle on its pre-pause dispatch,
+        /// and Activate resets them. Pure.
+        /// </summary>
+        internal static bool IsRunUnderWay(Route route)
+        {
+            if (route == null)
+                return false;
+            if (route.Status == RouteStatus.InTransit || route.PendingDeliveryUT.HasValue)
+                return true;
+            if (route.Stops == null || route.Stops.Count < 2)
+                return false;
+            bool any = false;
+            long lowest = long.MaxValue;
+            long highest = long.MinValue;
+            for (int i = 0; i < route.Stops.Count; i++)
+            {
+                RouteStop stop = route.Stops[i];
+                if (stop == null)
+                    continue;
+                any = true;
+                if (stop.LastFiredCycleIndex < lowest) lowest = stop.LastFiredCycleIndex;
+                if (stop.LastFiredCycleIndex > highest) highest = stop.LastFiredCycleIndex;
+            }
+            return any && highest > lowest;
         }
 
         /// <summary>

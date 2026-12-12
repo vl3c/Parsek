@@ -875,7 +875,7 @@ required  = [
   "routecommand create gate tree=73e50f1e3aa24c299919016cd9e92269 treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
   "routecommand complete action=create tree=73e50f1e3aa24c299919016cd9e92269 route=.* name='H59 Surface Route' status=Paused",
   "routecommand complete action=activate route=.* name='H59 Surface Route' match=.* statusBefore=Paused status=Active",
-  "SelectGhostDrivingBackingMissions: ghostDriving=1 skippedByStatus=0 skippedNull=0 totalRoutes=1",
+  "SelectGhostDrivingBackingMissions: ghostDriving=1 skippedByStatus=0 skippedNull=0 skippedByStation=0 totalRoutes=1",
   "\\[Mission\\] Mission loop units rebuilt \\(signature changed\\): committed=5 routeMissions=1",
   "entermapview ok mapOpen=true already=false",
   "Polyline frame: scene=FLIGHT drawn=1 warp=1x suppressed=0 hidden=0",

@@ -386,6 +386,7 @@ namespace Parsek
 
             state.playbackIndex = 0;
             state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
             state.anchorRetiredThisFrame = false;
             double primePlaybackUT = ResolveVisiblePlaybackUT(traj, state, playbackUT);
             PositionLoadedGhostAtPlaybackUT(index, traj, state, primePlaybackUT);
@@ -420,6 +421,7 @@ namespace Parsek
 
             state.playbackIndex = 0;
             state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
             // Bug #613 (PR #594 P1): clear retire signal before positioning;
             // gate visuals/activation/appearance on it after. Watch-sync runs
             // through the same relative-frame positioner as the per-frame
