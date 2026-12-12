@@ -3,6 +3,21 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+STRUCTURAL CHANGE 2026-12-12, the depot configuration confirm (owner request V 2026-12-12 13:52Z:
+"list ... what a press would add ... in the confirmation window ... after pressing the update
+button"): a route's `Add docked modules` no longer applies on the click. It opens
+`Confirm: Update depot configuration` (`ParsekLogisticsUpdatePartsConfirm`,
+`LogisticsWindowUI.SpawnUpdatePartsConfirmation`), whose body lists what the press would change
+per endpoint and in total (parts added and removed, each resource's capacity, inventory slots
+and volume), the endpoints not found or skipped, and `Smaller docked ships are added too:
+undock visiting ships first.`, from a dry run that stores nothing
+(`RouteEndpointPartAdoption.PreviewCurrentParts`). `Update` runs the press again at that moment
+(so it applies the world as it is then, not the preview replayed) and posts the notice below;
+`Cancel` changes nothing. When nothing would change the body reads `Nothing would change: no
+new modules are docked.` and the one button is `Close`. So the dialog population is **23** (was
+22; 3.12), from 21 production spawn sites for 22 production dialogs. It is the owner's explicit
+exception to the no-new-UI-surfaces rule, not a precedent.
+
 SURFACE CHANGE 2026-12-12, the Add docked modules notice (owner request V 2026-12-12): one
 screen message joins (3.14, **106** producers, was 105): every press of a route's `Add docked
 modules` posts `Depot configuration updated for '<route>': +2 parts (Oxidizer +440, LiquidFuel
@@ -11,7 +26,8 @@ modules` posts `Depot configuration updated for '<route>': +2 parts (Oxidizer +4
 (`RouteEndpointPartAdoption.AnnounceDepotChange`, one per press). The owner asked for a
 notification on the press itself, so this one button posts on a no-op too (an owner override of
 the no-op message rule, not a precedent). A press that changed something also writes a Route
-History row (3.7, `RouteDepotConfigurationUpdated`). No new window, dialog, overlay or control.
+History row (3.7, `RouteDepotConfigurationUpdated`). No new window, overlay or control (the
+confirm the press now opens is the structural change above).
 
 SURFACE CHANGE 2026-12-12, the supply route station hold and the loop stop wording (todo
 LOOPED-DOCK-LIVE-STATION review follow-up E1, owner request V 2026-12-12,
@@ -1289,8 +1305,28 @@ legibility cache). It greys, with `A run is under way; add modules after it has 
 hover, while a run's cargo is still to be written (`LogisticsRoutePresentation.IsRunInFlight`:
 a self-timer run in transit or pending delivery, or a multi-stop loop cycle that has fired some
 stops but not all, Paused included, since Send finishes that cycle and Activate resets it);
-every status is otherwise live. A press posts one screen message (owner request 2026-12-12, 3.14)
-and draws no outcome line. The message compares the parts the endpoint part scope used before the
+every status is otherwise live. A press opens `Confirm: Update depot configuration` (owner
+request 2026-12-12, 3.12), which lists what the press would change from a dry run that stores
+nothing (`RouteEndpointPartAdoption.PreviewCurrentParts`, the same resolution, decision and
+before / after scope reads), per endpoint that changes and, when more than one does, in total:
+
+```
+Update the depot configuration of 'Fuel run'?
+
+Fuel Rover 1: +2 parts
+  LiquidFuel +360, Oxidizer +440, inventory +2 slots +600 L
+
+Stop 2: not found
+
+Smaller docked ships are added too: undock visiting ships first.
+```
+
+(`RouteEndpointPartAdoption.FormatConfirmBody`; a change with no storage reads `no storage`, an
+endpoint not read reads `not found` or `skipped, ...`.) Its buttons are `Update` (refused in a
+rewatch; re-reads the route and its in-flight gate, then presses again, so the world at that
+moment is applied) and `Cancel`; when nothing would change the body opens `Nothing would change:
+no new modules are docked.` (`... no endpoint could be updated.` when none could) and the one
+button is `Close`. `Update` posts one screen message (3.14) and draws no outcome line. The message compares the parts the endpoint part scope used before the
 press (each endpoint's earlier adoption, else its recorded set, over the vessel as it is now)
 with the parts it uses after, summed over the origin and every stop: `Depot configuration updated
 for '<route>': +2 parts (Oxidizer +440, LiquidFuel +360, inventory +2 slots +600 L)` (parts
@@ -1668,10 +1704,10 @@ Pictures: `ksc-testrunner-advanced` (GUI-1); `cek-testrunner-idle-advanced`,
 `career-earned-ksc`). No picture: a FAILED row (the red error row that expands out of its
 `Height(0)` collapse), the `Run+` isolated path, and either window MID-RUN.
 
-### 3.12 Dialogs (21)
+### 3.12 Dialogs (23)
 
 All are stock `PopupDialog` / `MultiOptionDialog` on `HighLogic.UISkin`, so all are invisible
-to `DumpGuiTree` (PNG only). The population is the 20 production dialogs below, raised from 19
+to `DumpGuiTree` (PNG only). The population is the 22 production dialogs below, raised from 21
 spawn sites (`PopupDialog.SpawnPopupDialog(` outside `InGameTests/` and `TestCommands/`; the
 Tracking Station ghost popup and the flight map ghost marker menu share the one in
 `Controllers/GhostMarkerPopup.cs`, each passing its own `MultiOptionDialog`), plus the in-game
@@ -1709,6 +1745,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Delete Route` | `ParsekLogisticsDeleteRouteConfirm` | `LogisticsWindowUI` | Delete on an Active or Paused route | 2: `Delete`, `Cancel` |
 | `Confirm: Delete Dormant Route` | `ParsekLogisticsDeleteDormantRouteConfirm` | `LogisticsWindowUI` | Delete in the Dormant disclosure | 2: `Delete`, `Cancel` |
 | `Create Supply Route?` | `ParsekLogisticsCreateRouteConfirm` | `LogisticsWindowUI` | `Create Route` on a candidate row | 3: `Create Paused`, `Create and Activate`, `Cancel` |
+| `Confirm: Update depot configuration` (owner request 2026-12-12) | `ParsekLogisticsUpdatePartsConfirm` | `LogisticsWindowUI.SpawnUpdatePartsConfirmation` | `Add docked modules` on a route (3.6); the body lists what the press would change from a dry run that stores nothing | 2: `Update` (refused in a rewatch; re-reads the route and its in-flight gate, then presses again), `Cancel`; 1: `Close` when nothing would change |
 
 Two seam facts that shape any dialog lane: `AnswerMergeDialog` finds the live popup by
 `MergeDialog.DialogName` and picks buttons by ORDER, and it is HARD-GATED on
@@ -1826,8 +1863,10 @@ on its recorded orbit` (`Missions/StationLoopCancel.ObserveRouteHold`), one per 
 loop route held for its station; the loop pair's wording now names the cause and the fix.
 One has joined (106, 2026-12-12, owner request): the `Add docked modules` press notice
 `Depot configuration updated for '<route>': ...` / `Depot configuration for '<route>' is
-unchanged` (`RouteEndpointPartAdoption.AnnounceDepotChange`), one per press; it posts on a press
-that changed nothing because the owner asked for a notification on the press itself.
+unchanged` (`RouteEndpointPartAdoption.AnnounceDepotChange`), one per press (since the same day,
+one per confirmed `Update` in its confirm dialog, 3.12); it posts on a press that changed nothing
+because the owner asked for a notification on the press itself (with the confirm that is only a
+world that changed while the dialog stood: a preview that changes nothing offers only `Close`).
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1839,7 +1878,7 @@ that changed nothing because the owner asked for a notification on the press its
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
 | Mission Rewatch | 5 (`RewatchSession`, four through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end or a pause-menu exit, 11.17), `Restoring your save...` on every leave, `Warping to <row> (<body>), T+<time>` when a jump starts (13), and `Next: <vessel> in N` before the camera moves to the next mission vessel (14); the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
 | Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
-| Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per press, changed or not (owner request 2026-12-12) |
+| Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |

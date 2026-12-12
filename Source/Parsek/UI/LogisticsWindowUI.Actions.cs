@@ -80,6 +80,12 @@ namespace Parsek
                 // routes feed no legibility / candidate cache.
                 SpawnDeleteDormantRouteConfirmation(pendingConfirmDeleteDormantRoute);
             }
+            if (pendingConfirmUpdatePartsRoute != null)
+            {
+                // Same one-shot confirm shape: the dialog lists what the press would change
+                // (a dry run, nothing stored); the adoption runs in its Update callback.
+                SpawnUpdatePartsConfirmation(pendingConfirmUpdatePartsRoute);
+            }
             if (pendingCreate != null)
             {
                 // Spawns the informed confirm once on the click frame; the actual
@@ -159,6 +165,7 @@ namespace Parsek
             if (pendingSendOnce != null) return "logistics-send-once";
             if (pendingConfirmDeleteRoute != null) return "logistics-delete";
             if (pendingConfirmDeleteDormantRoute != null) return "logistics-delete-dormant";
+            if (pendingConfirmUpdatePartsRoute != null) return "logistics-update-parts";
             if (pendingCreate != null) return "logistics-create-route";
             if (pendingCadenceRoute != null) return "logistics-cadence";
             if (pendingPriorityRoute != null) return "logistics-priority";
@@ -175,6 +182,7 @@ namespace Parsek
             pendingSendOnce = null;
             pendingConfirmDeleteRoute = null;
             pendingConfirmDeleteDormantRoute = null;
+            pendingConfirmUpdatePartsRoute = null;
             pendingCreate = null;
             pendingCadenceRoute = null;
             pendingCadenceMultiplier = 0;
@@ -299,6 +307,110 @@ namespace Parsek
                             $"Logistics: Delete dormant route={ShortId(routeId)} cancelled");
                     })),
                 false, HighLogic.UISkin);
+        }
+
+        internal const string UpdatePartsConfirmTitle = "Confirm: Update depot configuration";
+        internal const string UpdatePartsConfirmDialogName = "ParsekLogisticsUpdatePartsConfirm";
+
+        /// <summary>
+        /// Spawns the Add docked modules confirm (owner request 2026-12-12): the body lists
+        /// what a press would change, per endpoint and in total, the storage first of all
+        /// (<see cref="RouteEndpointPartAdoption.FormatConfirmBody"/> over a
+        /// <see cref="RouteEndpointPartAdoption.PreviewCurrentParts(Route)"/> dry run that
+        /// stores nothing). When the preview changes something the buttons are Update and
+        /// Cancel; Update runs <see cref="RouteEndpointPartAdoption.AdoptCurrentParts(Route)"/>
+        /// again, so what lands is the world at that moment (the post-press screen message
+        /// says what really changed), never the preview replayed. When it changes nothing the
+        /// one button is Close. Same shape as <see cref="SpawnDeleteRouteConfirmation"/>: the
+        /// route id is captured into a local, the callback re-reads the route from the store
+        /// and refuses during a rewatch.
+        /// </summary>
+        private void SpawnUpdatePartsConfirmation(Route route)
+        {
+            if (route == null)
+                return;
+
+            string routeId = route.Id;
+            RouteEndpointPartAdoption.AdoptionResult preview = RouteEndpointPartAdoption.PreviewCurrentParts(route);
+            bool changes = preview.Change.Changed;
+            string body = StockFontText.ForStockUi(RouteEndpointPartAdoption.FormatConfirmBody(route.Name, preview));
+
+            ParsekLog.Info("UI",
+                $"Logistics: Update parts route={ShortId(routeId)} confirm dialog spawned " +
+                $"wouldChange={(changes ? "true" : "false")} " +
+                $"partsAdded={preview.Change.PartsAdded.ToString(CultureInfo.InvariantCulture)} " +
+                $"partsRemoved={preview.Change.PartsRemoved.ToString(CultureInfo.InvariantCulture)} " +
+                $"updatable={preview.AdoptedCount.ToString(CultureInfo.InvariantCulture)}/" +
+                $"{preview.Endpoints.Count.ToString(CultureInfo.InvariantCulture)}");
+
+            DialogGUIBase[] buttons;
+            if (changes)
+            {
+                buttons = new DialogGUIBase[]
+                {
+                    new DialogGUIButton("Update", () => ApplyConfirmedUpdateParts(routeId)),
+                    new DialogGUIButton("Cancel", () =>
+                    {
+                        ParsekLog.Verbose("UI",
+                            $"Logistics: Update parts route={ShortId(routeId)} cancelled");
+                    }),
+                };
+            }
+            else
+            {
+                buttons = new DialogGUIBase[]
+                {
+                    new DialogGUIButton("Close", () =>
+                    {
+                        ParsekLog.Verbose("UI",
+                            $"Logistics: Update parts route={ShortId(routeId)} closed (nothing would change)");
+                    }),
+                };
+            }
+
+            PopupDialog.SpawnPopupDialog(
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                new MultiOptionDialog(
+                    UpdatePartsConfirmDialogName,
+                    body,
+                    UpdatePartsConfirmTitle,
+                    HighLogic.UISkin,
+                    buttons),
+                false, HighLogic.UISkin);
+        }
+
+        /// <summary>
+        /// The Update callback of <see cref="SpawnUpdatePartsConfirmation"/>: refuses during a
+        /// rewatch, re-reads the route (it may have been deleted while the dialog stood) and its
+        /// in-flight gate (a run may have started), then adopts the endpoints' current parts,
+        /// which posts the depot configuration notice and writes the Route History row.
+        /// </summary>
+        private void ApplyConfirmedUpdateParts(string routeId)
+        {
+            if (RewatchEditLock.RefuseEdit("logistics-update-parts"))
+                return;
+            if (!RouteStore.TryGetRoute(routeId, out Route route) || route == null)
+            {
+                ParsekLog.Info("UI",
+                    $"Logistics: Update parts route={ShortId(routeId)} confirmed result=not-found");
+                return;
+            }
+            string reason = LogisticsRoutePresentation.UpdatePartsDisabledReason(route);
+            if (!string.IsNullOrEmpty(reason))
+            {
+                ParsekLog.Info("UI",
+                    $"Logistics: Update parts route={ShortId(routeId)} confirmed result=refused reason='{reason}'");
+                return;
+            }
+            RouteEndpointPartAdoption.AdoptionResult result = RouteEndpointPartAdoption.AdoptCurrentParts(route);
+            ParsekLog.Info("UI",
+                $"Logistics: Update parts route={ShortId(routeId)} confirmed " +
+                $"adopted={result.AdoptedCount.ToString(CultureInfo.InvariantCulture)}/" +
+                $"{result.Endpoints.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"changed={(result.Change.Changed ? "true" : "false")}");
+            // Refresh the hover's date and the capacity line next frame.
+            lastLegibilityComputeRealtime = -1f;
         }
 
         /// <summary>

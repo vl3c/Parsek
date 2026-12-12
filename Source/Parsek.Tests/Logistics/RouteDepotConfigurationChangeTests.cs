@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using Parsek;
@@ -442,6 +443,226 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("Depot configuration for 'Fuel run' is unchanged: no endpoint vessel could be read", message);
             Assert.Empty(RouteEventLog.Events);
             Assert.Null(RouteEndpointPartAdoption.AnnounceDepotChange(null, 1.0, result));
+        }
+
+        // ==================================================================
+        // The confirm dialog: the dry run and its body (owner request 2026-12-12)
+        // ==================================================================
+
+        private static readonly Func<RouteEndpoint, HashSet<uint>> StationRecorded = ep =>
+            ep.RootPartUId == 100u ? new HashSet<uint> { 1001u, 1002u, 1003u, 1004u } : null;
+
+        // catches: a preview that stores the adoption, prunes an entry, writes a route event or
+        // posts a message (the press would then apply on open, before the player confirms),
+        // or a preview whose numbers differ from what the real press then applies.
+        [Fact]
+        public void Preview_GivesTheApplySummary_AndMutatesNothing()
+        {
+            Route route = StationRoute();
+            // A stale entry no current endpoint names: a real press prunes it, a preview must not.
+            var stale = new RouteEndpointAdoptedParts
+            {
+                EndpointRootPartUId = 777u, AdoptedUT = 5.0, PartFlightIds = new HashSet<uint> { 7u },
+            };
+            var stored = new List<RouteEndpointAdoptedParts> { stale };
+            route.AdoptedEndpointParts = stored;
+
+            RouteEndpointPartAdoption.AdoptionResult preview =
+                RouteEndpointPartAdoption.PreviewCurrentParts(route, 300.0, Capture, StationRecorded);
+
+            Assert.True(preview.IsPreview);
+            Assert.Same(stored, route.AdoptedEndpointParts);
+            Assert.Equal(new[] { stale }, route.AdoptedEndpointParts);
+            Assert.Equal(new HashSet<uint> { 7u }, stale.PartFlightIds);
+            Assert.Equal(5.0, stale.AdoptedUT);
+            Assert.Empty(RouteEventLog.Events);
+            Assert.Empty(messages);
+            Assert.Equal(1, preview.PrunedCount);
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][Route]")
+                && l.Contains("Endpoint part adoption preview: route=")
+                && l.Contains("preview only, nothing stored"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Endpoint part adoption: route="));
+
+            RouteEndpointPartAdoption.AdoptionResult applied =
+                RouteEndpointPartAdoption.AdoptCurrentParts(route, 300.0, Capture, StationRecorded);
+
+            Assert.False(applied.IsPreview);
+            Assert.Equal(RouteDepotConfigurationChange.FormatLogBody(applied.Change),
+                RouteDepotConfigurationChange.FormatLogBody(preview.Change));
+            Assert.Equal(RouteEndpointPartAdoption.FormatConfirmBody(route.Name, applied),
+                RouteEndpointPartAdoption.FormatConfirmBody(route.Name, preview));
+            Assert.Equal(applied.AdoptedCount, preview.AdoptedCount);
+            Assert.Equal(applied.PrunedCount, preview.PrunedCount);
+            Assert.Equal(applied.Endpoints.Select(e => e.PartsAdded), preview.Endpoints.Select(e => e.PartsAdded));
+            Assert.Equal(2, preview.Change.PartsAdded);
+            // The real press did store (and pruned the stale entry).
+            Assert.NotSame(stored, route.AdoptedEndpointParts);
+            Assert.DoesNotContain(stale, route.AdoptedEndpointParts);
+
+            // After the press a preview sees nothing left to change, and still stores nothing.
+            List<RouteEndpointAdoptedParts> afterPress = route.AdoptedEndpointParts;
+            double pressUT = afterPress[0].AdoptedUT;
+            RouteEndpointPartAdoption.AdoptionResult again =
+                RouteEndpointPartAdoption.PreviewCurrentParts(route, 900.0, Capture, StationRecorded);
+            Assert.False(again.Change.Changed);
+            Assert.Same(afterPress, route.AdoptedEndpointParts);
+            Assert.Equal(pressUT, afterPress[0].AdoptedUT);
+        }
+
+        // catches: the dialog body losing the storage line, the owner's wording, or the hint.
+        [Fact]
+        public void ConfirmBody_OneEndpoint_OwnerSample()
+        {
+            Route route = StationRoute();
+            RouteEndpointPartAdoption.AdoptionResult preview =
+                RouteEndpointPartAdoption.PreviewCurrentParts(route, 300.0, Capture, StationRecorded);
+
+            Assert.Equal(
+                "Update the depot configuration of 'Fuel run'?\n" +
+                "\nStation: +2 parts" +
+                "\n  LiquidFuel +360, Oxidizer +440, inventory +2 slots +600 L" +
+                "\n\nSmaller docked ships are added too: undock visiting ships first.",
+                RouteEndpointPartAdoption.FormatConfirmBody(route.Name, preview));
+        }
+
+        private static RouteEndpointPartAdoption.EndpointAdoptionResult Adopted(
+            string name, int stopIndex, DepotConfigurationChange change)
+        {
+            return new RouteEndpointPartAdoption.EndpointAdoptionResult
+            {
+                IsOrigin = stopIndex < 0, StopIndex = stopIndex, Adopted = true,
+                VesselName = name, PartsAdded = change.PartsAdded, PartsRemoved = change.PartsRemoved,
+                Change = change,
+            };
+        }
+
+        private static DepotConfigurationChange Delta(int added, int removed,
+            int slots = 0, double litres = 0.0, params (string Name, double Value)[] resources)
+        {
+            var c = new DepotConfigurationChange
+            {
+                PartsAdded = added, PartsRemoved = removed,
+                InventorySlotDelta = slots, InventoryVolumeDelta = litres,
+            };
+            foreach (var r in resources) c.ResourceCapacityDelta[r.Name] = r.Value;
+            return c;
+        }
+
+        // catches: no Total for a multi-endpoint press, an unchanged endpoint listed as a
+        // change, a structural-only change hiding that it adds no storage, or a not-found
+        // endpoint dropped from the list.
+        [Fact]
+        public void ConfirmBody_SeveralEndpoints_TotalAndNotUpdated()
+        {
+            var preview = new RouteEndpointPartAdoption.AdoptionResult();
+            DepotConfigurationChange rover = Delta(2, 0, 2, 600.0, ("LiquidFuel", 360.0), ("Oxidizer", 440.0));
+            DepotConfigurationChange station = Delta(1, 0);
+            preview.Endpoints.Add(Adopted("Fuel Rover 1", -1, rover));
+            preview.Endpoints.Add(Adopted("Station", 0, station));
+            preview.Endpoints.Add(Adopted("Mun Base", 1, new DepotConfigurationChange()));
+            preview.Endpoints.Add(new RouteEndpointPartAdoption.EndpointAdoptionResult
+            {
+                StopIndex = 2, Reason = "no-vessel-near",
+            });
+            preview.Endpoints.Add(new RouteEndpointPartAdoption.EndpointAdoptionResult
+            {
+                StopIndex = 3, Refused = true, VesselName = "Lander",
+                Reason = RouteEndpointPartAdoption.RefusedEndpointNotAboard,
+            });
+            preview.AdoptedCount = 3;
+            RouteDepotConfigurationChange.AddTo(preview.Change, rover);
+            RouteDepotConfigurationChange.AddTo(preview.Change, station);
+
+            Assert.Equal(
+                "Update the depot configuration of 'Fuel run'?\n" +
+                "\nFuel Rover 1: +2 parts" +
+                "\n  LiquidFuel +360, Oxidizer +440, inventory +2 slots +600 L" +
+                "\nStation: +1 part" +
+                "\n  no storage" +
+                "\nTotal: +3 parts" +
+                "\n  LiquidFuel +360, Oxidizer +440, inventory +2 slots +600 L" +
+                "\n" +
+                "\nStop 3: not found" +
+                "\nLander: skipped, its own parts are not aboard" +
+                "\n\nSmaller docked ships are added too: undock visiting ships first.",
+                RouteEndpointPartAdoption.FormatConfirmBody("Fuel run", preview));
+        }
+
+        // catches: a no-change dialog that still offers the press, or that hides the
+        // endpoints it could not read.
+        [Fact]
+        public void ConfirmBody_NothingWouldChange()
+        {
+            Route route = StationRoute();
+            RouteEndpointPartAdoption.AdoptCurrentParts(route, 300.0, Capture, StationRecorded);
+            RouteEndpointPartAdoption.AdoptionResult preview =
+                RouteEndpointPartAdoption.PreviewCurrentParts(route, 400.0, Capture, StationRecorded);
+            Assert.False(preview.Change.Changed);
+            Assert.Equal("Nothing would change: no new modules are docked.",
+                RouteEndpointPartAdoption.FormatConfirmBody(route.Name, preview));
+
+            route.Stops[0].Endpoint = new RouteEndpoint { RootPartUId = 999u, VesselPersistentId = 9u };
+            RouteEndpointPartAdoption.AdoptionResult none =
+                RouteEndpointPartAdoption.PreviewCurrentParts(route, 500.0, Capture, StationRecorded);
+            Assert.Equal("Nothing would change: no endpoint could be updated.\n\nStop 1: not found",
+                RouteEndpointPartAdoption.FormatConfirmBody(route.Name, none));
+            Assert.Equal(RouteEndpointPartAdoption.ConfirmNoEndpointLine,
+                RouteEndpointPartAdoption.FormatConfirmBody(route.Name, null));
+        }
+
+        // catches: the per-endpoint changes not summing to the press total.
+        [Fact]
+        public void AddTo_SumsEveryField()
+        {
+            var total = Delta(1, 0, 1, 100.0, ("Ore", 50.0));
+            RouteDepotConfigurationChange.AddTo(total, Delta(2, 1, -1, 50.0, ("Ore", 25.0), ("LiquidFuel", 10.0)));
+            Assert.Equal(3, total.PartsAdded);
+            Assert.Equal(1, total.PartsRemoved);
+            Assert.Equal(0, total.InventorySlotDelta);
+            Assert.Equal(150.0, total.InventoryVolumeDelta);
+            Assert.Equal(75.0, total.ResourceCapacityDelta["Ore"]);
+            Assert.Equal(10.0, total.ResourceCapacityDelta["LiquidFuel"]);
+            Assert.Equal("+2 parts, -1 part", RouteDepotConfigurationChange.FormatPartCounts(Delta(2, 1)));
+            Assert.Null(RouteDepotConfigurationChange.FormatStorageDetails(Delta(1, 0)));
+        }
+
+        private static string ReadParsekSource(string relPath)
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string full = Path.Combine(root, "Source", "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
+            Assert.True(File.Exists(full), "missing source file " + full);
+            return File.ReadAllText(full);
+        }
+
+        // catches: the button applying on the click again (no confirm), or the dialog's Update
+        // applying without the rewatch refusal or before re-reading the route.
+        [Fact]
+        public void Button_OpensTheConfirm_AndUpdateRefusesInARewatch()
+        {
+            string detail = ReadParsekSource("UI/LogisticsWindowUI.Detail.cs");
+            int start = detail.IndexOf("case RouteDetailSlot.UpdateParts:", StringComparison.Ordinal);
+            int end = detail.IndexOf("case RouteDetailSlot.", start + 10, StringComparison.Ordinal);
+            Assert.True(start >= 0 && end > start);
+            string slot = detail.Substring(start, end - start);
+            Assert.Contains("pendingConfirmUpdatePartsRoute = route", slot);
+            Assert.DoesNotContain("AdoptCurrentParts", slot);
+
+            string actions = ReadParsekSource("UI/LogisticsWindowUI.Actions.cs");
+            Assert.Contains("\"Confirm: Update depot configuration\"", actions);
+            Assert.Contains("\"ParsekLogisticsUpdatePartsConfirm\"", actions);
+            Assert.Contains("PreviewCurrentParts(route)", actions);
+            int apply = actions.IndexOf("private void ApplyConfirmedUpdateParts", StringComparison.Ordinal);
+            Assert.True(apply >= 0);
+            string body = actions.Substring(apply);
+            int refuse = body.IndexOf("RewatchEditLock.RefuseEdit(\"logistics-update-parts\")", StringComparison.Ordinal);
+            int lookup = body.IndexOf("RouteStore.TryGetRoute(", StringComparison.Ordinal);
+            int adopt = body.IndexOf("AdoptCurrentParts(route)", StringComparison.Ordinal);
+            Assert.True(refuse >= 0 && lookup > refuse && adopt > lookup,
+                "ApplyConfirmedUpdateParts must refuse in a rewatch, then re-read the route, then adopt");
+            Assert.True(body.IndexOf("lastLegibilityComputeRealtime = -1f", StringComparison.Ordinal) > adopt,
+                "ApplyConfirmedUpdateParts must refresh the hover after the adoption");
+            Assert.Contains("if (pendingConfirmUpdatePartsRoute != null) return \"logistics-update-parts\";", actions);
         }
     }
 }

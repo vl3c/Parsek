@@ -166,15 +166,62 @@ namespace Parsek.Logistics
             if (inventory != null)
                 details.Add(inventory);
 
-            string parts;
-            if (change.PartsAdded > 0 && change.PartsRemoved > 0)
-                parts = SignedParts(change.PartsAdded, '+') + ", " + SignedParts(change.PartsRemoved, '-');
-            else if (change.PartsAdded > 0)
-                parts = SignedParts(change.PartsAdded, '+');
-            else
-                parts = SignedParts(change.PartsRemoved, '-');
-            return "Depot configuration updated" + forRoute + ": " + parts
+            return "Depot configuration updated" + forRoute + ": " + FormatPartCounts(change)
                 + (details.Count > 0 ? " (" + string.Join(", ", details.ToArray()) + ")" : "");
+        }
+
+        /// <summary>
+        /// The part counts of a change: <c>+2 parts</c>, <c>-1 part</c>, <c>+2 parts, -1 part</c>;
+        /// only the non-zero side(s), <c>0 parts</c> for a change that moved none.
+        /// </summary>
+        internal static string FormatPartCounts(DepotConfigurationChange change)
+        {
+            if (change == null || !change.Changed)
+                return "0 parts";
+            if (change.PartsAdded > 0 && change.PartsRemoved > 0)
+                return SignedParts(change.PartsAdded, '+') + ", " + SignedParts(change.PartsRemoved, '-');
+            if (change.PartsAdded > 0)
+                return SignedParts(change.PartsAdded, '+');
+            return SignedParts(change.PartsRemoved, '-');
+        }
+
+        /// <summary>
+        /// The storage a change moves, for the confirm dialog: every resource in ordinal order,
+        /// then the inventory clause, e.g. <c>LiquidFuel +360, Oxidizer +440, inventory +2 slots
+        /// +600 L</c>. Null when no storage moved (structural parts only).
+        /// </summary>
+        internal static string FormatStorageDetails(DepotConfigurationChange change)
+        {
+            if (change == null)
+                return null;
+            var details = new List<string>();
+            foreach (KeyValuePair<string, double> kv in change.ResourceCapacityDelta)
+            {
+                if (!string.IsNullOrEmpty(kv.Key) && Math.Abs(kv.Value) >= ZeroEpsilon)
+                    details.Add(kv.Key + " " + FormatDelta(kv.Value));
+            }
+            string inventory = InventoryPhrase(change.InventorySlotDelta, change.InventoryVolumeDelta);
+            if (inventory != null)
+                details.Add(inventory);
+            return details.Count > 0 ? string.Join(", ", details.ToArray()) : null;
+        }
+
+        /// <summary>Adds <paramref name="part"/> (one endpoint's change) into
+        /// <paramref name="total"/>: part counts, every resource delta, inventory slots and
+        /// volume. Null-safe.</summary>
+        internal static void AddTo(DepotConfigurationChange total, DepotConfigurationChange part)
+        {
+            if (total == null || part == null)
+                return;
+            total.PartsAdded += part.PartsAdded;
+            total.PartsRemoved += part.PartsRemoved;
+            foreach (KeyValuePair<string, double> kv in part.ResourceCapacityDelta)
+            {
+                total.ResourceCapacityDelta.TryGetValue(kv.Key, out double sum);
+                total.ResourceCapacityDelta[kv.Key] = sum + kv.Value;
+            }
+            total.InventorySlotDelta += part.InventorySlotDelta;
+            total.InventoryVolumeDelta += part.InventoryVolumeDelta;
         }
 
         /// <summary>

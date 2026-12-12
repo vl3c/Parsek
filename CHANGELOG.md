@@ -33,8 +33,8 @@ Not released yet.
 
 ### Added
 
-- **Add docked modules now says what changed:** parts added or removed and the storage they bring,
-  on screen and in the route's Log.
+- **Add docked modules asks first:** a confirm lists the parts and storage a press would add;
+  after Update the change shows on screen and in the route's Log.
 
 ### Changed
 
