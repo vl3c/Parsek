@@ -49,6 +49,9 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             RewindContext.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            EffectiveState.ResetRecoveredIndexForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -65,6 +68,9 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             RewindContext.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            EffectiveState.ResetRecoveredIndexForTesting();
             if (Directory.Exists(tempDir))
             {
                 try { Directory.Delete(tempDir, true); }
@@ -318,8 +324,12 @@ namespace Parsek.Tests
         [Fact]
         public void MemoryStampCleared_SaveStampStillStrippedForReplayingHolder()
         {
-            // A reset (earlier rewind) can leave memory with no stamp while the save still
-            // stamps the copy it holds: the memory pass skips the holder, the save pass strips.
+            // An earlier plain rewind's playback reset (RewindLauncher.ResetRecordingPlaybackFields)
+            // zeroes the stamp of every holder outside the keep set, and the end spawn has not run
+            // again yet: memory has no stamp while the save still stamps the copy it holds. The
+            // vessel was neither recovered nor terminated (no ledger row, see the two cells below),
+            // so the end spawn runs on the replay: the memory pass skips the holder, the save
+            // pass strips.
             var shape = BuildPlayTestShape();
             shape.mun5.SpawnedVesselPersistentId = 0;
             shape.mun5.VesselSpawned = false;
@@ -333,6 +343,73 @@ namespace Parsek.Tests
             Assert.Contains(Mun5SaveStamp, scope.SaveStampStripPids);
             Assert.Contains(logLines, l => l.Contains("strip earlier spawn pid=" + Mun5SaveStamp)
                 && l.Contains("memory stamp pid=0"));
+        }
+
+        // Review item 1: the player recovered (or terminated) the save's copy, so
+        // TryClearRecoveredSpawnClaim / TryClearTerminatedSpawnClaim zeroed the memory stamp.
+        // The holder is still latched, but its end spawn is refused (recovery / termination row,
+        // no UT filter): stripping the save's copy would lose the vessel between the save and
+        // the recovery. Kept.
+        [Theory]
+        [InlineData(GameActionType.VesselRecovered, "recovered")]
+        [InlineData(GameActionType.VesselTerminated, "terminated")]
+        public void SaveStamp_VesselRecoveredOrTerminatedLater_KeptNotStripped(GameActionType rowType, string word)
+        {
+            var shape = BuildPlayTestShape();
+            shape.mun5.SpawnedVesselPersistentId = 0;
+            shape.mun5.VesselSpawned = false;
+            Ledger.AddAction(new GameAction { UT = SaveUT + 5000.0, Type = rowType, RecordingId = Mun5Id });
+            EffectiveState.ResetCachesForTesting();
+            string sfs = WriteRewindSave();
+            ConfigNode game = ConfigNode.Load(sfs).GetNode("GAME");
+            var inventory = RewindSpawnScope.RewindSaveInventory.Read(game, game.GetNode("FLIGHTSTATE"));
+
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
+                RecordingStore.CollectAllCommittedRecordings(), AdjustedUT, null, inventory);
+
+            Assert.DoesNotContain(Mun5SaveStamp, scope.StripPids);
+            Assert.Contains(Mun6SaveStamp, scope.SaveStampStripPids); // Mun 6 untouched by the row
+            Assert.Contains(logLines, l => l.Contains("keep earlier spawn pid=" + Mun5SaveStamp)
+                && l.Contains("its vessel was " + word + " after the commit"));
+            Assert.Contains(logLines, l => l.Contains("Rewind strip scope save stamps:")
+                && l.Contains("stripped=1 keptHistory=0 keptRecoveredOrTerminated=1"));
+        }
+
+        // The memory pass has the same flaw when the stamp was not cleared yet (the recovery
+        // happened where the playback policy did not run): the latched holder's own replay no
+        // longer counts, so the save's copy is kept instead of stripped.
+        [Theory]
+        [InlineData(GameActionType.VesselRecovered, "recovered")]
+        [InlineData(GameActionType.VesselTerminated, "terminated")]
+        public void MemoryStamp_VesselRecoveredOrTerminatedLater_KeptNotStripped(GameActionType rowType, string word)
+        {
+            var shape = BuildPlayTestShape();
+            shape.mun5.SpawnedVesselPersistentId = Mun5SaveStamp;
+            Ledger.AddAction(new GameAction { UT = SaveUT + 5000.0, Type = rowType, RecordingId = Mun5Id });
+            EffectiveState.ResetCachesForTesting();
+
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
+                RecordingStore.CollectAllCommittedRecordings(), AdjustedUT, null, null);
+
+            Assert.DoesNotContain(Mun5SaveStamp, scope.StripPids);
+            Assert.Contains(Mun5SaveStamp, scope.KeptPids);
+            Assert.Contains(Mun6MemoryStamp, scope.StripPids);
+            Assert.Contains(logLines, l => l.Contains("keep spawned pid=" + Mun5SaveStamp)
+                && l.Contains("its vessel was " + word + " after the commit"));
+        }
+
+        // Without the row the same memory shape still strips (the guard is the row, not the
+        // stamp): the control for the cell above.
+        [Fact]
+        public void MemoryStamp_NoRecoveryRow_StillStripped()
+        {
+            var shape = BuildPlayTestShape();
+            shape.mun5.SpawnedVesselPersistentId = Mun5SaveStamp;
+
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
+                RecordingStore.CollectAllCommittedRecordings(), AdjustedUT, null, null);
+
+            Assert.Contains(Mun5SaveStamp, scope.StripPids);
         }
 
         [Fact]

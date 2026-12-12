@@ -2109,7 +2109,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RLH-6-rewind-replaces-ship-reflown-earlier | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-11 |
 | RLH-7-rewind-ground-science-carried-across-scene | nightly | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
 | RLH-8-second-rewind-copies-unrecorded-ship-once | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
-| RLH-9-rewind-strips-earlier-respawn-save-holds | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-12, NEVER FLOWN |
+| RLH-9-rewind-strips-earlier-respawn-save-holds | nightly | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | FLOWN 2026-12-12_1159, PASS attempt 1 (25... |
 
 ### RR (1)
 

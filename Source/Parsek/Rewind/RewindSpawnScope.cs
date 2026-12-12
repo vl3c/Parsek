@@ -168,18 +168,47 @@ namespace Parsek
         /// after <paramref name="adjustedUT"/>, within the scope tolerance): the rewind save
         /// then predates the vessel. A superseded holder that is merely still in replay scope
         /// behind the landing UT (latched earlier in the session) re-produces nothing, and the
-        /// continuation, chain and same-vessel routes decide.
+        /// continuation, chain and same-vessel routes decide. A holder whose vessel the player
+        /// recovered or terminated after the commit (<see cref="IsEndSpawnRefusedByLedgerRow"/>)
+        /// follows the same rule: its end spawn is refused with no UT filter, so stripping the
+        /// save's copy would lose the vessel between the save and the recovery.
         /// </summary>
         internal static bool HolderReplayReproducesItsSpawn(Recording holder, double adjustedUT)
         {
             if (!WillReplayAfterRewind(holder, adjustedUT))
                 return false;
-            if (string.IsNullOrEmpty(holder.TerminalSpawnSupersededByRecordingId))
+            if (string.IsNullOrEmpty(holder.TerminalSpawnSupersededByRecordingId)
+                && !IsEndSpawnRefusedByLedgerRow(holder, out _))
                 return true;
             if (double.IsNaN(adjustedUT) || double.IsInfinity(adjustedUT))
                 return true;
             double activationStartUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(holder);
             return adjustedUT <= activationStartUT + PlaybackScopeTracker.ActivationToleranceSeconds;
+        }
+
+        /// <summary>
+        /// True when the effective ledger holds a recovery or termination row for
+        /// <paramref name="holder"/>'s vessel: the end spawn is then refused on every replay
+        /// (<see cref="GhostPlaybackLogic"/>'s recovered / terminated after commit rules, no UT
+        /// filter), so the holder's own replay never re-produces its vessel.
+        /// <paramref name="reason"/> is <c>recovered</c> or <c>terminated</c>.
+        /// </summary>
+        internal static bool IsEndSpawnRefusedByLedgerRow(Recording holder, out string reason)
+        {
+            reason = null;
+            if (holder == null)
+                return false;
+            if (EffectiveState.IsRecoveredByLedgerRowLive(holder))
+            {
+                reason = "recovered";
+                return true;
+            }
+            if (EffectiveState.IsTerminatedByLedgerRowLive(holder))
+            {
+                reason = "terminated";
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -301,6 +330,12 @@ namespace Parsek
                 }
                 else
                 {
+                    if (IsEndSpawnRefusedByLedgerRow(holder, out string refusedReason) && !RecordingStore.SuppressLogging)
+                        ParsekLog.Verbose("Rewind",
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Rewind strip scope: keep spawned pid={0} of '{1}' (id={2}): its vessel was {3} after the " +
+                                "commit, so its end spawn never runs again and nothing re-produces the save's copy",
+                                pid, holder.VesselName ?? "<unnamed>", holder.RecordingId ?? "<no-id>", refusedReason));
                     keptHolders.Add(holder);
                 }
             }
@@ -352,6 +387,7 @@ namespace Parsek
             int foreignAdopted = 0;
             int stripped = 0;
             int keptHistory = 0;
+            int keptRefused = 0;
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording holder = recordings[i];
@@ -403,6 +439,17 @@ namespace Parsek
                                 savedPid, holder.VesselName ?? "<unnamed>", holder.RecordingId,
                                 holder.SpawnedVesselPersistentId, via ?? "unknown"));
                 }
+                else if (IsEndSpawnRefusedByLedgerRow(holder, out string refusedReason))
+                {
+                    keptRefused++;
+                    if (!RecordingStore.SuppressLogging)
+                        ParsekLog.Verbose("Rewind",
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Rewind strip scope: keep earlier spawn pid={0} of '{1}' (id={2}) the rewind save stamps " +
+                                "(memory stamp pid={3}): its vessel was {4} after the commit, so its end spawn never runs again",
+                                savedPid, holder.VesselName ?? "<unnamed>", holder.RecordingId,
+                                holder.SpawnedVesselPersistentId, refusedReason));
+                }
                 else
                 {
                     keptHistory++;
@@ -421,8 +468,8 @@ namespace Parsek
                 ParsekLog.Verbose("Rewind",
                     string.Format(CultureInfo.InvariantCulture,
                         "Rewind strip scope save stamps: examined={0} sameAsMemory={1} notInSave={2} otherLaunch={3} " +
-                        "foreignAdopted={4} stripped={5} keptHistory={6}",
-                        examined, sameStamp, notHeld, otherLaunch, foreignAdopted, stripped, keptHistory));
+                        "foreignAdopted={4} stripped={5} keptHistory={6} keptRecoveredOrTerminated={7}",
+                        examined, sameStamp, notHeld, otherLaunch, foreignAdopted, stripped, keptHistory, keptRefused));
         }
 
         /// <summary>

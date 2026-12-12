@@ -62,8 +62,9 @@ id = "RLH-9-rewind-strips-earlier-respawn-save-holds"
 #     pid=<S2>) via holder-replays: its end spawn runs again, so the save's copy would be a
 #     duplicate`, with S1, S2 and R tied by backreference to the s1 / s2 ListHandles marks.
 #   - `Rewind strip scope save stamps: examined=1 sameAsMemory=0 notInSave=0 otherLaunch=0
-#     foreignAdopted=0 stripped=1 keptHistory=0` (pinned: examined >= 1, notInSave /
-#     otherLaunch / foreignAdopted 0, stripped=1, keptHistory=0).
+#     foreignAdopted=0 stripped=1 keptHistory=0 keptRecoveredOrTerminated=0` (pinned:
+#     examined >= 1, notInSave / otherLaunch / foreignAdopted 0, stripped=1, keptHistory=0,
+#     keptRecoveredOrTerminated=0: nothing in this lane is recovered or terminated).
 #   - `Rewind strip scope: adjustedUT=585.x stripPids=2 keptHistoryPids=0 keptHolders=0
 #     foreignAdoptedPids=0 duplicateHolderEntries=N saveStampStripPids=1` (pinned:
 #     stripPids >= 1, saveStampStripPids=1).
@@ -72,7 +73,8 @@ id = "RLH-9-rewind-strips-earlier-respawn-save-holds"
 #   - After the press (window rlh9-before-rewind-3 .. rlh9-s3): `De-overlap for #i
 #     "Jumping Flea": clear (...)` then `Vessel spawned for #i "Jumping Flea" pid=<S3>`
 #     exactly once, S3 tied to the s3 mark; the occupancy audit `onSeveralVessels=0
-#     assignedNoSeat=0`.
+#     assignedNoSeat=0`, read after that spawn line (an audit before R's KSC spawn proves
+#     nothing about the duplicate).
 #   - The produced save (report-only census below): one `Jumping Flea`, no `Kerbal X`.
 #   - A regression (the pre-fix build) reads: `saveStampStripPids=0` or no such key, no
 #     `strip earlier spawn` line, `De-overlap for #i "Jumping Flea": nudged 15.0m`, the
@@ -247,14 +249,14 @@ required = [
   # ---- THE CLAIM: the save's S1 is stripped by the save's own stamp, beside memory's S2 ----
   "MISSIONMARK label=rlh9-s2-([0-9a-f]{32})-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: strip spawned pid=\\2 of 'Jumping Flea' \\(id=\\1\\) via holder-replays[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
   "MISSIONMARK label=rlh9-s1-([0-9a-f]{32})-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-s2-\\1-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: strip earlier spawn pid=\\2 of 'Jumping Flea' \\(id=\\1\\) the rewind save stamps \\(memory stamp pid=\\3\\) via holder-replays: its end spawn runs again, so the save's copy would be a duplicate[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
-  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope save stamps: examined=[1-9][0-9]* sameAsMemory=[0-9]+ notInSave=0 otherLaunch=0 foreignAdopted=0 stripped=1 keptHistory=0[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope save stamps: examined=[1-9][0-9]* sameAsMemory=[0-9]+ notInSave=0 otherLaunch=0 foreignAdopted=0 stripped=1 keptHistory=0 keptRecoveredOrTerminated=0[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
   "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[Rewind\\] Rewind strip scope: adjustedUT=5[6-9][0-9]\\.[0-9] stripPids=[1-9][0-9]* keptHistoryPids=[0-9]+ keptHolders=[0-9]+ foreignAdoptedPids=0 duplicateHolderEntries=[0-9]+ saveStampStripPids=1[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
   # S2 (memory's copy, in the pre-rewind world) is not copied back into B's world.
   "MISSIONMARK label=rlh9-s2-[0-9a-f]{32}-true-([0-9]+) ut=[\\s\\S]*MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?Restored-world unrecorded vessel \\(plain-rewind\\): skip pid=\\1 guid=[0-9a-f]+ \\('Jumping Flea'\\) [^\\r\\n]*: a recording's end spawn made it[\\s\\S]*MISSIONMARK label=rlh9-rewound-3 ut=",
   # R's end spawn after the press: a clear spot (S1 gone), one Flea, memory's new stamp S3.
   "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[KSCSpawn\\] De-overlap for #([0-9]+) \"Jumping Flea\": clear [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \"Jumping Flea\" pid=([0-9]+) sit=[A-Z_]+ [\\s\\S]*?MISSIONMARK label=rlh9-s3-[0-9a-f]{32}-true-\\2 ut=",
   # The Flea's pilot sits in one vessel after the press.
-  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*\\[RestoredWorld\\] Kerbal occupancy audit \\((?:[^()\\r\\n]|\\([^()\\r\\n]*\\))*\\): vessels=[0-9]+ crewSeats=[0-9]+ onSeveralVessels=0 assignedNoSeat=0",
+  "MISSIONMARK label=rlh9-before-rewind-3 ut=[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Jumping Flea\" [\\s\\S]*\\[RestoredWorld\\] Kerbal occupancy audit \\((?:[^()\\r\\n]|\\([^()\\r\\n]*\\))*\\): vessels=[0-9]+ crewSeats=[0-9]+ onSeveralVessels=0 assignedNoSeat=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

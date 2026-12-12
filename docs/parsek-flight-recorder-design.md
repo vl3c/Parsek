@@ -733,9 +733,15 @@ copy. The save-stamp pass (`RewindSpawnScope.ScopeSaveStampedEarlierSpawns`, tod
 RESPAWN-DUP-SAVE-STAMP) reads each recording's saved stamp (`RewindSaveInventory.SavedSpawnStamps`)
 and strips the save's vessel when the holder re-produces it under the same rule as the memory
 stamp; a saved stamp equal to memory's, one naming a vessel the save lacks, an adoption-shaped
-stamp whose vessel is another launch, and a pick-up a recorded kerbal took over are left to the
-memory pass. A holder that does not replay keeps the save's copy as committed history
-(`Rewind strip scope: keep earlier spawn pid=...`).
+stamp whose vessel is another launch, and a foreign vessel its tree adopted (transfer, board, dock,
+switch) are left to the memory pass. A holder that does not replay keeps the save's copy as
+committed history (`Rewind strip scope: keep earlier spawn pid=...`), and so does a holder whose
+vessel the player recovered or terminated after the commit: a recovery or termination ledger row
+refuses its end spawn on every replay, with no UT filter, so stripping the save's copy would lose
+the vessel between the save and the recovery. Both passes read that row
+(`RewindSpawnScope.IsEndSpawnRefusedByLedgerRow`): the holder's own replay never counts as
+re-producing its vessel, though a superseding continuation, a chain member or another recording
+flying the vessel still can.
 
 The strip scope's keep set assumes the rewind save holds the kept vessel. A save written before a
 flight in real time does not, when the player went back and flew it at an earlier game time; nor
