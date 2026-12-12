@@ -16,7 +16,9 @@ namespace Parsek.Logistics
     /// Backing-mission definition (Phase 1): <c>backingMissionTreeId</c>,
     /// <c>dockMemberRecordingId</c>, <c>recordedDockUT</c>, a sparse
     /// <c>recordedOriginUndockUT</c> (M-MIS-5 P2b mid-tree docked-origin span
-    /// start, omitted when -1), <c>loopAnchorUT</c>,
+    /// start, omitted when -1), the sparse loop start <c>startKind</c> /
+    /// <c>startWindowId</c> and the loop end <c>endWindowId</c> (omitted on an
+    /// untrimmed route), <c>loopAnchorUT</c>,
     /// a sparse <c>lastObservedLoopCycleIndex</c> (omitted when -1), and an
     /// <c>EXCLUDED_INTERVALS</c> child node carrying repeated
     /// <c>excludedInterval</c> values (no node written for an empty set). A
@@ -205,6 +207,15 @@ namespace Parsek.Logistics
             if (route.RecordedOriginUndockUT != -1.0)
                 node.AddValue("recordedOriginUndockUT",
                     route.RecordedOriginUndockUT.ToString("R", ic));
+            // Sparse loop start (plan-route-loop-start-choice.md 2.6): omitted on a
+            // Default route. The kind is written as its number so a value from a
+            // newer build round-trips unchanged.
+            if (route.StartKind != RouteStartKind.Default)
+                node.AddValue("startKind", ((int)route.StartKind).ToString(ic));
+            if (!string.IsNullOrEmpty(route.StartWindowId))
+                node.AddValue("startWindowId", route.StartWindowId);
+            if (!string.IsNullOrEmpty(route.EndWindowId))
+                node.AddValue("endWindowId", route.EndWindowId);
             node.AddValue("loopAnchorUT", route.LoopAnchorUT.ToString("R", ic));
             // Sparse: -1 (no cycle observed) is the default, so omit it.
             if (route.LastObservedLoopCycleIndex != -1)
@@ -407,6 +418,10 @@ namespace Parsek.Logistics
             TryParseDoubleWithDefault(node.GetValue("recordedDockUT"), inv, ic, -1.0, out route.RecordedDockUT);
             TryParseDoubleWithDefault(node.GetValue("recordedOriginUndockUT"), inv, ic, -1.0,
                 out route.RecordedOriginUndockUT);
+            TryParseInt(node.GetValue("startKind"), ic, (int)RouteStartKind.Default, out int startKind);
+            route.StartKind = (RouteStartKind)startKind;
+            route.StartWindowId = NullIfEmpty(node.GetValue("startWindowId"));
+            route.EndWindowId = NullIfEmpty(node.GetValue("endWindowId"));
             TryParseDoubleWithDefault(node.GetValue("loopAnchorUT"), inv, ic, -1.0, out route.LoopAnchorUT);
             TryParseLong(node.GetValue("lastObservedLoopCycleIndex"), ic, -1L, out route.LastObservedLoopCycleIndex);
 

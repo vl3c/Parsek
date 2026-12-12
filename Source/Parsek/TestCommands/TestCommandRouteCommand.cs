@@ -120,13 +120,16 @@ namespace Parsek.TestCommands
         internal const string ActionSetCadence = "set-cadence";
         internal const string ActionRescan = "rescan";
         internal const string ActionDelete = "delete";
+        internal const string ActionTrim = "trim";
+        internal const string ActionSections = "sections";
 
         /// <summary>The action vocabulary, in wire spelling. Case-sensitive and
         /// exact, like every other fail-closed arg parse on this seam.</summary>
         internal static readonly string[] KnownActions =
         {
             ActionCreate, ActionSendOnce, ActionPause, ActionActivate,
-            ActionLink, ActionUnlink, ActionSetCadence, ActionRescan, ActionDelete
+            ActionLink, ActionUnlink, ActionSetCadence, ActionRescan, ActionDelete,
+            ActionTrim, ActionSections
         };
 
         // ---- arg keys ----
@@ -216,7 +219,9 @@ namespace Parsek.TestCommands
                 || string.Equals(action, ActionUnlink, StringComparison.Ordinal)
                 || string.Equals(action, ActionSetCadence, StringComparison.Ordinal)
                 || string.Equals(action, ActionRescan, StringComparison.Ordinal)
-                || string.Equals(action, ActionDelete, StringComparison.Ordinal);
+                || string.Equals(action, ActionDelete, StringComparison.Ordinal)
+                || string.Equals(action, ActionTrim, StringComparison.Ordinal)
+                || string.Equals(action, ActionSections, StringComparison.Ordinal);
         }
 
         /// <summary>True for the three actions that hand the route to
@@ -517,6 +522,167 @@ namespace Parsek.TestCommands
         /// route is not EndpointLost, or no stop is a surface endpoint with a body). The
         /// player cannot press it there, so neither can the seam.</summary>
         internal const string RescanNotOfferedReason = "rescan-not-offered";
+
+        // ---- trim (plan-route-loop-start-choice.md 2.8) ----
+
+        /// <summary><c>action=trim</c>'s required and <c>action=create</c>'s optional start:
+        /// <c>default</c>, <c>stop:&lt;n&gt;</c> or <c>mining</c>.</summary>
+        internal const string StartArg = "start";
+
+        /// <summary>The optional end: <c>&lt;n&gt;</c>, absent = the last stop.</summary>
+        internal const string EndArg = "end";
+
+        internal const string StartDefaultValue = "default";
+        internal const string StartMiningValue = "mining";
+        internal const string StartStopPrefix = "stop:";
+
+        /// <summary>A <c>start=</c> / <c>end=</c> that does not parse, a missing
+        /// <c>start=</c> on <c>action=trim</c>, or a number outside the cargo windows.</summary>
+        internal const string TrimArgInvalidReason = RouteTrimRefusals.ArgInvalid;
+
+        /// <summary>The parsed <c>start=</c> / <c>end=</c> pair. Numbers are 1-based among the
+        /// Default run's cargo windows in dock order; 0 = not given.</summary>
+        internal struct RouteTrimArgs
+        {
+            public bool HasStart;
+            public RouteStartKind StartKind;
+            public int StartNumber;
+            public int EndNumber;
+            public bool Any => HasStart || EndNumber > 0;
+        }
+
+        /// <summary>
+        /// Parses <c>start=</c> and <c>end=</c>. Case-sensitive, InvariantCulture integers of
+        /// at least 1. <paramref name="startRequired"/> (<c>action=trim</c>) refuses a
+        /// missing start; on <c>action=create</c> an end alone keeps the Default start. Pure.
+        /// </summary>
+        internal static bool TryParseTrimArgs(string startRaw, string endRaw, bool startRequired, out RouteTrimArgs args)
+        {
+            args = default(RouteTrimArgs);
+            if (string.IsNullOrEmpty(startRaw))
+            {
+                if (startRequired)
+                    return false;
+            }
+            else if (string.Equals(startRaw, StartDefaultValue, StringComparison.Ordinal))
+            {
+                args.HasStart = true;
+                args.StartKind = RouteStartKind.Default;
+            }
+            else if (string.Equals(startRaw, StartMiningValue, StringComparison.Ordinal))
+            {
+                args.HasStart = true;
+                args.StartKind = RouteStartKind.Harvest;
+            }
+            else if (startRaw.StartsWith(StartStopPrefix, StringComparison.Ordinal)
+                && TryParseWindowNumber(startRaw.Substring(StartStopPrefix.Length), out int n))
+            {
+                args.HasStart = true;
+                args.StartKind = RouteStartKind.Stop;
+                args.StartNumber = n;
+            }
+            else
+            {
+                return false;
+            }
+            if (!string.IsNullOrEmpty(endRaw))
+            {
+                if (!TryParseWindowNumber(endRaw, out int end))
+                    return false;
+                args.EndNumber = end;
+            }
+            return true;
+        }
+
+        private static bool TryParseWindowNumber(string raw, out int n)
+        {
+            n = 0;
+            if (string.IsNullOrEmpty(raw))
+                return false;
+            for (int i = 0; i < raw.Length; i++)
+                if (raw[i] < '0' || raw[i] > '9')
+                    return false;
+            return int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= 1;
+        }
+
+        /// <summary>
+        /// Turns parsed args into a <see cref="RouteTrimChoice"/> over the Default run's cargo
+        /// windows. False when a number is past the last window. An end at the last window
+        /// is no end (the untrimmed end). Pure.
+        /// </summary>
+        internal static bool TryResolveTrimChoice(RouteTrimArgs args, IList<string> cargoWindowIds, out RouteTrimChoice choice)
+        {
+            choice = null;
+            int count = cargoWindowIds != null ? cargoWindowIds.Count : 0;
+            if (args.StartNumber > count || args.EndNumber > count)
+                return false;
+            var start = new RouteStartChoice { Kind = args.HasStart ? args.StartKind : RouteStartKind.Default };
+            if (start.Kind == RouteStartKind.Stop)
+                start.WindowId = cargoWindowIds[args.StartNumber - 1];
+            string end = args.EndNumber > 0 && args.EndNumber < count ? cargoWindowIds[args.EndNumber - 1] : null;
+            choice = new RouteTrimChoice { Start = start, EndWindowId = end };
+            return true;
+        }
+
+        /// <summary>The wire form of a choice's start: <c>default</c>, <c>stop:&lt;n&gt;</c>, <c>mining</c>. Pure.</summary>
+        internal static string FormatStartArg(RouteTrimChoice choice, IList<string> cargoWindowIds)
+        {
+            switch (RouteTrimChoice.StartKindOf(choice))
+            {
+                case RouteStartKind.Stop:
+                    return StartStopPrefix + WindowNumber(cargoWindowIds, choice.Start.WindowId).ToString(CultureInfo.InvariantCulture);
+                case RouteStartKind.Harvest:
+                    return StartMiningValue;
+                default:
+                    return StartDefaultValue;
+            }
+        }
+
+        /// <summary>The 1-based number of the stop a choice ends at (the last window when it
+        /// carries no end). Pure.</summary>
+        internal static int EndNumberOf(RouteTrimChoice choice, IList<string> cargoWindowIds)
+        {
+            int count = cargoWindowIds != null ? cargoWindowIds.Count : 0;
+            return string.IsNullOrEmpty(choice?.EndWindowId) ? count : WindowNumber(cargoWindowIds, choice.EndWindowId);
+        }
+
+        private static int WindowNumber(IList<string> cargoWindowIds, string windowId)
+        {
+            for (int i = 0; cargoWindowIds != null && i < cargoWindowIds.Count; i++)
+                if (string.Equals(cargoWindowIds[i], windowId, StringComparison.Ordinal))
+                    return i + 1;
+            return 0;
+        }
+
+        /// <summary>The msg of a refused trim: the token, then the analysis or builder
+        /// detail for <c>trim-not-eligible</c>. Pure.</summary>
+        internal static string TrimRefusedMsg(string token, string detail)
+        {
+            string head = string.IsNullOrEmpty(token) ? RouteTrimRefusals.NotEligible : token;
+            return string.IsNullOrEmpty(detail) ? head : head + " " + detail;
+        }
+
+        /// <summary>The <c>action=sections</c> payload body: <c>section&lt;i&gt;</c> = kind, then
+        /// <c>window</c> (cargo window number, <c>-</c> for none), <c>startUT</c>,
+        /// <c>canStart</c>, <c>canEnd</c> and <c>ticked</c> per row. Pure.</summary>
+        internal static List<KeyValuePair<string, string>> BuildSectionsPayloadBody(List<RouteTrimSection> rows)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            var body = new List<KeyValuePair<string, string>>();
+            for (int i = 0; rows != null && i < rows.Count; i++)
+            {
+                RouteTrimSection row = rows[i];
+                string prefix = "section" + i.ToString(ic);
+                body.Add(new KeyValuePair<string, string>(prefix, row.Kind.ToString()));
+                body.Add(new KeyValuePair<string, string>(prefix + "window",
+                    row.CargoWindowNumber > 0 ? row.CargoWindowNumber.ToString(ic) : "-"));
+                body.Add(new KeyValuePair<string, string>(prefix + "startUT", row.StartUT.ToString("R", ic)));
+                body.Add(new KeyValuePair<string, string>(prefix + "canStart", row.CanStartHere ? "true" : "false"));
+                body.Add(new KeyValuePair<string, string>(prefix + "canEnd", row.CanEndHere ? "true" : "false"));
+                body.Add(new KeyValuePair<string, string>(prefix + "ticked", row.Ticked ? "true" : "false"));
+            }
+            return body;
+        }
 
         /// <summary>Compound msg for an orchestrator decline. Pure.</summary>
         internal static string ActionRefusedMsg(string action)

@@ -19,7 +19,9 @@ namespace Parsek.Logistics
     /// a route setting like its name or interval: every load that keeps the in-memory route
     /// keeps the adoption, so it keeps the row too (<see cref="IsPlayerSettingRow"/>). Neither
     /// retire selects it, and it is no evidence of route activity after a cutoff. A cold load
-    /// reads both from the save.</para>
+    /// reads both from the save. A <see cref="RouteEventType.RouteTrimmed"/> row is the same
+    /// kind: the trim is the in-memory route's own definition, kept by every load that keeps
+    /// the route.</para>
     ///
     /// <para>Takes the events BY PARAMETER and reads no static store, so it is unit-testable
     /// in isolation.</para>
@@ -48,13 +50,16 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// True for a row that records a player setting change rather than something the route
-        /// did on the clock (<see cref="RouteEventType.RouteDepotConfigurationUpdated"/>): the
-        /// setting lives on the in-memory route, which an in-session load keeps, so the row is
-        /// kept with it. No retire selects such a row and no reconcile reads it as activity.
+        /// did on the clock (<see cref="RouteEventType.RouteDepotConfigurationUpdated"/>,
+        /// <see cref="RouteEventType.RouteTrimmed"/>): the setting lives on the in-memory
+        /// route, which an in-session load keeps, so the row is kept with it. No retire
+        /// selects such a row and no reconcile reads it as activity.
         /// </summary>
         internal static bool IsPlayerSettingRow(RouteEvent e)
         {
-            return e != null && e.Type == RouteEventType.RouteDepotConfigurationUpdated;
+            return e != null
+                && (e.Type == RouteEventType.RouteDepotConfigurationUpdated
+                    || e.Type == RouteEventType.RouteTrimmed);
         }
 
         /// <summary>

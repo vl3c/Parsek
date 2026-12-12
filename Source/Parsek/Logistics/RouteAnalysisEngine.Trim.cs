@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek.Logistics
+{
+    /// <summary>
+    /// The trimmed analysis (plan-route-loop-start-choice.md 2.2 and 2.3): a
+    /// route whose loop starts somewhere other than its automatic origin. Only
+    /// reached through <see cref="AnalyzeTree"/> with a non-Default
+    /// <see cref="RouteTrimChoice"/>; every untrimmed analysis keeps its own path.
+    /// </summary>
+    internal static partial class RouteAnalysisEngine
+    {
+        /// <summary>Refusal tokens of a trimmed analysis (<see cref="RouteAnalysisResult.TrimRefusalReason"/>).</summary>
+        internal static class TrimRefusal
+        {
+            internal const string HarvestStartNotBuilt = "harvest-start-not-built";
+            internal const string UnknownStartKind = "unknown-start-kind";
+            internal const string NoTree = "no-tree";
+            internal const string StartWindowNotFound = "start-window-not-found";
+            internal const string StartWindowNotDockingPort = "start-window-not-docking-port";
+            internal const string StartWindowMalformed = "start-window-malformed";
+            internal const string NoLaterWindow = "no-later-window";
+            internal const string StartOverlapsNextDock = "start-overlaps-next-dock";
+            internal const string StartWindowNoLoad = "start-window-no-load";
+            internal const string StartIsDefaultOrigin = "start-is-default-origin";
+            internal const string NoDeliveryAfterClamp = "no-delivery-after-clamp";
+            internal const string EveryStopIsOrigin = "every-stop-is-origin";
+            internal const string EndWindowNotFound = "end-window-not-found";
+            internal const string EndNotAfterStart = "end-not-after-start";
+        }
+
+        private static RouteAnalysisResult AnalyzeTrimmed(
+            List<WindowOnRecording> ordered,
+            Recording originRec,
+            RecordingTree tree,
+            HashSet<string> sourcePathIds,
+            RouteTrimChoice trim,
+            RouteAnalysisLogMode logMode)
+        {
+            RouteStartKind kind = RouteTrimChoice.StartKindOf(trim);
+            if (kind == RouteStartKind.Harvest)
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.HarvestStartNotBuilt, tree, trim, default, logMode);
+            if (kind != RouteStartKind.Stop && kind != RouteStartKind.Default)
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.UnknownStartKind, tree, trim, default, logMode);
+
+            string endWindowId = trim.EndWindowId;
+            int droppedAfterEnd = 0;
+            if (!string.IsNullOrEmpty(endWindowId))
+            {
+                int endIndex = IndexOfWindow(ordered, endWindowId);
+                if (endIndex < 0)
+                    return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                        TrimRefusal.EndWindowNotFound, tree, trim, default, logMode);
+                if (kind == RouteStartKind.Stop)
+                {
+                    int startIndex = IndexOfWindow(ordered, trim.Start.WindowId);
+                    if (startIndex >= 0 && endIndex <= startIndex)
+                        return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                            TrimRefusal.EndNotAfterStart, tree, trim, ordered[endIndex], logMode);
+                }
+                // The loop ends at the end window's stop: later windows do not
+                // happen in it, exactly as if the flight had stopped there.
+                droppedAfterEnd = ordered.Count - 1 - endIndex;
+                ordered = ordered.GetRange(0, endIndex + 1);
+            }
+
+            if (kind == RouteStartKind.Stop)
+                return AnalyzeStopStart(ordered, originRec, tree, trim, logMode);
+
+            // Default start with an end window: the untrimmed analysis over the
+            // windows up to the end.
+            RouteAnalysisResult result = AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
+            result.EndWindowId = endWindowId;
+            LogTrimVerdict(logMode, tree, trim, result.IsEligible ? null : result.Status.ToString(),
+                (result.IsEligible ? "eligible" : $"refused status={result.Status}") +
+                $" windowsAfterEnd={droppedAfterEnd.ToString(CultureInfo.InvariantCulture)} " +
+                $"stops={(result.Stops?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}");
+            return result;
+        }
+
+        private static int IndexOfWindow(List<WindowOnRecording> ordered, string windowId)
+        {
+            if (string.IsNullOrEmpty(windowId))
+                return -1;
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                if (string.Equals(ordered[i].Window.WindowId, windowId, StringComparison.Ordinal))
+                    return i;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// Stop start (plan 2.2): the loop starts at the UNDOCK of the chosen
+        /// docking-port window W, which becomes the route origin (the mid-tree
+        /// docked-origin shape, P2b plumbing). Windows before W do not happen in
+        /// the loop and W's own delivery side is dropped. The later windows'
+        /// deliveries pass the provenance clamp (plan 2.3), which replaces the
+        /// run-level gain and flow-closure gates: an untracked gain or a flow
+        /// that does not close is simply not delivered. A stop left with neither
+        /// a delivery nor a load is dropped.
+        /// </summary>
+        private static RouteAnalysisResult AnalyzeStopStart(
+            List<WindowOnRecording> ordered,
+            Recording originRec,
+            RecordingTree tree,
+            RouteTrimChoice trim,
+            RouteAnalysisLogMode logMode)
+        {
+            string startWindowId = trim.Start.WindowId;
+            if (tree == null)
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.NoTree, tree, trim, default, logMode);
+
+            int startIndex = IndexOfWindow(ordered, startWindowId);
+            if (startIndex < 0)
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.StartWindowNotFound, tree, trim, default, logMode);
+
+            WindowOnRecording start = ordered[startIndex];
+            // Grapple windows are never a start (claw design 4.1): checked before
+            // the empty-grapple filter could drop the window silently.
+            if (start.Window.TransferKind != RouteConnectionKind.DockingPort)
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.StartWindowNotDockingPort, tree, trim, start, logMode);
+
+            var slice = ordered.GetRange(startIndex, ordered.Count - startIndex);
+            RouteAnalysisResult reject = BuildWindowManifests(slice, logMode, out List<PerWindowManifests> built);
+            if (reject != null)
+                return StampTrim(reject, trim);
+            reject = DropEmptyGrappleWindows(ref built, logMode, out _, out _);
+            if (reject != null)
+                return StampTrim(reject, trim);
+            reject = CheckEndpointProof(built, logMode);
+            if (reject != null)
+                return StampTrim(reject, trim);
+
+            RouteConnectionWindow w = built[0].Window;
+            if (double.IsNaN(w.UndockUT) || double.IsInfinity(w.UndockUT) || w.UndockUT < w.DockUT)
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.StartWindowMalformed, tree, trim, start, logMode);
+            if (built.Count < 2)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
+                    TrimRefusal.NoLaterWindow, tree, trim, start, logMode);
+            var orderedWindows = new List<RouteConnectionWindow>(built.Count);
+            for (int i = 0; i < built.Count; i++)
+                orderedWindows.Add(built[i].Window);
+            if (!IsSupportedMidTreeDockedOrigin(orderedWindows, hasTree: true))
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.StartOverlapsNextDock, tree, trim, start, logMode);
+
+            PerWindowManifests origin = built[0];
+            bool originLoads = (origin.LoadResources != null && origin.LoadResources.Count > 0)
+                || (origin.LoadInventory != null && origin.LoadInventory.Count > 0);
+            if (!originLoads)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
+                    TrimRefusal.StartWindowNoLoad, tree, trim, start, logMode);
+
+            if (IsDefaultMidTreeOrigin(ordered, startIndex, originRec))
+                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                    TrimRefusal.StartIsDefaultOrigin, tree, trim, start, logMode);
+
+            reject = CheckWindowDirections(built, midTreeDockedOrigin: true, logMode);
+            if (reject != null)
+                return StampTrim(reject, trim);
+
+            var clampStops = new List<RouteProvenanceClampStop>(built.Count - 1);
+            for (int i = 1; i < built.Count; i++)
+            {
+                clampStops.Add(new RouteProvenanceClampStop
+                {
+                    Delivery = built[i].Resources,
+                    InventoryDelivery = built[i].Inventory,
+                    Load = built[i].LoadResources,
+                    InventoryLoad = built[i].LoadInventory,
+                    HarvestBefore = null
+                });
+            }
+            RouteProvenanceClampResult clamp =
+                RouteProvenanceClamp.Apply(origin.LoadResources, origin.LoadInventory, clampStops);
+
+            var stops = new List<RouteAnalysisStop>(clampStops.Count);
+            int droppedStops = 0;
+            bool anyDelivery = false;
+            bool anyStopElsewhere = false;
+            RouteEndpoint originEndpoint = w.EndpointAtDock.Value;
+            for (int i = 1; i < built.Count; i++)
+            {
+                PerWindowManifests b = built[i];
+                Dictionary<string, double> delivery = clamp.Deliveries[i - 1];
+                List<InventoryPayloadItem> inventory = clamp.InventoryDeliveries[i - 1];
+                bool hasDelivery = delivery != null || inventory != null;
+                bool hasLoad = (b.LoadResources != null && b.LoadResources.Count > 0)
+                    || (b.LoadInventory != null && b.LoadInventory.Count > 0);
+                if (!hasDelivery && !hasLoad)
+                {
+                    droppedStops++;
+                    continue;
+                }
+                anyDelivery |= hasDelivery;
+                RouteEndpoint endpoint = b.Window.EndpointAtDock.Value;
+                anyStopElsewhere |= !IsSameEndpointVessel(endpoint, originEndpoint);
+                stops.Add(new RouteAnalysisStop
+                {
+                    ConnectionWindow = b.Window,
+                    ResourceDeliveryManifest = delivery,
+                    InventoryDeliveryManifest = inventory,
+                    ResourceLoadManifest = b.LoadResources != null && b.LoadResources.Count > 0
+                        ? b.LoadResources
+                        : null,
+                    InventoryLoadManifest = b.LoadInventory != null && b.LoadInventory.Count > 0
+                        ? b.LoadInventory
+                        : null,
+                    EndpointAtDock = endpoint,
+                    DockUT = b.Window.DockUT,
+                    SourceRecording = b.Source
+                });
+            }
+
+            if (!anyDelivery)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
+                    TrimRefusal.NoDeliveryAfterClamp, tree, trim, start, logMode);
+            if (!anyStopElsewhere)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
+                    TrimRefusal.EveryStopIsOrigin, tree, trim, start, logMode);
+
+            RouteAnalysisStop anchor = stops[0];
+            LogTrimVerdict(logMode, tree, trim, null,
+                $"eligible origin={origin.Source?.RecordingId ?? "<none>"} " +
+                $"originWindow={w.WindowId ?? "<none>"} " +
+                $"spanStartUT={w.UndockUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                $"stops={stops.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"droppedStops={droppedStops.ToString(CultureInfo.InvariantCulture)} " +
+                $"clampReduced={clamp.ReducedEntries.ToString(CultureInfo.InvariantCulture)} " +
+                $"clampDropped={clamp.DroppedEntries.ToString(CultureInfo.InvariantCulture)} " +
+                $"originDraw=[{FormatAmounts(clamp.OriginDraw)}] " +
+                $"originDrawParts={clamp.OriginInventoryDraw.Count.ToString(CultureInfo.InvariantCulture)}");
+
+            return new RouteAnalysisResult
+            {
+                Status = RouteAnalysisStatus.Eligible,
+                SourceRecording = anchor.SourceRecording,
+                ConnectionWindow = anchor.ConnectionWindow,
+                ResourceDeliveryManifest = anchor.ResourceDeliveryManifest,
+                InventoryDeliveryManifest = anchor.InventoryDeliveryManifest,
+                ResourceLoadManifest = anchor.ResourceLoadManifest,
+                InventoryLoadManifest = anchor.InventoryLoadManifest,
+                Stops = stops,
+                IsMidTreeDockedOrigin = true,
+                OriginConnectionWindow = w,
+                OriginSourceRecording = origin.Source,
+                StartKind = RouteStartKind.Stop,
+                StartWindowId = w.WindowId,
+                EndWindowId = string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId,
+                OriginDrawManifest = clamp.OriginDraw,
+                OriginDrawInventory = clamp.OriginInventoryDraw
+            };
+        }
+
+        /// <summary>
+        /// True when the untrimmed analysis would already lift the window at
+        /// <paramref name="startIndex"/> as the mid-tree docked origin (plan 2.2
+        /// rule 4, no duplicate option): the tree root proves neither a KSC launch
+        /// nor a start-docked origin, and every earlier window is an empty grapple
+        /// window the untrimmed analysis drops as a structural grab.
+        /// </summary>
+        private static bool IsDefaultMidTreeOrigin(
+            List<WindowOnRecording> ordered, int startIndex, Recording originRec)
+        {
+            if (!IsUndockedStartOrigin(originRec))
+                return false;
+            for (int i = 0; i < startIndex; i++)
+            {
+                RouteConnectionWindow window = ordered[i].Window;
+                if (window.TransferKind != RouteConnectionKind.Grapple)
+                    return false;
+                var probe = new PerWindowManifests
+                {
+                    Resources = BuildResourceDeliveryManifest(window, ordered[i].Source?.RecordingId, RouteAnalysisLogMode.Quiet),
+                    Inventory = BuildInventoryDeliveryManifest(window),
+                    LoadResources = BuildResourceLoadManifest(window, ordered[i].Source?.RecordingId, RouteAnalysisLogMode.Quiet),
+                    LoadInventory = BuildInventoryLoadManifest(window)
+                };
+                if (HasAnyCargo(probe))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// True when two endpoints name the same vessel: by root part flightID
+        /// when both carry one (launch-unique), else by persistent id when both
+        /// carry one. Two depots of one craft file cannot share a pid while both
+        /// are live, so the pid step only refuses, never admits, a real stop.
+        /// </summary>
+        internal static bool IsSameEndpointVessel(RouteEndpoint a, RouteEndpoint b)
+        {
+            if (a.RootPartUId != 0 && b.RootPartUId != 0)
+                return a.RootPartUId == b.RootPartUId;
+            return a.VesselPersistentId != 0 && a.VesselPersistentId == b.VesselPersistentId;
+        }
+
+        private static RouteAnalysisResult RefuseTrim(
+            RouteAnalysisStatus status,
+            string reason,
+            RecordingTree tree,
+            RouteTrimChoice trim,
+            WindowOnRecording at,
+            RouteAnalysisLogMode logMode)
+        {
+            LogTrimVerdict(logMode, tree, trim, reason,
+                $"refused reason={reason} status={status} " +
+                $"window={at.Window?.WindowId ?? "<none>"} source={at.Source?.RecordingId ?? "<none>"}");
+            return StampTrim(new RouteAnalysisResult
+            {
+                Status = status,
+                SourceRecording = at.Source,
+                ConnectionWindow = at.Window,
+                TrimRefusalReason = reason
+            }, trim);
+        }
+
+        /// <summary>
+        /// Stamps the asked-for start on a result a shared gate returned, so a
+        /// trimmed refusal still names the start it was about.
+        /// </summary>
+        private static RouteAnalysisResult StampTrim(RouteAnalysisResult result, RouteTrimChoice trim)
+        {
+            result.StartKind = RouteTrimChoice.StartKindOf(trim);
+            result.StartWindowId = trim?.Start?.WindowId;
+            result.EndWindowId = string.IsNullOrEmpty(trim?.EndWindowId) ? null : trim.EndWindowId;
+            return result;
+        }
+
+        /// <summary>
+        /// One line per trim verdict. Diagnostic callers get it at Info; a Quiet
+        /// caller (a preview re-run per checkbox change) gets it rate-limited,
+        /// keyed on the tree, the choice and the reason so a changed verdict
+        /// prints at once.
+        /// </summary>
+        private static void LogTrimVerdict(
+            RouteAnalysisLogMode logMode,
+            RecordingTree tree,
+            RouteTrimChoice trim,
+            string reason,
+            string body)
+        {
+            string choice = RouteTrimChoice.Describe(trim);
+            string treeId = tree?.Id ?? "<none>";
+            string message = $"RouteAnalysis trim {body} tree={treeId} {choice}";
+            if (logMode == RouteAnalysisLogMode.Diagnostic)
+                ParsekLog.Info("Route", message);
+            else
+                ParsekLog.InfoRateLimited("Route",
+                    $"trim-verdict|{treeId}|{choice}|{reason ?? "eligible"}", message, 60.0);
+        }
+
+        private static string FormatAmounts(Dictionary<string, double> amounts)
+        {
+            if (amounts == null || amounts.Count == 0)
+                return string.Empty;
+            var names = new List<string>(amounts.Keys);
+            names.Sort(StringComparer.Ordinal);
+            var parts = new List<string>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+                parts.Add(names[i] + ":" + amounts[names[i]].ToString("R", CultureInfo.InvariantCulture));
+            return string.Join(",", parts);
+        }
+    }
+}
