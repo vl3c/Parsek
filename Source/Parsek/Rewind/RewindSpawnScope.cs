@@ -33,6 +33,14 @@ namespace Parsek
             /// their holder, and their holder's spawn state resets so the chain re-spawns the tip.
             /// </summary>
             internal readonly HashSet<uint> ForeignAdoptedPids = new HashSet<uint>();
+
+            /// <summary>
+            /// Spawned pids the rewind SAVE stamps on a replaying recording that memory stamps
+            /// with another pid (an earlier spawn of the same recording the save still holds):
+            /// stripped with the rest (a subset of <see cref="StripPids"/>), so the recording's
+            /// end spawn does not put a second copy beside it (todo RESPAWN-DUP-SAVE-STAMP).
+            /// </summary>
+            internal readonly HashSet<uint> SaveStampStripPids = new HashSet<uint>();
         }
 
         /// <summary>
@@ -81,6 +89,28 @@ namespace Parsek
             via = null;
             if (holder == null || holder.SpawnedVesselPersistentId == 0)
                 return false;
+            return IsSpawnedVesselReproducedByRewindReplay(
+                holder, holder.SpawnedVesselPersistentId, recordings, adjustedUT, out via, transferMemberIds);
+        }
+
+        /// <summary>
+        /// <see cref="IsSpawnedVesselReproducedByRewindReplay(Recording, IReadOnlyList{Recording}, double, out string, ICollection{string})"/>
+        /// for an explicit spawned pid of <paramref name="holder"/>: its in-memory stamp, or the
+        /// stamp the rewind save carries for it when that names an earlier spawn
+        /// (<see cref="RewindSaveInventory.SavedSpawnStamps"/>). The routes are the same; only
+        /// the same-vessel route reads the pid.
+        /// </summary>
+        internal static bool IsSpawnedVesselReproducedByRewindReplay(
+            Recording holder,
+            uint pid,
+            IReadOnlyList<Recording> recordings,
+            double adjustedUT,
+            out string via,
+            ICollection<string> transferMemberIds = null)
+        {
+            via = null;
+            if (holder == null || pid == 0)
+                return false;
 
             if (HolderReplayReproducesItsSpawn(holder, adjustedUT))
             {
@@ -91,7 +121,6 @@ namespace Parsek
             if (recordings == null)
                 return false;
 
-            uint pid = holder.SpawnedVesselPersistentId;
             bool uniqueSpawnPid = pid != holder.VesselPersistentId;
             string supersededBy = holder.TerminalSpawnSupersededByRecordingId;
 
@@ -221,7 +250,8 @@ namespace Parsek
         /// </summary>
         internal static RewindSpawnStripScope ResolveRewindSpawnStripScope(
             IReadOnlyList<Recording> recordings, double adjustedUT,
-            ICollection<string> transferMemberIds = null)
+            ICollection<string> transferMemberIds = null,
+            RewindSaveInventory saveInventory = null)
         {
             var scope = new RewindSpawnStripScope();
             if (recordings == null)
@@ -275,16 +305,148 @@ namespace Parsek
                 }
             }
 
+            ScopeSaveStampedEarlierSpawns(scope, recordings, adjustedUT, transferMemberIds, saveInventory);
+
             RecordKeptHolders(scope, keptHolders, adjustedUT);
 
             if (!RecordingStore.SuppressLogging)
                 ParsekLog.Info("Rewind",
                     string.Format(CultureInfo.InvariantCulture,
-                        "Rewind strip scope: adjustedUT={0} stripPids={1} keptHistoryPids={2} keptHolders={3} foreignAdoptedPids={4} duplicateHolderEntries={5}",
+                        "Rewind strip scope: adjustedUT={0} stripPids={1} keptHistoryPids={2} keptHolders={3} foreignAdoptedPids={4} duplicateHolderEntries={5} saveStampStripPids={6}",
                         adjustedUT.ToString("F1", CultureInfo.InvariantCulture),
                         scope.StripPids.Count, scope.KeptPids.Count, scope.KeptHolderRecordingIds.Count,
-                        scope.ForeignAdoptedPids.Count, duplicateHolders));
+                        scope.ForeignAdoptedPids.Count, duplicateHolders, scope.SaveStampStripPids.Count));
             return scope;
+        }
+
+        /// <summary>
+        /// The save-stamp half of the strip scope. The rewind save's own Parsek scenario names,
+        /// per recording, the vessel that recording's end spawn had made when the save was
+        /// written (<see cref="RewindSaveInventory.SavedSpawnStamps"/>). Memory can stamp the
+        /// same recording with a LATER spawn (a respawn after an earlier rewind or load), and
+        /// the memory-stamp pass then strips a pid the save does not hold while the save's own
+        /// copy stays; the recording replays, its end spawn runs, and the world holds two
+        /// copies. So: for every recording whose saved stamp differs from memory's and names a
+        /// vessel the save holds, the same reproduction test decides that pid. An
+        /// adoption-shaped saved stamp (the craft-baked vessel pid) counts only when the save's
+        /// vessel is the recording's launch by guid or link; a pid of a foreign vessel the tree
+        /// adopted is left alone, as in the memory pass. A recording that does not replay keeps
+        /// the save's copy as committed history (nothing spawns it again).
+        /// </summary>
+        internal static void ScopeSaveStampedEarlierSpawns(
+            RewindSpawnStripScope scope,
+            IReadOnlyList<Recording> recordings,
+            double adjustedUT,
+            ICollection<string> transferMemberIds,
+            RewindSaveInventory saveInventory)
+        {
+            if (scope == null || recordings == null || saveInventory == null
+                || saveInventory.SavedSpawnStamps.Count == 0)
+                return;
+
+            var decided = new HashSet<Recording>();
+            int examined = 0;
+            int sameStamp = 0;
+            int notHeld = 0;
+            int otherLaunch = 0;
+            int foreignAdopted = 0;
+            int stripped = 0;
+            int keptHistory = 0;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording holder = recordings[i];
+                if (holder == null || string.IsNullOrEmpty(holder.RecordingId) || !decided.Add(holder))
+                    continue;
+                if (!saveInventory.SavedSpawnStamps.TryGetValue(holder.RecordingId, out var stamp))
+                    continue;
+                examined++;
+                uint savedPid = stamp.spawnedPid;
+                if (savedPid == holder.SpawnedVesselPersistentId)
+                {
+                    sameStamp++;
+                    continue;
+                }
+                if (!saveInventory.TryGetVessel(savedPid, out string savedVesselGuid))
+                {
+                    notHeld++;
+                    continue;
+                }
+                bool adoptionShaped = stamp.vesselPid != 0 && savedPid == stamp.vesselPid;
+                if (adoptionShaped && !VesselLaunchIdentity.LiveGuidIsRecordedLaunchOrLinked(
+                        holder.RecordedVesselGuid, savedVesselGuid))
+                {
+                    otherLaunch++;
+                    if (!RecordingStore.SuppressLogging)
+                        ParsekLog.Verbose("Rewind",
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Rewind strip scope: save stamp pid={0} of '{1}' (id={2}) left alone: the save's vessel " +
+                                "guid={3} is another launch than the recording's guid={4}",
+                                savedPid, holder.VesselName ?? "<unnamed>", holder.RecordingId,
+                                savedVesselGuid ?? "(none)", holder.RecordedVesselGuid ?? "(none)"));
+                    continue;
+                }
+                if (IsForeignAdoptedPid(holder, savedPid, recordings, transferMemberIds))
+                {
+                    foreignAdopted++;
+                    continue;
+                }
+                if (IsSpawnedVesselReproducedByRewindReplay(
+                        holder, savedPid, recordings, adjustedUT, out string via, transferMemberIds))
+                {
+                    stripped++;
+                    scope.SaveStampStripPids.Add(savedPid);
+                    if (scope.StripPids.Add(savedPid) && !RecordingStore.SuppressLogging)
+                        ParsekLog.Verbose("Rewind",
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Rewind strip scope: strip earlier spawn pid={0} of '{1}' (id={2}) the rewind save stamps " +
+                                "(memory stamp pid={3}) via {4}: its end spawn runs again, so the save's copy would be a duplicate",
+                                savedPid, holder.VesselName ?? "<unnamed>", holder.RecordingId,
+                                holder.SpawnedVesselPersistentId, via ?? "unknown"));
+                }
+                else
+                {
+                    keptHistory++;
+                    if (!RecordingStore.SuppressLogging)
+                        ParsekLog.Verbose("Rewind",
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Rewind strip scope: keep earlier spawn pid={0} of '{1}' (id={2}) the rewind save stamps " +
+                                "(memory stamp pid={3}) as committed history (no recording that replays after adjustedUT={4} re-produces it)",
+                                savedPid, holder.VesselName ?? "<unnamed>", holder.RecordingId,
+                                holder.SpawnedVesselPersistentId,
+                                adjustedUT.ToString("F1", CultureInfo.InvariantCulture)));
+                }
+            }
+
+            if (examined > 0 && !RecordingStore.SuppressLogging)
+                ParsekLog.Verbose("Rewind",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Rewind strip scope save stamps: examined={0} sameAsMemory={1} notInSave={2} otherLaunch={3} " +
+                        "foreignAdopted={4} stripped={5} keptHistory={6}",
+                        examined, sameStamp, notHeld, otherLaunch, foreignAdopted, stripped, keptHistory));
+        }
+
+        /// <summary>
+        /// True when <paramref name="pid"/> is the vessel of an InventoryTransfer member of
+        /// <paramref name="holder"/>'s tree: a foreign vessel the tree adopted
+        /// (<see cref="ForeignInventoryTransfer.FindAdoptedForeignVesselMember"/>'s test for an
+        /// explicit pid).
+        /// </summary>
+        internal static bool IsForeignAdoptedPid(
+            Recording holder, uint pid, IReadOnlyList<Recording> recordings, ICollection<string> transferMemberIds)
+        {
+            if (holder == null || pid == 0 || recordings == null
+                || transferMemberIds == null || transferMemberIds.Count == 0)
+                return false;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording member = recordings[i];
+                if (member == null || !IsTransferMemberId(member, transferMemberIds))
+                    continue;
+                if (member.VesselPersistentId == pid
+                    && string.Equals(member.TreeId, holder.TreeId, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -361,7 +523,8 @@ namespace Parsek
             var recordings = RecordingStore.CollectAllCommittedRecordings();
             RewindSpawnStripScope scope = ResolveRewindSpawnStripScope(
                 recordings, adjustedUT,
-                ForeignInventoryTransfer.CollectForeignAdoptedVesselMemberRecordingIds(RecordingStore.CommittedTrees));
+                ForeignInventoryTransfer.CollectForeignAdoptedVesselMemberRecordingIds(RecordingStore.CommittedTrees),
+                RewindContext.RewindSaveInventory);
             // A kept holder whose vessel the rewind save lacks (the save predates that flight in
             // real time) is not kept: the plan drops it from the keep set and names what the
             // OnLoad reset latches into replay scope so it comes back.

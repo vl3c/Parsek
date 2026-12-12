@@ -152,6 +152,8 @@ Not released yet.
   time, also after docking and undocking or waiting extra orbits. (LOOPED-DOCK-LIVE-STATION)
 - **A ghost's parachute no longer stays open when watching jumps back before the deploy;**
   it folds away like the real chute. (PARTPARITY-STOWED-CANOPY-RENDERED)
+- **Going back to a launch no longer leaves two copies of a landed ship** whose flight was replayed
+  and spawned again after that launch. (RESPAWN-DUP-SAVE-STAMP)
 - **A Rewind to Launch no longer brings back a finished Switch-To flight's merge question**
   from the save on disk. (REWIND-RESURRECTS-CLEARED-SWITCH-SESSION)
 - **Going back to a launch or a Re-Fly separation no longer deletes ships and flags you flew**
