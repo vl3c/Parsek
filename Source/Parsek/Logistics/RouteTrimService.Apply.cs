@@ -425,12 +425,15 @@ namespace Parsek.Logistics
             to.ReaimWindowBasisEngaged = from.ReaimWindowBasisEngaged;
         }
 
-        /// <summary>Resets the route's own derived caches (the auto-exclude set and the
-        /// loop unit with its keys) so the next read rebuilds them from the new definition.</summary>
+        /// <summary>Resets the route's own derived caches (the auto-exclude set, the
+        /// middle-stop render trim and the loop unit with its keys) so the next read
+        /// rebuilds them from the new definition.</summary>
         private static void ResetCaches(Route route)
         {
             route.AutoExcludedNewIntervalKeys = null;
             route.AutoExcludeTopologySignature = null;
+            route.IntermediateStopRenderCache = null;
+            route.IntermediateStopRenderSignature = null;
             route.CachedLoopUnit = null;
             route.LoopUnitBuilderSignature = null;
             route.LoopUnitTopologySignature = null;

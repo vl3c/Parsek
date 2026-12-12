@@ -611,6 +611,8 @@ namespace Parsek.Tests.Logistics
                     return RouteTrimFieldClass.Runtime;
                 case nameof(Route.AutoExcludedNewIntervalKeys):
                 case nameof(Route.AutoExcludeTopologySignature):
+                case nameof(Route.IntermediateStopRenderCache):
+                case nameof(Route.IntermediateStopRenderSignature):
                 case nameof(Route.CachedLoopUnit):
                 case nameof(Route.LoopUnitBuilderSignature):
                 case nameof(Route.LoopUnitTopologySignature):
