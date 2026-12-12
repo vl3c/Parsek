@@ -28,7 +28,7 @@ Fly a cargo run once and turn it into an automated supply route. It repeats on i
 
 ### Re-Fly unfinished flights
 
-When you stage or undock, a piece you did not fly that has a probe core or crew, such as a booster that crashed or a probe left coasting, becomes an unfinished flight. Go back to that separation and fly it: land the booster for recovery, or take the probe where it was meant to go. Your original flight still plays out as recorded.
+When you stage or undock, a piece you did not fly that has a probe core or crew, such as a spent stage that crashed or a probe left coasting, becomes an unfinished flight. Go back to that separation and fly it: land the stage for recovery, or take the probe where it was meant to go. Your original flight still plays out as recorded.
 
 ### Mission Profile
 
