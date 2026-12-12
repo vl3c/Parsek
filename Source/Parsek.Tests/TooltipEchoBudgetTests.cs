@@ -479,7 +479,7 @@ namespace Parsek.Tests
             int budget = BudgetChars(1556f, TooltipEchoBox.SingleLine);
 
             string flatNx = LogisticsIntervalPresentation.BuildNxCellTooltip(
-                windowedBasis: false, multiplier: 4, basisLabel: null, formattedTransit: "123.4h");
+                windowedBasis: false, multiplier: 4, basisLabel: null, formattedTransit: "99y 425d 5h 59m 59s");
             string windowedNx = LogisticsIntervalPresentation.BuildNxCellTooltip(
                 windowedBasis: true, multiplier: 3, basisLabel: "Kerbin-Mun synodic", formattedTransit: "12.5d");
             Assert.DoesNotContain("\n", flatNx);

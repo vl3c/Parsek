@@ -42,6 +42,8 @@ Not released yet.
   into the route's details, under Rename and Delete.
 - **A route's Update parts button is now Add docked modules**, with a hover that says when to
   press it.
+- **Route intervals and transit times read in game time** ("4m 42s", "1y 3d 2h"), not decimal
+  minutes or days; the Every column drops its repeated "every".
 - **A miner's recorded mining is now kept when Parsek cuts the flight at orbit or landing,** so
   a later supply route can start at the mine. Existing routes are unchanged.
 - **The Timeline shows the funds and science you could spend at each row's time,** in two

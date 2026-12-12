@@ -142,7 +142,7 @@ namespace Parsek
                 new GUIContent(leg.DeliversCellText ?? "-", leg.DeliversLine ?? string.Empty),
                 wrapCellStyle, GUILayout.Width(ColW_Delivers));
 
-            // Every: the Advanced inline stepper, or Basic's read-only "every 4.0d". A route
+            // Every: the Advanced inline stepper, or Basic's read-only "4m 42s". A route
             // armed by Send shows the read-only form in both modes: its one run ignores the
             // schedule, and an edit in progress on it is dropped (its field is gone).
             if (drawTuning && !sendingOnce)
@@ -517,11 +517,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Formats the editable interval field's display value: a friendly duration
-        /// WITH a unit (e.g. "14.0m", "1.6d") via <see cref="FormatDuration"/>, so the
-        /// player reads the cadence at a glance. It round-trips through the unit-aware
-        /// <see cref="RouteCadence.ParseAndSnapInterval"/> (which accepts that same
-        /// "Nm"/"Nh"/"Nd"/"Ns"/plain-number form). A non-positive / non-finite interval
+        /// Formats the editable interval field's display value in the house game-time
+        /// format (e.g. "4m 42s", "1d 2h 5s") via <see cref="FormatDuration"/>, the same
+        /// text the read-only Every cell shows. It round-trips through the unit-aware
+        /// <see cref="RouteCadence.ParseAndSnapInterval"/>, which reads that multi-part
+        /// form as well as a single "Nm"/"Nh"/"Nd"/"Ns"/plain number. A non-positive / non-finite interval
         /// shows "0" so the field is always editable. Pure for unit testing.
         /// </summary>
         internal static string FormatIntervalFieldValue(double seconds)

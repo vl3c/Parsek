@@ -335,9 +335,10 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void EveryReadOnly_FlatAndWindowed()
         {
-            Assert.Equal("every 4.0d", LogisticsRoutePresentation.FormatEveryReadOnly(false, 1, "4.0d"));
-            Assert.Equal("every window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 1, "394.8d"));
-            Assert.Equal("every 2nd window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 2, "789.6d"));
+            // The column header says Every, so the cell carries no "every" of its own.
+            Assert.Equal("4m 42s", LogisticsRoutePresentation.FormatEveryReadOnly(false, 1, "4m 42s"));
+            Assert.Equal("window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 1, "1y 3d"));
+            Assert.Equal("2nd window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 2, "2y 6d"));
             Assert.Equal("-", LogisticsRoutePresentation.FormatEveryReadOnly(false, 1, "-"));
         }
 

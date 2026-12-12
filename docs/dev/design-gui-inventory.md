@@ -1241,7 +1241,7 @@ state). Every row is two lines tall:
 | 1 | `#` | 30 | yes | yes | display position; not sortable |
 | 2 | Route | expand | yes | yes | line 1 caret + `route.Name`; line 2 grey (`MissionsWindowUI.MissionSummaryTextColor`, same font) `KSC [U+2192] Depot Station Duna I` (the U+2192 arrow, `LogisticsRoutePresentation.FromToArrow`; a multi-stop route `Depot (+2 stops)`; an unresolved endpoint names the place, never coordinates). Hover: origin and destination with coordinates. Sorts by name |
 | 3 | Delivers | 200 | yes | yes | per-run manifest, amount first like every Logistics cargo text (`257.8 LiquidFuel, 315.1 Oxidizer`; wraps), then what the route loads: `200.0 LiquidFuel; picks up 154.4 LiquidFuel at B`, or alone on a pure pickup route `picks up 154.4 LiquidFuel at B` (`LogisticsDeliveryPresentation.FormatRouteCargoCell`); hover the detail block's cargo line |
-| 4 | Every | 150 | read-only `every 4.0d` / `every 2nd window` | inline `[-] field [+] Nx` stepper | a Send-armed route shows the read-only form in both modes |
+| 4 | Every | 150 | read-only `4m 42s` / `2nd window` (game time, every non-zero y d h m s part) | inline `[-] field [+] Nx` stepper | a Send-armed route shows the read-only form in both modes |
 | 5 | Runs | 80 | no | yes | `3` or `3, 1 held` |
 | 6 | Next | 135 | yes | yes | the house countdown: amber `ParsekTimeFormat.FormatCountdown` (`T- 2d 4h`), ` (!)` when the last run was held; grey `-` when no run is scheduled (a Paused route). A Send-armed route counts down to its window, then to the arrival. Hover: the exact date |
 | 7 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
@@ -1272,7 +1272,7 @@ RouteCargoDelivered ledger rows), cost/run, `Built from mission 'X'.` and the ro
 when linked. Advanced adds the `Every:` and `Priority:` steppers, one fixed grid: the same 70 px
 label column, 24 px `-` / `+` buttons in the same button style, and one value cell measured once
 with the block's label style from the widest Every readout (`1x (every window)` up to
-`99x (every 99th window)`, `99x (~9999.9d)`; `LogisticsRoutePresentation.StepperValueCellWidth`),
+`99x (every 99th window)`, `99x (~99y 425d)`; `LogisticsRoutePresentation.StepperValueCellWidth`),
 so both `-` buttons share a column and both `+` buttons another whatever the values; both rows
 take one height, a slot-button line's (`StepperRowHeight`), whether or not the block's slot
 column reaches them; a `-` at its

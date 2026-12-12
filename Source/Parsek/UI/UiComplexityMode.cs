@@ -101,7 +101,7 @@ namespace Parsek
         /// <c>LoopTimeUnit.Sec</c> with <c>LoopIntervalSeconds = route.DispatchInterval</c> -
         /// and it is authored in the Logistics window under
         /// <see cref="LogisticsRouteTuning"/>, which Basic also hides. Basic still SEES a
-        /// route's interval (the read-only "every 4.0d" Every cell); only editing it is
+        /// route's interval (the read-only "4m 42s" Every cell); only editing it is
         /// Advanced.</para>
         /// </summary>
         SettingsSectionLooping,
