@@ -77,6 +77,8 @@ namespace Parsek
                     // pointing at Re-scan or Delete.
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
+                    if (!origin && Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
+                        return LogisticsHoldClauses.DestinationStationOffOrbit;
                     if (IsChainGhostHold(detail))
                         return origin
                             ? LogisticsHoldClauses.OriginIsChainGhost
@@ -127,6 +129,19 @@ namespace Parsek
                 return Fmt(LogisticsHoldClauses.HoldDetailLine, body);
             return Fmt(LogisticsHoldClauses.HoldDetailLineOnDate, body,
                 ReservationExplanation.FormatDate(lastHoldUT, formatDate));
+        }
+
+        /// <summary>
+        /// The detail-panel line and the Status hover for a hold that stands NOW rather than one
+        /// a past run recorded (the looped station dock's off-orbit hold, read live before the
+        /// next crossing records it): "Held: {describe}." Returns null when
+        /// <paramref name="describe"/> is null/empty. Pure.
+        /// </summary>
+        internal static string FormatStandingHoldLine(string describe)
+        {
+            if (string.IsNullOrEmpty(describe))
+                return null;
+            return Fmt(LogisticsHoldClauses.StatusCellHeld, TrimFinalStop(describe)) + ".";
         }
 
         // A frame supplies the closing full stop, so a clause that already ends in one
@@ -398,6 +413,8 @@ namespace Parsek
                 {
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
+                    if (!origin && Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
+                        return LogisticsHoldClauses.CompactDestinationStationOffOrbit;
                     if (IsChainGhostHold(detail))
                         return origin
                             ? LogisticsHoldClauses.CompactOriginIsChainGhost

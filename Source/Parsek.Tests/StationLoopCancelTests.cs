@@ -17,7 +17,7 @@ namespace Parsek.Tests
     // player hears it once per transition (one screen message), never on the first reading after
     // a load, and reads the standing reason in the Missions tab's next-launch hover.
     [Collection("Sequential")]
-    public class StationLoopCancelTests : IDisposable
+    public partial class StationLoopCancelTests : IDisposable
     {
         private readonly ITestOutputHelper output;
         private readonly List<string> logLines = new List<string>();
@@ -39,10 +39,12 @@ namespace Parsek.Tests
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
             VesselNameStore.ResetForTesting();
+            ResetRouteState();
         }
 
         public void Dispose()
         {
+            ResetRouteState();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             MissionLoopUnitBuilder.SuppressLogging = false;

@@ -590,9 +590,10 @@ byMission = "process: cache keyed on the mission id; it only gates the rebuild s
 
 [[type]]
 name = "Parsek.StationLoopCancel"
-reason = "the looped station dock loop cancel's transition memory (step 6): which missions' loops are cancelled, for the one-shot stop / resume messages"
+reason = "the looped station dock loop cancel's transition memory (step 6): which missions' loops are cancelled, for the one-shot stop / resume messages, and the station reading of each route backing mission (step 7)"
 [type.fields]
 byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, so the first reading after a load seeds it without a message"
+byRouteBacking = "save: runtime only, never saved; the last station reading of each route backing mission (step 7), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 
 [[type]]
 name = "Parsek.StationLaunchCommitment"

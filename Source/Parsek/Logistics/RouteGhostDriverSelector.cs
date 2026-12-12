@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -39,7 +40,9 @@ namespace Parsek.Logistics
         /// route in a <see cref="RouteStatusPolicy.GhostDriving"/> status and
         /// returns them as a fresh list (never null). Routes in a non-ghost-driving
         /// status (Paused / EndpointLost / MissingSourceRecording / SourceChanged)
-        /// and null routes are skipped. A null-yielding
+        /// and null routes are skipped, and so is a ghost-driving route whose destination
+        /// station is off the orbit its backing flight recorded
+        /// (<see cref="RouteStationOrbitGate"/>, looped station dock step 7). A null-yielding
         /// <see cref="RouteBackingMission.BuildMission"/> (null route) never reaches
         /// the result. Emits a rate-limited per-frame summary (shared key).
         /// </summary>
@@ -57,6 +60,7 @@ namespace Parsek.Logistics
             int ghostDriving = 0;
             int skippedByStatus = 0;
             int skippedNull = 0;
+            int skippedByStation = 0;
             for (int i = 0; i < routes.Count; i++)
             {
                 Route r = routes[i];
@@ -77,6 +81,21 @@ namespace Parsek.Logistics
                     skippedNull++;
                     continue;
                 }
+                // Looped station dock step 7: the route's destination station no longer passes
+                // the meeting point the backing flight recorded, so its runs are held and its
+                // ghost is not drawn (it would dock with empty space). The route's own loop clock
+                // keeps its unit (RouteOrchestrator.ResolveLoopUnit), which keeps the reading
+                // current; the ghost comes back when the station matches again.
+                if (RouteStationOrbitGate.TryGetBlock(r, mission.Id, out int stationStop, out StationLoopReading reading))
+                {
+                    skippedByStation++;
+                    // Per frame per held route in every host: the key is cached per route id and
+                    // the text is built only when the limiter emits.
+                    ParsekLog.VerboseRateLimitedComposed(Tag, StationHiddenLogKeys.Get(r.Id),
+                        new StationHiddenLog { RouteId = r.Id, Stop = stationStop, Reading = reading },
+                        StationHiddenFormatter, 5.0);
+                    continue;
+                }
                 result.Add(mission);
                 ghostDriving++;
             }
@@ -86,13 +105,36 @@ namespace Parsek.Logistics
             // all-zeros when no routes exist, the common case). A time-based rate limit
             // still re-emits the same line every interval; change-detection collapses a
             // steady state to a single line and re-emits only when a count actually moves.
-            string stateKey = string.Format(ic, "{0}|{1}|{2}|{3}",
-                ghostDriving, skippedByStatus, skippedNull, routes.Count);
+            string stateKey = string.Format(ic, "{0}|{1}|{2}|{3}|{4}",
+                ghostDriving, skippedByStatus, skippedNull, routes.Count, skippedByStation);
             ParsekLog.VerboseOnChange(Tag, "select-ghost-driving", stateKey,
                 $"SelectGhostDrivingBackingMissions: ghostDriving={ghostDriving.ToString(ic)} " +
                 $"skippedByStatus={skippedByStatus.ToString(ic)} skippedNull={skippedNull.ToString(ic)} " +
+                $"skippedByStation={skippedByStation.ToString(ic)} " +
                 $"totalRoutes={routes.Count.ToString(ic)}");
             return result;
+        }
+
+        private struct StationHiddenLog
+        {
+            public string RouteId;
+            public int Stop;
+            public StationLoopReading Reading;
+        }
+
+        private static readonly LogKeyCache<string> StationHiddenLogKeys =
+            new LogKeyCache<string>(Tag, id => "station-hidden-" + id);
+
+        private static readonly Func<StationHiddenLog, string> StationHiddenFormatter =
+            FormatStationHiddenLine;
+
+        private static string FormatStationHiddenLine(StationHiddenLog state)
+        {
+            return "SelectGhostDrivingBackingMissions: route " + state.RouteId + " ghost hidden: stop "
+                + state.Stop.ToString(CultureInfo.InvariantCulture)
+                + " station=" + state.Reading.StationPid.ToString(CultureInfo.InvariantCulture)
+                + " class=" + state.Reading.Class
+                + " is off the orbit the route was recorded to";
         }
     }
 }

@@ -51,6 +51,11 @@ tier = "operator"
 # The per-stretch `seamJump=`, the final stretch's step excess and every other number are
 # read from the flight, never gated here.
 #
+# FLOWN GREEN WITH THE SEAM GATE 2026-12-11_2348 (PASS attempt 1, 412 s, DLL sha256 prefix
+# 69262ee1 built from 5877d7de6, PR 3164): lead->hand-over seamJump=0.11m distance=349.12m,
+# hand-over->final seamJump=0.23m distance=85.49m, `dock reached ... ghostToStation=2.97m
+# recorded=2.97m delta=0.00m maxSeamJump=0.23m`; the lead closed 132358 m -> 297 m.
+#
 # SEAM (2026-12-11, branch `looped-dock-seamjump`). The first green flight logged
 # `maxSeamJump=1064971.78m`: in the lead the carrier's foreign-anchored sections (14 to 16)
 # were drawn from their body-fixed shadow without the knob's frame shift (5753.35 s, 96 deg
@@ -93,7 +98,7 @@ tier = "operator"
 # =====================================================================================
 description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), live approach: on bdock-relative-recorded (BDOCK-1's step-4 harvest) in flight, loop the chaser's tree 55111233 and fly one cycle through the dock: lead skew, hand-over onto the live station, final on the port, dock under 100 m from the live station, then the recordings after the dock stay undrawn."
 instanceProfile = "stock-minimal"
-tags = ["LSD1", "missions", "loop", "docking", "station", "pending-flight"]
+tags = ["LSD1", "missions", "loop", "docking", "station", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-relative-recorded"

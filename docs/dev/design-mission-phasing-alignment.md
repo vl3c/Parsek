@@ -43,7 +43,8 @@ Three coupled gaps, all forms of "the loop relaunches at an arbitrary phase":
    todo LOOPED-DOCK-LIVE-STATION (its step 1 measures the meeting point and the live
    station's pass, step 3 times the launches to the live station, section 5.5, step 5
    draws the approach and dock against the live station, section 5.7, and step 6 stops the
-   loop while the station is off the recorded orbit, section 5.8; see also
+   loop while the station is off the recorded orbit, section 5.8, and step 7 holds a supply
+   route's runs the same way, section 5.9; see also
    WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
 2. **Recorded phasing loiters poison the loop.** A recorded LKO resupply that loitered ~100
    parking revs before rendezvous (the player's own phase-matching) replays all ~100 revs
@@ -650,8 +651,8 @@ at the recorded phase against a station that was no longer there.
   the pure builder and would let the Missions countdown and the Logistics clock read a unit the
   build refused.
 - **Not cancelled:** a mission that meets two or more vessels outside it, or none (unchanged); a
-  route's backing mission (id `<route>-backing`; the Logistics read side, step 7, decides
-  those); and a meeting recorded on the ground (the carrier's track section at the meeting is
+  route's backing mission (id `<route>-backing`; the Logistics read side, step 7, section 5.9,
+  decides those); and a meeting recorded on the ground (the carrier's track section at the meeting is
   landed or splashed, a rover docking with a base), whose target reads NotAnOrbit live by
   construction.
 - **What the player sees** (inside the no-new-UI rule): one screen message when a loop stops,
@@ -672,6 +673,36 @@ at the recorded phase against a station that was no longer there.
   over the same 10 s with the mission and the new state in the key (the Missions window rebuilds
   every frame, so a loaded station at the limit would otherwise log every frame; a real change
   still prints at once), and `Station loop screen message:` / `... suppressed` for the message.
+
+### 5.9 A supply route to a station off its orbit (step 7)
+
+A supply route's backing mission (`RouteBackingMission.BuildMission`, id `<route>-backing`)
+gets the same station lock as a mission (5.5, dock-sourced or relative-section sourced), and
+the same reading: `StationLoopCancel.Observe` keeps, for a backing id, the verdict the cancel
+would have reached (not matched, class, miss in 100 m, station pid / guid / name; a meeting on
+the ground is never not matched) in a runtime map, cleared on every load. The backing mission
+is NOT cancelled: its unit is the route's delivery clock, and the clock has to consume every
+dock crossing while the station is away as a held run. A dropped unit would leave those
+crossings unconsumed, and the first unit after the resume would fire a delivery for an owed
+crossing with no ghost; the route's countdown and its hold reason need the unit too.
+
+The Logistics module reads the reading (`Logistics/RouteStationOrbitGate.cs`, Logistics ->
+Missions, never the reverse) and does no orbit math. When the reading says not matched and its
+station is one of the route's orbital stops (same pid with a guid that does not conclusively
+differ, links allowed, or the same identity through a link row), the per-crossing eligibility
+check answers the existing `EndpointLost` kind with the detail
+`stop-<i>-endpoint-station-off-orbit:<Class>`: no dispatch, no debit, no delivery, one
+`RouteHeld` row per hold episode and reason (the class, never the miss, so a station drifting
+further writes nothing new), no `RouteEndpointLost` row and no status change. The ghost driver
+selector leaves the route out of the render union, and the Logistics Status cell reads
+"station off its recorded orbit" (hover: "destination station is no longer on the orbit this
+route was recorded to - deliveries resume when it is back") from the moment the reading says
+so. The route runs again at the first crossing after the station matches (Q2). The route clock
+resolves its unit, and so re-reads the station, before it checks a crossing, so the check reads
+a current verdict; the selector reads the last build's verdict, so right after a load the ghost
+can show for the one frame before the first build. Timing is unchanged by step 7: the lock of
+5.5 already applies to a backing mission. Not covered: a route whose origin is the station, and
+the route candidate list (a candidate has no backing mission, so no reading).
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 

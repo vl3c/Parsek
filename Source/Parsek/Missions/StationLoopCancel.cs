@@ -13,8 +13,11 @@ namespace Parsek
     // its loop is drawn and nothing is scheduled. The decision is DERIVED from the lock's reading on
     // every build (owner ruling V and Q2): nothing is stored in the save, Mission.LoopPlayback is not
     // touched and no committed row changes; the loop comes back by itself when the station matches
-    // again. A route's backing mission is left to the Logistics read side (step 7), and a meeting
-    // recorded on the ground (a rover docking with a base) is not an orbiting station: its target
+    // again. A route's backing mission keeps its unit: its reading is kept here for the Logistics
+    // read side (step 7), which holds the route's runs and hides its ghost while the station does
+    // not match, and the unit keeps the route's loop clock consuming its dock crossings as held runs
+    // (a cancelled unit would leave them unconsumed and fire a delivery with no ghost on resume).
+    // A meeting recorded on the ground (a rover docking with a base) is not an orbiting station: its target
     // reads NotAnOrbit by construction, so the cancel does not apply to it.
     //
     // The player learns it inside the no-new-UI rule: one screen message when a loop stops and one
@@ -22,6 +25,26 @@ namespace Parsek
     // tab's existing next-launch warning hover. The transition memory below is runtime only and
     // cleared on every scenario load, so the first evaluation after a load only seeds it: a load
     // never posts a message for a state the save already had.
+
+    /// <summary>
+    /// The last station reading of a route's backing mission (looped station dock step 7): the
+    /// same verdict the loop cancel reads (<see cref="StationLoopCancel.IsCancelled"/>, a meeting
+    /// on the ground excluded), kept for the Logistics read side, which maps a non-match onto the
+    /// route's existing EndpointLost hold and hides the route's ghost. Runtime only.
+    /// </summary>
+    internal struct StationLoopReading
+    {
+        /// <summary>True when the live station does not pass the recorded meeting point.</summary>
+        public bool NotMatched;
+        /// <summary>The reading's class; <see cref="StationOrbitClass.Match"/> when matched.</summary>
+        public StationOrbitClass Class;
+        /// <summary>The miss in whole 100 m while not matched; -1 otherwise or unknown.</summary>
+        public long Miss100;
+        public uint StationPid;
+        public string StationGuid;
+        /// <summary>The station's name (live, else recorded), or null.</summary>
+        public string StationName;
+    }
 
     internal static class StationLoopCancel
     {
@@ -59,8 +82,14 @@ namespace Parsek
         private static readonly Dictionary<string, Entry> byMission =
             new Dictionary<string, Entry>(StringComparer.Ordinal);
 
+        // The route backing missions' readings (step 7), keyed by backing mission id. Never
+        // cancels a unit and never posts a message: the Logistics read side owns the route.
+        private static readonly Dictionary<string, StationLoopReading> byRouteBacking =
+            new Dictionary<string, StationLoopReading>(StringComparer.Ordinal);
+
         /// <summary>True for a mission the cancel applies to: not null and not a route's backing
-        /// mission (the Logistics read side, step 7, owns those). Pure.</summary>
+        /// mission (the Logistics read side, step 7, owns those: it reads
+        /// <see cref="TryGetRouteBackingReading"/>). Pure.</summary>
         internal static bool AppliesTo(Mission mission)
         {
             return mission != null && !IsRouteBackingMissionId(mission.Id);
@@ -207,9 +236,17 @@ namespace Parsek
         /// </summary>
         internal static bool Observe(Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
         {
-            if (!AppliesTo(mission) || string.IsNullOrEmpty(mission.Id)
+            if (mission == null || string.IsNullOrEmpty(mission.Id)
                 || result.State == StationLockState.NotEvaluated)
                 return false;
+            if (!AppliesTo(mission))
+            {
+                // A route's backing mission keeps its unit (the route's loop clock must keep
+                // consuming its dock crossings as held runs, so no backlog fires on resume); its
+                // reading is kept for the Logistics read side.
+                ObserveRouteBacking(mission, result, committed);
+                return false;
+            }
             if (!result.HaveCandidate)
             {
                 if (byMission.Remove(mission.Id))
@@ -295,6 +332,74 @@ namespace Parsek
             return cancelled;
         }
 
+        /// <summary>
+        /// Notes one build's station reading for a route's backing mission (step 7): the same
+        /// verdict as the cancel (a meeting on the ground is never not-matched), stored for
+        /// <see cref="TryGetRouteBackingReading"/>, no unit cancelled and no screen message. A
+        /// mission that meets no station forgets its reading. The first reading after a load and
+        /// each change of the verdict, of the class or of the rounded miss while not matched log
+        /// one Info line (the change rate-limited per mission and new state); an unchanged reading
+        /// allocates nothing.
+        /// </summary>
+        private static void ObserveRouteBacking(Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
+        {
+            if (!result.HaveCandidate)
+            {
+                if (byRouteBacking.Remove(mission.Id))
+                    ParsekLog.Verbose(Tag,
+                        $"Station route reading: mission='{mission.Name}' meets no station any more; reading dropped");
+                return;
+            }
+            bool groundMeeting = IsGroundMeeting(result.Candidate);
+            bool notMatched = !groundMeeting && IsCancelled(result);
+            StationOrbitClass cls = notMatched ? result.Match.Class : StationOrbitClass.Match;
+            long miss100 = notMatched ? RoundMissTo100m(result.Match.MissDistanceMeters) : -1;
+            uint pid = result.Candidate.StationPid;
+            string guid = result.Candidate.StationGuid;
+
+            bool seeded = !byRouteBacking.TryGetValue(mission.Id, out StationLoopReading prev);
+            if (!seeded
+                && prev.NotMatched == notMatched && prev.Class == cls && prev.Miss100 == miss100
+                && prev.StationPid == pid && string.Equals(prev.StationGuid, guid, StringComparison.Ordinal))
+                return;
+
+            var reading = new StationLoopReading
+            {
+                NotMatched = notMatched,
+                Class = cls,
+                Miss100 = miss100,
+                StationPid = pid,
+                StationGuid = guid,
+                StationName = ResolveStationName(result, committed),
+            };
+            byRouteBacking[mission.Id] = reading;
+            string text = $": mission='{mission.Name}' station={pid.ToString(CultureInfo.InvariantCulture)}" +
+                $" name='{reading.StationName ?? "?"}' notMatched={(notMatched ? "true" : "false")}" +
+                (groundMeeting ? " groundMeeting=true" : "") +
+                $" {FormatReading(result)}" +
+                (notMatched
+                    ? " -> the route holds its runs and hides its ghost until the station matches again"
+                    : " -> the route runs");
+            if (seeded)
+            {
+                ParsekLog.Info(Tag, "Station route reading seeded" + text);
+                return;
+            }
+            string stateWord = notMatched ? (prev.NotMatched ? "reading-" + cls.ToString() : "not-matched") : "matched";
+            ParsekLog.InfoRateLimited(Tag, "station-route|" + mission.Id + "|" + stateWord,
+                "Station route reading changed" + text, MinMessageSpacingSeconds);
+        }
+
+        /// <summary>The last station reading of a route's backing mission
+        /// (<paramref name="backingMissionId"/>, <c>&lt;routeId&gt;-backing</c>); false when that
+        /// mission was not read since the last load or meets no station.</summary>
+        internal static bool TryGetRouteBackingReading(string backingMissionId, out StationLoopReading reading)
+        {
+            reading = default(StationLoopReading);
+            return !string.IsNullOrEmpty(backingMissionId)
+                && byRouteBacking.TryGetValue(backingMissionId, out reading);
+        }
+
         /// <summary>The standing reason of a cancelled mission loop, or null when it is not
         /// cancelled (or was not read since the last load).</summary>
         internal static string StandingReason(string missionId)
@@ -309,14 +414,18 @@ namespace Parsek
         internal static void ResetForLoad()
         {
             int count = byMission.Count;
+            int routes = byRouteBacking.Count;
             byMission.Clear();
-            if (count > 0)
-                ParsekLog.Verbose(Tag, $"Station loop transition memory cleared on load: missions={count.ToString(CultureInfo.InvariantCulture)}");
+            byRouteBacking.Clear();
+            if (count > 0 || routes > 0)
+                ParsekLog.Verbose(Tag, $"Station loop transition memory cleared on load: missions={count.ToString(CultureInfo.InvariantCulture)}" +
+                    $" routeReadings={routes.ToString(CultureInfo.InvariantCulture)}");
         }
 
         internal static void ResetForTesting()
         {
             byMission.Clear();
+            byRouteBacking.Clear();
         }
 
         private static string FormatReading(in StationLockResult result)

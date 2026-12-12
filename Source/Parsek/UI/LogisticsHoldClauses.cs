@@ -82,6 +82,13 @@ namespace Parsek
             "origin vessel is a ghost until a recorded flight that docks with it ends"
             + " - the route resumes when it is back";
 
+        /// <summary>EndpointLost because the destination station no longer passes the meeting
+        /// point the route's flight recorded (looped station dock, the
+        /// <c>endpoint-station-off-orbit</c> hold): it comes back by itself.</summary>
+        internal const string DestinationStationOffOrbit =
+            "destination station is no longer on the orbit this route was recorded to"
+            + " - deliveries resume when it is back";
+
         /// <summary>SourcesStale: the flights the route copies did not resolve this run.</summary>
         internal const string SourceRecordingsUnavailable =
             "a flight this route copies is unavailable right now";
@@ -218,6 +225,9 @@ namespace Parsek
         /// <summary>Compact chain-ghost hold on an "origin-*" token.</summary>
         internal const string CompactOriginIsChainGhost = "origin is a ghost";
 
+        /// <summary>Compact station-off-orbit hold on a destination token.</summary>
+        internal const string CompactDestinationStationOffOrbit = "station off its recorded orbit";
+
         /// <summary>Compact SourcesStale.</summary>
         internal const string CompactSourceRecordingsUnavailable = "flight unavailable";
 
@@ -347,6 +357,7 @@ namespace Parsek
                 Hold("DestinationVesselNotFound", DestinationVesselNotFound),
                 Hold("DestinationIsChainGhost", DestinationIsChainGhost),
                 Hold("OriginIsChainGhost", OriginIsChainGhost),
+                Hold("DestinationStationOffOrbit", DestinationStationOffOrbit),
                 Hold("SourceRecordingsUnavailable", SourceRecordingsUnavailable),
                 Hold("WaitingForLinkedRoute", WaitingForLinkedRoute),
                 Hold("WaitingForNamedLinkedRoute", WaitingForNamedLinkedRoute),
@@ -380,6 +391,7 @@ namespace Parsek
                 Hold("CompactDestinationVesselLost", CompactDestinationVesselLost),
                 Hold("CompactDestinationIsChainGhost", CompactDestinationIsChainGhost),
                 Hold("CompactOriginIsChainGhost", CompactOriginIsChainGhost),
+                Hold("CompactDestinationStationOffOrbit", CompactDestinationStationOffOrbit),
                 Hold("CompactSourceRecordingsUnavailable", CompactSourceRecordingsUnavailable),
                 Hold("CompactWaitingForLinkedRoute", CompactWaitingForLinkedRoute),
                 Hold("CompactWaitingForNamedRoute", CompactWaitingForNamedRoute),
