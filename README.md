@@ -56,6 +56,12 @@ These are the only mods Parsek is tested with. Any other mod may work, or may co
 | [Waterfall](https://github.com/post-kerbin-mining-corporation/Waterfall) | Fully compatible, including config packs like [Stock Waterfall Effects](https://github.com/KnightofStJohn/StockWaterfallEffects); ghosts use simpler stock-style plumes. |
 | [ReStock](https://github.com/PorktoberRevolution/ReStocked) / ReStock+ | Fully compatible, also with Waterfall packs; ghosts keep ReStock's plumes. |
 | [Better Time Warp](https://github.com/linuxgurugamer/BetterTimeWarp) | Fully compatible, including its higher warp rates. |
+| [Firefly](https://github.com/M1rageDev/Firefly) | Fully compatible. Your ship keeps Firefly's reentry effects; ghosts show stock-style reentry flames. |
+| [B9PartSwitch](https://github.com/KSPModStewards/B9PartSwitch) | Fully compatible. Ghosts show the part variant you picked (tested with Utility Weight). |
+| [Kopernicus](https://github.com/Kopernicus/Kopernicus) | Compatible with the stock solar system; planet packs are not tested. |
+| [Community Tech Tree](https://github.com/post-kerbin-mining-corporation/CommunityTechTree) | Fully compatible. |
+| [Distant Object Enhancement](https://github.com/net-lisias-ksp/DistantObject) | Fully compatible. |
+| Visual mods: [Scatterer](https://github.com/LGhassen/Scatterer), [EVE](https://github.com/LGhassen/EnvironmentalVisualEnhancements), [Parallax](https://github.com/Gameslinx/Parallax-Continued), [TUFX](https://github.com/KSPModStewards/TUFX), [Deferred](https://github.com/LGhassen/Deferred) | Used in daily play, no known problems. |
 
 ## Installation
 
