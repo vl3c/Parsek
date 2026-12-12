@@ -13,8 +13,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | tier nightly | 341 |
 | tier operator | 441 |
 | tier longhaul | 5 |
-| profile stock-minimal | 740 |
-| profile stock-tree | 63 |
+| profile stock-minimal | 739 |
+| profile stock-tree | 64 |
 | profile modded-compat | 12 |
 | profile c1-career | 7 |
 | profile modded-restock | 2 |

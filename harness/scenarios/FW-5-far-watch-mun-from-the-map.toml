@@ -138,7 +138,9 @@ required = [
   # prints. Measured on main b07fb594b (`2026-12-11_0222`): `split at the save body=Mun
   # UT=21746.00-21746.28 saved, reopened at 21746.28`, then `added ... UT=21746.28-21746.96`.
   "\\[Recorder\\] Serialization checkpoint: open rails segment split at the save body=\\S+ UT=[0-9.]+-[0-9.]+ saved, reopened at [0-9.]+",
-  "\\[Recorder\\] Orbit segment added to TrackSection checkpoints: body=\\S+ UT=[0-9.]+-[0-9.]+",
+  # The close after the save adds exactly the reopened half (it starts at the reopen UT),
+  # never the whole span again.
+  "reopened at ([0-9.]+)[\\s\\S]*?\\[Recorder\\] Orbit segment added to TrackSection checkpoints: body=\\S+ UT=\\1-[0-9.]+",
 ]
 forbidden = [
   # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.

@@ -67,7 +67,7 @@ id = "FW-21-marker-menu-watch"
 # =====================================================================================
 tier = "operator"
 description = "Flight map ghost marker menu on FW-7's host cs-career-mun2: in map view a left click on the looped recovered Jumping Flea hop ghost's marker (a Recovered ghost has no map ProtoVessel, so Parsek draws its marker) (seam op=markermenu, through the marker's own click handler) opens the menu with an enabled Watch, pressing it (op=markerwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. LIVE-PROVEN 2026-11-29 on the old host (refly-a-recorded); re-hosted 2026-12-12, not yet flown there."
-instanceProfile = "stock-minimal"
+instanceProfile = "stock-tree"  # cs-career-mun2 is a stock-tree career, as on FW-7
 tags = ["FW-21", "far-watch", "watch-mode", "map-view", "loop-playback", "kerbin", "flown"]
 
 [fixture]
