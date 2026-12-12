@@ -72,6 +72,17 @@ namespace Parsek
         Inertial,
     }
 
+    /// <summary>Where a past-end hold of the followed recording starts (<see cref="FarWatchGapDecisions.ChoosePastEndHoldSpot"/>).</summary>
+    internal enum FarWatchPastEndHoldSpot
+    {
+        /// <summary>An inertial hold: the end-orbit placement decides.</summary>
+        EndOrbit,
+        /// <summary>A body-fixed hold of a recording the drone followed to its end: the drone stands at the ghost.</summary>
+        WhereTheDroneStands,
+        /// <summary>A body-fixed hold of a recording the drone never followed: the drone is put above the ghost first.</summary>
+        AtTheGhost,
+    }
+
     /// <summary>
     /// What a rewatch's far watch does with the drone on a tick that has no follow target (its
     /// ghost is gone while the session counts down; design-mission-rewatch.md 11.21).
@@ -430,6 +441,36 @@ namespace Parsek
             return terminal.HasValue && terminal.Value == TerminalState.Orbiting
                 ? FarWatchEndSpawnHold.Inertial
                 : FarWatchEndSpawnHold.BodyFixed;
+        }
+
+        /// <summary>
+        /// Where a past-end hold of the followed recording starts. An inertial hold goes to the
+        /// end-orbit placement as before. A body-fixed hold of a recording the drone followed to
+        /// its end holds where the drone stands, which is at the ghost. A body-fixed hold of a
+        /// recording the drone never followed (a re-key, a rewatch's [ ] step, a watch entry into
+        /// a recording already past its end) first puts the drone above the ghost: the drone
+        /// still stands at the previous target, and stock's camera frame and terrain clamp are
+        /// the drone's (the Minmus rewatch of 2026-12-12 stepped to a landed solar panel with the
+        /// drone held 130 km away and 20 km up: the ghost drew upside down and the camera went
+        /// into the ground; todo REWATCH-STEP-LANDED-GHOST-CAMERA).
+        /// </summary>
+        internal static FarWatchPastEndHoldSpot ChoosePastEndHoldSpot(FarWatchEndSpawnHold hold,
+            bool droneFollowedThisRecording)
+        {
+            if (hold == FarWatchEndSpawnHold.Inertial)
+                return FarWatchPastEndHoldSpot.EndOrbit;
+            return droneFollowedThisRecording
+                ? FarWatchPastEndHoldSpot.WhereTheDroneStands
+                : FarWatchPastEndHoldSpot.AtTheGhost;
+        }
+
+        /// <summary>The line when a past-end hold put the drone above a ghost it never followed.</summary>
+        internal static string FormatPastEndGhostPlacementLine(int index, string recordingId, string poseSource,
+            string bodyName, double jumpM, double offsetM)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "past-end hold placed the drone at the ghost (not followed to its end) rec=#{0} id={1} source={2} body={3} jumpM={4:F1} offsetM={5:F0}",
+                index, recordingId ?? "(null)", poseSource ?? "(none)", bodyName ?? "(none)", jumpM, offsetM);
         }
 
         /// <summary>The one line naming the drone's hold past the followed recording's end.</summary>
