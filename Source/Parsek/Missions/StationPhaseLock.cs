@@ -29,7 +29,8 @@ namespace Parsek
         NoMeetingPoint,
         /// <summary>The live station does not match (Gone / NotAnOrbit / OtherBody / Moved):
         /// the loop is cancelled, no unit is built (step 6, <c>StationLoopCancel</c>;
-        /// a route's backing mission keeps today's unit until the Logistics read side).</summary>
+        /// a route's backing mission keeps its unit and the Logistics read side holds the
+        /// route's runs and hides its ghost, step 7).</summary>
         NotMatched,
         /// <summary>The station matches but no constraint can carry it (the mission's extraction
         /// rejected it, no launch body, or it orbits a body the mission does not transit).</summary>
