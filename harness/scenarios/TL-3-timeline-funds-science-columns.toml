@@ -18,7 +18,9 @@ tier = "daily"
 #     science hover's Total less Reserved): fundsMatch=True and scienceMatch=True on the same
 #     line. With the committed future spends ahead, available is below the running balance,
 #     so the match proves the hold is in the column.
-#  3. The screenshot shows the columns and header for the owner to judge.
+#  3. The Sci column fits a 4-character value with a digit to spare (owner request 2026-12-12):
+#     the same line reads heldThroughUT=none (no Rewind to Launch window) and fourCharFits=True.
+#  4. The screenshot shows the columns and header for the owner to judge.
 #
 # Not covered here (xUnit `SpendableCurveTests`, `TimelineResourceColumnsTests`): the value at
 # every other UT, the short format, the blank-repeat rule, the game-mode gate.
@@ -63,6 +65,7 @@ count = { min = 3, max = 3 }
 [expectations.logContracts]
 required = [
   "\\[Parsek\\]\\[VERBOSE\\]\\[Timeline\\] Resource columns refreshed: entries=[1-9][0-9]* fundsCurve=True scienceCurve=True fundsColumn=True scienceColumn=True fundsNow=[0-9]+\\.[0-9] fundsAvailable=[0-9]+\\.[0-9] fundsMatch=True scienceNow=[0-9]+\\.[0-9] scienceAvailable=[0-9]+\\.[0-9] scienceMatch=True",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Timeline\\] Resource columns refreshed: .* heldThroughUT=none .* fourCharFits=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=ksc-timeline-funds-science-columns",
 ]
 forbidden = [
