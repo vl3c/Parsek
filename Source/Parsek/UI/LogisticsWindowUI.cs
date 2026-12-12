@@ -785,7 +785,7 @@ namespace Parsek
             drawTuning = LogisticsRoutePresentation.ShowsRouteTuning(ParsekUI.AppliedUiComplexityMode);
             if (!drawTuning)
                 DropTuningStateForBasic();
-            drawWatch = parentUI.InFlightMode && parentUI.Flight != null;
+            drawWatch = parentUI.InFlightMode;
 
             double currentUT = TryGetCurrentUT();
             IReadOnlyList<Route> routes = RouteStore.CommittedRoutes;

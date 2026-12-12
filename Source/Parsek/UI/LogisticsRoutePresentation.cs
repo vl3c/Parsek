@@ -851,8 +851,8 @@ namespace Parsek
         /// docked craft with fewer parts than its own, so a lander at a station leaves the
         /// station out), and that a smaller visiting ship is taken too (so undock it first).</summary>
         internal const string UpdatePartsTooltip =
-            "Docked a new module to the origin or a stop? Press so the route delivers to it too "
-            + "(at the origin, loads from it). Adds docked craft smaller than its station: undock visitors first.";
+            "Updates the depot configuration: modules now docked to the origin or a stop get cargo too. "
+            + "Undock visiting ships first!";
 
         /// <summary>Why Update parts is greyed while a run is under way.</summary>
         internal const string UpdatePartsInFlightReason =

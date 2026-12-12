@@ -149,10 +149,8 @@ namespace Parsek.Tests.Logistics
             string t = LogisticsRoutePresentation.UpdatePartsTooltip;
             Assert.Contains("origin", t);
             Assert.Contains("a stop", t);
-            Assert.Contains("undock visitors first", t);
-            // PR #2043 review: the size rule, in the player's words (a lander at a station
-            // leaves the larger station out; a module as big as the station is left out too).
-            Assert.Contains("Adds docked craft smaller than its station", t);
+            Assert.Contains("depot configuration", t);
+            Assert.Contains("Undock visiting ships first", t);
             Assert.DoesNotContain("\n", t);
         }
 

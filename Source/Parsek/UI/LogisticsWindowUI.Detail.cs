@@ -508,12 +508,9 @@ namespace Parsek
         private RouteWatchView ReadRouteWatchView(Route route)
         {
             MissionsWindowUI missions = ParsekWindowSet.Of(parentUI)?.GetMissionsUI();
-            ParsekFlight flight = parentUI.Flight;
-            if (!drawWatch || missions == null || flight == null)
+            if (!drawWatch || missions == null)
                 return LogisticsRoutePresentation.DecideRouteWatch(false, false, false, -1, null);
-            int target = missions.ResolveRouteWatchTarget(route, flight,
-                out bool watching, out bool anyGhost, out string farRefusal);
-            return LogisticsRoutePresentation.DecideRouteWatch(true, anyGhost, watching, target, farRefusal);
+            return missions.ReadRouteWatchView(route);
         }
 
         private RouteWatchView GetRouteWatchView(Route route)
@@ -552,29 +549,7 @@ namespace Parsek
 
         private void PressRouteWatch(Route route)
         {
-            ParsekFlight flight = parentUI.Flight;
-            MissionsWindowUI missions = ParsekWindowSet.Of(parentUI)?.GetMissionsUI();
-            if (flight == null || missions == null)
-                return;
-            int target = missions.ResolveRouteWatchTarget(route, flight,
-                out bool watching, out _, out string farRefusal);
-            switch (RewatchMissionOnly.DecideMissionWatchPress(false, watching, target, flight.WatchedRecordingIndex))
-            {
-                case RewatchMissionOnly.MissionWatchPress.Exit:
-                    flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
-                    ParsekLog.Info("UI", $"Logistics: route watch exited route={ShortId(route.Id)} '{route.Name}'");
-                    break;
-                case RewatchMissionOnly.MissionWatchPress.Enter:
-                    flight.EnterWatchMode(target);
-                    ParsekLog.Info("UI",
-                        $"Logistics: route watch entered route={ShortId(route.Id)} '{route.Name}' on recording #{target}");
-                    break;
-                default:
-                    ParsekLog.Info("UI",
-                        $"Logistics: route watch pressed but nothing to watch route={ShortId(route.Id)} " +
-                        $"reason='{farRefusal ?? string.Empty}'");
-                    break;
-            }
+            ParsekWindowSet.Of(parentUI)?.GetMissionsUI()?.PressRouteWatch(route);
             routeWatchCache.Remove(route.Id ?? string.Empty);
         }
 

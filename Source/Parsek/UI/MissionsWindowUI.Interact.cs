@@ -323,14 +323,57 @@ namespace Parsek
                 out isWatchingThisMission, out farRefusal);
         }
 
+        /// <summary>The route Watch button's state, read in flight (the Logistics window greys
+        /// it outside flight without asking). Lives here, not in the Logistics window, so only
+        /// the Missions window touches the flight controller.</summary>
+        internal RouteWatchView ReadRouteWatchView(Route route)
+        {
+            ParsekFlight flight = parentUI.Flight;
+            if (flight == null)
+                return LogisticsRoutePresentation.DecideRouteWatch(false, false, false, -1, null);
+            int target = ResolveRouteWatchTarget(route, flight,
+                out bool watching, out bool anyGhost, out string farRefusal);
+            return LogisticsRoutePresentation.DecideRouteWatch(true, anyGhost, watching, target, farRefusal);
+        }
+
+        /// <summary>A press of the route Watch: the mission Watch's enter / exit over the
+        /// route's target.</summary>
+        internal void PressRouteWatch(Route route)
+        {
+            ParsekFlight flight = parentUI.Flight;
+            if (flight == null || route == null)
+                return;
+            int target = ResolveRouteWatchTarget(route, flight,
+                out bool watching, out _, out string farRefusal);
+            string id = route.Id ?? string.Empty;
+            string shortId = id.Length > 8 ? id.Substring(0, 8) : id;
+            switch (RewatchMissionOnly.DecideMissionWatchPress(false, watching, target, flight.WatchedRecordingIndex))
+            {
+                case RewatchMissionOnly.MissionWatchPress.Exit:
+                    flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
+                    ParsekLog.Info("UI", $"Logistics: route watch stop pressed route={shortId} '{route.Name}'");
+                    break;
+                case RewatchMissionOnly.MissionWatchPress.Enter:
+                    flight.EnterWatchMode(target);
+                    ParsekLog.Info("UI",
+                        $"Logistics: route watch entered route={shortId} '{route.Name}' on recording #{target}");
+                    break;
+                default:
+                    ParsekLog.Info("UI",
+                        $"Logistics: route watch pressed but nothing to watch route={shortId} " +
+                        $"reason='{farRefusal ?? string.Empty}'");
+                    break;
+            }
+        }
+
         /// <summary>
         /// The supply route Watch (the Logistics window's route detail, owner request
         /// 2026-12-12): a route's ghost is its route-owned backing mission's loop members
         /// (<see cref="RouteBackingMission.BuildMission"/>, the mission
         /// <see cref="RouteGhostDriverSelector"/> hands the engine), so the target is picked the
         /// way the mission Watch picks it, over the route's own interval selection.
-        /// <paramref name="anyGhost"/> says whether a member ghost is in the scene at all (the
-        /// button shows only then). -1 when the route draws no ghost (paused, broken) or the
+        /// <paramref name="anyGhost"/> says whether a member ghost is in the scene at all (it
+        /// picks the greyed reason). -1 when the route draws no ghost (paused, broken) or the
         /// tree is gone.
         /// </summary>
         internal int ResolveRouteWatchTarget(Route route, ParsekFlight flight,

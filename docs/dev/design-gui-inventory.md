@@ -1272,9 +1272,9 @@ only the docked craft with fewer parts than its own (everything behind one docki
 craft): a lander stop parked at a station leaves the larger station out and keeps its own
 parts, and a module as big as the station, or bigger, is left out too. Another stop of the
 route is never taken, nor the route's transport while it is the craft that flew the recorded
-run. Hover (owner wording 2026-12-12): `Docked a new module to the origin or a stop? Press so
-the route delivers to it too (at the origin, loads from it). Adds docked craft smaller than its
-station: undock visitors first.`, plus `Last updated on <date>.` once the route has been updated (from the ~1 Hz
+run. Hover (owner wording 2026-12-12): `Updates the depot configuration: modules now docked to
+the origin or a stop get cargo too. Undock visiting ships first!` (the size rule stays in this
+section, not in the hover: the owner asked for a short hover), plus `Last updated on <date>.` once the route has been updated (from the ~1 Hz
 legibility cache). It greys, with `A run is under way; add modules after it has delivered` on
 hover, while a run's cargo is still to be written (`LogisticsRoutePresentation.IsRunInFlight`:
 a self-timer run in transit or pending delivery, or a multi-stop loop cycle that has fired some
