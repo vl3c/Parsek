@@ -672,7 +672,8 @@ namespace Parsek
                 " miss=" + (double.IsNaN(m.MissDistanceMeters) ? "n/a" : m.MissDistanceMeters.ToString("F0", ic) + "m") +
                 " limit=" + (double.IsNaN(m.MoveLimitMeters) ? "n/a" : m.MoveLimitMeters.ToString("F0", ic) + "m") +
                 " reason='" + (m.Reason ?? "-") + "'" +
-                " speedDelta=" + StationOrbitMatch.FormatSpeed(m.SpeedDeltaMetersPerSecond) + "m/s" +
+                " speedDelta=" + (double.IsNaN(m.SpeedDeltaMetersPerSecond) || double.IsInfinity(m.SpeedDeltaMetersPerSecond) ? "n/a"
+                    : StationOrbitMatch.FormatSpeed(m.SpeedDeltaMetersPerSecond) + "m/s") +
                 " speedLimit=" + StationOrbitMatch.FormatSpeed(StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond) + "m/s" +
                 " speedFrom=" + (result.HaveMeeting ? result.Meeting.VelocitySource.ToString() : "n/a");
         }

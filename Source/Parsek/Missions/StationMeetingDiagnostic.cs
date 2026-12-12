@@ -516,12 +516,18 @@ namespace Parsek
               .Append(" shift=").Append(Num(shiftSeconds, "F2")).Append('s')
               .Append(" residualAccepted=").Append(Num(residualAccepted, "F2")).Append('s')
               .Append(" residualLive=").Append(Num(residualLive, "F2")).Append('s')
-              .Append(" speedDelta=").Append(Num(match.SpeedDeltaMetersPerSecond, "F3", haveMeeting)).Append("m/s")
+              .Append(" speedDelta=").Append(WithUnit(Num(match.SpeedDeltaMetersPerSecond, "F3", haveMeeting), "m/s"))
               .Append(" speedLimit=").Append(Num(StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond, "F2")).Append("m/s")
               .Append(" speedFrom=").Append(haveMeeting ? meeting.VelocitySource.ToString() : "n/a");
             if (haveMeeting && !string.IsNullOrEmpty(match.Reason))
                 sb.Append(" reason='").Append(match.Reason).Append('\'');
             return sb.ToString();
+        }
+
+        // "n/a" carries no unit (a log reader sees "speedDelta=n/a", not "n/am/s").
+        private static string WithUnit(string value, string unit)
+        {
+            return value == "n/a" ? value : value + unit;
         }
 
         private static string Num(double v, string format, bool present = true)
