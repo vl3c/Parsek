@@ -183,7 +183,8 @@ namespace Parsek
                 string transferMemberRecordingId = null,
                 IReadOnlyList<LoopSeamMarker> seamMarkers = null,
                 double renderSpanEndUT = double.NaN,
-                LoopStationApproachPlan stationApproach = null)
+                LoopStationApproachPlan stationApproach = null,
+                IReadOnlyDictionary<int, HashSet<uint>> memberHiddenPartPids = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -220,6 +221,21 @@ namespace Parsek
                 SeamMarkers = seamMarkers;
                 RenderSpanEndUT = renderSpanEndUT > spanEndUT ? renderSpanEndUT : spanEndUT;
                 StationApproach = stationApproach;
+                this.memberHiddenPartPids = memberHiddenPartPids;
+            }
+
+            // committed index -> part persistentIds the member's ghost hides (a supply route's
+            // docked stretch at a middle stop draws only the transporter). Null = none.
+            private readonly IReadOnlyDictionary<int, HashSet<uint>> memberHiddenPartPids;
+
+            /// <summary>The part persistentIds <paramref name="committedIndex"/>'s ghost hides
+            /// while this unit replays it (false when it hides none).</summary>
+            internal bool TryGetMemberHiddenPartPids(int committedIndex, out HashSet<uint> pids)
+            {
+                pids = null;
+                return memberHiddenPartPids != null
+                    && memberHiddenPartPids.TryGetValue(committedIndex, out pids)
+                    && pids != null && pids.Count > 0;
             }
 
             /// <summary>

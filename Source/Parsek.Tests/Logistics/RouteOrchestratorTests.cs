@@ -818,6 +818,96 @@ namespace Parsek.Tests.Logistics
         }
 
         [Fact]
+        public void TrySendOneCycleNow_PausedLoopRoute_NoRunUnderWay_RestartsLoopClockAtPress()
+        {
+            // Steam play test 2026-12-12: Send on a paused route left the loop clock on
+            // its old anchor, so the delivery ghost was already mid-drive (or past the
+            // dock) at the press and nothing was seen leaving. Send now restarts the
+            // loop the way Activate does.
+            var route = BuildActiveDueKscRoute(nextDispatchUT: 1_000_000.0);
+            route.Status = RouteStatus.Paused;
+            route.BackingMissionTreeId = "tree-1";
+            route.LoopAnchorUT = 40.0;
+            route.LastObservedLoopCycleIndex = 7;
+            route.WindowAnchorCycleIndex = 3;
+            route.Stops[0].LastFiredCycleIndex = 7;
+
+            bool ok = RouteOrchestrator.TrySendOneCycleNow(route, 100.0);
+
+            Assert.True(ok);
+            Assert.Equal(RouteStatus.Active, route.Status);
+            Assert.Equal(100.0, route.LoopAnchorUT);
+            Assert.Equal(-1L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(-1L, route.WindowAnchorCycleIndex);
+            Assert.Equal(-1L, route.Stops[0].LastFiredCycleIndex);
+            Assert.True(route.PauseAfterCurrentCycle);
+            Assert.True(route.SendOnceArmed);
+        }
+
+        [Fact]
+        public void TrySendOneCycleNow_PausedMultiStopRouteMidRun_KeepsLoopClock()
+        {
+            // A multi-stop cycle paused after its first stop fired is a run under way:
+            // Send finishes it on its pre-pause dispatch, so the cursors stay.
+            var route = BuildActiveDueKscRoute(nextDispatchUT: 1_000_000.0);
+            route.Status = RouteStatus.Paused;
+            route.BackingMissionTreeId = "tree-1";
+            route.LoopAnchorUT = 40.0;
+            route.LastObservedLoopCycleIndex = 7;
+            route.Stops.Add(new RouteStop());
+            route.Stops[0].LastFiredCycleIndex = 7;
+            route.Stops[1].LastFiredCycleIndex = 6;
+            Assert.True(RouteOrchestrator.IsRunUnderWay(route));
+
+            bool ok = RouteOrchestrator.TrySendOneCycleNow(route, 100.0);
+
+            Assert.True(ok);
+            Assert.Equal(RouteStatus.Active, route.Status);
+            Assert.Equal(40.0, route.LoopAnchorUT);
+            Assert.Equal(7L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(7L, route.Stops[0].LastFiredCycleIndex);
+            Assert.Equal(6L, route.Stops[1].LastFiredCycleIndex);
+        }
+
+        [Fact]
+        public void TrySendOneCycleNow_ActiveLoopRoute_KeepsLoopClock()
+        {
+            // An Active route's ghost is already looping on its schedule; Send only
+            // arms the one-shot on the next crossing.
+            var route = BuildActiveDueKscRoute(nextDispatchUT: 1_000_000.0);
+            route.BackingMissionTreeId = "tree-1";
+            route.LoopAnchorUT = 40.0;
+            route.LastObservedLoopCycleIndex = 7;
+
+            bool ok = RouteOrchestrator.TrySendOneCycleNow(route, 100.0);
+
+            Assert.True(ok);
+            Assert.Equal(40.0, route.LoopAnchorUT);
+            Assert.Equal(7L, route.LastObservedLoopCycleIndex);
+        }
+
+        [Fact]
+        public void TrySendOneCycleNow_PausedLoopRoute_RestartLogged()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            try
+            {
+                var route = BuildActiveDueKscRoute(nextDispatchUT: 1_000_000.0);
+                route.Status = RouteStatus.Paused;
+                route.BackingMissionTreeId = "tree-1";
+                route.LoopAnchorUT = 40.0;
+                RouteOrchestrator.TrySendOneCycleNow(route, 100.0);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+            Assert.Contains(lines, l => l.Contains("[Route]") && l.Contains("TrySendOneCycleNow")
+                && l.Contains("loopRestarted=1") && l.Contains("loopAnchorUT 40->100"));
+        }
+
+        [Fact]
         public void TrySendOneCycleNow_MissingSourceRecording_Refuses()
         {
             var route = BuildActiveDueKscRoute(nextDispatchUT: 1_000_000.0);

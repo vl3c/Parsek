@@ -158,6 +158,12 @@ Not released yet.
 
 ### Fixed
 
+- **A supply route no longer shows Broken after a reload** when nothing about its flight changed.
+  (ROUTE-PROOF-HASH-EMPTY-VS-NULL)
+- **A route's ghost draws only the transporter at a middle stop,** and leaves no stop ghost behind.
+  (ROUTE-MIDDLE-STOP-STATION-GHOST)
+- **Send on a paused supply route starts its run at the press,** so the delivery ghost is seen
+  leaving. (ROUTE-SEND-PAUSED-GHOST-MID-DRIVE)
 - **Fast-forward keeps nearby ships on their orbits,** and a looped flight meets its station on
   time, also after docking and undocking or waiting extra orbits. (LOOPED-DOCK-LIVE-STATION)
 - **A ghost's parachute no longer stays open when watching jumps back before the deploy;**
