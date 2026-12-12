@@ -4395,7 +4395,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         #     ghost CommNet relay has its own category (GhostCommNet). Derived first
         #     (removing a cell that skipped moves skipped 3 -> 2), then MEASURED the
         #     same day: run 2026-09-26_1123 printed total=4 passed=2 failed=0 skipped=2.
-        "H28-map-presence": 2,
+        # 2026-12-12: the H28 entry (2) is gone. Since the map icon steps the corpus
+        #     ghosts hold map ProtoVessels during the batch, both cells run and pass;
+        #     MEASURED `2026-12-11_0224` total=5 passed=5 failed=0 skipped=0 (todo
+        #     H28-MAPPRESENCE-STALE-BATCH-PIN).
         # H31: three, MEASURED on run 2026-08-05_1857, on top of an attribute
         # floor of 1 (the SPACECENTER-scoped CrewAutoAssignPatch cell scene-skips
         # at FLIGHT) for a pinned skipped=4. ReplacementsAreValid,

@@ -10,12 +10,22 @@ id = "FW-21-marker-menu-watch"
 # PASS (82 s), DLL built from c1105ee41 (deployed sha256 prefix 479e58bc9f80), stock-minimal;
 # the ghost is `Kerbal X With Probe`, committed index 0, its marker clicked at (640,360).
 #
-# HOST AND GEOMETRY: WL-1's / FW-9's, verbatim. `refly-a-recorded`, the Jumping Flea on the
-# pad (pid 2905720181) and the Kerbal X ascent tree 47cea2fe7d9e4e9eb6a729a7e280cc41 looped.
-# Ten seconds after the loop relaunch the ghost climbs out of the pad area in the
-# atmosphere: a plain ghost with no map ProtoVessel, so the flight map draws it as a Parsek
-# marker (the only kind of ghost the marker menu opens on), and it is close to the ship, so
-# the Watch entry is plain `Watch` and starts a NEAR watch (FW-9 enters watch at +5 s).
+# HOST AND GEOMETRY (RE-HOSTED 2026-12-12, todo FW21-MARKER-NOT-DRAWN): `cs-career-mun2`
+# with FW-7's opening (Space Center load, a Jumping Flea launched to the pad) and the
+# recovered Jumping Flea hop tree fc1ad3c0a1984f36bce1cde9ce519d87 looped (recording
+# 71288de785d2472ea60da273f42ce1c6, UT 3.68-345.18, `terminalState = 5` Recovered, no chain,
+# not debris). A Recovered ending gets no map ProtoVessel on any path (the presence gate admits
+# only Orbiting / Docked / SubOrbital / Landed / Splashed / Destroyed or no ending,
+# `GhostMapPresence.SourceResolution`), so the flight map draws this ghost as a Parsek marker
+# for its whole life, the only kind of ghost the marker menu opens on. Ten seconds after the
+# loop relaunch it climbs off the pad beside the ship, so the Watch entry is plain `Watch` and
+# starts a NEAR watch.
+# The first host (until 2026-12-11) was FW-9's `refly-a-recorded` Kerbal X ascent loop. Since
+# the map icon steps that ghost holds a placed map ProtoVessel for its whole life (`Created
+# placed ghost map vessel ... (whole life, carrier orbit)`, `Icon placement: ... mode=Placed`),
+# so stock draws its icon and the Parsek marker never draws: `marker-not-drawn` on main
+# b07fb594b (`2026-12-11_0223`). The player's watch of such a ghost goes through the stock
+# icon menu's Watch entry instead.
 #
 # WHAT IT PROVES:
 #   1. `op=markermenu` opens the menu through the marker's own click handler: the click is
@@ -46,7 +56,7 @@ id = "FW-21-marker-menu-watch"
 # needs it); neither flight logged `marker-not-drawn`.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
-#   1 reuse: FW-9's prefix on its committed host, no new flight.
+#   1 reuse: FW-7's prefix on its committed host (cs-career-mun2), no new flight.
 #   2 no idle waits: one explicit-UT WarpToUT; the menu op waits on the marker (10 s cap).
 #   3 minimal dwells: none.
 #   4/5 not applicable (no burn, no coast mission).
@@ -56,29 +66,29 @@ id = "FW-21-marker-menu-watch"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Flight map ghost marker menu on FW-9's host refly-a-recorded: in map view a left click on the looped Kerbal X ascent ghost's marker (seam op=markermenu, through the marker's own click handler) opens the menu with an enabled Watch, pressing it (op=markerwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. LIVE-PROVEN 2026-11-29 (2026-11-29_1602, _1604)."
+description = "Flight map ghost marker menu on FW-7's host cs-career-mun2: in map view a left click on the looped recovered Jumping Flea hop ghost's marker (a Recovered ghost has no map ProtoVessel, so Parsek draws its marker) (seam op=markermenu, through the marker's own click handler) opens the menu with an enabled Watch, pressing it (op=markerwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. LIVE-PROVEN 2026-11-29 on the old host (refly-a-recorded); re-hosted 2026-12-12, not yet flown there."
 instanceProfile = "stock-minimal"
 tags = ["FW-21", "far-watch", "watch-mode", "map-view", "loop-playback", "kerbin", "flown"]
 
 [fixture]
-saveTemplate       = "fixtures/saves/refly-a-recorded"
+saveTemplate       = "fixtures/saves/cs-career-mun2"
 injectedRecordings = "none"
 craft              = []
 
 [driver]
 kind = "seam"
 steps = [
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
-  { cmd = "StopRecording", expect = "OK" },
-  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "MissionConfig", args = { tree = "fc1ad3c0a1984f36bce1cde9ce519d87", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "fc1ad3c0a1984f36bce1cde9ce519d87" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+10}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # The click on the ghost's marker: answers once the menu stands for the ghost.
-  { cmd = "FarWatch", args = { op = "markermenu", tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "mm", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "markermenu", tree = "fc1ad3c0a1984f36bce1cde9ce519d87" }, label = "mm", expect = "OK", budget = 60 },
   # The open menu, photographed: the Watch button sits inside the menu frame.
   { cmd = "CaptureScreenshot", args = { label = "fw21-menu-watch" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "markerwatch" }, expect = "OK" },
