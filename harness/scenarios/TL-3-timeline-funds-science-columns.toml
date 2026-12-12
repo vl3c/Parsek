@@ -26,10 +26,10 @@ tier = "daily"
 # FAST-LANE CHECKLIST: (1) no flight, a Space Center boot and four UI ops; (2) no waits;
 # (6) deterministic, retry once only for the boot.
 #
-# STATUS: AUTHORED 2026-12-12, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-12 on its first flight (`2026-12-12_1128` PASS attempt 1).
 description = "The Timeline's Funds and Science columns: on stock-screen-census (Career, committed future spends) at the Space Center, opening the Timeline draws both columns from the ledger's spendable curves, and the value at the clock equals the stock funds and science hover's available for both pools."
 instanceProfile = "stock-minimal"
-tags = ["ui", "timeline", "ui-action", "career", "ledger", "TL-3", "pending-flight"]
+tags = ["ui", "timeline", "ui-action", "career", "ledger", "TL-3", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/stock-screen-census"
