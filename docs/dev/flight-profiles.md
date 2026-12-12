@@ -2170,7 +2170,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RVR-2-rover-route-create | nightly | rover-route-recorded | seam | - | save, time-jump | - | LIVE-PROVEN 2026-09-01 |
 | RVR-20-rover-relay-c-destination-slots-full-tank-empty | nightly | rover-relay-c-recorded | seam | - | save, time-jump | - | LIVE-PROVEN 2026-09-06 |
 | RVR-21-rover-drive-surface-hysteresis | nightly | rover-route-recorded | seam | - | - | - | LIVE-PROVEN 2026-10-15 |
-| RVR-22-relay-middle-stop-ghost | nightly | rover-relay-c-recorded | seam | - | save, warp | - | AUTHORED 2026-12-12, NEVER FLOWN |
+| RVR-22-relay-middle-stop-ghost | nightly | rover-relay-c-recorded | seam | - | save, warp | - | FLOWN GREEN 2026-12-12: 2026-12-12_1653 P... |
 | RVR-3-route-lifecycle | daily | rover-route-recorded | seam | - | - | RouteLifecycle | LIVE-PROVEN 2026-09-01 |
 | RVR-5-rover-relay-eligibility | nightly | rover-relay-recorded | seam | - | save | - | LIVE-PROVEN 2026-09-02 |
 | RVR-6-rover-relay-logistics-host | nightly | rover-relay-recorded | seam | - | - | Logistics | LIVE-PROVEN 2026-09-02 |

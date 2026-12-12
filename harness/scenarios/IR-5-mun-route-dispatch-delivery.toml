@@ -67,6 +67,10 @@ steps = [
   { cmd = "DiscardTree",                                                     expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # The load leaves a switch-segment session armed that StopRecording / DiscardTree do not
+  # clear, so ExitToSpaceCenter refuses `dialog-required variant=SwitchSegmentSession`
+  # (measured 2026-12-12_1655) unless the exit follows autoMerge.
+  { cmd = "SetSetting", args = { name = "autoMerge",          value = "true" },  expect = "OK" },
   { cmd = "RouteCommand", args = { action = "send-once", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK", budget = 120 },
   # Save clock 87625311.31; B32 measured the load landing within 8 s of it. The send
   # restarts the loop clock at the press; the first faithful window's dock crossing is
