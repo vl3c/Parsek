@@ -552,6 +552,35 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
   Kerbin orbit and more around the Mun. A phase shift alone never counts as moved (it is the
   bias). A station moved to a new orbit (miss above the limit, class `Moved`) cancels the loop's
   availability.
+- **Q5 amended, the speed at the meeting point** (owner ruling 2026-12-12, fable review E1). A
+  station that burned AT the meeting point still passes it, so the miss alone cannot see it.
+  Where the live orbit passes nearest the meeting point (the pass instant of 5.5), its velocity
+  is compared with the recorded station's velocity at the meeting instant, and a difference
+  above the speed limit is class `Moved` too (`StationOrbitMatchResult.SpeedDeltaMetersPerSecond`,
+  `MovedBySpeed`). The speed limit is its own constant,
+  `StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond` = **2 m/s** (owner ruling
+  2026-12-12 by card, over the distance limit's 0.4 m/s). Why 2 m/s: an undock
+  push or a docking contact is ordinary play and moves a station about 1 m/s (the LSD-1 host's
+  station took 1.26 m/s from the undock after its recorded dock and would read Moved under
+  0.4 m/s), while a real burn is tens of m/s. The distance limit keeps the 0.4 m/s impulse
+  (`StationMoveToleranceDeltaV`); a far-side burn small enough to keep the path inside it
+  changes the speed at the meeting point by about 3 times its size, under 2 m/s. A phase shift
+  keeps the speed difference near zero (the nearest point of the same orbit is the meeting
+  point, at the same velocity). The recorded velocity is the STATION's, in the stored frame of
+  the meeting point (`StationMeetingPoint.InertialVelocity`, `VelocitySource`), never the
+  docking ship's (at contact it still closes on the station): a Relative section gives the
+  coasting velocity of the reconstructed station between the meeting sample and its neighbour,
+  each lifted at its own UT (`StationMeetingPointMath.TryCoastingVelocity`: the chord less the
+  point-mass gravity and its rate of change; pairs more than 10 s apart give none); a Dock
+  branch point gives the docked stack's first coasting samples (or checkpoint conic) after the
+  dock, the first within 10 s, carried back to the dock UT on the conic of that state
+  (`TryStationVelocityAfterDock`; the stack moves with the station, the docking ship's share of
+  the closing speed being its mass fraction), else a recording of the station itself from
+  another tree around the dock UT (`TryStationVelocityAround`), else none. A section that does
+  not coast (`ExoPropulsive`) gives none. With no velocity the distance alone decides. Fixture
+  readings: LSD-2 (`bdock-recorded`) dock source 0.087 m/s from the docked stack (the docking
+  ship's own velocity read 0.93 m/s); LSD-1 (`bdock-relative-recorded`) relative source
+  1.255 m/s (the undock push), dock source 0.152 m/s from the docked stack; all Match.
 
 Built: step 1 (the meeting-point measurement), step 2 (the live orbit match,
 `StationMeetingPoint` / `StationOrbitMatch`), step 3 (the live timing lock, 5.5), step 4 (the
@@ -661,21 +690,32 @@ at the recorded phase against a station that was no longer there.
   decides those); and a meeting recorded on the ground (the carrier's track section at the meeting is
   landed or splashed, a rover docking with a base), whose target reads NotAnOrbit live by
   construction.
-- **What the player sees** (inside the no-new-UI rule): one screen message when a loop stops,
-  "Loop stopped: <station> is no longer on the orbit <mission> was recorded to", and one when it
-  resumes, "Loop resumed: <station> is back on the orbit <mission> was recorded to". A message
-  posts at its transition or never: at most one per mission every 10 real seconds, so a station
-  flickering across the limit posts no message per frame, and a transition inside the window is
-  logged as suppressed and counts as announced; no later build posts it (scene hosts rebuild
-  only when the signature changes, so a held message would surface late, on an unrelated
-  rebuild, about something no longer happening). The memory of what was announced is runtime only and cleared on every scenario
-  load (`StationLoopCancel.ResetForLoad`), so the first reading after a load seeds it without a
-  message. While stopped, the Missions tab's summary hover carries the standing reason in place
-  of the generic "Not aligned" explanation: "Loop stopped: <station> is no longer on the
-  recorded orbit (<what the reading says>); it resumes when the station is back".
+- **What the player sees** (inside the no-new-UI rule; owner request 2026-12-12: say why a loop
+  or route stopped, so the player understands that changing the station it was recorded against
+  is what stopped it): one screen message when a loop stops, naming the cause and the fix, and
+  one when it resumes. The cause reads the class: "Loop stopped: <station> was moved off the
+  orbit <mission> docked with. Put it back on that orbit to resume." (Moved; the owner's wording,
+  2026-12-12), "... now passes the point where <mission> docked at a different speed. Put it
+  back on its old orbit to resume." (Moved by the speed alone), "... now orbits another body.
+  Put it back on the orbit <mission> docked with to resume.", "... is no longer in a stable
+  orbit. ..." and "<station> is gone. <mission> cannot loop without it."; the resume is "Loop
+  resumed: <station> is back on the orbit <mission> docked with." A mission that only met the station (a station-relative
+  approach, no dock) reads "met it on" / "met it" in place of "docked with" / "docked". A
+  message posts at its transition or never: at most one per mission every 10 real seconds, so
+  a station flickering across the limit posts no message per frame, and a transition inside the
+  window is logged as suppressed and counts as announced; no later build posts it (scene hosts
+  rebuild only when the signature changes, so a held message would surface late, on an
+  unrelated rebuild, about something no longer happening). The memory of what was announced is
+  runtime only and cleared on every scenario load (`StationLoopCancel.ResetForLoad`), so the
+  first reading after a load seeds it without a message. While stopped, the Missions tab's
+  summary hover carries the standing reason in place of the generic "Not aligned" explanation:
+  the stop message's words for "the mission" (the hover sits on its row), with the miss of a
+  station moved off its orbit, e.g. "Loop stopped: <station> was moved off the orbit the
+  mission docked with (it now passes 1.2 km away). Put it back on that orbit to resume."
 - **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
   after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
-  `Station loop resumed:` once per change, with the class, miss, limit and reason, rate-limited
+  `Station loop resumed:` once per change, with the class, miss, limit, reason and the speed
+  difference (`speedDelta=` / `speedLimit=` / `speedFrom=`, appended), rate-limited
   over the same 10 s with the mission and the new state in the key (the Missions window rebuilds
   every frame, so a loaded station at the limit would otherwise log every frame; a real change
   still prints at once), and `Station loop screen message:` / `... suppressed` for the message.
@@ -697,13 +737,29 @@ Missions, never the reverse) and does no orbit math. When the reading says not m
 station is one of the route's orbital stops (same pid with a guid that does not conclusively
 differ, links allowed, or the same identity through a link row), the per-crossing eligibility
 check answers the existing `EndpointLost` kind with the detail
-`stop-<i>-endpoint-station-off-orbit:<Class>`: no dispatch, no debit, no delivery, one
-`RouteHeld` row per hold episode and reason (the class, never the miss, so a station drifting
-further writes nothing new), no `RouteEndpointLost` row and no status change. The ghost driver
-selector leaves the route out of the render union, and the Logistics Status cell reads
-"station off its recorded orbit" (hover: "destination station is no longer on the orbit this
-route was recorded to - deliveries resume when it is back") from the moment the reading says
-so. The route runs again at the first crossing after the station matches (Q2). The route clock
+`stop-<i>-endpoint-station-off-orbit:<Class>`, with `:speed` appended for a Moved by the speed
+check alone: no dispatch, no debit, no delivery, one `RouteHeld` row per hold episode and
+reason (the cause, never the miss, so a station drifting further writes nothing new), no
+`RouteEndpointLost` row and no status change. The ghost driver selector leaves the route out of
+the render union, and the Logistics Status cell names the cause from the moment the reading
+says so (owner request 2026-12-12): "station moved off its orbit" (hover: "destination station
+was moved off the orbit this route was recorded to - deliveries resume when it is back on it"),
+"station at a different speed" ("destination station now passes the docking point at a
+different speed - deliveries resume when it is back on its recorded orbit"), "station orbits
+another body", "station not in a stable orbit" and "station gone" ("destination station is gone
+- the route cannot deliver without it"); a detail whose cause does not parse (another build's
+word) keeps the generic "station off its recorded orbit". The route also posts one screen
+message at its transition into the hold and one out of it, the loop's discipline per route id
+(`StationLoopCancel.ObserveRouteHold`, called by the route tick right after the unit resolves
+through `RouteStationOrbitGate.ObserveHold`, which alone knows whether the station is one of
+the route's stops): "Supply route <route> paused: <station> was moved off the orbit the route
+was recorded to. Put it back to resume deliveries." (the other causes as in the hold clause,
+with ". Put it back on its recorded orbit to resume deliveries.", Gone with ". The route cannot
+deliver without it.") and "Supply route <route> resumed: <station> is back on its recorded
+orbit.". The first tick after a load, or after the route stopped running (paused, broken), seeds
+without a message (`ForgetRouteHold`); a route never held never posts; a change of cause while
+held posts nothing. Logs: `Station route hold seeded:`, `Station route hold screen message:` /
+`... suppressed`, `Station route hold reading changed:`, `Station route hold memory dropped:`. The route runs again at the first crossing after the station matches (Q2). The route clock
 resolves its unit, and so re-reads the station, before it checks a crossing, so the check reads
 a current verdict; the selector reads the last build's verdict, so right after a load the ghost
 can show for the one frame before the first build. Timing is unchanged by step 7: the lock of

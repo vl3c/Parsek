@@ -78,7 +78,7 @@ namespace Parsek
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
                     if (!origin && Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
-                        return LogisticsHoldClauses.DestinationStationOffOrbit;
+                        return StationHoldClause(detail, compact: false);
                     if (IsChainGhostHold(detail))
                         return origin
                             ? LogisticsHoldClauses.OriginIsChainGhost
@@ -414,7 +414,7 @@ namespace Parsek
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
                     if (!origin && Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
-                        return LogisticsHoldClauses.CompactDestinationStationOffOrbit;
+                        return StationHoldClause(detail, compact: true);
                     if (IsChainGhostHold(detail))
                         return origin
                             ? LogisticsHoldClauses.CompactOriginIsChainGhost
@@ -529,9 +529,41 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The station hold's clause (looped station dock, owner request 2026-12-12: say what
+        /// changed, so the player learns that moving the station stopped the route): the cause
+        /// the detail carries (<see cref="Logistics.RouteStationOrbitGate.TryParseStationCause"/>),
+        /// long or compact; the generic off-orbit clause when the cause does not parse.
+        /// </summary>
+        private static string StationHoldClause(string detail, bool compact)
+        {
+            if (!Logistics.RouteStationOrbitGate.TryParseStationCause(detail, out StationOrbitClass cls, out bool bySpeed))
+                return compact
+                    ? LogisticsHoldClauses.CompactDestinationStationOffOrbit
+                    : LogisticsHoldClauses.DestinationStationOffOrbit;
+            switch (cls)
+            {
+                case StationOrbitClass.Gone:
+                    return compact ? LogisticsHoldClauses.CompactDestinationStationGone
+                        : LogisticsHoldClauses.DestinationStationGone;
+                case StationOrbitClass.NotAnOrbit:
+                    return compact ? LogisticsHoldClauses.CompactDestinationStationNotInStableOrbit
+                        : LogisticsHoldClauses.DestinationStationNotInStableOrbit;
+                case StationOrbitClass.OtherBody:
+                    return compact ? LogisticsHoldClauses.CompactDestinationStationOrbitsOtherBody
+                        : LogisticsHoldClauses.DestinationStationOrbitsOtherBody;
+                default:
+                    if (bySpeed)
+                        return compact ? LogisticsHoldClauses.CompactDestinationStationAtDifferentSpeed
+                            : LogisticsHoldClauses.DestinationStationAtDifferentSpeed;
+                    return compact ? LogisticsHoldClauses.CompactDestinationStationMoved
+                        : LogisticsHoldClauses.DestinationStationMovedOffOrbit;
+            }
+        }
+
+        /// <summary>
         /// The advice tails a long-form clause carries for the LIVE route ("- delivers
         /// when ...", "- use Re-scan ...", "- it may have moved ...", "- deliveries
-        /// resume when ...", "- the route resumes when ..."). A Route History
+        /// resume when ...", "- the route resumes when ...", "- the route cannot deliver ..."). A Route History
         /// row is past fact, so <see cref="DescribeHoldForHistory"/> cuts the clause at
         /// the first of these.
         /// </summary>
@@ -542,6 +574,7 @@ namespace Parsek
             " - it may have moved,",
             " - deliveries resume when ",
             " - the route resumes when ",
+            " - the route cannot deliver ",
         };
 
         /// <summary>

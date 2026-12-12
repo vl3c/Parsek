@@ -39,6 +39,14 @@ namespace Parsek
         public string BranchPointId;
         /// <summary>Foreign Dock branch points inside the included windows (evidence count).</summary>
         public int ForeignDockCount;
+        /// <summary>Dock: the branch point's merged child (the docked stack), whose first
+        /// coasting samples after the dock give the station's velocity; null when the tree has
+        /// none.</summary>
+        public Recording DockedStack;
+        /// <summary>Dock: a committed recording of the station itself from another tree that
+        /// covers the dock UT (its pid, a launch guid that does not conclusively differ, not
+        /// debris), the second source of the station's velocity; null when none.</summary>
+        public Recording StationRecording;
     }
 
     internal static class StationMeetingDiagnostic
@@ -224,6 +232,8 @@ namespace Parsek
                     Carrier = parent,
                     UT = bp.UT,
                     BranchPointId = bp.Id,
+                    DockedStack = FindDockedStack(tree, bp),
+                    StationRecording = FindStationRecording(tree, committed, bp, partnerGuid),
                 });
             }
             result.Sort((a, c) =>
@@ -254,6 +264,35 @@ namespace Parsek
                 return true;
             }
             return false;
+        }
+
+        // The dock's merged child (the docked stack): the one child recording of the branch point.
+        private static Recording FindDockedStack(RecordingTree tree, BranchPoint bp)
+        {
+            if (bp.ChildRecordingIds == null || bp.ChildRecordingIds.Count != 1 || tree.Recordings == null
+                || string.IsNullOrEmpty(bp.ChildRecordingIds[0]))
+                return null;
+            return tree.Recordings.TryGetValue(bp.ChildRecordingIds[0], out Recording stack) ? stack : null;
+        }
+
+        // A committed recording of the station itself from another tree that covers the dock UT:
+        // the target pid with a launch guid that does not conclusively differ from the partner's,
+        // not debris. The earliest such recording in committed order.
+        private static Recording FindStationRecording(
+            RecordingTree tree, IReadOnlyList<Recording> committed, BranchPoint bp, string partnerGuid)
+        {
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording rec = committed[i];
+                if (rec == null || rec.IsDebris || rec.VesselPersistentId != bp.TargetVesselPersistentId
+                    || string.Equals(rec.TreeId, tree.Id, StringComparison.Ordinal)
+                    || rec.StartUT > bp.UT + WindowEpsilonSeconds || rec.EndUT < bp.UT - WindowEpsilonSeconds)
+                    continue;
+                if (VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, partnerGuid))
+                    continue;
+                return rec;
+            }
+            return null;
         }
 
         // The partner's launch guid: the branch point's stamped guid, else the merged child's when
@@ -311,7 +350,8 @@ namespace Parsek
                 return StationMeetingPointMath.TryFromRelativeSection(
                     candidate.Section, candidate.UT, candidate.OwnerIsStation, bodies, out meeting);
             return StationMeetingPointMath.TryFromDockBranchPoint(
-                candidate.Carrier, candidate.UT, bodies, out meeting);
+                candidate.Carrier, candidate.UT, candidate.DockedStack, candidate.StationRecording,
+                bodies, out meeting);
         }
 
         /// <summary>
@@ -475,10 +515,19 @@ namespace Parsek
               .Append(" offset=").Append(Num(offsetSeconds, "F2")).Append('s')
               .Append(" shift=").Append(Num(shiftSeconds, "F2")).Append('s')
               .Append(" residualAccepted=").Append(Num(residualAccepted, "F2")).Append('s')
-              .Append(" residualLive=").Append(Num(residualLive, "F2")).Append('s');
+              .Append(" residualLive=").Append(Num(residualLive, "F2")).Append('s')
+              .Append(" speedDelta=").Append(WithUnit(Num(match.SpeedDeltaMetersPerSecond, "F3", haveMeeting), "m/s"))
+              .Append(" speedLimit=").Append(Num(StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond, "F2")).Append("m/s")
+              .Append(" speedFrom=").Append(haveMeeting ? meeting.VelocitySource.ToString() : "n/a");
             if (haveMeeting && !string.IsNullOrEmpty(match.Reason))
                 sb.Append(" reason='").Append(match.Reason).Append('\'');
             return sb.ToString();
+        }
+
+        // "n/a" carries no unit (a log reader sees "speedDelta=n/a", not "n/am/s").
+        private static string WithUnit(string value, string unit)
+        {
+            return value == "n/a" ? value : value + unit;
         }
 
         private static string Num(double v, string format, bool present = true)

@@ -250,6 +250,13 @@ namespace Parsek.Tests
             Assert.Contains("VesselOrbital(" + StationPid + "@Kerbin)", extract);
             Assert.Contains(logLines, l => l.Contains("StationMeeting: mission='BDock Loop' tree=" + Lsd1Tree)
                 && l.Contains(" lock=Locked "));
+            // The speed check over the real station: the meeting is the Relative approach's start,
+            // the station's velocity its own reconstructed samples there; the undock-returned
+            // piece took the undock push after the recorded dock, measured 1.255 m/s, under the
+            // 2 m/s limit (it read Moved under 0.4 m/s).
+            double speed = F.ParseSpeedDelta(logLines.First(l => l.Contains("StationMeeting: mission='BDock Loop' tree=" + Lsd1Tree)
+                && l.Contains(" lock=Locked ")), out StationVelocitySource from);
+            F.AssertSpeedReading(output, "LSD-1 relative source", speed, from, StationVelocitySource.SectionSamples, 1.0, 1.5);
 
             Assert.NotNull(unit.RelaunchSchedule);
             Assert.True(unit.RelaunchSchedule.IsStationLocked);

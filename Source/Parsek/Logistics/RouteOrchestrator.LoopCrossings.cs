@@ -22,9 +22,13 @@ namespace Parsek.Logistics
             internal readonly string ClockArgs;
             internal readonly string NonCross;
             internal readonly string NonCrossMulti;
+            // The backing mission id the station hold observation reads, kept so a tick
+            // allocates no id string.
+            internal readonly string BackingMissionId;
 
-            internal LoopRouteLogKeys(string routeId)
+            internal LoopRouteLogKeys(string routeId, string backingMissionId)
             {
+                BackingMissionId = backingMissionId;
                 SkipStatus = ParsekLog.ComposeKey(Tag, "loop-skip-status-" + routeId);
                 ClockArgs = ParsekLog.ComposeKey(Tag, "route-loop-clock-args-" + routeId);
                 NonCross = ParsekLog.ComposeKey(Tag, "loop-noncross-" + routeId);
@@ -41,7 +45,7 @@ namespace Parsek.Logistics
             string id = route.Id ?? string.Empty;
             if (!loopRouteLogKeys.TryGetValue(id, out LoopRouteLogKeys keys))
             {
-                keys = new LoopRouteLogKeys(id);
+                keys = new LoopRouteLogKeys(id, RouteBackingMission.MissionIdFor(route));
                 loopRouteLogKeys[id] = keys;
             }
             return keys;
@@ -74,6 +78,9 @@ namespace Parsek.Logistics
             if (!RouteStatusPolicy.GhostDriving(route.Status))
             {
                 skipped++;
+                // A route that does not run announces no station hold; when it runs again its
+                // first observation seeds without a message.
+                StationLoopCancel.ForgetRouteHold(route.Id);
                 // A paused route takes this branch every tick: the message is built only
                 // when the line emits.
                 ParsekLog.VerboseRateLimitedComposed(Tag, logKeys.SkipStatus, route,
@@ -92,6 +99,10 @@ namespace Parsek.Logistics
                 return;
             }
             GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
+
+            // The resolve just read the backing mission's station (on a rebuild): one screen
+            // message when the route enters or leaves its station hold (RouteStationOrbitGate).
+            RouteStationOrbitGate.ObserveHold(route, logKeys.BackingMissionId);
 
             // WHICH CLOCK THE DELIVERY SIDE ACTUALLY RAN. Change-based, so a v0
             // same-body route prints one `arrivalHoldSeconds=0 ...` line per route per
