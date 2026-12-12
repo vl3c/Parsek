@@ -1,0 +1,81 @@
+schema = 1
+id = "TL-3-timeline-funds-science-columns"
+tier = "daily"
+# THE TIMELINE'S FUNDS AND SCIENCE COLUMNS (owner request 2026-12-12). Each Timeline row shows,
+# right after its date, the funds and science the player could spend at that moment: the
+# balance then less what later committed rows spend (the ledger's SpendableCurve), short and
+# rounded down (950, 12.5k, 1.52m), blank while it repeats the row above.
+#
+# THE HOST is stock-screen-census (Career, booted at the Space Center, save clock UT 409.56):
+# career-earned-ksc's past ledger plus a committed FUTURE of spends - basicRocketry researched
+# at 30000 (science), a hire at 70000 and the Tracking Station upgrade at 90000 (funds), a
+# part purchase at 110000 - so the columns have holds to show on both sides of the now line.
+#
+# WHAT IT GATES.
+#  1. Both columns draw in Career and both ledger curves exist when the window opens: the
+#     refresh line names entries, fundsCurve=True scienceCurve=True and both columns on.
+#  2. The column's value at the clock equals the module's own available (the stock funds and
+#     science hover's Total less Reserved): fundsMatch=True and scienceMatch=True on the same
+#     line. With the committed future spends ahead, available is below the running balance,
+#     so the match proves the hold is in the column.
+#  3. The screenshot shows the columns and header for the owner to judge.
+#
+# Not covered here (xUnit `SpendableCurveTests`, `TimelineResourceColumnsTests`): the value at
+# every other UT, the short format, the blank-repeat rule, the game-mode gate.
+#
+# FAST-LANE CHECKLIST: (1) no flight, a Space Center boot and four UI ops; (2) no waits;
+# (6) deterministic, retry once only for the boot.
+#
+# STATUS: AUTHORED 2026-12-12, NEVER FLOWN.
+description = "The Timeline's Funds and Science columns: on stock-screen-census (Career, committed future spends) at the Space Center, opening the Timeline draws both columns from the ledger's spendable curves, and the value at the clock equals the stock funds and science hover's available for both pools."
+instanceProfile = "stock-minimal"
+tags = ["ui", "timeline", "ui-action", "career", "ledger", "TL-3", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/stock-screen-census"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "timeline" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "ksc-timeline-funds-science-columns" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "state", window = "timeline", key = "scrollY", value = "0" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "ksc-timeline-funds-science-top" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "close", window = "timeline" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Nothing here records; the host saves 3 recordings (KB-3 / KB-4 count the same).
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Timeline\\] Resource columns refreshed: entries=[1-9][0-9]* fundsCurve=True scienceCurve=True fundsColumn=True scienceColumn=True fundsNow=[0-9]+\\.[0-9] fundsAvailable=[0-9]+\\.[0-9] fundsMatch=True scienceNow=[0-9]+\\.[0-9] scienceAvailable=[0-9]+\\.[0-9] scienceMatch=True",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=ksc-timeline-funds-science-columns",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "fundsMatch=False",
+  "scienceMatch=False",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

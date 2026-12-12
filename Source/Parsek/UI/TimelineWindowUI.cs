@@ -141,7 +141,9 @@ namespace Parsek
             return isPlayerAction ? TimelineSourceToggle.Actions : TimelineSourceToggle.Events;
         }
 
-        internal const float DefaultWindowWidth = 820f;
+        // 820 before the Funds / Science columns (owner request 2026-12-12) added two
+        // ResourceColumnFallbackWidth-wide columns and their gaps after the time column.
+        internal const float DefaultWindowWidth = 940f;
         // The filter area is three rows (DrawFilterBar, DrawTimeRangeFilterBar). Every
         // button in them has one width, the cell of a six-cell grid over the window
         // (FilterRowCellWidth), and every row is left-aligned: a row of fewer than six
@@ -149,8 +151,10 @@ namespace Parsek
         // The widest labels are ten characters ("Recordings", "Strategies", "Milestones"),
         // about 75 px in the button style, well inside the 93 px cell floor. Six floor
         // cells plus the 28 px margin budget and 22 px window chrome is 608, so the window
-        // floor is 610 and no row has to widen the window past its own drag minimum.
-        internal const float MinWindowWidth = 610f;
+        // floor would be 610; the Funds / Science columns take about 120 px more of every
+        // row, so the floor is 730, which keeps the event text as much room at the minimum
+        // as it had before the columns.
+        internal const float MinWindowWidth = 730f;
         internal const float MinWindowHeight = 150f;
         private const float ApproxRowHeight = 20f;
         // The time column fits the widest date label (KSP's compact date, a three-digit
@@ -159,6 +163,32 @@ namespace Parsek
         private const string TimeColumnWidestLabel = "Y999, D999, 00:00";
         private const float TimeColumnFallbackWidth = 120f;
         private float timeColumnWidth = TimeColumnFallbackWidth;
+
+        // Funds / Science columns (TimelineResourceColumns): what the player could spend at
+        // each row's time, from the ledger's SpendableCurve. Each column is as wide as its
+        // widest cell ("99.9k") or its header, measured once; the cell texts are computed per
+        // entry when the cached timeline or a curve changes, never per frame.
+        internal const float ResourceColumnFallbackWidth = 52f;
+        internal const float ResourceColumnGap = 8f;
+        private float resourceColumnWidth = ResourceColumnFallbackWidth;
+        private List<TimelineEntry> resourceCellsTimeline;
+        private SpendableCurve resourceCellsFundsCurve;
+        private SpendableCurve resourceCellsScienceCurve;
+        private string[] fundsCellText;
+        private string[] scienceCellText;
+        private bool drawFundsColumn;
+        private bool drawScienceColumn;
+        private string previousFundsCell;
+        private string previousScienceCell;
+        private int firstRowInView;
+        // Row tops / heights of the entry rows drawn on the last Repaint (draw order); the
+        // first row in view prints its numbers even inside a blank run.
+        private readonly List<float> repaintRowTops = new List<float>();
+        private readonly List<float> repaintRowHeights = new List<float>();
+        private readonly List<float> measuredRowTops = new List<float>();
+        private readonly List<float> measuredRowHeights = new List<float>();
+        private readonly Dictionary<GUIStyle, GUIStyle> rightAlignedStyles =
+            new Dictionary<GUIStyle, GUIStyle>();
         // Every row action (W, FF, R, Fly, Seal, Go to) is one Missions Interact pair
         // button wide, so the Timeline's actions line up with the Missions tab's.
         private const float RowActionButtonWidth = MissionsWindowUI.InteractPairButtonWidth;
@@ -723,6 +753,10 @@ namespace Parsek
 
             timeColumnWidth = ResolveTimeColumnWidth(
                 timelineGrayStyle.CalcSize(new GUIContent(TimeColumnWidestLabel)).x);
+            resourceColumnWidth = ResolveResourceColumnWidth(
+                timelineGrayStyle.CalcSize(new GUIContent(TimelineResourceColumns.WidestCellText)).x,
+                Math.Max(timelineGrayStyle.CalcSize(new GUIContent(TimelineResourceColumns.FundsHeader)).x,
+                    timelineGrayStyle.CalcSize(new GUIContent(TimelineResourceColumns.ScienceHeader)).x));
 
             // Toggle button: "on" state reuses the button's own rounded-corner texture
             // but tints it darker via the on-state background color trick. Explicit
@@ -853,6 +887,13 @@ namespace Parsek
                     $"Cache rebuilt: {cachedTimeline.Count} entries, " +
                     $"{recordingById.Count} recordings indexed");
             }
+
+            // The Funds / Science columns follow the game mode (Career both, Science mode
+            // science only, Sandbox none); one read per pass, so Layout and Repaint agree.
+            Game.Modes? columnsMode = GetCurrentGameMode();
+            drawFundsColumn = TimelineResourceColumns.ShowsFunds(columnsMode);
+            drawScienceColumn = TimelineResourceColumns.ShowsScience(columnsMode);
+            RefreshResourceCellsIfStale();
 
             // Zone 3: Entry List
             DrawEntryList();
@@ -1891,6 +1932,21 @@ namespace Parsek
             if (measureOpenScroll)
                 openScrollRowTops.Clear();
 
+            DrawResourceColumnHeader();
+
+            // The first row in view prints its numbers even inside a run of equal ones,
+            // measured on the last Repaint (one frame behind a scroll, which is invisible).
+            firstRowInView = TimelineResourceColumns.FirstRowInView(
+                measuredRowTops, measuredRowHeights, timelineScrollPos.y);
+            previousFundsCell = null;
+            previousScienceCell = null;
+            bool measureRows = Event.current.type == EventType.Repaint;
+            if (measureRows)
+            {
+                repaintRowTops.Clear();
+                repaintRowHeights.Clear();
+            }
+
             timelineScrollPos = GUILayout.BeginScrollView(timelineScrollPos, GUILayout.ExpandHeight(true));
 
             // Dark list-area background (matches Career State / Recordings body look).
@@ -1923,12 +1979,21 @@ namespace Parsek
                 {
                     DrawNowDivider(currentUT);
                     dividerDrawn = true;
+                    // The first row after the divider prints its numbers.
+                    previousFundsCell = null;
+                    previousScienceCell = null;
                 }
 
                 bool isFuture = entry.UT > currentUT;
-                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime, drawRowCounts[r]);
+                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime, drawRowCounts[r], r);
                 if (measureOpenScroll && !dividerDrawn)
                     openScrollRowTops.Add(GUILayoutUtility.GetLastRect().y);
+                if (measureRows)
+                {
+                    Rect rowRect = GUILayoutUtility.GetLastRect();
+                    repaintRowTops.Add(rowRect.y);
+                    repaintRowHeights.Add(rowRect.height);
+                }
             }
 
             // Draw divider at the end if all entries are in the past
@@ -1941,6 +2006,14 @@ namespace Parsek
 
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
+
+            if (measureRows)
+            {
+                measuredRowTops.Clear();
+                measuredRowTops.AddRange(repaintRowTops);
+                measuredRowHeights.Clear();
+                measuredRowHeights.AddRange(repaintRowHeights);
+            }
 
             if (measureOpenScroll)
             {
@@ -2236,9 +2309,138 @@ namespace Parsek
             catch { return entryUT.ToString("F0", System.Globalization.CultureInfo.InvariantCulture); }
         }
 
+        /// <summary>Pure: a resource column's width from its widest cell and header, with
+        /// a few pixels of slack; the fallback when the measure is unusable.</summary>
+        internal static float ResolveResourceColumnWidth(float measuredWidestCell, float measuredWidestHeader)
+        {
+            float w = Math.Max(measuredWidestCell, measuredWidestHeader);
+            if (float.IsNaN(w) || float.IsInfinity(w) || w <= 0f)
+                return ResourceColumnFallbackWidth;
+            return (float)System.Math.Ceiling(w) + 4f;
+        }
+
+        /// <summary>Pure: a row's cell text, empty when the array does not cover it.</summary>
+        internal static string CellText(string[] cells, int entryIndex)
+        {
+            if (cells == null || entryIndex < 0 || entryIndex >= cells.Length) return "";
+            return cells[entryIndex] ?? "";
+        }
+
+        /// <summary>
+        /// Pure: the Funds / Science cell text of every entry, from the curves (null when a
+        /// curve is missing, so the column stays blank).
+        /// </summary>
+        internal static string[] ComputeResourceCells(IReadOnlyList<TimelineEntry> entries, SpendableCurve curve)
+        {
+            if (entries == null || curve == null) return null;
+            var cells = new string[entries.Count];
+            for (int i = 0; i < entries.Count; i++)
+            {
+                TimelineEntry e = entries[i];
+                cells[i] = e == null ? "" : TimelineResourceColumns.FormatCompact(curve.SpendableAt(e.UT));
+            }
+            return cells;
+        }
+
+        /// <summary>Recomputes the cell texts when the cached timeline or a ledger curve
+        /// changed (each recalculation installs a new curve object).</summary>
+        private void RefreshResourceCellsIfStale()
+        {
+            SpendableCurve funds = LedgerOrchestrator.Funds?.SpendableCurve;
+            SpendableCurve science = LedgerOrchestrator.Science?.SpendableCurve;
+            if (ReferenceEquals(resourceCellsTimeline, cachedTimeline)
+                && ReferenceEquals(resourceCellsFundsCurve, funds)
+                && ReferenceEquals(resourceCellsScienceCurve, science))
+                return;
+            resourceCellsTimeline = cachedTimeline;
+            resourceCellsFundsCurve = funds;
+            resourceCellsScienceCurve = science;
+            fundsCellText = ComputeResourceCells(cachedTimeline, funds);
+            scienceCellText = ComputeResourceCells(cachedTimeline, science);
+
+            double nowUT = double.NaN;
+            try { nowUT = Planetarium.GetUniversalTime(); } catch { }
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            ParsekLog.Verbose("Timeline",
+                "Resource columns refreshed: entries=" + (cachedTimeline?.Count ?? 0).ToString(ic)
+                + " fundsCurve=" + (funds != null) + " scienceCurve=" + (science != null)
+                + " fundsColumn=" + drawFundsColumn + " scienceColumn=" + drawScienceColumn
+                + " " + DescribeNowAgreement("funds", funds, LedgerOrchestrator.Funds?.GetAvailableFunds(), nowUT)
+                + " " + DescribeNowAgreement("science", science, LedgerOrchestrator.Science?.GetAvailableScience(), nowUT));
+        }
+
+        /// <summary>
+        /// Pure: "fundsNow=X fundsAvailable=Y fundsMatch=True" - the column's value at the clock next to
+        /// the module's own available (the stock widget hover's Total less Reserved), so a log
+        /// shows the two agree. match is within half a unit (the cell floors to whole units).
+        /// </summary>
+        internal static string DescribeNowAgreement(string pool, SpendableCurve curve, double? available, double nowUT)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            if (curve == null || !available.HasValue || double.IsNaN(nowUT))
+                return pool + "Now=n/a";
+            double atNow = curve.SpendableAt(nowUT);
+            bool match = Math.Abs(atNow - available.Value) < 0.5;
+            return pool + "Now=" + atNow.ToString("F1", ic)
+                + " " + pool + "Available=" + available.Value.ToString("F1", ic)
+                + " " + pool + "Match=" + match;
+        }
+
+        private GUIStyle RightAligned(GUIStyle style)
+        {
+            GUIStyle right;
+            if (style == null) return null;
+            if (!rightAlignedStyles.TryGetValue(style, out right))
+            {
+                right = new GUIStyle(style) { alignment = TextAnchor.UpperRight };
+                rightAlignedStyles[style] = right;
+            }
+            return right;
+        }
+
+        /// <summary>One Funds / Science cell: always one Label (Layout and Repaint draw the
+        /// same controls), its text blank while it repeats the row above.</summary>
+        private void DrawResourceCell(string text, ref string previous, bool force, GUIStyle style)
+        {
+            bool print = TimelineResourceColumns.ShouldPrint(text, previous, force);
+            GUILayout.Space(ResourceColumnGap);
+            GUILayout.Label(print ? text : "", RightAligned(style), GUILayout.Width(resourceColumnWidth));
+            if (!string.IsNullOrEmpty(text))
+                previous = text;
+        }
+
+        /// <summary>The Funds / Science header above the list, aligned with the columns.
+        /// Drawn outside the scroll view so it stays in sight.</summary>
+        private void DrawResourceColumnHeader()
+        {
+            if (!drawFundsColumn && !drawScienceColumn) return;
+            GUILayout.BeginHorizontal();
+            // The rows sit inside the scroll view's box: start the header where they do.
+            RectOffset boxPad = GUI.skin.box.padding;
+            RectOffset boxMargin = GUI.skin.box.margin;
+            GUILayout.Space(boxPad.left + boxMargin.left);
+            GUILayout.Label("", timelineGrayStyle, GUILayout.Width(timeColumnWidth));
+            if (drawFundsColumn)
+            {
+                GUILayout.Space(ResourceColumnGap);
+                GUILayout.Label(new GUIContent(TimelineResourceColumns.FundsHeader,
+                    TimelineResourceColumns.FundsHeaderTooltip),
+                    RightAligned(timelineGrayStyle), GUILayout.Width(resourceColumnWidth));
+            }
+            if (drawScienceColumn)
+            {
+                GUILayout.Space(ResourceColumnGap);
+                GUILayout.Label(new GUIContent(TimelineResourceColumns.ScienceHeader,
+                    TimelineResourceColumns.ScienceHeaderTooltip),
+                    RightAligned(timelineGrayStyle), GUILayout.Width(resourceColumnWidth));
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+
         private void DrawEntryRow(
             TimelineEntry entry, int rowIndex, bool isFuture, double currentUT, bool showCountdownTime,
-            int repeatCount)
+            int repeatCount, int drawRow)
         {
             GUILayout.BeginHorizontal();
 
@@ -2271,6 +2473,13 @@ namespace Parsek
             string time = FormatTimelineEntryTimeLabel(entry.UT, currentUT, showCountdownTime);
             GUILayout.Label(time, showCountdownTime ? timelineCountdownStyle : style,
                 GUILayout.Width(timeColumnWidth));
+
+            // Funds / Science columns, right-aligned, blank while they repeat the row above.
+            bool forcePrint = drawRow == firstRowInView;
+            if (drawFundsColumn)
+                DrawResourceCell(CellText(fundsCellText, rowIndex), ref previousFundsCell, forcePrint, style);
+            if (drawScienceColumn)
+                DrawResourceCell(CellText(scienceCellText, rowIndex), ref previousScienceCell, forcePrint, style);
 
             // Visual spacer between UT and description — matches the breathing room
             // that appears before the R / FF / L / Go to buttons on the far right.

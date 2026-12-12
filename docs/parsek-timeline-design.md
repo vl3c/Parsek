@@ -319,9 +319,25 @@ Timeline (section 3).
   the current time, so it hides future rows. The same range filters the Missions window's
   Recordings tab.
 
-**Zone 2: Entry List** - a flat chronological list (no header row, no sort controls) with a
-`-- <date> (now)` divider at the current UT. Each row is a time label as wide as the widest date (`Y999, D999, 00:00`, measured once), the description
-and right-aligned action buttons. Identical rows at the same time draw once with an `(xN)`
+**Zone 2: Entry List** - a flat chronological list (no sort controls) with a
+`-- <date> (now)` divider at the current UT. Each row is a time label as wide as the widest date (`Y999, D999, 00:00`, measured once), the Funds and Science columns, the description
+and right-aligned action buttons.
+
+The Funds and Science columns (owner request 2026-12-12; placement after the date, owner's
+pick over "between the description and the buttons", whose button count varies per row) show
+what the player could spend at the row's UT: the running balance there less the deepest dip
+the later committed rows take it to, floored at 0 (`SpendableCurve`, built from every ledger
+walk: the visible walk's own balances up to the cutoff, the projection's counted deltas after
+it, so at the clock it is exactly the stock widget hover's Total less Reserved). It is what a
+rewind to that row would leave spendable, so it never falls down the list: a purchase's cost
+is held back from the start and the purchase row does not lower it. The cells are short and
+floored (three significant digits: `950`, `9999`, `12.5k`, `250k`, `1.52m`,
+`TimelineResourceColumns.FormatCompact`), right-aligned in columns as wide as `99.9k` or the
+header, and a cell repeating the drawn row above is blank; the first row in view and the first
+row after the now divider always print. A fixed `Funds` / `Science` header above the list,
+outside the scroll view, names the columns (hover: what the number means). Career shows both
+columns, Science mode Science only, Sandbox neither. The window opens 940 px wide (820 before
+the columns) and its minimum is 730 px, so the description keeps the room it had. Identical rows at the same time draw once with an `(xN)`
 count (`TimelineWindowUI.CollapseRepeatedRows`; owner request 2026-12-04, a tourism contract's
 per-tourist objectives read four times): same source, type, text, colour and style, less than
 1 s apart, on the same side of now, and for recording rows the same recording. The fold is
@@ -403,7 +419,8 @@ Demoted one tier (T1 -> T2). Rendered grey. The row's hover says why it was not 
 
 - **Career**: every row type and all five Career categories.
 - **Science mode**: fund / reputation / contract / strategy entries never appear; the Career
-  view offers Facilities / Milestones / Tech.
+  view offers Facilities / Milestones / Tech; only the Science column shows (section 5.1).
+- Career shows both the Funds and Science columns; Sandbox shows neither.
 - **Sandbox**: no Career view; only recording lifecycle events are shown.
 
 ---
@@ -412,7 +429,8 @@ Demoted one tier (T1 -> T2). Rendered grey. The row's hover says why it was not 
 
 - **Vessel-level telemetry**: part events and segment events - Recordings tab only. A flag
   plant is the exception: it is a Details row (section 4.2).
-- **Resource sparkline / graphs**: deferred.
+- **Resource sparkline / graphs**: deferred (the Funds / Science columns, section 5.1, give
+  the spendable number per row instead).
 - **Individual event deletion**: read-only.
 - **Sorting by columns**: always UT order.
 - **Live UT marker during warp**: jumps on warp exit.
