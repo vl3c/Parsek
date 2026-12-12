@@ -809,18 +809,26 @@ namespace Parsek
             throw UnknownKind(kind);
         }
 
+        private const string SwitchSegmentSessionStaleDrop =
+            ", then ParsekScenario.DropStaleLoadedSwitchSegmentSession (tail sweep) clears one whose segment "
+            + "recording is committed and held by no live tree (todo REWIND-RESURRECTS-CLEARED-SWITCH-SESSION)";
+
         private static LoadReconcileDecision DecideSwitchSegmentSession(LoadKind kind)
         {
             switch (kind)
             {
-                case LoadKind.Cold:
                 case LoadKind.PlainRewind:
+                    return Today(LoadReconcileAction.Clear,
+                        StagingFromNode + ", then ParsekScenario.DropStaleLoadedSwitchSegmentSession clears it "
+                        + "at the end of the plain-rewind branch: the segment lies in the future the rewind leaves "
+                        + "(todo REWIND-RESURRECTS-CLEARED-SWITCH-SESSION)");
+                case LoadKind.Cold:
                 case LoadKind.ReFlyStart:
                 case LoadKind.DiscardReFly:
                 case LoadKind.StockRevert:
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
-                    return Today(LoadReconcileAction.Save, StagingFromNode);
+                    return Today(LoadReconcileAction.Save, StagingFromNode + SwitchSegmentSessionStaleDrop);
             }
             throw UnknownKind(kind);
         }

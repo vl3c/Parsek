@@ -119,6 +119,38 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Drops a switch-segment session the load installed from a save that no longer
+        /// describes the live game (todo REWIND-RESURRECTS-CLEARED-SWITCH-SESSION): a plain
+        /// rewind's (the segment lies in the future the rewind leaves, and the rewind's scene
+        /// exit already cleared the in-memory one), or one whose segment recording is committed
+        /// and held by no live tree (the scene exit committed it after the save was written).
+        /// Runs once the load has restored its trees: at the end of the plain-rewind branch and
+        /// in the shared tail after the load-time sweep. Returns the drop reason, or null.
+        /// </summary>
+        internal string DropStaleLoadedSwitchSegmentSession(bool plainRewind, string site)
+        {
+            SwitchSegmentSession session = activeSwitchSegmentSession;
+            if (session == null)
+                return null;
+            string reason = SwitchSegmentAttempts.ClassifyStaleLoadedSession(
+                session,
+                plainRewind,
+                RecordingStore.IsCommittedRecordingId,
+                SwitchSegmentAttempts.IsRecordingHeldByLiveTree);
+            if (reason == null)
+            {
+                ParsekLog.Verbose("SwitchSegment",
+                    $"loaded session kept: sessionId={session.SessionId:D} " +
+                    $"segment={session.ActiveSegmentRecordingId ?? "<null>"} site={site ?? "<none>"}");
+                return null;
+            }
+            ClearSwitchSegmentSession(
+                $"stale-loaded-session: {reason} segment={session.ActiveSegmentRecordingId ?? "<null>"} " +
+                $"tree={session.TreeId ?? "<null>"} site={site ?? "<none>"}");
+            return reason;
+        }
+
+        /// <summary>
         /// Called by <see cref="LoadRewindStagingState"/> right after the intent
         /// marker is loaded. Applies the documented cross-run / TTL / UT
         /// regression staleness checks and clears the marker with the

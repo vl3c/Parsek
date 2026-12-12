@@ -88,7 +88,15 @@ namespace Parsek
             // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the primary is the Relative
             // section's body-fixed shadow, so it turns iff the section's anchor (the parent) is
             // drawn turned, and the debris stays beside its parent.
+            // M4b phasing knob: the shadow is body-fixed samples like any Absolute point, so it is
+            // derotated by the frame shift the engine stamped on the state (a loop member replayed
+            // after a loiter extension, a station approach carrier at its skewed UT); without it
+            // the samples ride the planet's extra rotation (LSD-1's lead: 5753 s, 96 deg, about
+            // 1064 km off the live station). The caller's ambient is restored, so a nested call
+            // (the station approach positioner) keeps its own.
             InterpolationResult interpResult;
+            double savedBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
+            activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
             BeginRelativeLoopTurnBack(state, playbackUT, target.RecordingId, target.Section);
             try
             {
@@ -108,6 +116,7 @@ namespace Parsek
             finally
             {
                 EndLoopTurnBack();
+                activeBodyFixedShiftSeconds = savedBodyFixedShiftSeconds;
             }
             state.playbackIndex = absolutePlaybackIdx;
             // ---- Trace-Sep: log debris playback positioning + bracketing samples ----
