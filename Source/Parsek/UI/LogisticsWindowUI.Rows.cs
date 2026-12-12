@@ -194,7 +194,9 @@ namespace Parsek
         ///   unarmed Paused route; otherwise it is greyed with its reason (running,
         ///   sending, armed, or "Stopped: ..." on a broken route).</item>
         ///   <item>Line 2: [Go to] (the mission the route repeats, on the Missions tab)
-        ///   and [Log] (the route's Route History window).</item>
+        ///   and [Watch] (owner request 2026-12-12: follows the route's ghost; live in flight
+        ///   while it flies, greyed with its reason otherwise). The Log moved to the detail
+        ///   block.</item>
         /// </list>
         /// Every cell is exactly one button in every state, so a state change never
         /// changes the control count between a frame's Layout and Repaint passes; every
@@ -276,18 +278,12 @@ namespace Parsek
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
 
-            // ---- line 2: Go to, then Log (the Route History) ----
+            // ---- line 2: Go to, then Watch (the route's ghost) ----
             GUILayout.BeginHorizontal();
             GUILayout.Space(MissionsWindowUI.InteractCellInset);
             DrawRouteGoToButton(route, leg, pair);
             GUILayout.Space(MissionsWindowUI.InteractButtonGap);
-            if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.LogButtonLabel,
-                    "This route's history: every run it sent, picked up and delivered, with its pauses."),
-                    interactPairButtonStyle, GUILayout.Width(pair)))
-            {
-                ParsekLog.Info("UI", $"Route Log button: route={(string.IsNullOrEmpty(route.Id) ? "<null>" : route.Id)} opens Route History");
-                parentUI.OpenRouteHistoryWindow(route.Id, route.Name);
-            }
+            DrawRouteWatchButton(route, pair);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
 

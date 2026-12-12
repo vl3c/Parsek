@@ -328,6 +328,27 @@ namespace Parsek.Tests
                 out watching, out farRefusal);
         }
 
+        // catches: the supply route Watch (Logistics, 2026-12-12) showing while no member
+        // ghost flies, or hiding while a member ghost flies but cannot be watched (a
+        // non-member ghost never counts).
+        [Fact]
+        public void AnyGhost_CountsMemberGhostsWatchableOrNot()
+        {
+            int t = MissionsWindowUI.PickMissionWatchTarget(3, i => i != 2, -1,
+                i => i == 1 || i == 2, i => false,
+                (int i, out string r) => { r = null; return true; },
+                out bool watching, out bool anyGhost, out string why);
+            Assert.Equal(-1, t);
+            Assert.True(anyGhost);
+            Assert.False(watching);
+
+            MissionsWindowUI.PickMissionWatchTarget(3, i => i != 2, -1,
+                i => i == 2, i => true,
+                (int i, out string r) => { r = null; return true; },
+                out _, out bool onlyNonMember, out _);
+            Assert.False(onlyNonMember);
+        }
+
         // catches: the Missions Watch keeping the ship's-body term (a mission whose lander is
         // at the Mun greyed "Nothing from this mission is flying right now").
         [Fact]
