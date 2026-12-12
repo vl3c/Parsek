@@ -470,7 +470,7 @@ namespace Parsek
         //   Advanced line 1: title ...  [B: Warp to...               ] [C: Profile]
         //   Advanced line 2: summary .. [B: Loop [x] every [10] [sec] ] [C: Log    ]
         //   Basic    line 1: title ...                                  [C: Profile]
-        //   Basic    line 2: summary .. [Run by route]                  [C: Log    ]
+        //   Basic    line 2: summary .. [Route]                         [C: Log    ]
         // Column C (Profile over Log) draws in BOTH modes at one width, so the two modes put
         // the buttons in the same place; column B (Warp to... over the loop row) is Advanced
         // only. Every grid control has zero horizontal margin (loopGridButtonStyle,
@@ -913,7 +913,7 @@ namespace Parsek
             // margin, so the grid's columns are exactly their constants wide on both lines.
             loopGridButtonStyle = new GUIStyle(interactButtonStyle);
             // The loop row: see LoopGridColumnBWidth. The labels are centred on the line
-            // (MiddleLeft, zero vertical padding), "Loop" and "Looped by route" start flush at the
+            // (MiddleLeft, zero vertical padding), "Loop" starts flush at the
             // row's left edge (Warp's left edge), and "every" keeps a small inset after the
             // checkbox. The field, unit button and checkbox drop their vertical margin; each sits
             // in a fixed 22 px slot that centres it (BeginLoopCellSlot).
@@ -1014,7 +1014,7 @@ namespace Parsek
 
             // Inline header-bar label (non-bold), vertically centered + stretched so "Loop" and the
             // read-only locked period label share a baseline with each other and the centered buttons.
-            // Non-wrapping: on a mission's second line these labels ("Loop", "Looped by route",
+            // Non-wrapping: on a mission's second line these labels ("Loop",
             // the locked "~13d-19d (Mun window, varies)" period) share the name cell with the
             // wrapping summary, and a wrapping label there was squeezed into two clipped lines
             // (GUI-17, 2026-09-30). Non-wrapping, each takes its one-line width and the summary
@@ -1203,7 +1203,7 @@ namespace Parsek
         /// to... included: a mission has a next launch only once it loops), and a Basic player reaches the
         /// same flights through Watch, the Log, the Timeline and Logistics without it.</para>
         /// <para>Scope, stated positively so a later reader does not widen it by accident:
-        /// the "Looped by route" status label, Watch, Rewind / Forward, Log, Archive,
+        /// the Route button, Watch, Rewind / Forward, Log, Archive,
         /// Re-Fly, the chapter headers and the Docked partner rows all stay. A mission
         /// looped in Advanced keeps looping after the switch (philosophy 1: visibility
         /// only, never behavior) and its ghosts keep flying where Watch reaches them.
@@ -1514,11 +1514,11 @@ namespace Parsek
         private readonly Dictionary<string, string> lastMissionLoopRowState =
             new Dictionary<string, string>(System.StringComparer.Ordinal);
 
-        /// <summary>The route label's Advanced text (the loop row's vocabulary).</summary>
-        internal const string RouteBoundLabelAdvanced = "Looped by route";
+        /// <summary>The Route button's label, both modes: Basic reads no loop word.</summary>
+        internal const string RouteButtonLabel = "Route";
 
-        /// <summary>The route label's Basic text: Basic reads no loop word.</summary>
-        internal const string RouteBoundLabelBasic = "Run by route";
+        /// <summary>What a Route press does, the last sentence of its hover.</summary>
+        internal const string RouteButtonActionTooltip = "Shows it in the Logistics window.";
 
         // Last logged "Warp to..." state per mission id ("enabled" or the greyed reason), so the
         // per-frame enable decision logs only when it changes.

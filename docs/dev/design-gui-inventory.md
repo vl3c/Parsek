@@ -560,7 +560,8 @@ not these lines.
   now and the Recordings Status of a flight still ahead all read it. The Log's `T+h:mm:ss`
   elapsed clock is a different thing (time since the mission's first event) and keeps its form.
 - One cross-link spelling, `Go to` (the Missions partner rows, the Logistics route, the
-  Timeline rows).
+  Timeline rows). The one exception is the Missions bar's `Route` (owner request 2026-12-12),
+  named for what it opens beside `Profile` and `Log`.
 - One palette: status colours come from `ParsekUI.StatusColor` (green good / active, yellow
   caution, red broken / dead, grey inert, cyan informational or player-made, violet the
   Logistics Paused accent); muted text (second lines, detail lines, empty-list sentences) is
@@ -751,16 +752,19 @@ of the period slot (`Loop [x] every ~13d-19d`); its qualifier (`Mun window, vari
 horizontal margin and is centred on its 22 px line (the checkbox, field and unit button each in
 a 22 px centring slot), so nothing moves between looping off and on, Auto and manual, or
 locked. `Warp to...` draws in every Advanced state and is greyed with its reason when it
-cannot act. A route-bound tree draws `Looped by route` across the whole loop row instead of
-the toggle and period (the route owns the repeats; the hover `Looped by route: <name>` names
-the route).
+cannot act. A route-bound tree draws no toggle or period (the route owns the repeats): column
+B holds only the `Route` button at its right edge, beside `Log` (owner request 2026-12-12,
+replacing the `Looped by route` label), hover `Looped by route: <name>. Shows it in the
+Logistics window.`
 `MissionsTabColumnSequenceTests.TheLoopGridColumnsAreFixedAndLineUpAcrossBothLines` pins those
 edges, the zero margins and that Profile and Log draw outside the Advanced branch. Basic draws
 no column B: the summary takes the rest of the name cell, `Profile` sits right-aligned on line 1
-and `Log` under it, and the route label sits before `Log` on line 2 in
-Basic's words, `Run by route` with the hover `Run on the schedule of route '<name>'.` (Basic
-reads no loop word). The label's words follow the frame-latched mode
-(`MissionsWindowUI.RouteBoundLabel` / `RouteBoundTooltip`).
+and `Log` under it, and a route-bound tree's `Route` button sits before `Log` on line 2, in the
+same place as Advanced, with Basic's hover `Run on the schedule of route '<name>'. Shows it in
+the Logistics window.` (Basic reads no loop word; the hover follows the frame-latched mode,
+`MissionsWindowUI.RouteBoundTooltip`). A press opens the Logistics window on the route
+(`LogisticsWindowUI.RevealRoute`): its section and its row expand on the window's next Layout
+pass and the list scrolls to the row, the Missions-tab Go to handshake.
 
 The summary line (line 2) is the title's font size in a muted colour
 (`MissionSummaryTextColor`) and wraps rather than clipping: body, duration, crew and outcome,
@@ -808,7 +812,7 @@ Mission bar controls, with their gates:
 | collapse caret (down / right) | line 2 `#` cell, under the index | writes `Mission.Collapsed` | never. Both modes |
 | `Warp to...` | loop grid column B, line 1 | confirm dialog, then an in-place forward jump to 15 s before the next relaunch | HIDDEN in Basic; in Advanced always drawn, greyed with the first failing reason in order (`MissionWarpToDisabledReason`): `Warping works in flight or at the Space Center`; `Turn Loop on to warp to the next launch` (on a route-bound tree `A supply route repeats this mission, not Loop`); `This mission does not repeat on a schedule yet`; `The next launch is not ahead of you` |
 | `Loop` + toggle + `every` | loop row column B, line 2 | `CommitMissionLoopToggle` -> `MissionStore.SetLoopEnabled` | HIDDEN in Basic; not drawn on a route-bound tree |
-| `Looped by route` (Advanced) / `Run by route` (Basic) | line 2: across the whole loop row (Advanced) or right-aligned after the summary (Basic) | label; hover `Looped by route: <name>` / `Run on the schedule of route '<name>'.` | only on a route-bound tree |
+| `Route` | line 2, column C width, left of `Log`: the right edge of the loop row (Advanced) or right-aligned after the summary (Basic) | `LogisticsWindowUI.RevealRoute`: opens Logistics with the route's section and row expanded and the list scrolled to it; hover `Looped by route: <name>. Shows it in the Logistics window.` (Advanced) / `Run on the schedule of route '<name>'. Shows it in the Logistics window.` (Basic) | only on a route-bound tree. Both modes |
 | loop-period cell | loop row, period slot, line 2 | `CommitMissionLoopPeriod`, four states (locked / auto / manual / editing) | HIDDEN in Basic; not drawn on a route-bound tree; an open edit is DROPPED uncommitted on a Basic switch |
 
 The rows under the bar: one row per vessel with a caret (Advanced) that opens its per-vessel
@@ -860,14 +864,14 @@ per-vessel interval rows, the vessel caret, the foreign partner-journey rows and
 loop-selection styling (dimmed excluded vessels, the `(partial)` suffix, the chapter header's
 toggle, dimming and `[~]` marker). Basic keeps the title and rename, the summary, `Profile`, `Log`,
 `Watch`, `Rewind` / `Forward`, the collapse caret, `Fly` / `Stash` / `Seal`, `Go to`, the
-chapter headers, the Docked partner rows and the route label (`Run by route` in Basic).
+chapter headers, the Docked partner rows and the `Route` button.
 
 Pictures: `ksc-missions-missions-advanced`, `ksc-missions-basic`,
 `ksc-missions-missions-collapsed-advanced` and `ksc-missions-missions-expanded-advanced`
 (GUI-1, `2026-10-01_1221`, the `c1-gui` career); `bd-missions-missions-collapsed-advanced`,
 `bd-missions-missions-expanded-advanced` and `bd-missions-basic` (GUI-4, `2026-10-01_2044`,
 `bdock-recorded`: two missions, Docked partner rows, `Fly` / `Stash` / `Seal`, greyed `Watch`
-and `Warp to...`). No picture: loop ON with a locked period, `Looped by route`, `Forward`,
+and `Warp to...`). No picture: loop ON with a locked period, `Route`, `Forward`,
 `W*`, an inline rename, `(partial)` / dimmed rows, a warned countdown.
 
 **Recordings tab.** A pinned header row outside the scroll view (`DrawRecordingsTableHeader`),
@@ -1949,7 +1953,7 @@ frame can never disagree about the control count. Every draw site reads
 | `MainButtonSettings` | `UiComplexityMode.cs` | KEEP | `ParsekUI.DrawWindow` | nothing |
 | `TabRecordings` | `UiComplexityMode.cs` | HIDE | `RecordingsTableUI.VisibleTabCount` | the tab bar, the Recordings tab and its whole body |
 | `TabMissions` | `UiComplexityMode.cs` | KEEP | `TimelineWindowUI` (the `Go to` button) | nothing; `Go to` is gated by its TARGET's key, so re-pointing it at a hidden surface would hide it |
-| `MissionsLoopControls` | `UiComplexityMode.cs` | HIDE | `MissionsWindowUI.ShowsLoopAuthoringControls` (read at each draw site) | the loop grid (`Warp to...`, `Loop`, the period cell), the summary's `Next launch` piece, the include checkboxes, the per-vessel interval rows, the foreign partner-journey rows and the loop-selection styling. NOT the route label (`Run by route` in Basic), `Watch`, `Rewind` / `Forward`, `Log`, the collapse caret, `Fly` / `Stash` / `Seal` or `Go to` |
+| `MissionsLoopControls` | `UiComplexityMode.cs` | HIDE | `MissionsWindowUI.ShowsLoopAuthoringControls` (read at each draw site) | the loop grid (`Warp to...`, `Loop`, the period cell), the summary's `Next launch` piece, the include checkboxes, the per-vessel interval rows, the foreign partner-journey rows and the loop-selection styling. NOT the `Route` button, `Watch`, `Rewind` / `Forward`, `Log`, the collapse caret, `Fly` / `Stash` / `Seal` or `Go to` |
 | `SettingsSectionLooping` | `:110` | HIDE (`:185`) | `UI/SettingsWindowUI.cs:345`, `:378` | the Looping section |
 | `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Every stepper (Basic reads the interval), the Runs column, Priority, Link round-trip and its picker, Flights used, the manual-looping clause |
 | `SettingsSectionDiagnostics` | `:113` | HIDE (`:186`) | `UI/SettingsWindowUI.cs:393` | the Diagnostics section, and with it the only reopen path to `TestRunnerUI` |
@@ -2444,7 +2448,7 @@ These need only a different `saveTemplate` and the existing `open` / `rect` / `t
 | Logistics populated: Active, Paused, `New (not yet run)`, the Send-Once-armed row | `interbody-route-recorded` (Active + Paused, `completedCycles = 0`) or `depot-route-recorded` (Active, `pauseAfterCurrentCycle = True`) | `op=rect` to at least 1410x500 FIRST, or the Name column collapses as it did in the shipped capture | GUI-3 `ib-logistics-collapsed-advanced` (both rows) and `ib-logistics-expanded-advanced` |
 | Logistics `Dismissed (N)` header | `interbody-route-recorded` (carries `DISMISSED_ROUTE_CANDIDATES` with two ids) | none | GUI-3 `ib-logistics-collapsed-advanced` / `ib-logistics-expanded-advanced` |
 | Logistics Candidates populated | `rover-route-recorded` | none | UNCLAIMED. `interbody-route-recorded` carries a DISMISSED list rather than live candidates, so GUI-3's expanded capture shows the candidate SECTION and not a populated one. Wants a `rover-route-recorded` lane of its own |
-| Mission header `Looped by route` + greyed Loop | `depot-route-recorded` / `interbody-route-recorded` / `rover-route-recorded` | none; the label draws with no click | GUI-3 `ib-missions-missions-collapsed-advanced` / `ib-missions-missions-expanded-advanced` |
+| Mission header `Route` button (no Loop) | `depot-route-recorded` / `interbody-route-recorded` / `rover-route-recorded` | none needed to draw it; a click opens Logistics on the route | GUI-3 `ib-missions-missions-collapsed-advanced` / `ib-missions-missions-expanded-advanced` |
 | Recordings route-bound greyed Loop toggles (header level) | same three | none; `AnyRecordingRouteBound` scans all committed | GUI-3 `ib-missions-recordings-expanded-advanced` |
 | `Docked with <partner>` in the Start event cell's hover; chapter header rows; `Docked partner:` rows | `bdock-recorded` (or `bdock-station-craft` + `bdock-station-pad`, or `bdock-forge-base`) | none; all three draw with no click | GUI-4 `bd-missions-missions-expanded-advanced` / `bd-missions-recordings-expanded-advanced` |
 | Vessel-row Fly / Seal | `refly-a-recorded` | none | UNCLAIMED. `refly-a-recorded` is a fourth `saveTemplate` and therefore a seventh lane; GUI-4's `bdock-recorded` corpus has RewindPoints but its rows are not the Unfinished-Flights shape this needs |

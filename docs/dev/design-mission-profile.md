@@ -101,7 +101,8 @@ the same width, and Warp to... can be larger so Loop .. fits under it".
 - Basic: the same column as Advanced: `[Profile]` right-aligned on line 1, `[Log]` under it on line 2
   (owner decision 2026-11-22, "for the basic view, i think we can place Log button under Profile
   also"), both at the column C width (72 px), so the two modes put the buttons in the same place.
-  Line 2 of a Basic bar keeps `[Run by route]` (when route-bound) to the left of Log.
+  Line 2 of a route-bound bar has a `[Route]` button (column C width) to the left of Log, in
+  both modes (owner request 2026-12-12; it opens the Logistics window on the route).
 - Advanced (layout A, as built 2026-11-23 after the Clone / Delete removal of PR #2781 took
   column A): two columns,
   - line 1: `[B: Warp to...] [C: Profile]`
@@ -110,7 +111,8 @@ the same width, and Warp to... can be larger so Loop .. fits under it".
     (`LoopGridColumnBWidth` = `LoopCellWidth`) so the whole loop row fits under Warp: "Loop" 28,
     the checkbox slot 20, "every" 34, then the period slot (`LoopPeriodSlotWidth` 68: value field
     26, gap 4, unit button 38); a locked period is one label of the period slot. 4 px gap
-    (`LoopGridGap`); 226 px in all. "Looped by route" fills column B.
+    (`LoopGridGap`); 226 px in all. On a route-bound tree column B holds only the `Route` button,
+    at its right edge.
     `MissionsTabColumnSequenceTests` pins the widths and that Profile and Log are drawn outside
     the Advanced branch.
 
