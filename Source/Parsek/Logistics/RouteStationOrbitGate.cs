@@ -165,6 +165,14 @@ namespace Parsek.Logistics
             if (route == null || string.IsNullOrEmpty(route.Id))
                 return;
             bool held = TryGetBlock(route, backingMissionId, out _, out StationLoopReading reading);
+            // A route whose backing flight no longer meets a station (its reading was dropped)
+            // was not released by the station coming back: forget the hold without a message,
+            // so no "resumed" line is posted for something that did not happen.
+            if (!held && !StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _))
+            {
+                StationLoopCancel.ForgetRouteHold(route.Id);
+                return;
+            }
             StationLoopCancel.ObserveRouteHold(route.Id, route.Name, held, reading);
         }
 

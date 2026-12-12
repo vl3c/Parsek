@@ -512,6 +512,28 @@ namespace Parsek.Tests
             Assert.Equal(EndpointLost, RouteDispatchEvaluator.CheckEligibility(route, 1150.0, env).Kind);
         }
 
+        // catches: a held route whose backing flight stops meeting a station (its reading is
+        // dropped) posting "resumed" for a station that never came back (clean review of the
+        // pause messages, 2026-12-12): the hold memory is forgotten without a message.
+        [Fact]
+        public void RouteHold_ReadingDropped_ForgetsWithoutAResumedMessage()
+        {
+            Route route = StationRoute();
+            RouteStore.AddRoute(route);
+            StationLoopCancel.ObserveRouteHold(route.Id, route.Name, true, new StationLoopReading
+            {
+                NotMatched = true, Class = StationOrbitClass.Moved, Miss100 = 20,
+                StationPid = 1u, StationName = "Station Alpha",
+            });
+            Assert.Contains(logLines, l => l.Contains("Station route hold seeded") && l.Contains("held=true"));
+
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            RouteStationOrbitGate.ObserveHold(route, route.Id + "-no-reading");
+
+            Assert.Empty(RouteHoldMessages());
+            Assert.Contains(logLines, l => l.Contains("Station route hold memory dropped") && l.Contains(route.Id));
+        }
+
         // catches: a message for a route whose station is not one of its stops (it is never
         // held: the player did not set it up as a station dock), or for a matched station.
         [Fact]

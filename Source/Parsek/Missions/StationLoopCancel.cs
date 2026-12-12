@@ -555,10 +555,16 @@ namespace Parsek
             if (!byRoute.TryGetValue(routeId, out Entry e))
             {
                 byRoute[routeId] = new Entry { Cancelled = held, Class = cls, MovedBySpeed = movedBySpeed };
-                ParsekLog.Info(Tag,
+                string seededLine =
                     $"Station route hold seeded: route='{routeName ?? "?"}' id={routeId} held={(held ? "true" : "false")}" +
                     (held ? $" class={cls} bySpeed={(movedBySpeed ? "true" : "false")} station='{reading.StationName ?? "?"}'" : "") +
-                    " (first reading since the load or since the route last ran; no message)");
+                    " (first reading since the load or since the route last ran; no message)";
+                // A route that is not held is the common case (every loop route seeds once per
+                // load and after every pause): Verbose; a route seeded held is worth Info.
+                if (held)
+                    ParsekLog.Info(Tag, seededLine);
+                else
+                    ParsekLog.Verbose(Tag, seededLine);
                 return;
             }
 
