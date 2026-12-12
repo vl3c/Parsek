@@ -9,12 +9,19 @@ id = "IR-5-mun-route-dispatch-delivery"
 #
 # THE ROUTE AS HARVESTED: Paused, completedCycles 0, nextDispatchUT 6738239.52 (its
 # recorded dock), lastObserved -1, KSC origin (free in every mode, so no debit row).
-# `RouteCommand send-once` arms PauseAfterCurrentCycle + SendOnceArmed and moves it to
-# Active without rebasing the loop clock, so the first 1 Hz tick after it already owes a
-# dock crossing from long ago and fires cycle-0 whole (dispatch and delivery in
-# one tick, the single-stop path: no `LoopRoute(multi)` line and no `ArmedPause:`
-# line), then pauses `delivered-then-paused`. So the wait is a short 1x WarpToUT, not a
-# transit-length jump (a long TimeJump would also epoch-shift a 45-recording corpus).
+# `RouteCommand send-once` arms PauseAfterCurrentCycle + SendOnceArmed, moves it to
+# Active and, since ROUTE-SEND-PAUSED-GHOST-MID-DRIVE (2026-12-12), restarts the loop clock
+# at the press the way Activate does (`loopRestarted=1`, `loopAnchorUT -1->` the press).
+# The route's backing mission is phase-locked to faithful Kerbin -> Mun launch windows, so
+# the first instance launches at the next window at or after the press: measured
+# 2026-12-12_1514 (press ~87625312.5), unit anchor 96298494.21, about 8.67M s later. Its
+# dock crossing is that anchor plus the recorded launch -> dock offset 85354.07
+# (6652885.45 -> 6738239.52) = 96383848.28, so the wait is a rails WarpToUT to 96383900,
+# not the 27 s 1x wait the lane flew before (the old send fired a crossing owed from long
+# ago on the never-anchored clock). The cycle fires whole in one tick (single-stop path:
+# no `LoopRoute(multi)` line and no `ArmedPause:` line), then pauses
+# `delivered-then-paused`. A long TimeJump would epoch-shift the 45-recording corpus, so
+# the wait is a warp, never a jump.
 #
 # THE STATION PATCH (`partResources`, added on this lane's branch). As harvested the
 # Depot holds LiquidFuel 939.02/1080 and Oxidizer 1147.69/1320 over two tanks
@@ -58,8 +65,12 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "RouteCommand", args = { action = "send-once", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK", budget = 120 },
-  # Save clock 87625311.31; B32 measured the load landing within 8 s of it.
-  { cmd = "WarpToUT",   args = { ut = "87625340", maxRate = "1" },         expect = "OK", budget = 120 },
+  # Save clock 87625311.31; B32 measured the load landing within 8 s of it. The send
+  # restarts the loop clock at the press; the first faithful window's dock crossing is
+  # 96383848.28 (header), so warp 52 s past it, in two legs so each stays inside the
+  # 540 s deferred-warp budget even if the ladder stops at 10000x (4.4M s per leg).
+  { cmd = "WarpToUT",   args = { ut = "92000000", maxRate = "100000" },    expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",   args = { ut = "96383900", maxRate = "100000" },    expect = "OK", budget = 540 },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -78,6 +89,7 @@ count = { min = 43, max = 60 }
 required = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "TrySendOneCycleNow: route=8f644e71 prevStatus=Paused [^\\r\\n]*PauseAfterCurrentCycle=true",
+  "TrySendOneCycleNow: route=8f644e71 prevStatus=Paused [^\\r\\n]*loopRestarted=1",
   "routecommand complete action=send-once route=8f644e71b1164df3bb735330127d2ee7 name='Route: KSC .{1,3} Mun' match=id statusBefore=Paused status=Active",
   "DispatchDebit: route 8f644e71 cycle=cycle-0 ut=[0-9.E+]+ space-center origin: dispatch row only \\(free, no debit row\\)",
   "Delivery endpoint resolved: route=8f644e71 cycle=cycle-0 dest=Depot pid=4277041026 path=unloaded parts=[^\\r\\n]* plannedResources=2 plannedInventory=0",
@@ -106,9 +118,11 @@ skippedCycles   = { min = 0, max = 0 }
 statuses        = { Paused = { min = 1, max = 2 }, Active = { min = 0, max = 1 } }
 
 [runtime]
-# Budget arithmetic (M-A5 S8): LoadGame and WarpToUT are deferred, 660 s each at worst;
-# the route verb, SaveGame and the fast verbs add their own budgets. 1800 clears it.
-budgetSeconds = 1800
+# Budget arithmetic (M-A5 S8): LoadGame is deferred, 660 s at worst; the WarpToUT crosses
+# about 8.76M s of rails warp in two legs of 540 s each (about 90 s in all at 100000x,
+# about 880 s if the ladder stops at 10000x); the route verb, SaveGame and the fast verbs
+# add their own budgets. 2700 clears it.
+budgetSeconds = 2700
 
 [retry]
 policy = "once"
