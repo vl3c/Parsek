@@ -1256,14 +1256,14 @@ of the column's width (`DrawDetailSlotCell`), and the first lines carry full-wid
 (two grid cells and the gap), owner layout 2026-12-12: `Rename` and `Delete` side by side at
 the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Log` (line 2,
 the route's Route History window, 3.7; it moved here from the row's grid, where Watch took its
-cell), `Update parts` (line 3, both modes), and in Advanced
+cell), `Add docked modules` (line 3, both modes; `Update parts` until 2026-12-12), and in Advanced
 `Link round-trip...` / `Unlink` (line 4); every later line keeps a same-width space. A block
 short of lines for its buttons gets one information line (`Delivered so far: ...` or `Not run
 yet.`); only a Basic block with neither a next-run line nor a source mission to name is still
 short after it and draws one bare button line. While a route is renamed, its
 name field leads the block without taking a slot and Rename greys with its reason.
 
-`Update parts` (owner ruling 2026-10-07) re-captures every endpoint's current parts
+`Add docked modules` (owner ruling 2026-10-07, renamed from `Update parts` 2026-12-12) re-captures every endpoint's current parts
 (`RouteEndpointPartAdoption.AdoptCurrentParts`): from then on, what is docked to the origin
 and to each stop at the press counts as that endpoint's own, so a module docked to a station
 after the route was made gets cargo (the endpoint part scope otherwise admits only the parts the
@@ -1272,10 +1272,10 @@ only the docked craft with fewer parts than its own (everything behind one docki
 craft): a lander stop parked at a station leaves the larger station out and keeps its own
 parts, and a module as big as the station, or bigger, is left out too. Another stop of the
 route is never taken, nor the route's transport while it is the craft that flew the recorded
-run. Hover: `Counts the parts now docked to the origin and each stop as its own, so later
-modules get cargo; each takes only docked craft with fewer parts than itself. Undock visiting
-ships first.`, plus `Last updated on <date>.` once the route has been updated (from the ~1 Hz
-legibility cache). It greys, with `A run is under way; update parts after it has delivered` on
+run. Hover (owner wording 2026-12-12): `Docked a new module to the origin or a stop? Press so
+the route delivers to it too (at the origin, loads from it). Adds docked craft smaller than its
+station: undock visitors first.`, plus `Last updated on <date>.` once the route has been updated (from the ~1 Hz
+legibility cache). It greys, with `A run is under way; add modules after it has delivered` on
 hover, while a run's cargo is still to be written (`LogisticsRoutePresentation.IsRunInFlight`:
 a self-timer run in transit or pending delivery, or a multi-stop loop cycle that has fired some
 stops but not all, Paused included, since Send finishes that cycle and Activate resets it);

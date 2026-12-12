@@ -842,21 +842,21 @@ namespace Parsek
         // ----- Update parts (owner ruling 2026-10-07) -----
 
         /// <summary>The detail block's Update parts single: re-captures every endpoint's
-        /// current parts (<see cref="RouteEndpointPartAdoption"/>). Short enough for the
-        /// block's 100 px single; the hover explains it.</summary>
-        internal const string UpdatePartsButtonLabel = "Update parts";
+        /// current parts (<see cref="RouteEndpointPartAdoption"/>). Named for the situation it
+        /// fixes (owner wording 2026-12-12); no longer than Link round-trip..., the hover explains it.</summary>
+        internal const string UpdatePartsButtonLabel = "Add docked modules";
 
         /// <summary>The Update parts hover: what the press counts, the size rule
         /// (<see cref="RouteEndpointPartAdoption.DecideCapture"/>: each endpoint takes only the
         /// docked craft with fewer parts than its own, so a lander at a station leaves the
         /// station out), and that a smaller visiting ship is taken too (so undock it first).</summary>
         internal const string UpdatePartsTooltip =
-            "Counts the parts now docked to the origin and each stop as its own, so later modules "
-            + "get cargo; each takes only docked craft with fewer parts than itself. Undock visiting ships first.";
+            "Docked a new module to the origin or a stop? Press so the route delivers to it too "
+            + "(at the origin, loads from it). Adds docked craft smaller than its station: undock visitors first.";
 
         /// <summary>Why Update parts is greyed while a run is under way.</summary>
         internal const string UpdatePartsInFlightReason =
-            "A run is under way; update parts after it has delivered";
+            "A run is under way; add modules after it has delivered";
 
         /// <summary>
         /// True while a run of <paramref name="route"/> is under way, i.e. its cargo was
