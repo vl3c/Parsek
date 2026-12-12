@@ -577,6 +577,14 @@ Review notes, not changed: (1) the keep reads only the recordings of the EVA ves
 
 ---
 
+## EVE2-LAUNCH-SAVE-GZIP-FNAME: Eve 2's launch save `parsek_rw_a58d88.sfs.gz` carries a gzip file-name header that Parsek's reader refuses [FILED 2026-12-12 from the owner's Steam save "Parsek C1" (logs on the owner's PC, `logs\2026-12-12_2321_steam-tech-sci`, `findings.md`, analyzer reports in `analysis2\`); OPEN; rewind, save files, medium]
+
+What happened: the recording analyzer (Dec 12 build) reports `INV9 unparsable-rewind-save recording=fea01c0b... rewindId=parsek_rw_a58d88 damaged=unsupported-flags` on tree "Eve 2 - Fly-by". The file `Parsek/Saves/parsek_rw_a58d88.sfs.gz` (403700 bytes, written 2026-12-12 12:06 UTC) is a valid gzip that a standard tool decodes, but its header flag byte is 8 (FNAME, embedded name `parsek_rw_a58d88.sfs`, gzip mtime 12:06:00 UTC). Parsek's own writer (`RewindFileContainer`) writes flag byte 0 and its reader refuses any other flags (`ReasonUnsupportedFlags`), so the analyzer finding is not an old-analyzer artifact: the game would refuse this launch save too. The other 10 launch saves and the 3 rewind points in that save have flags 0. The session's KSP.log (21:57-23:20) never touches it.
+
+Still to find out: which writer produced an FNAME gzip at 12:06 UTC (a session or script that compressed the plain `.sfs` with a stock gzip writer, or a Parsek path that writes through a library stream), and whether Rewind to Launch on Eve 2 fails in game. Fix options: make the reader skip the optional FEXTRA / FNAME / FCOMMENT / FHCRC header fields per RFC 1952 (the file itself is intact), and find the writer.
+
+---
+
 ## ~~REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE~~: a milestone's reputation reward under 1.0 logs a false earnings-window mismatch [FILED 2026-12-09 from the owner's Steam session of 2026-12-08 (`logs/2026-12-08_2333_steam-jeb-2026-12-08`); FIXED 2026-12-09, branch `claude/project-thread-sgp9wu-rep-window-subthreshold` (1.0.5); xUnit `EarningsReconciliationTests` (`IsUnobservableWindowRepLeg_*`, `Reconcile_SubThresholdMilestoneRep_*`, `Reconcile_AboveThresholdMilestoneRep_NoStoreEvent_StillWarns`); diagnostic Warn only, the reputation pool is right; low]
 
 Three `Earnings reconciliation (rep): store delta=0.0 vs ledger emitted delta=0.7 ... missing earning channel?` Warns at the 21:33:43 commit (windows [3192786.0,3192931.4], [3191600.6,3192739.2], [3207121.9,3207212.8]). Each window holds a +0.7 milestone reputation award that `GameStateRecorder` ignored as below its 1.0 threshold (`Ignored ReputationChanged delta=+0.7 below threshold=1.0` at 21:13:57, 21:15:14 and 21:27:32), so the store side reads 0. REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD fixed the same thing for the post-walk reconcile (`IsUnobservableReputationLeg`); the commit-time window reconcile in `LedgerOrchestrator` has no such skip.
