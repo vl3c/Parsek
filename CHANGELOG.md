@@ -40,8 +40,12 @@ Not released yet.
 
 - **A supply route's row has a Watch button** that follows its delivery ghost in flight; Log moved
   into the route's details, under Rename and Delete.
+- **A mission run by a supply route has a Route button** (was the words "Run by route") that opens
+  Logistics on that route.
 - **A route's Update parts button is now Add docked modules**, with a hover that says when to
   press it.
+- **Route intervals and transit times read in game time** ("4m 42s", "1y 3d 2h"), not decimal
+  minutes or days; the Every column drops its repeated "every".
 - **A miner's recorded mining is now kept when Parsek cuts the flight at orbit or landing,** so
   a later supply route can start at the mine. Existing routes are unchanged.
 - **The Timeline shows the funds and science you could spend at each row's time,** in two
@@ -165,6 +169,8 @@ Not released yet.
 
 ### Fixed
 
+- **Hovering a long help text no longer widens a Parsek window,** such as a mission's event chain in
+  the Missions window.
 - **A supply route no longer shows Broken after a reload** when nothing about its flight changed.
   (ROUTE-PROOF-HASH-EMPTY-VS-NULL)
 - **A route's ghost draws only the transporter at a middle stop,** and leaves no stop ghost behind.

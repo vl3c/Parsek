@@ -16,8 +16,13 @@ id = "IR-5-mun-route-dispatch-delivery"
 # the first instance launches at the next window at or after the press: measured
 # 2026-12-12_1514 (press ~87625312.5), unit anchor 96298494.21, about 8.67M s later. Its
 # dock crossing is that anchor plus the recorded launch -> dock offset 85354.07
-# (6652885.45 -> 6738239.52) = 96383848.28, so the wait is a rails WarpToUT to 96383900,
-# not the 27 s 1x wait the lane flew before (the old send fired a crossing owed from long
+# (6652885.45 -> 6738239.52) = 96383848.28 on the plain clock. The Depot is station-locked
+# (relative-owner meeting, VesselOrbital(4277041026@Mun)), so the zero-drift schedule's phasing
+# knob plays the Mun parking rev (T=7695.1 s, run [6680941,6734746]) d more times to meet the
+# station: measured 2026-12-12_1808 `station lock window: launch#0 k=4160 d=9`, StationMeeting
+# `shift=69256.21s leftover=-26.37s`. Each extra rev steps the clock back one period at the
+# run's end (seen twice in that flight), so the dock crossing is 96383848.28 + 69256.21 =
+# 96453104.49 and the wait is a rails WarpToUT to 96453200, not the 27 s 1x wait the lane flew before (the old send fired a crossing owed from long
 # ago on the never-anchored clock). The cycle fires whole in one tick (single-stop path:
 # no `LoopRoute(multi)` line and no `ArmedPause:` line), then pauses
 # `delivered-then-paused`. A long TimeJump would epoch-shift the 45-recording corpus, so
@@ -74,12 +79,13 @@ steps = [
   { cmd = "RouteCommand", args = { action = "send-once", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK", budget = 120 },
   # Save clock 87625311.31; B32 measured the load landing within 8 s of it. The send
   # restarts the loop clock at the press; the first faithful window's dock crossing is
-  # 96383848.28 (header), so warp 52 s past it, at the Space Center (no active vessel to
+  # 96453104.49 after the phasing loiter's 9 extra parking revs (header), so warp about 96 s
+  # past it, at the Space Center (no active vessel to
   # cap the ladder), in two legs so each stays inside the 540 s deferred-warp budget even
   # if the ladder stops at 10000x (4.4M s per leg).
   { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "92000000", maxRate = "100000" },    expect = "OK", budget = 540 },
-  { cmd = "WarpToUT",   args = { ut = "96383900", maxRate = "100000" },    expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",   args = { ut = "96453200", maxRate = "100000" },    expect = "OK", budget = 540 },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -129,7 +135,7 @@ statuses        = { Paused = { min = 1, max = 2 }, Active = { min = 0, max = 1 }
 [runtime]
 # Budget arithmetic (M-A5 S8): LoadGame is deferred, 660 s at worst; the scene exit 120 s;
 # the WarpToUT crosses
-# about 8.76M s of rails warp in two legs of 540 s each (about 90 s in all at 100000x,
+# about 8.83M s of rails warp in two legs of 540 s each (about 90 s in all at 100000x,
 # about 880 s if the ladder stops at 10000x); the route verb, SaveGame and the fast verbs
 # add their own budgets. 2700 clears it.
 budgetSeconds = 2700

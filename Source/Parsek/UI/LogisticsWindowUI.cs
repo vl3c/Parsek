@@ -425,7 +425,7 @@ namespace Parsek
             // null for a flat route). Read by the Advanced stepper and the Every hover.
             public RouteWindowBasis Basis;
             public string BasisLabel;
-            // The read-only Every cell ("every 4.0d" / "every 2nd window") and its hover.
+            // The read-only Every cell ("4m 42s" / "2nd window") and its hover.
             public string EveryText;
             public string EveryTooltip;
 
@@ -645,7 +645,7 @@ namespace Parsek
         // into the Route cell's second line.
         private const float ColW_Delivers = 200f;
         // The Every column holds the Advanced inline "[-] field [+] Nx" stepper or Basic's
-        // read-only "every 4.0d"; one width so a mode switch never moves a column.
+        // read-only "4m 42s"; one width so a mode switch never moves a column.
         private const float ColW_Interval = 150f;
         private const float ColW_Runs = 80f;       // Advanced only: "3" / "3, 1 held"
         private const float ColW_NextDelivery = 135f; // the amber "T- 1y 291d" countdown (+ " (!)")
@@ -797,6 +797,15 @@ namespace Parsek
             // timer as the candidates above (never derived on the draw path).
             List<RouteNearMiss> nearMisses = GetNearMisses();
 
+            // A Route press from the Missions tab: expand its section and row on this
+            // window's Layout pass (both passes of the frame then draw the same controls).
+            if (Event.current.type == EventType.Layout)
+            {
+                ApplyPendingRevealExpansion();
+                logisticsLayoutFrame = Time.frameCount;
+                ExpirePendingReveal();
+            }
+
             // Click outside an active inline edit field (M1 interval / M2 rename) ->
             // commit it. Runs BEFORE the rows draw (matching the RecordingsTableUI
             // defocus ordering) so the commit lands this frame; the rect was captured
@@ -845,6 +854,7 @@ namespace Parsek
             pendingRestoreLabel = null;
             pendingSectionToggle = null;
 
+            ApplyPendingRevealScroll();
             scrollPos = GUILayout.BeginScrollView(scrollPos, GUILayout.ExpandHeight(true));
             wideScroll.BeginContentFloor(ContentFloorReservedWidth());
 
@@ -1098,6 +1108,48 @@ namespace Parsek
         // the same controls. Collapsed sections draw only the bar. Session state only.
         private readonly HashSet<string> collapsedSections = new HashSet<string>();
         private string pendingSectionToggle;
+
+        // ----- Route reveal (the Missions tab's Route button, RevealRoute) -----
+        //
+        // The Missions-tab reveal's handshake (MissionsWindowUI.RevealMissionForRecording),
+        // here for one route row. The press only RECORDS the target: the expansions it needs
+        // (the route's section, the row itself) change how many controls this window draws,
+        // so they land on this window's own Layout pass (ApplyPendingRevealExpansion), where
+        // that pass and its Repaint agree. The row is then MEASURED on a Repaint whose Layout
+        // this frame solved (CaptureRevealRow), as a distance from the first section header
+        // (CaptureRevealAnchor), and the scroll APPLIED before the scroll view opens on a
+        // later pass, because a scrollPos written after BeginScrollView is read back only
+        // next frame.
+        private string pendingRevealRouteId;
+        private bool pendingRevealExpand;
+        // First frame the pending target was seen by the draw (stamped there: RevealRoute runs
+        // in another window's click handler and must not read Unity's clock). A target the
+        // draw never finds (the route was deleted in between) is dropped after
+        // RevealRequestMaxAgeFrames instead of dangling.
+        private int pendingRevealSeenFrame = -1;
+        private const int RevealRequestMaxAgeFrames = 30;
+        private float revealAnchorY;
+        private bool revealAnchorSeen;
+        private float pendingRevealScrollY = float.NaN;
+        private int pendingRevealScrollFrame = -1;
+        private const int RevealScrollMaxAgeFrames = 4;
+        private int logisticsLayoutFrame = -1;
+
+        /// <summary>The route a reveal is waiting to measure, for tests.</summary>
+        internal string PendingRevealRouteIdForTesting => pendingRevealRouteId;
+
+        /// <summary>Whether the reveal's section and row expansion is still queued, for tests.</summary>
+        internal bool PendingRevealExpandForTesting => pendingRevealExpand;
+
+        /// <summary>Whether a route row is expanded, for tests.</summary>
+        internal bool IsRouteRowExpandedForTesting(string routeId)
+            => routeId != null && expandedRows.Contains(routeId);
+
+        /// <summary>Applies the queued reveal expansion the way the draw's Layout pass does.</summary>
+        internal void ApplyPendingRevealExpansionForTesting() => ApplyPendingRevealExpansion();
+
+        /// <summary>The offset the last capture measured, latched (never cleared). NaN = none yet.</summary>
+        internal float LastRevealScrollOffsetForTesting = float.NaN;
         private GUIStyle sectionTitleButtonStyle;
         private readonly Dictionary<ParsekUI.StatusColorKind, GUIStyle> sectionAccentStyles =
             new Dictionary<ParsekUI.StatusColorKind, GUIStyle>();

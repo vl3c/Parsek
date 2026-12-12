@@ -79,8 +79,8 @@ namespace Parsek
         /// loop, <c>MissionsWindowUI.Interact</c>). The selection is authored for the loop, so
         /// it is hidden with the Loop toggle; a selection made in Advanced keeps trimming the
         /// Log and Watch in Basic (philosophy 1: visibility only, never behavior).</para>
-        /// <para>Deliberately NOT covered: the route status label ("Run by route" in Basic,
-        /// "Looped by route" in Advanced), the TTL
+        /// <para>Deliberately NOT covered: the Route button of a route-bound mission (it
+        /// names and opens the route that runs it), the TTL
         /// countdown column, "Warp to...", and Watch. Those REPORT or NAVIGATE a loop that
         /// is already running, and a mission looped in Advanced keeps looping after the
         /// switch to Basic (philosophy 1: visibility only, never behavior), so hiding them
@@ -101,7 +101,7 @@ namespace Parsek
         /// <c>LoopTimeUnit.Sec</c> with <c>LoopIntervalSeconds = route.DispatchInterval</c> -
         /// and it is authored in the Logistics window under
         /// <see cref="LogisticsRouteTuning"/>, which Basic also hides. Basic still SEES a
-        /// route's interval (the read-only "every 4.0d" Every cell); only editing it is
+        /// route's interval (the read-only "4m 42s" Every cell); only editing it is
         /// Advanced.</para>
         /// </summary>
         SettingsSectionLooping,
