@@ -441,6 +441,37 @@ namespace Parsek.Tests
             Assert.Equal(0f, kept.LiveOnlyAbsorbed);
         }
 
+        // catches: the projection (what the player may spend now) counting an absorbed kept row
+        // still ahead of the clock at its captured amount, so a committed purchase after it
+        // reads as funded by money the career will not get.
+        [Fact]
+        public void Projection_CountsAnAbsorbedKeptRowOnlyByWhatItCredits()
+        {
+            Ledger.AddAction(new GameAction { UT = 0, Type = GameActionType.FundsInitial, InitialFunds = 1000f });
+            Ledger.AddAction(new GameAction { UT = 0, Type = GameActionType.ScienceInitial, InitialScience = 30f });
+            Ledger.AddAction(Funds("K", 150, 10, 800f));
+            Ledger.AddAction(Science("KS", 150, 11, 30f));
+            StockShadowTakeBack.AddBreakForTesting(11, 100);
+            Ledger.AddAction(Funds("N", 120, 20, 800f));
+            Ledger.AddAction(Science("NS", 120, 21, 30f));
+            Ledger.AddAction(new GameAction
+            {
+                UT = 160, CaptureSequence = 22, Type = GameActionType.FacilityUpgrade,
+                FacilityId = "SpaceCenter/VehicleAssemblyBuilding", ToLevel = 1, FacilityCost = 1500f,
+            });
+            Ledger.AddAction(new GameAction
+            {
+                UT = 160, CaptureSequence = 23, Type = GameActionType.ScienceSpending, NodeId = "basicRocketry", Cost = 50f,
+            });
+
+            LedgerOrchestrator.RecalculateAndPatch(130, suppressSuspiciousDrawdownWarnings: true);
+            Assert.Equal(1800.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
+            // 1800 now, the kept row adds nothing at 150, the upgrade takes 1500: 300.
+            Assert.Equal(300.0, LedgerOrchestrator.Funds.GetProjectionMinBalance(), 1);
+            // 60 now, the kept lab science adds nothing, the tech takes 50: 10.
+            Assert.Equal(10.0, LedgerOrchestrator.Science.GetProjectionMinBalance(), 1);
+        }
+
         // catches: a cheat row absorbed by the count-once (the cheat rule keeps every cheat
         // and replays it; no owner ruling counts a repeated cheat once).
         [Fact]
