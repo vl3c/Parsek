@@ -508,6 +508,9 @@ namespace Parsek.Tests
         {
             GameAction kept = Funds("K", 1000, 5, 800f);
             Ledger.AddAction(kept);
+            // The rewound timeline went on to UT 1200 (a science row of another reason), so the
+            // repeat at 1100 is before its last moment and counted once.
+            Ledger.AddAction(Science("late", 1200, 4, 1f, "OldTimelineActivity"));
             Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 500, CaptureSequence.CurrentHighWater()));
             Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 500));
 
@@ -521,7 +524,7 @@ namespace Parsek.Tests
             }
             long flightHigh = flight[flight.Count - 1].CaptureSequence;
             Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.StockRevert, 900, CaptureSequence.CurrentHighWater()));
-            Assert.Equal(10, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.StockRevert, 900, id => id == "K"));
+            Assert.Equal(10, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.StockRevert, 900, id => id == "K" || id == "late"));
             Assert.DoesNotContain(Ledger.Actions, a => a.IncomeReason == "FlightReason");
 
             // Save, quit, cold reload.
@@ -545,6 +548,161 @@ namespace Parsek.Tests
             Assert.Equal(800f, repeat.TakeBackFunds);
             // The old take-back witness reads the same counter: K is forgotten for the repeat.
             Assert.True(StockShadowTakeBack.IsWitnessForgotten(IdentityWitness.Of(kept, "K"), repeat.CaptureSequence));
+        }
+
+        // ------------------------------------------------------------------
+        // Count it once up to the left timeline's last moment (question 1, default (b))
+        // ------------------------------------------------------------------
+
+        // catches: the count-once capping a payment dated after the left timeline's last
+        // moment (income that timeline never had), or not capping the repeat before it.
+        // Day = 1 UT here. Kept 800 at day 10, rewind to day 5 from a timeline whose last
+        // recorded moment is day 20; the replay pays 500 on day 12 and an unrelated 300 under
+        // the same reason on day 40.
+        [Fact]
+        public void PastTheLeftTimelinesLastMoment_IncomeIsPaidInFull()
+        {
+            StockShadowTakeBack.SetEligibleFromForTesting(1);
+            StockShadowTakeBack.AddBreakForTesting(5, 5, "PlainRewind", 20);
+            var kept = Funds("K", 10, 5, 800f);
+            var repeat = Funds("N", 12, 20, 500f);
+            var later = Funds("L", 40, 30, 300f);
+
+            Assert.Equal(1100.0, WalkFunds(null, kept, repeat, later), 3);
+            Assert.Equal(500f, repeat.LiveOnlyAbsorbed);
+            Assert.Equal(500f, repeat.TakeBackFunds);
+            Assert.Equal(0f, later.LiveOnlyAbsorbed);
+            Assert.Equal(0f, later.TakeBackFunds);
+            Assert.Equal(0f, kept.LiveOnlyAbsorbed);
+
+            // A repeat itself dated after that moment is paid in full too.
+            var lateRepeat = Funds("N2", 25, 20, 500f);
+            Assert.Equal(1300.0, WalkFunds(null, kept, lateRepeat), 3);
+            Assert.Equal(0f, lateRepeat.LiveOnlyAbsorbed);
+        }
+
+        // catches: a break an older build recorded (no last moment) read as a horizon at 0,
+        // paying everything in full, instead of the no-limit rule.
+        [Fact]
+        public void OldSaveBreak_WithoutTheLastMoment_KeepsTheNoLimitRule()
+        {
+            var node = new ConfigNode("LEDGER");
+            node.AddValue(StockShadowTakeBack.EligibleFromKey, "1");
+            node.AddValue(StockShadowTakeBack.TimelineBreakKey, "5 5 PlainRewind");
+            StockShadowTakeBack.LoadFrom(node, "old-save");
+            Assert.Single(StockShadowTakeBack.Breaks);
+            Assert.Null(StockShadowTakeBack.Breaks[0].LastMomentUT);
+
+            var kept = Funds("K", 10, 5, 800f);
+            var repeat = Funds("N", 12, 20, 500f);
+            var later = Funds("L", 40, 30, 300f);
+            Assert.Equal(800.0, WalkFunds(null, kept, repeat, later), 3);
+            Assert.Equal(300f, later.LiveOnlyAbsorbed);
+        }
+
+        // catches: the last moment lost on a save and reload, or written so an older build's
+        // reader (the first three tokens) misreads the break.
+        [Fact]
+        public void LastMoment_RoundTripsAsAnAdditiveFourthToken()
+        {
+            StockShadowTakeBack.AddBreakForTesting(5, 5, "PlainRewind", 20.25);
+            StockShadowTakeBack.AddBreakForTesting(9, 7, "StockRevert");
+            var node = new ConfigNode("LEDGER");
+            StockShadowTakeBack.SaveInto(node);
+            string[] values = node.GetValues(StockShadowTakeBack.TimelineBreakKey);
+            Assert.Equal("5 5 PlainRewind 20.25", values[0]);
+            Assert.Equal("9 7 StockRevert", values[1]);
+
+            StockShadowTakeBack.ResetForTesting();
+            StockShadowTakeBack.LoadFrom(node, "round-trip");
+            Assert.Equal(20.25, StockShadowTakeBack.Breaks[0].LastMomentUT);
+            Assert.Equal("PlainRewind", StockShadowTakeBack.Breaks[0].Kind);
+            Assert.Null(StockShadowTakeBack.Breaks[1].LastMomentUT);
+
+            var bad = new ConfigNode("LEDGER");
+            bad.AddValue(StockShadowTakeBack.TimelineBreakKey, "5 5 PlainRewind NaN");
+            bad.AddValue(StockShadowTakeBack.TimelineBreakKey, "6 6 PlainRewind x");
+            StockShadowTakeBack.LoadFrom(bad, "bad-last-moment");
+            Assert.Equal(2, StockShadowTakeBack.Breaks.Count);
+            Assert.All(StockShadowTakeBack.Breaks, b => Assert.Null(b.LastMomentUT));
+        }
+
+        // catches: the break's last moment read from the wrong rows (another timeline's, or
+        // the clock the load wound back to), or below the UT the left timeline started at.
+        [Fact]
+        public void NoteLoad_RecordsTheLeftTimelinesLastCaptureMoment()
+        {
+            // Timeline 0 reached 135 (a row captured then, dated 25).
+            Ledger.AddAction(Funds("a", 30, 2, 1f, "X"));
+            GameAction captured = Funds("b", 25, 3, 1f, "X");
+            captured.CapturedUT = 135;
+            Ledger.AddAction(captured);
+            logLines.Clear();
+
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 100, 3));
+            Assert.Equal(135.0, StockShadowTakeBack.Breaks[0].LastMomentUT);
+            Assert.Contains(logLines, l => l.Contains("[TakeBack]") && l.Contains("Timeline break recorded: kind=PlainRewind")
+                && l.Contains("leftTimelineLastMoment=135"));
+
+            // Timeline 1 started at 100 and reached 120: timeline 0's later row is not its own.
+            Ledger.AddAction(Funds("c", 90, 4, 1f, "X"));
+            Ledger.AddAction(Funds("d", 120, 8, 1f, "X"));
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.StockRevert, 80, 10));
+            Assert.Equal(120.0, StockShadowTakeBack.Breaks[1].LastMomentUT);
+
+            // Timeline 2 started at 80 and recorded only a row dated 70 (a kept commit's UT):
+            // its last moment is the UT it started at.
+            Ledger.AddAction(Funds("e", 70, 12, 1f, "X"));
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.QuickloadFlight, 60, 14));
+            Assert.Equal(80.0, StockShadowTakeBack.Breaks[2].LastMomentUT);
+
+            // A timeline that recorded nothing at all, the first one: unknown, no limit.
+            StockShadowTakeBack.ResetForTesting();
+            Ledger.ResetForTesting();
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 100, 5));
+            Assert.Null(StockShadowTakeBack.Breaks[0].LastMomentUT);
+        }
+
+        [Fact]
+        public void LastCaptureMomentBetween_ReadsRowsAndEventsInsideTheWindowOnly()
+        {
+            var rows = new List<GameAction>
+            {
+                Funds("in", 10, 4, 1f), Funds("edge-low", 99, 3, 1f), Funds("edge-high", 15, 6, 1f),
+                Funds("out", 98, 7, 1f), Funds("unsequenced", 97, -1, 1f), null,
+            };
+            var events = new List<GameStateEvent>
+            {
+                new GameStateEvent { ut = 18, captureSequence = 5 },
+                new GameStateEvent { ut = 96, captureSequence = 0 },
+                new GameStateEvent { ut = 95, captureSequence = 9 },
+            };
+            Assert.Equal(18.0, CaptureSequence.LastCaptureMomentBetween(rows, events, 3, 6), 6);
+            Assert.Equal(15.0, CaptureSequence.LastCaptureMomentBetween(rows, null, 3, 6), 6);
+            Assert.True(double.IsNaN(CaptureSequence.LastCaptureMomentBetween(rows, events, 20, 30)));
+            Assert.True(double.IsNaN(CaptureSequence.LastCaptureMomentBetween(null, null, 0, 30)));
+        }
+
+        [Fact]
+        public void ResolveLastMoment_AndIsOpenAt_Boundaries()
+        {
+            Assert.Equal(40.0, StockShadowTakeBack.ResolveLastMoment(40, 30));
+            Assert.Equal(30.0, StockShadowTakeBack.ResolveLastMoment(20, 30));
+            Assert.Equal(20.0, StockShadowTakeBack.ResolveLastMoment(20, double.NaN));
+            Assert.Equal(30.0, StockShadowTakeBack.ResolveLastMoment(double.NaN, 30));
+            Assert.Null(StockShadowTakeBack.ResolveLastMoment(double.NaN, double.NaN));
+
+            var breaks = new List<TimelineBreak>
+            {
+                new TimelineBreak { CaptureHighWater = 5, UT = 5, LastMomentUT = 20 },
+                new TimelineBreak { CaptureHighWater = 9, UT = 3 },
+            };
+            Assert.True(LiveOnlyIncome.IsOpenAt(20, 2, 0, breaks));
+            Assert.False(LiveOnlyIncome.IsOpenAt(20.001, 2, 0, breaks));
+            Assert.True(LiveOnlyIncome.IsOpenAt(99, 0, 0, breaks)); // its own timeline
+            Assert.True(LiveOnlyIncome.IsOpenAt(99, 2, 1, breaks)); // last moment unknown
+            Assert.True(LiveOnlyIncome.IsOpenAt(99, 0, 2, breaks)); // the current timeline
+            Assert.True(LiveOnlyIncome.IsOpenAt(99, 0, 0, null));
         }
 
         // catches: a cheat row absorbed by the count-once (the cheat rule keeps every cheat

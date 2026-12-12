@@ -67,8 +67,8 @@ Not released yet.
   cycles; a copy waiting for its next run has no Tracking Station row. (MAP-ICON-LOOP-GROUPS)
 - **Every cheat to funds, science, reputation or a contract is booked on the timeline;** a rewind
   to before it applies it again when the clock gets there. (CHEAT-REAPPLY-ON-TIMELINE-TRAVEL)
-- **Mission and mod rewards are kept after a rewind too;** if paid again you keep the larger of
-  the two, never both. (MOD-INCOME-KEEP-COUNT-ONCE)
+- **Mission and mod rewards are kept after a rewind too;** paid again before the old timeline's
+  end, you keep the larger of the two, never both. (MOD-INCOME-KEEP-COUNT-ONCE)
 - **Hack Gravity does nothing in a Parsek game,** and a message says so. (CHEAT-MENU-COMPATIBILITY)
 - **A kerbal made with the debug menu's Create kerbal is a free hire;** after a rewind to before
   it he comes back when the clock gets there.

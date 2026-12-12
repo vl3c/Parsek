@@ -60,6 +60,16 @@ namespace Parsek
         internal long CaptureHighWater;
         internal double UT;
         internal string Kind;
+        /// <summary>
+        /// The last moment of the timeline this break left (count it once, design 3.15 item 9):
+        /// the latest capture moment of anything that timeline recorded, a ledger row
+        /// (<see cref="LedgerHeldWindow.CaptureMomentUT"/>) or a game-state event, captured after
+        /// the previous break and at or before <see cref="CaptureHighWater"/>, never below the
+        /// UT the timeline started at (the previous break's <see cref="UT"/>). Every payment that
+        /// timeline had is such a row, so a payment dated after it is income the timeline never
+        /// had. Null when unknown (a break an older build recorded): no limit.
+        /// </summary>
+        internal double? LastMomentUT;
     }
 
     /// <summary>
@@ -210,9 +220,9 @@ namespace Parsek
         }
 
         /// <summary>xUnit seam: appends a break.</summary>
-        internal static void AddBreakForTesting(long captureHighWater, double ut, string kind = "test")
+        internal static void AddBreakForTesting(long captureHighWater, double ut, string kind = "test", double? lastMomentUT = null)
         {
-            breaks.Add(new TimelineBreak { CaptureHighWater = captureHighWater, UT = ut, Kind = kind });
+            breaks.Add(new TimelineBreak { CaptureHighWater = captureHighWater, UT = ut, Kind = kind, LastMomentUT = lastMomentUT });
         }
 
         // ------------------------------------------------------------------
@@ -312,6 +322,33 @@ namespace Parsek
         {
             if (!IsTimeTravelLoad(kind))
                 return false;
+            long previousHighWater = breaks.Count > 0 ? breaks[breaks.Count - 1].CaptureHighWater : 0;
+            double startedAt = breaks.Count > 0 ? breaks[breaks.Count - 1].UT : double.NaN;
+            double lastCaptured = CaptureSequence.LastCaptureMomentBetween(previousHighWater, captureHighWater);
+            return NoteLoad(kind, loadedUT, captureHighWater, ResolveLastMoment(lastCaptured, startedAt));
+        }
+
+        /// <summary>Pure: the left timeline's last moment from the latest capture moment it
+        /// recorded and the UT it started at (either NaN when unknown); null when both are.</summary>
+        internal static double? ResolveLastMoment(double lastCaptured, double startedAt)
+        {
+            bool hasCaptured = !double.IsNaN(lastCaptured) && !double.IsInfinity(lastCaptured);
+            bool hasStart = !double.IsNaN(startedAt) && !double.IsInfinity(startedAt);
+            if (hasCaptured && hasStart)
+                return Math.Max(lastCaptured, startedAt);
+            if (hasCaptured)
+                return lastCaptured;
+            if (hasStart)
+                return startedAt;
+            return null;
+        }
+
+        /// <summary><see cref="NoteLoad(LoadKind, double, long)"/> with the left timeline's last
+        /// moment given (xUnit drives it directly).</summary>
+        internal static bool NoteLoad(LoadKind kind, double loadedUT, long captureHighWater, double? lastMomentUT)
+        {
+            if (!IsTimeTravelLoad(kind))
+                return false;
             if (double.IsNaN(loadedUT) || double.IsInfinity(loadedUT))
             {
                 ParsekLog.Warn(Tag,
@@ -330,10 +367,14 @@ namespace Parsek
                     return false;
                 }
             }
-            breaks.Add(new TimelineBreak { CaptureHighWater = captureHighWater, UT = loadedUT, Kind = kind.ToString() });
+            breaks.Add(new TimelineBreak
+            {
+                CaptureHighWater = captureHighWater, UT = loadedUT, Kind = kind.ToString(), LastMomentUT = lastMomentUT,
+            });
             ParsekLog.Info(Tag,
                 $"Timeline break recorded: kind={kind} loadedUT={loadedUT.ToString("R", IC)} " +
                 $"captureHighWater={captureHighWater.ToString(IC)} breaks={breaks.Count.ToString(IC)} " +
+                $"leftTimelineLastMoment={(lastMomentUT.HasValue ? lastMomentUT.Value.ToString("R", IC) : "unknown")} " +
                 "(rows captured before it with a later UT are not in the loaded stock state)");
             return true;
         }
@@ -427,8 +468,12 @@ namespace Parsek
             for (int i = 0; i < breaks.Count; i++)
             {
                 TimelineBreak b = breaks[i];
-                root.AddValue(TimelineBreakKey,
-                    b.CaptureHighWater.ToString(IC) + " " + b.UT.ToString("R", IC) + " " + (b.Kind ?? "unknown"));
+                // The fourth token (the left timeline's last moment) is additive: an older
+                // build reads the first three and ignores it.
+                string value = b.CaptureHighWater.ToString(IC) + " " + b.UT.ToString("R", IC) + " " + (b.Kind ?? "unknown");
+                if (b.LastMomentUT.HasValue && !double.IsNaN(b.LastMomentUT.Value) && !double.IsInfinity(b.LastMomentUT.Value))
+                    value += " " + b.LastMomentUT.Value.ToString("R", IC);
+                root.AddValue(TimelineBreakKey, value);
             }
         }
 
@@ -458,11 +503,16 @@ namespace Parsek
                     bad++;
                     continue;
                 }
+                double last;
+                double? lastMoment = parts.Length > 3
+                    && double.TryParse(parts[3], NumberStyles.Float, IC, out last)
+                    && !double.IsNaN(last) && !double.IsInfinity(last) ? last : (double?)null;
                 breaks.Add(new TimelineBreak
                 {
                     CaptureHighWater = h,
                     UT = ut,
                     Kind = parts.Length > 2 ? parts[2] : "unknown",
+                    LastMomentUT = lastMoment,
                 });
             }
             string line = $"Loaded take-back facts from '{sourceLabel ?? "unknown"}': " +
