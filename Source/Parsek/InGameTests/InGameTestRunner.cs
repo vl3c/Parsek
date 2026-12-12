@@ -2605,11 +2605,7 @@ namespace Parsek.InGameTests
             // absent (missing file, invalid activeVessel index), which a retry cannot fix.
             if (failure != null && !(failure is InGameTestSkippedException))
             {
-                ParsekLog.Warn(Tag,
-                    $"Batch baseline restore attempt 1 failed ({failure.Message}); retrying load once");
-                ParsekLog.Error(Tag,
-                    $"Batch baseline restore attempt 1 failure detail ({reason}): "
-                    + DescribeRestoreFailure(failure));
+                LogRestoreAttemptOneFailureBeforeRetry(reason, failure);
                 Exception retryFailure = null;
                 yield return coroutineHost.StartCoroutine(RunCoroutineSafely(
                     RestoreBatchFlightBaselineCore(baseline, previousFlightInstanceId, reason + ":attempt2"),
@@ -2659,6 +2655,23 @@ namespace Parsek.InGameTests
                     + "artifacts preserved for manual recovery.");
                 AlertRestoreDegraded(baseline, failure, diskFullyReverted: false);
             }
+        }
+
+        /// <summary>
+        /// Logs a failed first restore attempt that is about to be retried. Warn, not
+        /// Error: the retry often recovers (a transient Windows handle on the save's
+        /// Parsek folder fails the first <c>Directory.Move</c>), and an ERROR line for a
+        /// restore that then succeeds reds every lane that forbids errors. A retry that
+        /// also fails still writes the Error <c>Batch baseline restore failure detail</c>
+        /// line in <see cref="RestoreBatchBaselineWithRecovery"/>.
+        /// </summary>
+        internal static void LogRestoreAttemptOneFailureBeforeRetry(string reason, Exception failure)
+        {
+            ParsekLog.Warn(Tag,
+                $"Batch baseline restore attempt 1 failed ({failure?.Message}); retrying load once");
+            ParsekLog.Warn(Tag,
+                $"Batch baseline restore attempt 1 failure detail ({reason}): "
+                + DescribeRestoreFailure(failure));
         }
 
         private static DiskRevertResult ForceRevertCampaignDiskToBaseline(
