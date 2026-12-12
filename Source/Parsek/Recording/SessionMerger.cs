@@ -10,7 +10,7 @@ namespace Parsek
     /// one merged Recording per vessel with non-overlapping TrackSections selected
     /// by source priority: Active > Background > Checkpoint.
     /// </summary>
-    internal static class SessionMerger
+    internal static partial class SessionMerger
     {
         private const string Tag = "Merger";
         private const double OrbitUtTolerance = 1e-6;
@@ -107,6 +107,12 @@ namespace Parsek
                     recId, srcRec.VesselName, mergedSections, recordingFormatVersion,
                     out List<TrackSection> preHealMergedSections);
                 if (healedUnrecordedGaps > 0)
+                    boundaryMeasurements =
+                        RecomputeBoundaryDiscontinuities(mergedSections, recordingFormatVersion);
+                // Flat samples before the first section that no section carries (a save
+                // wrote them while the background recorder still held their sections) are
+                // kept as their own section when their frame is unambiguous.
+                if (TryRecoverFlatHeadSection(recId, srcRec, mergedSections, preHealMergedSections))
                     boundaryMeasurements =
                         RecomputeBoundaryDiscontinuities(mergedSections, recordingFormatVersion);
 

@@ -167,6 +167,8 @@ Not released yet.
 
 ### Fixed
 
+- **A part placed on the ground no longer shows up late in a replay** when the game was saved
+  and loaded soon after. (MERGE-DROPS-FLAT-HEAD-BEFORE-FIRST-SECTION)
 - **Hovering a long help text no longer widens a Parsek window,** such as a mission's event chain in
   the Missions window.
 - **A supply route no longer shows Broken after a reload** when nothing about its flight changed.
