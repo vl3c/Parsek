@@ -72,7 +72,7 @@ Parsek is now in public beta: features may still change, and any change that aff
 
 ## What's Next
 
-Planned: an asynchronous multiplayer space race, with rivals' flights replaying in your game. See the [roadmap](docs/roadmap.md).
+Planned: an asynchronous multiplayer space race mode, with rivals' flights replaying in your game. See the [roadmap](docs/roadmap.md).
 
 ## Building from Source
 
