@@ -507,6 +507,22 @@ namespace Parsek.Logistics
         public double RecordedOriginUndockUT = -1.0;
 
         /// <summary>
+        /// Where the route's loop starts (plan-route-loop-start-choice.md 2.1):
+        /// Default (the automatic origin) or Stop (the undock of
+        /// <see cref="StartWindowId"/>, a stop-start route whose origin debit is
+        /// the provenance clamp's origin draw). Part of the clock definition.
+        /// Sparse in the codec (omitted at Default); an unknown stored value is
+        /// held as its number and written back.
+        /// </summary>
+        public RouteStartKind StartKind = RouteStartKind.Default;
+
+        /// <summary>
+        /// The cargo window whose undock starts a Stop-start route; null on a
+        /// Default route. Sparse in the codec.
+        /// </summary>
+        public string StartWindowId;
+
+        /// <summary>
         /// Recording id of the leaf (dock-child) member that carries the
         /// delivery binding (the <c>RouteConnectionWindow</c> +
         /// <see cref="RecordedDockUT"/>). One of the

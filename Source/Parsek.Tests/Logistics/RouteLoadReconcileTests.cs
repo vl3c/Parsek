@@ -350,6 +350,31 @@ namespace Parsek.Tests.Logistics
             Assert.True(RouteLoadReconcile.ClockDefinitionMatches(saved, Clone(saved)));
         }
 
+        // catches (plan-route-loop-start-choice.md 2.6): a trim moves the loop's span
+        // start, so a saved cursor taken under another start is in another index space.
+        [Theory]
+        [InlineData("kind")]
+        [InlineData("window")]
+        [InlineData("originUndock")]
+        public void ClockDefinition_LoopStartChanged_DoesNotMatch(string field)
+        {
+            var saved = MakeLoopRoute();
+            saved.StartKind = RouteStartKind.Stop;
+            saved.StartWindowId = "w-b";
+            saved.RecordedOriginUndockUT = 1500.0;
+            var kept = Clone(saved);
+            Assert.True(RouteLoadReconcile.ClockDefinitionMatches(kept, saved));
+
+            if (field == "kind")
+                kept.StartKind = RouteStartKind.Default;
+            else if (field == "window")
+                kept.StartWindowId = "w-c";
+            else
+                kept.RecordedOriginUndockUT = 2500.0;
+
+            Assert.False(RouteLoadReconcile.ClockDefinitionMatches(kept, saved));
+        }
+
         [Fact]
         public void Restore_PutsTheSavedLoopAnchorBack_EvenWhenTheCadenceChanged()
         {
