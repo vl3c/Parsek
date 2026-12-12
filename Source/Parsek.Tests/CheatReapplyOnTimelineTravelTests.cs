@@ -466,6 +466,53 @@ namespace Parsek.Tests
             Assert.Equal(0.0, module.GetRunningScience(), 6);
         }
 
+        // catches: a cheat loss stopped at the reserved floor of a committed cost later on the
+        // timeline (held back as a debt) instead of applied in full down to stock's 0 clamp
+        // (owner ruling Q3: as reputation's live-only loss, never floored). The shape the floor
+        // needs: the purchase was captured first (seq 10, UT 400), the player went back and
+        // cheated money away at UT 300 (seq 20).
+        [Fact]
+        public void Walk_ACheatLossBeforeACommittedCost_IsAppliedInFull_NotHeldAtTheFloor()
+        {
+            Ledger.AddAction(new GameAction { UT = 0, Type = GameActionType.FundsInitial, InitialFunds = 10000f });
+            GameAction loss = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, -8000, 300);
+            loss.CaptureSequence = 20;
+            Ledger.AddAction(loss);
+            Ledger.AddAction(new GameAction
+            {
+                UT = 400, Type = GameActionType.FundsSpending, FundsSpendingSource = FundsSpendingSource.Other,
+                FundsSpent = 5000f, DedupKey = "solidBooster.v2", CaptureSequence = 10,
+            });
+            LedgerOrchestrator.RecalculateAndPatch(350, suppressSuspiciousDrawdownWarnings: true);
+
+            double effect;
+            Assert.True(LedgerOrchestrator.Funds.GetRowEffects().TryGetValue(loss.ActionId, out effect));
+            Assert.Equal(-8000.0, effect, 3);
+            Assert.DoesNotContain(logLines, l => l.Contains("Floor settle:") && l.Contains(loss.ActionId));
+        }
+
+        // catches: the science twin of the case above (a cheat science loss held at the floor
+        // of a tech unlock captured first and dated later).
+        [Fact]
+        public void Walk_ACheatScienceLossBeforeACommittedTech_IsAppliedInFull_NotHeldAtTheFloor()
+        {
+            Ledger.AddAction(new GameAction { UT = 0, Type = GameActionType.ScienceInitial, InitialScience = 100f });
+            GameAction loss = LiveOnlyIncome.BuildCheatChangeRow(StockPool.Science, -80, 300);
+            loss.CaptureSequence = 20;
+            Ledger.AddAction(loss);
+            Ledger.AddAction(new GameAction
+            {
+                UT = 400, Type = GameActionType.ScienceSpending, NodeId = "basicRocketry", Cost = 50f,
+                CaptureSequence = 10,
+            });
+            LedgerOrchestrator.RecalculateAndPatch(350, suppressSuspiciousDrawdownWarnings: true);
+
+            double effect;
+            Assert.True(LedgerOrchestrator.Science.GetRowEffects().TryGetValue(loss.ActionId, out effect));
+            Assert.Equal(-80.0, effect, 3);
+            Assert.DoesNotContain(logLines, l => l.Contains("Floor settle:") && l.Contains(loss.ActionId));
+        }
+
         // catches: availability before a kept cheat loss reduced by it (reserved in advance),
         // which a real committed purchase of the same size does reduce.
         [Theory]
