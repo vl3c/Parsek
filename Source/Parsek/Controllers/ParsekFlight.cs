@@ -601,6 +601,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Moves the sections the background recorder still holds for its loaded members into
+        /// their recordings before the active tree is written (todo BG-SECTIONS-NOT-SAVED-AT-ONSAVE,
+        /// <see cref="BackgroundRecorder.CheckpointLoadedTrackSectionsForSerialization"/>). Runs
+        /// after <see cref="FlushPendingSplitsForSave"/> (which emits the background separation
+        /// windows) and, like it, not while the restore coroutine owns the recorders.
+        /// </summary>
+        internal void CheckpointBackgroundSectionsForSave()
+        {
+            if (restoringActiveTree)
+            {
+                ParsekLog.Verbose("BgRecorder",
+                    "CheckpointBackgroundSectionsForSave: skipped, restore coroutine in progress");
+                return;
+            }
+            if (backgroundRecorder == null || activeTree == null)
+                return;
+            backgroundRecorder.CheckpointLoadedTrackSectionsForSerialization(
+                Planetarium.GetUniversalTime(), activeTree);
+        }
+
+        /// <summary>
         /// Lays the parked split recorder's unflushed buffers over the active tree's current
         /// recording for one save (audit R6, <see cref="ParkedSplitSaveOverlay"/>), or returns null
         /// when no overlay applies (logged with the reason). The caller restores it after the write.
