@@ -301,7 +301,7 @@ namespace Parsek.Logistics
         /// True when the loop index space of <paramref name="live"/> is the one
         /// <paramref name="saved"/>'s cursors were counted in: same backing mission, cadence,
         /// dispatch interval, transit span, recorded dock UT, window basis, loop start (kind,
-        /// start window, origin undock UT) and per-stop dock UTs. A cadence change rebases the
+        /// start window, origin undock UT), loop end window and per-stop dock UTs. A cadence change rebases the
         /// cursors (<c>RouteCadence</c>) and a trim moves the span start, so a saved index taken
         /// before either would stall or jump the live clock.
         /// </summary>
@@ -318,7 +318,8 @@ namespace Parsek.Logistics
                 || live.ReaimWindowBasisEngaged != saved.ReaimWindowBasisEngaged
                 || live.RecordedOriginUndockUT != saved.RecordedOriginUndockUT
                 || live.StartKind != saved.StartKind
-                || !string.Equals(live.StartWindowId, saved.StartWindowId, StringComparison.Ordinal))
+                || !string.Equals(live.StartWindowId, saved.StartWindowId, StringComparison.Ordinal)
+                || !string.Equals(live.EndWindowId, saved.EndWindowId, StringComparison.Ordinal))
             {
                 return false;
             }

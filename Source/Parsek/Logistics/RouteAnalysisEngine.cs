@@ -257,6 +257,12 @@ namespace Parsek.Logistics
         public string StartWindowId;
 
         /// <summary>
+        /// The chosen end window's id when the analysis was asked to end the loop
+        /// at that stop (windows after it ignored); null otherwise.
+        /// </summary>
+        public string EndWindowId;
+
+        /// <summary>
         /// Why a trimmed analysis refused, as a short machine token (for example
         /// <c>start-window-no-load</c> or <c>no-delivery-after-clamp</c>). Null on
         /// every untrimmed analysis and on every eligible one. A trim refusal
@@ -395,7 +401,7 @@ namespace Parsek.Logistics
             // A trim choice other than Default takes its own path; Default (or
             // no choice) runs exactly the untrimmed analysis.
             if (!RouteTrimChoice.IsDefaultChoice(trim))
-                return AnalyzeTrimmed(ordered, originRec, tree, trim, logMode);
+                return AnalyzeTrimmed(ordered, originRec, tree, sourcePathIds, trim, logMode);
 
             return AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
         }

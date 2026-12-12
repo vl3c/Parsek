@@ -356,6 +356,7 @@ namespace Parsek.Tests.Logistics
         [InlineData("kind")]
         [InlineData("window")]
         [InlineData("originUndock")]
+        [InlineData("end")]
         public void ClockDefinition_LoopStartChanged_DoesNotMatch(string field)
         {
             var saved = MakeLoopRoute();
@@ -369,6 +370,8 @@ namespace Parsek.Tests.Logistics
                 kept.StartKind = RouteStartKind.Default;
             else if (field == "window")
                 kept.StartWindowId = "w-c";
+            else if (field == "end")
+                kept.EndWindowId = "w-a";
             else
                 kept.RecordedOriginUndockUT = 2500.0;
 

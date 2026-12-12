@@ -27,12 +27,15 @@ namespace Parsek.Logistics
             internal const string StartIsDefaultOrigin = "start-is-default-origin";
             internal const string NoDeliveryAfterClamp = "no-delivery-after-clamp";
             internal const string EveryStopIsOrigin = "every-stop-is-origin";
+            internal const string EndWindowNotFound = "end-window-not-found";
+            internal const string EndNotAfterStart = "end-not-after-start";
         }
 
         private static RouteAnalysisResult AnalyzeTrimmed(
             List<WindowOnRecording> ordered,
             Recording originRec,
             RecordingTree tree,
+            HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             RouteAnalysisLogMode logMode)
         {
@@ -40,10 +43,55 @@ namespace Parsek.Logistics
             if (kind == RouteStartKind.Harvest)
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.HarvestStartNotBuilt, tree, trim, default, logMode);
-            if (kind != RouteStartKind.Stop)
+            if (kind != RouteStartKind.Stop && kind != RouteStartKind.Default)
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.UnknownStartKind, tree, trim, default, logMode);
-            return AnalyzeStopStart(ordered, originRec, tree, trim, logMode);
+
+            string endWindowId = trim.EndWindowId;
+            int droppedAfterEnd = 0;
+            if (!string.IsNullOrEmpty(endWindowId))
+            {
+                int endIndex = IndexOfWindow(ordered, endWindowId);
+                if (endIndex < 0)
+                    return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                        TrimRefusal.EndWindowNotFound, tree, trim, default, logMode);
+                if (kind == RouteStartKind.Stop)
+                {
+                    int startIndex = IndexOfWindow(ordered, trim.Start.WindowId);
+                    if (startIndex >= 0 && endIndex <= startIndex)
+                        return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                            TrimRefusal.EndNotAfterStart, tree, trim, ordered[endIndex], logMode);
+                }
+                // The loop ends at the end window's stop: later windows do not
+                // happen in it, exactly as if the flight had stopped there.
+                droppedAfterEnd = ordered.Count - 1 - endIndex;
+                ordered = ordered.GetRange(0, endIndex + 1);
+            }
+
+            if (kind == RouteStartKind.Stop)
+                return AnalyzeStopStart(ordered, originRec, tree, trim, logMode);
+
+            // Default start with an end window: the untrimmed analysis over the
+            // windows up to the end.
+            RouteAnalysisResult result = AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
+            result.EndWindowId = endWindowId;
+            LogTrimVerdict(logMode, tree, trim, result.IsEligible ? null : result.Status.ToString(),
+                (result.IsEligible ? "eligible" : $"refused status={result.Status}") +
+                $" windowsAfterEnd={droppedAfterEnd.ToString(CultureInfo.InvariantCulture)} " +
+                $"stops={(result.Stops?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}");
+            return result;
+        }
+
+        private static int IndexOfWindow(List<WindowOnRecording> ordered, string windowId)
+        {
+            if (string.IsNullOrEmpty(windowId))
+                return -1;
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                if (string.Equals(ordered[i].Window.WindowId, windowId, StringComparison.Ordinal))
+                    return i;
+            }
+            return -1;
         }
 
         /// <summary>
@@ -68,16 +116,7 @@ namespace Parsek.Logistics
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.NoTree, tree, trim, default, logMode);
 
-            int startIndex = -1;
-            for (int i = 0; i < ordered.Count; i++)
-            {
-                if (!string.IsNullOrEmpty(startWindowId)
-                    && string.Equals(ordered[i].Window.WindowId, startWindowId, StringComparison.Ordinal))
-                {
-                    startIndex = i;
-                    break;
-                }
-            }
+            int startIndex = IndexOfWindow(ordered, startWindowId);
             if (startIndex < 0)
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.StartWindowNotFound, tree, trim, default, logMode);
@@ -216,6 +255,7 @@ namespace Parsek.Logistics
                 OriginSourceRecording = origin.Source,
                 StartKind = RouteStartKind.Stop,
                 StartWindowId = w.WindowId,
+                EndWindowId = string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId,
                 OriginDrawManifest = clamp.OriginDraw,
                 OriginDrawInventory = clamp.OriginInventoryDraw
             };
@@ -292,6 +332,7 @@ namespace Parsek.Logistics
         {
             result.StartKind = RouteTrimChoice.StartKindOf(trim);
             result.StartWindowId = trim?.Start?.WindowId;
+            result.EndWindowId = string.IsNullOrEmpty(trim?.EndWindowId) ? null : trim.EndWindowId;
             return result;
         }
 

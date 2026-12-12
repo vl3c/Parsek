@@ -461,10 +461,12 @@ namespace Parsek.Tests.Logistics
             plainRoute.SerializeInto(plainNode);
             Assert.False(plainNode.HasValue("startKind"));
             Assert.False(plainNode.HasValue("startWindowId"));
+            Assert.False(plainNode.HasValue("endWindowId"));
             Route plainBack = Route.DeserializeFrom(plainNode);
             Assert.NotNull(plainBack);
             Assert.Equal(RouteStartKind.Default, plainBack.StartKind);
             Assert.Null(plainBack.StartWindowId);
+            Assert.Null(plainBack.EndWindowId);
 
             var stopRoute = new RouteFixtureBuilder()
                 .WithId("stop-start-route")
@@ -473,14 +475,17 @@ namespace Parsek.Tests.Logistics
                 .Build();
             stopRoute.StartKind = RouteStartKind.Stop;
             stopRoute.StartWindowId = "w-depot-b";
+            stopRoute.EndWindowId = "w-depot-a";
             var stopNode = new ConfigNode("ROUTE");
             stopRoute.SerializeInto(stopNode);
             Assert.Equal("1", stopNode.GetValue("startKind"));
             Assert.Equal("w-depot-b", stopNode.GetValue("startWindowId"));
+            Assert.Equal("w-depot-a", stopNode.GetValue("endWindowId"));
             Route stopBack = Route.DeserializeFrom(stopNode);
             Assert.NotNull(stopBack);
             Assert.Equal(RouteStartKind.Stop, stopBack.StartKind);
             Assert.Equal("w-depot-b", stopBack.StartWindowId);
+            Assert.Equal("w-depot-a", stopBack.EndWindowId);
 
             stopNode.SetValue("startKind", "7");
             Route newerBack = Route.DeserializeFrom(stopNode);

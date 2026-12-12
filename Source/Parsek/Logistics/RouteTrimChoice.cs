@@ -31,12 +31,19 @@ namespace Parsek.Logistics
     }
 
     /// <summary>
-    /// A player's trim of a route's loop. A null choice, or a Default start,
-    /// is the untrimmed route.
+    /// A player's trim of a route's loop. A null choice, or a Default start with
+    /// no end window, is the untrimmed route.
     /// </summary>
     internal sealed class RouteTrimChoice
     {
         public RouteStartChoice Start;
+
+        /// <summary>
+        /// The cargo window whose stop ends the loop: windows after it are not
+        /// part of the route and the span ends at its dock. Null or empty keeps
+        /// every window (the loop ends at the last stop).
+        /// </summary>
+        public string EndWindowId;
 
         /// <summary>The start kind of <paramref name="choice"/>; Default for null.</summary>
         internal static RouteStartKind StartKindOf(RouteTrimChoice choice)
@@ -46,21 +53,27 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// True when <paramref name="choice"/> asks for the untrimmed route: null,
-        /// or a Default start. Such a choice takes exactly today's code path.
+        /// or a Default start with no end window. Such a choice takes exactly
+        /// today's code path.
         /// </summary>
         internal static bool IsDefaultChoice(RouteTrimChoice choice)
         {
-            return StartKindOf(choice) == RouteStartKind.Default;
+            return StartKindOf(choice) == RouteStartKind.Default
+                && string.IsNullOrEmpty(choice?.EndWindowId);
         }
 
-        /// <summary>A compact log form, e.g. <c>start=Stop:w-dock2</c>.</summary>
+        /// <summary>A compact log form, e.g. <c>start=Stop:w-dock2 end=w-dock3</c>;
+        /// the end part only when an end window is set.</summary>
         internal static string Describe(RouteTrimChoice choice)
         {
             RouteStartKind kind = StartKindOf(choice);
             string start = kind == RouteStartKind.Stop
                 ? "Stop:" + (string.IsNullOrEmpty(choice?.Start?.WindowId) ? "<none>" : choice.Start.WindowId)
                 : kind.ToString();
-            return "start=" + start;
+            string described = "start=" + start;
+            if (!string.IsNullOrEmpty(choice?.EndWindowId))
+                described += " end=" + choice.EndWindowId;
+            return described;
         }
     }
 }

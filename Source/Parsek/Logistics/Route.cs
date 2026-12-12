@@ -523,6 +523,13 @@ namespace Parsek.Logistics
         public string StartWindowId;
 
         /// <summary>
+        /// The cargo window whose stop ends the route's loop when the player
+        /// trimmed it short of the flight's last stop; null when the loop ends at
+        /// the last stop. Part of the clock definition. Sparse in the codec.
+        /// </summary>
+        public string EndWindowId;
+
+        /// <summary>
         /// Recording id of the leaf (dock-child) member that carries the
         /// delivery binding (the <c>RouteConnectionWindow</c> +
         /// <see cref="RecordedDockUT"/>). One of the

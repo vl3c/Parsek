@@ -120,7 +120,8 @@ namespace Parsek.Logistics
                 ParsekLog.Info(Tag,
                     $"BuildRoute rejected: trim-choice-mismatch source={source.RecordingId ?? "<none>"} " +
                     $"asked {RouteTrimChoice.Describe(trim)} analysis startKind={analysis.StartKind} " +
-                    $"startWindow={analysis.StartWindowId ?? "<none>"}");
+                    $"startWindow={analysis.StartWindowId ?? "<none>"} " +
+                    $"endWindow={analysis.EndWindowId ?? "<none>"}");
                 return new RouteBuildOutcome { RejectReason = "trim-choice-mismatch" };
             }
             bool isStopStart = analysis.StartKind == RouteStartKind.Stop;
@@ -540,6 +541,7 @@ namespace Parsek.Logistics
                 RecordedOriginUndockUT = isMidTreeOrigin ? spanStartUT : -1.0,
                 StartKind = isStopStart ? RouteStartKind.Stop : RouteStartKind.Default,
                 StartWindowId = isStopStart ? analysis.StartWindowId : null,
+                EndWindowId = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId,
                 LoopAnchorUT = loopAnchorUT,
                 LastObservedLoopCycleIndex = -1,
                 // M5 (D3): a fresh route starts with the residual-modulo anchor
@@ -562,6 +564,13 @@ namespace Parsek.Logistics
                     $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)} " +
                     $"cost=[{FormatCostManifest(costManifest, ic)}] " +
                     $"costParts={inventoryCostManifest.Count.ToString(ic)}");
+            }
+            if (!string.IsNullOrEmpty(route.EndWindowId))
+            {
+                ParsekLog.Info(Tag,
+                    $"Built route loop end id={routeId} endWindow={route.EndWindowId} " +
+                    $"spanEndUT={recordedDockUT.ToString("R", ic)} " +
+                    $"stops={stops.Count.ToString(ic)}");
             }
 
             return new RouteBuildOutcome { Route = route };
@@ -970,13 +979,17 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// True when <paramref name="trim"/> asks for the start
+        /// True when <paramref name="trim"/> asks for the start and end
         /// <paramref name="analysis"/> was made for.
         /// </summary>
         internal static bool TrimChoiceMatchesAnalysis(RouteTrimChoice trim, RouteAnalysisResult analysis)
         {
             RouteStartKind asked = RouteTrimChoice.StartKindOf(trim);
             if (asked != analysis.StartKind)
+                return false;
+            string askedEnd = string.IsNullOrEmpty(trim?.EndWindowId) ? null : trim.EndWindowId;
+            string analysisEnd = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId;
+            if (!string.Equals(askedEnd, analysisEnd, StringComparison.Ordinal))
                 return false;
             return asked != RouteStartKind.Stop
                 || string.Equals(trim.Start.WindowId, analysis.StartWindowId, StringComparison.Ordinal);

@@ -146,9 +146,32 @@ namespace Parsek.Tests.Logistics
             };
         }
 
+        private const double ThirdDockUT = 3500.0;
+        private const uint DepotCPid = 9100;
+
+        // Depot C: delivers what is left, Ore 10 (10 -> 0) and LiquidFuel 30 (30 -> 0).
+        private static RouteConnectionWindow DeliverAtC()
+        {
+            return new RouteConnectionWindow
+            {
+                WindowId = "w-c",
+                DockUT = ThirdDockUT,
+                UndockUT = 3800.0,
+                TransferTargetVesselPid = DepotCPid,
+                TransferKind = RouteConnectionKind.DockingPort,
+                DockTransportResources = R(("Ore", 10.0), ("LiquidFuel", 30.0)),
+                UndockTransportResources = R(("Ore", 0.0), ("LiquidFuel", 0.0)),
+                DockEndpointResources = R(("Ore", 0.0), ("LiquidFuel", 0.0)),
+                UndockEndpointResources = R(("Ore", 10.0), ("LiquidFuel", 30.0)),
+                EndpointAtDock = Depot(DepotCPid),
+                TransferEndpointSituation = 4
+            };
+        }
+
         private static RecordingTree BuildKscShuttleTree(
             bool kscRoot = true, bool withStages = true,
-            RouteConnectionWindow startWindow = null, RouteConnectionWindow deliveryWindow = null)
+            RouteConnectionWindow startWindow = null, RouteConnectionWindow deliveryWindow = null,
+            bool thirdStop = false)
         {
             Recording root = Leg("root", 0, "C0", 0, 0.0, 1000.0);
             if (kscRoot)
@@ -160,7 +183,7 @@ namespace Parsek.Tests.Logistics
             Recording transit = Leg("transit", 2, "C0", 2, StartUndockUT, DeliveryDockUT);
             Recording depotB = Leg("depotB", 3, "C1", 0, StartUndockUT, 2600.0);
             Recording dockedA = Leg("dockedA", 4, "C0", 3, DeliveryDockUT, 3000.0);
-            Recording survivor = Leg("survivor", 5, "C0", 4, 3000.0, 3600.0);
+            Recording survivor = Leg("survivor", 5, "C0", 4, 3000.0, thirdStop ? ThirdDockUT : 3600.0);
             Recording depotA = Leg("depotA", 6, "C2", 0, 3000.0, 3300.0);
 
             dockedB.RouteConnectionWindows = new List<RouteConnectionWindow> { startWindow ?? LoadAtB() };
@@ -228,6 +251,35 @@ namespace Parsek.Tests.Logistics
                 ParentRecordingIds = new List<string> { "dockedA" },
                 ChildRecordingIds = new List<string> { "survivor", "depotA" }
             });
+
+            if (thirdStop)
+            {
+                // survivor docks at depot C at 3500 (window w-c: the last Ore 10
+                // and LiquidFuel 30 delivered); undock@3800: final continues,
+                // depotC peels.
+                Recording dockedC = Leg("dockedC", 9, "C0", 5, ThirdDockUT, 3800.0);
+                dockedC.RouteConnectionWindows = new List<RouteConnectionWindow> { DeliverAtC() };
+                tree.AddOrReplaceRecording(dockedC);
+                tree.AddOrReplaceRecording(Leg("final", 10, "C0", 6, 3800.0, 4200.0));
+                tree.AddOrReplaceRecording(Leg("depotC", 11, "C5", 0, 3800.0, 4000.0));
+                tree.BranchPoints.Add(new BranchPoint
+                {
+                    Id = "dockC-bp",
+                    Type = BranchPointType.Dock,
+                    UT = ThirdDockUT,
+                    ParentRecordingIds = new List<string> { "survivor" },
+                    ChildRecordingIds = new List<string> { "dockedC" }
+                });
+                tree.BranchPoints.Add(new BranchPoint
+                {
+                    Id = "undockC-bp",
+                    Type = BranchPointType.Undock,
+                    UT = 3800.0,
+                    SplitCause = "UNDOCK",
+                    ParentRecordingIds = new List<string> { "dockedC" },
+                    ChildRecordingIds = new List<string> { "final", "depotC" }
+                });
+            }
             return tree;
         }
 
@@ -756,6 +808,170 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("xfer", with);
             Assert.Contains("stage", with);
             Assert.DoesNotContain(with, k => k.StartsWith("transit", StringComparison.Ordinal));
+        }
+    
+        // -----------------------------------------------------------------
+        // End choice (the loop ends at an earlier stop than the last)
+        // -----------------------------------------------------------------
+
+        private static RouteTrimChoice EndAt(string endWindowId, string startWindowId = null)
+        {
+            RouteTrimChoice choice = startWindowId == null
+                ? new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Default } }
+                : StopAt(startWindowId);
+            choice.EndWindowId = endWindowId;
+            return choice;
+        }
+
+        // catches: an end choice on the automatic start still visiting the stop
+        // after the end window, or an end-only choice being read as untrimmed.
+        [Fact]
+        public void Analyze_EndChoice_DefaultStart_ThreeStops_EndsAtTheMiddleStop()
+        {
+            RecordingTree tree = BuildKscShuttleTree(withStages: false, thirdStop: true);
+
+            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(tree);
+            Assert.True(whole.IsEligible, $"got {whole.Status}");
+            Assert.Equal(3, whole.Stops.Count);
+            Assert.Null(whole.EndWindowId);
+
+            Assert.False(RouteTrimChoice.IsDefaultChoice(EndAt("w-a")));
+            RouteAnalysisResult trimmed = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-a"));
+
+            Assert.True(trimmed.IsEligible, $"got {trimmed.Status} {trimmed.TrimRefusalReason}");
+            Assert.Equal(RouteStartKind.Default, trimmed.StartKind);
+            Assert.Equal("w-a", trimmed.EndWindowId);
+            Assert.Equal(2, trimmed.Stops.Count);
+            Assert.Equal("w-b", trimmed.Stops[0].ConnectionWindow.WindowId);
+            Assert.Equal("w-a", trimmed.Stops[1].ConnectionWindow.WindowId);
+            Assert.DoesNotContain(trimmed.Stops, st => st.ConnectionWindow.WindowId == "w-c");
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("RouteAnalysis trim eligible windowsAfterEnd=1 stops=2")
+                && l.Contains("start=Default end=w-a"));
+        }
+
+        // catches: an end choice on a stop start ignored (the clamp still paying
+        // depot C) or the origin still debited for cargo past the end.
+        [Fact]
+        public void Analyze_EndChoice_StopStart_ThreeStops_DropsTheLaterStop()
+        {
+            RecordingTree tree = BuildKscShuttleTree(thirdStop: true);
+
+            RouteAnalysisResult toTheEnd = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, StopAt("w-b"));
+            Assert.True(toTheEnd.IsEligible, $"got {toTheEnd.Status} {toTheEnd.TrimRefusalReason}");
+            Assert.Equal(2, toTheEnd.Stops.Count);
+            Assert.Equal(10.0, toTheEnd.Stops[1].ResourceDeliveryManifest["Ore"], 6);
+            Assert.Equal(40.0, toTheEnd.OriginDrawManifest["Ore"], 6);
+
+            RouteAnalysisResult trimmed = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-a", startWindowId: "w-b"));
+
+            Assert.True(trimmed.IsEligible, $"got {trimmed.Status} {trimmed.TrimRefusalReason}");
+            Assert.Equal(RouteStartKind.Stop, trimmed.StartKind);
+            Assert.Equal("w-a", trimmed.EndWindowId);
+            RouteAnalysisStop stop = Assert.Single(trimmed.Stops);
+            Assert.Equal("w-a", stop.ConnectionWindow.WindowId);
+            Assert.Equal(30.0, trimmed.OriginDrawManifest["Ore"], 6);
+        }
+
+        // catches: an end window that is not on the path, or that does not come
+        // after the start, building a route anyway.
+        [Fact]
+        public void Analyze_EndChoice_Refusals()
+        {
+            RecordingTree tree = BuildKscShuttleTree(thirdStop: true);
+
+            RouteAnalysisResult unknown = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-nope"));
+            Assert.False(unknown.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndWindowNotFound, unknown.TrimRefusalReason);
+            Assert.Equal("w-nope", unknown.EndWindowId);
+
+            RouteAnalysisResult atStart = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-b", startWindowId: "w-b"));
+            Assert.False(atStart.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndNotAfterStart, atStart.TrimRefusalReason);
+
+            RouteAnalysisResult beforeStart = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-b", startWindowId: "w-a"));
+            Assert.False(beforeStart.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndNotAfterStart, beforeStart.TrimRefusalReason);
+            Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim refused reason=end-not-after-start"));
+        }
+
+        // catches: the built route still clocked to the last stop's dock, a
+        // stop after the end still rendered, or the end window not persisted.
+        [Fact]
+        public void Build_EndChoice_DefaultStart_SpanEndsAtTheEndStopsDock()
+        {
+            RecordingTree tree = BuildKscShuttleTree(withStages: false, thirdStop: true);
+            RouteTrimChoice choice = EndAt("w-a");
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, choice);
+
+            RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
+                analysis, tree, Inputs(3000.0), Game.Modes.SANDBOX, trim: choice);
+
+            Assert.Null(outcome.RejectReason);
+            Route route = outcome.Route;
+            Assert.Equal(2, route.Stops.Count);
+            Assert.Equal(DeliveryDockUT, route.RecordedDockUT);
+            Assert.Equal("w-a", route.EndWindowId);
+            Assert.Equal(RouteStartKind.Default, route.StartKind);
+            Assert.True(route.IsKscOrigin);
+            // Everything from the end stop's dock on is out of the render; an
+            // earlier depot offshoot (depotB, to 2600) stays, as on an untrimmed
+            // Default multi-stop route.
+            Assert.Contains("depotA", route.ExcludedIntervalKeys);
+            Assert.Contains("depotC", route.ExcludedIntervalKeys);
+            Assert.DoesNotContain("depotB", route.ExcludedIntervalKeys);
+            Assert.Contains(logLines, l => l.Contains("Built route loop end")
+                && l.Contains("endWindow=w-a") && l.Contains("spanEndUT=2500"));
+
+            var node = new ConfigNode("ROUTE");
+            route.SerializeInto(node);
+            Assert.Equal("w-a", node.GetValue("endWindowId"));
+            Assert.False(node.HasValue("startKind"));
+        }
+
+        // catches: a stop start with an end choice not spanning
+        // [start undock .. end stop's dock].
+        [Fact]
+        public void Build_EndChoice_StopStart_SpanIsStartUndockToEndDock()
+        {
+            RecordingTree tree = BuildKscShuttleTree(thirdStop: true);
+            RouteTrimChoice choice = EndAt("w-a", startWindowId: "w-b");
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, choice);
+
+            RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
+                analysis, tree, Inputs(), Game.Modes.SANDBOX, trim: choice);
+
+            Assert.Null(outcome.RejectReason);
+            Route route = outcome.Route;
+            Assert.Single(route.Stops);
+            Assert.Equal(StartUndockUT, route.RecordedOriginUndockUT);
+            Assert.Equal(DeliveryDockUT, route.RecordedDockUT);
+            Assert.Equal("w-b", route.StartWindowId);
+            Assert.Equal("w-a", route.EndWindowId);
+            Assert.Equal(30.0, route.CostManifest["Ore"], 6);
+        }
+
+        // catches: a build handed an analysis made for another end choice.
+        [Fact]
+        public void Build_EndChoice_Mismatch_Rejected()
+        {
+            RecordingTree tree = BuildKscShuttleTree(withStages: false, thirdStop: true);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-a"));
+
+            RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
+                analysis, tree, Inputs(), Game.Modes.SANDBOX, trim: EndAt("w-c"));
+
+            Assert.Null(outcome.Route);
+            Assert.Equal("trim-choice-mismatch", outcome.RejectReason);
         }
     }
 }
