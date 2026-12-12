@@ -27,7 +27,14 @@ tier = "nightly"
 # WHY IT REDS WITHOUT THE FIX. The save's background checkpoint line is a required token
 # (it moves the probe's sections into its recording before the quicksave is written), and
 # the F9's hydration reads the probe's sidecar back: without the fix it reads
-# `points=N ... trackSections=0` (flat points only), which is forbidden below.
+# `points=N ... trackSections=0` (flat points only), which the load-to-commit token below
+# refuses.
+#
+# FLIGHTS. `2026-12-12_2336` PARSEK-FAIL on the spec alone: a whole-log forbid of that read
+# also caught the rewind-point save at the decouple (the probe's one seed point, its section
+# opened at that save's UT). The quicksave wrote the probe with 91 points and 1 section and
+# the F9 read it back that way; RecordingInvariants 2/2, no ERROR. The forbid became the
+# load-to-commit required token.
 #
 # FAST-LANE CHECKLIST (harness/README.md). 1 reuse: QL-18's host and its recorder-freeing
 # pattern; QL-18 itself saves with the probe on rails (sections already moved by the pack),
@@ -96,18 +103,20 @@ required = [
   # The fix: before the quicksave is written the probe's held sections move into its recording.
   "Serialization checkpoint: loaded=1 flushed=1 sectionsMoved=[1-9][0-9]* reopened=1 [^\\r\\n]*[\\s\\S]*?savegame name=quicksave folder=\\S+ saved=true",
   "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!Load classified: )[\\s\\S])*Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b",
+  # The bug itself: between the F9 and the commit after it, no recording is read back from
+  # the quicksave with samples and no section (without the fix the probe reads
+  # `points=91 ... trackSections=0`; Kerbal X always carries sections, #327). Scoped to after
+  # the load: the rewind-point save at the decouple legitimately holds the probe's one seed
+  # point with no section (its section opened at that save's UT, `keptOpenNoSpan=1`). The
+  # merge's `flat head kept out` line cannot gate this: it prints for a parent-anchored
+  # recording's one pre-section seed point whether or not the fix is in (first flight).
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!ReadBinaryTrajectoryFile: recording=\\S+ [^\\r\\n]*\\bpoints=[1-9][0-9]* orbitSegments=[0-9]+ trackSections=0 )[\\s\\S])*?committree committed=true",
   "committree committed=true",
   "RecordingInvariants summary: fails=0 warns=[0-9]+ over recordings=[1-9][0-9]*",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RecordingInvariants scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  # A recording read back from a save with samples and no section is the bug itself: the
-  # quicksave wrote the probe's recording without the sections the recorder held. (Kerbal X's
-  # own recording always carries sections, #327's active checkpoint.) The merge's own
-  # `flat head kept out` line cannot gate this: for a recording whose first section is
-  # Relative it prints `reason=first-section-not-absolute-frames` whether or not a head exists.
-  "ReadBinaryTrajectoryFile: recording=\\S+ [^\\r\\n]*\\bpoints=[1-9][0-9]* orbitSegments=[0-9]+ trackSections=0 ",
   "MergeTree: recovered flat head as section ",
   "RecordingInvariants WARN INV2-UNCOVERED-SPAN ",
   "RecordingInvariants FAIL ",
