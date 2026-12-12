@@ -91,6 +91,9 @@ namespace Parsek.Logistics
             public string Name;
             public List<PartRecord> Parts;
             public List<DockNodeRecord> Nodes;
+            /// <summary>What each part stores, same indices as <see cref="Parts"/>; null when
+            /// not read (the press then counts parts only).</summary>
+            public List<PartStorageCapacity> Capacities;
         }
 
         /// <summary>
@@ -121,6 +124,13 @@ namespace Parsek.Logistics
             public List<int> LeftOutClusterSizes;
             /// <summary>Parts in the endpoint's adoption before this call; -1 when it had none.</summary>
             public int PreviousPartCount;
+            /// <summary>Parts the endpoint's scope admits after the call and did not before.</summary>
+            public int PartsAdded;
+            /// <summary>Parts the endpoint's scope admitted before the call and no longer does.</summary>
+            public int PartsRemoved;
+            /// <summary>This endpoint's share of <see cref="AdoptionResult.Change"/> (normalized);
+            /// null when the endpoint was not adopted.</summary>
+            public DepotConfigurationChange Change;
             /// <summary>Why the endpoint was not adopted; null when it was.</summary>
             public string Reason;
         }
@@ -133,6 +143,12 @@ namespace Parsek.Logistics
             public int RefusedCount;
             public int UnresolvedCount;
             public int PrunedCount;
+            /// <summary>True for a <see cref="PreviewCurrentParts(Route)"/> dry run: nothing was
+            /// stored.</summary>
+            public bool IsPreview;
+            /// <summary>The change in the parts the endpoints use, summed over every adopted
+            /// endpoint (<see cref="RouteDepotConfigurationChange"/>), normalized.</summary>
+            public readonly DepotConfigurationChange Change = new DepotConfigurationChange();
         }
 
         /// <summary>
@@ -429,10 +445,221 @@ namespace Parsek.Logistics
         /// </summary>
         internal static AdoptionResult AdoptCurrentParts(Route route)
         {
+            return RunLive(route, apply: true);
+        }
+
+        /// <summary>
+        /// Live dry run of <see cref="AdoptCurrentParts(Route)"/> for the confirm dialog (owner
+        /// request 2026-12-12: list what a press would change before it changes it): the same
+        /// endpoint resolution, decision and before / after scope reads, but nothing is stored
+        /// (<see cref="Route.AdoptedEndpointParts"/> untouched, no route event, no screen
+        /// message). The dialog's Update runs <see cref="AdoptCurrentParts(Route)"/> again, so
+        /// the applied change is the world at that moment, never this preview replayed.
+        /// </summary>
+        internal static AdoptionResult PreviewCurrentParts(Route route)
+        {
+            return RunLive(route, apply: false);
+        }
+
+        private static AdoptionResult RunLive(Route route, bool apply)
+        {
             List<Recording> sources = route != null ? ResolveSourceRecordings(route) : new List<Recording>();
-            return AdoptCurrentParts(route, ReadUniversalTime(), TryCaptureLive,
-                ep => CollectRecordedEndpointPartPids(sources, ep, out _),
-                route != null ? CollectTransportRootFlightIds(sources, CurrentBindings(route)) : null);
+            double ut = ReadUniversalTime();
+            Func<RouteEndpoint, HashSet<uint>> recorded = ep => CollectRecordedEndpointPartPids(sources, ep, out _);
+            HashSet<uint> transportRoots = route != null
+                ? CollectTransportRootFlightIds(sources, CurrentBindings(route)) : null;
+            if (!apply)
+                return PreviewCurrentParts(route, ut, TryCaptureLive, recorded, transportRoots);
+            AdoptionResult result = AdoptCurrentParts(route, ut, TryCaptureLive, recorded, transportRoots);
+            AnnounceDepotChange(route, ut, result);
+            return result;
+        }
+
+        /// <summary>
+        /// The press's outcome for the player (owner request 2026-12-12): writes one
+        /// <see cref="RouteEventType.RouteDepotConfigurationUpdated"/> row to the route event
+        /// log when the press changed the parts the endpoints use (the Route History shows it),
+        /// posts one screen message on every press, changed or not (the owner asked for a
+        /// notification on the press itself), and logs one Info line with the change. Returns
+        /// the message posted; null for a null route or result.
+        /// </summary>
+        internal static string AnnounceDepotChange(Route route, double ut, AdoptionResult result)
+        {
+            if (route == null || result == null)
+                return null;
+            RouteDepotConfigurationChange.Normalize(result.Change);
+            RouteEvent row = BuildDepotChangeEvent(route.Id, ut, result.Change);
+            if (row != null)
+                RouteEventLog.Add(row);
+            string message = RouteDepotConfigurationChange.FormatScreenMessage(
+                route.Name, result.Change, result.AdoptedCount > 0);
+            ParsekLog.Info(Tag, FormatDepotChangeLine(route, ut, result, row != null));
+            ParsekLog.ScreenMessage(message, 6f);
+            return message;
+        }
+
+        /// <summary>
+        /// The route event a changed press writes (null when nothing changed or the route has
+        /// no id): route-level (no cycle, no stop), carrying the counts and deltas in its sparse
+        /// depot keys.
+        /// </summary>
+        internal static RouteEvent BuildDepotChangeEvent(string routeId, double ut, DepotConfigurationChange change)
+        {
+            if (string.IsNullOrEmpty(routeId) || change == null || !change.Changed)
+                return null;
+            if (double.IsNaN(ut) || double.IsInfinity(ut))
+                ut = 0.0;
+            return new RouteEvent
+            {
+                Type = RouteEventType.RouteDepotConfigurationUpdated,
+                UT = ut,
+                RouteId = routeId,
+                RouteDepotPartsAdded = change.PartsAdded,
+                RouteDepotPartsRemoved = change.PartsRemoved,
+                RouteDepotCapacityDelta = change.ResourceCapacityDelta.Count > 0
+                    ? new Dictionary<string, double>(change.ResourceCapacityDelta, StringComparer.Ordinal)
+                    : null,
+                RouteDepotInventorySlotDelta = change.InventorySlotDelta,
+                RouteDepotInventoryVolumeDelta = change.InventoryVolumeDelta,
+            };
+        }
+
+        /// <summary>
+        /// <c>Depot configuration change: route=X ut=U changed=true partsAdded=2 partsRemoved=0
+        /// capacity=[LiquidFuel:+360,Oxidizer:+440] inventorySlots=+2 inventoryVolume=+600
+        /// rowWritten=true [origin:+0/-0; stop1:+2/-0]</c>, the per-endpoint added / removed
+        /// counts for every adopted endpoint (stops 1-based).
+        /// </summary>
+        internal static string FormatDepotChangeLine(Route route, double ut, AdoptionResult result, bool rowWritten)
+        {
+            var sb = new StringBuilder();
+            int listed = 0;
+            for (int i = 0; i < result.Endpoints.Count; i++)
+            {
+                EndpointAdoptionResult e = result.Endpoints[i];
+                if (!e.Adopted) continue;
+                if (listed++ > 0) sb.Append("; ");
+                sb.Append(e.IsOrigin ? "origin" : "stop" + (e.StopIndex + 1).ToString(IC))
+                    .Append(":+").Append(e.PartsAdded.ToString(IC))
+                    .Append("/-").Append(e.PartsRemoved.ToString(IC));
+            }
+            return "Depot configuration change: route=" + RouteIds.Short(route)
+                + " ut=" + ut.ToString("R", IC)
+                + " " + RouteDepotConfigurationChange.FormatLogBody(result.Change)
+                + " rowWritten=" + (rowWritten ? "true" : "false")
+                + " [" + sb + "]";
+        }
+
+        /// <summary>The confirm dialog's line when the preview changes nothing and at least
+        /// one endpoint was read.</summary>
+        internal const string ConfirmNothingLine = "Nothing would change: no new modules are docked.";
+
+        /// <summary>The confirm dialog's line when the preview could update no endpoint.</summary>
+        internal const string ConfirmNoEndpointLine = "Nothing would change: no endpoint could be updated.";
+
+        /// <summary>The confirm dialog's closing hint under a list that changes something.</summary>
+        internal const string ConfirmVisitorHint = "Smaller docked ships are added too: undock visiting ships first.";
+
+        /// <summary>
+        /// The body of the Add docked modules confirm dialog over a
+        /// <see cref="PreviewCurrentParts(Route)"/> result (owner request 2026-12-12: list what a
+        /// press would add, the storage and volume first of all). A preview that changes
+        /// something:
+        /// <code>
+        /// Update the depot configuration of 'Fuel run'?
+        ///
+        /// Fuel Rover 1: +2 parts
+        ///   LiquidFuel +360, Oxidizer +440, inventory +2 slots +600 L
+        /// Station: +1 part
+        ///   no storage
+        /// Total: +3 parts
+        ///   LiquidFuel +360, Oxidizer +440, inventory +2 slots +600 L
+        ///
+        /// Stop 2: not found
+        ///
+        /// Smaller docked ships are added too: undock visiting ships first.
+        /// </code>
+        /// One block per endpoint that changes, a Total block only when more than one does, the
+        /// endpoints that were not updated (not found, refused) after them. A preview that
+        /// changes nothing opens with <see cref="ConfirmNothingLine"/> (or
+        /// <see cref="ConfirmNoEndpointLine"/> when no endpoint was updated) and lists the
+        /// endpoints not updated. Pure.
+        /// </summary>
+        internal static string FormatConfirmBody(string routeName, AdoptionResult preview)
+        {
+            var sb = new StringBuilder();
+            bool changed = preview != null && preview.Change.Changed;
+            if (!changed)
+            {
+                sb.Append(preview != null && preview.AdoptedCount > 0 ? ConfirmNothingLine : ConfirmNoEndpointLine);
+            }
+            else
+            {
+                sb.Append(string.IsNullOrEmpty(routeName)
+                    ? "Update the depot configuration?"
+                    : "Update the depot configuration of '" + routeName + "'?");
+                sb.Append('\n');
+                int changedEndpoints = 0;
+                for (int i = 0; i < preview.Endpoints.Count; i++)
+                {
+                    EndpointAdoptionResult e = preview.Endpoints[i];
+                    if (!e.Adopted || e.Change == null || !e.Change.Changed) continue;
+                    AppendChangeBlock(sb, EndpointLabel(e), e.Change);
+                    changedEndpoints++;
+                }
+                if (changedEndpoints > 1)
+                    AppendChangeBlock(sb, "Total", preview.Change);
+            }
+
+            bool skippedHeader = false;
+            if (preview != null)
+            {
+                for (int i = 0; i < preview.Endpoints.Count; i++)
+                {
+                    EndpointAdoptionResult e = preview.Endpoints[i];
+                    if (e.Adopted) continue;
+                    if (!skippedHeader)
+                    {
+                        sb.Append('\n');
+                        skippedHeader = true;
+                    }
+                    sb.Append('\n').Append(EndpointLabel(e)).Append(": ").Append(NotUpdatedPhrase(e));
+                }
+            }
+
+            if (changed)
+                sb.Append("\n\n").Append(ConfirmVisitorHint);
+            return sb.ToString();
+        }
+
+        private static void AppendChangeBlock(StringBuilder sb, string label, DepotConfigurationChange change)
+        {
+            sb.Append('\n').Append(label).Append(": ")
+                .Append(RouteDepotConfigurationChange.FormatPartCounts(change));
+            sb.Append("\n  ").Append(RouteDepotConfigurationChange.FormatStorageDetails(change) ?? "no storage");
+        }
+
+        /// <summary>The endpoint's vessel name when it was read, else <c>Origin</c> /
+        /// <c>Stop N</c> (1-based).</summary>
+        internal static string EndpointLabel(EndpointAdoptionResult e)
+        {
+            if (!string.IsNullOrEmpty(e.VesselName))
+                return e.VesselName;
+            return e.IsOrigin ? "Origin" : "Stop " + (e.StopIndex + 1).ToString(IC);
+        }
+
+        /// <summary>Why an endpoint is not updated, in a few words: <c>not found</c>,
+        /// <c>no parts could be read</c>, <c>skipped, its own parts are not aboard</c>,
+        /// <c>skipped, its own parts are unknown</c>.</summary>
+        internal static string NotUpdatedPhrase(EndpointAdoptionResult e)
+        {
+            switch (e.Reason)
+            {
+                case RefusedNoReadableParts: return "no parts could be read";
+                case RefusedEndpointNotAboard: return "skipped, its own parts are not aboard";
+                case RefusedOwnPartsUnknown: return "skipped, its own parts are unknown";
+                default: return "not found";
+            }
         }
 
         /// <summary>
@@ -453,10 +680,38 @@ namespace Parsek.Logistics
             Func<RouteEndpoint, HashSet<uint>> recordedPartPids = null,
             ICollection<uint> transportRootFlightIds = null)
         {
-            var result = new AdoptionResult();
+            return Run(route, ut, capture, recordedPartPids, transportRootFlightIds, apply: true);
+        }
+
+        /// <summary>
+        /// The dry run of <see cref="AdoptCurrentParts(Route, double, EndpointPartCapture, Func{RouteEndpoint, HashSet{uint}}, ICollection{uint})"/>:
+        /// every step the action takes, over a working copy of the route's adoptions, with the
+        /// result it would return (<see cref="AdoptionResult.IsPreview"/> set), but the route's
+        /// <see cref="Route.AdoptedEndpointParts"/> is never assigned. Logs one Verbose line.
+        /// </summary>
+        internal static AdoptionResult PreviewCurrentParts(
+            Route route,
+            double ut,
+            EndpointPartCapture capture,
+            Func<RouteEndpoint, HashSet<uint>> recordedPartPids = null,
+            ICollection<uint> transportRootFlightIds = null)
+        {
+            return Run(route, ut, capture, recordedPartPids, transportRootFlightIds, apply: false);
+        }
+
+        private static AdoptionResult Run(
+            Route route,
+            double ut,
+            EndpointPartCapture capture,
+            Func<RouteEndpoint, HashSet<uint>> recordedPartPids,
+            ICollection<uint> transportRootFlightIds,
+            bool apply)
+        {
+            var result = new AdoptionResult { IsPreview = !apply };
             if (route == null || capture == null)
             {
-                ParsekLog.Verbose(Tag, "Endpoint part adoption skipped: "
+                ParsekLog.Verbose(Tag, (apply ? "Endpoint part adoption" : "Endpoint part adoption preview")
+                    + " skipped: "
                     + (route == null ? "no route" : "no capture for route=" + RouteIds.Short(route)));
                 return result;
             }
@@ -492,6 +747,13 @@ namespace Parsek.Logistics
                 result.PrunedCount++;
             }
 
+            RouteDepotConfigurationChange.Normalize(result.Change);
+            if (!apply)
+            {
+                // The working copy is dropped: the route keeps the adoptions it had.
+                ParsekLog.Verbose(Tag, FormatAdoptionLine(route, ut, result));
+                return result;
+            }
             route.AdoptedEndpointParts = entries.Count > 0 ? entries : null;
             ParsekLog.Info(Tag, FormatAdoptionLine(route, ut, result));
             return result;
@@ -566,6 +828,13 @@ namespace Parsek.Logistics
                 return;
             }
 
+            var endpointChange = new DepotConfigurationChange();
+            AccumulateEndpointChange(route, after, vessel, ids, recordedPartPids, endpointChange,
+                out item.PartsAdded, out item.PartsRemoved);
+            RouteDepotConfigurationChange.AddTo(result.Change, endpointChange);
+            RouteDepotConfigurationChange.Normalize(endpointChange);
+            item.Change = endpointChange;
+
             var entry = new RouteEndpointAdoptedParts
             {
                 EndpointRootPartUId = after.RootPartUId,
@@ -590,6 +859,28 @@ namespace Parsek.Logistics
             item.LeftOutClusterSizes = decision.LeftOutClusterSizes;
             result.AdoptedCount++;
             result.Endpoints.Add(item);
+        }
+
+        /// <summary>
+        /// The endpoint's change: the parts the scope admitted over the captured vessel before
+        /// the press (the route's stored adoption for the binding, else the recorded set, as
+        /// <see cref="RouteEndpointPartScope.ResolveOwnPartSets"/> reads them) against the parts
+        /// it admits with the new adoption, both through
+        /// <see cref="RouteEndpointPartScope.SelectOwnParts(IReadOnlyList{PartRecord}, IReadOnlyList{DockNodeRecord}, uint, ICollection{uint}, ICollection{uint}, out Outcome, out int, out int)"/>,
+        /// the selection the deliveries, capacity reads and debits run.
+        /// </summary>
+        private static void AccumulateEndpointChange(
+            Route route, RouteEndpoint binding, CapturedVessel vessel, HashSet<uint> adoptedIds,
+            Func<RouteEndpoint, HashSet<uint>> recordedPartPids, DepotConfigurationChange change,
+            out int added, out int removed)
+        {
+            OwnPartSets beforeSets = SetsFor(binding, route.AdoptedEndpointParts, recordedPartPids);
+            bool[] beforeMask = SelectOwnParts(vessel.Parts, vessel.Nodes, binding.RootPartUId,
+                beforeSets.RecordedPartPids, beforeSets.AdoptedPartFlightIds, out _, out _, out _);
+            bool[] afterMask = SelectOwnParts(vessel.Parts, vessel.Nodes, binding.RootPartUId,
+                null, adoptedIds, out _, out _, out _);
+            RouteDepotConfigurationChange.AccumulateEndpoint(change, vessel.Parts?.Count ?? 0,
+                beforeMask, afterMask, vessel.Capacities, out added, out removed);
         }
 
         private static RouteEndpoint BindingAt(Route route, int stopIndex)
@@ -693,7 +984,8 @@ namespace Parsek.Logistics
                 if (e.PreviousPartCount >= 0)
                     sb.Append(" kept=").Append(e.PreviousPartCount.ToString(IC));
             }
-            return "Endpoint part adoption: route=" + RouteIds.Short(route)
+            return (result.IsPreview ? "Endpoint part adoption preview: route=" : "Endpoint part adoption: route=")
+                + RouteIds.Short(route)
                 + " ut=" + ut.ToString("R", IC)
                 + " endpoints=" + result.Endpoints.Count.ToString(IC)
                 + " adopted=" + result.AdoptedCount.ToString(IC)
@@ -701,7 +993,9 @@ namespace Parsek.Logistics
                 + " unresolved=" + result.UnresolvedCount.ToString(IC)
                 + " pruned=" + result.PrunedCount.ToString(IC)
                 + " [" + sb + "]"
-                + " - deliveries, capacity and debits now treat every adopted part as the endpoint's own";
+                + (result.IsPreview
+                    ? " - preview only, nothing stored"
+                    : " - deliveries, capacity and debits now treat every adopted part as the endpoint's own");
         }
 
         // ------------------------------------------------------------------
@@ -738,6 +1032,7 @@ namespace Parsek.Logistics
                     Name = vessel.vesselName,
                     Parts = parts,
                     Nodes = nodes,
+                    Capacities = ReadPartCapacities(vessel, isLoaded, parts.Count),
                 };
                 reason = null;
                 return true;
@@ -747,6 +1042,125 @@ namespace Parsek.Logistics
                 reason = "threw-" + ex.GetType().Name;
                 return false;
             }
+        }
+
+        /// <summary>
+        /// What each part stores, in the order <see cref="RouteEndpointPartScope.TryBuildRecords"/>
+        /// reads the parts on the same branch: live parts when loaded (resource maxAmount, the
+        /// inventory modules' slots and volume limit), the proto snapshot otherwise (the
+        /// persisted resource maxAmount; slots from the module's persisted
+        /// <c>InventorySlots</c>, else the prefab's; the volume limit from the prefab, since
+        /// stock never persists it). Null when the read throws (the press then counts parts
+        /// only, logged).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static List<PartStorageCapacity> ReadPartCapacities(Vessel vessel, bool isLoaded, int count)
+        {
+            var list = new List<PartStorageCapacity>(count);
+            try
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (isLoaded)
+                    {
+                        Part p = vessel.parts != null && i < vessel.parts.Count ? vessel.parts[i] : null;
+                        list.Add(ReadLoadedCapacity(p));
+                    }
+                    else
+                    {
+                        List<ProtoPartSnapshot> protoParts = vessel.protoVessel?.protoPartSnapshots;
+                        ProtoPartSnapshot pps = protoParts != null && i < protoParts.Count ? protoParts[i] : null;
+                        list.Add(ReadUnloadedCapacity(pps));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose(Tag, "Endpoint part adoption: part capacity read threw "
+                    + ex.GetType().Name + ": " + ex.Message + " vessel='" + (vessel?.vesselName ?? "<none>")
+                    + "' path=" + (isLoaded ? "loaded" : "unloaded") + " - counting parts only");
+                return null;
+            }
+            return list;
+        }
+
+        private static PartStorageCapacity ReadLoadedCapacity(Part p)
+        {
+            var cap = new PartStorageCapacity();
+            if (p == null) return cap;
+            if (p.Resources != null)
+            {
+                for (int r = 0; r < p.Resources.Count; r++)
+                {
+                    PartResource pr = p.Resources[r];
+                    if (pr == null || string.IsNullOrEmpty(pr.resourceName)) continue;
+                    AddResourceMax(cap, pr.resourceName, pr.maxAmount);
+                }
+            }
+            if (p.Modules != null)
+            {
+                for (int m = 0; m < p.Modules.Count; m++)
+                {
+                    if (!(p.Modules[m] is ModuleInventoryPart inventory)) continue;
+                    cap.InventorySlots += Math.Max(0, inventory.InventorySlots);
+                    if (inventory.packedVolumeLimit > 0f)
+                        cap.InventoryVolumeLitres += inventory.packedVolumeLimit;
+                }
+            }
+            return cap;
+        }
+
+        private static PartStorageCapacity ReadUnloadedCapacity(ProtoPartSnapshot pps)
+        {
+            var cap = new PartStorageCapacity();
+            if (pps == null) return cap;
+            if (pps.resources != null)
+            {
+                for (int r = 0; r < pps.resources.Count; r++)
+                {
+                    ProtoPartResourceSnapshot prs = pps.resources[r];
+                    if (prs == null || string.IsNullOrEmpty(prs.resourceName)) continue;
+                    AddResourceMax(cap, prs.resourceName, prs.maxAmount);
+                }
+            }
+            if (pps.modules == null) return cap;
+            Part prefab = null;
+            bool prefabRead = false;
+            for (int m = 0; m < pps.modules.Count; m++)
+            {
+                ProtoPartModuleSnapshot module = pps.modules[m];
+                if (module == null || module.moduleName != "ModuleInventoryPart") continue;
+                if (!prefabRead)
+                {
+                    prefabRead = true;
+                    AvailablePart info = pps.partInfo ?? PartLoader.getPartInfoByName(pps.partName);
+                    prefab = info != null ? info.partPrefab : null;
+                }
+                ModuleInventoryPart prefabModule = null;
+                if (prefab != null && prefab.Modules != null)
+                {
+                    prefabModule = m < prefab.Modules.Count ? prefab.Modules[m] as ModuleInventoryPart : null;
+                    if (prefabModule == null)
+                        prefabModule = prefab.FindModuleImplementing<ModuleInventoryPart>();
+                }
+                if (LiveDeliveryCapacityProbe.TryGetPersistedSlotCount(module.moduleValues, out int slots))
+                    cap.InventorySlots += slots;
+                else if (prefabModule != null)
+                    cap.InventorySlots += Math.Max(0, prefabModule.InventorySlots);
+                if (prefabModule != null && prefabModule.packedVolumeLimit > 0f)
+                    cap.InventoryVolumeLitres += prefabModule.packedVolumeLimit;
+            }
+            return cap;
+        }
+
+        private static void AddResourceMax(PartStorageCapacity cap, string name, double maxAmount)
+        {
+            if (double.IsNaN(maxAmount) || double.IsInfinity(maxAmount) || maxAmount <= 0.0) return;
+            if (cap.ResourceMax == null)
+                cap.ResourceMax = new Dictionary<string, double>(StringComparer.Ordinal);
+            cap.ResourceMax.TryGetValue(name, out double sum);
+            cap.ResourceMax[name] = sum + maxAmount;
         }
 
         private static double ReadUniversalTime()

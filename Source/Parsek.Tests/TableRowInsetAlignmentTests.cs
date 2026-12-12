@@ -767,8 +767,9 @@ namespace Parsek.Tests
             Assert.Contains("InteractSingleWidth", slotButton);
             // Update parts (owner ruling 2026-10-07): its own slot case draws the button in
             // BOTH modes (no drawTuning gate), greys it with its reason through the window's
-            // disabled-hover pattern while a run is under way, and the click runs the endpoint
-            // part adoption on that route and refreshes the cached hover.
+            // disabled-hover pattern while a run is under way, and the click queues the confirm
+            // that lists what it would change (owner request 2026-12-12); the adoption and the
+            // hover refresh run in that dialog's Update (LogisticsWindowUI.Actions.cs).
             int updateCase = slotButton.IndexOf("case RouteDetailSlot.UpdateParts:", StringComparison.Ordinal);
             int afterUpdate = updateCase < 0 ? -1 : slotButton.IndexOf("case ", updateCase + 1, StringComparison.Ordinal);
             Assert.True(updateCase >= 0 && afterUpdate > updateCase,
@@ -800,8 +801,8 @@ namespace Parsek.Tests
             // declaration would pass the order checks above).
             Assert.Single(Regex.Matches(update, @"\blive\s*=(?!=)").Cast<Match>());
             Assert.Single(Regex.Matches(update, @"\breason\s*=(?!=)").Cast<Match>());
-            // The action and the hover refresh run INSIDE the guarded block (brace-balanced over
-            // the comment-stripped, literal-masked text), not merely somewhere after its `if`.
+            // The confirm is queued INSIDE the guarded block (brace-balanced over the
+            // comment-stripped, literal-masked text), not merely somewhere after its `if`.
             int guardOpen = guard.Index + guard.Length - 1;
             int guardClose = -1;
             for (int i = guardOpen, depth = 0; i < update.Length && guardClose < 0; i++)
@@ -812,11 +813,11 @@ namespace Parsek.Tests
             Assert.True(guardClose > guardOpen,
                 "LogisticsWindowUI.DrawDetailSlotButton (Update parts): unbalanced live-click guard block.");
             string guarded = update.Substring(guardOpen, guardClose - guardOpen + 1);
-            Assert.True(guarded.Contains("RouteEndpointPartAdoption.AdoptCurrentParts(route)")
-                    && guarded.Contains("lastLegibilityComputeRealtime = -1f"),
-                "LogisticsWindowUI.DrawDetailSlotButton (Update parts): the action and the hover refresh must run "
+            Assert.True(guarded.Contains("pendingConfirmUpdatePartsRoute = route"),
+                "LogisticsWindowUI.DrawDetailSlotButton (Update parts): the confirm must be queued "
                 + "inside the live-click guard block.");
-            Assert.Single(Regex.Matches(update, @"\bAdoptCurrentParts\(").Cast<Match>());
+            // The click never adopts: only the confirm's Update does.
+            Assert.Empty(Regex.Matches(update, @"\bAdoptCurrentParts\(").Cast<Match>());
             Assert.DoesNotContain("DrawRouteDetailButtonRow", prepared);
             // Every route-detail line shape ends in the slot cell; a shape that skipped it
             // would shift the slots and leave its label wider than the rest.

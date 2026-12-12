@@ -511,6 +511,9 @@ namespace Parsek
         // RouteStore.RemoveDormantRoute (dormant routes live in the sparse
         // dormant list, never the committed list).
         private Route pendingConfirmDeleteDormantRoute;
+        // Add docked modules: same two-step shape; ApplyPendingActions spawns the confirm
+        // that lists what the press would change, and its Update applies the adoption.
+        private Route pendingConfirmUpdatePartsRoute;
         private RouteCandidate pendingCreate;
         // Deferred cadence edit: the stepper records (route, new N) during the draw
         // loop; ApplyPendingActions recomputes DispatchInterval = N x span after the
@@ -830,6 +833,7 @@ namespace Parsek
             pendingSendOnce = null;
             pendingConfirmDeleteRoute = null;
             pendingConfirmDeleteDormantRoute = null;
+            pendingConfirmUpdatePartsRoute = null;
             pendingCreate = null;
             pendingCadenceRoute = null;
             pendingCadenceMultiplier = 0;
