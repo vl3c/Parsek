@@ -526,8 +526,9 @@ namespace Parsek.Tests
         // S11 - cheat currency
         // ================================================================
 
-        // catches: a cheat change, up or down, left off the ledger (owner ruling 2026-12-07: a
-        // rewind undoes every cheat change to money, science and reputation).
+        // catches: a cheat change, up or down, left off the ledger (owner ruling 2026-12-07; a
+        // rewind re-applies it, loading a save made before it or reverting its flight undoes it,
+        // owner ruling 2026-12-11).
         [Fact]
         public void CheatCurrency_FilesOneLiveOnlyRowPerChange_GainOrLoss()
         {
@@ -539,7 +540,8 @@ namespace Parsek.Tests
             var lines = logLines.Where(l => l.Contains("[GameStateRecorder]") && l.Contains("Cheat ")).ToList();
             Assert.Equal(2, lines.Count);
             Assert.Contains(lines, l => l.Contains("[INFO]") && l.Contains("Cheat funds change +100000 (-> 125000)")
-                && l.Contains("is filed as a live-only gain") && l.Contains("to before it undoes it"));
+                && l.Contains("is filed as a live-only gain") && l.Contains("re-applied after a rewind or Re-Fly to before it")
+                && l.Contains("undone by loading a save made before it or reverting its flight"));
             Assert.Contains(lines, l => l.Contains("Cheat science change -20.5 (-> 0)")
                 && l.Contains("is filed as a live-only loss"));
 

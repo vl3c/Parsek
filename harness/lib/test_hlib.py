@@ -16,6 +16,7 @@ import glob
 import gzip
 import inspect
 import io
+import math
 import os
 import re
 import shutil
@@ -5162,8 +5163,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # `total=1` literal with the split regexed, 1 / 0 predicted beside the spawned station).
     # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It LEFT on
     # its first green flight, 2026-12-11 `_1119` 1 / 0.
+    # RW-28-cheat-rows-kept-on-rewind ENTERED on 2026-12-12 (owner ruling 2026-12-11, cheat
+    # rows kept across a Rewind-to-Launch: LedgerGroundTruth `total=3` literal with the split
+    # regexed, RW-19's passed=3 skipped=0 expected). It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
+        "RW-28-cheat-rows-kept-on-rewind",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -11333,6 +11338,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SLM-2-standalone-loop-map-pause.toml": "tier=operator by the calibration discipline, NOT debt: the same `standalone-loop-map` preset on `pad-runway-pair` (stock-minimal), read in FLIGHT map view in the pause after its second run, where no map ghost may exist. LIVE-PROVEN 2026-11-01 (`2026-11-01_0036`, 104 s) after a first flight red on a fixture defect; owed: the ordinary promotion call",
         "RW-20-strategy-and-deadline-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane on `cs-career-mun4` (stock-tree, not in the nightly instance set): a Jumping Flea on the pad, a strategy activated at the Space Center and a real contract deadline passed by warp, a Rewind-to-Launch before both, the same strategy refused, and the committed fail applied once when the deadline passes again. LIVE-PROVEN 2026-10-31 (`2026-10-31_0425_RW-20-strategy-and-deadline-after-rewind`); owed: the ordinary promotion call",
         "RW-27-facility-upgrade-earlier.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane for owner ruling 2026-12-06 (todo FACILITY-UPGRADE-EARLIER-THAN-COMMITTED) on `career-pad-craft` (stock-minimal, re-hosted 2026-12-07 from `cs-career-mun4`, whose free money after the committed row could not pay the early buy; operator until its p50 is measured): L8's committed pad Flea and a Runway upgrade, a Rewind-to-Launch, the same upgrade bought before the committed row (allowed, charged once), the warp past the row (not counted, the Runway kept at level 1, the funds where the old timeline ended), then LedgerGroundTruth. Authored 2026-12-06; LIVE-PROVEN 2026-12-07 (`2026-12-07_0039`, first green flight, 189 s); owed: the ordinary promotion call",
+        "RW-28-cheat-rows-kept-on-rewind.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane for owner ruling 2026-12-11 on `cs-career-mun4` (RW-19's host, stock-tree, not in the nightly instance set): a committed pad Flea, an Alt+F12 funds cheat and a debug-menu contract completion, a VAB upgrade only both pay for, a Rewind-to-Launch that keeps both cheat rows, and the warp past them that re-applies them. Authored 2026-12-12, never flown; owed: the first flight, then the ordinary promotion call",
         "RW-26-takeback-survives-f5-f9.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane on `cs-career-mun4` (stock-tree, not in the nightly instance set): RW-20's flight through its take-back of stock's repeated Sun/Flyby, a second Rewind-to-Launch to before the repeat, a Space Center warp past it, then F5 and the player's F9 of the quicksave, which must take nothing back (todo TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT). Built 2026-12-05, never flown; owed: the first flight, then the ordinary promotion call",
         "CS-6c-career-mun-science.toml": "tier=operator by the calibration discipline, NOT debt: scripted campaign stage 6c on `cs-career-mun3` (CS-6b's produced save, stock-tree, not in the nightly instance set): the CS Mun Science launched from the VAB, CS-6's ascent, Mun transfer, capture and park, Goo / 2HOT / EVA-report readings in high Mun space, two lowering nodes under the Mun's 60 km threshold, crew report / Goo / 2HOT / EVA-report readings in low space, a MechJeb moon-return departure and CS-5's return tail in the composed mission `b11_mun_science_return`, the pod recovered and auto-committed, basicScience and electrics researched, closed by LedgerGroundTruth. LIVE-PROVEN 2026-10-28 (`2026-10-28_0028`, first flight); owed: the ordinary promotion call",
         "CS-7-career-mun-landing.toml": "tier=operator by the calibration discipline, NOT debt: scripted campaign stage 7 on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): the CS Mun Solar Lander launched from the VAB, B5's ascent and Mun transfer, B11's capture and park, B13's landing, the seam's EvaExit / PlantFlag / EvaBoard from inside the flight, a Mun ascent, a MechJeb moon-return departure and CS-5's return tail in the composed mission `b13_mun_landing_return`, the pod recovered and auto-committed, closed by LedgerGroundTruth. AUTHORED 2026-10-28; first flight 2026-10-27_2326 INVALID (the pod's charge ran out on the ascent coast), re-cut with OX-STATs, a Z-100, four legs and the ascent-coast wheel release, LIVE-PROVEN 2026-10-31 (`2026-10-31_0654_CS-7-career-mun-landing_a2`, PASS on attempt 2); owed: the ordinary promotion call",
@@ -30983,6 +30989,90 @@ class KscActionRefusalSourceSyncTests(unittest.TestCase):
                 self.assertIn(msg, tokens)
                 self.assertEqual(expected, hlib.classify_seam_refusal_subkind(msg))
                 self.assertIn(expected, hlib.RETRYABLE_INVALID_SUBKINDS)
+
+    def test_the_debug_menu_cheat_refusals_classify_as_designed(self):
+        tokens = self._emitted_tokens()
+        for msg, expected in (
+                ("unknown-pool", "driver-arg"),
+                ("amount-arg-invalid", "driver-arg"),
+                ("cheat-not-applied", "driver-gate"),
+                ("complete-not-applied", "driver-gate"),
+                ("contract-not-active", "driver-career"),
+                ("insufficient-funds", "driver-career"),
+                ("insufficient-science", "driver-career")):
+            with self.subTest(msg=msg):
+                self.assertIn(msg, tokens)
+                self.assertEqual(expected, hlib.classify_seam_refusal_subkind(msg))
+                self.assertIn(expected, hlib.RETRYABLE_INVALID_SUBKINDS)
+
+
+class KscActionVocabularySourceSyncTests(unittest.TestCase):
+    """Reads OUTSIDE harness/: `Source/Parsek/TestCommands/TestCommandKscAction.cs`.
+    `hlib.KSCACTION_ACTIONS` mirrors the `case "<action>": return KscActionKind.<X>;`
+    labels of `ParseKind` (what the seam ACCEPTS, in order) and
+    `hlib.KSCACTION_CHEAT_POOLS` mirrors `CheatPoolArgs`. `action` is not a closed-arg row
+    (RouteCommand owns the key too), so without this pin a spec naming an action the seam
+    does not know would only be found by a boot that answers REJECTED unknown-action.
+
+    The C# is read as CODE (each line stripped of its `//` comment), and the labels are
+    taken from `ParseKind`'s own body only."""
+
+    PATH = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandKscAction.cs")
+
+    @classmethod
+    def setUpClass(cls):
+        if not os.path.isfile(cls.PATH):
+            raise AssertionError("the C# KscAction half moved; this mirror is "
+                                 "vacuous: %s" % cls.PATH)
+        with open(cls.PATH, encoding="utf-8-sig") as fh:
+            raw = fh.read().replace("\r\n", "\n")
+        cls.code = "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+
+    def _parse_kind_body(self):
+        head = re.search(r"\bstatic\s+KscActionKind\s+ParseKind\s*\(", self.code)
+        self.assertIsNotNone(head, "ParseKind declaration not found")
+        start = self.code.index("{", head.end())
+        depth = 0
+        for i in range(start, len(self.code)):
+            if self.code[i] == "{":
+                depth += 1
+            elif self.code[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    return self.code[start:i + 1]
+        self.fail("ParseKind body is unbalanced")
+
+    def test_the_actions_mirror_parse_kind_in_order(self):
+        labels = re.findall(r'case\s+"([a-z]+(?:-[a-z]+)*)"\s*:\s*return\s+KscActionKind\.\w+\s*;',
+                            self._parse_kind_body())
+        self.assertGreaterEqual(len(labels), 21, "the parse matched too little: %r" % labels)
+        self.assertEqual(list(hlib.KSCACTION_ACTIONS), labels)
+
+    def test_the_cheat_pools_mirror_the_c_sharp_table(self):
+        block = _cs_array_block(self.code, "CheatPoolArgs")
+        self.assertEqual(list(hlib.KSCACTION_CHEAT_POOLS),
+                         re.findall(r'"([a-z]+)"', block))
+
+    def test_every_committed_kscaction_step_names_a_known_action(self):
+        seen = 0
+        for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
+            with open(path, "rb") as fh:
+                spec = tomllib.load(fh)
+            for i, step in enumerate((spec.get("driver") or {}).get("steps") or []):
+                if step.get("cmd") != "KscAction":
+                    continue
+                args = step.get("args") or {}
+                action = args.get("action")
+                where = "%s steps[%d]" % (os.path.basename(path), i)
+                seen += 1
+                self.assertIn(action, hlib.KSCACTION_ACTIONS, where)
+                if action == "cheat-currency":
+                    self.assertIn(args.get("pool"), hlib.KSCACTION_CHEAT_POOLS, where)
+                    amount = float(args.get("amount"))
+                    self.assertTrue(math.isfinite(amount) and amount != 0.0, where)
+                if action == "debug-complete-contract":
+                    self.assertTrue(args.get("contract"), where)
+        self.assertGreater(seen, 0, "no committed spec drives KscAction: the walk is vacuous")
 
 
 class ListHandlesSourceSyncTests(unittest.TestCase):

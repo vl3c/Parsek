@@ -110,9 +110,7 @@ namespace Parsek
         internal static int PruneRevertedFlightLedgerRows(
             double cutoffUT, bool inclusive, RevertKind revertKind)
         {
-            HashSet<string> keep = revertKind == RevertKind.Prelaunch
-                ? prelaunchEntryLedgerActionIds
-                : flightEntryLedgerActionIds;
+            HashSet<string> keep = RevertTargetLedgerActionIds(revertKind);
             if (keep == null)
             {
                 ParsekLog.Warn("Scenario",
@@ -127,6 +125,71 @@ namespace Parsek
             // otherwise be summed with it (KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT).
             GameStateStore.RemoveRolloutEventsOfPrunedRows(prunedRows, "revert-" + revertKind);
             return pruned;
+        }
+
+        /// <summary>The remembered rows of a revert's target: the prelaunch set for
+        /// Revert-to-editor, the launch set otherwise (null when none is remembered).</summary>
+        internal static HashSet<string> RevertTargetLedgerActionIds(RevertKind revertKind)
+        {
+            return revertKind == RevertKind.Prelaunch
+                ? prelaunchEntryLedgerActionIds
+                : flightEntryLedgerActionIds;
+        }
+
+        /// <summary>
+        /// The ledger rows the state an in-session load goes back to already held, for the
+        /// live-only pass's cheat judgement (<see cref="LiveOnlyIncome.ShouldDropOnLoad"/>): a
+        /// cheat row is judged by when it was made, never by its UT. A stock revert's target
+        /// holds the remembered rows of its flight entry (the set the revert prune keeps, O2);
+        /// a backwards in-session load's save holds its own <c>GAME_STATE/LEDGER</c> rows.
+        /// Null (the UT decides) for every other kind, for a revert with no remembered target
+        /// and for a save with no ledger node.
+        /// </summary>
+        internal static Func<string, bool> ResolveRowsHeldByLoadedState(
+            LoadKind kind, RevertKind revertKind, ConfigNode scenarioNode)
+        {
+            HashSet<string> held = null;
+            string source = "none";
+            if (kind == LoadKind.StockRevert)
+            {
+                held = RevertTargetLedgerActionIds(revertKind);
+                source = "revert-target-" + revertKind;
+            }
+            else if (kind == LoadKind.QuickloadFlight)
+            {
+                held = CollectSavedLedgerActionIds(scenarioNode);
+                source = "loaded-save-ledger";
+            }
+            else
+            {
+                return null;
+            }
+            ParsekLog.Verbose("Scenario",
+                "Live-only pass: rows held by the loaded state kind=" + kind + " source=" + source + " count="
+                + (held != null ? held.Count.ToString(CultureInfo.InvariantCulture) : "unknown (the UT decides)"));
+            if (held == null)
+                return null;
+            return id => held.Contains(id);
+        }
+
+        /// <summary>
+        /// Pure over the node: the row ids a save's own <c>GAME_STATE/LEDGER</c> holds, or null
+        /// when the save has no ledger node (one an older build wrote).
+        /// </summary>
+        internal static HashSet<string> CollectSavedLedgerActionIds(ConfigNode scenarioNode)
+        {
+            ConfigNode ledger = scenarioNode?.GetNode(GameStateNodeName)?.GetNode(LedgerNodeName);
+            if (ledger == null)
+                return null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            ConfigNode[] rows = ledger.GetNodes("GAME_ACTION");
+            for (int i = 0; i < rows.Length; i++)
+            {
+                string id = rows[i]?.GetValue("actionId");
+                if (!string.IsNullOrEmpty(id))
+                    ids.Add(id);
+            }
+            return ids;
         }
     }
 }

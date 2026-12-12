@@ -206,7 +206,9 @@ namespace Parsek
 
             // Rule 4 (see FundsModule.ProcessAction): the floor and the debt where a committed
             // cost was captured ahead of the loss, else stock's 0 clamp.
-            bool exempt = IsScienceCostRow(action.Type) || action.Type == GameActionType.StockPoolAdjustment;
+            // A cheat's loss is never held at a reserved floor (owner ruling Q3 2026-12-11).
+            bool exempt = IsScienceCostRow(action) || action.Type == GameActionType.StockPoolAdjustment
+                || IsLiveOnlyScienceLoss(action);
             double floor = 0.0;
             bool floored = !exempt && floorState.TryGetLossFloor(action, out floor);
             if (!floored)
@@ -267,8 +269,8 @@ namespace Parsek
         {
             if (!TryGetRowDelta(action, out delta))
                 delta = 0.0;
-            isCost = action != null && IsScienceCostRow(action.Type) && delta < 0.0;
-            floorLimited = false;
+            isCost = IsScienceCostRow(action) && delta < 0.0;
+            floorLimited = IsLiveOnlyScienceLoss(action);
         }
 
         /// <inheritdoc />
@@ -327,6 +329,23 @@ namespace Parsek
         /// setup, plus the exchange debit, which is the science half of a currency conversion
         /// as the funds half (a <c>FundsSpending</c> row) is a cost row in funds.
         /// </summary>
+        internal static bool IsScienceCostRow(GameAction action)
+        {
+            return action != null && IsScienceCostRow(action.Type) && !IsLiveOnlyScienceLoss(action);
+        }
+
+        /// <summary>
+        /// A live-only science loss (a cheat's minus button or console Set): a node-less
+        /// <c>ScienceSpending</c> row, no tech. Owner ruling Q3 2026-12-11: re-applied after a
+        /// rewind it stops at 0 and nothing is held back for it in advance.
+        /// </summary>
+        internal static bool IsLiveOnlyScienceLoss(GameAction action)
+        {
+            return action != null && action.Type == GameActionType.ScienceSpending
+                && action.IsLiveOnlyIncome && string.IsNullOrEmpty(action.NodeId);
+        }
+
+        /// <summary>The cost-row types; a row is judged by <see cref="IsScienceCostRow(GameAction)"/>.</summary>
         internal static bool IsScienceCostRow(GameActionType type)
         {
             switch (type)
@@ -345,7 +364,7 @@ namespace Parsek
         {
             double forgiven = StockCurrencyClamp.ForgivenBelowZero(
                 before, runningScience,
-                IsScienceCostRow(action.Type) || action.Type == GameActionType.StockPoolAdjustment,
+                IsScienceCostRow(action) || action.Type == GameActionType.StockPoolAdjustment,
                 allowNegativeCurrency);
             if (forgiven <= 0.0)
                 return;
@@ -794,8 +813,9 @@ namespace Parsek
             action.UnaffordableRunningScience = null;
 
             // A live-only cheat loss (owner ruling 2026-12-07) is no tech: no node, nothing owned,
-            // no debt. It removes what stock removed.
-            if (action.IsLiveOnlyIncome && string.IsNullOrEmpty(action.NodeId))
+            // no debt. It removes what stock removed; below 0 stock's 0 clamp in ProcessAction
+            // stops it (owner ruling Q3 2026-12-11).
+            if (IsLiveOnlyScienceLoss(action))
             {
                 runningScience -= (double)cost;
                 action.Affordable = true;
@@ -1286,8 +1306,18 @@ namespace Parsek
             return totalEffectiveEarnings - totalCommittedSpendings + forgivenBelowZero + floorState.Debt;
         }
 
+        /// <summary>
+        /// The delta a future row moves the projected balance by. A cheat's loss is not held
+        /// for in advance (owner ruling Q3 2026-12-11): it is applied when the clock reaches it
+        /// and stopped at 0, so it lowers no availability before then.
+        /// </summary>
         public bool TryGetProjectionDelta(GameAction action, out double delta)
         {
+            if (IsLiveOnlyScienceLoss(action))
+            {
+                delta = 0.0;
+                return false;
+            }
             return TryGetRowDelta(action, out delta);
         }
 

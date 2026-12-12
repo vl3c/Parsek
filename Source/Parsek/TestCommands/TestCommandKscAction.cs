@@ -87,6 +87,20 @@ namespace Parsek.TestCommands
         /// names it.</summary>
         GiftTech,
 
+        /// <summary>Change one career pool the way the Alt+F12 cheat menu's Career buttons do
+        /// (<c>CheatsCareer.OnFundsPosClick</c> and its siblings, decompiled KSP 1.12.5):
+        /// <c>Funding.AddFunds(x, Cheating)</c>, <c>ResearchAndDevelopment.CheatAddScience(x)</c>
+        /// (which is <c>AddScience(x, Cheating)</c>) or <c>Reputation.AddReputation(x,
+        /// Cheating)</c>, with the amount the lane names instead of the menu's fixed step.</summary>
+        CheatCurrency,
+
+        /// <summary>Complete one Active contract the way the debug menu's contract list does
+        /// (<c>ScreenContractExistingItem.OnLeftButtonClicked</c>: <c>Contract.Complete()</c> on an
+        /// Active contract), inside the caller scope Parsek's
+        /// <c>ContractDebugCompleteCallerScopePatch</c> opens on that handler, so Parsek's
+        /// <c>Contract.Complete</c> patch treats it as the cheat it is.</summary>
+        DebugCompleteContract,
+
         /// <summary>An unrecognized <c>action</c> arg (REJECTED unknown-action).</summary>
         Unknown,
     }
@@ -190,6 +204,10 @@ namespace Parsek.TestCommands
         /// <summary>define-upgrade: the <c>cost</c> arg did not parse as a finite, non-negative
         /// number.</summary>
         public bool CostArgInvalid;
+
+        /// <summary>cheat-currency: the <c>amount</c> arg did not parse as a finite, non-zero
+        /// number.</summary>
+        public bool AmountArgInvalid;
     }
 
     internal static class TestCommandKscAction
@@ -219,6 +237,8 @@ namespace Parsek.TestCommands
                 case "define-upgrade": return KscActionKind.DefineUpgrade;
                 case "purchase-upgrade": return KscActionKind.PurchaseUpgrade;
                 case "gift-tech": return KscActionKind.GiftTech;
+                case "cheat-currency": return KscActionKind.CheatCurrency;
+                case "debug-complete-contract": return KscActionKind.DebugCompleteContract;
                 default: return KscActionKind.Unknown;
             }
         }
@@ -248,6 +268,8 @@ namespace Parsek.TestCommands
                 case KscActionKind.DefineUpgrade: return "part-upgrade-define";
                 case KscActionKind.PurchaseUpgrade: return "part-upgrade-purchase";
                 case KscActionKind.GiftTech: return "tech-unlock";
+                case KscActionKind.CheatCurrency: return "cheat-currency";
+                case KscActionKind.DebugCompleteContract: return "contract-complete";
                 default: return string.Empty;
             }
         }
@@ -392,6 +414,20 @@ namespace Parsek.TestCommands
                     // A gift costs nothing, so there is no affordability boundary.
                     if (inputs.AlreadyApplied) { d.RejectReason = "node-already-unlocked"; return d; }
                     break;
+
+                case KscActionKind.CheatCurrency:
+                    // A negative step larger than the pool is refused the way the cheat menu's
+                    // minus buttons refuse it (they return before AddFunds when the pool cannot
+                    // pay); reputation has no such floor in stock, so its CostAmount stays 0.
+                    if (inputs.AmountArgInvalid) { d.RejectReason = "amount-arg-invalid"; return d; }
+                    if (inputs.CostAmount > inputs.AvailableAmount && inputs.CostIsFunds) { d.RejectReason = "insufficient-funds"; return d; }
+                    if (inputs.CostAmount > inputs.AvailableAmount) { d.RejectReason = "insufficient-science"; return d; }
+                    break;
+
+                case KscActionKind.DebugCompleteContract:
+                    // The debug menu calls Complete() only on an Active contract.
+                    if (inputs.AlreadyApplied) { d.RejectReason = "contract-not-active"; return d; }
+                    break;
             }
 
             d.Accepted = true;
@@ -421,6 +457,8 @@ namespace Parsek.TestCommands
                 case KscActionKind.DefineUpgrade: return "unknown-tech-node";
                 case KscActionKind.PurchaseUpgrade: return "unknown-upgrade";
                 case KscActionKind.GiftTech: return "unknown-tech-node";
+                case KscActionKind.CheatCurrency: return "unknown-pool";
+                case KscActionKind.DebugCompleteContract: return "unknown-contract";
                 default: return "unknown-target";
             }
         }
@@ -462,7 +500,7 @@ namespace Parsek.TestCommands
         internal static KscActionExecOutcome Execute(
             string action, string node, string facility, string kerbal, string building = null,
             string strategy = null, string factor = null, string contract = null, string part = null,
-            string upgrade = null, string cost = null)
+            string upgrade = null, string cost = null, string pool = null, string amount = null)
         {
             KscActionKind kind = ParseKind(action);
             switch (kind)
@@ -486,6 +524,8 @@ namespace Parsek.TestCommands
                 case KscActionKind.DefineUpgrade: return ExecuteDefineUpgrade(upgrade, node, cost, part);
                 case KscActionKind.PurchaseUpgrade: return ExecutePurchaseUpgrade(upgrade);
                 case KscActionKind.GiftTech: return ExecuteGiftTech(node);
+                case KscActionKind.CheatCurrency: return ExecuteCheatCurrency(pool, amount);
+                case KscActionKind.DebugCompleteContract: return ExecuteDebugCompleteContract(contract);
                 default:
                     ParsekLog.Warn(Tag, "kscaction refused action=" + (action ?? string.Empty) + " reason=unknown-action target=");
                     return KscActionExecOutcome.Reject("unknown-action");
@@ -2082,6 +2122,245 @@ namespace Parsek.TestCommands
 
             LogApplied(action, kerbal, d.ManifestKind, "seated=True");
             return KscActionExecOutcome.Ok(OkPayload(action, kerbal, "seated", "True"));
+        }
+
+        // ------------------------------------------------------------------
+        // The debug-menu cheats (owner rulings 2026-12-07 / 2026-12-11): a cheat change of a
+        // career pool and a debug-menu contract completion, each through the call the stock
+        // menu control makes, so Parsek's own capture (the currency changed handlers' cheat
+        // door, the Contract.Complete patch's CheatLedgerScope) files them as it would for
+        // the player.
+        // ------------------------------------------------------------------
+
+        /// <summary>The <c>pool=</c> values of <c>cheat-currency</c>, in stock's pool order.</summary>
+        internal static readonly string[] CheatPoolArgs = { "funds", "science", "reputation" };
+
+        /// <summary>The <c>contract=</c> value of <c>debug-complete-contract</c> that names the
+        /// first Active contract in stock's list instead of a guid (the completed guid comes
+        /// back in the OK payload as <c>contract</c>).</summary>
+        internal const string FirstActiveContractArg = "active-first";
+
+        /// <summary>Pure: the <c>pool=</c> arg of <c>cheat-currency</c> (exact, lowercase).</summary>
+        internal static bool TryParseCheatPool(string arg, out StockPool pool)
+        {
+            pool = StockPool.Funds;
+            switch (arg)
+            {
+                case "funds": pool = StockPool.Funds; return true;
+                case "science": pool = StockPool.Science; return true;
+                case "reputation": pool = StockPool.Reputation; return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>Pure: the <c>amount=</c> arg of <c>cheat-currency</c>, a finite, non-zero
+        /// invariant-culture number (negative takes from the pool, as the menu's minus
+        /// buttons do).</summary>
+        internal static bool TryParseCheatAmount(string arg, out double amount)
+        {
+            amount = 0.0;
+            if (string.IsNullOrEmpty(arg)) return false;
+            if (!double.TryParse(arg, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) return false;
+            if (double.IsNaN(v) || double.IsInfinity(v) || v == 0.0) return false;
+            amount = v;
+            return true;
+        }
+
+        /// <summary>Pure: whether the pool moved the way stock's cheat call should have moved
+        /// it. Funds and science move by the amount (science is a float pool, so within a
+        /// float's rounding); reputation passes stock's gain curve, so only a move in the
+        /// amount's direction is required.</summary>
+        internal static bool CheatCurrencyApplied(StockPool pool, double amount, double before, double after)
+        {
+            double delta = after - before;
+            if (double.IsNaN(delta) || delta == 0.0) return false;
+            if (pool == StockPool.Reputation)
+                return (delta > 0.0) == (amount > 0.0);
+            double tolerance = pool == StockPool.Science
+                ? 1e-3 * System.Math.Max(1.0, System.Math.Abs(amount))
+                : 1e-6 * System.Math.Max(1.0, System.Math.Abs(amount));
+            return System.Math.Abs(delta - amount) <= tolerance;
+        }
+
+        /// <summary>Pure: whether the arg asks for the first Active contract.</summary>
+        internal static bool IsFirstActiveContractArg(string arg)
+        {
+            return !string.IsNullOrEmpty(arg)
+                && string.Equals(arg.Trim(), FirstActiveContractArg, System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static double LivePool(StockPool pool)
+        {
+            switch (pool)
+            {
+                case StockPool.Funds: return LiveFunds();
+                case StockPool.Science: return LiveScience();
+                default: return LiveReputation();
+            }
+        }
+
+        private static bool PoolSingletonPresent(StockPool pool)
+        {
+            switch (pool)
+            {
+                case StockPool.Funds: return Funding.Instance != null;
+                case StockPool.Science: return ResearchAndDevelopment.Instance != null;
+                default: return Reputation.Instance != null;
+            }
+        }
+
+        private static KscActionExecOutcome ExecuteCheatCurrency(string poolArg, string amountArg)
+        {
+            const string action = "cheat-currency";
+            bool argPresent = !string.IsNullOrEmpty(poolArg) && !string.IsNullOrEmpty(amountArg);
+            bool poolOk = TryParseCheatPool(poolArg, out StockPool pool);
+            bool amountOk = TryParseCheatAmount(amountArg, out double amount);
+            bool singleton = poolOk && PoolSingletonPresent(pool);
+            double before = singleton ? LivePool(pool) : 0.0;
+
+            var inputs = new KscActionInputs
+            {
+                ArgPresent = argPresent,
+                TargetResolves = singleton,
+                AmountArgInvalid = !amountOk,
+                // The menu's minus buttons check the pool before taking from it; reputation
+                // has no floor in stock.
+                CostAmount = (amountOk && amount < 0.0 && pool != StockPool.Reputation) ? -amount : 0.0,
+                AvailableAmount = before,
+                CostIsFunds = pool == StockPool.Funds,
+            };
+            KscActionDecision d = Decide(action, poolArg, inputs);
+            if (!d.Accepted)
+                return Refuse(action, poolArg, d.RejectReason);
+
+            // The cheat menu's Career buttons (CheatsCareer.OnFundsPosClick and siblings) end
+            // in exactly these calls. Parsek's currency changed handlers file the change as a
+            // live-only row from inside them (GameStateRecorder.FileCheatCurrencyChange).
+            try
+            {
+                switch (pool)
+                {
+                    case StockPool.Funds:
+                        Funding.Instance.AddFunds(amount, TransactionReasons.Cheating);
+                        break;
+                    case StockPool.Science:
+                        ResearchAndDevelopment.Instance.CheatAddScience((float)amount);
+                        break;
+                    default:
+                        Reputation.Instance.AddReputation((float)amount, TransactionReasons.Cheating);
+                        break;
+                }
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn(Tag, "kscaction cheat-currency " + poolArg + " threw: " + ex.GetType().Name + ": " + ex.Message);
+            }
+
+            double after = LivePool(pool);
+            var ic = CultureInfo.InvariantCulture;
+            string observed = "pool=" + poolArg
+                + " amount=" + amount.ToString("R", ic)
+                + " before=" + before.ToString("R", ic)
+                + " after=" + after.ToString("R", ic)
+                + " delta=" + (after - before).ToString("R", ic);
+            if (!CheatCurrencyApplied(pool, amount, before, after))
+            {
+                ParsekLog.Info(Tag, "kscaction cheat-currency not applied: " + observed);
+                return Refuse(action, poolArg, "cheat-not-applied");
+            }
+
+            LogApplied(action, poolArg, d.ManifestKind, observed);
+            var payload = OkPayload(action, poolArg, "after", after.ToString("R", ic));
+            payload.Add(new KeyValuePair<string, string>("before", before.ToString("R", ic)));
+            payload.Add(new KeyValuePair<string, string>("delta", (after - before).ToString("R", ic)));
+            return KscActionExecOutcome.Ok(payload);
+        }
+
+        private static Contracts.Contract ResolveDebugCompleteContract(string arg)
+        {
+            var system = Contracts.ContractSystem.Instance;
+            if (system == null || system.Contracts == null) return null;
+            bool firstActive = IsFirstActiveContractArg(arg);
+            for (int i = 0; i < system.Contracts.Count; i++)
+            {
+                var c = system.Contracts[i];
+                if (c == null) continue;
+                if (firstActive
+                    ? c.ContractState == Contracts.Contract.State.Active
+                    : ContractGuidMatches(c.ContractGuid.ToString(), arg))
+                    return c;
+            }
+            return null;
+        }
+
+        private static KscActionExecOutcome ExecuteDebugCompleteContract(string contractArg)
+        {
+            const string action = "debug-complete-contract";
+            bool argPresent = !string.IsNullOrEmpty(contractArg);
+            Contracts.Contract contract = argPresent ? ResolveDebugCompleteContract(contractArg) : null;
+
+            var inputs = new KscActionInputs
+            {
+                ArgPresent = argPresent,
+                TargetResolves = contract != null,
+                AlreadyApplied = contract != null && contract.ContractState != Contracts.Contract.State.Active,
+            };
+            KscActionDecision d = Decide(action, contractArg, inputs);
+            if (!d.Accepted)
+                return Refuse(action, contractArg, d.RejectReason);
+
+            // The debug menu's per-contract button (ScreenContractExistingItem.OnLeftButtonClicked)
+            // calls Complete() on an Active contract. Parsek's ContractDebugCompleteCallerScopePatch
+            // opens its scope in that handler's prefix (after the game-mode gate) and closes it in
+            // its finalizer; the seam opens and closes the same scope around the same call, so
+            // ContractDebugCompletePatch runs its backstop and the CheatLedgerScope exactly as
+            // for the button.
+            string guid = contract.ContractGuid.ToString();
+            string stateBefore = contract.ContractState.ToString();
+            double fundsBefore = LiveFunds();
+            double scienceBefore = LiveScience();
+            double repBefore = LiveReputation();
+            bool opened = false;
+            try
+            {
+                if (!ParsekGameModeGate.CheckInert("TestCommandKscAction.DebugCompleteContract"))
+                {
+                    Parsek.Patches.ContractDebugCompleteCallerScopePatch.EnterScope();
+                    opened = true;
+                }
+                contract.Complete();
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn(Tag, "kscaction debug-complete-contract Complete threw: " + ex.GetType().Name + ": " + ex.Message);
+            }
+            finally
+            {
+                if (opened) Parsek.Patches.ContractDebugCompleteCallerScopePatch.ExitScope();
+            }
+
+            Contracts.Contract.State stateAfter = contract.ContractState;
+            if (stateAfter != Contracts.Contract.State.Completed)
+            {
+                ParsekLog.Info(Tag, AppendRepFields(FormatNotAppliedLine(action, contractArg, "state",
+                    stateBefore, stateAfter.ToString(),
+                    fundsBefore, LiveFunds(), scienceBefore, LiveScience()), repBefore, LiveReputation()));
+                // Still Active: Parsek's backstop refused it (a committed resolution comes later).
+                if (stateAfter == Contracts.Contract.State.Active)
+                    return Refuse(action, contractArg, "blocked-committed");
+                return Refuse(action, contractArg, "complete-not-applied");
+            }
+
+            var ic = CultureInfo.InvariantCulture;
+            double fundsAfter = LiveFunds();
+            LogApplied(action, contractArg, d.ManifestKind,
+                "state=Completed funds=" + fundsAfter.ToString("R", ic)
+                + " fundsDelta=" + (fundsAfter - fundsBefore).ToString("R", ic)
+                + " contract=" + guid);
+            var payload = OkPayload(action, contractArg, "state", "Completed");
+            payload.Add(new KeyValuePair<string, string>("fundsAfter", fundsAfter.ToString("R", ic)));
+            payload.Add(new KeyValuePair<string, string>("contract", guid));
+            return KscActionExecOutcome.Ok(payload);
         }
     }
 }
