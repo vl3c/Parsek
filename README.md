@@ -12,19 +12,29 @@
 
 > **Read this before installing.** Parsek changes many of KSP's core systems: career, crew, contracts, saving and loading, time warp and how vessels appear. **Most other mods are not supported** - only those under [Supported Mods](#supported-mods) are tested. Start a new career or keep a copy of your save (Parsek also backs up an existing save the first time it opens it).
 
-## How It Works
+## Main Features
 
-Parsek keeps one timeline for your whole game. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. You can rewind to any earlier launch: the date, research and buildings go back to that moment, and everything you already flew replays around you on schedule as ghost vessels, with their real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all.
+### Timeline and rewind
 
-In stock KSP you fly one mission at a time and the clock only moves forward. With Parsek you can:
+Your whole game lives on one timeline. Every flight is recorded and added to it automatically, together with every contract, purchase and reward, in time order. Rewind to any earlier launch and the date, research and buildings go back to that moment, while everything you already flew replays around you as ghost vessels: full replicas of your ships flying their recorded paths, with real parts, engine flames and staging. When a replay ends, a vessel that survived its flight becomes real again where it ended, crew and all. Funds, science and contracts are counted in time order too, so a rewind never pays twice or breaks a flight you already flew.
 
-- **Fly many missions in parallel** - a two-year trip to Duna no longer freezes your space program. Rewind to the day after it launched and fly a Mun landing, a station crew swap and a rescue; the Duna ship keeps flying through all of them, and they all happen in the same game.
-- **Re-Fly a separation** - go back to a staging or an undocking and fly the piece you left behind: land the spent booster for recovery, or fly the other half of an undock. The original flight still plays out as recorded.
-- **Build a logistics network** - fly a cargo run once and turn it into an automated supply route. It repeats on its own and delivers the same cargo every run, between bases on one planet or between planets, and routes chain into hub-and-spoke networks. A route can carry cargo its own run mined, and routes cost no funds.
-- **Rewatch any mission** - replay a past mission from launch to the end with the camera following its ships, jump straight to any burn or landing from the mission's profile, then return to exactly where you were.
-- **Watch any ghost** - follow any replaying flight with the camera. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
-- **Keep a career that survives time travel** - funds, science, contracts and research are counted in time order, so a rewind never pays twice or breaks a flight you already flew. On KSP's own screens, anything a later flight needs is greyed out with a short reason.
-- **See your whole history** - every flight is a mission with a profile of its phases and burns and a step-by-step log, and the Timeline lists every flight and career event in time order.
+### Parallel missions
+
+A two-year trip to Duna no longer freezes your space program. Rewind to the day after it launched and fly a Mun landing, a station crew swap and a rescue; the Duna ship keeps flying through all of them, and they all happen in the same game.
+
+### Logistics and supply routes
+
+Fly a cargo run once and turn it into an automated supply route. It repeats on its own and delivers the same cargo every run, between bases on one planet or between planets, and routes chain into hub-and-spoke networks. A route can carry cargo its own run mined, and routes cost no funds.
+
+### Re-Fly unfinished flights
+
+When you stage or undock, the piece you did not fly, such as a spent booster that crashed or a probe left coasting, becomes an unfinished flight. Go back to that separation and fly it: land the booster for recovery, or take the probe where it was meant to go. Your original flight still plays out as recorded.
+
+### Also
+
+- **Mission Rewatch** - replay a past mission from launch to the end with the camera following its ships, jump straight to any burn or landing, then return to exactly where you were.
+- **Follow any replay** - point the camera at any ghost vessel and follow it. While your own ship is landed or in a stable orbit, the camera follows at any distance, even to another planet.
+- **Missions and Timeline windows** - every flight is a mission with a profile of its phases and burns and a step-by-step log, and the Timeline lists every flight and career event in time order. On KSP's own screens, anything a later flight needs is greyed out with a short reason.
 
 Full details: [user guide](docs/user-guide.md).
 
