@@ -75,6 +75,7 @@ namespace Parsek
             public bool Cancelled;
             public StationOrbitClass Class;
             public long Miss100;
+            public bool MovedBySpeed;
             public double LastMessageClock = double.NegativeInfinity;
             public string StandingReason;
         }
@@ -177,9 +178,12 @@ namespace Parsek
 
         /// <summary>
         /// The standing reason the Missions tab's next-launch warning hover carries while the loop
-        /// is cancelled: what stopped it, in the player's words. Pure.
+        /// is cancelled: what stopped it, in the player's words. A station Moved by the speed check
+        /// alone (<paramref name="movedBySpeed"/>: its path still passes the point) is named by its
+        /// speed, not by a miss that is inside the limit. Pure.
         /// </summary>
-        internal static string FormatStandingReason(string stationName, StationOrbitClass cls, long miss100)
+        internal static string FormatStandingReason(
+            string stationName, StationOrbitClass cls, long miss100, bool movedBySpeed = false)
         {
             string detail;
             switch (cls)
@@ -192,6 +196,9 @@ namespace Parsek
                     break;
                 case StationOrbitClass.OtherBody:
                     detail = "it orbits another body";
+                    break;
+                case StationOrbitClass.Moved when movedBySpeed:
+                    detail = "it passes where the ships met at a different speed";
                     break;
                 default:
                     detail = miss100 >= 0
@@ -270,6 +277,7 @@ namespace Parsek
             bool cancelled = !groundMeeting && IsCancelled(result);
             StationOrbitClass cls = result.LiveRead ? result.Match.Class : StationOrbitClass.Match;
             long miss100 = result.LiveRead ? RoundMissTo100m(result.Match.MissDistanceMeters) : -1;
+            bool movedBySpeed = result.LiveRead && result.Match.MovedBySpeed;
 
             if (!byMission.TryGetValue(mission.Id, out Entry e))
             {
@@ -278,13 +286,14 @@ namespace Parsek
                     Cancelled = cancelled,
                     Class = cls,
                     Miss100 = miss100,
+                    MovedBySpeed = movedBySpeed,
                 };
                 byMission[mission.Id] = e;
                 string seededName = null;
                 if (cancelled)
                 {
                     seededName = ResolveStationName(result, committed);
-                    e.StandingReason = FormatStandingReason(seededName, cls, miss100);
+                    e.StandingReason = FormatStandingReason(seededName, cls, miss100, movedBySpeed);
                 }
                 ParsekLog.Info(Tag,
                     $"Station loop seeded: mission='{mission.Name}' station={result.Candidate.StationPid.ToString(CultureInfo.InvariantCulture)}" +
@@ -296,15 +305,17 @@ namespace Parsek
             }
 
             bool stateChanged = e.Cancelled != cancelled;
-            bool readingChanged = cancelled && (e.Class != cls || e.Miss100 != miss100);
+            bool readingChanged = cancelled
+                && (e.Class != cls || e.Miss100 != miss100 || e.MovedBySpeed != movedBySpeed);
             if (!stateChanged && !readingChanged)
                 return cancelled;
 
             e.Cancelled = cancelled;
             e.Class = cls;
             e.Miss100 = miss100;
+            e.MovedBySpeed = movedBySpeed;
             string stationName = ResolveStationName(result, committed);
-            e.StandingReason = cancelled ? FormatStandingReason(stationName, cls, miss100) : null;
+            e.StandingReason = cancelled ? FormatStandingReason(stationName, cls, miss100, movedBySpeed) : null;
             string stateWord = cancelled ? (stateChanged ? "cancelled" : "reading-" + cls.ToString()) : "resumed";
             // Rate-limited: the Missions window rebuilds every frame from a live read, so a loaded
             // station within physics noise of the limit would otherwise log every frame. The key
@@ -452,7 +463,9 @@ namespace Parsek
             return "class=" + m.Class.ToString() +
                 " miss=" + (double.IsNaN(m.MissDistanceMeters) ? "n/a" : m.MissDistanceMeters.ToString("F0", ic) + "m") +
                 " limit=" + (double.IsNaN(m.MoveLimitMeters) ? "n/a" : m.MoveLimitMeters.ToString("F0", ic) + "m") +
-                " reason='" + (m.Reason ?? "-") + "'";
+                " reason='" + (m.Reason ?? "-") + "'" +
+                " speedDelta=" + StationOrbitMatch.FormatSpeed(m.SpeedDeltaMetersPerSecond) + "m/s" +
+                " speedLimit=" + StationOrbitMatch.FormatSpeed(StationOrbitMatch.StationMoveToleranceDeltaV) + "m/s";
         }
 
         private static string NameOr(string name, string fallback)

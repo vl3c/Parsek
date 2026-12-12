@@ -552,6 +552,20 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
   Kerbin orbit and more around the Mun. A phase shift alone never counts as moved (it is the
   bias). A station moved to a new orbit (miss above the limit, class `Moved`) cancels the loop's
   availability.
+- **Q5 amended, the speed at the meeting point** (owner ruling 2026-12-12, fable review E1). A
+  station that burned AT the meeting point still passes it, so the miss alone cannot see it.
+  The same 0.4 m/s also bounds the velocity: where the live orbit passes nearest the meeting
+  point (the pass instant of 5.5), its velocity is compared with the recorded station's velocity
+  at the meeting instant, and a difference above `StationMoveToleranceDeltaV` is class `Moved`
+  too (`StationOrbitMatchResult.SpeedDeltaMetersPerSecond`, `MovedBySpeed`). A phase shift keeps
+  it near zero (the nearest point of the same orbit is the meeting point, at the same velocity).
+  The recorded velocity comes from the same data as the meeting point, in the same stored frame
+  (`StationMeetingPoint.InertialVelocity`): a checkpoint's conic gives it exactly; samples give
+  the coasting velocity between the meeting sample and its neighbour, each lifted at its own UT
+  (`StationMeetingPointMath.TryCoastingVelocity`: the chord less the point-mass gravity and its
+  rate of change; pairs more than 10 s apart give none). With no velocity the distance alone
+  decides. For a Dock branch point the velocity is the docking ship's at the couple, so it
+  carries the closing speed.
 
 Built: step 1 (the meeting-point measurement), step 2 (the live orbit match,
 `StationMeetingPoint` / `StationOrbitMatch`), step 3 (the live timing lock, 5.5), step 4 (the
@@ -672,10 +686,12 @@ at the recorded phase against a station that was no longer there.
   load (`StationLoopCancel.ResetForLoad`), so the first reading after a load seeds it without a
   message. While stopped, the Missions tab's summary hover carries the standing reason in place
   of the generic "Not aligned" explanation: "Loop stopped: <station> is no longer on the
-  recorded orbit (<what the reading says>); it resumes when the station is back".
+  recorded orbit (<what the reading says>); it resumes when the station is back"; a station
+  Moved by its speed alone reads "it passes where the ships met at a different speed".
 - **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
   after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
-  `Station loop resumed:` once per change, with the class, miss, limit and reason, rate-limited
+  `Station loop resumed:` once per change, with the class, miss, limit, reason and the speed
+  difference (`speedDelta=` / `speedLimit=`, appended), rate-limited
   over the same 10 s with the mission and the new state in the key (the Missions window rebuilds
   every frame, so a loaded station at the limit would otherwise log every frame; a real change
   still prints at once), and `Station loop screen message:` / `... suppressed` for the message.

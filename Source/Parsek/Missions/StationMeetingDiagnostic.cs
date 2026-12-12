@@ -475,7 +475,9 @@ namespace Parsek
               .Append(" offset=").Append(Num(offsetSeconds, "F2")).Append('s')
               .Append(" shift=").Append(Num(shiftSeconds, "F2")).Append('s')
               .Append(" residualAccepted=").Append(Num(residualAccepted, "F2")).Append('s')
-              .Append(" residualLive=").Append(Num(residualLive, "F2")).Append('s');
+              .Append(" residualLive=").Append(Num(residualLive, "F2")).Append('s')
+              .Append(" speedDelta=").Append(Num(match.SpeedDeltaMetersPerSecond, "F3", haveMeeting)).Append("m/s")
+              .Append(" speedLimit=").Append(Num(StationOrbitMatch.StationMoveToleranceDeltaV, "F2")).Append("m/s");
             if (haveMeeting && !string.IsNullOrEmpty(match.Reason))
                 sb.Append(" reason='").Append(match.Reason).Append('\'');
             return sb.ToString();

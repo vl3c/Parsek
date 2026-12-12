@@ -591,7 +591,12 @@ namespace Parsek
         {
             return a.UT == b.UT
                 && string.Equals(a.BodyName, b.BodyName, StringComparison.Ordinal)
-                && a.Inertial.x == b.Inertial.x && a.Inertial.y == b.Inertial.y && a.Inertial.z == b.Inertial.z;
+                && a.Inertial.x == b.Inertial.x && a.Inertial.y == b.Inertial.y && a.Inertial.z == b.Inertial.z
+                && a.HasVelocity == b.HasVelocity
+                && (!a.HasVelocity
+                    || (a.InertialVelocity.x == b.InertialVelocity.x
+                        && a.InertialVelocity.y == b.InertialVelocity.y
+                        && a.InertialVelocity.z == b.InertialVelocity.z));
         }
 
         private static bool SameElements(in OrbitSegment a, in OrbitSegment b)

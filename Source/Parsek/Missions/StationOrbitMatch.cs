@@ -7,8 +7,9 @@ namespace Parsek
     // Does the live station still pass the recorded meeting point (todo LOOPED-DOCK-LIVE-STATION,
     // plan section 2.1 / 2.5)? One pure function answers both questions the looped dock needs:
     // WHEN the live station passes the point of its orbit nearest the meeting point (the timing
-    // bias), and HOW FAR that point is from the meeting point (the "station moved" rule). Both come
-    // from the same nearest-point search, so timing and invalidation cannot disagree.
+    // bias), and HOW FAR that point is from the meeting point, and HOW FAST the station passes it
+    // against the recorded station (the "station moved" rule). All come from the same
+    // nearest-point search, so timing and invalidation cannot disagree.
     //
     // Frame: the live elements are KSP-native (degrees, LAN from Planetarium.right, mean anomaly in
     // radians), the same convention a recorded OrbitSegment uses, and they are propagated through
@@ -29,7 +30,9 @@ namespace Parsek
         /// <summary>Orbits a different body than the recorded meeting point.</summary>
         OtherBody,
         /// <summary>The live orbit no longer passes within the move limit of the meeting point, at
-        /// any phase.</summary>
+        /// any phase, or passes it at a velocity that differs from the recorded station's by more
+        /// than <see cref="StationOrbitMatch.StationMoveToleranceDeltaV"/> (owner ruling
+        /// 2026-12-12: a station that only changed speed there has moved too).</summary>
         Moved,
         /// <summary>The live orbit still passes the meeting point; a phase shift alone is a match
         /// (it is the bias).</summary>
@@ -79,6 +82,13 @@ namespace Parsek
         public double MissDistanceMeters;
         /// <summary>The orbit-scaled move limit (<see cref="StationOrbitMatch.ComputeMoveLimitMeters"/>).</summary>
         public double MoveLimitMeters;
+        /// <summary>|live velocity at the nearest orbit point - recorded station velocity at the
+        /// meeting point| (m/s, stored frame); NaN when the meeting point carries no velocity
+        /// (<see cref="StationMeetingPoint.HasVelocity"/>), and then only the distance decides.</summary>
+        public double SpeedDeltaMetersPerSecond;
+        /// <summary>True when the class is Moved by the speed check alone (the miss is inside the
+        /// limit).</summary>
+        public bool MovedBySpeed;
         /// <summary>E - PassUT, in (-T/2, T/2]: positive = the live station passed the meeting
         /// point before the recorded instant (it is ahead of the recording).</summary>
         public double BiasSeconds;
@@ -92,7 +102,9 @@ namespace Parsek
         /// The impulse the move limit tolerates (owner decision Q5, 2026-12-10): "a few RCS puffs".
         /// A station whose orbit moved by no more than a worst-direction impulse of this size could
         /// produce still matches; the limit scales with the orbit, about 500 m in low Kerbin orbit
-        /// (like a supply route's 500 m docking tolerance).
+        /// (like a supply route's 500 m docking tolerance). The same figure bounds the velocity
+        /// difference at the nearest point (owner ruling 2026-12-12): a burn of more than this
+        /// AT the meeting point moves the station though its path still passes the point.
         /// </summary>
         internal const double StationMoveToleranceDeltaV = 0.4;
 
@@ -109,8 +121,13 @@ namespace Parsek
         /// pid-only, the <see cref="VesselLaunchIdentity"/> rule),
         /// NotAnOrbit (surface, open or degenerate, or periapsis at or below the atmosphere top /
         /// surface, the <see cref="MissionPeriodicity.IsPhaseAnchorEligible"/> contract), OtherBody,
-        /// then Moved when the miss distance exceeds the orbit-scaled limit, else Match. Pass time,
-        /// miss distance and bias are filled whenever the orbit propagates, Moved included.
+        /// then Moved when the miss distance exceeds the orbit-scaled limit, then Moved when the
+        /// live velocity at the nearest orbit point differs from the recorded station velocity by
+        /// more than <see cref="StationMoveToleranceDeltaV"/> (skipped when the meeting point
+        /// carries no velocity), else Match. A phase shift alone keeps both near zero: the
+        /// nearest point of the same orbit is the meeting point, at the same velocity. Pass time,
+        /// miss distance, speed difference and bias are filled whenever the orbit propagates,
+        /// Moved included.
         /// </summary>
         internal static StationOrbitMatchResult Classify(
             in StationMeetingPoint meeting, string recordedGuid, in StationLiveOrbit live)
@@ -121,6 +138,7 @@ namespace Parsek
                 PassUT = double.NaN,
                 MissDistanceMeters = double.NaN,
                 MoveLimitMeters = double.NaN,
+                SpeedDeltaMetersPerSecond = double.NaN,
                 BiasSeconds = double.NaN,
             };
 
@@ -169,12 +187,32 @@ namespace Parsek
             result.MoveLimitMeters = ComputeMoveLimitMeters(
                 e.semiMajorAxis, e.eccentricity, live.BodyGravParameter, nearestRadius,
                 StationMoveToleranceDeltaV);
+            if (meeting.HasVelocity)
+            {
+                // The live velocity where the live orbit passes nearest the meeting point (the
+                // pass instant is that eccentric anomaly), same stored frame as the recorded one.
+                orbit.GetStateAtUT(result.PassUT, out _, out Vector3d liveVelocity);
+                double dvx = liveVelocity.x - meeting.InertialVelocity.x;
+                double dvy = liveVelocity.y - meeting.InertialVelocity.y;
+                double dvz = liveVelocity.z - meeting.InertialVelocity.z;
+                result.SpeedDeltaMetersPerSecond = Math.Sqrt(dvx * dvx + dvy * dvy + dvz * dvz);
+            }
 
             if (!(missDistance <= result.MoveLimitMeters))
                 return Fail(result, StationOrbitClass.Moved,
                     "orbit passes " + missDistance.ToString("F0", CultureInfo.InvariantCulture)
                     + " m from the meeting point (limit "
                     + result.MoveLimitMeters.ToString("F0", CultureInfo.InvariantCulture) + " m)");
+
+            if (meeting.HasVelocity && !(result.SpeedDeltaMetersPerSecond <= StationMoveToleranceDeltaV))
+            {
+                result.MovedBySpeed = true;
+                return Fail(result, StationOrbitClass.Moved,
+                    "passes the meeting point at a velocity "
+                    + FormatSpeed(result.SpeedDeltaMetersPerSecond)
+                    + " m/s off the recorded station's (limit "
+                    + FormatSpeed(StationMoveToleranceDeltaV) + " m/s)");
+            }
 
             result.Class = StationOrbitClass.Match;
             return result;
@@ -329,6 +367,15 @@ namespace Parsek
             Vector3d p = PositionAtEccentricAnomaly(orbit, eccentricAnomaly);
             double dx = p.x - target.x, dy = p.y - target.y, dz = p.z - target.z;
             return Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        /// <summary>A speed for a log line or reason: two decimals, invariant ("n/a" when not
+        /// finite).</summary>
+        internal static string FormatSpeed(double metersPerSecond)
+        {
+            return IsFinite(metersPerSecond)
+                ? metersPerSecond.ToString("F2", CultureInfo.InvariantCulture)
+                : "n/a";
         }
 
         private static StationOrbitMatchResult Fail(

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
 {
@@ -9,6 +10,14 @@ namespace Parsek
     // instant E, in the body-centred inertial frame of the body it orbits. It is the one recorded
     // fact the station timing, the approach and the "station moved" rule all read
     // (StationOrbitMatch).
+    //
+    // VELOCITY. The station's velocity at E, in the same stored frame, is derived from the same
+    // recorded data the position is: an orbital checkpoint's conic gives it exactly; recorded
+    // samples give it as the coasting motion between two samples of the station (each lifted to
+    // the stored frame at its own UT): their chord velocity with the point-mass gravity and its
+    // rate of change taken out (StationMeetingPointMath.TryCoastingVelocity). StationOrbitMatch
+    // compares it with the live orbit's velocity at the nearest point (owner ruling of 2026-12-12:
+    // a station that only changed speed at the meeting point has moved too).
     //
     // FRAME. The inertial frame is the STORED element frame of TrajectoryMath.BoundaryFrame: z is
     // the body's polar axis, x is Planetarium.right (the axis a recorded OrbitSegment's LAN is
@@ -50,6 +59,13 @@ namespace Parsek
         /// <summary>The same point as body-fixed latitude / longitude (degrees) and altitude above
         /// the body radius (metres), at <see cref="UT"/>.</summary>
         public double Latitude, Longitude, Altitude;
+        /// <summary>True when <see cref="InertialVelocity"/> was derived: a conic, or two usable
+        /// samples of the station close enough in time
+        /// (<see cref="StationMeetingPointMath.MaxVelocitySampleSpanSeconds"/>).</summary>
+        public bool HasVelocity;
+        /// <summary>Body-centred velocity in the stored element frame at <see cref="UT"/> (m/s),
+        /// the frame of <see cref="Inertial"/>; meaningful only when <see cref="HasVelocity"/>.</summary>
+        public Vector3d InertialVelocity;
     }
 
     internal static class StationMeetingPointMath
@@ -61,6 +77,17 @@ namespace Parsek
         // How far past the last sample of the covering section a dock UT may sit and still read
         // that sample (a recorder commits the couple a frame after its last sample at most).
         private const double ClampToLastSampleSeconds = 1.0;
+
+        /// <summary>
+        /// The longest span between the two samples a velocity is derived from. The coasting
+        /// estimate (<see cref="TryCoastingVelocity"/>) keeps terms up to the jerk; what it drops
+        /// is of order r w^4 h^3 / 48 (w the orbit's angular rate, h the span), which in the
+        /// tightest orbit (low Kerbin orbit, w = 0.0034 rad/s) is 0.002 m/s at 10 s, two
+        /// hundredths of the station tolerance
+        /// (<see cref="StationOrbitMatch.StationMoveToleranceDeltaV"/>). Recorded samples near a
+        /// meeting are far denser; a sparser pair leaves the velocity unknown.
+        /// </summary>
+        internal const double MaxVelocitySampleSpanSeconds = 10.0;
 
         /// <summary>
         /// Body-fixed latitude / longitude / altitude at <paramref name="ut"/> to the stored
@@ -178,29 +205,133 @@ namespace Parsek
                     return false;
                 BodyRotation body = maybeBody.Value;
 
-                Vector3d stationLocal;
-                StationMeetingSource source;
-                if (ownerIsStation)
-                {
-                    stationLocal = BodyLocalPosition(s.latitude, s.longitude, s.altitude, body.Radius);
-                    source = StationMeetingSource.RelativeSectionOwner;
-                }
-                else
-                {
-                    int j = FindSampleAtUT(local, s.ut);
-                    if (j < 0)
-                        continue;
-                    if (!TryStationBodyLocalFromRelativePair(s, local[j], body.Radius, out stationLocal))
-                        continue;
-                    source = StationMeetingSource.RelativeSection;
-                }
-
-                if (!TryBodyLocalToLatLonAlt(stationLocal, body.Radius,
+                if (!TryStationLatLonAltAtShadowSample(s, local, ownerIsStation, body.Radius,
                         out double lat, out double lon, out double alt))
                     continue;
-                return TryBuild(source, s.bodyName, s.ut, lat, lon, alt, body, out meeting);
+                StationMeetingSource source = ownerIsStation
+                    ? StationMeetingSource.RelativeSectionOwner
+                    : StationMeetingSource.RelativeSection;
+                if (!TryBuild(source, s.bodyName, s.ut, lat, lon, alt, body, out meeting))
+                    return false;
+
+                // The velocity: the station at the next shadow sample (else the previous one) of
+                // the same section and body, lifted at its own UT.
+                for (int pass = 0; pass < 2 && !meeting.HasVelocity; pass++)
+                {
+                    int k = pass == 0 ? i + 1 : i - 1;
+                    if (k < 0 || k >= shadow.Count)
+                        continue;
+                    TrajectoryPoint n = shadow[k];
+                    if (!IsFinite(n.ut) || n.ut == s.ut
+                        || !string.Equals(n.bodyName, s.bodyName, StringComparison.Ordinal)
+                        || !TryStationLatLonAltAtShadowSample(n, local, ownerIsStation, body.Radius,
+                            out double nLat, out double nLon, out double nAlt))
+                        continue;
+                    Vector3d pn = BodyFixedToStoredInertial(nLat, nLon, nAlt, body, n.ut);
+                    if (TryCoastingVelocity(meeting.Inertial, s.ut, pn, n.ut, s.ut, body.GravParameter,
+                            out Vector3d velocity))
+                    {
+                        meeting.InertialVelocity = velocity;
+                        meeting.HasVelocity = true;
+                    }
+                }
+                return true;
             }
             return false;
+        }
+
+        // The station's body-fixed latitude / longitude / altitude at one shadow sample: the
+        // owner's own sample when it is the station, else the chaser's sample minus the paired
+        // anchor-local offset (no paired sample: false).
+        private static bool TryStationLatLonAltAtShadowSample(
+            TrajectoryPoint s, List<TrajectoryPoint> local, bool ownerIsStation, double radius,
+            out double lat, out double lon, out double alt)
+        {
+            lat = lon = alt = double.NaN;
+            Vector3d stationLocal;
+            if (ownerIsStation)
+            {
+                stationLocal = BodyLocalPosition(s.latitude, s.longitude, s.altitude, radius);
+            }
+            else
+            {
+                int j = FindSampleAtUT(local, s.ut);
+                if (j < 0)
+                    return false;
+                if (!TryStationBodyLocalFromRelativePair(s, local[j], radius, out stationLocal))
+                    return false;
+            }
+            return TryBodyLocalToLatLonAlt(stationLocal, radius, out lat, out lon, out alt);
+        }
+
+        /// <summary>
+        /// The velocity at <paramref name="ut"/> of a body coasting under the point-mass gravity
+        /// <paramref name="gravParameter"/> that is at <paramref name="pa"/> at
+        /// <paramref name="ta"/> and at <paramref name="pb"/> at <paramref name="tb"/> (any order;
+        /// body-centred, one inertial frame). The chord velocity is the mean velocity over the
+        /// span, which is the mid-span velocity plus jerk * h^2 / 24; the velocity at
+        /// <paramref name="ut"/> is the mid-span velocity carried by the gravity and its rate of
+        /// change (jerk = -mu / r^3 (v - 3 (r . v) r / r^2)). Purely Cartesian (no element
+        /// conversion, whose rounding a short span would magnify). False for a span of zero,
+        /// one longer than <see cref="MaxVelocitySampleSpanSeconds"/>, an instant more than
+        /// <see cref="ClampToLastSampleSeconds"/> outside it, or non-finite input.
+        /// </summary>
+        internal static bool TryCoastingVelocity(
+            Vector3d pa, double ta, Vector3d pb, double tb, double ut, double gravParameter,
+            out Vector3d velocity)
+        {
+            velocity = new Vector3d(double.NaN, double.NaN, double.NaN);
+            if (!IsFinite(ta) || !IsFinite(tb) || !IsFinite(ut)
+                || !IsFinite(gravParameter) || gravParameter <= 0.0
+                || !IsFinite(pa.x) || !IsFinite(pa.y) || !IsFinite(pa.z)
+                || !IsFinite(pb.x) || !IsFinite(pb.y) || !IsFinite(pb.z))
+                return false;
+            if (tb < ta)
+            {
+                Vector3d tp = pa; pa = pb; pb = tp;
+                double tt = ta; ta = tb; tb = tt;
+            }
+            double h = tb - ta;
+            if (!(h > 0.0) || h > MaxVelocitySampleSpanSeconds)
+                return false;
+            if (ut < ta - ClampToLastSampleSeconds || ut > tb + ClampToLastSampleSeconds)
+                return false;
+
+            double cx = (pb.x - pa.x) / h, cy = (pb.y - pa.y) / h, cz = (pb.z - pa.z) / h;
+            // The mid-span position: the chord midpoint minus the sag of the arc (a h^2 / 8).
+            double mx = 0.5 * (pa.x + pb.x), my = 0.5 * (pa.y + pb.y), mz = 0.5 * (pa.z + pb.z);
+            Gravity(mx, my, mz, gravParameter, out double gx, out double gy, out double gz);
+            double sag = h * h / 8.0;
+            mx -= gx * sag; my -= gy * sag; mz -= gz * sag;
+            Gravity(mx, my, mz, gravParameter, out gx, out gy, out gz);
+
+            double r2 = mx * mx + my * my + mz * mz;
+            double r = Math.Sqrt(r2);
+            if (!IsFinite(r) || r <= 0.0)
+                return false;
+            double k = -gravParameter / (r2 * r);
+            double rv = (mx * cx + my * cy + mz * cz) / r2;
+            double jx = k * (cx - 3.0 * rv * mx);
+            double jy = k * (cy - 3.0 * rv * my);
+            double jz = k * (cz - 3.0 * rv * mz);
+
+            double chordTerm = h * h / 24.0;
+            double d = ut - 0.5 * (ta + tb);
+            double half = 0.5 * d * d;
+            velocity = new Vector3d(
+                cx - jx * chordTerm + gx * d + jx * half,
+                cy - jy * chordTerm + gy * d + jy * half,
+                cz - jz * chordTerm + gz * d + jz * half);
+            return IsFinite(velocity.x) && IsFinite(velocity.y) && IsFinite(velocity.z);
+        }
+
+        private static void Gravity(double x, double y, double z, double mu,
+            out double gx, out double gy, out double gz)
+        {
+            double r2 = x * x + y * y + z * z;
+            double r = Math.Sqrt(r2);
+            double k = r > 0.0 ? -mu / (r2 * r) : double.NaN;
+            gx = k * x; gy = k * y; gz = k * z;
         }
 
         /// <summary>
@@ -254,8 +385,22 @@ namespace Parsek
             BodyRotation? maybeBody = bodies(bodyName);
             if (!maybeBody.HasValue)
                 return false;
-            return TryBuild(StationMeetingSource.DockBranchPoint, bodyName, ut, lat, lon, alt,
-                maybeBody.Value, out meeting);
+            if (!TryBuild(StationMeetingSource.DockBranchPoint, bodyName, ut, lat, lon, alt,
+                    maybeBody.Value, out meeting))
+                return false;
+            // The velocity of the same conic (the segment pick TryOrbitSegmentBodyFixedAtUT made),
+            // in the same stored frame.
+            if (TrajectoryMath.TryPickOrbitSegmentForBoundaryUT(checkpoints, ut, out OrbitSegment seg)
+                && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, maybeBody.Value.GravParameter, out TwoBodyOrbit orbit))
+            {
+                orbit.GetStateAtUT(ut, out _, out Vector3d velocity);
+                if (IsFinite(velocity.x) && IsFinite(velocity.y) && IsFinite(velocity.z))
+                {
+                    meeting.InertialVelocity = velocity;
+                    meeting.HasVelocity = true;
+                }
+            }
+            return true;
         }
 
         private static bool TryInterpolateSamples(
@@ -276,33 +421,38 @@ namespace Parsek
                 }
             }
 
-            TrajectoryPoint a;
-            TrajectoryPoint b;
+            int ia;
+            int ib;
             if (after < 0)
             {
                 // Past the last sample: read it when the dock UT sits within the clamp window.
-                a = b = samples[samples.Count - 1];
-                if (ut - a.ut > ClampToLastSampleSeconds)
+                ia = ib = samples.Count - 1;
+                if (ut - samples[ia].ut > ClampToLastSampleSeconds)
                     return false;
             }
             else if (after == 0 || Math.Abs(samples[after].ut - ut) <= CoverEpsilonSeconds)
             {
-                a = b = samples[after];
-                if (after == 0 && a.ut - ut > ClampToLastSampleSeconds)
+                ia = ib = after;
+                if (after == 0 && samples[ia].ut - ut > ClampToLastSampleSeconds)
                     return false;
             }
             else
             {
-                a = samples[after - 1];
-                b = samples[after];
+                ia = after - 1;
+                ib = after;
             }
+            TrajectoryPoint a = samples[ia];
+            TrajectoryPoint b = samples[ib];
 
             BodyRotation? maybeBody = bodies(b.bodyName);
             if (!maybeBody.HasValue || !TrajectoryMath.BoundaryFrame.IsUsable(maybeBody.Value))
                 return false;
             BodyRotation body = maybeBody.Value;
             if (!string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal))
+            {
                 a = b; // an SOI change between the two samples: the later one names the body
+                ia = ib;
+            }
 
             Vector3d pa = BodyFixedToStoredInertial(a.latitude, a.longitude, a.altitude, body, a.ut);
             Vector3d pb = BodyFixedToStoredInertial(b.latitude, b.longitude, b.altitude, body, b.ut);
@@ -330,7 +480,33 @@ namespace Parsek
                 Longitude = lon,
                 Altitude = alt,
             };
-            return IsFinite(inertial.x) && IsFinite(inertial.y) && IsFinite(inertial.z);
+            if (!(IsFinite(inertial.x) && IsFinite(inertial.y) && IsFinite(inertial.z)))
+                return false;
+
+            // The velocity: the two samples the position read, or the one sample and its
+            // neighbour (the next, else the previous) on the same body, each lifted at its own UT.
+            Vector3d p1 = pa, p2 = pb;
+            double t1 = a.ut, t2 = b.ut;
+            bool havePair = ia != ib;
+            for (int pass = 0; pass < 2 && !havePair; pass++)
+            {
+                int k = pass == 0 ? ia + 1 : ia - 1;
+                if (k < 0 || k >= samples.Count)
+                    continue;
+                TrajectoryPoint n = samples[k];
+                if (!IsFinite(n.ut) || n.ut == a.ut
+                    || !string.Equals(n.bodyName, a.bodyName, StringComparison.Ordinal))
+                    continue;
+                p2 = BodyFixedToStoredInertial(n.latitude, n.longitude, n.altitude, body, n.ut);
+                t2 = n.ut;
+                havePair = true;
+            }
+            if (havePair && TryCoastingVelocity(p1, t1, p2, t2, instant, body.GravParameter, out Vector3d velocity))
+            {
+                meeting.InertialVelocity = velocity;
+                meeting.HasVelocity = true;
+            }
+            return true;
         }
 
         private static bool TryBuild(

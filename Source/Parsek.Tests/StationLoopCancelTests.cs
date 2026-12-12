@@ -584,6 +584,12 @@ namespace Parsek.Tests
                 StationLoopCancel.FormatStandingReason("S", StationOrbitClass.NotAnOrbit, -1));
             Assert.Contains("(its orbit moved)",
                 StationLoopCancel.FormatStandingReason("S", StationOrbitClass.Moved, -1));
+            // Moved by the speed check alone: the miss is inside the limit, so the reason names
+            // the speed, never a near-zero distance (owner ruling 2026-12-12).
+            Assert.Equal(
+                "Loop stopped: Station Alpha is no longer on the recorded orbit "
+                + "(it passes where the ships met at a different speed); it resumes when the station is back",
+                StationLoopCancel.FormatStandingReason("Station Alpha", StationOrbitClass.Moved, 0, movedBySpeed: true));
         }
 
         // catches: a Gone station (no live name) being announced as "the station" when a

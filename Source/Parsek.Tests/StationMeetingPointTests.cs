@@ -250,5 +250,199 @@ namespace Parsek.Tests
             Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, KerbinMu, out TwoBodyOrbit orbit));
             Assert.True(Dist(orbit.GetPositionAtUT(1234.0), mp.Inertial) < 1e-3);
         }
+
+        // ---- The meeting point's velocity (owner ruling 2026-12-12, fable review E1) ---------
+
+        private static OrbitSegment Conic(double sma, double ecc, double inc = 5.0)
+            => new OrbitSegment
+            {
+                startUT = 0.0, endUT = 1e7, bodyName = "Kerbin",
+                semiMajorAxis = sma, eccentricity = ecc, inclination = inc,
+                longitudeOfAscendingNode = 30.0, argumentOfPeriapsis = 40.0,
+                meanAnomalyAtEpoch = 0.5, epoch = 0.0,
+            };
+
+        private static TwoBodyOrbit StoredOrbit(OrbitSegment seg)
+        {
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, KerbinMu, out TwoBodyOrbit o));
+            return o;
+        }
+
+        private static Vector3d VelocityOf(OrbitSegment seg, double ut)
+        {
+            StoredOrbit(seg).GetStateAtUT(ut, out _, out Vector3d v);
+            return v;
+        }
+
+        // The recorder's view of a vessel on the conic: body-fixed samples at each UT.
+        private static TrajectoryPoint SampleOn(OrbitSegment seg, double ut)
+        {
+            Vector3d p = StoredOrbit(seg).GetPositionAtUT(ut);
+            Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(p, Kerbin, ut,
+                out double lat, out double lon, out double alt));
+            return Sample(ut, lat, lon, alt, Unit(0f, 0f, 0f, 1f));
+        }
+
+        [Theory]
+        [InlineData(700000.0, 0.001, 0.02)]
+        [InlineData(700000.0, 0.001, 1.0)]
+        [InlineData(700000.0, 0.001, 10.0)]
+        [InlineData(1000000.0, 0.3, 0.02)]
+        [InlineData(1000000.0, 0.3, 5.0)]
+        [InlineData(1000000.0, 0.3, 10.0)]
+        [InlineData(10000000.0, 0.001, 10.0)]
+        public void CoastingVelocity_OnAConic_IsTheConicVelocity(double sma, double ecc, double span)
+        {
+            OrbitSegment seg = Conic(sma, ecc);
+            TwoBodyOrbit o = StoredOrbit(seg);
+            // Near periapsis for the eccentric orbit, where the acceleration and its rate peak.
+            double ta = 0.98 * o.Period;
+            double tb = ta + span;
+            Vector3d pa = o.GetPositionAtUT(ta), pb = o.GetPositionAtUT(tb);
+            foreach (double ut in new[] { ta, 0.5 * (ta + tb), tb, tb + 0.9, ta - 0.9 })
+            {
+                Assert.True(StationMeetingPointMath.TryCoastingVelocity(pa, ta, pb, tb, ut, KerbinMu, out Vector3d v));
+                double err = Dist(v, VelocityOf(seg, ut));
+                Assert.True(err < 0.005, "span " + span + " ut " + ut + " error " + err + " m/s");
+                // Either order.
+                Assert.True(StationMeetingPointMath.TryCoastingVelocity(pb, tb, pa, ta, ut, KerbinMu, out Vector3d w));
+                Assert.True(Dist(v, w) < 1e-9);
+            }
+        }
+
+        [Fact]
+        public void CoastingVelocity_RefusesAZeroOrLongSpanOrAFarInstant()
+        {
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            TwoBodyOrbit o = StoredOrbit(seg);
+            Vector3d p0 = o.GetPositionAtUT(100.0);
+            Assert.False(StationMeetingPointMath.TryCoastingVelocity(p0, 100.0, p0, 100.0, 100.0, KerbinMu, out _));
+            double tooLong = 100.0 + StationMeetingPointMath.MaxVelocitySampleSpanSeconds + 0.5;
+            Assert.False(StationMeetingPointMath.TryCoastingVelocity(
+                p0, 100.0, o.GetPositionAtUT(tooLong), tooLong, 100.0, KerbinMu, out _));
+            Assert.False(StationMeetingPointMath.TryCoastingVelocity(
+                p0, 100.0, o.GetPositionAtUT(101.0), 101.0, 105.0, KerbinMu, out _));
+            Assert.False(StationMeetingPointMath.TryCoastingVelocity(
+                p0, 100.0, o.GetPositionAtUT(101.0), 101.0, 100.0, 0.0, out _));
+        }
+
+        [Fact]
+        public void FromDockBranchPoint_AbsoluteSamples_CarryTheConicVelocity()
+        {
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            var pts = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 10; i++)
+                pts.Add(SampleOn(seg, 2000.0 + 0.5 * i));
+            Recording chaser = ChaserWith(Absolute(2000.0, 2005.0, pts.ToArray()));
+
+            // Between samples, on a sample, on the first sample, past the last within the clamp.
+            foreach (double dockUT in new[] { 2002.25, 2003.0, 2000.0, 2005.5 })
+            {
+                Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, dockUT, Bodies, out StationMeetingPoint mp));
+                Assert.True(mp.HasVelocity, "dock " + dockUT);
+                double err = Dist(mp.InertialVelocity, VelocityOf(seg, mp.UT));
+                Assert.True(err < 0.005, "dock " + dockUT + " velocity error " + err + " m/s");
+            }
+
+            // The unchanged station reads Match with a speed difference far under the limit.
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(chaser, 2002.25, Bodies, out StationMeetingPoint m));
+            var live = new StationLiveOrbit
+            {
+                Found = true, Elements = seg, BodyGravParameter = KerbinMu, BodyRadius = KerbinRadius,
+                BodyHasAtmosphere = true, BodyAtmosphereDepth = 70000.0,
+            };
+            StationOrbitMatchResult r = StationOrbitMatch.Classify(m, null, live);
+            Assert.Equal(StationOrbitClass.Match, r.Class);
+            Assert.True(r.SpeedDeltaMetersPerSecond < 0.01, "speed delta " + r.SpeedDeltaMetersPerSecond);
+        }
+
+        [Fact]
+        public void FromDockBranchPoint_OneOrSparseSamples_NoVelocity()
+        {
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            Recording single = ChaserWith(Absolute(2000.0, 2000.0, SampleOn(seg, 2000.0)));
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(single, 2000.0, Bodies, out StationMeetingPoint a));
+            Assert.False(a.HasVelocity);
+
+            Recording sparse = ChaserWith(Absolute(2000.0, 2030.0, SampleOn(seg, 2000.0), SampleOn(seg, 2030.0)));
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(sparse, 2015.0, Bodies, out StationMeetingPoint mid));
+            Assert.False(mid.HasVelocity);
+            // On a sample (no chord sag in the position), its only neighbour 30 s away.
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(sparse, 2000.0, Bodies, out StationMeetingPoint b));
+            Assert.False(b.HasVelocity);
+
+            // Without a velocity the match falls back to the distance alone.
+            var live = new StationLiveOrbit
+            {
+                Found = true, Elements = seg, BodyGravParameter = KerbinMu, BodyRadius = KerbinRadius,
+                BodyHasAtmosphere = true, BodyAtmosphereDepth = 70000.0,
+            };
+            StationOrbitMatchResult r = StationOrbitMatch.Classify(b, null, live);
+            Assert.Equal(StationOrbitClass.Match, r.Class);
+            Assert.True(double.IsNaN(r.SpeedDeltaMetersPerSecond));
+        }
+
+        [Fact]
+        public void FromDockBranchPoint_OrbitalCheckpoint_CarriesTheConicVelocity()
+        {
+            OrbitSegment seg = Conic(700000.0, 0.01, 3.0);
+            var sec = new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                startUT = 0.0,
+                endUT = 5000.0,
+                checkpoints = new List<OrbitSegment> { seg },
+            };
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(ChaserWith(sec), 1234.0, Bodies, out StationMeetingPoint mp));
+            Assert.True(mp.HasVelocity);
+            Assert.True(Dist(mp.InertialVelocity, VelocityOf(seg, 1234.0)) < 1e-6);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void FromRelativeSection_CarriesTheStationVelocity(bool ownerIsStation)
+        {
+            // The station on a conic; the chaser held 300 m off it in the station's frame (a
+            // fixed attitude), sampled every 0.2 s the way the recorder writes a Relative section.
+            OrbitSegment seg = Conic(700000.0, 0.001);
+            Quaternion a = Unit(0.1f, 0.7f, -0.2f, 0.6f);
+            Quaternion f = Unit(-0.3f, 0.2f, 0.5f, 0.75f);
+            var offset = new Vector3(120f, -40f, 300f);
+            var frames = new List<TrajectoryPoint>();
+            var shadow = new List<TrajectoryPoint>();
+            for (int i = 0; i < 6; i++)
+            {
+                double ut = 3000.0 + 0.2 * i;
+                TrajectoryPoint st = SampleOn(seg, ut);
+                if (ownerIsStation)
+                {
+                    shadow.Add(st);
+                    continue;
+                }
+                TrackSection one = AuthorRelativeSection(ut, st.latitude, st.longitude, st.altitude, a, f, offset);
+                frames.Add(one.frames[0]);
+                shadow.Add(one.bodyFixedFrames[0]);
+            }
+            var sec = new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative,
+                startUT = 3000.0,
+                endUT = 3001.0,
+                anchorVesselId = 999,
+                frames = ownerIsStation ? new List<TrajectoryPoint>() : frames,
+                bodyFixedFrames = shadow,
+            };
+
+            // The first sample (velocity from the next one) and the last (from the previous one).
+            foreach (double notBefore in new[] { 3000.0, 3001.0 })
+            {
+                Assert.True(StationMeetingPointMath.TryFromRelativeSection(sec, notBefore, ownerIsStation, Bodies,
+                    out StationMeetingPoint mp));
+                Assert.True(mp.HasVelocity);
+                double err = Dist(mp.InertialVelocity, VelocityOf(seg, mp.UT));
+                Assert.True(err < 0.01, "notBefore " + notBefore + " velocity error " + err + " m/s");
+            }
+        }
     }
 }
