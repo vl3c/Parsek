@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile steam-mirror | 1 |
 | autopilot (mission) lanes | 175 |
 | seam-only lanes | 647 |
-| LIVE-PROVEN date in status row | 702 |
-| no LIVE-PROVEN date | 120 |
+| LIVE-PROVEN date in status row | 703 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -149,7 +149,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RSQ | 5 | - | - | 5 | - | - | 5 |
 | RVC | 1 | - | - | 1 | - | - | 1 |
 | RVR | 19 | 1 | 18 | - | - | - | 18 |
-| RW | 28 | - | - | 28 | - | 1 | 26 |
+| RW | 28 | - | - | 28 | - | 1 | 27 |
 | S | 20 | 12 | 3 | 5 | - | - | 14 |
 | SAVE | 2 | - | - | 2 | - | - | 2 |
 | SB | 1 | - | 1 | - | - | - | 1 |
@@ -405,8 +405,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 545 | 143 | 474 | RF 30, RW 28, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +117 |
-| Mun | 86 | 15 | 75 | RW 24, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +22 |
+| Kerbin | 545 | 143 | 475 | RF 30, RW 28, FW 26, V 26, B 24, QL 24, EVA 20, GUI 19 +117 |
+| Mun | 86 | 15 | 76 | RW 24, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +22 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -2200,7 +2200,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RW-25-refly-recover-pressed | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, save, warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-10-31 |
 | RW-26-takeback-survives-f5-f9 | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | - | ORDER CLAUSE ADDED 2026-12-05, NOT YET RE... |
 | RW-27-facility-upgrade-earlier | operator | career-pad-craft | seam | Kerbin | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-07 |
-| RW-28-cheat-rows-kept-on-rewind | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-12, NEVER FLOWN |
+| RW-28-cheat-rows-kept-on-rewind | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-12 |
 | RW-3-save-reload-takeback | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
 | RW-4-claimed-vessel-disposal | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
 | RW-5-rewind-refly-discard | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, save +2 | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
