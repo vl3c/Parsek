@@ -108,10 +108,31 @@ namespace Parsek
                     floorPlans = BuildReservedFloorPlans(modules, projectedTimeline, LedgerRowSet(actions), logPlans: true);
             }
 
-            WalkResult walk = RunWalk(modules, effective, utCutoff, deadlineClockUT, floorPlans);
+            // The Timeline's Funds / Science columns read each pool's balance after every row.
+            List<IResourceModule> curveModules = CollectSpendableCurveModules(modules);
+            var curvePoints = new List<List<SpendableCurve.BalancePoint>>(curveModules.Count);
+            for (int i = 0; i < curveModules.Count; i++)
+                curvePoints.Add(new List<SpendableCurve.BalancePoint>());
+            Action<GameAction> recordBalances = null;
+            Action clearBalances = null;
+            if (curveModules.Count > 0)
+            {
+                recordBalances = a => RecordSpendableBalances(a, curveModules, curvePoints);
+                clearBalances = () => { for (int i = 0; i < curvePoints.Count; i++) curvePoints[i].Clear(); };
+            }
+            WalkResult walk = RunWalk(modules, effective, utCutoff, deadlineClockUT, floorPlans,
+                recordBalances, clearBalances);
 
             if (utCutoff.HasValue)
                 ApplyProjectedAvailability(modules, projectedTimeline, utCutoff.Value, LedgerRowSet(actions));
+
+            // The Timeline's Funds / Science columns: what is spendable at every UT, from this
+            // walk's balances and the deltas the projection counts (the full walk's own rows
+            // when there is no cutoff, and so no projection).
+            InstallSpendableCurves(curveModules, curvePoints,
+                projectedTimeline ?? walk.Sorted,
+                LedgerRowSet(actions),
+                utCutoff ?? double.PositiveInfinity);
 
             // 4. Log summary
             string cutoffLabel = utCutoff.HasValue
@@ -815,6 +836,97 @@ namespace Parsek
             internal double SyntheticDeltaExcluded;
         }
 
+        // ================================================================
+        // Spendable curves (the Timeline's Funds / Science columns)
+        // ================================================================
+
+        /// <summary>The modules of <paramref name="modules"/> that keep a
+        /// <see cref="SpendableCurve"/> and can report a running balance.</summary>
+        private static List<IResourceModule> CollectSpendableCurveModules(RecalculationModuleSet modules)
+        {
+            var found = new List<IResourceModule>();
+            if (modules == null)
+                return found;
+            for (int i = 0; i < modules.FirstTier.Count; i++)
+                AddSpendableCurveModule(modules.FirstTier[i], found);
+            AddSpendableCurveModule(modules.Strategy, found);
+            for (int i = 0; i < modules.SecondTier.Count; i++)
+                AddSpendableCurveModule(modules.SecondTier[i], found);
+            AddSpendableCurveModule(modules.Facilities, found);
+            return found;
+        }
+
+        private static void AddSpendableCurveModule(IResourceModule module, List<IResourceModule> into)
+        {
+            if (module is ISpendableCurveModule && module is ICashflowProjectionModule)
+                into.Add(module);
+        }
+
+        /// <summary>The visible walk's per-row hook: each curve module's running balance.</summary>
+        private static void RecordSpendableBalances(
+            GameAction action, List<IResourceModule> curveModules,
+            List<List<SpendableCurve.BalancePoint>> points)
+        {
+            if (action == null)
+                return;
+            for (int m = 0; m < curveModules.Count; m++)
+            {
+                points[m].Add(new SpendableCurve.BalancePoint
+                {
+                    UT = action.UT,
+                    Balance = ((ICashflowProjectionModule)curveModules[m]).GetProjectionCurrentBalance()
+                });
+            }
+        }
+
+        /// <summary>
+        /// Builds and installs each curve module's <see cref="SpendableCurve"/> from the walk's
+        /// balances and the deltas the projection reserve counts over
+        /// <paramref name="deltaTimeline"/> (seeds, injected rows and live-only losses left
+        /// out, as in <see cref="ProjectAvailability"/>).
+        /// </summary>
+        private static void InstallSpendableCurves(
+            List<IResourceModule> curveModules, List<List<SpendableCurve.BalancePoint>> points,
+            List<GameAction> deltaTimeline, HashSet<GameAction> ledgerRows, double cutoffUT)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            for (int m = 0; m < curveModules.Count; m++)
+            {
+                var projection = (ICashflowProjectionModule)curveModules[m];
+                var rows = new List<SpendableCurve.DeltaRow>();
+                if (deltaTimeline != null)
+                {
+                    for (int i = 0; i < deltaTimeline.Count; i++)
+                    {
+                        GameAction a = deltaTimeline[i];
+                        if (a == null || IsSeedType(a.Type) || !CountsInReserve(a, ledgerRows))
+                            continue;
+                        double delta;
+                        if (!projection.TryGetProjectionDelta(a, out delta))
+                            continue;
+                        rows.Add(new SpendableCurve.DeltaRow { UT = a.UT, Delta = delta });
+                    }
+                }
+
+                SpendableCurve curve = SpendableCurve.Build(
+                    rows, points[m], cutoffUT, projection.GetProjectionCurrentBalance());
+                ((ISpendableCurveModule)curveModules[m]).SetSpendableCurve(curve);
+
+                string name = curveModules[m].GetType().Name;
+                bool full = double.IsPositiveInfinity(cutoffUT);
+                string cutoffText = full ? "none" : cutoffUT.ToString("R", ic);
+                double atCutoff = curve.SpendableAt(full ? double.MaxValue : cutoffUT);
+                ParsekLog.VerboseOnChange("RecalcEngine",
+                    "spendable-curve|" + name,
+                    curve.DeltaRowCount.ToString(ic) + "|" + curve.WalkPointCount.ToString(ic) + "|"
+                        + cutoffText + "|" + atCutoff.ToString("R", ic),
+                    "Spendable curve for " + name + ": deltaRows=" + curve.DeltaRowCount.ToString(ic)
+                        + " walkPoints=" + curve.WalkPointCount.ToString(ic)
+                        + " cutoff=" + cutoffText
+                        + " spendableAtCutoff=" + atCutoff.ToString("R", ic));
+            }
+        }
+
         /// <summary>
         /// The rows the caller handed the walk, by reference. A row of the projected timeline
         /// that is not in it was injected by a module's PrePass (today only
@@ -848,7 +960,9 @@ namespace Parsek
         private static WalkResult RunWalk(
             RecalculationModuleSet modules,
             List<GameAction> actions, double? walkNowUT, double? deadlineClockUT,
-            List<ReservedFloorPlan> plans)
+            List<ReservedFloorPlan> plans,
+            Action<GameAction> afterAction = null,
+            Action beforeRewalk = null)
         {
             return RunWalk(
                 actions,
@@ -858,7 +972,9 @@ namespace Parsek
                 modules.SecondTier,
                 modules.Facilities,
                 deadlineClockUT,
-                plans: plans);
+                afterAction: afterAction,
+                plans: plans,
+                beforeRewalk: beforeRewalk);
         }
 
         /// <summary>
