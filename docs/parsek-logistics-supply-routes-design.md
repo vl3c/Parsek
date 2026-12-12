@@ -996,6 +996,7 @@ ResolveEndpointVessel(endpoint):
 
 - **Surface endpoints:** PID primary, single nearest compatible-vessel fallback within `SurfaceFallbackRadiusMeters`. `isSurface` is captured from the endpoint vessel situation (`Landed`, `Splashed`, or `Prelaunch`), not altitude, so Mun/Minmus surface bases remain surface endpoints. Handles base rebuilding without turning every nearby vessel into one abstract warehouse.
 - **Orbital/in-flight endpoints:** PID only. `Flying`, `Sub-orbital`, `Orbiting`, and `Escaping` connection targets are treated as non-surface in v1. Orbital and in-flight coordinates change continuously, so proximity fallback does not work. If the vessel is destroyed and rebuilt, the player must re-target the route.
+- **Orbital station off its recorded orbit (AS BUILT 2026-12-12, looped station dock step 7, todo LOOPED-DOCK-LIVE-STATION):** a loop route whose backing flight docked with one station outside its tree runs only while the live station still passes the meeting point that flight recorded. The rule and the meeting point are the Missions module's (`StationMeetingPoint`, `StationOrbitMatch.Classify`: Gone, NotAnOrbit, OtherBody, or Moved past the orbit-scaled limit), read in every build of the route's backing mission's loop unit and kept by `StationLoopCancel` for the `-backing` id; Logistics only reads that reading (`Logistics/RouteStationOrbitGate.cs`) and matches its station to an orbital stop. While it does not match, `RouteDispatchEvaluator.CheckEligibility` answers `EndpointLost` with detail `stop-<i>-endpoint-station-off-orbit:<Class>` (after endpoint resolution, before origin cargo), so each dock crossing is a held run (no dispatch, no debit, no delivery, one `RouteHeld` row per hold episode and reason, no `RouteEndpointLost` row, no status change), the ghost driver selector draws no ghost for the route, and the Status cell reads "station off its recorded orbit". The route runs again by itself at the first crossing after the station matches (owner ruling Q2); nothing is stored. The backing mission keeps its loop unit (it is exempt from the Missions step 6 cancel) so the route clock consumes the crossings while the station is away. A surface stop, a route that is not a loop route and a meeting recorded on the ground are never held this way.
 
 ### 7.3 Compatible vessel definition
 
@@ -1077,6 +1078,7 @@ Decision surface: `RouteEndpointTransfer.Evaluate` (transfer or keep), `IsRouteT
 ### 10.2 Destination destroyed, orbital station
 **Scenario:** Kerbin station destroyed. Player rebuilds.
 **Behavior:** PID match fails. No proximity fallback. `Status = EndpointLost`. Player must re-target.
+**Station moved instead of destroyed (AS BUILT 2026-12-12):** a station that still exists but left the orbit a loop route's flight recorded holds the route's runs (kind `EndpointLost`, no status change, ghost hidden) until it is back, then the route resumes by itself; see 7.2.
 
 ### 10.3 Origin destroyed or recovered (non-KSC)
 **Scenario:** Minmus base recovered for funds.

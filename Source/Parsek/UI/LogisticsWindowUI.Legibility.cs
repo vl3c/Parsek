@@ -223,6 +223,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Looped station dock step 7: a running route whose destination station is off the
+        /// orbit its flight recorded shows that reason now, before the next crossing records it
+        /// as a held run (its ghost is already hidden). The run the crossing held keeps its dated
+        /// line; a reason no run recorded yet reads as a standing hold. Paused and broken routes
+        /// run nothing, so they keep their own text.
+        /// </summary>
+        private static void ApplyStationOffOrbitHold(
+            Route route, RouteLegibility leg, System.Func<double, string> formatDate)
+        {
+            if (!RouteStatusPolicy.GhostDriving(route.Status)
+                || !RouteStationOrbitGate.TryGetBlock(route, out int stationStop, out StationLoopReading reading))
+                return;
+            const RouteDispatchEvaluator.EligibilityFailureKind kind =
+                RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost;
+            string detail = RouteStationOrbitGate.FormatDetail(stationStop, reading.Class);
+            bool recorded = route.LastHoldKind == kind
+                && string.Equals(route.LastHoldDetail, detail, System.StringComparison.Ordinal);
+            leg.HoldShort = LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0);
+            leg.HoldText = recorded
+                ? LogisticsHoldPresentation.FormatHoldDetailLine(leg.HoldShort, route.LastHoldUT, formatDate)
+                : LogisticsHoldPresentation.FormatStandingHoldLine(leg.HoldShort);
+            leg.HoldCellText = LogisticsHoldPresentation.StatusCellText(kind, detail, 0.0);
+        }
+
+        /// <summary>
         /// Builds one route's legibility values: the countdown (next dock crossing, next
         /// launch window, or the held route's recheck) and its Next cell / hover / detail
         /// line, the read-only Every cell, one event-log scan for realized deliveries (the
@@ -348,6 +373,7 @@ namespace Parsek
                     route.LastHoldKind, route.LastHoldDetail, route.LastHoldShortfall,
                     StructureListWindowUI.ResolvePartTitle);
             }
+            ApplyStationOffOrbitHold(route, leg, formatDate);
 
             // The merged Status cell + its sentence, and the Next cell (warned when the
             // last run was held: the countdown may well be held again).

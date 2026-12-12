@@ -883,6 +883,14 @@ namespace Parsek.Logistics
             return ids;
         }
 
+        /// <summary>The id of <paramref name="route"/>'s backing mission:
+        /// <c>&lt;routeId&gt;-backing</c> (the shape <c>StationLoopCancel.IsRouteBackingMissionId</c>
+        /// reads). Pure.</summary>
+        internal static string MissionIdFor(Route route)
+        {
+            return (route?.Id ?? "<no-id>") + "-backing";
+        }
+
         /// <summary>
         /// Builds the on-demand, route-owned <see cref="Mission"/> for
         /// <paramref name="route"/>. The Mission is handed to
@@ -916,7 +924,7 @@ namespace Parsek.Logistics
             }
 
             var ic = CultureInfo.InvariantCulture;
-            string missionId = (route.Id ?? "<no-id>") + "-backing";
+            string missionId = MissionIdFor(route);
             var mission = new Mission(missionId, route.BackingMissionTreeId, route.Name);
 
             int copied = 0;

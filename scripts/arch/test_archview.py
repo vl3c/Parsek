@@ -4193,12 +4193,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # result, the mission and the committed recordings and is called by the unit builder,
         # so it joins: 469 (the miss rounding lives on StationLockMemo, so the memo keeps its
         # references and the ghost playback cut still takes it).
+        # Looped station dock step 7: the route's station gate (RouteStationOrbitGate) reads
+        # the route, its backing mission id and the loop cancel's reading and is read by the
+        # dispatch evaluator, the ghost selector and the Logistics window, so it joins: 470.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [469, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [470, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4425,11 +4428,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # higher (466 -> 432, 432 -> 407, 407 -> 388, 388 -> 370). LiveStationVessels and its
         # vessel set (the re-keyed station) sit there too, each two higher (468 -> 434,
         # 434 -> 409, 409 -> 390, 390 -> 372). StationLoopCancel (step 6) sits there too,
-        # each one higher (469 -> 435, 435 -> 410, 410 -> 391, 391 -> 373).
+        # each one higher (469 -> 435, 435 -> 410, 410 -> 391, 391 -> 373). The route's
+        # station gate (step 7) sits there too, each one higher (470 -> 436, 436 -> 411,
+        # 411 -> 392, 392 -> 374).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 469)
-        self.assertEqual(first["sizeAfter"], 435)
+        self.assertEqual(first["sizeBefore"], 470)
+        self.assertEqual(first["sizeAfter"], 436)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4437,8 +4442,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 435)
-        self.assertEqual(second["sizeAfter"], 410)
+        self.assertEqual(second["sizeBefore"], 436)
+        self.assertEqual(second["sizeAfter"], 411)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4466,13 +4471,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # type, reached only from the scenario's cold load, so the scenario cut takes them
         # with it and is third again (404 -> 385); the route is fourth (385 -> 367).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 410)
-        self.assertEqual(third["sizeAfter"], 391)
+        self.assertEqual(third["sizeBefore"], 411)
+        self.assertEqual(third["sizeAfter"], 392)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 391)
-        self.assertEqual(fourth["sizeAfter"], 373)
+        self.assertEqual(fourth["sizeBefore"], 392)
+        self.assertEqual(fourth["sizeAfter"], 374)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 
