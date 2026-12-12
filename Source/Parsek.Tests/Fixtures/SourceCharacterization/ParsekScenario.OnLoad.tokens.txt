@@ -214,6 +214,8 @@ C:ForgetStockHeldVesselsAfterTimeTravel
 A:ctx.Phase
 S:"rewind"
 C:HandleRewindOnLoad
+C:DropStaleLoadedSwitchSegmentSession
+S:"onload:plain-rewind"
 C:ReconcileReadableSidecarMirrorsOnLoadIfDisabled
 A:ctx.Phase
 S:"vessel-names-apply"
@@ -548,6 +550,8 @@ A:ctx.Phase
 S:"load-time-sweep"
 C:LoadTimeSweep.Run
 C:RefreshPendingQuickloadTrimScope
+C:DropStaleLoadedSwitchSegmentSession
+S:"onload:tail-sweep"
 C:LoadTimeSweep.SweepDiscardedAnAttempt
 A:ctx.Phase
 S:"load-time-sweep-recalculate"
@@ -825,6 +829,8 @@ A:ctx.Phase
 S:"load-time-sweep"
 C:LoadTimeSweep.Run
 C:RefreshPendingQuickloadTrimScope
+C:DropStaleLoadedSwitchSegmentSession
+S:"onload:tail-sweep"
 A:ctx.Phase
 S:"test-batch-reconcile"
 C:RunTestBatchCrashReconcile

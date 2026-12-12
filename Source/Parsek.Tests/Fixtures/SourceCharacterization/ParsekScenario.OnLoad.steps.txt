@@ -157,6 +157,7 @@ call ParsekScenario.DispatchRewindPostLoadIfPending
 phase load-time-sweep
 call LoadTimeSweep.Run
 call ParsekScenario.RefreshPendingQuickloadTrimScope
+call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
 phase rewind-point-reap
@@ -268,6 +269,7 @@ call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 phase rewind
 call ParsekScenario.HandleRewindOnLoad
 coroutine ApplyRewindResourceAdjustment
+call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 call ParsekScenario.ReconcileReadableSidecarMirrorsOnLoadIfDisabled
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
@@ -428,6 +430,7 @@ call ParsekScenario.DispatchRewindPostLoadIfPending
 phase load-time-sweep
 call LoadTimeSweep.Run
 call ParsekScenario.RefreshPendingQuickloadTrimScope
+call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 call LoadTimeSweep.SweepDiscardedAnAttempt
 phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
@@ -602,6 +605,7 @@ call ParsekScenario.DispatchRewindPostLoadIfPending
 phase load-time-sweep
 call LoadTimeSweep.Run
 call ParsekScenario.RefreshPendingQuickloadTrimScope
+call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 call LoadTimeSweep.SweepDiscardedAnAttempt
 phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
@@ -787,6 +791,7 @@ call ParsekScenario.DispatchRewindPostLoadIfPending
 phase load-time-sweep
 call LoadTimeSweep.Run
 call ParsekScenario.RefreshPendingQuickloadTrimScope
+call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 call LoadTimeSweep.SweepDiscardedAnAttempt
 phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
@@ -955,6 +960,7 @@ call ParsekScenario.DispatchRewindPostLoadIfPending
 phase load-time-sweep
 call LoadTimeSweep.Run
 call ParsekScenario.RefreshPendingQuickloadTrimScope
+call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 call LoadTimeSweep.SweepDiscardedAnAttempt
 phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile
@@ -1123,6 +1129,7 @@ call ParsekScenario.DispatchRewindPostLoadIfPending
 phase load-time-sweep
 call LoadTimeSweep.Run
 call ParsekScenario.RefreshPendingQuickloadTrimScope
+call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 call LoadTimeSweep.SweepDiscardedAnAttempt
 phase test-batch-reconcile
 call ParsekScenario.RunTestBatchCrashReconcile

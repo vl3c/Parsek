@@ -97,6 +97,53 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Why a switch-segment session a load installed from its save is stale, or null when
+        /// it may stay armed. A plain rewind never carries one (its scene exit clears the
+        /// in-memory session; the save's copy describes a segment in the future the rewind
+        /// leaves). Otherwise the session is stale once its segment recording is committed and
+        /// no live tree (pending, saved pending, active) holds it: a commit clears the session
+        /// in memory, so a committed segment can only come back through a save written before
+        /// that commit. A session with no segment recording id is kept.
+        /// </summary>
+        internal static string ClassifyStaleLoadedSession(
+            SwitchSegmentSession session,
+            bool plainRewind,
+            Func<string, bool> isCommittedRecordingId,
+            Func<string, bool> isHeldByLiveTree)
+        {
+            if (session == null)
+                return null;
+            if (plainRewind)
+                return "plain-rewind";
+            string segmentId = session.ActiveSegmentRecordingId;
+            if (string.IsNullOrEmpty(segmentId))
+                return null;
+            if (isCommittedRecordingId == null || !isCommittedRecordingId(segmentId))
+                return null;
+            if (isHeldByLiveTree != null && isHeldByLiveTree(segmentId))
+                return null;
+            return "segment-committed";
+        }
+
+        /// <summary>
+        /// True when the pending tree, the saved pending tree or the active tree holds a
+        /// recording with this id (the live trees a switch-segment session can belong to).
+        /// </summary>
+        internal static bool IsRecordingHeldByLiveTree(string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId))
+                return false;
+            if (PendingTreeSlot.PendingTree?.Recordings != null
+                && PendingTreeSlot.PendingTree.Recordings.ContainsKey(recordingId))
+                return true;
+            if (PendingTreeSlot.SavedPendingTreeDuringActiveRestore?.Recordings != null
+                && PendingTreeSlot.SavedPendingTreeDuringActiveRestore.Recordings.ContainsKey(recordingId))
+                return true;
+            var activeTree = ParsekFlight.Instance?.ActiveTreeForSerialization;
+            return activeTree?.Recordings != null && activeTree.Recordings.ContainsKey(recordingId);
+        }
+
+        /// <summary>
         /// Scene-exit Discard hook for an armed <see cref="SwitchSegmentSession"/>.
         /// Mirrors <see cref="MergeDialog.TryDiscardActiveReFlyAttempt"/>'s
         /// placement: <see cref="MergeDialog.MergeDiscard"/> calls this BEFORE

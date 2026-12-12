@@ -1649,6 +1649,7 @@ namespace Parsek
 
             ctx.Phase = "rewind";
             HandleRewindOnLoad(node, recordings);
+            DropStaleLoadedSwitchSegmentSession(plainRewind: true, site: "onload:plain-rewind");
             ReconcileReadableSidecarMirrorsOnLoadIfDisabled();
             // The rewind save's vessels carry the names of its UT: re-apply the
             // decisions (design 7.6 step 1; a rewind keeps every rename, ruling 5).
@@ -2713,6 +2714,9 @@ namespace Parsek
             ctx.Phase = "load-time-sweep";
             LoadTimeSweep.Run();
             RefreshPendingQuickloadTrimScope();
+            // After the trees are restored and the sweep settled the committed list: a saved
+            // switch-segment session whose segment was committed after the save is stale.
+            DropStaleLoadedSwitchSegmentSession(plainRewind: false, site: "onload:tail-sweep");
         }
 
         /// <summary>
