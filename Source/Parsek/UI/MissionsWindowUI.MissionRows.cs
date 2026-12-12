@@ -156,9 +156,9 @@ namespace Parsek
         }
 
         // The name cell of line 2: the summary on the left (it expands and wraps), then:
-        //   Basic:    [Run by route] when route-bound, then Log (column C, under Profile).
-        //   Advanced: the loop row under Warp ("Loop [x] every [10] [sec]", or "Looped by
-        //             route" across the whole row when route-bound), then Log under Profile.
+        //   Basic:    [Route] when route-bound, then Log (column C, under Profile).
+        //   Advanced: the loop row under Warp ("Loop [x] every [10] [sec]", or the Route
+        //             button at its right edge when route-bound), then Log under Profile.
         private void DrawMissionSummaryNameCell(Mission mission, MissionThroughLineView view,
             MissionPeriodicityDisplay periodicity, MissionPresentation.MissionSummaryFacts summary)
         {
@@ -176,10 +176,10 @@ namespace Parsek
             }
             else if (missionRouteBound)
             {
-                // Basic keeps the route label (owner decision 2026-09-29) - it says why this
-                // mission's flights repeat - right-aligned after the summary, in Basic's
-                // words ("Run by route"; Basic reads no loop word), left of Log.
-                DrawLoopedByRouteLabel(bindingRoute, ParsekUI.AppliedUiComplexityMode);
+                // Basic keeps the route surface (owner decision 2026-09-29) - it says why this
+                // mission's flights repeat - as the Route button (owner request 2026-12-12),
+                // right-aligned after the summary, left of Log, where Advanced draws it too.
+                DrawMissionRouteButton(mission, bindingRoute, ParsekUI.AppliedUiComplexityMode);
                 GUILayout.Space(LoopGridGap);
             }
 
