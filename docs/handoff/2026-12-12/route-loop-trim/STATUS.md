@@ -25,7 +25,7 @@ Project memory: route-loop-trim-analysis-2026-12-12 (rulings), route-loop-trim-b
 
 ## Decisions asked of V (cards posted 2026-12-12 22:15Z in the thread; answers arrive there)
 Until V answers, work on the recommended option. Record each answer here and in project memory route-loop-trim-build-2026-12-12.
-1. Create flow (card cmsg_01NPam7EaSmzs45FvR6S3NvS2XwGJGSpLkBLyikLiZeXN3): "Trim window only" (recommended, as built: the old "Create Supply Route?" box is removed) or "Window, then old box". ANSWER: pending.
+1. Create flow (card cmsg_01NPam7EaSmzs45FvR6S3NvS2XwGJGSpLkBLyikLiZeXN3): "Trim window only" (recommended, as built: the old "Create Supply Route?" box is removed) or "Window, then old box". ANSWER (V, card tap 22:16Z): "Trim window only". The old box stays removed.
 2. Refinery ran dry while away (card cmsg_01NPam7EaSmzs45FvR6S3NvS3xCx1fE92dMdqgMhUzjoSZ): "Keep the stock rule" (recommended: the fuel route waits on its source until the refinery has fuel; stock converters only work while loaded and catch up at most 6 hours), "Refine while away" (large new system), or "Decide later". ANSWER: pending.
 3. Start station moved (card cmsg_01NPam7EaSmzs45FvR6S3NvSAL156s1ZAo7MkJD1yR66pD): "Pause it too, build now", "Pause it too, build later" (recommended: file a todo, ship trimming first), or "Leave it as is". ANSWER: pending.
 
