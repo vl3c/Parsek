@@ -1221,6 +1221,19 @@ namespace Parsek
                 TryEndSingleFallCopyKsc(
                     i, rec, unit, currentUT, memberEndUT, unitCycle, warpRate, suppressVisualFx);
 
+            // Station approach (owner ruling Q4: the ghost docks and disappears): a member after the
+            // dock, or a timing-only carrier docked early, stays undrawn while the live station
+            // exists, the rule the flight engine and the map / Tracking Station read.
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
+                && unit.StationApproach != null
+                && GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                    unit, i, currentUT, spanLoopUT, GhostPlaybackLogic.SceneStationApproachLiveQuery))
+            {
+                GhostPlaybackLogic.LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, spanLoopUT);
+                DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies);
+                return;
+            }
+
             // Not in THIS member's window, in the inter-cycle tail-wait, or the span clock could not
             // resolve: tear down THIS member's ghost for the frame, directly.
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)

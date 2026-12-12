@@ -59,7 +59,8 @@ namespace Parsek
         /// extraction emitted none).</summary>
         public bool DockSourced;
         /// <summary>The chaser's lead stretch before the meeting instant (seconds, capped at one
-        /// station period); NaN when none was found.</summary>
+        /// station period and at the docking member's own window,
+        /// <see cref="StationPhaseLock.ClipLeadToCarrierWindow"/>); NaN when none was found.</summary>
         public double LeadSeconds;
         /// <summary>The admissible tolerance of the locked constraint; NaN unless Locked.</summary>
         public double ToleranceSeconds;
@@ -159,9 +160,11 @@ namespace Parsek
             double period = emittedIdx >= 0
                 ? extraction.Constraints[emittedIdx].PeriodSeconds
                 : match.PeriodSeconds;
-            result.LeadSeconds = ComputeLeadSeconds(
-                timingWindows, committed, candidate.StationPid, candidate.StationGuid,
-                meeting.BodyName, meeting.UT, period);
+            result.LeadSeconds = ClipLeadToCarrierWindow(
+                ComputeLeadSeconds(
+                    timingWindows, committed, candidate.StationPid, candidate.StationGuid,
+                    meeting.BodyName, meeting.UT, period),
+                meeting.UT, candidate, docks, timingWindows, committed);
             double tolerance = MissionPeriodicity.ComputeStationToleranceSeconds(period, result.LeadSeconds);
 
             if (emittedIdx >= 0)
@@ -237,6 +240,45 @@ namespace Parsek
         internal static bool IsSameStation(uint pid, string guid, in StationMeetingCandidate dock)
         {
             return MissionPeriodicity.IsSameAnchorIdentity(pid, guid, dock.StationPid, dock.StationGuid);
+        }
+
+        /// <summary>
+        /// The lead stretch the docking ship's own skew can use: <paramref name="leadSeconds"/>
+        /// cut at the start of the docking member's window (the parent of the first foreign dock on
+        /// the station, the member the station approach plan skews, StationApproachPlanBuilder),
+        /// since the lead may run back over earlier members (the same ship's earlier chain pieces)
+        /// that are drawn on their own clock. The schedule's tolerance and the approach's ramp
+        /// then read the same lead, so the tolerance never admits a leftover the shorter ramp
+        /// cannot absorb. Unchanged when there is no such dock, its member has no window, or the
+        /// window starts at or after <paramref name="meetingUT"/>. Pure apart from the installed
+        /// link rule.
+        /// </summary>
+        internal static double ClipLeadToCarrierWindow(
+            double leadSeconds, double meetingUT, in StationMeetingCandidate candidate,
+            List<StationMeetingCandidate> docks,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            IReadOnlyList<Recording> committed)
+        {
+            if (double.IsNaN(leadSeconds) || double.IsNaN(meetingUT) || docks == null
+                || windows == null || committed == null)
+                return leadSeconds;
+            string carrierId = null;
+            for (int i = 0; i < docks.Count && carrierId == null; i++)
+                if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
+                    carrierId = docks[i].Carrier?.RecordingId;
+            if (string.IsNullOrEmpty(carrierId))
+                return leadSeconds;
+            foreach (var kv in windows)
+            {
+                if (kv.Key < 0 || kv.Key >= committed.Count)
+                    continue;
+                Recording rec = committed[kv.Key];
+                if (rec == null || !string.Equals(rec.RecordingId, carrierId, StringComparison.Ordinal))
+                    continue;
+                double own = meetingUT - kv.Value.StartUT;
+                return own > 0.0 && own < leadSeconds ? own : leadSeconds;
+            }
+            return leadSeconds;
         }
 
         /// <summary>

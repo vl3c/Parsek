@@ -15,8 +15,9 @@ namespace Parsek.Tests
     /// The LSD-1 flight's lead stretch drifting to about 1064 km from the live station and the
     /// hand-over then jumping about 1065 km onto it (todo LOOPED-DOCK-LIVE-STATION, the seam
     /// jump follow-up). The carrier's foreign-anchored Relative sections (14 to 17 of
-    /// be48cb1e) are drawn in the lead from their body-fixed frames through the engine's
-    /// body-fixed-primary route; under the phasing knob's loiter extension those samples are
+    /// be48cb1e) were drawn in that flight's lead (the plan then met at piece 17) from their
+    /// body-fixed frames through the engine's body-fixed-primary route, and are now the
+    /// hand-over's base pose (the plan meets at piece 14); under the phasing knob's loiter extension those samples are
     /// replayed d * T_park (5747.62 s) after the rotation-aligned instant, so they must be
     /// derotated by the knob's shift, as the Absolute points and the hand-over already are.
     /// The cell walks the real fixture's cycle and places the carrier where each surface draws
@@ -181,11 +182,17 @@ namespace Parsek.Tests
             internal int ForeignFrames;
             internal int Frames;
             internal double ForeignShiftSeconds;
+            internal double MaxHandOverShadowDistance;
+            internal int HandOverFrames;
         }
 
-        // Walks the lead and the hand-over's start in `step` second frames (the 10x warp's
-        // frame step is about 0.2 s of game time) and reads the seam witness the engine keeps
-        // (LoopStationAnchor.ExtrapolationJumpMeters over the last two samples).
+        // Walks the lead and the hand-over in `step` second frames (the 10x warp's frame step
+        // is about 0.2 s of game time), reads the seam witness the engine keeps
+        // (LoopStationAnchor.ExtrapolationJumpMeters over the last two samples) at the lead's
+        // end, and through the hand-over the distance of the foreign sections' body-fixed shadow
+        // (the pose the blend starts from, and the recorded track the engine's body-fixed-primary
+        // route draws wherever the approach does not hold) from the live station.
+        // `derotateForeign` selects whether that shadow is drawn with the stamped frame shift.
         private LeadWalk Walk(L.LoadedFixture f, in GhostPlaybackLogic.LoopUnit unit, Recording carrier,
             TwoBodyOrbit station, double launch, bool derotateForeign, double step)
         {
@@ -195,7 +202,7 @@ namespace Parsek.Tests
             double spanStart = unit.SpanStartUT;
             double Rel(double recorded) => recorded - spanStart + ext;
             double from = Rel(plan.RampStartUT) - 2.0;
-            double to = Rel(plan.MeetingUT) + 12.0;
+            double to = Rel(plan.HandOverEndUT) + 2.0;
 
             var w = new LeadWalk
             {
@@ -222,12 +229,11 @@ namespace Parsek.Tests
                 // The engine's stamp (GhostPlaybackEngine.UpdateUnitMemberPlayback (5c) / (5d)).
                 frame.KnobShiftSeconds = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                     live, launch, clock.LoopUT, unit.SpanStartUT);
+                if (frame.Stretch == StationApproachStretch.Final)
+                    break;
                 double shift = frame.BodyFixedShiftSeconds;
-                // The hand-over goes through the station approach positioner, which always drew
-                // with the frame shift; `derotateForeign` selects the lead's foreign route.
-                bool liveStretch = frame.Stretch != StationApproachStretch.Lead;
                 Surface surface = Drawn(carrier, frame.PositionUT, live, shift,
-                    derotateForeign || liveStretch ? shift : 0.0, out Vector3d ghost);
+                    derotateForeign ? shift : 0.0, out Vector3d ghost);
                 Assert.True(surface != Surface.None,
                     "no surface at positionUT " + frame.PositionUT.ToString("R", CultureInfo.InvariantCulture));
                 Assert.True(InertialToBodyFixedAt(station.GetPositionAtUT(live), live, out Vector3d st));
@@ -253,8 +259,10 @@ namespace Parsek.Tests
                         w.MaxSeamJump = Math.Max(w.MaxSeamJump, jump);
                         w.HandOverStartDistance = d;
                     }
+                    w.HandOverFrames++;
+                    w.MaxHandOverShadowDistance = Math.Max(w.MaxHandOverShadowDistance, d);
                     prev = frame.Stretch;
-                    break;
+                    continue;
                 }
 
                 if (prev == StationApproachStretch.None && double.IsNaN(w.LeadStartDistance))
@@ -272,10 +280,13 @@ namespace Parsek.Tests
 
         private static string Km(double m) => (m / 1000.0).ToString("F2", CultureInfo.InvariantCulture) + " km";
 
-        // catches: the lead's foreign-anchored body-fixed frames drawn without the knob's frame
-        // shift (the body-fixed-primary route not opening the shift the engine stamped), which
-        // turns the recorded orbit with Kerbin by 5753 s (96 deg): the flight's 1064 km lead
-        // drift and its 1065 km hand-over jump. Also a frame shift that drops the skew.
+        // catches: the foreign-anchored body-fixed frames drawn without the knob's frame shift
+        // (the body-fixed-primary route not opening the shift the engine stamped), which turns
+        // the recorded orbit with Kerbin by 5753 s (96 deg): the flight's 1064 km drift. Also a
+        // frame shift that drops the skew, and (fable review R1) a plan anchored on the run's
+        // LAST piece (8648.61): the meeting is the first station-relative piece's start, 8486.43,
+        // so the lead is all Absolute points and every foreign piece (14 to 17) is in the
+        // hand-over / final, read across the pieces.
         [Fact]
         public void Lsd1_LeadDrawsTheForeignSectionsAtTheirInertialPositions_AndTheHandOverSeamIsSmall()
         {
@@ -292,35 +303,49 @@ namespace Parsek.Tests
             Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                 stationOrbit.Elements, Kerbin.GravParameter, out TwoBodyOrbit station));
 
+            // The approach run: pieces 14 to 17 of the carrier, met at the first one's start.
+            Assert.Equal(14, plan.SectionIndex);
+            Assert.Equal(17, plan.LastSectionIndex);
+            Assert.Equal(8486.43, plan.MeetingUT, 2);
+            Assert.Equal(8486.43, plan.SectionStartUT, 2);
+            Assert.Equal(8851.55, plan.SectionEndUT, 2);
+            Assert.Equal(8851.55, plan.DockUT, 2);
+            // The hand-over ends at the first frame under 200 m, which is in piece 14 (2250 m at
+            // the meeting, 108 m at its end, 8638.75).
+            Assert.InRange(plan.HandOverEndUT, plan.MeetingUT + 20.0, 8638.75);
+
             LeadWalk fixedWalk = Walk(f, unit, carrier, station, launch, derotateForeign: true, step: 0.2);
             LeadWalk bugWalk = Walk(f, unit, carrier, station, launch, derotateForeign: false, step: 0.2);
             string Describe(string name, LeadWalk w)
                 => name + ": frames=" + w.Frames + " foreign=" + w.ForeignFrames
+                    + " handOverFrames=" + w.HandOverFrames
                     + " shift=" + w.ForeignShiftSeconds.ToString("F2", CultureInfo.InvariantCulture)
                     + " leadStart=" + Km(w.LeadStartDistance)
                     + " lateMax=" + Km(w.MaxLateLeadDistance)
                     + " leadEnd=" + Km(w.LeadEndDistance)
                     + " handOverStart=" + Km(w.HandOverStartDistance)
+                    + " handOverMax=" + Km(w.MaxHandOverShadowDistance)
                     + " seamJump=" + Km(w.SeamJumpAtHandOver);
             output.WriteLine(Describe("derotated", fixedWalk));
             output.WriteLine(Describe("unshifted", bugWalk));
 
-            // The foreign sections are drawn in the lead (from 8486.43 recorded) under the knob's
-            // extension plus the skew: 3 x 1915.87 s + 5.73 s.
+            // The foreign pieces are drawn from the meeting on under the knob's extension plus
+            // the skew: 3 x 1915.87 s + 5.73 s.
             Assert.True(fixedWalk.ForeignFrames > 100, Describe("derotated", fixedWalk));
+            Assert.True(fixedWalk.HandOverFrames > 100, Describe("derotated", fixedWalk));
             Assert.Equal(5753.35, fixedWalk.ForeignShiftSeconds, 0);
 
-            // The flight's numbers, reproduced by the unshifted draw: the lead ends about 1064 km
-            // from the station and the hand-over jumps about 1065 km.
-            Assert.InRange(bugWalk.LeadEndDistance, 1000000.0, 1130000.0);
-            Assert.InRange(bugWalk.SeamJumpAtHandOver, 1000000.0, 1130000.0);
-            Assert.True(bugWalk.HandOverStartDistance < 1000.0, Describe("unshifted", bugWalk));
+            // The flight's numbers, reproduced by the unshifted draw: about 1064 km from the
+            // station where the foreign shadow is drawn.
+            Assert.InRange(bugWalk.MaxHandOverShadowDistance, 1000000.0, 1130000.0);
 
-            // Derotated: the lead closes on the station and the hand-over starts where it ended.
+            // Derotated: the lead closes on the station, the hand-over starts where it ended (the
+            // recorded 2.25 km range at the meeting) and the shadow stays within it.
             Assert.True(fixedWalk.LeadStartDistance > fixedWalk.LeadEndDistance, Describe("derotated", fixedWalk));
             Assert.True(fixedWalk.MaxLateLeadDistance < 5000.0, Describe("derotated", fixedWalk));
-            Assert.True(fixedWalk.LeadEndDistance < 1000.0, Describe("derotated", fixedWalk));
-            Assert.True(fixedWalk.HandOverStartDistance < 1000.0, Describe("derotated", fixedWalk));
+            Assert.True(fixedWalk.LeadEndDistance < 3000.0, Describe("derotated", fixedWalk));
+            Assert.True(fixedWalk.HandOverStartDistance < 3000.0, Describe("derotated", fixedWalk));
+            Assert.True(fixedWalk.MaxHandOverShadowDistance < 3000.0, Describe("derotated", fixedWalk));
             Assert.True(fixedWalk.MaxSeamJump < 20.0, Describe("derotated", fixedWalk));
         }
 

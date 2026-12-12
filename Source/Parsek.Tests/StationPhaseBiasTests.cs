@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Parsek.Reaim;
 using Xunit;
 
@@ -425,14 +426,53 @@ namespace Parsek.Tests
 
         // --- Tolerance ---
 
+        // catches: the schedule's station tolerance admitting a leftover the lead skew's clamp
+        // does not apply whole (fable review R2: 0.05 * lead against 0.05 * lead / 1.55), which
+        // a recording with no hand-over (timing only) never closes. Every accepted leftover must
+        // pass the clamp unclamped, for every lead the floor does not decide.
+        [Fact]
+        public void Tolerance_NeverExceedsTheLeftoverTheLeadSkewAbsorbs()
+        {
+            double[] periods = { 1900.0, 2000.0, 5400.0, 40000.0 };
+            double[] leads = { 31.0, 45.0, 60.0, 120.0, 300.0, 505.0, 600.0, 1000.0, 1900.0, 5000.0 };
+            foreach (double period in periods)
+            {
+                foreach (double lead in leads)
+                {
+                    double tol = MissionPeriodicity.ComputeStationToleranceSeconds(period, lead);
+                    double absorbable = LoopStationAnchor.MaxAbsorbableLeftoverSeconds(lead);
+                    Assert.True(tol <= absorbable + 1e-9,
+                        "period " + period.ToString("R", CultureInfo.InvariantCulture) + " lead "
+                        + lead.ToString("R", CultureInfo.InvariantCulture) + ": tolerance "
+                        + tol.ToString("R", CultureInfo.InvariantCulture) + " > absorbable "
+                        + absorbable.ToString("R", CultureInfo.InvariantCulture));
+                    foreach (double sign in new[] { 1.0, -1.0 })
+                    {
+                        double applied = LoopStationAnchor.ClampLeftoverToRate(sign * tol, lead, out bool clamped);
+                        Assert.False(clamped);
+                        Assert.Equal(sign * tol, applied, 12);
+                    }
+                }
+            }
+            // The review's case: lead 300 s on a 1900 s station read 15 s, which the clamp cut to
+            // 9.68 s; the tolerance is now the 9.68 s itself.
+            Assert.Equal(0.05 * 300.0 / 1.55, MissionPeriodicity.ComputeStationToleranceSeconds(1900.0, 300.0), 9);
+            // Under a 31 s lead the 1 s floor decides (the only case left over).
+            Assert.Equal(1.0, MissionPeriodicity.ComputeStationToleranceSeconds(1900.0, 20.0), 9);
+            Assert.True(LoopStationAnchor.MaxAbsorbableLeftoverSeconds(20.0) < 1.0);
+            Assert.True(double.IsNaN(LoopStationAnchor.MaxAbsorbableLeftoverSeconds(double.NaN)));
+            Assert.True(double.IsNaN(LoopStationAnchor.MaxAbsorbableLeftoverSeconds(0.0)));
+        }
+
         [Fact]
         public void ToleranceIsMinOfStationAndAbsorb()
         {
-            // 3-degree bound of a 2000 s orbit = 16.67 s; the approach absorbs 5% of its lead.
+            // 3-degree bound of a 2000 s orbit = 16.67 s; the lead skew absorbs 0.05 lead / 1.55
+            // (its peak rate held at 5 percent), the same limit its clamp applies.
             Assert.Equal(StationTol, MissionPeriodicity.ComputeStationToleranceSeconds(StationPeriod, double.NaN), 9);
             Assert.Equal(StationTol, MissionPeriodicity.ComputeStationToleranceSeconds(StationPeriod, 0.0), 9);
             Assert.Equal(StationTol, MissionPeriodicity.ComputeStationToleranceSeconds(StationPeriod, 1000.0), 9);
-            Assert.Equal(5.0, MissionPeriodicity.ComputeStationToleranceSeconds(StationPeriod, 100.0), 9);
+            Assert.Equal(5.0 / 1.55, MissionPeriodicity.ComputeStationToleranceSeconds(StationPeriod, 100.0), 9);
             // Floored at 1 s.
             Assert.Equal(1.0, MissionPeriodicity.ComputeStationToleranceSeconds(StationPeriod, 10.0), 9);
             Assert.True(double.IsNaN(MissionPeriodicity.ComputeStationToleranceSeconds(double.NaN, 100.0)));

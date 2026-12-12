@@ -23,8 +23,11 @@ tier = "operator"
 # carries FOREIGN_ANCHOR pid 3620499050, guid 97813bb6fd9b462288d98258fcff0bbd, firstUT
 # 8486.43, four foreign-anchored Relative sections (8486.43..8638.75, ..8646.95,
 # ..8648.61, 8648.61..8851.55), and is the one parent of the Dock branch point 97898b82
-# at UT 8851.545 (target pid 3620499050). The last section reaches the dock, so the plan
-# is LiveApproach with the meeting at about 8648.61. After the dock: 9e845284 (the merged
+# at UT 8851.545 (target pid 3620499050). The four sections are one approach run (the
+# recorder closed the section at a braking burn and its seams) and the last reaches the
+# dock, so the plan is LiveApproach with the meeting at the run's start, 8486.43 (plan line
+# `section=14..17`; fable review R1, 2026-12-12: it met at the last piece's 8648.61 before).
+# After the dock: 9e845284 (the merged
 # ship, 8851.55..8854.71), the undock db62fb9f and its pieces 7f40e4ac (the chaser) and
 # de0a6f3a (the station); those are the after-dock members.
 #
@@ -60,10 +63,12 @@ tier = "operator"
 # `maxSeamJump=1064971.78m`: in the lead the carrier's foreign-anchored sections (14 to 16)
 # were drawn from their body-fixed shadow without the knob's frame shift (5753.35 s, 96 deg
 # of Kerbin's turn), so the lead drifted to about 1064 km from the station and the hand-over
-# jumped onto it. With the shadow derotated, the headless walk over this fixture
-# (LoopedDockLeadDerotationTests) closes the lead from 132 km at the ramp to 2.2 km at most
-# over its last 150 s and about 350 m at the meeting, with a hand-over seam of a few metres;
-# the 5000 m bar leaves room for the flight's frame steps.
+# jumped onto it. Since the meeting moved to 8486.43 (2026-12-12) the lead is all Absolute
+# points and the foreign sections are the hand-over's base pose; the headless walk over this
+# fixture (LoopedDockLeadDerotationTests) closes the lead from about 149 km at the ramp to
+# about 2.1 km at the meeting (the recorded 2.25 km range there), keeps the derotated shadow
+# within 3 km of the station through the hand-over, with a hand-over seam under 20 m; the
+# 5000 m bar leaves room for the flight's frame steps.
 #
 # TIMING (re-pinned 2026-12-11 from the first flight of 874219eba, which stopped one parking
 # rev short, and the headless walk LoopedDockLoiterExtensionTests over this fixture). The
@@ -73,17 +78,19 @@ tier = "operator"
 # leftover (-5.73 s) counts it, and the ghost meets the live station on time. From the
 # wrapped rev on, the loop clock runs whole revs behind relaunchUt + (recorded UT -
 # 390.05): the flight's stop at +8480 read loopUT 6952.55, one rev into the extension. The
-# lead ramp (rampStart 6649.67) lies inside the wrapped rev and runs once, on the last pass.
+# lead ramp (rampStart 6487.49) lies inside the wrapped rev and runs once, on the last pass.
 # On the launch's timeline (relaunchUt = the `slp` launch; leftover -5.73 s, the ghost is
-# drawn behind its recorded clock):
-#   None->Lead       rampStart 6649.67                 +12007.24
-#   Lead->HandOver   meeting 8648.61 + 5.73            +14011.91
-#   HandOver->Final  handOverEnd 8668.61 + 5.73        +14031.91
+# drawn behind its recorded clock; re-derived 2026-12-12 for the meeting at the approach
+# run's start, LoopedDockLoiterExtensionTests):
+#   None->Lead       rampStart 6487.49                 +11845.06
+#   Lead->HandOver   meeting 8486.43 + 5.73            +13849.72
+#   HandOver->Final  handOverEnd 8632.09 + 5.73        +13995.38
 #   dock reached     dock 8851.55 (window end)         +14209.11
 #   after-dock members (8851.55 .. span end 8855.65)   +14209.11 .. +14213.22
-# Warps: up to 100x (ghosts hidden) to +13980, 32 s before the hand-over, then 10x (ghosts
+# Warps: up to 100x (ghosts hidden) to +13820, 29.7 s before the hand-over, then 10x (ghosts
 # drawn) through the hand-over, the final and the dock to +14220, 6.8 s past the last
-# after-dock member.
+# after-dock member. Not flown with these numbers yet (the 2026-12-11 flights met at
+# 8648.61 and warped to +13980 at 100x).
 #
 # READ-ONLY on the fixture: the lane runs on the harness's throwaway staged copy and no
 # fixture is harvested from it.
@@ -117,9 +124,9 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "55111233ca554938af70def7a82db7a5" }, label = "slp", expect = "OK", budget = 300 },
 
   # The coast through the three extra parking revs at up to 100x (ghosts hidden), then the
-  # hand-over (+14011.91), the final (+14031.91), the dock (+14209.11) and the after-dock
+  # hand-over (+13849.72), the final (+13995.38), the dock (+14209.11) and the after-dock
   # members (to +14213.22) at 10x.
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+13980}", maxRate = "100" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+13820}", maxRate = "100" }, expect = "OK", budget = 540 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+14220}", maxRate = "10" }, expect = "OK", budget = 120 },
 
   { cmd = "FlushAndQuit", expect = "OK" },

@@ -30,6 +30,7 @@ namespace Parsek.Tests
             Ledger.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;
             RouteOrchestrator.DeliveryRowEmitterForTesting = null;
             RouteOrchestrator.OriginDebitApplierForTesting = null;
@@ -226,6 +227,100 @@ namespace Parsek.Tests
         }
 
         // --- Through the real loop crossing ---
+
+        // catches (fable review E4): an in-session load clearing the route's station reading
+        // while the route keeps its cached loop unit (only a Cold load reloads routes), so the
+        // route tick's cache hit left the gate with no reading and a dock crossing in that window
+        // dispatched and delivered to a station that no longer passes the meeting point. The
+        // route's loop clock rebuilds once per load (station-readings-reset), and that build reads
+        // the station again before the crossing check. Drives the live cached resolve over the
+        // dock fixture's committed tree, not the resolver seam.
+        [Fact]
+        public void LoopCrossing_AfterAnInSessionLoad_TheCachedResolveReadsTheStationAgain()
+        {
+            Route route = StationRoute("route-load");
+            route.LoopAnchorUT = 100.0;
+            route.RecordedDockUT = D.DockUT;
+            RouteStore.AddRoute(route);
+            InstallLoopSeams();
+            RouteOrchestrator.LoopUnitResolverForTesting = null;
+            Fixture f = DockFixture(MovedStation());
+            RecordingStore.ResetForTesting();
+            try
+            {
+                foreach (Recording r in f.Committed)
+                    RecordingStore.AddCommittedInternal(r);
+                RecordingStore.CommittedTrees.Add(f.Tree);
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
+                var env = new EligibleEnv();
+
+                // The route tick builds the unit (the live resolve) and reads the station: held.
+                // The second tick rebuilds once (the signature folds the station the first build
+                // read, StationLockMemo); from then on the cache holds.
+                RouteOrchestrator.Tick(150.0, env);
+                RouteOrchestrator.Tick(155.0, env);
+                Assert.True(route.LoopUnitBuilderSignature != null && route.CachedLoopUnit.HasValue, "no unit");
+                Assert.True(RouteStationOrbitGate.TryGetBlock(route, out _, out _), "not held before the load");
+                string signature = route.LoopUnitBuilderSignature;
+                RouteOrchestrator.Tick(160.0, env);
+                Assert.Equal(signature, route.LoopUnitBuilderSignature);
+                int epochBefore = route.LoopUnitStationReadingsEpoch;
+
+                // An in-session load: the reading is gone, the route and its cache stay.
+                StationLoopCancel.ResetForLoad();
+                Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+                Assert.NotNull(route.LoopUnitBuilderSignature);
+
+                // Every crossing of the next cycles is held: the first resolve after the load
+                // rebuilt (it read the station again) before the crossing check.
+                for (double ut = 165.0; ut <= 1500.0; ut += 5.0)
+                    RouteOrchestrator.Tick(ut, env);
+                Assert.Equal(0, originDebits);
+                Assert.Equal(0, deliveries);
+                Assert.True(route.SkippedCycles >= 1, "no crossing was reached");
+                Assert.Contains(logLines, l => l.Contains("loop-unit cache rebuilt reason=station-readings-reset"));
+                Assert.NotEqual(epochBefore, route.LoopUnitStationReadingsEpoch);
+                Assert.Equal(StationLoopCancel.ReadingsEpoch, route.LoopUnitStationReadingsEpoch);
+                Assert.True(RouteStationOrbitGate.TryGetBlock(route, out _, out _), "not held after the ticks");
+                Assert.Equal(0, route.CompletedCycles);
+                Assert.Empty(RowsOf(route, RouteEventType.RouteDispatched));
+                Assert.Empty(RowsOf(route, RouteEventType.RouteCargoDelivered));
+                Assert.Equal("stop-0-endpoint-station-off-orbit:Moved", RowsOf(route, RouteEventType.RouteHeld)[0].RouteEndpointReason);
+
+                // The control: after another load with the station back, the first tick reads
+                // it again as matched, so the route is not held (it then runs at its next
+                // crossing, LoopCrossing_StationMatches_Dispatches).
+                f.Source.Station = MatchStation();
+                StationLoopCancel.ResetForLoad();
+                RouteOrchestrator.Tick(1505.0, env);
+                Assert.True(StationLoopCancel.TryGetRouteBackingReading(
+                    RouteBackingMission.MissionIdFor(route), out StationLoopReading back));
+                Assert.False(back.NotMatched);
+                Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+            }
+            finally
+            {
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        // catches: the cache-hit decision ignoring the readings epoch (the review E4 window) or
+        // reporting it ahead of a real input change.
+        [Fact]
+        public void LoopUnitCache_RebuildReason_ReadsTheStationReadingsEpochLast()
+        {
+            Assert.Equal("first-build", RouteOrchestrator.DecideLoopUnitRebuildReason(false, false, false, false));
+            Assert.Equal("builder-inputs-changed", RouteOrchestrator.DecideLoopUnitRebuildReason(true, false, true, false));
+            Assert.Equal("tree-topology-changed", RouteOrchestrator.DecideLoopUnitRebuildReason(true, true, false, false));
+            Assert.Equal("station-readings-reset", RouteOrchestrator.DecideLoopUnitRebuildReason(true, true, true, false));
+            Assert.Null(RouteOrchestrator.DecideLoopUnitRebuildReason(true, true, true, true));
+
+            int e0 = StationLoopCancel.ReadingsEpoch;
+            StationLoopCancel.ResetForLoad();
+            Assert.NotEqual(e0, StationLoopCancel.ReadingsEpoch);
+        }
+
 
         // catches: a held run that still dispatches, debits the origin or delivers; a RouteHeld
         // row per crossing or per flicker instead of one per hold episode and reason; a

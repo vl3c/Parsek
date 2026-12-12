@@ -184,6 +184,7 @@ namespace Parsek.Tests
             // A lock on another station: no dock with it in a member window.
             StationLockResult other = Locked();
             other.Candidate.StationPid = 5u;
+            other.Candidate.StationGuid = "ffff0000ffff0000ffff0000ffff0000";
             Assert.Null(StationApproachPlanBuilder.TryBuild(
                 other, tree, windows, committed, StationLockedSchedule(), out string r3));
             Assert.Contains("no Dock branch point", r3);
@@ -318,6 +319,7 @@ namespace Parsek.Tests
             // sits at LiveStationPosition (no rotation).
             internal readonly List<LoopStationApproachFrame> Draws = new List<LoopStationApproachFrame>();
             internal readonly List<int> DrawSections = new List<int>();
+            internal readonly List<int> ShadowSections = new List<int>();
             internal Vector3d LiveStationPosition;
             internal Vector3d DrawnPosition;
 
@@ -330,9 +332,18 @@ namespace Parsek.Tests
                 {
                     DistanceMeters = double.NaN, RecordedOffsetMeters = double.NaN, HandOverGapMeters = double.NaN,
                 };
-                double sampleUT = LoopStationAnchor.ResolveBodyFixedSampleUT(section, frame.PositionUT);
-                if (!LoopStationAnchor.TryInterpolateRelativeOffset(section.bodyFixedFrames, sampleUT, out Vector3d bodyFixed, out _)
-                    || !LoopStationAnchor.TryInterpolateRelativeOffset(section.frames, frame.PositionUT, out Vector3d offset, out _))
+                // The production positioner's reads: the shadow sample and the recorded offset
+                // across the approach run, never only the piece the dispatch handed over.
+                if (!LoopStationAnchor.TryResolveRunBodyFixedSample(
+                        traj.TrackSections, frame.SectionIndex, frame.RunLastSectionIndex, frame.PositionUT,
+                        out int shadowIndex, out double sampleUT))
+                    return false;
+                ShadowSections.Add(shadowIndex);
+                if (!LoopStationAnchor.TryInterpolateRelativeOffset(
+                        traj.TrackSections[shadowIndex].bodyFixedFrames, sampleUT, out Vector3d bodyFixed, out _)
+                    || !LoopStationAnchor.TryInterpolateRunOffset(
+                        traj.TrackSections, frame.SectionIndex, frame.RunLastSectionIndex, frame.PositionUT,
+                        out Vector3d offset, out _))
                     return false;
                 measure.HasRecordedOffset = true;
                 measure.RecordedOffset = offset;

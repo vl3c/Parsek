@@ -213,7 +213,7 @@ namespace Parsek.Tests
         }
 
         // catches: a live approach whose lead ramp sits inside the wrapped rev (LSD-1: rampStart
-        // 6649.67 in [5662.38, 7578.25)) running the lead on every pass and snapping the skew
+        // 6487.49 in [5662.38, 7578.25)) running the lead on every pass and snapping the skew
         // back to 0 at each wrap, instead of once, on the pass that meets the station.
         [Fact]
         public void Lsd1_KnobExtension_RunsTheApproachOnceOnThePassThatMeetsTheStation()
@@ -241,17 +241,23 @@ namespace Parsek.Tests
             double ext = timing.ExtensionSeconds;
             double Rel(double recorded) => recorded - unit.SpanStartUT + ext;
             Assert.True(ts.Count == 3, all);
+            // Each transition is seen at the first 0.25 s walk step at or past its instant.
             Assert.Equal(StationApproachStretch.Lead, ts[0].To);
-            Assert.Equal(Rel(plan.RampStartUT), ts[0].Rel, 0);
+            Assert.InRange(ts[0].Rel, Rel(plan.RampStartUT) - 0.01, Rel(plan.RampStartUT) + 0.26);
             Assert.Equal(StationApproachStretch.HandOver, ts[1].To);
-            Assert.Equal(Rel(plan.MeetingUT - leftover), ts[1].Rel, 0);
+            Assert.InRange(ts[1].Rel, Rel(plan.MeetingUT - leftover) - 0.01, Rel(plan.MeetingUT - leftover) + 0.26);
             Assert.Equal(StationApproachStretch.Final, ts[2].To);
-            Assert.Equal(Rel(plan.HandOverEndUT - leftover), ts[2].Rel, 0);
+            Assert.InRange(ts[2].Rel, Rel(plan.HandOverEndUT - leftover) - 0.01, Rel(plan.HandOverEndUT - leftover) + 0.26);
             Assert.True(maxSkewStep < 0.05, "skew step " + maxSkewStep.ToString("R") + "; " + all);
 
-            // The seeds the LSD-1 spec pins: meeting launch + 14006.17, dock launch + 14209.11.
-            Assert.Equal(12007.24, Rel(plan.RampStartUT), 2);
-            Assert.Equal(14006.17, Rel(plan.MeetingUT), 2);
+            // The seeds the LSD-1 spec pins (the plan meets at the approach run's first piece,
+            // 8486.43, fable review R1): lead from launch + 11845.06, meeting + 13843.99 (the
+            // hand-over at + 13849.72 on the skewed clock), the final at + 13995.38, dock
+            // + 14209.11.
+            Assert.Equal(11845.06, Rel(plan.RampStartUT), 2);
+            Assert.Equal(13843.99, Rel(plan.MeetingUT), 2);
+            Assert.Equal(13849.72, Rel(plan.MeetingUT - leftover), 2);
+            Assert.Equal(13995.38, Rel(plan.HandOverEndUT - leftover), 2);
             Assert.Equal(14209.11, Rel(plan.DockUT), 2);
 
             // The station passes the meeting point when the skewed ghost reaches it.

@@ -424,9 +424,10 @@ namespace Parsek.Tests
                 "GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle)",
                 "new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false), unit);");
 
-            // The member's hide and render paths spare the fall copies while they live.
+            // The member's hide and render paths spare the fall copies while they live (the
+            // out-of-window hide, the station approach hide and the pre-activation hide).
             string member = Body(src, "void UpdateUnitMemberKsc(", "void UpdateUnitMemberFallScheduleKsc(");
-            Assert.Equal(2, CountOf(member, "DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies)"));
+            Assert.Equal(3, CountOf(member, "DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies)"));
             Assert.Contains("if (!keepFallCopies)\n                DestroyAllKscOverlapGhosts(i);",
                 member.Replace("\r\n", "\n"));
             string hide = Body(src, "void DestroyUnitMemberKscGhostIfActive(", "/// <summary>");

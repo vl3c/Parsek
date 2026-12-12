@@ -2621,7 +2621,10 @@ namespace Parsek
         ///   HiddenOutsideWindow) returns liveUT with renderHidden=true so the caller skips creation
         ///   / tears down the ghost / skips the marker for this frame.
         ///
-        /// Pure: no logging (per-frame callers own rate-limiting). Inert when <paramref name="units"/>
+        /// Not pure since the station approach hide: for a member of a unit with a station approach
+        /// plan it reads the live station through <see cref="SceneStationApproachLiveQuery"/> and
+        /// logs one rate-limited Verbose line. Otherwise no logging (per-frame callers own
+        /// rate-limiting). Inert when <paramref name="units"/>
         /// is <see cref="LoopUnitSet.Empty"/>: returns liveUT / renderHidden=false for every index.
         /// </summary>
         internal static double ResolveTrackingStationSampleUT(
@@ -2679,6 +2682,21 @@ namespace Parsek
             // relaunch (one copy on this seam). Inert on a unit with no fall.
             TryExtendRenderIntoFall(
                 unit, i, liveUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref loopUT);
+
+            // Station approach (looped station dock, owner ruling Q4: the ghost docks and
+            // disappears): the members after the dock, and a timing-only carrier docked early, are
+            // hidden while the live station exists, the flight engine's own rule
+            // (IsUnitMemberHiddenByStationApproach), so no map, Tracking Station or Space Center
+            // surface draws them beside the live station. Inert on a unit with no plan.
+            if (decision == UnitMemberRenderDecision.Render
+                && unit.StationApproach != null
+                && IsUnitMemberHiddenByStationApproach(
+                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery))
+            {
+                LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
+                renderHidden = true;
+                return liveUT;
+            }
 
             // Descent trigger (re-aim looped arrival, docs/dev/plans/reaim-descent-trigger.md): the post-parking
             // body-fixed approach clip (deorbit->reentry->landing for a surface mission, OR the rendezvous/docking

@@ -594,6 +594,7 @@ reason = "the looped station dock loop cancel's transition memory (step 6): whic
 [type.fields]
 byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, so the first reading after a load seeds it without a message"
 byRouteBacking = "save: runtime only, never saved; the last station reading of each route backing mission (step 7), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
+readingsEpoch = "process: change counter bumped by every clear of the readings (ResetForLoad, ResetForTesting); a route's loop-unit cache keys on it, so it never goes back"
 
 [[type]]
 name = "Parsek.StationLaunchCommitment"
@@ -899,6 +900,7 @@ name = "Parsek.GhostPlaybackLogic"
 reason = "the ghost playback rules; only the statics below are tagged, the rest stay in the untagged pin set"
 [type.fields]
 splashBoxByPartName = "process: prefab drag cube box per part name for the ghost water splash, read once per name (prefab drag cubes never change after the game loads)"
+sceneStationHideLogKeys = "process: composed rate-limit keys of the scene station hide line, one per member index, built once (a log key, no state)"
 
 [[type]]
 name = "Parsek.GhostVisualBuilder"

@@ -87,6 +87,17 @@ namespace Parsek
         private static readonly Dictionary<string, StationLoopReading> byRouteBacking =
             new Dictionary<string, StationLoopReading>(StringComparer.Ordinal);
 
+        // Bumped every time the readings are cleared. A route keeps its cached loop unit across
+        // an in-session load (only a Cold load reloads the routes), so its loop clock compares
+        // this with the one it built under and rebuilds (which reads the station again) instead
+        // of reusing a unit whose reading the load cleared (fable review E4).
+        private static int readingsEpoch;
+
+        /// <summary>Changes every time the station readings are cleared (every load and
+        /// <see cref="ResetForTesting"/>); never repeats a value within the process. A cache
+        /// whose build reads the station keys on it so a cleared reading is read again.</summary>
+        internal static int ReadingsEpoch => readingsEpoch;
+
         /// <summary>True for a mission the cancel applies to: not null and not a route's backing
         /// mission (the Logistics read side, step 7, owns those: it reads
         /// <see cref="TryGetRouteBackingReading"/>). Pure.</summary>
@@ -410,13 +421,16 @@ namespace Parsek
         }
 
         /// <summary>Clears the transition memory: called by every scenario load, so the first
-        /// reading after it seeds instead of posting a message.</summary>
+        /// reading after it seeds instead of posting a message. Bumps
+        /// <see cref="ReadingsEpoch"/>, so a route's loop clock reads its station again at its
+        /// next resolve.</summary>
         internal static void ResetForLoad()
         {
             int count = byMission.Count;
             int routes = byRouteBacking.Count;
             byMission.Clear();
             byRouteBacking.Clear();
+            unchecked { readingsEpoch++; }
             if (count > 0 || routes > 0)
                 ParsekLog.Verbose(Tag, $"Station loop transition memory cleared on load: missions={count.ToString(CultureInfo.InvariantCulture)}" +
                     $" routeReadings={routes.ToString(CultureInfo.InvariantCulture)}");
@@ -426,6 +440,7 @@ namespace Parsek
         {
             byMission.Clear();
             byRouteBacking.Clear();
+            unchecked { readingsEpoch++; }
         }
 
         private static string FormatReading(in StationLockResult result)
