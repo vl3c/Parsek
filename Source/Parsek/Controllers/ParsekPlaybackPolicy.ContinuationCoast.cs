@@ -96,6 +96,17 @@ namespace Parsek
         private int watchSuccessorCacheVersion = int.MinValue;
         private string watchSuccessorCacheGuid;
         private int watchSuccessorCacheIndex = -1;
+        // The walk past successors the clock has already passed (ResolveWatchSuccessorIndexAt):
+        // its answer holds for currentUT in (walkFromUT, walkToUT].
+        private int watchSuccessorWalkWatched = -1;
+        private int watchSuccessorWalkVersion = int.MinValue;
+        private string watchSuccessorWalkGuid;
+        private double watchSuccessorWalkFromUT = double.NaN;
+        private double watchSuccessorWalkToUT = double.NaN;
+        private int watchSuccessorWalkIndex = -1;
+
+        /// <summary>Most recordings the successor walk steps over in one answer.</summary>
+        internal const int WatchSuccessorWalkMaxHops = 10;
 
         /// <summary>
         /// The slot the watch on <paramref name="watchedIndex"/> moves to at its end: the
@@ -128,6 +139,56 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The successor of <see cref="ResolveWatchSuccessorIndex"/>, walked on past every
+        /// successor whose recording the clock has already passed (V's Steam rewatch 2026-12-13:
+        /// at 100x a 16 s piece after an undock ended before its ghost was built, the warp hide
+        /// kept only that ended piece built, the watch's end hold found no live continuation and
+        /// the rewatch ended). The walk follows the auto-follow's own pick from each piece, so the
+        /// slot kept built is the one the hold's per-frame search reaches through the ghost-less
+        /// pieces. -1 when none.
+        /// </summary>
+        internal int ResolveWatchSuccessorIndexAt(int watchedIndex, double currentUT)
+        {
+            int first = ResolveWatchSuccessorIndex(watchedIndex);
+            var committed = RecordingStore.CommittedRecordings;
+            if (first < 0 || first >= committed.Count || committed[first] == null || double.IsNaN(currentUT))
+                return first;
+            if (!(committed[first].EndUT < currentUT))
+                return first;
+            int version = RecordingStore.StateVersion;
+            string guid = CurrentWatchedIdentityGuid();
+            if (watchedIndex == watchSuccessorWalkWatched && version == watchSuccessorWalkVersion
+                && string.Equals(guid, watchSuccessorWalkGuid, StringComparison.Ordinal)
+                && currentUT > watchSuccessorWalkFromUT && !(currentUT > watchSuccessorWalkToUT))
+                return watchSuccessorWalkIndex;
+            var scenario = ParsekScenario.Instance;
+            var supersedes = object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
+            int at = first;
+            double fromUT = double.NegativeInfinity;
+            int hops = 0;
+            while (hops < WatchSuccessorWalkMaxHops && committed[at].EndUT < currentUT)
+            {
+                int next = GhostPlaybackLogic.FindNextWatchTarget(committed[at], committed,
+                    RecordingStore.CommittedTrees, _ => true, supersedes, guid);
+                if (next < 0 || next >= committed.Count || next == at || committed[next] == null)
+                    break;
+                fromUT = committed[at].EndUT;
+                at = next;
+                hops++;
+            }
+            watchSuccessorWalkWatched = watchedIndex;
+            watchSuccessorWalkVersion = version;
+            watchSuccessorWalkGuid = guid;
+            watchSuccessorWalkFromUT = fromUT;
+            watchSuccessorWalkToUT = committed[at].EndUT < currentUT ? double.PositiveInfinity : committed[at].EndUT;
+            watchSuccessorWalkIndex = at;
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Watch successor walked past ended recordings for the warp hide: watched=#{0} first=#{1} successor=#{2} id={3} hops={4} ut={5:F1} endUT={6:F1}",
+                watchedIndex, first, at, committed[at].RecordingId, hops, currentUT, committed[at].EndUT));
+            return at;
+        }
+
+        /// <summary>
         /// The engine's question for the warp hide: is <paramref name="index"/> the watched
         /// slot's successor with the clock near or past the watched recording's end?
         /// </summary>
@@ -142,7 +203,7 @@ namespace Parsek
                 && RewatchHooks.CallIsJumpFollowWarpExempt(committed[index].RecordingId))
                 return true;
             return GhostPlaybackLogic.IsWatchSuccessorWarpExempt(index, watchedIndex,
-                ResolveWatchSuccessorIndex(watchedIndex), currentUT, committed[watchedIndex].EndUT);
+                ResolveWatchSuccessorIndexAt(watchedIndex, currentUT), currentUT, committed[watchedIndex].EndUT);
         }
 
         /// <summary>The chain / tree auto-follow target of a watched completion (-1 when none).</summary>

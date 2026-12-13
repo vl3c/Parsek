@@ -18,6 +18,8 @@ Not released yet.
   flight. (FAR-WATCH-UNFINISHED-END-HOLD-FREEZES)
 - **A rewatch or far watch keeps your camera angle to the planet;** Horizon turns with the ship's
   travel, Free faces north, and V returns each to the view you set. (REWATCH-CAMERA-FRAME-SWINGS)
+- **A watch at high warp no longer ends when a short part of the flight is skipped;** it moves on
+  to the part the clock is in. (WATCH-SUCCESSOR-ENDED-AT-WARP)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
   installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
 - **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down
