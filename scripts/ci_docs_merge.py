@@ -13,8 +13,18 @@ commit whose second parent is already in the pull request's base branch, and
 whose tree differs from the plain merge of its two parents (`git merge-tree`,
 the same merge GitHub itself would make) only in doc paths: `CHANGELOG.md` and
 `*.md` under `docs/`. A conflict in any other path, or a hand edit of any other
-path in the merge, fails the step. A resolved doc file that still carries a
-conflict marker fails it too. When every step passes, the head's code is
+path in the merge, fails the step.
+
+Some xUnit tests read those doc files (CHANGELOG entry lengths, todo ids that
+must stay open or struck), so a skipped xUnit run must not let a hand
+resolution break them unseen. Each doc file the merge resolved or edited is
+therefore checked here: no conflict marker left; its `## ` headings (CHANGELOG
+version sections, todo entry heads with their open / struck state) are exactly
+the three-way merge of the headings of the merge base and both parents, so the
+resolution dropped, struck, reopened or invented none; and CHANGELOG.md passes
+the same entry-length and section-count rules as `ChangelogEntryLengthTests`
+(`test_ci_docs_merge.py` keeps the numbers and the list of doc-reading xUnit
+tests in step with the C# side). When every step passes, the head's code is
 exactly what merging G's tested code into the current base would give, which is
 what GitHub merges without a re-run when there is no conflict ("require up to
 date" is off on main). The C# jobs are skipped then; the harness and arch jobs
@@ -60,19 +70,109 @@ def has_conflict_marker(text):
     return bool(_MARKER.search(text or ""))
 
 
-def judge_step(conflicted, hand_edited, marker_paths):
-    """None when one merge step is doc-only, else the reason it is not.
+# ChangelogEntryLengthTests' rules (Source/Parsek.Tests/ChangelogEntryLengthTests.cs);
+# test_ci_docs_merge.py reads that file and reds when these drift from it.
+CHANGELOG_MAX_ENTRY_LINES = 5
+CHANGELOG_MAX_ENTRY_LINES_FROM_SHORT_RULE = 2
+CHANGELOG_SHORT_RULE_FIRST_VERSION = (1, 0, 3)
+CHANGELOG_LINE_WIDTH = 100
+CHANGELOG_MIN_VERSION_SECTIONS = 30
+_VERSION = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
+
+
+def _section_limit(heading):
+    match = _VERSION.match(heading)
+    if match:
+        version = tuple(int(g) if g is not None else -1 for g in match.groups())
+        # C# Version compares a missing build or revision as -1, below any number.
+        if version[:3] >= CHANGELOG_SHORT_RULE_FIRST_VERSION:
+            return CHANGELOG_MAX_ENTRY_LINES_FROM_SHORT_RULE
+    return CHANGELOG_MAX_ENTRY_LINES
+
+
+def changelog_problems(text):
+    """Why the CHANGELOG would red ChangelogEntryLengthTests; empty when it passes.
+
+    A transcription of that test: an entry starts with "- " at column 0 and runs
+    to the next such line, a "#" heading, a "---" separator or the end; its
+    length is the sum over its non-empty lines of max(1, ceil(len / 100)); the
+    limit comes from the last "## x.y.z" heading above it.
+    """
+    lines = text.replace("\r\n", "\n").split("\n")
+    problems = []
+    sections = sum(1 for line in lines if line.startswith("## "))
+    if sections < CHANGELOG_MIN_VERSION_SECTIONS:
+        problems.append("%d version sections (at least %d)" % (sections, CHANGELOG_MIN_VERSION_SECTIONS))
+    start, limit = -1, CHANGELOG_MAX_ENTRY_LINES
+    for i in range(len(lines) + 1):
+        line = lines[i] if i < len(lines) else None
+        boundary = line is None or line.startswith("- ") or line.startswith("#") or line.strip() == "---"
+        if not boundary:
+            continue
+        if start >= 0:
+            count = 0
+            for entry_line in lines[start:i]:
+                if not entry_line.strip():
+                    continue
+                length = len(entry_line.rstrip())
+                count += max(1, (length + CHANGELOG_LINE_WIDTH - 1) // CHANGELOG_LINE_WIDTH)
+            if count > limit:
+                problems.append("line %d: %d lines" % (start + 1, count))
+        if line is not None and line.startswith("## "):
+            limit = _section_limit(line[3:].strip())
+        start = i if line is not None and line.startswith("- ") else -1
+    return problems
+
+
+def _headings(text):
+    counts = {}
+    for line in (text or "").replace("\r\n", "\n").split("\n"):
+        if line.startswith("## "):
+            key = line.rstrip()
+            counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def heading_problems(base_text, ours_text, theirs_text, merged_text):
+    """The `## ` heading lines whose count in the merge differs from the three-way
+    merge of the counts (ours + theirs - base): a heading one side added is kept,
+    one side removed (or struck, which rewrites the line) is gone, and the
+    resolution invents, drops or rewrites none."""
+    base, ours, theirs, merged = (_headings(t) for t in (base_text, ours_text, theirs_text, merged_text))
+    problems = []
+    for key in sorted(set(base) | set(ours) | set(theirs) | set(merged)):
+        expected = max(0, ours.get(key, 0) + theirs.get(key, 0) - base.get(key, 0))
+        if merged.get(key, 0) != expected:
+            problems.append("%s (%d, expected %d)" % (key[:100], merged.get(key, 0), expected))
+    return problems
+
+
+def doc_file_problem(path, base_text, ours_text, theirs_text, merged_text):
+    """None when a resolved doc file is safe to leave to the skipped xUnit run."""
+    if merged_text is None:
+        return "%s was deleted by the merge" % path
+    if has_conflict_marker(merged_text):
+        return "%s still has a conflict marker" % path
+    headings = heading_problems(base_text, ours_text, theirs_text, merged_text)
+    if headings:
+        return "%s: the resolution changed `## ` headings: %s" % (path, "; ".join(headings[:3]))
+    if path == "CHANGELOG.md":
+        problems = changelog_problems(merged_text)
+        if problems:
+            return "CHANGELOG.md would fail ChangelogEntryLengthTests: %s" % "; ".join(problems[:3])
+    return None
+
+
+def judge_step(conflicted, hand_edited):
+    """None when every path a merge resolved or edited is a doc path, else why not.
 
     conflicted: paths the plain merge of the two parents could not resolve.
     hand_edited: paths where the merge commit differs from that plain merge
     (every resolved conflict, plus anything edited by hand in the merge).
-    marker_paths: hand-edited paths that still carry a conflict marker.
     """
     code = sorted(p for p in set(conflicted) | set(hand_edited) if not is_doc_path(p))
     if code:
         return "the merge resolved or edited non-doc files: %s" % ", ".join(code[:5])
-    if marker_paths:
-        return "a resolved doc file still has a conflict marker: %s" % ", ".join(sorted(marker_paths)[:5])
     return None
 
 
@@ -90,11 +190,17 @@ def decide(head, base, ops, max_steps=MAX_STEPS):
             return "run", "%s merges %s, which is not in the base branch" % (commit[:9], second[:9])
         tree, conflicted = ops.merge_tree(first, second)
         hand_edited = ops.diff_names(tree, commit)
-        doc_edits = [p for p in hand_edited if is_doc_path(p)]
-        markers = [p for p in doc_edits if ops.has_marker(commit, p)] if len(doc_edits) == len(hand_edited) else []
-        problem = judge_step(conflicted, hand_edited, markers)
+        problem = judge_step(conflicted, hand_edited)
         if problem:
             return "run", "%s: %s" % (commit[:9], problem)
+        if hand_edited:
+            merge_base = ops.merge_base(first, second)
+            for path in hand_edited:
+                problem = doc_file_problem(
+                    path, ops.read(merge_base, path), ops.read(first, path),
+                    ops.read(second, path), ops.read(commit, path))
+                if problem:
+                    return "run", "%s: %s" % (commit[:9], problem)
         if ops.is_green(first):
             resolved = sorted(set(conflicted) | set(hand_edited))
             return "skip", "%d doc-only merge(s) of the base on top of %s, which passed `%s`%s" % (
@@ -139,9 +245,17 @@ class GitOps:
         _, out = self._git("diff", "--name-only", "--no-renames", "-z", tree, commit)
         return sorted({f for f in out.split("\0") if f})
 
-    def has_marker(self, commit, path):
-        code, out = self._git("cat-file", "-p", "%s:%s" % (commit, path), ok_codes=(0, 128))
-        return code == 0 and has_conflict_marker(out)
+    def merge_base(self, first, second):
+        _, out = self._git("merge-base", first, second)
+        return out.split()[0]
+
+    def read(self, commit, path):
+        """The file's text at a commit, or None when it does not exist there."""
+        code, _ = self._git("cat-file", "-e", "%s:%s" % (commit, path), ok_codes=(0, 1, 128))
+        if code != 0:
+            return None
+        _, out = self._git("cat-file", "blob", "%s:%s" % (commit, path))
+        return out
 
     def is_green(self, commit):
         url = "%s/repos/%s/commits/%s/check-runs?check_name=%s&filter=latest&per_page=100" % (
@@ -154,7 +268,12 @@ class GitOps:
         with urllib.request.urlopen(request, timeout=30) as response:
             runs = json.load(response).get("check_runs", [])
         ours = [r for r in runs if (r.get("app") or {}).get("slug") == CHECK_APP]
-        return any(r.get("conclusion") == "success" for r in ours)
+        if not ours:
+            return False
+        # The newest run decides, as for branch protection: a later red run of the
+        # same commit (a reopen, a re-run) outweighs an older green one.
+        newest = max(ours, key=lambda r: (r.get("started_at") or "", r.get("id") or 0))
+        return newest.get("conclusion") == "success"
 
 
 def write_output(decision, reason):

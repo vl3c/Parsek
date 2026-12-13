@@ -7,6 +7,7 @@ Run by the `arch` job of .github/workflows/tests.yml:
 
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -41,16 +42,30 @@ class DocPathTests(unittest.TestCase):
         self.assertFalse(dm.has_conflict_marker(""))
 
 
-class FakeOps:
-    """A commit graph: parents, green set, base ancestry, and per-merge results."""
+def changelog(*entries, sections=dm.CHANGELOG_MIN_VERSION_SECTIONS):
+    """A CHANGELOG with the given entries under its newest section and enough old sections."""
+    lines = ["# Changelog", "", "## 1.0.5", ""] + list(entries) + [""]
+    for minor in range(sections - 1):
+        lines += ["## 0.%d.0" % minor, "", "- **Old %d.** something." % minor, ""]
+    return "\n".join(lines)
 
-    def __init__(self, parents, green=(), in_base=(), merges=None, edits=None, markers=()):
+
+TODO = "# Todo\n\n---\n\n## OPEN-ONE: an open item\n\nText.\n"
+
+
+class FakeOps:
+    """A commit graph: parents, green set, base ancestry, per-merge results and file texts.
+
+    A file a test does not name reads the same at every commit (a valid CHANGELOG
+    or a small todo), so only the texts a test cares about need spelling out."""
+
+    def __init__(self, parents, green=(), in_base=(), merges=None, edits=None, files=None):
         self._parents = parents
         self._green = set(green)
         self._in_base = set(in_base)
         self._merges = merges or {}
         self._edits = edits or {}
-        self._markers = set(markers)
+        self._files = files or {}
 
     def parents(self, commit):
         return list(self._parents.get(commit, []))
@@ -64,8 +79,13 @@ class FakeOps:
     def diff_names(self, tree, commit):
         return list(self._edits.get(commit, []))
 
-    def has_marker(self, commit, path):
-        return (commit, path) in self._markers
+    def merge_base(self, first, second):
+        return "mb"
+
+    def read(self, commit, path):
+        if (commit, path) in self._files:
+            return self._files[(commit, path)]
+        return changelog("- **Entry.** text.") if path == "CHANGELOG.md" else TODO
 
     def is_green(self, commit):
         return commit in self._green
@@ -114,10 +134,73 @@ class DecideTests(unittest.TestCase):
     def test_a_left_over_conflict_marker_runs(self):
         ops = FakeOps({"h": ["g", "m"]}, green={"g"}, in_base={"m"},
                       merges={("g", "m"): ["CHANGELOG.md"]}, edits={"h": ["CHANGELOG.md"]},
-                      markers={("h", "CHANGELOG.md")})
+                      files={("h", "CHANGELOG.md"): changelog("<<<<<<< HEAD", "- **A.** a", "=======",
+                                                              "- **B.** b", ">>>>>>> main")})
         decision, reason = dm.decide("h", "base", ops)
         self.assertEqual(decision, "run")
         self.assertIn("conflict marker", reason)
+
+    def doc_merge(self, path, base, ours, theirs, merged):
+        return FakeOps({"h": ["g", "m"]}, green={"g"}, in_base={"m"},
+                       merges={("g", "m"): [path]}, edits={"h": [path]},
+                       files={("mb", path): base, ("g", path): ours, ("m", path): theirs, ("h", path): merged})
+
+    def test_keep_both_todo_entries_skip(self):
+        base = "# Todo\n\n---\n\n## OLD: old\n"
+        ours = "# Todo\n\n---\n\n## ~~MINE~~: fixed\n\nFix.\n\n---\n\n## OLD: old\n"
+        theirs = "# Todo\n\n---\n\n## ~~THEIRS~~: fixed\n\nFix.\n\n---\n\n## OLD: old\n"
+        merged = ("# Todo\n\n---\n\n## ~~MINE~~: fixed\n\nFix.\n\n---\n\n## ~~THEIRS~~: fixed\n\nFix.\n"
+                  "\n---\n\n## OLD: old\n")
+        path = "docs/dev/todo-and-known-bugs.md"
+        self.assertEqual(dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, merged))[0], "skip")
+
+    def test_a_resolution_that_drops_an_entry_runs(self):
+        base = "## OLD: old\n"
+        ours = "## MINE: new\n## OLD: old\n"
+        theirs = "## THEIRS: new\n## OLD: old\n"
+        path = "docs/dev/todo-and-known-bugs.md"
+        decision, reason = dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, "## MINE: new\n## OLD: old\n"))
+        self.assertEqual(decision, "run")
+        self.assertIn("## THEIRS: new", reason)
+
+    def test_a_resolution_that_reopens_a_struck_entry_runs(self):
+        # Main struck GAP-1 (a KnownGap id must head an OPEN entry); the resolution kept the open line.
+        base = "## GAP-1: open\n## OLD: old\n"
+        ours = "## MINE: new\n## GAP-1: open\n## OLD: old\n"
+        theirs = "## ~~GAP-1~~: fixed\n## OLD: old\n"
+        merged = "## MINE: new\n## GAP-1: open\n## OLD: old\n"
+        path = "docs/dev/todo-and-known-bugs.md"
+        decision, reason = dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, merged))
+        self.assertEqual(decision, "run")
+        self.assertIn("GAP-1", reason)
+
+    def test_a_resolution_that_strikes_an_entry_runs(self):
+        base = "## GAP-1: open\n"
+        ours = "## MINE: new\n## GAP-1: open\n"
+        theirs = "## THEIRS: new\n## GAP-1: open\n"
+        merged = "## MINE: new\n## THEIRS: new\n## ~~GAP-1~~: open\n"
+        path = "docs/dev/todo-and-known-bugs.md"
+        self.assertEqual(dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, merged))[0], "run")
+
+    def test_an_overlong_changelog_entry_runs(self):
+        base = changelog("- **Old.** a")
+        ours = changelog("- **Mine.** a", "- **Old.** a")
+        theirs = changelog("- **Theirs.** a", "- **Old.** a")
+        merged = changelog("- **Mine.** a", "  joined with theirs", "  and a third line", "- **Old.** a")
+        decision, reason = dm.decide("h", "base", self.doc_merge("CHANGELOG.md", base, ours, theirs, merged))
+        self.assertEqual(decision, "run")
+        self.assertIn("ChangelogEntryLengthTests", reason)
+
+    def test_a_truncated_changelog_runs(self):
+        # Every heading the three sides share is kept, but the old sections are gone.
+        full = changelog("- **Old.** a")
+        merged = "# Changelog\n\n## 1.0.5\n\n- **Mine.** a\n- **Theirs.** a\n"
+        ops = self.doc_merge("CHANGELOG.md", full, full, full, merged)
+        self.assertEqual(dm.decide("h", "base", ops)[0], "run")
+
+    def test_a_deleted_doc_runs(self):
+        ops = self.doc_merge("docs/dev/autotest-status.md", "## A\n", "## A\n", "## A\n", None)
+        self.assertEqual(dm.decide("h", "base", ops)[0], "run")
 
     def test_an_ordinary_commit_runs(self):
         ops = FakeOps({"h": ["g"]}, green={"g"})
@@ -174,6 +257,88 @@ class MainTests(unittest.TestCase):
                 self.assertIn("csharp=run\n", handle.read())
 
 
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TESTS_DIR = os.path.join(REPO, "Source", "Parsek.Tests")
+
+# The xUnit files that read a doc path the skip covers (CHANGELOG.md, docs/**.md),
+# and what ci_docs_merge.py checks in their place on a skipped run.
+DOC_READING_XUNIT_FILES = {
+    "ChangelogEntryLengthTests.cs": "changelog_problems (entry lengths, section count)",
+    "LoadReconcilePolicyTests.cs": "heading_problems (a KnownGap id heads an open `## id:` entry)",
+    "ContractTwinRuleTests.cs": "heading_problems (an entry stays struck, live or in done/)",
+    # Reads docs/dev/research/.../log-FxReentryRig.txt, not a .md: outside the skip's paths.
+    "ReentryIntensityTests.cs": "nothing needed (reads a .txt)",
+}
+
+
+def _code_lines(path):
+    """The file's lines with // comments and /* */ blocks removed (good enough for literals)."""
+    with open(path, encoding="utf-8-sig") as handle:
+        text = handle.read()
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    out = []
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("//"):
+            continue
+        out.append(line)
+    return out
+
+
+class CSharpSyncTests(unittest.TestCase):
+    """Keep the skip's doc checks in step with the xUnit tests it stands in for."""
+
+    def test_the_changelog_rules_match_the_csharp_test(self):
+        path = os.path.join(TESTS_DIR, "ChangelogEntryLengthTests.cs")
+        with open(path, encoding="utf-8-sig") as handle:
+            text = handle.read()
+
+        def const(name):
+            match = re.search(r"\b%s\s*=\s*(\d+)\s*;" % name, text)
+            self.assertIsNotNone(match, "%s not found in %s" % (name, path))
+            return int(match.group(1))
+
+        self.assertEqual(const("MaxEntryLines"), dm.CHANGELOG_MAX_ENTRY_LINES)
+        self.assertEqual(const("MaxEntryLinesFromShortRule"), dm.CHANGELOG_MAX_ENTRY_LINES_FROM_SHORT_RULE)
+        self.assertEqual(const("LineWidth"), dm.CHANGELOG_LINE_WIDTH)
+        self.assertEqual(const("MinVersionSections"), dm.CHANGELOG_MIN_VERSION_SECTIONS)
+        match = re.search(r"ShortRuleFirstVersion\s*=\s*new Version\((\d+),\s*(\d+),\s*(\d+)\)", text)
+        self.assertIsNotNone(match, "ShortRuleFirstVersion not found")
+        self.assertEqual(tuple(int(g) for g in match.groups()), dm.CHANGELOG_SHORT_RULE_FIRST_VERSION)
+
+    def test_the_committed_changelog_passes_the_transcribed_rules(self):
+        with open(os.path.join(REPO, "CHANGELOG.md"), encoding="utf-8") as handle:
+            self.assertEqual(dm.changelog_problems(handle.read()), [])
+
+    def test_the_transcription_matches_the_csharp_unit_case(self):
+        # FindOverlongEntries_CountsWrappedLines_InEverySection, line for line.
+        wide = "- **Wide.** " + "x" * (dm.CHANGELOG_LINE_WIDTH * 5)
+        text = "\n".join(["# Changelog", "", "## 1.0.4", "", "- **NewTwo.** a", "  b", "- **NewThree.** a",
+                          "  b", "  c", "", "## 0.10.6", "", "### Fixed", "", "- **Short.** One line.",
+                          "- **Five.** a", "  b", "  c", "  d", "  e", "- **Six.** a", "  b", "  c", "  d",
+                          "  e", "  f", "", wide, "", "## 0.10.3", "", "- **Old.** a", "  b", "  c", "  d",
+                          "  e", "  f"])
+        problems = [p for p in dm.changelog_problems(text) if "version sections" not in p]
+        self.assertEqual(len(problems), 4, problems)
+        self.assertTrue(any("line 7: 3 lines" in p for p in problems), problems)
+        self.assertEqual(sum("6 lines" in p for p in problems), 3, problems)
+
+    def test_every_xunit_reader_of_a_doc_path_is_accounted_for(self):
+        literal = re.compile(r'"(?:CHANGELOG\.md|docs|docs/[^"\s]*)"')
+        readers = set()
+        for root, _dirs, files in os.walk(TESTS_DIR):
+            if os.sep + "bin" in root or os.sep + "obj" in root:
+                continue
+            for name in files:
+                if name.endswith(".cs") and any(literal.search(line) for line in _code_lines(os.path.join(root, name))):
+                    readers.add(name)
+        self.assertEqual(
+            readers, set(DOC_READING_XUNIT_FILES),
+            "The xUnit files that name CHANGELOG.md or a docs path changed. A skipped run (scripts/"
+            "ci_docs_merge.py) does not run them, so for a new reader make the doc-file check cover what it "
+            "asserts, then list it in DOC_READING_XUNIT_FILES; drop a file that no longer reads docs.")
+
+
 def _git_supports_write_tree():
     if shutil.which("git") is None:
         return False
@@ -193,16 +358,16 @@ class RealGitTests(unittest.TestCase):
         self.git("config", "user.email", "ci@example.invalid")
         self.git("config", "user.name", "ci")
         self.git("config", "commit.gpgsign", "false")
-        self.write("CHANGELOG.md", "# Changelog\n\n- old entry\n")
+        self.write("CHANGELOG.md", changelog("- **Old.** a"))
         self.write("docs/dev/todo.md", "# Todo\n\n---\n\n## OLD: old item\n")
         self.write("Source/A.cs", "class A {}\n")
         self.commit("base")
         self.git("checkout", "-q", "-b", "pr")
-        self.write("CHANGELOG.md", "# Changelog\n\n- pr entry\n- old entry\n")
+        self.write("CHANGELOG.md", changelog("- **Pr.** a", "- **Old.** a"))
         self.write("Source/B.cs", "class B {}\n")
         self.green = self.commit("pr")
         self.git("checkout", "-q", "main")
-        self.write("CHANGELOG.md", "# Changelog\n\n- main entry\n- old entry\n")
+        self.write("CHANGELOG.md", changelog("- **Main.** a", "- **Old.** a"))
         self.write("Source/A.cs", "class A { int x; }\n")
         self.main = self.commit("main moves")
         self.git("checkout", "-q", "pr")
@@ -239,21 +404,21 @@ class RealGitTests(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def test_a_resolved_changelog_conflict_skips(self):
-        head = self.merge_main("# Changelog\n\n- pr entry\n- main entry\n- old entry\n")
+        head = self.merge_main(changelog("- **Pr.** a", "- **Main.** a", "- **Old.** a"))
         decision, reason = dm.decide(head, self.main, self.ops())
         self.assertEqual(decision, "skip", reason)
         self.assertIn("CHANGELOG.md", reason)
 
     def test_a_left_over_marker_runs(self):
-        head = self.merge_main("# Changelog\n\n<<<<<<< HEAD\n- pr entry\n=======\n- main entry\n"
-                               ">>>>>>> main\n- old entry\n")
+        head = self.merge_main(changelog("<<<<<<< HEAD", "- **Pr.** a", "=======", "- **Main.** a",
+                                         ">>>>>>> main", "- **Old.** a"))
         decision, reason = dm.decide(head, self.main, self.ops())
         self.assertEqual(decision, "run")
         self.assertIn("conflict marker", reason)
 
     def test_a_code_edit_in_the_merge_runs(self):
         self.git("merge", "-q", "--no-edit", "main")
-        self.write("CHANGELOG.md", "# Changelog\n\n- pr entry\n- main entry\n- old entry\n")
+        self.write("CHANGELOG.md", changelog("- **Pr.** a", "- **Main.** a", "- **Old.** a"))
         self.write("Source/B.cs", "class B { A a; }\n")
         self.git("add", "-A")
         self.git("commit", "-q", "--no-edit")
@@ -266,7 +431,7 @@ class RealGitTests(unittest.TestCase):
         # Reset the pull request to also edit A.cs, so the merge conflicts in code.
         self.write("Source/A.cs", "class A { int y; }\n")
         self.green = self.commit("pr edits A")
-        head = self.merge_main("# Changelog\n\n- pr entry\n- main entry\n- old entry\n")
+        head = self.merge_main(changelog("- **Pr.** a", "- **Main.** a", "- **Old.** a"))
         self.write("Source/A.cs", "class A { int x; int y; }\n")
         self.git("add", "-A")
         self.git("commit", "-q", "--amend", "--no-edit")
