@@ -96,6 +96,12 @@ namespace Parsek
         // periapsis floor by construction; the finalizer keeps it Orbiting and the spawn
         // safety check lets this ending through (Recording.GroundScanEndOrbit).
         public bool endedAtGroundScanEnd;
+        // A child sphere-of-influence entry search spent its sample budget
+        // (BallisticExtrapolator.MaxChildEntrySamples) before the event the path then took,
+        // so an encounter after childEntrySearchStoppedUT may have been missed. A caller that
+        // carries an orbit to a given UT refuses a path whose search stopped before that UT.
+        public bool childEntrySearchIncomplete;
+        public double childEntrySearchStoppedUT;
     }
 
     internal sealed class ExtrapolationBody
@@ -334,7 +340,9 @@ namespace Parsek
                 segments = new List<OrbitSegment>(),
                 failureReason = ExtrapolationFailureReason.None,
                 endedOnFinalConic = false,
-                finalConicStartUT = double.NaN
+                finalConicStartUT = double.NaN,
+                childEntrySearchIncomplete = false,
+                childEntrySearchStoppedUT = double.NaN
             };
 
             if (!TryGetBody(bodies, startState.bodyName, out ExtrapolationBody currentBody))
@@ -485,6 +493,7 @@ namespace Parsek
                 if (stableFinalCandidate)
                     childSearchEndUT = Math.Min(childSearchEndUT, currentState.ut + orbit.Period);
 
+                double childSearchStoppedUT = double.NaN;
                 EventCandidate? childEntry = FindChildEntry(
                     orbit,
                     currentBody,
@@ -493,7 +502,9 @@ namespace Parsek
                     childSearchEndUT,
                     limits,
                     suppressedImmediateChildEntryBodyName,
-                    suppressedImmediateUT);
+                    suppressedImmediateUT,
+                    ref childSearchStoppedUT);
+                NoteChildEntrySearchStop(ref result, childEntry, childSearchStoppedUT, currentBody.Name);
 
                 if (TryEndAtGroundScanEnd(
                         ref result,
@@ -1670,6 +1681,14 @@ namespace Parsek
             return double.IsNaN(b) ? a : Math.Min(a, b);
         }
 
+        /// <summary>The earlier of two UTs where NaN means "none" on either side.</summary>
+        internal static double EarliestKnownUT(double a, double b)
+        {
+            if (double.IsNaN(a))
+                return b;
+            return double.IsNaN(b) ? a : Math.Min(a, b);
+        }
+
         /// <summary>
         /// Ends the extrapolation where the ground scan stopped checking (owner ruling
         /// 2026-11-22) when the conic has such an ending (<paramref name="groundScanEndUT"/>
@@ -1790,6 +1809,33 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>
+        /// Records on <paramref name="result"/> a child-entry search that stopped short of its
+        /// window at <paramref name="stoppedUT"/> (NaN: it did not), unless the entry it found
+        /// came first: a missed entry could only lie after the stop.
+        /// </summary>
+        private static void NoteChildEntrySearchStop(
+            ref ExtrapolationResult result,
+            EventCandidate? childEntry,
+            double stoppedUT,
+            string bodyName)
+        {
+            if (double.IsNaN(stoppedUT))
+                return;
+            if (childEntry.HasValue && childEntry.Value.UT <= stoppedUT)
+                return;
+            result.childEntrySearchIncomplete = true;
+            result.childEntrySearchStoppedUT = EarliestKnownUT(result.childEntrySearchStoppedUT, stoppedUT);
+            ParsekLog.Info(LogTag, string.Format(
+                CultureInfo.InvariantCulture,
+                "Child entry search incomplete: body={0} stoppedUT={1:F3} foundEntryUT={2}",
+                bodyName ?? "(null)",
+                stoppedUT,
+                childEntry.HasValue
+                    ? childEntry.Value.UT.ToString("F3", CultureInfo.InvariantCulture)
+                    : "none"));
+        }
+
         private static EventCandidate? FindChildEntry(
             TwoBodyOrbit orbit,
             ExtrapolationBody currentBody,
@@ -1798,7 +1844,8 @@ namespace Parsek
             double endUT,
             ExtrapolationLimits limits,
             string suppressedImmediateChildBodyName,
-            double suppressedImmediateUT)
+            double suppressedImmediateUT,
+            ref double searchStoppedUT)
         {
             if (endUT <= startUT)
                 return null;
@@ -1828,7 +1875,8 @@ namespace Parsek
                     endUT,
                     limits,
                     suppressedImmediateChildBodyName,
-                    suppressedImmediateUT);
+                    suppressedImmediateUT,
+                    ref searchStoppedUT);
 
                 if (!hit.HasValue)
                     continue;
@@ -1848,7 +1896,8 @@ namespace Parsek
             double endUT,
             ExtrapolationLimits limits,
             string suppressedImmediateChildBodyName,
-            double suppressedImmediateUT)
+            double suppressedImmediateUT,
+            ref double searchStoppedUT)
         {
             bool suppressStart =
                 !double.IsNaN(suppressedImmediateUT)
@@ -1874,7 +1923,8 @@ namespace Parsek
                     parentGravitationalParameter,
                     startUT,
                     endUT,
-                    out EventCandidate? bandHit))
+                    out EventCandidate? bandHit,
+                    ref searchStoppedUT))
             {
                 return bandHit;
             }
@@ -1910,7 +1960,8 @@ namespace Parsek
             double parentGravitationalParameter,
             double startUT,
             double endUT,
-            out EventCandidate? hit)
+            out EventCandidate? hit,
+            ref double searchStoppedUT)
         {
             hit = null;
             double soi = childBody.SphereOfInfluence;
@@ -1973,6 +2024,8 @@ namespace Parsek
                 int fullSamples = 0;
                 bool found = TrySearchChildEntryWindow(
                     orbit, childBody, startUT, endUT, maxStep, ref fullSamples, out hit);
+                if (!found && fullSamples >= MaxChildEntrySamples)
+                    searchStoppedUT = EarliestKnownUT(searchStoppedUT, startUT);
                 ParsekLog.Verbose(LogTag, string.Format(
                     CultureInfo.InvariantCulture,
                     "Child entry search (conic inside band): child={0} found={1} samples={2} step={3:F1}s",
@@ -2034,6 +2087,8 @@ namespace Parsek
 
                     if (samplesUsed >= MaxChildEntrySamples)
                     {
+                        // The window the budget ran out in may be only partly searched.
+                        searchStoppedUT = EarliestKnownUT(searchStoppedUT, clippedStart);
                         ParsekLog.Verbose(LogTag, string.Format(
                             CultureInfo.InvariantCulture,
                             "Child entry search budget spent: child={0} windows={1} samples={2} reachedUT={3:F3} " +
