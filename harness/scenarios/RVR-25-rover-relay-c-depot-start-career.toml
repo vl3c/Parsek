@@ -100,7 +100,9 @@ required  = [
   "Inventory store: route=\\S+ dest=A pid=4280917262 part=evaScienceKit slot=[^\\r\\n]* units=1/1 path=(?:loaded|unloaded)",
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0 ut=",
   "LoopRoute: route [0-9a-f]{8} cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.E+-]+; snapped lastObserved=[0-9]+ completedCycles=1",
-  "ArmedPause: route [0-9a-f]{8} cycle=cycle-0 COMPLETED cycle consumed the armed pause",
+  # A one-stop route consumes the armed pause on the single-stop path, which writes the
+  # lifecycle marker (the ArmedPause line is the multi-stop path's).
+  "LifecycleMarker: route [0-9a-f]{8} type=RoutePaused reason=delivered-then-paused ut=[0-9.E+-]+ seq=[0-9]+",
   # The tanks, read independently of Parsek's own lines.
   "readvesselresources expect resource=LiquidFuel expected=45\\.6000 actual=45\\.6000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
   "readvesselresources expect resource=LiquidFuel expected=354\\.4000 actual=354\\.4000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
