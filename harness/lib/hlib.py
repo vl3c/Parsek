@@ -527,7 +527,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectPlacedPartHold`.
                                         # No RP. Consumer:
                                         # PLH-1-placed-part-hold-from-placement.
-                                        "placed-part-hold")
+                                        "placed-part-hold",
+                                        # placed-part-spawn: ONE committed
+                                        # tree, an EVA kerbal and the
+                                        # DeployedSciencePart he places,
+                                        # whose recording ends Landed at
+                                        # save + 75 s 0.15 m above the
+                                        # PQS terrain (the end spawn).
+                                        # `--filter InjectPlacedPartSpawn`.
+                                        # No RP. Consumer:
+                                        # PLH-2-placed-part-spawns-on-ground.
+                                        "placed-part-spawn")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")

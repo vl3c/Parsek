@@ -214,6 +214,8 @@ RP_SIDECAR_BY_PRESET = {
     "measured-stay-map": None,
     # PLH-1's placed part whose recording starts before its first sample: one committed tree, no RP.
     "placed-part-hold": None,
+    # PLH-2's placed part whose recording ends Landed just above the terrain: one committed tree, no RP.
+    "placed-part-spawn": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 

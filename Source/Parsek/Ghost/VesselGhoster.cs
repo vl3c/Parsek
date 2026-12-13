@@ -1090,6 +1090,16 @@ namespace Parsek
                 : double.NaN;
             spawnAlt = ResolveChainTipSurfaceSpawnAltitude(
                 tipRecording, orbitOverride != null, spawnAlt, seaFloor, logContext);
+            // Every chain-tip spawn, the blocked tip's propagated hold included, seats a placed
+            // ground part on the ground; the endpoint path already did, and seating twice gives
+            // the same altitude.
+            if (body != null && orbitOverride == null
+                && tipRecording.TerminalStateValue == TerminalState.Landed
+                && VesselSpawner.IsAnchoredGroundPartSnapshot(vesselSnapshot))
+            {
+                spawnAlt = VesselSpawner.SeatPlacedGroundPartSpawnAltitude(
+                    tipRecording, body, spawnLat, spawnLon, spawnAlt, -1, logContext ?? "chain-tip");
+            }
 
             ConfigNode spawnSnapshot = vesselSnapshot.CreateCopy();
             ChainTipRouteCargo.ApplyToSpawnCopy(spawnSnapshot, tipRecording, logContext);
@@ -1586,6 +1596,16 @@ namespace Parsek
         /// </summary>
         private static void ApplyTerrainCorrection(Recording rec, ConfigNode vesselSnapshot)
         {
+            if (VesselSpawner.IsAnchoredGroundPartSnapshot(vesselSnapshot))
+            {
+                // A placed ground part was already seated on the ground collider by
+                // SpawnChainTipWithResolvedState; a floor here would lift it into the air.
+                ParsekLog.Verbose("TerrainCorrect",
+                    "ApplyTerrainCorrection: placed ground part '" + rec.VesselName
+                    + "' keeps the seated spawn altitude (no safety floor)");
+                return;
+            }
+
             if (rec.TerminalPosition == null) return;
             var tp = rec.TerminalPosition.Value;
 
