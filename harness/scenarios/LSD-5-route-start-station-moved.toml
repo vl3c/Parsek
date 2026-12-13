@@ -7,8 +7,10 @@ tier = "operator"
 # todo LOOPED-DOCK-LIVE-STATION plan step 7, PR #3202, proven there by xUnit only).
 #
 # NOT YET GREEN (authored 2026-12-13 on branch `claude/route-trim-lanes-2`; four flights
-# INVALID, the fourth stopped at the Sepratron press on an unloaded Station A; the flight
-# record is the row in docs/dev/autotest-status.md). Every log pattern was dry-checked
+# INVALID, the fourth stopped at the Sepratron press on an unloaded Station A; the fifth,
+# `2026-12-13_2007`, PARSEK-FAIL: the create and send-once halves held, the hold half is
+# blocked by todo ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP; the flight record is the row
+# in docs/dev/autotest-status.md). Every log pattern was dry-checked
 # against a line built from its C# format string with the values derived here (`re.search`
 # on the sample); the ones from the Station A load on are not measured lines yet.
 #
@@ -173,8 +175,10 @@ steps = [
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "StopRecording",                                                                expect = "OK" },
   { cmd = "DiscardTree",                                                                  expect = "OK" },
-  { cmd = "ListHandles",         args = { kind = "active" }, label = "fa",                expect = "OK" },
-  { cmd = "MissionMark",         args = { label = "lsd5-station-a-${fa.activePid}" },     expect = "OK" },
+  # No ListHandles read here: `kind=active` reads the active RECORDING's vessel, and the
+  # DiscardTree above leaves none (the fifth flight read count=0 and activePid=0). The
+  # loadgame focus line is the proof Station A is the active vessel.
+  { cmd = "MissionMark",         args = { label = "lsd5-station-a" },                     expect = "OK" },
   { cmd = "RouteCommand",        args = { action = "activate", route = "LSD5 Ore Run" },  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd5-active" },                        expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "6005", maxRate = "1" },                   expect = "OK", budget = 120 },
@@ -283,8 +287,7 @@ required = [
   "Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:75|74\\.9[0-9]*) written=(?:75|74\\.9[0-9]*) ",
   "(?s)MISSIONMARK label=lsd5-sent (?:(?!MISSIONMARK label=lsd5-active ).)*?readvesselresources expect resource=Ore expected=225\\.0000 actual=22[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
   # 5. Station A flown (loaded and active) before the activation.
-  "loadgame focus pid=2710512000 idx=[0-9]+ name='Station A' ",
-  "MISSIONMARK label=lsd5-station-a-2710512000 ",
+  "(?s)loadgame focus pid=2710512000 idx=[0-9]+ name='Station A' (?:(?!MISSIONMARK label=).)*?MISSIONMARK label=lsd5-station-a ",
   # 5. THE HOLD: activated, seeded unheld before the burn, the Sepratron fired on the loaded
   # station, the origin reading turns Moved, the paused message, the blocked crossing and its
   # history row, and neither station's Ore moved.
