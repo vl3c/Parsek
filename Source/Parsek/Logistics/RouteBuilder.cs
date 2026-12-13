@@ -333,8 +333,12 @@ namespace Parsek.Logistics
             // here instead of building a wrong-span route.
             if (isMidTreeOrigin)
             {
+                // A stop start keeps the transport's leg out of the start undock
+                // even when it is the peeled child (the docked recording kept the
+                // depot's identity); a Default mid-tree origin takes the plain rule.
                 excludedIntervalKeys.UnionWith(
-                    RouteBackingMission.ComputeStartExcludedIntervalKeys(committedTree, spanStartUT));
+                    RouteBackingMission.ComputeStartExcludedIntervalKeys(committedTree, spanStartUT,
+                        isStopStart ? recordedDockUT : double.NaN));
                 // A stop start also drops what separated from the carrier before
                 // the start and the depot side of every undock before the last dock,
                 // read from the tree, so a stop the clamp dropped is cut too (plan 2.5).
