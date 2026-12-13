@@ -3055,8 +3055,8 @@ namespace Parsek
             PlaceNearWatchViewAfterModeChange(toggleRemembered, hasViewOffset, viewOffset, "toggle");
             // A far watch holds the drone's frame and flips it here (7.7); its view is placed in
             // the new frame after the near watch's restore, which knows only the ghost's rotation.
-            if (host != null && host.IsFarWatchRunningForWatch && host.FarWatch != null)
-                host.FarWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);
+            if (host != null)
+                host.ApplyFarWatchCameraModeToggle(previousMode, nextMode);
             RememberCurrentWatchCameraState();
 
             ParsekLog.Info("CameraFollow",

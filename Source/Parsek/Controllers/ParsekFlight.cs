@@ -3342,6 +3342,15 @@ namespace Parsek
 
         internal FarWatchController FarWatch => farWatch;
 
+        /// <summary>The watch camera's mode toggle reaches the far watch through here, so the
+        /// watch controller does not name the far watch's type (the architecture knot).</summary>
+        internal void ApplyFarWatchCameraModeToggle(FlightCamera.Modes previousMode, FlightCamera.Modes nextMode)
+        {
+            if (farWatch == null || !farWatch.IsRunning)
+                return;
+            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);
+        }
+
         /// <summary>
         /// Mission Rewatch (design-mission-rewatch.md 5.4): the far watch adopts the rewatch
         /// flight's drone with no ship. The session reaches the far watch only through here.

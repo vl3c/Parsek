@@ -630,9 +630,13 @@ namespace Parsek.Tests
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
             string toggle = FarWatchSource.Body(watch, "internal void ToggleCameraMode()");
             int restore = toggle.IndexOf("TryRestoreRememberedWatchCameraState(", System.StringComparison.Ordinal);
-            int far = toggle.IndexOf("host.FarWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);", System.StringComparison.Ordinal);
+            int far = toggle.IndexOf("host.ApplyFarWatchCameraModeToggle(previousMode, nextMode);", System.StringComparison.Ordinal);
             Assert.True(restore >= 0);
             Assert.True(far > restore);
+            string flight = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs"));
+            string hop = FarWatchSource.Body(flight, "internal void ApplyFarWatchCameraModeToggle(");
+            Assert.Contains("!farWatch.IsRunning", hop);
+            Assert.Contains("farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);", hop);
 
             string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
             string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
