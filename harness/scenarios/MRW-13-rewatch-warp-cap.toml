@@ -7,7 +7,8 @@ id = "MRW-13-rewatch-warp-cap"
 # THE CAP AND ARRIVES ON TIME.
 #
 # LIVE-PROVEN 2026-12-13: `2026-12-13_2053` PASS attempt 1 (235 s wall, c1-career copy lease, DLL e641f22a
-# from branch claude/project-thread-il5qn6 at ea3fe7402).
+# from branch claude/project-thread-il5qn6 at ea3fe7402). RE-FLOWN GREEN `2026-12-13_2113` at 8abd777a2
+# (the next-piece look-ahead; DLL 99846feb).
 # AUTHORED 2026-12-13 (todo WATCH-WARP-CAP, docs/dev/design-far-watch.md 8.6; owner requests
 # 2026-12-13 19:03Z - 19:12Z: cap watch / rewatch warp at 1000x while the ghost flies in an
 # atmosphere, is suborbital, drives or walks, and around docking, undocking, EVA exits and
