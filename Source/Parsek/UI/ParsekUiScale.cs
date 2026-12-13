@@ -76,7 +76,8 @@ namespace Parsek
             // The title the window last drew with through ClickThruBlocker (scale 1), whose
             // per-draw lock ClickThroughBlocker names after the title and frees only from a
             // later draw of the same window (or from its Space Center monitor). Null once
-            // released or while the window draws scaled.
+            // released; a scaled draw after a scale-1 one leaves it set, so the record is
+            // released when the window stops drawing.
             internal string ClickThroughTitle;
         }
 
