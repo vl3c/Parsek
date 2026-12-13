@@ -1597,17 +1597,23 @@ namespace Parsek
                 return;
             }
 
+            if (VesselSpawner.IsAnchoredGroundPartSnapshot(vesselSnapshot))
+            {
+                // A placed ground part was already seated on the ground collider by
+                // VesselSpawner.ResolveSpawnPosition; a floor here would lift it into the air.
+                ParsekLog.Verbose("TerrainCorrect",
+                    "ApplyTerrainCorrection: placed ground part '" + rec.VesselName
+                    + "' keeps the seated spawn altitude (no safety floor)");
+                return;
+            }
+
             double pqsTerrain = body.TerrainAltitude(tp.latitude, tp.longitude);
             // Use the shared underground safety floor (2 m) so the snapshot-alt
             // path matches what ClampAltitudeForLanded would apply downstream.
             // Review finding: the previous hard-coded 0.5 m value was consistent
             // only with ApplyLandedGhostClearance (for kinematic ghosts), not
             // with the spawn path this code serves.
-            // A placed ground part never falls once loaded, so its floor is the terrain itself
-            // (VesselSpawner.ClampAltitudeForAnchoredGroundPart).
-            double safetyFloor = VesselSpawner.IsAnchoredGroundPartSnapshot(vesselSnapshot)
-                ? pqsTerrain
-                : pqsTerrain + VesselSpawner.UndergroundSafetyFloorMeters;
+            double safetyFloor = pqsTerrain + VesselSpawner.UndergroundSafetyFloorMeters;
 
             if (tp.altitude >= safetyFloor)
                 return; // trust recorded altitude

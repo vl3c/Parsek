@@ -736,8 +736,11 @@ namespace Parsek
             if (rec == null || body == null)
                 return alt;
             if (rec.TerminalStateValue == TerminalState.Landed)
-                return ClampAltitudeForLanded(alt, body.TerrainAltitude(lat, lon), index, rec.VesselName,
-                    IsAnchoredGroundPartSnapshot(rec.VesselSnapshot));
+            {
+                if (IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
+                    return SeatPlacedGroundPartSpawnAltitude(rec, body, lat, lon, alt, index, site);
+                return ClampAltitudeForLanded(alt, body.TerrainAltitude(lat, lon), index, rec.VesselName);
+            }
             if (rec.TerminalStateValue == TerminalState.Splashed)
                 return ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),
                     index, rec.VesselName, site);
@@ -1349,9 +1352,16 @@ namespace Parsek
                 CelestialBody body = FlightGlobals.Bodies?.Find(b => b.name == bodyName);
                 if (body != null)
                 {
-                    double pqsTerrain = body.TerrainAltitude(lat, lon);
-                    alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName,
-                        IsAnchoredGroundPartSnapshot(rec.VesselSnapshot));
+                    if (IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
+                    {
+                        alt = SeatPlacedGroundPartSpawnAltitude(rec, body, lat, lon, alt, index,
+                            "resolve-spawn-position");
+                    }
+                    else
+                    {
+                        double pqsTerrain = body.TerrainAltitude(lat, lon);
+                        alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName);
+                    }
                 }
             }
         }
@@ -1652,11 +1662,9 @@ namespace Parsek
         /// via <c>getLowestPoint()</c> against real colliders (including buildings).</para>
         /// </summary>
         internal static double ClampAltitudeForLanded(double alt, double pqsTerrainAlt,
-            int index, string vesselName, bool anchoredGroundPart = false)
+            int index, string vesselName)
         {
             var ic = CultureInfo.InvariantCulture;
-            if (anchoredGroundPart)
-                return ClampAltitudeForAnchoredGroundPart(alt, pqsTerrainAlt, index, vesselName);
             double safetyFloor = pqsTerrainAlt + UndergroundSafetyFloorMeters;
 
             if (alt < safetyFloor)
@@ -1679,28 +1687,125 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the landed spawn altitude of a ground part a kerbal placed (deployed science,
-        /// a deployed ground part). Stock never lets such a part fall: it stays at the altitude
-        /// it loads at, so the 2 m safety floor of <see cref="ClampAltitudeForLanded"/> would
-        /// leave it hanging in the air for good. Its recorded altitude is kept when it is at
-        /// or above the PQS terrain; one below the terrain is raised to the terrain itself.
+        /// The clearance a placed ground part is seated at when its recording gives none:
+        /// such parts rest 0.06 to 0.16 m above the ground (measured on the Mun, 2026-12-13).
         /// </summary>
-        internal static double ClampAltitudeForAnchoredGroundPart(double alt, double pqsTerrainAlt,
-            int index, string vesselName)
+        internal const double PlacedGroundPartDefaultClearanceMeters = 0.15;
+
+        /// <summary>
+        /// The largest recorded clearance a placed ground part keeps when it is seated; a
+        /// larger one (a stale or odd terrain height) is cut to this, so no part is ever put
+        /// high enough above the ground to read as floating.
+        /// </summary>
+        internal const double PlacedGroundPartMaxClearanceMeters = 0.5;
+
+        /// <summary>How far above the higher of the recorded altitude and the PQS terrain the
+        /// seating ray starts, so it starts above any ground the terrain detail raised.</summary>
+        private const double PlacedGroundPartRayStartAboveMeters = 50.0;
+
+        /// <summary>How far the seating ray reaches down from its start.</summary>
+        private const float PlacedGroundPartRayMaxDistanceMeters = 300f;
+
+        /// <summary>Terrain (layer 15) and buildings (layer 19) only: the seating ray must
+        /// not stop on a vessel or a kerbal standing over the spot.</summary>
+        private const int PlacedGroundPartSurfaceLayerMask = 0x8000 | 0x80000;
+
+        /// <summary>
+        /// Pure: the clearance a placed ground part is seated at, from its recorded altitude and
+        /// the terrain height its recording stored at the end. A missing or non-finite height
+        /// gives <see cref="PlacedGroundPartDefaultClearanceMeters"/>; the result is kept within
+        /// 0 to <see cref="PlacedGroundPartMaxClearanceMeters"/>.
+        /// </summary>
+        internal static double ResolvePlacedGroundPartClearance(double recordedAlt, double recordedTerrainHeight)
+        {
+            if (double.IsNaN(recordedAlt) || double.IsInfinity(recordedAlt)
+                || double.IsNaN(recordedTerrainHeight) || double.IsInfinity(recordedTerrainHeight))
+                return PlacedGroundPartDefaultClearanceMeters;
+            double clearance = recordedAlt - recordedTerrainHeight;
+            if (clearance < 0.0)
+                return 0.0;
+            if (clearance > PlacedGroundPartMaxClearanceMeters)
+                return PlacedGroundPartMaxClearanceMeters;
+            return clearance;
+        }
+
+        /// <summary>
+        /// Pure: the spawn altitude of a ground part a kerbal placed (deployed science, a
+        /// deployed ground part). Stock never drops such a part once it loads, so it must spawn
+        /// on the ground: not 2 m up (the landed safety floor of
+        /// <see cref="ClampAltitudeForLanded"/>, which counts on a vessel falling onto its
+        /// legs), and not inside it. The ground is the real collider under the spot when the
+        /// seating ray hit one (<paramref name="colliderSurfaceAlt"/>): the surface detail
+        /// differs from the PQS height and is not the same on every load, so the part is put
+        /// at its clearance above the hit. With no hit (the ground under the spot is not
+        /// loaded) the PQS height is the fallback: the recorded altitude is kept when at or
+        /// above it, and one below it is put at the clearance above it.
+        /// </summary>
+        internal static double ResolvePlacedGroundPartAltitude(double recordedAlt, double clearance,
+            double colliderSurfaceAlt, double pqsTerrainAlt, int index, string vesselName, string site)
         {
             var ic = CultureInfo.InvariantCulture;
-            if (double.IsNaN(pqsTerrainAlt) || double.IsInfinity(pqsTerrainAlt) || alt >= pqsTerrainAlt)
+            if (!double.IsNaN(colliderSurfaceAlt) && !double.IsInfinity(colliderSurfaceAlt))
             {
-                ParsekLog.VerboseRateLimited("Spawner", $"ground-part-alt-kept-{index}",
-                    $"Placed ground part spawn #{index} ({vesselName}) keeps its recorded altitude " +
-                    $"alt={alt.ToString("F2", ic)} pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} " +
-                    "(stock does not drop a placed part, so no safety floor)");
-                return alt;
+                double seated = colliderSurfaceAlt + clearance;
+                ParsekLog.Verbose("Spawner",
+                    $"Placed ground part spawn #{index} ({vesselName}) seated on the ground collider: " +
+                    $"recorded={recordedAlt.ToString("F2", ic)} collider={colliderSurfaceAlt.ToString("F2", ic)} " +
+                    $"clearance={clearance.ToString("F2", ic)} -> {seated.ToString("F2", ic)} " +
+                    $"pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} site={site}");
+                return seated;
             }
-            ParsekLog.VerboseRateLimited("Spawner", $"ground-part-alt-raised-{index}",
-                $"Placed ground part spawn #{index} ({vesselName}) raised to the terrain: " +
-                $"{alt.ToString("F2", ic)} -> {pqsTerrainAlt.ToString("F2", ic)} (below-pqs-terrain)");
-            return pqsTerrainAlt;
+            if (double.IsNaN(pqsTerrainAlt) || double.IsInfinity(pqsTerrainAlt) || recordedAlt >= pqsTerrainAlt)
+            {
+                ParsekLog.Verbose("Spawner",
+                    $"Placed ground part spawn #{index} ({vesselName}) keeps its recorded altitude " +
+                    $"alt={recordedAlt.ToString("F2", ic)} pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} " +
+                    $"(no ground collider under it; stock does not drop a placed part) site={site}");
+                return recordedAlt;
+            }
+            double raised = pqsTerrainAlt + clearance;
+            ParsekLog.Verbose("Spawner",
+                $"Placed ground part spawn #{index} ({vesselName}) raised above the terrain: " +
+                $"{recordedAlt.ToString("F2", ic)} -> {raised.ToString("F2", ic)} " +
+                $"(below-pqs-terrain, no ground collider under it, pqsTerrain={pqsTerrainAlt.ToString("F2", ic)}) site={site}");
+            return raised;
+        }
+
+        /// <summary>
+        /// Seats a placed ground part's spawn on the ground at (<paramref name="lat"/>,
+        /// <paramref name="lon"/>): casts a ray down onto the terrain and building colliders,
+        /// reads the PQS height as the fallback, and resolves through
+        /// <see cref="ResolvePlacedGroundPartAltitude"/> with the recording's clearance.
+        /// </summary>
+        internal static double SeatPlacedGroundPartSpawnAltitude(Recording rec, CelestialBody body,
+            double lat, double lon, double recordedAlt, int index, string site)
+        {
+            if (rec == null || body == null)
+                return recordedAlt;
+            double pqsTerrain = body.TerrainAltitude(lat, lon);
+            double clearance = ResolvePlacedGroundPartClearance(recordedAlt, rec.TerrainHeightAtEnd);
+            double collider = TryFindPlacedGroundPartColliderAltitude(body, lat, lon,
+                recordedAlt, pqsTerrain);
+            return ResolvePlacedGroundPartAltitude(recordedAlt, clearance, collider, pqsTerrain,
+                index, rec.VesselName, site);
+        }
+
+        private static double TryFindPlacedGroundPartColliderAltitude(CelestialBody body,
+            double lat, double lon, double recordedAlt, double pqsTerrain)
+        {
+            double top = recordedAlt;
+            if (!double.IsNaN(pqsTerrain) && !double.IsInfinity(pqsTerrain) && pqsTerrain > top)
+                top = pqsTerrain;
+            if (double.IsNaN(top) || double.IsInfinity(top))
+                return double.NaN;
+            Vector3d origin = body.GetWorldSurfacePosition(lat, lon, top + PlacedGroundPartRayStartAboveMeters);
+            Vector3d up = body.GetSurfaceNVector(lat, lon);
+            RaycastHit hit;
+            if (!Physics.Raycast((Vector3)origin, -(Vector3)up, out hit,
+                    PlacedGroundPartRayMaxDistanceMeters, PlacedGroundPartSurfaceLayerMask,
+                    QueryTriggerInteraction.Ignore))
+                return double.NaN;
+            return FlightGlobals.getAltitudeAtPos((Vector3d)hit.point, body);
         }
 
         /// <summary>
