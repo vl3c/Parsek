@@ -996,7 +996,8 @@ namespace Parsek.Tests.Logistics
             MissionStructure structure = MissionStructureBuilder.Build(tree);
             List<MissionCompositionNode> roots = MissionCompositionBuilder.Build(structure);
             RouteBackingMission.CollectSpanOffshoots(tree, structure, roots, 213.0, 400.0,
-                out HashSet<string> legs, out HashSet<string> stationKeys);
+                out HashSet<string> legs, out HashSet<string> stationKeys, out int ambiguous);
+            Assert.Equal(0, ambiguous);
             Assert.Contains("stationA", legs);
             Assert.DoesNotContain("transD", legs);
             Assert.NotEmpty(stationKeys);

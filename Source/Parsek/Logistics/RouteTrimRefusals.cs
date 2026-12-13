@@ -108,6 +108,7 @@ namespace Parsek.Logistics
                     return "A route must end at a stop that receives cargo.";
                 case "origin-span-mismatch":
                 case "harvest-span-mismatch":
+                case "start-trim-unresolved":
                     return "The recorded flight cannot be cut cleanly at that point.";
                 default:
                     return null;
