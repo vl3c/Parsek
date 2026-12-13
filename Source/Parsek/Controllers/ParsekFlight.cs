@@ -1076,6 +1076,7 @@ namespace Parsek
         internal ParsekFlightGhostPositioner Positioner =>
             positioner ?? (positioner = new ParsekFlightGhostPositioner(this));
         private ParsekFlightPlaybackHost playbackHost;
+        private readonly FrameGapWatchdog frameGapWatchdog = new FrameGapWatchdog();
         internal ParsekFlightPlaybackHost PlaybackHost =>
             playbackHost ?? (playbackHost = new ParsekFlightPlaybackHost(this));
 
@@ -1465,6 +1466,10 @@ namespace Parsek
             // After OnSceneChangeRequested, the scene is tearing down — skip all processing
             // to prevent ghost spawns and other work into the dying scene.
             if (sceneChangeInProgress) return;
+
+            // Real time since the previous Update over 2 s warns with the GC and playback
+            // flags pass numbers of the gap (todo PLAYBACK-FLAGS-STALL-UNTIMED).
+            frameGapWatchdog.Tick(FlightRecorder.GetFrameCount(), PlaybackHost.LastPlaybackFlagsPass);
 
             // Far watch per-frame waits and the camera net (design-far-watch.md 7.5).
             farWatch?.Update();
@@ -3344,7 +3349,7 @@ namespace Parsek
 
         /// <summary>The watch camera's mode toggle reaches the far watch through here, so the
         /// watch controller does not name the far watch's type (the architecture knot).</summary>
-        internal void ApplyFarWatchCameraModeToggle(FlightCamera.Modes previousMode, FlightCamera.Modes nextMode)
+        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode)
         {
             if (farWatch == null || !farWatch.IsRunning)
                 return;
