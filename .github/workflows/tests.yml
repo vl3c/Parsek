@@ -37,7 +37,18 @@ concurrency:
 # to the PC; a stale or missing one sends them to GitHub's ubuntu-latest, so a
 # PC that is off or asleep needs no action. The repository variable
 # CI_LOCAL_RUNNER overrides it: `off` always uses the cloud, `force` always
-# the PC. The route sends an honest fork pull request to ubuntu-latest (where
+# the PC.
+#
+# Whether the two C# jobs run at all: the `route` job also asks
+# scripts/ci_docs_merge.py about a pull request head. When the head only
+# merges the base branch on top of a commit that already passed `tests`, and
+# every file the merge resolved or edited by hand is CHANGELOG.md or a
+# docs/**.md file (the usual CHANGELOG / todo conflict after main moved), the
+# head's code is exactly what GitHub would merge without a re-run had there
+# been no conflict ("require up to date" is off), so both C# jobs are skipped
+# and the gate accepts that skip. The harness and arch jobs still run, and
+# main's own push CI tests the merged result. Any other head, any doubt and
+# any error run both jobs. The route sends an honest fork pull request to ubuntu-latest (where
 # the ksp-refs check refuses it, because forks get no secrets), but it is NOT
 # the security boundary: a fork's pull_request run executes the fork's own
 # copy of this file, which can name the PC's labels directly. The boundary is
@@ -59,13 +70,29 @@ jobs:
     name: route C# jobs
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # checks: read lets the doc-only merge check read the `tests` result of
+    # earlier commits.
+    permissions:
+      contents: read
+      checks: read
     outputs:
       runs_on: ${{ steps.pick.outputs.runs_on }}
+      # `skip` only from the doc-only merge check below; anything else runs.
+      csharp: ${{ steps.docs_merge.outputs.csharp || 'run' }}
+      csharp_reason: ${{ steps.docs_merge.outputs.csharp_reason }}
     steps:
+      # Full history without file contents (a few seconds): the doc-only
+      # merge check walks the pull request's merges and re-does them with
+      # `git merge-tree`, which fetches the few blobs it needs on demand from
+      # the public repository.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ci_pick_runner.py
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            scripts/ci_pick_runner.py
+            scripts/ci_docs_merge.py
           sparse-checkout-cone-mode: false
 
       - name: Pick PC or cloud
@@ -80,9 +107,25 @@ jobs:
             echo 'runs_on="ubuntu-latest"' >> "$GITHUB_OUTPUT"
           fi
 
+      # Pull requests from this repository only: a push to main and a manual
+      # run always run both C# jobs. The script writes `csharp=run` on any
+      # error; a crash before it writes anything leaves the output empty,
+      # which the job output above reads as `run`.
+      - name: Skip the C# jobs after a doc-only merge of the base?
+        id: docs_merge
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # The base branch as fetched now, not the event payload's base sha.
+          BASE_REF: origin/${{ github.base_ref }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_docs_merge.py
+
   tests:
     name: tests (C# IL graph)
     needs: route
+    if: needs.route.outputs.csharp != 'skip'
     runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
     timeout-minutes: 30
     steps:
@@ -205,6 +248,7 @@ jobs:
   xunit:
     name: tests (xUnit)
     needs: route
+    if: needs.route.outputs.csharp != 'skip'
     runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
     timeout-minutes: 30
     steps:
@@ -327,9 +371,13 @@ jobs:
   # The required check. `if: always()` is load-bearing: a job skipped because
   # a needed job failed reports "skipped", and GitHub counts a skipped
   # required check as passed, so the gate must run and fail instead.
+  #
+  # The two C# jobs may instead be `skipped`, but only when the route job
+  # succeeded and its doc-only merge check said `skip` (see the header). A
+  # failed route also skips them; its output is then empty, so the gate fails.
   gate:
     name: tests
-    needs: [tests, xunit, harness, arch]
+    needs: [route, tests, xunit, harness, arch]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -337,13 +385,23 @@ jobs:
       # A matrix job's result is `success` only when every shard succeeded.
       - name: Every job passed
         env:
+          ROUTE_RESULT: ${{ needs.route.result }}
+          CSHARP: ${{ needs.route.outputs.csharp }}
+          CSHARP_REASON: ${{ needs.route.outputs.csharp_reason }}
           IL_RESULT: ${{ needs.tests.result }}
           XUNIT_RESULT: ${{ needs.xunit.result }}
           HARNESS_RESULT: ${{ needs.harness.result }}
           ARCH_RESULT: ${{ needs.arch.result }}
         run: |
           echo "tests (C# IL graph): $IL_RESULT; tests (xUnit): $XUNIT_RESULT; tests (harness): $HARNESS_RESULT; tests (arch map): $ARCH_RESULT"
-          [ "$IL_RESULT" = "success" ] && [ "$XUNIT_RESULT" = "success" ] && [ "$HARNESS_RESULT" = "success" ] && [ "$ARCH_RESULT" = "success" ]
+          csharp_ok=false
+          if [ "$IL_RESULT" = "success" ] && [ "$XUNIT_RESULT" = "success" ]; then
+            csharp_ok=true
+          elif [ "$ROUTE_RESULT" = "success" ] && [ "$CSHARP" = "skip" ] && [ "$IL_RESULT" = "skipped" ] && [ "$XUNIT_RESULT" = "skipped" ]; then
+            echo "C# jobs skipped: $CSHARP_REASON"
+            csharp_ok=true
+          fi
+          [ "$csharp_ok" = "true" ] && [ "$HARNESS_RESULT" = "success" ] && [ "$ARCH_RESULT" = "success" ]
 
   # Appends main's row to metrics.jsonl on the `metrics` branch
   # (scripts/arch/metrics_append.py; it creates the branch as an orphan when
