@@ -58,6 +58,7 @@ namespace Parsek
         internal const string RefusalImpactsBeforeSpawn = "path-ends-in-atmosphere-or-surface-before-spawn";
         internal const string RefusalSoiTransitionCap = "soi-transition-cap-before-spawn";
         internal const string RefusalExtrapolationFailed = "extrapolation-failed";
+        internal const string RefusalChildEncounterSearchIncomplete = "child-encounter-search-incomplete-before-spawn";
 
         /// <summary>
         /// Relative distance from a sphere-of-influence boundary within which a start state
@@ -212,6 +213,18 @@ namespace Parsek
             {
                 resolution.RefusalReason = RefusalExtrapolationFailed + ":" + extrapolated.failureReason;
                 resolution.RefusalUT = extrapolated.terminalUT;
+                return resolution;
+            }
+
+            // The encounter search spent its sample budget before the spawn UT (a long carry
+            // over many revolutions): a missed encounter would leave the vessel on the wrong
+            // conic, so the path is refused rather than guessed.
+            if (extrapolated.childEntrySearchIncomplete
+                && !(extrapolated.childEntrySearchStoppedUT >= spawnUT))
+            {
+                resolution.RefusalReason = RefusalChildEncounterSearchIncomplete;
+                resolution.RefusalUT = extrapolated.childEntrySearchStoppedUT;
+                resolution.BodyName = extrapolated.terminalBodyName;
                 return resolution;
             }
 
