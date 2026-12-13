@@ -357,8 +357,10 @@ Lifecycle
   scratch route is built completely before any stored field changes).
 - L3b A trim never runs while a run is under way, so no in-flight cargo is re-priced; counters and
   the Route History keep the old runs as they were recorded.
-- L3c Rewind / F9 across a trim: the trim is ordinary route-store state saved with the PARSEK
-  node, so a load restores whatever the save held (no ledger rows, logistics has no money).
+- L3c Rewind / F9 across a trim: the trim lives on the in-memory route, which every in-session
+  load (F9, a stock revert, a rewind, a Re-Fly start) keeps, so the trim survives it; the reconcile
+  only resets the loop cursors when the save's clock definition differs. A cold load reads the
+  route from the save, trimmed or not (no ledger rows, logistics has no money).
 - L3d Round-trip link: re-validated in Apply (2.1).
 - L3e `Add docked modules` adoption survives for endpoints that remain (2.1).
 - L4 Source refs: every recording from the tree root to the last dock stays a source (a Re-Fly of

@@ -1715,8 +1715,9 @@ the stored route (identity and runtime fields kept, caches reset, escrow dropped
 `RouteTrimmed` history row). The window numbers are the route's CARGO WINDOWS in dock
 order, 1-based, over the UNTRIMMED run (`RouteTrimService.CargoWindowIds`: a mid-tree
 origin's own dock window is number 1, then every stop): `start=stop:<n>` starts the run at
-that window's undock, `start=default` is the untrimmed start, `start=mining` is refused by
-the analysis (`trim-not-eligible harvest-start-not-built`); `end=<n>` ends at that window,
+that window's undock, `start=default` is the untrimmed start, `start=mining` starts it at
+the first mining window that fed the delivered tanks (refused `trim-not-eligible
+no-contributing-harvest` when nothing mined is delivered); `end=<n>` ends at that window,
 and `end=` at the last window is the untrimmed end. `start=default` with no `end=` undoes a
 trim. The same two args on `create` hand the choice to
 `RouteCreationService.CreatePausedFromCandidate`, so a created-trimmed route and a

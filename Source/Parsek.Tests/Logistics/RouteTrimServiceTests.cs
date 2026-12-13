@@ -136,9 +136,9 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("rows=5") && l.Contains("cargoWindows=2"));
         }
 
-        // catches: a row's end offer disagreeing with the analysis of that end, or the
-        // docked rows carrying the wrong stop manifests. (The analysis today accepts a
-        // Default-start run ending at a pickup-only stop; the rows follow it.)
+        // catches: a row's end offer disagreeing with the analysis of that end (the
+        // launch leg arrives at the pickup-only stop, where no route may end), or the
+        // docked rows carrying the wrong stop manifests.
         [Fact]
         public void Sections_KscShuttle_EndOfferFollowsTheAnalysis_ManifestsFollowTheStop()
         {
@@ -147,8 +147,9 @@ namespace Parsek.Tests.Logistics
             RouteAnalysisResult endAtB = RouteAnalysisEngine.AnalyzeTree(
                 tree, RouteAnalysisLogMode.Quiet, F.EndAt("w-b"));
 
-            Assert.Equal(endAtB.IsEligible, set.Rows[0].CanEndHere);
-            Assert.Equal(set.Rows[0].CanEndHere, set.Rows[0].EndRefusal == null);
+            Assert.False(endAtB.IsEligible);
+            Assert.False(set.Rows[0].CanEndHere);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, set.Rows[0].EndRefusal);
             Assert.Equal(40.0, set.Rows[1].Load["Ore"], 6);
             Assert.Equal(30.0, set.Rows[3].Delivery["Ore"], 6);
             Assert.Equal(50.0, set.Rows[3].Delivery["LiquidFuel"], 6);
@@ -170,6 +171,77 @@ namespace Parsek.Tests.Logistics
             Assert.False(string.IsNullOrEmpty(fromA.StartRefusal));
             Assert.True(set.Rows[2].CanEndHere, set.Rows[2].EndRefusal);
             Assert.True(fromA.CanEndHere, fromA.EndRefusal);
+        }
+
+        // catches (review finding 2): a row offering a start the builder refuses. A
+        // probe released in transit and recorded past the dock stretches the span, so
+        // the stop start analyses eligible but cannot be built; the row says so.
+        [Fact]
+        public void Sections_StartTheBuilderRefuses_NotOffered()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree();
+            tree.AddOrReplaceRecording(F.Leg("probe", 9, "C5", 0, 2000.0, 9000.0));
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "probe-bp",
+                Type = BranchPointType.JointBreak,
+                UT = 2000.0,
+                SplitCause = "DECOUPLE",
+                ParentRecordingIds = new List<string> { "transit" },
+                ChildRecordingIds = new List<string> { "probe" }
+            });
+            Assert.True(RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, F.StopAt("w-b")).IsEligible);
+
+            RouteTrimSectionSet set = Sections(tree);
+
+            RouteTrimSection flight = set.Rows[2];
+            Assert.Equal("w-b", flight.FromWindowId);
+            Assert.False(flight.CanStartHere);
+            Assert.Equal("origin-span-mismatch", flight.StartRefusal);
+            Assert.Equal("The recorded flight cannot be cut cleanly at that point.",
+                RouteTrimRefusals.Sentence(flight.StartRefusal));
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, F.StopAt("w-b"));
+            Assert.False(preview.Eligible);
+            Assert.Equal("origin-span-mismatch", preview.RefusalDetail);
+            Assert.Contains(logLines, l => l.Contains("probe eligible but build refused")
+                && l.Contains("reason=origin-span-mismatch"));
+        }
+
+        // catches (review finding 2): the start at a stop before a stop the clamp drops
+        // refused, or offered by the row while the preview refuses it.
+        [Fact]
+        public void Sections_StartBeforeADroppedStop_OfferedAndBuilds()
+        {
+            RecordingTree tree = F.BuildDroppedMiddleStopTree();
+
+            RouteTrimSectionSet set = Sections(tree);
+
+            RouteTrimSection flight = set.Rows[2];
+            Assert.Equal("w-b", flight.FromWindowId);
+            Assert.True(flight.CanStartHere, flight.StartRefusal);
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, F.StopAt("w-b"));
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+            Assert.Equal(F.ThirdDockUT, preview.SpanEndUT);
+        }
+
+        // catches (review finding 3): a route whose loop ends before the flight's last
+        // stop (the clamp dropped it) ticked to the last stop, so the window would show
+        // and re-apply a longer run than the route makes.
+        [Fact]
+        public void Sections_DerivedEnd_TicksStopAtTheRealEnd()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true, thirdWindow: F.KerbinFuelOnlyAtC());
+            Route route = BuildDefaultPausedRoute(tree);
+
+            RouteTrimApplyOutcome outcome = RouteTrimService.Apply(route, F.StopAt("w-b"), Context(tree, new List<RouteEvent>()));
+
+            Assert.True(outcome.Applied, outcome.Refusal + " " + outcome.RefusalDetail);
+            Assert.Equal("w-a", route.EndWindowId);
+            Assert.Equal(F.DeliveryDockUT, route.RecordedDockUT);
+            RouteTrimChoice current = RouteTrimService.CurrentChoice(route);
+            Assert.Equal("w-a", current.EndWindowId);
+            Assert.Equal(new[] { false, false, true, true, false, false, false },
+                RouteTrimService.TicksOf(Sections(tree, current).Rows));
         }
 
         // catches: the ticks not following a stored trim (start and end).
@@ -376,8 +448,8 @@ namespace Parsek.Tests.Logistics
                 new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
             Assert.False(harvest.Eligible);
             Assert.Equal(RouteTrimRefusals.NotEligible, harvest.Refusal);
-            Assert.Equal(RouteAnalysisEngine.TrimRefusal.HarvestStartNotBuilt, harvest.RefusalDetail);
-            Assert.Equal(RouteTrimRefusals.Sentence(RouteAnalysisEngine.TrimRefusal.HarvestStartNotBuilt),
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, harvest.RefusalDetail);
+            Assert.Equal(RouteTrimRefusals.Sentence(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest),
                 harvest.Sentence);
         }
 
@@ -438,6 +510,29 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(before, Serialize(route));
             Assert.Null(RouteTrimService.CurrentChoice(route));
+        }
+
+        // catches (review finding 4): Apply not copying the end window (or the start)
+        // of a trim that names both, so the stored choice would not rebuild the route.
+        [Fact]
+        public void Apply_StopStartWithEnd_StoresTheWholeChoice()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true);
+            Route route = BuildDefaultPausedRoute(tree);
+            RouteTrimChoice choice = F.EndAt("w-a", "w-b");
+
+            RouteTrimApplyOutcome outcome = RouteTrimService.Apply(route, choice, Context(tree, new List<RouteEvent>()));
+
+            Assert.True(outcome.Applied, outcome.Refusal + " " + outcome.RefusalDetail);
+            Assert.Equal(RouteStartKind.Stop, route.StartKind);
+            Assert.Equal("w-b", route.StartWindowId);
+            Assert.Equal("w-a", route.EndWindowId);
+            Assert.Equal(-1.0, route.SpanStartFloorUT);
+            Assert.Equal(F.DeliveryDockUT, route.RecordedDockUT);
+            RouteTrimChoice current = RouteTrimService.CurrentChoice(route);
+            Assert.Equal(RouteStartKind.Stop, current.Start.Kind);
+            Assert.Equal("w-b", current.Start.WindowId);
+            Assert.Equal("w-a", current.EndWindowId);
         }
 
         // catches: each standing refusal, in the gate order, leaving the route untouched.
@@ -576,6 +671,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CreationTreeRecordingIds):
                 case nameof(Route.RecordedDockUT):
                 case nameof(Route.RecordedOriginUndockUT):
+                case nameof(Route.SpanStartFloorUT):
                 case nameof(Route.StartKind):
                 case nameof(Route.StartWindowId):
                 case nameof(Route.EndWindowId):
@@ -761,7 +857,7 @@ namespace Parsek.Tests.Logistics
                 new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
             Assert.Null(refused.Route);
             Assert.Equal(RouteTrimRefusals.NotEligible, refused.RejectReason);
-            Assert.Equal(RouteAnalysisEngine.TrimRefusal.HarvestStartNotBuilt, refused.TrimRefusalDetail);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, refused.TrimRefusalDetail);
             Assert.Equal(2, RouteStore.CommittedRoutes.Count);
         }
 

@@ -207,6 +207,9 @@ namespace Parsek.Logistics
             if (route.RecordedOriginUndockUT != -1.0)
                 node.AddValue("recordedOriginUndockUT",
                     route.RecordedOriginUndockUT.ToString("R", ic));
+            // Sparse (plan-route-loop-start-choice.md 2.4): -1 = no span floor, omit.
+            if (route.SpanStartFloorUT != -1.0)
+                node.AddValue("spanStartFloorUT", route.SpanStartFloorUT.ToString("R", ic));
             // Sparse loop start (plan-route-loop-start-choice.md 2.6): omitted on a
             // Default route. The kind is written as its number so a value from a
             // newer build round-trips unchanged.
@@ -418,6 +421,8 @@ namespace Parsek.Logistics
             TryParseDoubleWithDefault(node.GetValue("recordedDockUT"), inv, ic, -1.0, out route.RecordedDockUT);
             TryParseDoubleWithDefault(node.GetValue("recordedOriginUndockUT"), inv, ic, -1.0,
                 out route.RecordedOriginUndockUT);
+            TryParseDoubleWithDefault(node.GetValue("spanStartFloorUT"), inv, ic, -1.0,
+                out route.SpanStartFloorUT);
             TryParseInt(node.GetValue("startKind"), ic, (int)RouteStartKind.Default, out int startKind);
             route.StartKind = (RouteStartKind)startKind;
             route.StartWindowId = NullIfEmpty(node.GetValue("startWindowId"));

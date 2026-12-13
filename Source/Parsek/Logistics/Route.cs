@@ -507,6 +507,17 @@ namespace Parsek.Logistics
         public double RecordedOriginUndockUT = -1.0;
 
         /// <summary>
+        /// The UT the route's loop starts at inside a recording: T, the first
+        /// contributing harvest window's open, on a mining-site start
+        /// (<see cref="RouteStartKind.Harvest"/>, plan-route-loop-start-choice.md
+        /// 2.4). The backing mission clips every member window to start at or
+        /// after it (<c>Mission.SpanStartFloorUT</c>), and the M-MIS-9 freeze
+        /// re-derives the start-side trim from it. Default -1 (no floor); sparse
+        /// in the codec; part of the clock definition.
+        /// </summary>
+        public double SpanStartFloorUT = -1.0;
+
+        /// <summary>
         /// Where the route's loop starts (plan-route-loop-start-choice.md 2.1):
         /// Default (the automatic origin) or Stop (the undock of
         /// <see cref="StartWindowId"/>, a stop-start route whose origin debit is
