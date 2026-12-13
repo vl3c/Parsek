@@ -49,6 +49,12 @@ namespace Parsek
 
         private TrajectoryPlaybackFlags[] cachedFlags;
 
+        // Times ComputePlaybackFlags as a whole and its slowest iteration (todo
+        // PLAYBACK-FLAGS-STALL-UNTIMED); ParsekFlight's frame-gap watchdog reads LastPass.
+        private readonly PlaybackFlagsPassTimer playbackFlagsPassTimer = new PlaybackFlagsPassTimer();
+
+        internal PlaybackFlagsPassSample LastPlaybackFlagsPass => playbackFlagsPassTimer.LastPass;
+
         // Per-committed-index relay window inputs, filled by ComputePlaybackFlags.
         private GhostCommNetEligibilityInput[] ghostCommNetInputs = new GhostCommNetEligibilityInput[0];
 
@@ -1642,6 +1648,8 @@ namespace Parsek
             double currentUT,
             ReFlySessionMarker activeReFlyMarker)
         {
+            var passTimer = playbackFlagsPassTimer;
+            passTimer.BeginPass(committed.Count);
             var flags = new TrajectoryPlaybackFlags[committed.Count];
             if (ghostCommNetInputs == null || ghostCommNetInputs.Length != committed.Count)
                 ghostCommNetInputs = new GhostCommNetEligibilityInput[committed.Count];
@@ -1673,8 +1681,10 @@ namespace Parsek
             string liveRecorderRecordingId = ResolveLiveRecorderRecordingId();
             double continuationHoldLookahead = GhostCommNetMath.HoldPredictionLookaheadSeconds(
                 GhostCommNetMath.FlightHoldPredictionTickSeconds, TimeWarp.CurrentRate);
+            passTimer.MarkLoopStart();
             for (int i = 0; i < committed.Count; i++)
             {
+                passTimer.BeginIteration();
                 var rec = committed[i];
                 bool hasData = GhostPlaybackEngine.HasRenderableGhostData(rec);
 
@@ -1782,6 +1792,7 @@ namespace Parsek
                     externalVesselSuppressed,
                     supersededByRelation,
                     rewindRetired);
+                passTimer.MarkPre();
 
                 bool liveSameLaunchVesselPresent =
                     GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec);
@@ -1792,6 +1803,7 @@ namespace Parsek
                 var chainSuppressed = host.activeGhostChains != null
                     ? GhostPlaybackLogic.ShouldSuppressSpawnForChain(host.activeGhostChains, rec)
                     : (suppressed: false, reason: "");
+                passTimer.MarkSpawn();
 
                 bool liveFlownRecording = GhostPlaybackLogic.IsLiveFlownRecording(
                     rec.RecordingId, activeReFlyRecordingId, liveRecorderRecordingId);
@@ -1875,6 +1887,7 @@ namespace Parsek
                         "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, timelineInactiveIds);
                 }
                 ghostCommNetInputs[i] = commNetInput;
+                passTimer.MarkCommNet();
 
                 flags[i] = new TrajectoryPlaybackFlags
                 {
@@ -1909,6 +1922,7 @@ namespace Parsek
                         && SessionSuppressionState.IsSuppressedRecordingIndex(i),
                     anchorReFlyUnstable = anchorReFlyUnstable,
                 };
+                passTimer.EndIteration(i, rec.RecordingId);
             }
             // One batched, rate-limited summary instead of one line per suppressed
             // recording. Shared key + VerboseRateLimited hard-caps the rate so the
@@ -1951,6 +1965,7 @@ namespace Parsek
                     5.0);
             }
             LogReFlyAnchorHoldTransitions(frame);
+            passTimer.EndPass(frame);
             return flags;
         }
 

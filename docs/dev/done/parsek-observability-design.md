@@ -243,6 +243,17 @@ These are cheap in-memory traversals but still on-demand, not per-frame.
 
 The Stopwatch overhead is ~50ns per Start/Stop call. With 6 measurement pairs per frame (1 outer + 5 inner subsections = 12 Start/Stop calls), that's ~600ns — negligible vs. the ~1-5ms playback cost being measured.
 
+**Playback flags pass and frame gaps** (todo PLAYBACK-FLAGS-STALL-UNTIMED). The frame budget stopwatch above covers the engine phases only; the flight host builds the per-recording playback flags (`ParsekFlightPlaybackHost.ComputePlaybackFlags`, every committed recording every frame) before the engine runs, outside it. `PlaybackFlagsPassTimer` (`Source/Parsek/Diagnostics/PlaybackStallDiagnostics.cs`) times that pass with `Stopwatch.GetTimestamp` reads only (no allocation, no per-frame log): the whole pass, the setup before the loop, and the slowest single iteration kept as values (index, recording id, and its four parts: `pre` = the suppression, scope and skip-reason decisions; `spawn` = the end-spawn and chain-suppression decisions; `commnet` = the Re-Fly settle, chain end and ghost CommNet inputs with the continuation hold; `flags` = the flags record), plus the `GC.CollectionCount(0/1/2)` deltas across the pass. A pass over 250 ms warns (`WarnRateLimited`, key `playback-flags-pass`, 5 s):
+
+`[Parsek][WARN][Diagnostics] Playback flags pass slow: total={ms}ms setup={ms}ms recordings={n} slowest={ms}ms index={i} rec={id} (pre={ms}ms spawn={ms}ms commnet={ms}ms flags={ms}ms) gc0=+{n} gc1=+{n} gc2=+{n} frame={frame}`
+
+`FrameGapWatchdog` (same file) ticks at the top of `ParsekFlight.Update` (after the scene-change early-out; one instance per flight scene, whose first tick only sets the baseline) and warns when the real time since the previous tick exceeds 2 s (`WarnRateLimited`, key `frame-gap`, 5 s), with the GC deltas across the gap, `GC.GetTotalMemory(false)` and, when the previous tick's frame ran the flags pass (the pass runs later in the same Update, so it lies inside the gap), that pass's numbers:
+
+`[Parsek][WARN][Diagnostics] Frame gap: {s}s between flight Updates (frame {a} -> {b}) gc0=+{n} gc1=+{n} gc2=+{n} managedHeap={MiB}MiB; playbackFlagsPass total={ms}ms slowest={ms}ms index={i} rec={id} (pre=... spawn=... commnet=... flags=...) recordings={n} passGc0=+{n} passGc1=+{n} passGc2=+{n}` (or `; playbackFlagsPass=none-in-gap`).
+
+A gap with the pass total near the gap names a Parsek stall and its recording; a gap with `gc2=+1` and a small pass total names a full collection; a gap with neither is a stall elsewhere (stock, another mod, a synchronous save, or a window that stopped updating).
+
+
 **Recording frame budget** is collected every physics frame inside the Harmony postfix (`PhysicsFramePatch`):
 1. Start outer Stopwatch before sampling logic
 2. Stop after all polling + point recording completes
