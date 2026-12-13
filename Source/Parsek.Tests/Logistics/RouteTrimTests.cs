@@ -168,10 +168,50 @@ namespace Parsek.Tests.Logistics
             };
         }
 
+        // Depot A that receives only the Kerbin LiquidFuel 50 (80 -> 30): Ore 40 stays
+        // aboard, so a stop start at w-b clamps this stop away.
+        internal static RouteConnectionWindow KerbinFuelOnlyAtA()
+        {
+            RouteConnectionWindow w = DeliverAtA();
+            w.UndockTransportResources = R(("Ore", 40.0), ("LiquidFuel", 30.0));
+            w.UndockEndpointResources = R(("Ore", 0.0), ("LiquidFuel", 50.0));
+            return w;
+        }
+
+        // Depot C, after a Kerbin-fuel-only stop at A: delivers the Ore 40 (40 -> 0).
+        internal static RouteConnectionWindow OreAtC()
+        {
+            RouteConnectionWindow w = DeliverAtC();
+            w.DockTransportResources = R(("Ore", 40.0), ("LiquidFuel", 30.0));
+            w.UndockTransportResources = R(("Ore", 0.0), ("LiquidFuel", 30.0));
+            w.DockEndpointResources = R(("Ore", 0.0));
+            w.UndockEndpointResources = R(("Ore", 40.0));
+            return w;
+        }
+
+        // Depot C picks nothing up and receives only the Kerbin LiquidFuel 30 (30 -> 0).
+        internal static RouteConnectionWindow KerbinFuelOnlyAtC()
+        {
+            RouteConnectionWindow w = DeliverAtC();
+            w.UndockTransportResources = R(("Ore", 10.0), ("LiquidFuel", 0.0));
+            w.UndockEndpointResources = R(("Ore", 0.0), ("LiquidFuel", 30.0));
+            return w;
+        }
+
+        // Depot C only gives: Ore 10 loaded (depot 10 -> 0, transport 10 -> 20).
+        internal static RouteConnectionWindow PickupOnlyAtC()
+        {
+            RouteConnectionWindow w = DeliverAtC();
+            w.UndockTransportResources = R(("Ore", 20.0), ("LiquidFuel", 30.0));
+            w.DockEndpointResources = R(("Ore", 10.0));
+            w.UndockEndpointResources = R(("Ore", 0.0));
+            return w;
+        }
+
         internal static RecordingTree BuildKscShuttleTree(
             bool kscRoot = true, bool withStages = true,
             RouteConnectionWindow startWindow = null, RouteConnectionWindow deliveryWindow = null,
-            bool thirdStop = false)
+            bool thirdStop = false, RouteConnectionWindow thirdWindow = null)
         {
             Recording root = Leg("root", 0, "C0", 0, 0.0, 1000.0);
             if (kscRoot)
@@ -258,7 +298,7 @@ namespace Parsek.Tests.Logistics
                 // and LiquidFuel 30 delivered); undock@3800: final continues,
                 // depotC peels.
                 Recording dockedC = Leg("dockedC", 9, "C0", 5, ThirdDockUT, 3800.0);
-                dockedC.RouteConnectionWindows = new List<RouteConnectionWindow> { DeliverAtC() };
+                dockedC.RouteConnectionWindows = new List<RouteConnectionWindow> { thirdWindow ?? DeliverAtC() };
                 tree.AddOrReplaceRecording(dockedC);
                 tree.AddOrReplaceRecording(Leg("final", 10, "C0", 6, 3800.0, 4200.0));
                 tree.AddOrReplaceRecording(Leg("depotC", 11, "C5", 0, 3800.0, 4000.0));
@@ -300,14 +340,15 @@ namespace Parsek.Tests.Logistics
             };
         }
 
-        internal static RouteBuilder.RouteBuildOutcome BuildStop(RecordingTree tree, string windowId = "w-b")
+        internal static RouteBuilder.RouteBuildOutcome BuildStop(RecordingTree tree, string windowId = "w-b",
+            double interval = 1000.0)
         {
             RouteTrimChoice choice = StopAt(windowId);
             RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
                 tree, RouteAnalysisLogMode.Diagnostic, choice);
             Assert.True(analysis.IsEligible,
                 $"stop-start analysis must be eligible, got {analysis.Status} reason={analysis.TrimRefusalReason}");
-            return RouteBuilder.BuildRoute(analysis, tree, Inputs(), Game.Modes.SANDBOX,
+            return RouteBuilder.BuildRoute(analysis, tree, Inputs(interval), Game.Modes.SANDBOX,
                 trim: choice);
         }
 
@@ -532,9 +573,9 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteAnalysisEngine.TrimRefusal.StartIsDefaultOrigin, result.TrimRefusalReason);
         }
 
-        // catches: the mining start being reached before Step C builds it.
+        // catches: a mining start offered on a flight that mined nothing.
         [Fact]
-        public void Analyze_HarvestStart_NotBuiltYet_Refused()
+        public void Analyze_HarvestStart_NothingMined_Refused()
         {
             RecordingTree tree = BuildKscShuttleTree();
 
@@ -543,10 +584,10 @@ namespace Parsek.Tests.Logistics
                 new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
 
             Assert.False(result.IsEligible);
-            Assert.Equal(RouteAnalysisEngine.TrimRefusal.HarvestStartNotBuilt, result.TrimRefusalReason);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, result.TrimRefusalReason);
             // A Quiet caller still gets the verdict line (rate-limited).
             Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim refused")
-                && l.Contains("reason=harvest-start-not-built"));
+                && l.Contains("reason=no-contributing-harvest"));
         }
 
         // catches (C7 through the analysis): stored parts follow the same clamp.
@@ -792,24 +833,192 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: the intermediate-stop depot offshoot of a multi-stop stop start
-        // staying drawn (it would stretch the span past the last dock).
+        // staying drawn (it would stretch the span past the last dock); the undocks
+        // are read from the tree between the start and the loop's last dock.
         [Fact]
         public void StopStartExclusion_IntermediateDepotOffshoot_Excluded()
         {
-            RecordingTree tree = BuildKscShuttleTree();
+            RecordingTree tree = BuildKscShuttleTree(thirdStop: true);
 
-            HashSet<string> without = RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
-                tree, StartUndockUT, new List<double>());
-            HashSet<string> with = RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
-                tree, StartUndockUT, new List<double> { DeliveryDockUT });
+            HashSet<string> toA = RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
+                tree, StartUndockUT, DeliveryDockUT);
+            HashSet<string> toC = RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
+                tree, StartUndockUT, ThirdDockUT);
 
-            Assert.DoesNotContain("depotA", without);
-            Assert.Contains("depotA", with);
-            Assert.Contains("xfer", with);
-            Assert.Contains("stage", with);
-            Assert.DoesNotContain(with, k => k.StartsWith("transit", StringComparison.Ordinal));
+            Assert.DoesNotContain("depotA", toA);
+            Assert.Contains("depotA", toC);
+            Assert.Contains("xfer", toC);
+            Assert.Contains("stage", toC);
+            Assert.DoesNotContain(toC, k => k.StartsWith("transit", StringComparison.Ordinal));
+            Assert.DoesNotContain(toC, k => k.StartsWith("survivor", StringComparison.Ordinal));
+            Assert.DoesNotContain("depotC", toC);
         }
-    
+
+        // The finding-2 tree: three stops, depot A receives only Kerbin fuel (a stop
+        // start at w-b clamps it away, though the transport still docks there in the
+        // recording), depot C receives the Ore, and depot A's own leg lives on long
+        // after the undock (a real depot is recorded to the end of the mission).
+        internal static RecordingTree BuildDroppedMiddleStopTree()
+        {
+            RecordingTree tree = BuildKscShuttleTree(deliveryWindow: KerbinFuelOnlyAtA(),
+                thirdStop: true, thirdWindow: OreAtC());
+            tree.Recordings["depotA"].ExplicitEndUT = 60000.0;
+            return tree;
+        }
+
+        // catches (review finding 2): a stop the clamp drops leaving its depot
+        // offshoot drawn, so the build refused a start the analysis offered
+        // (origin-span-mismatch, span end 60000 vs the dock at 3500).
+        [Fact]
+        public void Build_StopStart_ClampDropsTheMiddleStop_DepotOffshootExcludedAndBuilds()
+        {
+            RecordingTree tree = BuildDroppedMiddleStopTree();
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, StopAt("w-b"));
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} {analysis.TrimRefusalReason}");
+            RouteAnalysisStop only = Assert.Single(analysis.Stops);
+            Assert.Equal("w-c", only.ConnectionWindow.WindowId);
+            Assert.Null(analysis.EndWindowId);
+
+            RouteBuilder.RouteBuildOutcome outcome = BuildStop(tree, interval: 3000.0);
+
+            Assert.True(outcome.Route != null, "reject " + outcome.RejectReason);
+            Route route = outcome.Route;
+            Assert.Equal(ThirdDockUT, route.RecordedDockUT);
+            Assert.Equal(ThirdDockUT - StartUndockUT, route.TransitDuration);
+            Assert.Contains("depotA", route.ExcludedIntervalKeys);
+            Assert.Null(route.EndWindowId);
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(
+                tree, route.ExcludedIntervalKeys, out double start, out double end));
+            Assert.Equal(StartUndockUT, start, 3);
+            Assert.Equal(ThirdDockUT, end, 3);
+        }
+
+        // catches (review finding 2, M-MIS-9 freeze): the auto-exclude prong reading
+        // the kept stops, so a dropped stop's depot offshoot would draw again.
+        [Fact]
+        public void AutoExclude_StopStart_ClampDroppedMiddleStop_RederivesItsDepotOffshoot()
+        {
+            RecordingTree tree = BuildDroppedMiddleStopTree();
+            Route route = BuildStop(tree, interval: 3000.0).Route;
+            Assert.NotNull(route);
+            Assert.Single(route.Stops);
+            route.ExcludedIntervalKeys.Remove("depotA");
+
+            HashSet<string> auto = RouteBackingMission.ComputeAutoExcludedNewIntervalKeys(tree, route);
+
+            Assert.Contains("depotA", auto);
+        }
+
+        // catches (review finding 2, mining start): the harvest-start exclusions not
+        // cutting an intermediate depot's offshoot the route never visits.
+        [Fact]
+        public void HarvestStartExclusion_IntermediateDepotOffshoot_ReadFromTheTree()
+        {
+            RecordingTree tree = BuildDroppedMiddleStopTree();
+
+            HashSet<string> keys = RouteBackingMission.ComputeHarvestStartExcludedIntervalKeys(
+                tree, 2000.0, new List<string> { "dockedC" }, ThirdDockUT);
+
+            Assert.Contains("depotA", keys);
+            Assert.Contains("depotB", keys);
+            Assert.DoesNotContain(keys, k => k.StartsWith("transit", StringComparison.Ordinal));
+            Assert.DoesNotContain(keys, k => k.StartsWith("survivor", StringComparison.Ordinal));
+        }
+
+        // The PR #3177 shape at an intermediate stop: the docked recording keeps the
+        // STATION's identity (the undock lists the station first, the continuing
+        // vessel), so the transport's line follows the station out of the undock (the
+        // station's leg is a /segN interval of the carrier line) and the transport's
+        // continuation heads a new line. At the start stop the transport keeps its
+        // identity, so the carrier line is found as usual. No chain ids, branch points
+        // by id.
+        //   launchC  C [111..155]    -> dock0 (the start: loads)
+        //   dockedB  C [155..212]    -> undock0: stationB (B, peels), transC (C)
+        //   transC   C [212..274]    -> dock1 (the intermediate stop)
+        //   dockedA  A [274..335]    -> undock1: stationA (A, lives on), transD (C)
+        //   transD   C [335..400]    -> dock2 (the last stop)
+        //   dockedD  C [400..450]    -> undock2: tailC (C), stationD (D)
+        private static RecordingTree BuildStationIdentityThreeDockTree()
+        {
+            Recording Rec(string id, string vessel, uint pid, double start, double end,
+                string parentBp, string childBp)
+            {
+                return new Recording
+                {
+                    RecordingId = id, TreeId = "tree-dominant", VesselName = vessel, VesselPersistentId = pid,
+                    StartBodyName = "Mun", ExplicitStartUT = start, ExplicitEndUT = end,
+                    ParentBranchPointId = parentBp, ChildBranchPointId = childBp
+                };
+            }
+            BranchPoint Bp(string id, BranchPointType type, string parent, string[] children, double ut)
+            {
+                return new BranchPoint
+                {
+                    Id = id, Type = type, UT = ut,
+                    SplitCause = type == BranchPointType.Undock ? "UNDOCK" : null,
+                    ParentRecordingIds = new List<string> { parent },
+                    ChildRecordingIds = new List<string>(children)
+                };
+            }
+            var tree = new RecordingTree { Id = "tree-dominant", RootRecordingId = "launchC" };
+            foreach (Recording r in new[]
+            {
+                Rec("launchC", "C", 1, 111, 155, null, "bp-dock0"),
+                Rec("dockedB", "C", 1, 155, 212, "bp-dock0", "bp-undock0"),
+                Rec("stationB", "B", 2, 212.5, 227, "bp-undock0", null),
+                Rec("transC", "C", 1, 212, 274, "bp-undock0", "bp-dock1"),
+                Rec("dockedA", "A", 3, 274, 335, "bp-dock1", "bp-undock1"),
+                Rec("stationA", "A", 3, 335.5, 60000, "bp-undock1", null),
+                Rec("transD", "C", 1, 335, 400, "bp-undock1", "bp-dock2"),
+                Rec("dockedD", "C", 1, 400, 450, "bp-dock2", "bp-undock2"),
+                Rec("tailC", "C", 1, 450, 470, "bp-undock2", null),
+                Rec("stationD", "D", 4, 450.5, 460, "bp-undock2", null)
+            })
+                tree.Recordings[r.RecordingId] = r;
+            tree.BranchPoints.Add(Bp("bp-dock0", BranchPointType.Dock, "launchC", new[] { "dockedB" }, 155));
+            tree.BranchPoints.Add(Bp("bp-undock0", BranchPointType.Undock, "dockedB", new[] { "transC", "stationB" }, 212));
+            tree.BranchPoints.Add(Bp("bp-dock1", BranchPointType.Dock, "transC", new[] { "dockedA" }, 274));
+            tree.BranchPoints.Add(Bp("bp-undock1", BranchPointType.Undock, "dockedA", new[] { "stationA", "transD" }, 335));
+            tree.BranchPoints.Add(Bp("bp-dock2", BranchPointType.Dock, "transD", new[] { "dockedD" }, 400));
+            tree.BranchPoints.Add(Bp("bp-undock2", BranchPointType.Undock, "dockedD", new[] { "tailC", "stationD" }, 450));
+            return tree;
+        }
+
+        // catches (review finding 2): the intermediate station's leg missed when it is
+        // a /segN interval of the carrier line (RootsAtUndockChild alone matches only
+        // an interval the station leg heads, and the carrier check keeps the line),
+        // stretching the span to 60000.
+        [Fact]
+        public void StopStartExclusion_StationIdentityLeg_SegIntervalExcluded()
+        {
+            RecordingTree tree = BuildStationIdentityThreeDockTree();
+            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            List<MissionCompositionNode> roots = MissionCompositionBuilder.Build(structure);
+            RouteBackingMission.CollectSpanOffshoots(tree, structure, roots, 213.0, 400.0,
+                out HashSet<string> legs, out HashSet<string> stationKeys);
+            Assert.Contains("stationA", legs);
+            Assert.DoesNotContain("transD", legs);
+            Assert.NotEmpty(stationKeys);
+            Assert.DoesNotContain(stationKeys, k => k.StartsWith("stationA", StringComparison.Ordinal));
+
+            // The builder's composition for a stop start: the end trim, the start trim
+            // and the stop-start exclusions.
+            HashSet<string> excluded = RouteBackingMission.ComputeExcludedIntervalKeys(tree, 400.0, 111.0);
+            excluded.UnionWith(RouteBackingMission.ComputeStartExcludedIntervalKeys(tree, 212.0));
+            excluded.UnionWith(RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, 212.0, 400.0));
+
+            Assert.True(stationKeys.IsSubsetOf(excluded), "station keys not excluded");
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(tree, excluded, out double start, out double end));
+            Assert.True(Math.Abs(end - 400.0) < 1e-3, "end=" + end.ToString("R", CultureInfo.InvariantCulture)
+                + " excluded=[" + string.Join(",", excluded) + "] stationKeys=[" + string.Join(",", stationKeys)
+                + "] legs=[" + string.Join(",", legs) + "] stopKeys=["
+                + string.Join(",", RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, 212.0, 400.0)) + "]");
+            Assert.True(Math.Abs(start - 212.0) < 1.0, "start " + start.ToString("R", CultureInfo.InvariantCulture));
+            // The transporter's own leg after the intermediate undock stays drawn.
+            Assert.DoesNotContain("transD", excluded);
+        }
+
         // -----------------------------------------------------------------
         // End choice (the loop ends at an earlier stop than the last)
         // -----------------------------------------------------------------
@@ -972,6 +1181,133 @@ namespace Parsek.Tests.Logistics
 
             Assert.Null(outcome.Route);
             Assert.Equal("trim-choice-mismatch", outcome.RejectReason);
+        }
+
+        // -----------------------------------------------------------------
+        // The loop's end stop (review findings 1 and 3)
+        // -----------------------------------------------------------------
+
+        // catches (finding 1): a Default-start run ending at the pickup-only stop
+        // (a route that delivers nothing) analysed eligible, while the untrimmed
+        // analysis of the same tree is untouched.
+        [Fact]
+        public void Analyze_DefaultStart_EndAtAPickupOnlyStop_Refused()
+        {
+            RecordingTree tree = BuildKscShuttleTree();
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-b"));
+
+            Assert.False(result.IsEligible);
+            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, result.Status);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, result.TrimRefusalReason);
+            Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim refused reason=end-stop-delivers-nothing"));
+            Assert.Equal("A route must end at a stop that receives cargo.",
+                RouteTrimRefusals.Sentence(result.TrimRefusalReason));
+
+            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(tree);
+            Assert.True(whole.IsEligible, $"got {whole.Status}");
+            Assert.Equal(2, whole.Stops.Count);
+        }
+
+        // catches (finding 1): a stop start whose last kept stop only picks up,
+        // with the end asked for or left to the flight, building a route that ends
+        // by loading cargo it never delivers.
+        [Fact]
+        public void Analyze_StopStart_EndsAtAPickupOnlyStop_Refused()
+        {
+            RecordingTree tree = BuildKscShuttleTree(thirdStop: true, thirdWindow: PickupOnlyAtC());
+
+            RouteAnalysisResult implicitEnd = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, StopAt("w-b"));
+            Assert.False(implicitEnd.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, implicitEnd.TrimRefusalReason);
+
+            RouteAnalysisResult explicitEnd = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-c", startWindowId: "w-b"));
+            Assert.False(explicitEnd.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, explicitEnd.TrimRefusalReason);
+
+            RouteAnalysisResult defaultEnd = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-c"));
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, defaultEnd.TrimRefusalReason);
+
+            RouteAnalysisResult atA = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-a", startWindowId: "w-b"));
+            Assert.True(atA.IsEligible, $"got {atA.Status} {atA.TrimRefusalReason}");
+        }
+
+        // catches (finding 1): an explicit end whose stop the clamp drops (it
+        // receives only Kerbin cargo) analysed as a route ending at an earlier stop.
+        [Fact]
+        public void Analyze_StopStart_ExplicitEndTheClampDrops_Refused()
+        {
+            RecordingTree tree = BuildKscShuttleTree(thirdStop: true, thirdWindow: KerbinFuelOnlyAtC());
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, EndAt("w-c", startWindowId: "w-b"));
+
+            Assert.False(result.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, result.TrimRefusalReason);
+        }
+
+        // catches (finding 3): the clamp dropping the flight's last stop leaving the
+        // stored end empty while the loop ends at an earlier stop, so the stored choice
+        // would rebuild a different route.
+        [Fact]
+        public void Build_StopStart_ClampDropsTheLastStop_EndIsDerivedAndStored()
+        {
+            RecordingTree tree = BuildKscShuttleTree(thirdStop: true, thirdWindow: KerbinFuelOnlyAtC());
+
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, StopAt("w-b"));
+
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} {analysis.TrimRefusalReason}");
+            Assert.Equal("w-a", analysis.EndWindowId);
+            Assert.True(analysis.EndWindowDerived);
+            RouteAnalysisStop only = Assert.Single(analysis.Stops);
+            Assert.Equal("w-a", only.ConnectionWindow.WindowId);
+            Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim loop end derived endWindow=w-a"));
+
+            Route fromNoEnd = RouteBuilder.BuildRoute(analysis, tree, Inputs(), Game.Modes.SANDBOX,
+                idFactory: () => "fixed", trim: StopAt("w-b")).Route;
+            Assert.NotNull(fromNoEnd);
+            Assert.Equal("w-a", fromNoEnd.EndWindowId);
+            Assert.Equal(DeliveryDockUT, fromNoEnd.RecordedDockUT);
+
+            RouteTrimChoice stored = RouteTrimService.CurrentChoice(fromNoEnd);
+            Assert.Equal("w-a", stored.EndWindowId);
+            RouteAnalysisResult again = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic, stored);
+            Assert.True(again.IsEligible);
+            Assert.False(again.EndWindowDerived);
+            Route fromStored = RouteBuilder.BuildRoute(again, tree, Inputs(), Game.Modes.SANDBOX,
+                idFactory: () => "fixed", trim: stored).Route;
+            Assert.NotNull(fromStored);
+            fromNoEnd.CreatedUT = fromStored.CreatedUT = 0.0;
+            var a = new ConfigNode("ROUTE");
+            var b = new ConfigNode("ROUTE");
+            fromNoEnd.SerializeInto(a);
+            fromStored.SerializeInto(b);
+            Assert.Equal(b.ToString(), a.ToString());
+        }
+
+        // catches (finding 3): the builder accepting a derived end for a choice that
+        // named another end, or refusing the derived end for a choice that named none.
+        [Fact]
+        public void TrimChoiceMatchesAnalysis_DerivedEnd()
+        {
+            var analysis = new RouteAnalysisResult
+            {
+                StartKind = RouteStartKind.Stop,
+                StartWindowId = "w-b",
+                EndWindowId = "w-a",
+                EndWindowDerived = true
+            };
+            Assert.True(RouteBuilder.TrimChoiceMatchesAnalysis(StopAt("w-b"), analysis));
+            Assert.True(RouteBuilder.TrimChoiceMatchesAnalysis(EndAt("w-a", startWindowId: "w-b"), analysis));
+            Assert.False(RouteBuilder.TrimChoiceMatchesAnalysis(EndAt("w-c", startWindowId: "w-b"), analysis));
+            analysis.EndWindowDerived = false;
+            Assert.False(RouteBuilder.TrimChoiceMatchesAnalysis(StopAt("w-b"), analysis));
         }
     }
 }

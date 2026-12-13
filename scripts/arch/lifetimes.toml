@@ -756,6 +756,13 @@ registered = "scene: the enabled emitters of the scene's ghosts; OnEnable adds, 
 totalShift = "process: running sum of origin shifts, read only as a difference of two of its values; it never needs a reset"
 
 [[type]]
+name = "Parsek.Patches.GhostIconClickPatch"
+reason = "the flight map ghost icon click (the ghost icon menu: Focus / Set As Target / Watch)"
+[type.fields]
+currentGhostMenuRecordingIndex = "scene: the committed index the standing icon menu was opened for; read only while that menu stands (CurrentGhostMenuRecordingIndex), and the next open replaces it"
+currentGhostMenuWatchButton = "scene: the standing icon menu's Watch entry; read only while that menu stands (CurrentGhostMenuWatchButton), and the next open replaces it"
+
+[[type]]
 name = "Parsek.Patches.AlarmAppSwitchToMarkPatch"
 default = "process"
 reason = "the Alarm Clock app's Switch To mark: a decision cache keyed on the selected alarm's vessel pid and RecordingStore.StateVersion, re-decided at least once a second (AlarmAppSwitchTo.NeedsReevaluation), so a load or a commit never reads a stale entry for longer than that second"

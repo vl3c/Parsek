@@ -258,7 +258,7 @@ namespace Parsek
             //      exclusions every window spans the whole vessel (no behavior change).
             var memberWindowByIndex = ComputeTrimmedMemberWindows(
                 view, compRoots, committed, mission.ExcludedIntervalKeys, indexById,
-                out int vesselWindowCount, out int skippedNotCommitted);
+                out int vesselWindowCount, out int skippedNotCommitted, mission.SpanStartFloorUT);
 
             // M-MIS-8: merge the included cross-tree PARTNER-JOURNEY members (the docked stretch
             // + the partner's post-undock offshoot, derived from the foreign controller's tree
@@ -444,7 +444,8 @@ namespace Parsek
             else if (bodyInfo != null)
             {
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
-                    view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo);
+                    view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
+                    mission.SpanStartFloorUT);
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // Looped station dock step 3: lock the station constraint to the live station (or
                 // add one from a foreign Dock branch point) when the live station still passes
@@ -1853,14 +1854,15 @@ namespace Parsek
             List<MissionCompositionNode> compRoots,
             IReadOnlyList<Recording> committed,
             ICollection<string> excludedIntervalKeys,
-            IBodyInfo bodyInfo)
+            IBodyInfo bodyInfo,
+            double spanStartFloorUT = -1.0)
         {
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = null;
             if (committed != null && bodyInfo != null)
                 memberWindows = ComputeTimingMemberWindows(
                     ComputeTrimmedMemberWindows(
                         view, compRoots, committed, excludedIntervalKeys, null,
-                        out _, out _),
+                        out _, out _, spanStartFloorUT),
                     committed);
             return MissionPeriodicity.ExtractConstraints(view, memberWindows, committed, bodyInfo);
         }
@@ -1947,7 +1949,11 @@ namespace Parsek
         /// outside the window is dropped, and the first claimant wins on duplicate RecordingIds.
         /// <paramref name="indexById"/> is the committed RecordingId -> index map (pass the shared one
         /// from <see cref="Build"/>, or null to build it here). Empty exclusions => every window spans
-        /// the whole vessel, so each member keeps its full range. Pure: no Unity, no shared state.
+        /// the whole vessel, so each member keeps its full range. A positive
+        /// <paramref name="spanStartFloorUT"/> (a mining-site route's start,
+        /// <see cref="Mission.SpanStartFloorUT"/>) also clips every window to start at or after
+        /// it, dropping a member that ends at or before it; -1 clips nothing. Pure: no Unity, no
+        /// shared state.
         /// </summary>
         internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> ComputeTrimmedMemberWindows(
             MissionThroughLineView view,
@@ -1956,7 +1962,8 @@ namespace Parsek
             ICollection<string> excludedIntervalKeys,
             Dictionary<string, int> indexById,
             out int vesselWindowCount,
-            out int skippedNotCommitted)
+            out int skippedNotCommitted,
+            double spanStartFloorUT = -1.0)
         {
             var memberWindowByIndex = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
             vesselWindowCount = 0;
@@ -1990,6 +1997,8 @@ namespace Parsek
                         continue; // first wins on duplicate ids
                     Recording rec = committed[idx];
                     double rStart = Math.Max(winStart, rec.StartUT);
+                    if (spanStartFloorUT > 0.0)
+                        rStart = Math.Max(rStart, spanStartFloorUT);
                     double rEnd = Math.Min(winEnd, rec.EndUT);
                     if (rEnd <= rStart)
                         continue; // member entirely outside the vessel's render window (trimmed off)
@@ -2055,6 +2064,10 @@ namespace Parsek
                     // Phase anchor: re-enabling the loop re-anchors the span clock, so a changed
                     // anchor must force a rebuild even when nothing else about the mission moved.
                     sb.Append(m.LoopAnchorUT.ToString("R", ic)).Append('|');
+                    // A route's span floor clips the members; folded only when set, so every
+                    // mission without one keeps its signature byte-identical.
+                    if (m.SpanStartFloorUT > 0.0)
+                        sb.Append("SF:").Append(m.SpanStartFloorUT.ToString("R", ic)).Append('|');
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold
                     // them in (a start/end-trim change must rebuild).

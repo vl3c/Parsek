@@ -258,9 +258,18 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The chosen end window's id when the analysis was asked to end the loop
-        /// at that stop (windows after it ignored); null otherwise.
+        /// at that stop (windows after it ignored), or the window the loop really
+        /// ends at when the provenance clamp dropped the stops after it
+        /// (<see cref="EndWindowDerived"/>); null otherwise.
         /// </summary>
         public string EndWindowId;
+
+        /// <summary>
+        /// True when <see cref="EndWindowId"/> was not asked for: the choice named
+        /// no end, but the clamp left nothing to do at the flight's last stops, so
+        /// the loop ends at an earlier stop and the route names it.
+        /// </summary>
+        public bool EndWindowDerived;
 
         /// <summary>
         /// Why a trimmed analysis refused, as a short machine token (for example
@@ -282,6 +291,13 @@ namespace Parsek.Logistics
 
         /// <summary>Stored-part mirror of <see cref="OriginDrawManifest"/>.</summary>
         public List<InventoryPayloadItem> OriginDrawInventory;
+
+        /// <summary>
+        /// Harvest start: T, the first contributing harvest window's StartUT, where
+        /// the loop and the route span begin (plan 2.4). -1 unless
+        /// <see cref="StartKind"/> is Harvest and eligible.
+        /// </summary>
+        public double HarvestStartUT = -1.0;
 
         public bool IsEligible => Status == RouteAnalysisStatus.Eligible;
     }

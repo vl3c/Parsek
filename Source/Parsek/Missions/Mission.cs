@@ -68,6 +68,13 @@ namespace Parsek
         public string RouteOriginStationGuid;
         public double RouteOriginUndockUT = double.NaN;
 
+        // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
+        // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
+        // begins at inside a recording. MissionLoopUnitBuilder clips every member window to
+        // start at or after it and drops a member that ends before it. -1 = no floor; a
+        // player mission never sets it.
+        public double SpanStartFloorUT = -1.0;
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost
