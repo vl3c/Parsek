@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 175 |
 | seam-only lanes | 662 |
-| LIVE-PROVEN date in status row | 715 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 716 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -109,7 +109,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | MC | 7 | - | 3 | 4 | - | 1 | 6 |
 | MF | 1 | - | 1 | - | - | - | 1 |
 | MINE | 14 | - | 14 | - | - | - | 14 |
-| MRW | 13 | - | - | 13 | - | 8 | 12 |
+| MRW | 13 | - | - | 13 | - | 8 | 13 |
 | MS | 1 | - | 1 | - | - | - | 1 |
 | MV | 1 | - | - | 1 | - | - | 1 |
 | OC | 1 | - | 1 | - | - | - | 1 |
@@ -411,7 +411,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 |---|---|---|---|---|
 | Kerbin | 556 | 143 | 486 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +120 |
 | Mun | 88 | 15 | 78 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +23 |
-| Minmus | 16 | 5 | 11 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
+| Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
 | Gilly | 7 | 2 | 5 | V 4, B 2, FAR 1 |
@@ -1822,7 +1822,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | MRW-10-rewatch-jump-follows-row-vessel | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | save, warp, physics-warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
 | MRW-11-rewatch-return-steam-mods | operator | gloops-airshow | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |
 | MRW-12-rewatch-board-follows-at-once | operator | gloops-airshow | seam | Kerbin | save, warp, physics-warp, scene-change | - | LIVE-PROVEN 2026-12-13 |
-| MRW-13-rewatch-warp-cap | operator | minmus3-c1 | seam | Minmus | save, warp | - | AUTHORED 2026-12-13, not yet green; c1-ca... |
+| MRW-13-rewatch-warp-cap | operator | minmus3-c1 | seam | Minmus | save, warp | - | LIVE-PROVEN 2026-12-13 |
 | MRW-2-rewatch-ends-by-itself | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-01 |
 | MRW-3-rewatch-mission-only | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-01 |
 | MRW-4-rewatch-crash-recovery | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-01 |
