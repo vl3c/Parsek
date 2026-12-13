@@ -47,6 +47,7 @@ $injectFilterByPreset = @{
     "passed-segments-map"   = "InjectPassedSegmentsMap"
     "profile-sections-map"  = "InjectProfileSectionsMap"
     "measured-stay-map"     = "InjectMeasuredStayMap"
+    "placed-part-hold"      = "InjectPlacedPartHold"
 }
 
 # Per-preset default save name, applied only when -SaveName is not given. Keeps a
@@ -86,6 +87,7 @@ $defaultSaveByPreset = @{
     "passed-segments-map"   = "passed-segments-map-fixture"
     "profile-sections-map"  = "profile-sections-map-fixture"
     "measured-stay-map"     = "measured-stay-map-fixture"
+    "placed-part-hold"      = "placed-part-hold-fixture"
 }
 
 $ErrorActionPreference = "Stop"
