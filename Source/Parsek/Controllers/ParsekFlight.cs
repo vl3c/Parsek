@@ -2223,6 +2223,19 @@ namespace Parsek
                 && betweenLaunches;
         }
 
+        /// <summary>
+        /// The engine state whose clock <see cref="ResolveGhostPlaybackUTForFarWatch"/> reads (the
+        /// watched overlap copy, else the slot's primary), or null: the far watch resolves the ghost
+        /// through it so the positioner applies the same loop turn-back the engine draws with.
+        /// </summary>
+        internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
+        {
+            GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);
+            if (state == null && engine != null && engine.ghostStates != null)
+                engine.ghostStates.TryGetValue(index, out state);
+            return state;
+        }
+
         private GhostPlaybackState FindWatchedOverlapCopyForFarWatch(int index)
         {
             if (engine == null || engine.overlapGhosts == null || watchMode == null || !watchMode.IsWatchingGhost
