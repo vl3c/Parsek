@@ -1,0 +1,151 @@
+schema = 1
+id = "RVR-25-rover-relay-c-depot-start-career"
+tier = "nightly"
+# =====================================================================================
+# RVR-25: RVR-24 ON THE CAREER COPY OF ITS SAVE, so "nothing is paid for by the space
+# center" is measured on live Funding / R&D / Reputation singletons (todo ROUTE-LOOP-TRIM,
+# plan `docs/dev/plans/plan-route-loop-start-choice.md` Step E).
+#
+# NEVER FLOWN (authored 2026-12-13 on branch `claude/route-trim-lanes`). Every log pattern
+# was dry-checked against a line built from its C# format string; none is measured yet.
+#
+# THE HOST is `rover-relay-c-recorded-career`, H74's: the RVR-7 save converted to CAREER by
+# `harness/tools/build_route_career.py` (funds 500000, science 100, reputation 0; vessels,
+# windows, endpoint FLIGHTSTATE amounts and every recording sidecar byte-identical to the
+# sandbox source), so every amount RVR-24's header derives holds here unchanged: B debited
+# 154.3999999999952 LiquidFuel and three stored parts, A credited the same LiquidFuel and
+# three stored units, B + A LiquidFuel 400.
+#
+# DRIVER: RVR-24's steps verbatim (the H74 / RVR-7 pairing rule).
+#
+# WHAT IT ADDS over RVR-24, from H74 (live-proven 2026-10-21): required `Built route id=...
+# mode=CAREER` (here on the trim's scratch build) and the two career seed lines; forbidden
+# `mode=SANDBOX`, the seed refusal, ANY Parsek pool write (`Patch<Pool>: <old> -> <new>`) and
+# any drawdown clamp; `[expectations.ledger]` against the staged pools (sum model). A supply
+# route writes no ledger row and moves no money, so a trimmed vessel-origin route must leave
+# funds 500000, science 100 and reputation 0 exactly as staged.
+#
+# FAST-LANE CHECKLIST: as RVR-24 (same host shape, one instant TimeJump, retry none,
+# windows pinned to the derived values); not folded into RVR-24 because the mode is the
+# fixture's, and not into H74 because a trim before H74's cycle removes H74's own subject.
+# =====================================================================================
+description = "RVR-25 (todo ROUTE-LOOP-TRIM, plan Step E), RVR-24 on the CAREER copy: on rover-relay-c-recorded-career create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center, and funds 500000 / science 100 / reputation 0 stay as staged (no pool write, ledger oracle against the staged pools). NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
+        "career", "recorded-fixture", "RVR-25"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded-career"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "sections", route = "relay-c" },   expect = "OK", budget = 120 },
+  # Start at the undock from cargo window 1 (depot B); no end = the last stop (A).
+  { cmd = "RouteCommand", args = { action = "trim", route = "relay-c", start = "stop:1" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "relay-c" },  expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1100" },                             expect = "OK", budget = 300 },
+  # B paid the clamped load, A got it, and the pair kept the 400 they held before.
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:354.4", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+D8 = ["funds", "science", "reputation"]
+D14 = ["career", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "sealslot complete mode=tree tree=88c012a6eed94bf09ff73397a4a31410 total=8 sealed=0 remaining=0 alreadySealed=True",
+  "routecommand create gate tree=88c012a6eed94bf09ff73397a4a31410 treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=[0-9a-f]{32} name='relay-c' status=Paused [^\\r\\n]*stops=2 ",
+  # The Trim window's rows: launch leg, docked B, flight B -> A, docked A, tail.
+  "Trim sections: tree=88c012a6 rows=5 cargoWindows=2 midTreeOrigin=False startable=2 ticked=[0-9]+ start=Default",
+  "routecommand sections route=[0-9a-f]{32} index=2 kind=Flight window=2 startUT=212\\.54[0-9]* canStart=true canEnd=true ticked=true",
+  # The trim: the analysis verdict, the scratch build, the apply, the history row, the answer.
+  "RouteAnalysis trim eligible origin=39ac117a8a8b4d61b1296983e7d538a8 originWindow=dock-155\\.8200000000059-target-90564594 spanStartUT=212\\.54[0-9]* stops=1 droppedStops=0 clampReduced=2 clampDropped=0 harvest=\\[[^\\]]*\\] harvestBridges=0 originDraw=\\[LiquidFuel:154\\.399999999995[0-9]*\\] originDrawParts=3 tree=88c012a6eed94bf09ff73397a4a31410 start=Stop:dock-155\\.8200000000059-target-90564594",
+  "Built route id=trim-scr origin=[^\\r\\n]* tree=88c012a6eed94bf09ff73397a4a31410 spanStartUT=212\\.54[0-9]* undockUT=335\\.3[0-9]* dockUT=274\\.18[0-9]* span=61\\.64[0-9]* [^\\r\\n]*stops=1 stop-resources=1 stop-inventory=3 stop-pickup=0 stop-inventory-pickup=0 mode=CAREER",
+  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\] oldSpan=[0-9.E+-]+\\.\\.274\\.18[0-9]* newSpan=212\\.54[0-9]*\\.\\.274\\.18[0-9]* transit=61\\.64[0-9]* interval=[0-9.E+-]+ cadence=1 stops=2->1 adoptionsKept=0 adoptionsDropped=0 status=Paused",
+  "Added event: type=RouteTrimmed route=[0-9a-f]{8} cycle=\\(none\\) ut=[0-9.E+-]+ total=[0-9]+",
+  "routecommand complete action=trim route=[0-9a-f]{32} name='relay-c' match=name start=stop:1 end=2 spanStartUT=212\\.54[0-9]* spanEndUT=274\\.18[0-9]* stops=1 transit=61\\.64[0-9]*",
+  "PauseAfterCurrentCycle=true \\(route will dispatch one cycle when conditions allow, then transition to Paused\\)",
+  # B pays the clamped load: LiquidFuel and the three parts.
+  "OriginDebit plan: route=[0-9a-f]{8} ut=[0-9.E+-]+ resources=1 short=0 path=(?:loaded|unloaded) origin=B pid=90564594 ",
+  "Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.399999999995[0-9]* debited=154\\.399999999995[0-9]* tankBefore=200 tankAfter=45\\.(?:6|59999)[0-9]* path=(?:loaded|unloaded) ",
+  "OriginDebit inventory: route=[0-9a-f]{8} requested=3 removed=3 short=0 path=(?:loaded|unloaded)",
+  "Inventory remove \\((?:loaded|unloaded)\\): source=B pid=90564594 [^\\r\\n]*removed=1",
+  "DispatchDebit: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ originPid=90564594 debitedResources=1 short=0 unresolved=0",
+  # A gets the same clamped amount, not the untrimmed 200 / 4 units.
+  "Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=154\\.399999999995[0-9]* written=154\\.399999999995[0-9]* tankBefore=200 tankAfter=354\\.399999999995[0-9]* capacity=400 path=(?:loaded|unloaded) ",
+  "Inventory store: route=\\S+ dest=A pid=4280917262 part=evaScienceKit slot=[^\\r\\n]* units=1/1 path=(?:loaded|unloaded)",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0 ut=",
+  "LoopRoute: route [0-9a-f]{8} cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.E+-]+; snapped lastObserved=[0-9]+ completedCycles=1",
+  "ArmedPause: route [0-9a-f]{8} cycle=cycle-0 COMPLETED cycle consumed the armed pause",
+  # The tanks, read independently of Parsek's own lines.
+  "readvesselresources expect resource=LiquidFuel expected=45\\.6000 actual=45\\.6000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=354\\.4000 actual=354\\.4000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  # The career proof (H74's): the pools seeded off the staged save.
+  "Seeded initial funds: amount=500000,",
+  "Seeded initial science: amount=100,",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "BLOCKED kind=",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "Trimmed event SKIPPED",
+  "space-center origin: dispatch row only",
+  "LoopRoute\\(multi\\): ",
+  "PickupDebit plan: ",
+  "Delivery write: [^\\r\\n]*requested=200 ",
+  # No money moves (H74's set).
+  "Built route [^\\r\\n]*mode=SANDBOX",
+  "refusing to treat current (funds|science|reputation) as initial",
+  "Patch(Funds|Science): -?[0-9]+\\.[0-9] -> ",
+  "PatchReputation: -?[0-9]+\\.[0-9]+ -> ",
+  "GUARDED (DRAWDOWN|UPLIFT) clamped resource=",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[expectations.ledger]
+seedFrom     = "template"   # the staged career save's pools: funds 500000, science 100, rep 0.
+tolerances   = "default"    # FacetTolerances.Default (funds 1.0, science 0.1, rep 0.1).
+
+[runtime]
+# LoadGame 300 + four route verbs 480 + TimeJump 300 + SaveGame 120 and the fast verbs.
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
