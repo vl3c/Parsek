@@ -8,7 +8,8 @@ namespace Parsek.Logistics
     /// The mining-site start (plan-route-loop-start-choice.md 2.4, Step C): a
     /// route whose loop starts at the first harvest window that put into the
     /// transport's tanks a resource the route delivers. Reads only the
-    /// recordings' harvest windows (<see cref="RouteHarvestWindow"/>), their
+    /// harvest windows (<see cref="RouteHarvestWindow"/>) of the transport's
+    /// own line (<see cref="RouteHarvestAnalysis.CollectCarrierLineIds"/>), the
     /// connection windows and, for the optional D5 bridges, the run manifests
     /// of uncut chain pieces; it never needs a run manifest, so it works on an
     /// optimizer-cut tree whose pieces carry none.
@@ -35,7 +36,7 @@ namespace Parsek.Logistics
             public HashSet<string> Needed = new HashSet<string>(StringComparer.Ordinal);
             /// <summary>Windows skipped because stock's free-inputs cheat was on.</summary>
             public int FreeInputsCheatSkipped;
-            /// <summary>Windows skipped because they opened while docked inside a kept connection window.</summary>
+            /// <summary>Windows skipped because they opened while docked inside a cargo window, kept or dropped.</summary>
             public int OpenedWhileDockedSkipped;
         }
 
@@ -48,13 +49,16 @@ namespace Parsek.Logistics
         /// so a fuel cell or a drill's power draw never pulls a window in. A
         /// window under the free-inputs cheat, an open or malformed one, one that
         /// opened at or after <paramref name="lastDockUT"/>, and one that opened
-        /// while docked inside a kept connection window are never candidates.
-        /// Pure.
+        /// while docked inside any of <paramref name="cargoWindows"/> are never
+        /// candidates. The caller passes every cargo window of the flight, not
+        /// only the stops still kept: a stop that drops out because T moved past
+        /// it is still a dock, and what the tanks gained while docked there is a
+        /// transfer, never mining, so T can only move later. Pure.
         /// </summary>
         internal static HarvestStartClosure ComputeHarvestStartClosure(
             IList<RouteHarvestWindow> windows,
             IEnumerable<string> deliveredNames,
-            IList<RouteConnectionWindow> keptConnectionWindows,
+            IList<RouteConnectionWindow> cargoWindows,
             double lastDockUT)
         {
             var closure = new HarvestStartClosure();
@@ -83,7 +87,7 @@ namespace Parsek.Logistics
                         closure.FreeInputsCheatSkipped++;
                         continue;
                     }
-                    if (OpensInsideConnectionWindow(w, keptConnectionWindows))
+                    if (OpensInsideConnectionWindow(w, cargoWindows))
                     {
                         closure.OpenedWhileDockedSkipped++;
                         continue;
@@ -174,7 +178,6 @@ namespace Parsek.Logistics
         private static RouteAnalysisResult AnalyzeHarvestStart(
             List<WindowOnRecording> ordered,
             RecordingTree tree,
-            HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             RouteAnalysisLogMode logMode)
         {
@@ -189,12 +192,16 @@ namespace Parsek.Logistics
             if (reject != null)
                 return StampTrim(reject, trim);
 
-            List<HarvestOnRecording> harvests = CollectHarvestWindows(tree, sourcePathIds);
+            HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
+            List<HarvestOnRecording> harvests = CollectHarvestWindows(tree, carrierLine);
+            List<RouteConnectionWindow> cargoWindows = ConnectionWindowsOf(built);
             var harvestWindows = new List<RouteHarvestWindow>(harvests.Count);
             for (int i = 0; i < harvests.Count; i++)
                 harvestWindows.Add(harvests[i].Window);
 
-            // T can only move later as earlier windows drop out, so the loop ends.
+            // T can only move later as earlier windows drop out (the docked filter
+            // reads every cargo window, so a dropped stop never re-admits a window
+            // opened while docked there), so the loop ends.
             HarvestStartClosure closure = null;
             List<PerWindowManifests> kept = built;
             for (int round = 0; round < 8; round++)
@@ -202,7 +209,7 @@ namespace Parsek.Logistics
                 if (kept.Count == 0)
                     break;
                 closure = ComputeHarvestStartClosure(harvestWindows, DeliveredNames(kept),
-                    ConnectionWindowsOf(kept), kept[kept.Count - 1].Window.DockUT);
+                    cargoWindows, kept[kept.Count - 1].Window.DockUT);
                 if (closure.Contributing.Count == 0)
                     break;
                 List<PerWindowManifests> after = WindowsDockingAtOrAfter(kept, closure.StartUT);
@@ -227,9 +234,9 @@ namespace Parsek.Logistics
 
             double startUT = closure.StartUT;
             List<Dictionary<string, double>> rawBefore = HarvestBeforeEachStop(
-                tree, harvests, kept, startUT, plausible: false, out int bridges);
+                tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: false, out int bridges);
             List<Dictionary<string, double>> plausibleBefore = HarvestBeforeEachStop(
-                tree, harvests, kept, startUT, plausible: true, out _);
+                tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: true, out _);
 
             RouteProvenanceClampResult rawClamp = RouteProvenanceClamp.Apply(null, null, ClampStops(kept, rawBefore));
             RouteProvenanceClampResult clamp = RouteProvenanceClamp.Apply(null, null, ClampStops(kept, plausibleBefore));
@@ -290,6 +297,7 @@ namespace Parsek.Logistics
                 $"cheatSkipped={closure.FreeInputsCheatSkipped.ToString(CultureInfo.InvariantCulture)} " +
                 $"dockedSkipped={closure.OpenedWhileDockedSkipped.ToString(CultureInfo.InvariantCulture)} " +
                 $"bridges={bridges.ToString(CultureInfo.InvariantCulture)} " +
+                $"carrierLine={carrierLine.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"windowsBeforeStart={(built.Count - kept.Count).ToString(CultureInfo.InvariantCulture)} " +
                 $"stops={stops.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"droppedStops={droppedStops.ToString(CultureInfo.InvariantCulture)} " +
@@ -321,13 +329,45 @@ namespace Parsek.Logistics
             };
         }
 
+        /// <summary>
+        /// The transport's own line for a trimmed route's harvest term: walked
+        /// back from the last cargo window's recording with that window's
+        /// transport part scope (<see cref="RouteHarvestAnalysis.CollectCarrierLineIds"/>),
+        /// the same walk the untrimmed harvest check takes. A separated stage, a
+        /// depot's own leg and another miner are not on it, so their mining never
+        /// fills the transport's pool (plan R2: only what the transport itself
+        /// mined or refined after the start counts). Logged once per analysis.
+        /// </summary>
+        private static HashSet<string> CarrierLineOf(
+            RecordingTree tree, List<PerWindowManifests> built, RouteAnalysisLogMode logMode)
+        {
+            if (built == null || built.Count == 0)
+                return new HashSet<string>(StringComparer.Ordinal);
+            PerWindowManifests last = built[built.Count - 1];
+            HashSet<string> line = RouteHarvestAnalysis.CollectCarrierLineIds(
+                tree, last.Source, RouteHarvestAnalysis.ToScopeSet(last.Window?.TransportPartPersistentIds),
+                out string stopReason);
+            var ids = new List<string>(line);
+            ids.Sort(StringComparer.Ordinal);
+            string message =
+                $"RouteAnalysis trim carrier line tree={tree?.Id ?? "<none>"} " +
+                $"from={last.Source?.RecordingId ?? "<none>"} window={last.Window?.WindowId ?? "<none>"} " +
+                $"legs={line.Count.ToString(CultureInfo.InvariantCulture)} [{string.Join(",", ids)}] " +
+                $"stop={stopReason ?? "first-leg"}";
+            if (logMode == RouteAnalysisLogMode.Diagnostic)
+                ParsekLog.Verbose("Route", message);
+            else
+                ParsekLog.VerboseRateLimited("Route", "trim-carrier-line|" + (tree?.Id ?? "<none>"), message);
+            return line;
+        }
+
         private static List<HarvestOnRecording> CollectHarvestWindows(
-            RecordingTree tree, HashSet<string> sourcePathIds)
+            RecordingTree tree, HashSet<string> carrierLine)
         {
             var result = new List<HarvestOnRecording>();
-            if (tree?.Recordings == null || sourcePathIds == null)
+            if (tree?.Recordings == null || carrierLine == null)
                 return result;
-            var ids = new List<string>(sourcePathIds);
+            var ids = new List<string>(carrierLine);
             ids.Sort(StringComparer.Ordinal);
             for (int i = 0; i < ids.Count; i++)
             {
@@ -376,14 +416,18 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Per kept stop, the harvest gained since the previous stop: every
-        /// window (not under the cheat, not opened while docked) whose StartUT is
-        /// at or after <paramref name="startUT"/>, in (previous dock, this dock],
-        /// plus the D5 bridged boundary gains whose boundary lies there.
+        /// window of the carrier line (<paramref name="harvests"/>; not under the
+        /// cheat, not opened while docked inside any of <paramref name="cargoWindows"/>,
+        /// kept or dropped) whose StartUT is at or after <paramref name="startUT"/>,
+        /// in (previous dock, this dock], plus the D5 bridged boundary gains on
+        /// <paramref name="carrierLine"/> whose boundary lies there.
         /// </summary>
         private static List<Dictionary<string, double>> HarvestBeforeEachStop(
             RecordingTree tree,
             List<HarvestOnRecording> harvests,
+            HashSet<string> carrierLine,
             List<PerWindowManifests> kept,
+            List<RouteConnectionWindow> cargoWindows,
             double startUT,
             bool plausible,
             out int bridgeCount)
@@ -391,13 +435,12 @@ namespace Parsek.Logistics
             var pools = new List<Dictionary<string, double>>(kept.Count);
             for (int i = 0; i < kept.Count; i++)
                 pools.Add(new Dictionary<string, double>(StringComparer.Ordinal));
-            List<RouteConnectionWindow> connection = ConnectionWindowsOf(kept);
 
             for (int h = 0; h < harvests.Count; h++)
             {
                 RouteHarvestWindow w = harvests[h].Window;
                 if (w.IsOpen || double.IsNaN(w.StartUT) || w.StartUT < startUT || w.FreeInputsCheat
-                    || OpensInsideConnectionWindow(w, connection))
+                    || OpensInsideConnectionWindow(w, cargoWindows))
                     continue;
                 int stop = StopIndexFor(kept, w.StartUT);
                 if (stop < 0)
@@ -410,7 +453,7 @@ namespace Parsek.Logistics
 
             bridgeCount = 0;
             List<RouteHarvestAnalysis.BridgedHarvestGain> bridges =
-                RouteHarvestAnalysis.CollectBridgedHarvestGains(tree, HarvestRecordings(harvests), startUT);
+                RouteHarvestAnalysis.CollectBridgedHarvestGains(tree, carrierLine, startUT);
             for (int i = 0; i < bridges.Count; i++)
             {
                 int stop = StopIndexFor(kept, bridges[i].BoundaryUT);
@@ -426,21 +469,6 @@ namespace Parsek.Logistics
                     pools[i] = null;
             }
             return pools;
-        }
-
-        // The recordings that carry harvest windows: a D5 bridge needs a window
-        // open at the boundary on one side, so only their chain seams qualify.
-        private static List<Recording> HarvestRecordings(List<HarvestOnRecording> harvests)
-        {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var recs = new List<Recording>();
-            for (int i = 0; i < harvests.Count; i++)
-            {
-                Recording rec = harvests[i].Source;
-                if (rec?.RecordingId != null && seen.Add(rec.RecordingId))
-                    recs.Add(rec);
-            }
-            return recs;
         }
 
         // The first kept stop whose dock is at or after ut; -1 past the last dock.

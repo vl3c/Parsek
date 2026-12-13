@@ -69,9 +69,9 @@ namespace Parsek.Logistics
 
             RouteAnalysisResult result;
             if (kind == RouteStartKind.Stop)
-                result = AnalyzeStopStart(ordered, originRec, tree, sourcePathIds, trim, logMode);
+                result = AnalyzeStopStart(ordered, originRec, tree, trim, logMode);
             else if (kind == RouteStartKind.Harvest)
-                result = AnalyzeHarvestStart(ordered, tree, sourcePathIds, trim, logMode);
+                result = AnalyzeHarvestStart(ordered, tree, trim, logMode);
             else
                 result = AnalyzeDefaultStartWithEnd(ordered, originRec, tree, sourcePathIds, trim,
                     droppedAfterEnd, logMode);
@@ -179,7 +179,9 @@ namespace Parsek.Logistics
         /// run-level gain and flow-closure gates: an untracked gain or a flow
         /// that does not close is simply not delivered. What the transport mined
         /// after the start undock joins each later stop's pool (plan 2.3's
-        /// harvest term, the same windows and bridges a Harvest start reads),
+        /// harvest term, the same windows and bridges a Harvest start reads: the
+        /// transport's own line only, so the start depot's own refinery or a
+        /// separated stage's never counts),
         /// so mined cargo is delivered without a debit. A stop left with neither
         /// a delivery nor a load is dropped.
         /// </summary>
@@ -187,7 +189,6 @@ namespace Parsek.Logistics
             List<WindowOnRecording> ordered,
             Recording originRec,
             RecordingTree tree,
-            HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             RouteAnalysisLogMode logMode)
         {
@@ -249,9 +250,10 @@ namespace Parsek.Logistics
                 return StampTrim(reject, trim);
 
             List<PerWindowManifests> later = built.GetRange(1, built.Count - 1);
+            HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<Dictionary<string, double>> harvestBefore = HarvestBeforeEachStop(
-                tree, CollectHarvestWindows(tree, sourcePathIds), later, w.UndockUT, plausible: true,
-                out int harvestBridges);
+                tree, CollectHarvestWindows(tree, carrierLine), carrierLine, later, ConnectionWindowsOf(built),
+                w.UndockUT, plausible: true, out int harvestBridges);
             List<RouteProvenanceClampStop> clampStops = ClampStops(later, harvestBefore);
             RouteProvenanceClampResult clamp =
                 RouteProvenanceClamp.Apply(origin.LoadResources, origin.LoadInventory, clampStops);

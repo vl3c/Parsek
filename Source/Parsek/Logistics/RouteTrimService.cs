@@ -539,7 +539,6 @@ namespace Parsek.Logistics
             return Math.Min(departure, arrivalUT);
         }
 
-        /// <summary>The analysis refusal of <paramref name="probe"/>: its trim token, else its status.</summary>
         /// <summary>
         /// Null when <paramref name="choice"/> (null = the untrimmed route) both analyses
         /// eligible and builds: <paramref name="probe"/> is built dry into a scratch route
@@ -563,6 +562,7 @@ namespace Parsek.Logistics
             return reason;
         }
 
+        /// <summary>The analysis refusal of <paramref name="probe"/>: its trim token, else its status.</summary>
         internal static string RefusalOf(RouteAnalysisResult probe)
         {
             if (probe == null)

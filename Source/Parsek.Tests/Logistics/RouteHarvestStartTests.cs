@@ -430,6 +430,159 @@ namespace Parsek.Tests.Logistics
         }
 
         // -----------------------------------------------------------------
+        // The carrier line (PR 3193 review): only the transport's own mining
+        // counts (plan R2), and a dropped stop stays a dock
+        // -----------------------------------------------------------------
+
+        // catches: a Stop start crediting the start depot's own refinery (its leg
+        // after the undock is another vessel), which let the Kerbin LiquidFuel 50
+        // through the clamp as if the transport had refined it.
+        [Fact]
+        public void Analyze_StopStart_StartDepotsOwnRefinery_NotCredited()
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree();
+            tree.Recordings["depotB"].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                HW("h-depot", 1600.0, 2400.0, R(("Ore", 0.0), ("LiquidFuel", 0.0)),
+                    R(("Ore", 0.0), ("LiquidFuel", 60.0)))
+            };
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, RouteTrimTests.StopAt("w-b"));
+
+            Assert.True(result.IsEligible, $"got {result.Status} {result.TrimRefusalReason}");
+            Dictionary<string, double> delivery = Assert.Single(result.Stops).ResourceDeliveryManifest;
+            Assert.Single(delivery);
+            Assert.Equal(30.0, delivery["Ore"], 6);
+            Assert.False(delivery.ContainsKey("LiquidFuel"));
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("RouteAnalysis trim carrier line")
+                && l.Contains("[dockedA,dockedB,root,transit]"));
+        }
+
+        // catches: a mining start crediting a vessel other than the transport (the
+        // parked transfer stage's converter), which set T on its window and
+        // delivered the transport's Kerbin LiquidFuel.
+        [Fact]
+        public void Analyze_HarvestStart_OtherVesselsMining_Refused()
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree();
+            tree.Recordings["xfer"].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                HW("h-xfer", 1600.0, 2400.0, R(("LiquidFuel", 0.0)), R(("LiquidFuel", 60.0)))
+            };
+
+            RouteAnalysisResult result = AnalyzeMining(tree);
+
+            Assert.False(result.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, result.TrimRefusalReason);
+        }
+
+        // catches: the closure round loop re-admitting a window opened while docked
+        // at a stop that dropped out of the kept set (stop B, once T passed it),
+        // moving T back into the docked stretch and crediting the depot's transfer
+        // (LiquidFuel 20 -> 80) as mining.
+        [Fact]
+        public void Analyze_HarvestStart_WindowOpenedWhileDockedAtDroppedStop_NotReadmitted()
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree();
+            tree.Recordings["dockedB"].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                HW("h-docked", 1200.0, 1400.0, R(("LiquidFuel", 20.0)), R(("LiquidFuel", 80.0)))
+            };
+            tree.Recordings["transit"].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                HW("h-drill", 1600.0, 2000.0, R(("Ore", 40.0)), R(("Ore", 70.0)))
+            };
+
+            RouteAnalysisResult result = AnalyzeMining(tree);
+
+            Assert.True(result.IsEligible, $"got {result.Status} {result.TrimRefusalReason}");
+            Assert.Equal(1600.0, result.HarvestStartUT);
+            Dictionary<string, double> delivery = Assert.Single(result.Stops).ResourceDeliveryManifest;
+            Assert.Single(delivery);
+            Assert.Equal(30.0, delivery["Ore"], 6);
+            Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim eligible harvestStart")
+                && l.Contains("dockedSkipped=1"));
+        }
+
+        // The merge shape: transport t0 and an in-tree station s0 dock into m0
+        // (named by no ParentBranchPointId and no chain, found by its branch
+        // point's child list); a separated stage peels off t0 earlier.
+        private static RecordingTree BuildMergeTree(bool withManifests)
+        {
+            var tree = new RecordingTree { Id = "tree-merge", RootRecordingId = "t0" };
+            Recording t0 = RouteTrimTests.Leg("t0", 0, "T", 0, 0.0, 1000.0);
+            Recording s0 = RouteTrimTests.Leg("s0", 1, "S", 0, 0.0, 1000.0);
+            Recording m0 = RouteTrimTests.Leg("m0", 2, null, 0, 1000.0, 2000.0);
+            Recording stage = RouteTrimTests.Leg("stage", 3, "X", 0, 300.0, 900.0);
+            if (withManifests)
+            {
+                t0.RouteRunManifest = new RouteRunCargoManifest { TransportPartPersistentIds = new List<uint> { 1, 2 } };
+                s0.RouteRunManifest = new RouteRunCargoManifest { TransportPartPersistentIds = new List<uint> { 9 } };
+            }
+            foreach (Recording rec in new[] { t0, s0, m0, stage })
+                tree.AddOrReplaceRecording(rec);
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "stage-bp", Type = BranchPointType.JointBreak, UT = 300.0, SplitCause = "DECOUPLE",
+                ParentRecordingIds = new List<string> { "t0" }, ChildRecordingIds = new List<string> { "stage" }
+            });
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "merge-bp", Type = BranchPointType.Dock, UT = 1000.0,
+                ParentRecordingIds = new List<string> { "s0", "t0" }, ChildRecordingIds = new List<string> { "m0" }
+            });
+            return tree;
+        }
+
+        // catches: the carrier line taking every merge parent (the station's own
+        // mining would count), a separated stage, or guessing at a merge it cannot
+        // resolve instead of stopping there (fails closed).
+        [Fact]
+        public void CarrierLine_MergeParentByScope_StopsAtAnAmbiguousMerge()
+        {
+            RecordingTree resolved = BuildMergeTree(withManifests: true);
+            HashSet<string> line = RouteHarvestAnalysis.CollectCarrierLineIds(
+                resolved, resolved.Recordings["m0"], new HashSet<uint> { 1, 2 }, out string stop);
+            Assert.Equal(new[] { "m0", "t0" }, line.OrderBy(x => x, StringComparer.Ordinal));
+            Assert.Null(stop);
+
+            RecordingTree cut = BuildMergeTree(withManifests: false);
+            HashSet<string> partial = RouteHarvestAnalysis.CollectCarrierLineIds(
+                cut, cut.Recordings["m0"], new HashSet<uint> { 1, 2 }, out string stopCut);
+            Assert.Equal(new[] { "m0" }, partial);
+            Assert.StartsWith("ambiguous-merge-parents bp=merge-bp", stopCut);
+        }
+
+        // catches: a D5 bridge crediting a chain seam of a vessel off the carrier
+        // line (one side alone on it used to be enough).
+        [Fact]
+        public void Bridges_SeamOffTheCarrierLine_NotCredited()
+        {
+            RouteHarvestWindow first = Drill(1200.0, 1700.0, 0.0, 30.0);
+            first.ClosedAtRecordingStop = true;
+            RouteHarvestWindow second = Drill(1710.0, 2000.0, 40.0, 70.0);
+            second.OpenedAtRecordingStart = true;
+            RecordingTree tree = BuildMiningTree(Delivery(new[] { ("Ore", 70.0, 0.0) }),
+                new List<RouteHarvestWindow> { first, second }, cutAtUT: 1705.0);
+            tree.Recordings["mineA"].RouteRunManifest = new RouteRunCargoManifest
+            {
+                TransportPartPersistentIds = new List<uint> { 1, 2 },
+                EndTransportResources = R(("Ore", 30.0))
+            };
+            tree.Recordings["mineB"].RouteRunManifest = new RouteRunCargoManifest
+            {
+                TransportPartPersistentIds = new List<uint> { 1, 2 },
+                StartTransportResources = R(("Ore", 40.0))
+            };
+
+            Assert.Single(RouteHarvestAnalysis.CollectBridgedHarvestGains(
+                tree, new HashSet<string> { "mineA", "mineB" }, 1000.0));
+            Assert.Empty(RouteHarvestAnalysis.CollectBridgedHarvestGains(
+                tree, new HashSet<string> { "mineB" }, 1000.0));
+        }
+
+        // -----------------------------------------------------------------
         // Build
         // -----------------------------------------------------------------
 
