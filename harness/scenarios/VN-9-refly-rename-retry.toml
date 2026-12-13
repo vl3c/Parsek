@@ -156,7 +156,7 @@ required = [
   "reflyrevert pressed dialog button='Retry from Rewind Point' choice=retry",
   "End reason=retry sess=\\S+ rp=rp_[0-9a-f]{32} slot=[0-9]+ target=Launch",
   "End reason=retry[\\s\\S]*Revert undo: dropped StockDialog decision seq=[0-9]+ 'VN9 Booster Stock', restored seq=[0-9]+ 'VN9 Booster' guids=[1-9]",
-  "Revert undo \\(refly-retry sess=\\S+\\): epoch=[0-9]+ entries=2 undone=1 keptParsekRename=1 keptReplacedLater=0 legsRestored=[0-9]+ ",
+  "Revert undo \\(refly-retry sess=\\S+\\): epoch=[0-9]+ entries=2 undone=1 keptParsekRename=1 keptReplacedLater=0 rowsUndone=0 legsRestored=[0-9]+ ",
   "End reason=retry[\\s\\S]*Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=.* rp=rp_[0-9a-f]{32}",
   "End reason=retry[\\s\\S]*Flight epoch -> [0-9]+ reason=refly-attempt-start sess=",
   # The retried reload writes the RESTORED decision onto the booster.
