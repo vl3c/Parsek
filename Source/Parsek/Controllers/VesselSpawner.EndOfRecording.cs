@@ -736,7 +736,8 @@ namespace Parsek
             if (rec == null || body == null)
                 return alt;
             if (rec.TerminalStateValue == TerminalState.Landed)
-                return ClampAltitudeForLanded(alt, body.TerrainAltitude(lat, lon), index, rec.VesselName);
+                return ClampAltitudeForLanded(alt, body.TerrainAltitude(lat, lon), index, rec.VesselName,
+                    IsAnchoredGroundPartSnapshot(rec.VesselSnapshot));
             if (rec.TerminalStateValue == TerminalState.Splashed)
                 return ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),
                     index, rec.VesselName, site);
@@ -1349,7 +1350,8 @@ namespace Parsek
                 if (body != null)
                 {
                     double pqsTerrain = body.TerrainAltitude(lat, lon);
-                    alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName);
+                    alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName,
+                        IsAnchoredGroundPartSnapshot(rec.VesselSnapshot));
                 }
             }
         }
@@ -1650,9 +1652,11 @@ namespace Parsek
         /// via <c>getLowestPoint()</c> against real colliders (including buildings).</para>
         /// </summary>
         internal static double ClampAltitudeForLanded(double alt, double pqsTerrainAlt,
-            int index, string vesselName)
+            int index, string vesselName, bool anchoredGroundPart = false)
         {
             var ic = CultureInfo.InvariantCulture;
+            if (anchoredGroundPart)
+                return ClampAltitudeForAnchoredGroundPart(alt, pqsTerrainAlt, index, vesselName);
             double safetyFloor = pqsTerrainAlt + UndergroundSafetyFloorMeters;
 
             if (alt < safetyFloor)
@@ -1672,6 +1676,47 @@ namespace Parsek
             // per spawn attempt. The diagnostic value is low; callers already log when
             // they actually resolve the final spawn position.
             return alt;
+        }
+
+        /// <summary>
+        /// Pure: the landed spawn altitude of a ground part a kerbal placed (deployed science,
+        /// a deployed ground part). Stock never lets such a part fall: it stays at the altitude
+        /// it loads at, so the 2 m safety floor of <see cref="ClampAltitudeForLanded"/> would
+        /// leave it hanging in the air for good. Its recorded altitude is kept when it is at
+        /// or above the PQS terrain; one below the terrain is raised to the terrain itself.
+        /// </summary>
+        internal static double ClampAltitudeForAnchoredGroundPart(double alt, double pqsTerrainAlt,
+            int index, string vesselName)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            if (double.IsNaN(pqsTerrainAlt) || double.IsInfinity(pqsTerrainAlt) || alt >= pqsTerrainAlt)
+            {
+                ParsekLog.VerboseRateLimited("Spawner", $"ground-part-alt-kept-{index}",
+                    $"Placed ground part spawn #{index} ({vesselName}) keeps its recorded altitude " +
+                    $"alt={alt.ToString("F2", ic)} pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} " +
+                    "(stock does not drop a placed part, so no safety floor)");
+                return alt;
+            }
+            ParsekLog.VerboseRateLimited("Spawner", $"ground-part-alt-raised-{index}",
+                $"Placed ground part spawn #{index} ({vesselName}) raised to the terrain: " +
+                $"{alt.ToString("F2", ic)} -> {pqsTerrainAlt.ToString("F2", ic)} (below-pqs-terrain)");
+            return pqsTerrainAlt;
+        }
+
+        /// <summary>
+        /// True when the snapshot's vessel type is one stock places and anchors on the ground:
+        /// deployed science (controller or part) or a deployed ground part. A dropped part
+        /// falls like any vessel and is not one. Pure.
+        /// </summary>
+        internal static bool IsAnchoredGroundPartSnapshot(ConfigNode vesselSnapshot)
+        {
+            string type = vesselSnapshot != null ? vesselSnapshot.GetValue("type") : null;
+            if (string.IsNullOrEmpty(type))
+                return false;
+            type = type.Trim();
+            return string.Equals(type, "DeployedScienceController", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(type, "DeployedSciencePart", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(type, "DeployedGroundPart", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

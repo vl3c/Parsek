@@ -1603,7 +1603,11 @@ namespace Parsek
             // Review finding: the previous hard-coded 0.5 m value was consistent
             // only with ApplyLandedGhostClearance (for kinematic ghosts), not
             // with the spawn path this code serves.
-            double safetyFloor = pqsTerrain + VesselSpawner.UndergroundSafetyFloorMeters;
+            // A placed ground part never falls once loaded, so its floor is the terrain itself
+            // (VesselSpawner.ClampAltitudeForAnchoredGroundPart).
+            double safetyFloor = VesselSpawner.IsAnchoredGroundPartSnapshot(vesselSnapshot)
+                ? pqsTerrain
+                : pqsTerrain + VesselSpawner.UndergroundSafetyFloorMeters;
 
             if (tp.altitude >= safetyFloor)
                 return; // trust recorded altitude
