@@ -95,8 +95,9 @@ namespace Parsek.Tests.Logistics
         // Sections
         // -----------------------------------------------------------------
 
-        // catches: the rows of a KSC tree missing the launch leg, a docked row, the
-        // flight between the stops or the tail, or an untrimmed route not ticked whole.
+        // catches (R15): the rows of a load-then-deliver KSC shuttle missing the launch
+        // leg, the docked row at the stop a leg leaves, the leg between the stops or the
+        // tail, a docked row at the last stop, or an untrimmed route not ticked whole.
         [Fact]
         public void Sections_KscShuttle_RowsWindowsAndTicks()
         {
@@ -107,7 +108,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[]
             {
                 RouteTrimSectionKind.LaunchLeg, RouteTrimSectionKind.DockedStop,
-                RouteTrimSectionKind.Flight, RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Tail
+                RouteTrimSectionKind.Flight, RouteTrimSectionKind.Tail
             }, Kinds(set));
 
             RouteTrimSection launch = set.Rows[0];
@@ -126,14 +127,71 @@ namespace Parsek.Tests.Logistics
             Assert.True(flight.CanStartHere, flight.StartRefusal);
             Assert.True(flight.CanEndHere, flight.EndRefusal);
 
-            RouteTrimSection tail = set.Rows[4];
-            Assert.True(tail.AlwaysExcluded);
-            Assert.Equal(3000.0, tail.StartUT);
-            Assert.Equal(600.0, tail.DurationSeconds);
+            RouteTrimSection docked = set.Rows[1];
+            Assert.Equal(1000.0, docked.StartUT);
+            Assert.Equal(500.0, docked.DurationSeconds);
+            Assert.False(docked.Ticked);
 
-            Assert.Equal(new[] { true, true, true, true, false }, RouteTrimService.TicksOf(set.Rows));
+            // The tail starts at the last dock: the time docked there is never a route's.
+            RouteTrimSection tail = set.Rows[3];
+            Assert.True(tail.AlwaysExcluded);
+            Assert.Equal(F.DeliveryDockUT, tail.StartUT);
+            Assert.Equal(1100.0, tail.DurationSeconds);
+            Assert.Equal("w-a", tail.WindowId);
+
+            Assert.Equal(new[] { true, false, true, false }, RouteTrimService.TicksOf(set.Rows));
             Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("Trim sections:")
-                && l.Contains("rows=5") && l.Contains("cargoWindows=2"));
+                && l.Contains("rows=4") && l.Contains("cargoWindows=2") && l.Contains("docked=1"));
+        }
+
+        // catches (R15): a single-delivery KSC tree given a docked row (no leg leaves its
+        // only stop), so the window would show a grey line between the leg and the tail.
+        [Fact]
+        public void Sections_SingleDelivery_OneLegAndTheTail()
+        {
+            RouteTrimSectionSet set = Sections(SingleDeliveryTree());
+
+            Assert.Null(set.Refusal);
+            Assert.Equal(new[] { "w-a" }, set.CargoWindowIds);
+            Assert.Equal(new[] { RouteTrimSectionKind.LaunchLeg, RouteTrimSectionKind.Tail }, Kinds(set));
+            Assert.Equal(new[] { true, false }, RouteTrimService.TicksOf(set.Rows));
+            Assert.Equal(50.0, set.Rows[0].Delivery["LiquidFuel"], 6);
+            RouteTrimSelection sel = RouteTrimService.SelectionToChoice(set.Rows, RouteTrimService.TicksOf(set.Rows));
+            Assert.True(sel.Ok, sel.Refusal);
+            Assert.True(RouteTrimChoice.IsDefaultChoice(sel.Choice));
+        }
+
+        // A KSC launch that docks once, at depot A, and delivers there.
+        internal static RecordingTree SingleDeliveryTree()
+        {
+            Recording root = F.Leg("root", 0, "C0", 0, 0.0, F.DeliveryDockUT);
+            root.StartBodyName = "Kerbin";
+            root.LaunchSiteName = "LaunchPad";
+            Recording dockedA = F.Leg("dockedA", 1, "C0", 1, F.DeliveryDockUT, 3000.0);
+            Recording survivor = F.Leg("survivor", 2, "C0", 2, 3000.0, 3600.0);
+            Recording depotA = F.Leg("depotA", 3, "C2", 0, 3000.0, 3300.0);
+            RouteConnectionWindow w = F.DeliverAtA();
+            w.DockTransportResources = F.R(("LiquidFuel", 50.0));
+            w.UndockTransportResources = F.R(("LiquidFuel", 0.0));
+            w.DockEndpointResources = F.R(("LiquidFuel", 0.0));
+            w.UndockEndpointResources = F.R(("LiquidFuel", 50.0));
+            dockedA.RouteConnectionWindows = new List<RouteConnectionWindow> { w };
+            var tree = new RecordingTree { Id = "tree-single", RootRecordingId = "root" };
+            foreach (Recording rec in new[] { root, dockedA, survivor, depotA })
+                tree.AddOrReplaceRecording(rec);
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "dockA-bp", Type = BranchPointType.Dock, UT = F.DeliveryDockUT,
+                ParentRecordingIds = new List<string> { "root" },
+                ChildRecordingIds = new List<string> { "dockedA" }
+            });
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "undockA-bp", Type = BranchPointType.Undock, UT = 3000.0, SplitCause = "UNDOCK",
+                ParentRecordingIds = new List<string> { "dockedA" },
+                ChildRecordingIds = new List<string> { "survivor", "depotA" }
+            });
+            return tree;
         }
 
         // catches: a row's end offer disagreeing with the analysis of that end (the
@@ -150,9 +208,14 @@ namespace Parsek.Tests.Logistics
             Assert.False(endAtB.IsEligible);
             Assert.False(set.Rows[0].CanEndHere);
             Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, set.Rows[0].EndRefusal);
+            // Each leg carries the cargo of the stop it arrives at (R15); the docked row
+            // keeps its load for the start depot line.
+            Assert.Equal(40.0, set.Rows[0].Load["Ore"], 6);
+            Assert.Null(set.Rows[0].Delivery);
+            Assert.Equal(RouteConnectionKind.DockingPort, set.Rows[0].ConnectionKind);
             Assert.Equal(40.0, set.Rows[1].Load["Ore"], 6);
-            Assert.Equal(30.0, set.Rows[3].Delivery["Ore"], 6);
-            Assert.Equal(50.0, set.Rows[3].Delivery["LiquidFuel"], 6);
+            Assert.Equal(30.0, set.Rows[2].Delivery["Ore"], 6);
+            Assert.Equal(50.0, set.Rows[2].Delivery["LiquidFuel"], 6);
         }
 
         // catches: a delivery-only stop offered as a start, or the middle stop of a
@@ -163,7 +226,13 @@ namespace Parsek.Tests.Logistics
             RouteTrimSectionSet set = Sections(F.BuildKscShuttleTree(thirdStop: true));
 
             Assert.Equal(new[] { "w-b", "w-a", "w-c" }, set.CargoWindowIds);
-            Assert.Equal(7, set.Rows.Count);
+            Assert.Equal(new[]
+            {
+                RouteTrimSectionKind.LaunchLeg, RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Flight,
+                RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Flight, RouteTrimSectionKind.Tail
+            }, Kinds(set));
+            Assert.Equal(new[] { true, false, true, false, true, false }, RouteTrimService.TicksOf(set.Rows));
+            Assert.Equal(F.ThirdDockUT, set.Rows[5].StartUT);
             RouteTrimSection fromA = set.Rows[4];
             Assert.Equal(RouteTrimSectionKind.Flight, fromA.Kind);
             Assert.Equal("w-a", fromA.FromWindowId);
@@ -240,7 +309,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(F.DeliveryDockUT, route.RecordedDockUT);
             RouteTrimChoice current = RouteTrimService.CurrentChoice(route);
             Assert.Equal("w-a", current.EndWindowId);
-            Assert.Equal(new[] { false, false, true, true, false, false, false },
+            Assert.Equal(new[] { false, false, true, false, false, false },
                 RouteTrimService.TicksOf(Sections(tree, current).Rows));
         }
 
@@ -248,9 +317,9 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void Sections_TicksFollowTheCurrentTrim()
         {
-            Assert.Equal(new[] { false, false, true, true, false },
+            Assert.Equal(new[] { false, false, true, false },
                 RouteTrimService.TicksOf(Sections(F.BuildKscShuttleTree(), F.StopAt("w-b")).Rows));
-            Assert.Equal(new[] { true, true, true, true, false, false, false },
+            Assert.Equal(new[] { true, false, true, false, false, false },
                 RouteTrimService.TicksOf(Sections(F.BuildKscShuttleTree(thirdStop: true), F.EndAt("w-a")).Rows));
         }
 
@@ -265,14 +334,13 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { "w-b", "w-a" }, set.CargoWindowIds);
             Assert.Equal(new[]
             {
-                RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Flight,
-                RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Tail
+                RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Flight, RouteTrimSectionKind.Tail
             }, Kinds(set));
             Assert.True(set.Rows[0].IsDefaultOrigin);
             Assert.True(set.Rows[0].AlwaysExcluded);
             Assert.True(set.Rows[1].IsDefaultOrigin);
             Assert.True(set.Rows[1].CanStartHere);
-            Assert.Equal(new[] { false, true, true, false }, RouteTrimService.TicksOf(set.Rows));
+            Assert.Equal(new[] { false, true, false }, RouteTrimService.TicksOf(set.Rows));
 
             RouteTrimSelection sel = RouteTrimService.SelectionToChoice(set.Rows, RouteTrimService.TicksOf(set.Rows));
             Assert.True(sel.Ok, sel.Refusal);
@@ -296,37 +364,41 @@ namespace Parsek.Tests.Logistics
         // Tick rules
         // -----------------------------------------------------------------
 
-        // catches (R11): a moving row not carrying its docked row, a docked row left
-        // ticked after the row before it, or the tail ever ticked.
+        // catches (R15): a docked row or the tail ever left ticked, or a leg's tick
+        // dragging a docked row along (the R11 carry is gone).
         [Fact]
-        public void NormalizeTicks_MovingRowCarriesItsDockedRow_TailNeverTicked()
+        public void NormalizeTicks_DockedAndTailNeverTicked_LegsKeepTheirTicks()
         {
             List<RouteTrimSection> rows = Sections(F.BuildKscShuttleTree()).Rows;
 
-            Assert.Equal(new[] { true, true, false, false, false },
-                RouteTrimService.NormalizeTicks(rows, new[] { true, true, false, true, true }, 2));
-            Assert.Equal(new[] { false, false, true, true, false },
-                RouteTrimService.NormalizeTicks(rows, new[] { false, false, true, false, false }, 2));
-            Assert.Equal(new[] { false, false, true, false, false },
-                RouteTrimService.NormalizeTicks(rows, new[] { false, true, true, false, true }, -1));
+            Assert.Equal(new[] { true, false, false, false },
+                RouteTrimService.NormalizeTicks(rows, new[] { true, true, false, true }, 2));
+            Assert.Equal(new[] { false, false, true, false },
+                RouteTrimService.NormalizeTicks(rows, new[] { false, true, true, false }, 2));
+            Assert.Equal(new[] { true, false, true, false },
+                RouteTrimService.NormalizeTicks(rows, new[] { true, true, true, true }, -1));
             Assert.Equal(new bool[0], RouteTrimService.NormalizeTicks(null, null, 0));
         }
 
-        // catches: a docked row clickable before the row arriving there, or the tail
-        // and an always-excluded row clickable at all.
+        // catches (R15): a docked row clickable at all (after a ticked leg or not), the
+        // tail or an always-excluded row clickable, or a leg not clickable.
         [Fact]
-        public void IsTickable_DockedOnlyAfterItsRow_TailNever()
+        public void IsTickable_LegsAlways_DockedAndTailNever()
         {
-            List<RouteTrimSection> rows = Sections(F.BuildKscShuttleTree()).Rows;
+            List<RouteTrimSection> rows = Sections(F.BuildKscShuttleTree(thirdStop: true)).Rows;
 
-            Assert.True(RouteTrimService.IsTickable(rows, new[] { false, false, false, false, false }, 0));
-            Assert.False(RouteTrimService.IsTickable(rows, new[] { false, false, false, false, false }, 1));
-            Assert.True(RouteTrimService.IsTickable(rows, new[] { true, false, false, false, false }, 1));
-            Assert.False(RouteTrimService.IsTickable(rows, new[] { true, true, true, true, true }, 4));
+            Assert.True(RouteTrimService.IsTickable(rows, new bool[6], 0));
+            Assert.False(RouteTrimService.IsTickable(rows, new bool[6], 1));
+            Assert.False(RouteTrimService.IsTickable(rows, new[] { true, true, true, true, true, true }, 1));
+            Assert.False(RouteTrimService.IsTickable(rows, new[] { true, false, true, false, true, false }, 3));
+            Assert.True(RouteTrimService.IsTickable(rows, new bool[6], 2));
+            Assert.True(RouteTrimService.IsTickable(rows, new bool[6], 4));
+            Assert.False(RouteTrimService.IsTickable(rows, new[] { true, true, true, true, true, true }, 5));
             Assert.False(RouteTrimService.IsTickable(rows, null, 9));
 
             List<RouteTrimSection> midTree = Sections(F.BuildKscShuttleTree(kscRoot: false)).Rows;
-            Assert.False(RouteTrimService.IsTickable(midTree, new[] { true, true, true, true }, 0));
+            Assert.False(RouteTrimService.IsTickable(midTree, new[] { true, true, true }, 0));
+            Assert.True(RouteTrimService.IsTickable(midTree, new bool[3], 1));
         }
 
         // -----------------------------------------------------------------
@@ -337,18 +409,20 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void SelectionToChoice_Refusals()
         {
-            List<RouteTrimSection> rows = Sections(F.BuildKscShuttleTree()).Rows;
+            List<RouteTrimSection> rows = Sections(F.BuildKscShuttleTree(thirdStop: true)).Rows;
 
             Assert.Equal(RouteTrimRefusals.NothingTicked,
-                RouteTrimService.SelectionToChoice(rows, new bool[5]).Refusal);
+                RouteTrimService.SelectionToChoice(rows, new bool[6]).Refusal);
+            // An unticked middle leg is a gap even with no docked row ticked.
             Assert.Equal(RouteTrimRefusals.Gap,
-                RouteTrimService.SelectionToChoice(rows, new[] { true, false, true, true, false }).Refusal);
-            Assert.Equal(RouteTrimRefusals.DockedFirst,
-                RouteTrimService.SelectionToChoice(rows, new[] { false, true, true, true, false }).Refusal);
-            RouteTrimSelection tail = RouteTrimService.SelectionToChoice(rows, new[] { false, false, true, true, true });
+                RouteTrimService.SelectionToChoice(rows, new[] { true, false, false, false, true, false }).Refusal);
+            RouteTrimSelection tail = RouteTrimService.SelectionToChoice(rows, new[] { false, false, true, false, true, true });
             Assert.Equal(RouteTrimRefusals.TailTicked, tail.Refusal);
             Assert.False(tail.Ok);
             Assert.Equal(RouteTrimRefusals.Sentence(RouteTrimRefusals.TailTicked), tail.Sentence);
+            // A ticked docked row (never made by the window) is refused the same way.
+            Assert.Equal(RouteTrimRefusals.TailTicked,
+                RouteTrimService.SelectionToChoice(rows, new[] { true, true, true, false, false, false }).Refusal);
         }
 
         // catches: a flight row that cannot start a route accepted as the start.
@@ -357,42 +431,121 @@ namespace Parsek.Tests.Logistics
         {
             List<RouteTrimSection> rows = Sections(F.BuildKscShuttleTree(thirdStop: true)).Rows;
             RouteTrimSelection sel = RouteTrimService.SelectionToChoice(
-                rows, new[] { false, false, false, false, true, true, false });
+                rows, new[] { false, false, false, false, true, false });
 
             Assert.False(sel.Ok);
+            Assert.False(string.IsNullOrEmpty(rows[4].StartRefusal));
             Assert.Equal(rows[4].StartRefusal, sel.Refusal);
         }
 
-        // catches: the mapping from ticks to start and end (Default, Stop start, end at
-        // the middle stop, its docked row ticked or not, and both).
+        // catches (R15): the mapping from ticked legs to start and end over the
+        // three-stop tree (all, start later, end earlier, the middle leg only), a docked
+        // row between two ticked legs read as a gap, or trimming back to every leg not
+        // restoring the Default choice.
         [Fact]
         public void SelectionToChoice_MapsStartAndEnd()
         {
             List<RouteTrimSection> two = Sections(F.BuildKscShuttleTree()).Rows;
-            RouteTrimSelection all = RouteTrimService.SelectionToChoice(two, new[] { true, true, true, true, false });
-            Assert.True(all.Ok);
+            RouteTrimSelection all = RouteTrimService.SelectionToChoice(two, new[] { true, false, true, false });
+            Assert.True(all.Ok, all.Refusal);
             Assert.True(RouteTrimChoice.IsDefaultChoice(all.Choice));
 
-            RouteTrimSelection depot = RouteTrimService.SelectionToChoice(two, new[] { false, false, true, true, false });
+            RouteTrimSelection depot = RouteTrimService.SelectionToChoice(two, new[] { false, false, true, false });
             Assert.Equal(RouteStartKind.Stop, depot.Choice.Start.Kind);
             Assert.Equal("w-b", depot.Choice.Start.WindowId);
             Assert.Null(depot.Choice.EndWindowId);
 
             List<RouteTrimSection> three = Sections(F.BuildKscShuttleTree(thirdStop: true)).Rows;
-            RouteTrimSelection middle = RouteTrimService.SelectionToChoice(
-                three, new[] { true, true, true, true, false, false, false });
-            Assert.Equal(RouteStartKind.Default, middle.Choice.Start.Kind);
-            Assert.Equal("w-a", middle.Choice.EndWindowId);
+            RouteTrimSelection threeAll = RouteTrimService.SelectionToChoice(
+                three, new[] { true, false, true, false, true, false });
+            Assert.True(threeAll.Ok, threeAll.Refusal);
+            Assert.True(RouteTrimChoice.IsDefaultChoice(threeAll.Choice));
 
-            RouteTrimSelection middleUndocked = RouteTrimService.SelectionToChoice(
-                three, new[] { true, true, true, false, false, false, false });
-            Assert.Equal("w-a", middleUndocked.Choice.EndWindowId);
+            RouteTrimSelection endEarlier = RouteTrimService.SelectionToChoice(
+                three, new[] { true, false, true, false, false, false });
+            Assert.Equal(RouteStartKind.Default, endEarlier.Choice.Start.Kind);
+            Assert.Equal("w-a", endEarlier.Choice.EndWindowId);
 
-            RouteTrimSelection both = RouteTrimService.SelectionToChoice(
-                three, new[] { false, false, true, true, false, false, false });
-            Assert.Equal(RouteStartKind.Stop, both.Choice.Start.Kind);
-            Assert.Equal("w-b", both.Choice.Start.WindowId);
-            Assert.Equal("w-a", both.Choice.EndWindowId);
+            RouteTrimSelection middleOnly = RouteTrimService.SelectionToChoice(
+                three, new[] { false, false, true, false, false, false });
+            Assert.Equal(RouteStartKind.Stop, middleOnly.Choice.Start.Kind);
+            Assert.Equal("w-b", middleOnly.Choice.Start.WindowId);
+            Assert.Equal("w-a", middleOnly.Choice.EndWindowId);
+
+            RouteTrimSelection startLater = RouteTrimService.SelectionToChoice(
+                two, new[] { false, false, true, false });
+            Assert.True(startLater.Ok, startLater.Refusal);
+
+            // Trimmed, then every leg ticked again: back to the untrimmed route.
+            bool[] trimmed = RouteTrimService.TicksOf(Sections(F.BuildKscShuttleTree(thirdStop: true), F.EndAt("w-a")).Rows);
+            Assert.Equal(new[] { true, false, true, false, false, false }, trimmed);
+            trimmed[4] = true;
+            RouteTrimSelection restored = RouteTrimService.SelectionToChoice(three, trimmed);
+            Assert.True(restored.Ok, restored.Refusal);
+            Assert.True(RouteTrimChoice.IsDefaultChoice(restored.Choice));
+        }
+
+        // catches (R15): the time docked inside a run counted wrong: a stop start's own
+        // depot or a dock after the end counted, a middle dock missed, or the ticks read
+        // instead of the route's real span (an end the clamp derives earlier).
+        [Fact]
+        public void DockedSecondsInsideSpan_CountsOnlyTheDocksInsideTheRealSpan()
+        {
+            RecordingTree twoTree = F.BuildKscShuttleTree();
+            List<RouteTrimSection> two = Sections(twoTree).Rows;
+            var docked = new List<int>();
+            RouteTrimPreview whole = RouteTrimService.Preview(twoTree, Default());
+            Assert.True(whole.Eligible, whole.Refusal + " " + whole.RefusalDetail);
+            Assert.Equal(500.0, RouteTrimService.DockedSecondsInsideSpan(two, whole, docked));
+            Assert.Equal(new[] { 1 }, docked);
+            Assert.True(500.0 <= whole.TransitSeconds);
+            // A stop start: its own depot ends at the span's start, outside.
+            RouteTrimPreview atB = RouteTrimService.Preview(twoTree, F.StopAt("w-b"));
+            Assert.True(atB.Eligible, atB.Refusal + " " + atB.RefusalDetail);
+            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideSpan(two, atB, null));
+            // No preview, or a refused one: nothing.
+            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideSpan(two, null, null));
+            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideSpan(two,
+                RouteTrimService.Preview(null, Default()), null));
+            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideSpan(null, whole, null));
+
+            RecordingTree threeTree = F.BuildKscShuttleTree(thirdStop: true);
+            List<RouteTrimSection> three = Sections(threeTree).Rows;
+            RouteTrimPreview threeWhole = RouteTrimService.Preview(threeTree, Default());
+            Assert.True(threeWhole.Eligible, threeWhole.Refusal + " " + threeWhole.RefusalDetail);
+            docked.Clear();
+            Assert.Equal(1000.0, RouteTrimService.DockedSecondsInsideSpan(three, threeWhole, docked));
+            Assert.Equal(new[] { 1, 3 }, docked);
+            Assert.True(1000.0 <= threeWhole.TransitSeconds);
+            RouteTrimPreview threeAtB = RouteTrimService.Preview(threeTree, F.StopAt("w-b"));
+            Assert.True(threeAtB.Eligible, threeAtB.Refusal + " " + threeAtB.RefusalDetail);
+            Assert.Equal(500.0, RouteTrimService.DockedSecondsInsideSpan(three, threeAtB, null));
+            Assert.True(500.0 <= threeAtB.TransitSeconds);
+            // An end at the second stop: its own dock and later are outside.
+            RouteTrimPreview threeEndA = RouteTrimService.Preview(threeTree, F.EndAt("w-a"));
+            Assert.True(threeEndA.Eligible, threeEndA.Refusal + " " + threeEndA.RefusalDetail);
+            docked.Clear();
+            Assert.Equal(500.0, RouteTrimService.DockedSecondsInsideSpan(three, threeEndA, docked));
+            Assert.Equal(new[] { 1 }, docked);
+            Assert.True(500.0 <= threeEndA.TransitSeconds);
+        }
+
+        // catches (review of R15): the clamp drops the last stop, the analysis derives an
+        // earlier end, and the docked clause still counted the dock past it (more docked
+        // time than the run holds) because the third leg was ticked.
+        [Fact]
+        public void DockedSecondsInsideSpan_ClampDerivedEarlierEnd_ExcludesLaterDocks()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true, thirdWindow: F.KerbinFuelOnlyAtC());
+            List<RouteTrimSection> rows = Sections(tree).Rows;
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, F.StopAt("w-b"));
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+            Assert.Equal(F.DeliveryDockUT, preview.SpanEndUT);
+            var docked = new List<int>();
+            double seconds = RouteTrimService.DockedSecondsInsideSpan(rows, preview, docked);
+            Assert.Equal(0.0, seconds);
+            Assert.Empty(docked);
+            Assert.True(seconds <= preview.TransitSeconds);
         }
 
         // catches: a Mining row not read as the Harvest start, or a run ending on it.
@@ -403,16 +556,15 @@ namespace Parsek.Tests.Logistics
             {
                 new RouteTrimSection { Kind = RouteTrimSectionKind.Mining, CanStartHere = true },
                 new RouteTrimSection { Kind = RouteTrimSectionKind.Flight, WindowId = "w-x", CanStartHere = true },
-                new RouteTrimSection { Kind = RouteTrimSectionKind.DockedStop, WindowId = "w-x" },
-                new RouteTrimSection { Kind = RouteTrimSectionKind.Tail, AlwaysExcluded = true }
+                new RouteTrimSection { Kind = RouteTrimSectionKind.Tail, WindowId = "w-x", AlwaysExcluded = true }
             };
 
-            RouteTrimSelection harvest = RouteTrimService.SelectionToChoice(rows, new[] { true, true, true, false });
-            Assert.True(harvest.Ok);
+            RouteTrimSelection harvest = RouteTrimService.SelectionToChoice(rows, new[] { true, true, false });
+            Assert.True(harvest.Ok, harvest.Refusal);
             Assert.Equal(RouteStartKind.Harvest, harvest.Choice.Start.Kind);
             Assert.Null(harvest.Choice.EndWindowId);
             Assert.Equal(RouteTrimRefusals.EndsAtMining,
-                RouteTrimService.SelectionToChoice(rows, new[] { true, false, false, false }).Refusal);
+                RouteTrimService.SelectionToChoice(rows, new[] { true, false, false }).Refusal);
         }
 
         // -----------------------------------------------------------------
@@ -1040,11 +1192,13 @@ namespace Parsek.Tests.Logistics
 
             List<KeyValuePair<string, string>> body = TestCommandRouteCommand.BuildSectionsPayloadBody(
                 Sections(F.BuildKscShuttleTree()).Rows);
-            Assert.Equal(30, body.Count);
+            Assert.Equal(24, body.Count);
             Assert.Equal(new KeyValuePair<string, string>("section0", "LaunchLeg"), body[0]);
             Assert.Equal(new KeyValuePair<string, string>("section0window", "1"), body[1]);
-            Assert.Contains(new KeyValuePair<string, string>("section4window", "-"), body);
-            Assert.Contains(new KeyValuePair<string, string>("section4ticked", "false"), body);
+            Assert.Contains(new KeyValuePair<string, string>("section1ticked", "false"), body);
+            Assert.Contains(new KeyValuePair<string, string>("section3", "Tail"), body);
+            Assert.Contains(new KeyValuePair<string, string>("section3window", "-"), body);
+            Assert.Contains(new KeyValuePair<string, string>("section3ticked", "false"), body);
             Assert.Contains(new KeyValuePair<string, string>("section2canStart", "true"), body);
             Assert.Empty(TestCommandRouteCommand.BuildSectionsPayloadBody(null));
 

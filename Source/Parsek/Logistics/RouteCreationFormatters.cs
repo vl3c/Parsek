@@ -289,18 +289,6 @@ namespace Parsek.Logistics
         /// Statuses without a detail render identically to the single-arg
         /// overload.
         /// </summary>
-        /// <summary>
-        /// Claw producer (design-logistics-claw-producer.md 5): the one
-        /// player-facing label for a non-dock connection, shared by the
-        /// route-creation summary and the detail panel's per-stop destination.
-        /// Dock (and every other kind) returns an empty suffix so existing
-        /// routes render byte-identically.
-        /// </summary>
-        internal static string ConnectionKindSuffix(RouteConnectionKind kind)
-        {
-            return kind == RouteConnectionKind.Grapple ? " (grappled)" : string.Empty;
-        }
-
         internal static string FormatRejectMessage(RouteAnalysisStatus status, string detail)
         {
             // Every clause is a named format in LogisticsRejectClauses. The four
@@ -404,7 +392,10 @@ namespace Parsek.Logistics
                 sb.Append(!string.IsNullOrEmpty(destinationName)
                     ? destinationName
                     : FormatEndpointPlace(analysis.ConnectionWindow.EndpointAtDock));
-                sb.Append(ConnectionKindSuffix(analysis.ConnectionWindow.TransferKind));
+                // Claw producer (design-logistics-claw-producer.md 5): a grab reads
+                // "(grappled)"; a dock and every other kind add nothing.
+                if (analysis.ConnectionWindow.TransferKind == RouteConnectionKind.Grapple)
+                    sb.Append(" (grappled)");
             }
             else
                 sb.Append("unknown");

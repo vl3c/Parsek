@@ -37,8 +37,11 @@ namespace Parsek
         internal bool Ticked;
         internal bool Tickable;
 
-        /// <summary>Drawn in the muted grey: docked time, an always-excluded row, or an
-        /// unticked row.</summary>
+        /// <summary>The row has a Use box: a leg or the Mining row. A docked row, the Tail
+        /// and an always-excluded row draw none (R15).</summary>
+        internal bool HasBox;
+
+        /// <summary>Drawn in the muted grey: a row with no box, or an unticked row.</summary>
         internal bool Greyed;
     }
 
@@ -80,16 +83,18 @@ namespace Parsek
             "Choose which part of the recorded flight this route repeats.";
 
         internal const string TailCargo = "always left out: a route ends at its last dock";
-        internal const string TailReason = "The flight after the last undock is never part of a route.";
-        internal const string DefaultOriginDockedReason =
-            "The time docked at the starting depot is never part of a route.";
-        internal const string DockedNeedsPreviousReason =
-            "Docked time is waiting time: tick the section before it first.";
+        internal const string TailReason = "The time after the last dock is never part of a route.";
+        internal const string DockedReason = "Time docked is waiting time: it cannot be chosen.";
+        internal const string DockedCargo = "waiting time";
+        internal const string DockedHoverRule = "Time docked is waiting time: it cannot start or end a route.";
+        // Shown only while the legs on both sides are ticked; short so a docked hover
+        // stays inside the window's single-line strip.
+        internal const string DockedHoverStillWaits = "The route still waits here.";
 
         internal const string CreateHint =
-            "Untick sections from the top to start the route later, or from the bottom to end it earlier.";
-        internal const string TrimHint =
-            "Docked time is waiting time: it can be ticked only when the section before it is ticked.";
+            "Untick sections from the top to start the route later, or from the bottom to end it earlier. "
+            + "Grey lines are never chosen.";
+        internal const string TrimHint = CreateHint;
 
         internal const string SameAsNowReason = "The route already repeats these sections.";
         internal const string NoTargetReason = "Nothing to apply.";
@@ -111,9 +116,11 @@ namespace Parsek
         // ------------------------------------------------------------------ rows
 
         /// <summary>
-        /// A row's Section text: <c>"Launch from KSC, flight to Depot B"</c>,
-        /// <c>"Docked at Depot B"</c>, <c>"Flight from Depot B to Depot A"</c>,
-        /// <c>"Mining and refining on Minmus"</c>, <c>"After undocking from Depot A"</c>.
+        /// A row's Section text (R15). A leg reads as what it ends with:
+        /// <c>"Launch from KSC, load by docking at Depot A"</c>, <c>"Deliver by docking at
+        /// Depot B"</c>, <c>"Deliver and load by grappling Station"</c>; a leg that ends at the
+        /// mining site <c>"Fly to the mining site"</c>; <c>"Load by mining on Minmus"</c>;
+        /// <c>"Docked at Depot B"</c>; <c>"After docking at Depot A"</c>.
         /// <paramref name="endpointName"/> names a stop (null or a blank answer: its place).
         /// Pure.
         /// </summary>
@@ -126,36 +133,62 @@ namespace Parsek
                 case RouteTrimSectionKind.LaunchLeg:
                     return LaunchLegLabel(row, endpointName);
                 case RouteTrimSectionKind.DockedStop:
-                    return "Docked at " + Name(row.ToEndpoint, endpointName)
-                        + RouteCreationFormatters.ConnectionKindSuffix(row.ConnectionKind);
+                    return "Docked at " + Name(row.ToEndpoint, endpointName);
                 case RouteTrimSectionKind.Flight:
-                    return "Flight from " + Name(row.FromEndpoint, endpointName)
-                        + " to " + Name(row.ToEndpoint, endpointName);
+                    return string.IsNullOrEmpty(row.WindowId)
+                        ? "Fly to the mining site"
+                        : ArrivalAction(row, endpointName);
                 case RouteTrimSectionKind.Mining:
                     return string.IsNullOrEmpty(row.BodyName)
-                        ? "Mining and refining"
-                        : "Mining and refining on " + row.BodyName;
+                        ? "Load by mining"
+                        : "Load by mining on " + row.BodyName;
                 case RouteTrimSectionKind.Tail:
-                    return "After undocking from " + Name(row.FromEndpoint, endpointName);
+                    return "After docking at " + Name(row.FromEndpoint, endpointName);
                 default:
                     return string.Empty;
             }
         }
 
-        private static string LaunchLegLabel(RouteTrimSection row, Func<RouteEndpoint, string> endpointName)
+        /// <summary>
+        /// What a leg does where it arrives, from the arrival stop's cargo and connection:
+        /// <c>"Deliver by docking at X"</c>, <c>"Load by docking at X"</c>, <c>"Deliver and
+        /// load by docking at X"</c>, <c>"Dock at X"</c>; a claw reads <c>"by grappling X"</c>.
+        /// Pure.
+        /// </summary>
+        internal static string ArrivalAction(RouteTrimSection row, Func<RouteEndpoint, string> endpointName)
         {
             string to = Name(row.ToEndpoint, endpointName);
+            bool grapple = row.ConnectionKind == RouteConnectionKind.Grapple;
+            bool loads = HasCargo(row.Load, row.InventoryLoad);
+            bool delivers = HasCargo(row.Delivery, row.InventoryDelivery);
+            if (!loads && !delivers)
+                return grapple ? "Grapple " + to : "Dock at " + to;
+            string verb = loads && delivers ? "Deliver and load" : delivers ? "Deliver" : "Load";
+            return verb + (grapple ? " by grappling " : " by docking at ") + to;
+        }
+
+        private static bool HasCargo(Dictionary<string, double> resources, List<InventoryPayloadItem> items)
+        {
+            return (resources != null && resources.Count > 0) || (items != null && items.Count > 0);
+        }
+
+        private static string LaunchLegLabel(RouteTrimSection row, Func<RouteEndpoint, string> endpointName)
+        {
+            bool ksc = row.Origin.Kind == RouteCreationFormatters.RouteOriginKind.Ksc;
+            string site = ksc ? RouteCreationFormatters.FormatOriginName(row.Origin, false, "KSC") : null;
+            if (string.IsNullOrEmpty(row.WindowId))
+                return ksc ? "Launch from " + site + ", fly to the mining site" : "Fly to the mining site";
+            string action = ArrivalAction(row, endpointName);
             switch (row.Origin.Kind)
             {
                 case RouteCreationFormatters.RouteOriginKind.Ksc:
-                    return "Launch from " + RouteCreationFormatters.FormatOriginName(row.Origin, false, "KSC")
-                        + ", flight to " + to;
+                    return "Launch from " + site + ", " + LowerFirst(action);
                 case RouteCreationFormatters.RouteOriginKind.Depot:
-                    return "Flight from " + RouteCreationFormatters.FormatDepotIdentity(row.Origin) + " to " + to;
+                    return "From " + RouteCreationFormatters.FormatDepotIdentity(row.Origin) + ", " + LowerFirst(action);
                 case RouteCreationFormatters.RouteOriginKind.Harvest:
-                    return "Mining, then the flight to " + to;
+                    return "Mining, then " + LowerFirst(action);
                 default:
-                    return "Flight to " + to;
+                    return action;
             }
         }
 
@@ -168,9 +201,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A row's Cargo text: what a docked stop loads and delivers
+        /// A row's Cargo text: what a leg loads and delivers at the stop it arrives at
         /// (<c>"loads 154.4 LiquidFuel; delivers 200.0 LiquidFuel"</c>), what a mining stretch
-        /// makes, the Tail's fixed note, empty for a flight. Pure.
+        /// makes, <c>"waiting time"</c> for a docked row, the Tail's fixed note. Pure.
         /// </summary>
         internal static string CargoText(RouteTrimSection row, Func<string, string> partTitle)
         {
@@ -179,6 +212,9 @@ namespace Parsek
             switch (row.Kind)
             {
                 case RouteTrimSectionKind.DockedStop:
+                    return DockedCargo;
+                case RouteTrimSectionKind.LaunchLeg:
+                case RouteTrimSectionKind.Flight:
                 {
                     string loads = FormatCargoList(row.Load, row.InventoryLoad, partTitle);
                     string delivers = FormatCargoList(row.Delivery, row.InventoryDelivery, partTitle);
@@ -209,11 +245,52 @@ namespace Parsek
             if (rows == null || index < 0 || index >= rows.Count)
                 return null;
             RouteTrimSection row = rows[index];
-            if (row.Kind == RouteTrimSectionKind.Tail)
-                return TailReason;
-            if (row.AlwaysExcluded)
-                return row.IsDefaultOrigin ? DefaultOriginDockedReason : TailReason;
-            return DockedNeedsPreviousReason;
+            if (row.Kind == RouteTrimSectionKind.DockedStop)
+                return DockedReason;
+            return TailReason;
+        }
+
+        /// <summary>
+        /// True when docked row <paramref name="index"/> is the start depot of the ticked
+        /// run: the row directly below it is the first ticked row and is a Flight that can
+        /// start a route (a stop start, or the flight leaving a mid-tree Default origin).
+        /// A first-ticked Flight that cannot start one leaves the docked row plain. Pure.
+        /// </summary>
+        internal static bool IsStartDepotRow(List<RouteTrimSection> rows, bool[] ticks, int index)
+        {
+            if (rows == null || index < 0 || index + 1 >= rows.Count)
+                return false;
+            if (rows[index].Kind != RouteTrimSectionKind.DockedStop
+                || rows[index + 1].Kind != RouteTrimSectionKind.Flight)
+                return false;
+            if (!rows[index + 1].CanStartHere && !rows[index + 1].IsDefaultOrigin)
+                return false;
+            if (ticks == null || index + 1 >= ticks.Length || !ticks[index + 1])
+                return false;
+            for (int i = 0; i <= index; i++)
+                if (i < ticks.Length && ticks[i])
+                    return false;
+            return true;
+        }
+
+        /// <summary>
+        /// The start depot row's Cargo text: what the route takes from the depot each run
+        /// (the preview's scratch route cost, <c>"gives 154.4 LiquidFuel each run"</c>) when
+        /// the preview is eligible, else what the recorded flight loaded there
+        /// (<c>"loads ..."</c>), else <see cref="DockedCargo"/>. Pure.
+        /// </summary>
+        internal static string StartDepotCargo(RouteTrimSection row, RouteTrimPreview preview,
+            Func<string, string> partTitle)
+        {
+            Route scratch = preview != null && preview.Eligible ? preview.Scratch : null;
+            if (scratch != null)
+            {
+                string gives = FormatCargoList(scratch.CostManifest, scratch.InventoryCostManifest, partTitle);
+                if (gives.Length > 0)
+                    return "gives " + gives + " each run";
+            }
+            string loads = row != null ? FormatCargoList(row.Load, row.InventoryLoad, partTitle) : string.Empty;
+            return loads.Length > 0 ? "loads " + loads : DockedCargo;
         }
 
         /// <summary>
@@ -224,7 +301,7 @@ namespace Parsek
         internal static List<RouteTrimRowView> BuildRows(
             List<RouteTrimSection> rows, bool[] ticks,
             Func<RouteEndpoint, string> endpointName, Func<string, string> partTitle,
-            Func<double, string> formatDate)
+            Func<double, string> formatDate, RouteTrimPreview preview = null)
         {
             var views = new List<RouteTrimRowView>();
             if (rows == null)
@@ -234,29 +311,40 @@ namespace Parsek
                 RouteTrimSection row = rows[i];
                 bool ticked = ticks != null && i < ticks.Length && ticks[i];
                 string reason = DisabledReason(rows, ticks, i);
+                bool hasBox = RouteTrimService.IsChoosable(row);
+                bool startDepot = IsStartDepotRow(rows, ticks, i);
                 var view = new RouteTrimRowView
                 {
-                    Label = SectionLabel(row, endpointName),
+                    Label = startDepot
+                        ? "Start depot: " + Name(row.ToEndpoint, endpointName)
+                        : SectionLabel(row, endpointName),
                     Starts = formatDate != null ? formatDate(row.StartUT) : row.StartUT.ToString("F0", IC),
                     Takes = RouteCreationFormatters.FormatTransitTime(row.DurationSeconds),
-                    Cargo = CargoText(row, partTitle),
+                    Cargo = startDepot ? StartDepotCargo(row, preview, partTitle) : CargoText(row, partTitle),
                     Ticked = ticked,
                     Tickable = reason == null,
+                    HasBox = hasBox,
                     DisabledReason = reason,
-                    Greyed = !ticked || row.Kind == RouteTrimSectionKind.DockedStop || row.AlwaysExcluded,
+                    Greyed = !hasBox || !ticked,
                 };
-                view.Hover = BuildRowHover(row, view);
+                view.Hover = row.Kind == RouteTrimSectionKind.DockedStop
+                    ? BuildDockedHover(rows, ticks, i, view, startDepot, endpointName)
+                    : BuildRowHover(row, view, endpointName);
                 views.Add(view);
             }
             return views;
         }
 
-        private static string BuildRowHover(RouteTrimSection row, RouteTrimRowView view)
+        private static string BuildRowHover(RouteTrimSection row, RouteTrimRowView view,
+            Func<RouteEndpoint, string> endpointName)
         {
             var sb = new StringBuilder(view.Label ?? string.Empty);
             if (!string.IsNullOrEmpty(view.Cargo) && row.Kind != RouteTrimSectionKind.Tail)
                 sb.Append(": ").Append(view.Cargo);
             sb.Append('.');
+            if (row.Kind == RouteTrimSectionKind.Flight && row.FromEndpoint.HasValue && row.ToEndpoint.HasValue)
+                sb.Append(" Flight from ").Append(Name(row.FromEndpoint, endpointName))
+                  .Append(" to ").Append(Name(row.ToEndpoint, endpointName)).Append('.');
             if (view.DisabledReason != null)
                 sb.Append(' ').Append(view.DisabledReason);
             else if (row.Kind == RouteTrimSectionKind.Flight && !row.CanStartHere && !row.IsDefaultOrigin
@@ -266,14 +354,53 @@ namespace Parsek
             return sb.ToString();
         }
 
+        // "Docked at X for 10m. Time docked is waiting time: ...", the start depot's cargo
+        // first, and the still-waits note while the legs on both sides are ticked.
+        private static string BuildDockedHover(List<RouteTrimSection> rows, bool[] ticks, int index,
+            RouteTrimRowView view, bool startDepot, Func<RouteEndpoint, string> endpointName)
+        {
+            RouteTrimSection row = rows[index];
+            var sb = new StringBuilder();
+            if (startDepot)
+                sb.Append(view.Label).Append(": ").Append(view.Cargo).Append(". ");
+            sb.Append("Docked at ").Append(Name(row.ToEndpoint, endpointName))
+              .Append(" for ").Append(RouteCreationFormatters.FormatTransitTime(row.DurationSeconds))
+              .Append(". ").Append(DockedHoverRule);
+            bool before = index > 0 && ticks != null && index - 1 < ticks.Length && ticks[index - 1];
+            bool after = ticks != null && index + 1 < ticks.Length && ticks[index + 1];
+            if (before && after)
+                sb.Append(' ').Append(DockedHoverStillWaits);
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// The docked-time clause of a result sentence (R15): the time docked inside the
+        /// real span of <paramref name="preview"/>, the route the sentence describes
+        /// (<see cref="RouteTrimService.DockedSecondsInsideSpan"/>), <c>", 35s of it docked
+        /// at Depot A"</c> for one stop, <c>", 1h 5m of it docked at stops"</c> for several,
+        /// empty when none or for a null or refused preview. Pure.
+        /// </summary>
+        internal static string DockedClause(List<RouteTrimSection> rows, RouteTrimPreview preview,
+            Func<RouteEndpoint, string> endpointName)
+        {
+            var docked = new List<int>();
+            double seconds = RouteTrimService.DockedSecondsInsideSpan(rows, preview, docked);
+            if (docked.Count == 0 || !(seconds > 0.0))
+                return string.Empty;
+            string where = docked.Count == 1 ? Name(rows[docked[0]].ToEndpoint, endpointName) : "stops";
+            return ", " + RouteCreationFormatters.FormatTransitTime(seconds) + " of it docked at " + where;
+        }
+
         // ------------------------------------------------------------------ result lines
 
         /// <summary>
         /// One result sentence for a preview: <c>"Now: KSC -&gt; Depot A. Delivers 200.0
-        /// LiquidFuel to Depot A. One run takes 3d 5h."</c> Null for a null or refused
+        /// LiquidFuel to Depot A. One run takes 3d 5h."</c>, with <paramref name="dockedClause"/>
+        /// (<see cref="DockedClause"/>) after the run length. Null for a null or refused
         /// preview (the caller shows the refusal instead). Pure.
         /// </summary>
-        internal static string SummaryLine(string prefix, RouteTrimPreview preview, Func<string, string> partTitle)
+        internal static string SummaryLine(string prefix, RouteTrimPreview preview, Func<string, string> partTitle,
+            string dockedClause = null)
         {
             if (preview == null || !preview.Eligible)
                 return null;
@@ -300,6 +427,7 @@ namespace Parsek
             sb.Append(clauses.Count > 0 ? UpperFirst(string.Join(", ", clauses.ToArray())) : "Carries nothing")
               .Append(". One run takes ")
               .Append(RouteCreationFormatters.FormatTransitTime(preview.TransitSeconds))
+              .Append(dockedClause ?? string.Empty)
               .Append('.');
             return sb.ToString();
         }
@@ -311,7 +439,8 @@ namespace Parsek
         /// for a refusal sentence. Pure.
         /// </summary>
         internal static string ResultLine(RouteTrimWindowMode mode, RouteTrimSelection selection,
-            RouteTrimPreview preview, Func<string, string> partTitle, out bool refused)
+            RouteTrimPreview preview, Func<string, string> partTitle, out bool refused,
+            string dockedClause = null)
         {
             refused = false;
             if (mode == RouteTrimWindowMode.None)
@@ -326,7 +455,8 @@ namespace Parsek
                 refused = true;
                 return preview?.Sentence ?? RouteTrimRefusals.UnknownSentence;
             }
-            return SummaryLine(mode == RouteTrimWindowMode.Create ? RoutePrefix : AfterPrefix, preview, partTitle);
+            return SummaryLine(mode == RouteTrimWindowMode.Create ? RoutePrefix : AfterPrefix, preview, partTitle,
+                dockedClause);
         }
 
         /// <summary>

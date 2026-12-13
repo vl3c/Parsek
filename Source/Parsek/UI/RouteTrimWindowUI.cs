@@ -222,7 +222,8 @@ namespace Parsek
             RouteTrimPreview now = RouteTrimService.Preview(tree, currentChoice, cadence, EndpointName,
                 RouteAnalysisLogMode.Quiet, CurrentMode());
             nowLine = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, now,
-                StructureListWindowUI.ResolvePartTitle);
+                StructureListWindowUI.ResolvePartTitle,
+                RouteTrimPresentation.DockedClause(sections.Rows, now, EndpointName));
             Recompute();
             MarkOpen();
             ParsekLog.Info("UI", $"Route Trim window opened: mode=trim route={route.Id} name='{name}' " +
@@ -350,12 +351,14 @@ namespace Parsek
                     RouteAnalysisLogMode.Quiet, CurrentMode())
                 : null;
             resultLine = RouteTrimPresentation.ResultLine(mode, selection, preview,
-                StructureListWindowUI.ResolvePartTitle, out resultRefused);
+                StructureListWindowUI.ResolvePartTitle, out resultRefused,
+                RouteTrimPresentation.DockedClause(sections.Rows, preview, EndpointName));
             warningLine = resultRefused ? null : RouteTrimPresentation.WarningLine(selection.Choice, preview,
                 MiningBodyName(), StructureListWindowUI.ResolvePartTitle);
             confirmReason = RouteTrimPresentation.ConfirmDisabledReason(mode, selection, preview, currentChoice);
+            // After the preview: the start depot row reads what the previewed route takes.
             rowViews = RouteTrimPresentation.BuildRows(sections.Rows, ticks, EndpointName,
-                StructureListWindowUI.ResolvePartTitle, MissionProfileWindowUI.FormatDate);
+                StructureListWindowUI.ResolvePartTitle, MissionProfileWindowUI.FormatDate, preview);
         }
 
         private string MiningBodyName()
@@ -591,14 +594,23 @@ namespace Parsek
             GUIStyle cell = row.Greyed ? mutedCellLabel : bodyCellLabel;
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
             bool rewatchLocked = RewatchEditLock.IsLocked;
-            bool live = row.Tickable && !rewatchLocked;
-            bool prev = GUI.enabled;
-            GUI.enabled = prev && live;
-            bool now = GUILayout.Toggle(row.Ticked, new GUIContent("", live ? row.Hover : null),
-                GUILayout.Width(ColW_Use));
-            GUI.enabled = prev;
-            DisabledHoverEcho.CarryLastControl(live,
-                RewatchEditLock.ReasonFirst(rewatchLocked, row.DisabledReason ?? row.Hover));
+            bool live = row.HasBox && row.Tickable && !rewatchLocked;
+            bool now = row.Ticked;
+            if (row.HasBox)
+            {
+                bool prev = GUI.enabled;
+                GUI.enabled = prev && live;
+                now = GUILayout.Toggle(row.Ticked, new GUIContent("", live ? row.Hover : null),
+                    GUILayout.Width(ColW_Use));
+                GUI.enabled = prev;
+                DisabledHoverEcho.CarryLastControl(live,
+                    RewatchEditLock.ReasonFirst(rewatchLocked, row.DisabledReason ?? row.Hover));
+            }
+            else
+            {
+                // A grey line (docked time, the tail) has no box at all (R15), only its hover.
+                GUILayout.Label(new GUIContent("", row.Hover), cell, GUILayout.Width(ColW_Use));
+            }
             GUILayout.Label(new GUIContent(row.Label ?? "", row.Hover), cell,
                 GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
             GUILayout.Label(new GUIContent(row.Starts ?? "", row.Hover), cell, GUILayout.Width(ColW_Starts));

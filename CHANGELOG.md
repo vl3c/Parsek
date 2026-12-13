@@ -53,8 +53,8 @@ Not released yet.
 
 - **A ghost kerbal now shows the part being placed:** the ground experiment or construction part
   held in front of the kerbal while it is positioned. (EVA-HELD-PART-INVISIBLE-ON-GHOST)
-- **Supply routes can be trimmed:** choose where a route's loop starts and ends, at creation or
-  later. (ROUTE-LOOP-TRIM)
+- **Supply routes can be trimmed:** pick the legs a route repeats, at creation or later; time
+  spent docked is a grey line that is never chosen. (ROUTE-LOOP-TRIM)
 - **Add docked modules asks first:** a confirm lists the parts and storage a press would add;
   after Update the change shows on screen and in the route's Log.
 

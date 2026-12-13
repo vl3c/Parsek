@@ -62,7 +62,7 @@ What exists (verified in code):
   shown to the owner in the mock).
 - R11 (15:26Z). "the docked segments - this is dead time, should be grayed out and enabled only if
   previous section is selected; otherwise it makes no sense to start a route with a docked
-  segment". A docked row is never the first ticked row.
+  segment". A docked row is never the first ticked row. REPLACED by R15.
 - R12 (2026-12-12). Create flow: "Trim window only". The Create Route window (the Trim window in
   create mode) is the only way to create a route; the `Create Supply Route?` confirm is gone (built,
   #3204).
@@ -72,6 +72,20 @@ What exists (verified in code):
   the refinery has the fuel. No new system.
 - R14 (2026-12-12). Start station moved off its recorded orbit: "Pause it too". The route pauses like
   a route whose destination station moved, and resumes by itself (built, #3202; design 7.2).
+- R15 (2026-12-13, 19:28Z-19:38Z, replaces R11). Section names should be like "Load from docking",
+  "Deliver and unload by docking at X" (a section is the journey up to the docking); "it makes no
+  sense to have Docked at gaps as selectable sections"; "the docked gaps can be grayed out like we
+  do for the end after-undocking sections" (no checkbox). Option picked: "Legs now, instant docks
+  next". The player rule: a supply route is a chain of journey legs; a leg is one flight of the
+  transport that ends by docking or grappling somewhere to load or deliver cargo (the first leg may
+  begin at the launch; mining is a leg that loads by mining). The player picks a run of legs next
+  to each other: the first is where the route starts, the last where it ends, and the last must
+  deliver. Time spent docked is waiting time: it has no box and is never chosen. A route that
+  starts with a leg leaving a depot makes that depot its start depot, which gives the route's cargo
+  each run. This change is the window only: the stored `RouteTrimChoice`, `Preview` / `Apply`, the
+  analysis, the route clock and the save format are unchanged, so the time docked at a middle stop
+  is still replayed inside a run until the separate "instant docks" engine change (todo
+  ROUTE-DOCKED-TIME-IN-RUN).
 - R8. Opus agents implement, a clean-context Opus agent reviews every PR, Fable supervises and
   reviews the finished work.
 - Standing: logistics has no money; committed recordings are immutable; no time paradoxes; the Trim
@@ -119,25 +133,28 @@ write in Apply):
   (`RouteTrimSection { Kind, StartUT, DurationSeconds, WindowId, Load, Delivery, CanStartHere,
   CanEndHere, AlwaysExcluded, Label inputs }`, kinds `LaunchLeg`, `DockedStop`, `Flight`,
   `Mining`, `Tail`). One row per stretch of the cargo carrier's own line: the leg from the tree
-  root to the first dock, each docked stop, each flight between docks, the mining stretch (from T
-  of 2.4 to the departure that follows it; a `LaunchLeg` / `Flight` row is cut at T), and the tail
-  after the last undock (always excluded, drawn greyed). Rows come from the DEFAULT analysis of
+  root to the first dock, a docked row at each stop a leg leaves again (never the last stop), each
+  flight between docks, the mining stretch (from T of 2.4 to the departure that follows it; a
+  `LaunchLeg` / `Flight` row is cut at T), and the tail from the last dock (always excluded, drawn
+  greyed). Each leg (`LaunchLeg`, `Flight`) carries the load, delivery and connection kind of the
+  stop it arrives at (R15). Rows come from the DEFAULT analysis of
   the tree plus the start options, never from the route's current trim, so every trim can be
   undone.
-- Row rules (R11). The rows the player really chooses are the MOVING / WORKING rows: `LaunchLeg`,
-  `Flight`, `Mining`. A `DockedStop` row is dead time: drawn greyed, its checkbox enabled only
-  while the row before it is ticked, ticked by default with it, and unticked automatically when
-  that row is unticked. `NormalizeTicks(sections, ticked[], changedIndex)` applies those
-  consequences after each click (pure, tested).
-- `SelectionToChoice(sections, ticked[])` maps ticked rows to a `RouteTrimChoice` or a refusal:
-  the ticked rows must be one unbroken run. First ticked row: the launch leg = Default; a `Flight`
-  row = Stop start at the depot that flight DEPARTS from (the docked row before it; refused with a
-  sentence when that depot cannot start a route: no load there, a grapple, nothing delivered
-  after the clamp); the `Mining` row = Harvest. A docked row is never first. The END is the stop
-  the last ticked `Flight` row arrives at, whether or not its docked row is ticked (docked time at
-  the last stop is never in the span); when that is the last stop of the recording the END choice
-  is null. A selection whose last ticked row is `Mining` or `LaunchLeg` with no stop is refused.
-  Reasons are short player sentences (shown in the window's hover strip).
+- Row rules (R15, replacing R11). The rows the player chooses are the legs and the mining stretch:
+  `LaunchLeg`, `Flight`, `Mining`. A `DockedStop` row is waiting time: drawn greyed with no
+  checkbox, never ticked; the `Tail` likewise. `IsTickable` is true exactly for the legs and the
+  Mining row; `NormalizeTicks(sections, ticked[], changedIndex)` only clears any tick on a docked
+  row, the tail or an always-excluded row (pure, tested).
+- `SelectionToChoice(sections, ticked[])` maps ticked rows to a `RouteTrimChoice` or a refusal.
+  Only the rows with a box count: the ticked ones must be an unbroken run among them (a docked row
+  between two ticked legs is no gap; a ticked docked row or tail is refused). First ticked row:
+  the launch leg (or the flight leaving a mid-tree Default origin) = Default; another `Flight`
+  row = Stop start at the depot that flight DEPARTS from (the docked row before it, drawn as
+  "Start depot: <depot>"; refused with a sentence when that depot cannot start a route: no load
+  there, a grapple, nothing delivered after the clamp); the `Mining` row = Harvest. The END is the
+  stop the last ticked leg arrives at; when that is the last stop of the recording the END choice
+  is null. A selection whose last ticked row is `Mining` or a leg with no stop is refused. Reasons
+  are short player sentences (shown in the window's hover strip).
 - `Preview(route, choice)` runs the analysis and `RouteBuilder.BuildRoute` into a scratch `Route`
   (no store write) and returns origin, stops with clamped manifests, transit, and what is no
   longer delivered compared with the Default run.
@@ -253,10 +270,11 @@ Mirror the new clock field in `RouteLoadReconcile.ClockDefinitionMatches`,
 
 ### 2.7 UI: the Trim button and the Trim window (R9)
 
-Built after the owner has seen the mock (R9, R10, R11 are his changes to it).
+Built after the owner has seen the mock (R9, R10, R11 are his changes to it; R15 of 2026-12-13
+replaced R11 and renamed the rows).
 
 - Create mode (R10): `Create route` on a candidate row opens the window titled `Parsek - Create
-  Route: <default name>` with every row ticked (the tail excluded), a `Route:` result line, and
+  Route: <default name>` with every leg ticked, a `Route:` result line, and
   the buttons `Create Paused`, `Create and Activate`, `Cancel`. It replaces the
   `ParsekLogisticsCreateRouteConfirm` dialog: remove the dialog, its `raise popup=createroute`
   seam row and its design-gui-inventory row in the same PR (22 dialogs -> 21), and keep the
@@ -270,11 +288,19 @@ Built after the owner has seen the mock (R9, R10, R11 are his changes to it).
   repeats.`
 - Window `Parsek - Trim Route: <route>` (`UI/RouteTrimWindowUI.cs`, in the log-table chrome
   `LogTableWindowFrame`: header row, body box, hover strip). Columns `Use` (checkbox), `Section`,
-  `Starts`, `Takes`, `Cargo`. Rows are `RouteTrimService.BuildSections` in Mission Profile wording:
-  `Launch from <site>, flight to <depot>`, `Docked at <depot>` (`loads ...` / `delivers ...`),
-  `Flight from <depot> to <depot>`, `Mining and refining on <body>` (`makes ...`), `After undocking from
-  <depot>` (unticked, disabled, `always left out: a route ends at its last dock`).
-- Under the rows: `Now: <from> -> <to>. Delivers ... One run takes ...`, `After trim: ...` (the
+  `Starts`, `Takes`, `Cargo`. Rows are `RouteTrimService.BuildSections`, each leg named by what it
+  does where it arrives (R15): `Launch from <site>, load by docking at <depot>`, `Deliver by docking
+  at <depot>`, `Deliver and load by docking at <depot>` (`by grappling <vessel>` for a claw), `From
+  <depot>, ...` / `Mining, then ...` for a depot or harvest Default origin, `Fly to the mining site`
+  for the part before a mining stretch, `Load by mining on <body>` (`makes ...`); a leg's Cargo cell
+  is what it loads and delivers there. Grey lines with no box: `Docked at <depot>` (`waiting time`;
+  `Start depot: <depot>` / `gives <cargo> each run` above the first ticked leg of a stop start, when
+  that leg can start a route) and
+  `After docking at <depot>` (`always left out: a route ends at its last dock`).
+- Under the rows: `Now: <from> -> <to>. Delivers ... One run takes ...` (with `, <time> of it docked
+  at <depot>` / `at stops` while a run still waits at a middle stop, R15; counted over the docked
+  rows inside the previewed route's real span, `SpanStartUT` to `SpanEndUT`, so an end the
+  provenance clamp derives before the last ticked leg leaves the later docks out), `After trim: ...` (the
   preview, green label), and one amber line naming cargo that is no longer delivered or, for a
   mining start, that the ghost shows the miner working. An invalid selection replaces `After
   trim:` with the refusal sentence and greys `Apply`.

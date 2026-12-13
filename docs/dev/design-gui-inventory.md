@@ -1597,14 +1597,17 @@ row: 14 px window inset per side + two 324 px buttons + the two 4 px margins the
 keeps between them = 684 (`RouteTrimWindowUI.MinWindowWidth`), so a narrow drag never clips Cancel.
 
 Columns: `Use` 44 (a tick box), `Section` expand, `Starts` 150 (the section's date), `Takes` 90,
-`Cargo` 320. One row per section of the recorded flight: the launch leg (`Launch from KSC, flight
-to <stop>`), each stop's docked time (`Docked at <stop>`, greyed, tickable only when the row
-before it is ticked; ticking or unticking a flight carries the docked row after it), each flight
-between stops, a mining stretch (`Mining and refining on <body>`), and the flight after the last
-undock (`After undocking from <stop>`, never tickable). A create form starts with everything
-ticked but that last row; a trim form with the route's current trim. Under the rows: `Now: ...`
+`Cargo` 320. One row per section of the recorded flight, the legs named by what they do where
+they arrive (owner ruling R15, 2026-12-13): the launch leg (`Launch from KSC, load by docking at
+<stop>`), each leg between stops (`Deliver by docking at <stop>`, `Deliver and load by docking at
+<stop>`, `... by grappling <vessel>` for a claw), a mining stretch (`Load by mining on <body>`),
+each with a tick box; and grey lines with no box (an empty Use cell): the docked time at a stop a
+leg leaves again (`Docked at <stop>`, Cargo `waiting time`; `Start depot: <stop>` / `gives <cargo>
+each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`After
+docking at <stop>`). A create form starts with every leg ticked; a trim form with the route's
+current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
-delivers where, one run's time) or the selection's refusal, then at most one amber warning (a
+delivers where, one run's time and the docked time inside its real span) or the selection's refusal, then at most one amber warning (a
 delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip
 (the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the

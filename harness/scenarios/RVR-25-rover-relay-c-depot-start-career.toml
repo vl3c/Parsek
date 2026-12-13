@@ -79,8 +79,8 @@ required  = [
   "sealslot complete mode=tree tree=88c012a6eed94bf09ff73397a4a31410 total=8 sealed=0 remaining=0 alreadySealed=True",
   "routecommand create gate tree=88c012a6eed94bf09ff73397a4a31410 treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
   "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=[0-9a-f]{32} name='relay-c' status=Paused [^\\r\\n]*stops=2 ",
-  # The Trim window's rows: launch leg, docked B, flight B -> A, docked A, tail.
-  "Trim sections: tree=88c012a6 rows=5 cargoWindows=2 midTreeOrigin=False startable=2 ticked=[0-9]+ start=Default",
+  # The Trim window's rows (owner ruling R15, 2026-12-13): launch leg to B, docked B, leg B -> A, tail from A's dock.
+  "Trim sections: tree=88c012a6 rows=4 cargoWindows=2 midTreeOrigin=False startable=2 ticked=[0-9]+ docked=1 start=Default",
   "routecommand sections route=[0-9a-f]{32} index=2 kind=Flight window=2 startUT=212\\.54[0-9]* canStart=true canEnd=true ticked=true",
   # The trim: the analysis verdict, the scratch build, the apply, the history row, the answer.
   "RouteAnalysis trim eligible origin=39ac117a8a8b4d61b1296983e7d538a8 originWindow=dock-155\\.8200000000059-target-90564594 spanStartUT=212\\.54[0-9]* stops=1 droppedStops=0 clampReduced=2 clampDropped=0 harvest=\\[[^\\]]*\\] harvestBridges=0 originDraw=\\[LiquidFuel:154\\.399999999995[0-9]*\\] originDrawParts=3 tree=88c012a6eed94bf09ff73397a4a31410 start=Stop:dock-155\\.8200000000059-target-90564594",
