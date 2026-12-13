@@ -53,34 +53,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The unit direction from the pivot to the camera that stock's angles place in
-        /// <paramref name="frame"/>: the inverse of <see cref="TryDecomposeOffset"/>.
-        /// </summary>
-        internal static Vector3 ComposeOffsetDir(Quaternion frame, float pitchRad, float hdgRad)
-        {
-            double a = hdgRad + Math.PI / 2.0;
-            double cp = Math.Cos(pitchRad);
-            Vector3 v = new Vector3((float)(cp * Math.Cos(a)), (float)Math.Sin(pitchRad), (float)(-cp * Math.Sin(a)));
-            return Rotate(frame, v);
-        }
-
-        /// <summary>Radians of stock's camera angles below which the view hold reads no player move.</summary>
-        internal const float ViewMovedEpsilonRad = 1e-5f;
-
-        /// <summary>
-        /// True when stock's angles differ from the ones the view hold wrote: the player turned
-        /// the camera (or stock clamped it) since. The heading compares modulo a full turn.
-        /// </summary>
-        internal static bool CameraAnglesMoved(float wrotePitchRad, float wroteHdgRad, float pitchRad, float hdgRad)
-        {
-            if (float.IsNaN(pitchRad) || float.IsNaN(hdgRad))
-                return false;
-            double dh = hdgRad - wroteHdgRad;
-            dh = dh - 2.0 * Math.PI * Math.Round(dh / (2.0 * Math.PI));
-            return Math.Abs(pitchRad - wrotePitchRad) > ViewMovedEpsilonRad || Math.Abs(dh) > ViewMovedEpsilonRad;
-        }
-
-        /// <summary>
         /// The frame stock reads next for camera mode <paramref name="mode"/> on an active vessel
         /// whose AUTO mode is <paramref name="autoModeForActive"/> (decompiled 1.12.5
         /// <c>FlightCamera.LateUpdate</c>: FREE and AUTO-FREE read <c>SRF_NORTH</c>, ORBITAL and
@@ -105,23 +77,18 @@ namespace Parsek
         /// from the drone's own orbit every frame, and the drone takes the watched ghost's state,
         /// so stock's pick flipped wherever the ghost's orbit changed kind and at every segment
         /// handoff, where the split rules cut. While a far watch runs and watches a ghost, the
-        /// frame stock picked when the hold began (<paramref name="startFrame"/>, with the watch
-        /// camera mode of that moment, <paramref name="startWatchMode"/>) is kept; a change of the
-        /// watch camera mode since (V) flips it to the other frame. False leaves stock's own pick.
+        /// frame is FREE (the ghost's local horizon, north along the body's axis) in both watch
+        /// camera modes (owner 2026-12-13: keep the same camera angle relative to the planet), so
+        /// stock keeps the player's angles relative to the ground below through orbits, warp and
+        /// segment changes. False leaves stock's own pick.
         /// </summary>
         internal static bool TryResolveHeldAutoMode(bool farWatchRunning, bool watchingGhost,
-            bool vesselIsDrone, FlightCamera.Modes startFrame, WatchCameraMode startWatchMode,
-            WatchCameraMode watchMode, out FlightCamera.Modes held)
+            bool vesselIsDrone, out FlightCamera.Modes held)
         {
             held = FlightCamera.Modes.AUTO;
             if (!farWatchRunning || !watchingGhost || !vesselIsDrone)
                 return false;
-            if (startFrame != FlightCamera.Modes.FREE && startFrame != FlightCamera.Modes.ORBITAL)
-                return false;
-            if (watchMode == startWatchMode)
-                held = startFrame;
-            else
-                held = startFrame == FlightCamera.Modes.FREE ? FlightCamera.Modes.ORBITAL : FlightCamera.Modes.FREE;
+            held = FlightCamera.Modes.FREE;
             return true;
         }
 
@@ -183,18 +150,24 @@ namespace Parsek
         internal const float ToggleDefaultElevationDeg = 35f;
 
         /// <summary>
-        /// The view (a unit direction from the ghost to the camera, in the horizon basis of
-        /// <see cref="ToHorizon"/>) a V press in a far watch gives the mode it switches to: the
-        /// view the player last had in that mode (<paramref name="remembered"/>), else the
-        /// camera's current bearing raised to <see cref="ToggleDefaultElevationDeg"/> above the
-        /// horizon, so the ghost is seen from above with the body it orbits below it.
+        /// The camera angles (stock's camPitch / camHdg in the drone's held surface-north frame,
+        /// so elevation above the ghost's horizon and bearing from north) a V press in a far
+        /// watch gives the mode it switches to: the angles the player last had in that mode,
+        /// else the current bearing at <see cref="ToggleDefaultElevationDeg"/> above the horizon,
+        /// so the ghost is seen from above with the body it orbits below it.
         /// </summary>
-        internal static Vector3 ToggleTargetHorizonDir(bool hasRemembered, Vector3 remembered, Vector3 current)
+        internal static void ToggleTargetAngles(bool hasRemembered, float rememberedPitchRad, float rememberedHdgRad,
+            float currentHdgRad, out float pitchRad, out float hdgRad)
         {
-            float rl = Length(remembered);
-            if (hasRemembered && rl > 1e-6f && !float.IsInfinity(rl))
-                return new Vector3(remembered.x / rl, remembered.y / rl, remembered.z / rl);
-            return RaiseToElevation(current, ToggleDefaultElevationDeg);
+            if (hasRemembered && !float.IsNaN(rememberedPitchRad) && !float.IsInfinity(rememberedPitchRad)
+                && !float.IsNaN(rememberedHdgRad) && !float.IsInfinity(rememberedHdgRad))
+            {
+                pitchRad = rememberedPitchRad;
+                hdgRad = rememberedHdgRad;
+                return;
+            }
+            pitchRad = (float)(ToggleDefaultElevationDeg * Math.PI / 180.0);
+            hdgRad = float.IsNaN(currentHdgRad) || float.IsInfinity(currentHdgRad) ? 0f : currentHdgRad;
         }
 
         /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>
