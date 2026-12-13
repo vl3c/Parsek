@@ -10,6 +10,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **The watch camera no longer spins with a tumbling or turning ship.**
+  (WATCH-CAMERA-SPINS-WITH-GHOST)
 - **A rewatch or far watch keeps its camera frame across mission segments;** V switches frame and
   returns to the angle you last had in it. (REWATCH-CAMERA-FRAME-SWINGS)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued

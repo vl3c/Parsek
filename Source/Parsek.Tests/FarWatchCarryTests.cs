@@ -554,6 +554,32 @@ namespace Parsek.Tests
             Assert.Contains("TryWriteCarriedView(cam, active, world,", apply);
         }
 
+        [Theory]
+        [InlineData(0f, false)]
+        [InlineData(0.01f, false)]
+        [InlineData(0.05f, true)]
+        [InlineData(90f, true)]
+        [InlineData(float.NaN, false)]
+        public void ReapplyCameraPivotKept_LogsOnlyARealTurn(float turnedDeg, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPlaybackHost.ShouldLogCameraPivotKept(turnedDeg));
+        }
+
+        [Fact]
+        public void GhostReapply_KeepsTheCameraPivotsWorldRotation()
+        {
+            string host = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlightPlaybackHost.cs"));
+            string apply = FarWatchSource.Body(host, "private void ApplyGhostReapplyTransform(").Replace("\r\n", "\n");
+            int read = apply.IndexOf("Transform cameraPivot = ReadCameraPivotUnder(entry.ghost.transform);", System.StringComparison.Ordinal);
+            int keep = apply.IndexOf("Quaternion cameraPivotRotation = cameraPivot != null ? cameraPivot.rotation", System.StringComparison.Ordinal);
+            int write = apply.IndexOf("entry.ghost.transform.rotation =", System.StringComparison.Ordinal);
+            int restore = apply.IndexOf("cameraPivot.rotation = cameraPivotRotation;", System.StringComparison.Ordinal);
+            Assert.True(read >= 0 && keep > read && write > keep && restore > write);
+
+            string under = FarWatchSource.Body(host, "private static Transform ReadCameraPivotUnder(");
+            Assert.Contains("pivot.IsChildOf(ghostRoot)", under);
+        }
+
         [Fact]
         public void HorizonBasis_IsOrthonormal_AndAnglesReadNorthAndEast()
         {
