@@ -436,8 +436,11 @@ namespace Parsek
             return rewatch && sessionEnding;
         }
 
-        internal static FarWatchEndSpawnHold ChoosePastEndHold(TerminalState? terminal)
+        internal static FarWatchEndSpawnHold ChoosePastEndHold(TerminalState? terminal,
+            bool unfinishedOnClearOrbit = false)
         {
+            if (!terminal.HasValue && unfinishedOnClearOrbit)
+                return FarWatchEndSpawnHold.Inertial;
             return terminal.HasValue && terminal.Value == TerminalState.Orbiting
                 ? FarWatchEndSpawnHold.Inertial
                 : FarWatchEndSpawnHold.BodyFixed;

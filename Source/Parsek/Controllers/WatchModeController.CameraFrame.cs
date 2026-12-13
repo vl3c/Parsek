@@ -1,0 +1,238 @@
+using System;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The near watch's camera frame (design-far-watch.md 7.7, owner 2026-12-13: "all this
+    /// applies to regular watch mode also"). Stock's AUTO camera reads its frame from the active
+    /// vessel, which in a near watch is the player's ship, so Free and Horizon showed the same
+    /// frame, the ship's (planet-level on the ground, star-fixed in orbit). While a near watch
+    /// watches a ghost, the frame follows the watch camera mode, the far watch's rule: Horizon
+    /// the planet-level frame (FREE), Free the star-fixed frame (ORBITAL), except near the
+    /// ground at the ghost, where Free keeps the planet-level frame as stock does. A frame
+    /// change writes the view in the new frame with no blend.
+    /// </summary>
+    internal partial class WatchModeController
+    {
+        private bool nearFrameHoldActive;
+        private bool nearFreeNearGround;
+        private bool nearFrameCarryPending;
+        private string lastNearHeldKey;
+        private FlightCamera.Modes nearHeldMode;
+        private bool nearForLerpLookedUp;
+        private FieldInfo nearForLerpField;
+
+        /// <summary>Pure: the near watch holds the camera frame while it watches a ghost from the
+        /// player's ship (the active vessel) and no far watch runs (that one holds the drone's).</summary>
+        internal static bool NearWatchHoldsFrame(bool watchingGhost, bool farWatchRunning, bool vesselIsActive)
+        {
+            return watchingGhost && !farWatchRunning && vesselIsActive;
+        }
+
+        /// <summary>
+        /// The active vessel's AUTO mode for <c>FlightCamera.GetAutoModeForVessel</c> during a near
+        /// watch (from <see cref="FarWatchCameraFramePatch"/>); stock's
+        /// <paramref name="stockMode"/> anywhere else.
+        /// </summary>
+        internal FlightCamera.Modes ResolveNearWatchAutoMode(Vessel v, FlightCamera.Modes stockMode)
+        {
+            bool farRunning = host != null && host.IsFarWatchRunningForWatch;
+            if (!NearWatchHoldsFrame(IsWatchingGhost, farRunning, v != null && v.isActiveVessel))
+            {
+                if (nearFrameHoldActive && v != null && v.isActiveVessel)
+                {
+                    ParsekLog.Info("CameraFollow", "Watch camera frame released to stock: autoMode=" + stockMode
+                        + (farRunning ? " (far watch running)" : " (no ghost watched)"));
+                    nearFrameHoldActive = false;
+                    nearFrameCarryPending = false;
+                    lastNearHeldKey = null;
+                }
+                return stockMode;
+            }
+            double height = ReadWatchPivotHeightAboveGround();
+            bool starting = !nearFrameHoldActive;
+            bool near = FarWatchCameraCarry.IsNearGroundForFree(height, starting ? false : nearFreeNearGround);
+            if (!starting && near != nearFreeNearGround)
+            {
+                ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                    "Watch camera Free near the ground: nearGround={0} heightM={1:F0} mode={2}",
+                    near, height, currentCameraMode));
+            }
+            nearFreeNearGround = near;
+            nearFrameHoldActive = true;
+            FlightCamera.Modes held = ResolveNearHeldMode();
+            string key = currentCameraMode + ">" + held;
+            if (key != lastNearHeldKey)
+            {
+                bool frameChanges = starting ? stockMode != held : held != nearHeldMode;
+                if (frameChanges)
+                    nearFrameCarryPending = true;
+                ParsekLog.Info("CameraFollow", "Watch camera frame held: mode=" + currentCameraMode
+                    + " autoMode=" + held + " stockAutoMode=" + stockMode + " start=" + starting
+                    + " carry=" + frameChanges);
+                lastNearHeldKey = key;
+                nearHeldMode = held;
+            }
+            return held;
+        }
+
+        private FlightCamera.Modes ResolveNearHeldMode()
+        {
+            FlightCamera.Modes held;
+            FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, currentCameraMode, nearFreeNearGround, out held);
+            return held;
+        }
+
+        /// <summary>
+        /// Once per watch frame: when the held frame changed under the camera (the watch began, the
+        /// ghost came near the ground or left it) and stock started its frame blend, the view on
+        /// screen is written in the new frame with no blend.
+        /// </summary>
+        private void TickNearWatchFrameCarry()
+        {
+            if (!nearFrameCarryPending)
+                return;
+            FlightCamera cam = FlightCamera.fetch;
+            if (!nearFrameHoldActive || cam == null || cam.mode != FlightCamera.Modes.AUTO)
+            {
+                nearFrameCarryPending = false;
+                return;
+            }
+            if (cam.autoMode != nearHeldMode)
+                return; // stock has not read the held mode yet
+            nearFrameCarryPending = false;
+            if (ReadNearForLerp(cam) >= 1f)
+                return; // a camera carry already wrote the view in this frame
+            Transform pivot = cam.GetPivot();
+            if (pivot == null)
+                return;
+            float p, h;
+            bool applied = WriteNearWatchViewInHeldFrame(cam, cam.transform.position - pivot.position, out p, out h);
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch camera frame carried the view into the held frame: autoMode={0} pitch={1:F1} hdg={2:F1} applied={3}",
+                nearHeldMode, p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, applied));
+        }
+
+        /// <summary>The camera offset from its pivot before a mode change, for <see cref="PlaceNearWatchViewAfterModeChange"/>.</summary>
+        private bool TryReadNearWatchViewOffset(out Vector3 offset)
+        {
+            offset = Vector3.zero;
+            FlightCamera cam = FlightCamera.fetch;
+            Transform pivot = cam != null ? cam.GetPivot() : null;
+            if (pivot == null || ReadMapViewEnabledCore())
+                return false;
+            offset = cam.transform.position - pivot.position;
+            return true;
+        }
+
+        /// <summary>
+        /// After a watch camera mode change (V, or the altitude choice) in a near watch: the frame
+        /// of the new mode is applied at once with no blend; a mode the player had used keeps the
+        /// angles just restored for it, one used for the first time keeps the view on screen
+        /// (<paramref name="viewOffset"/>, read before the change).
+        /// </summary>
+        private void PlaceNearWatchViewAfterModeChange(bool remembered, bool hasViewOffset, Vector3 viewOffset,
+            string context)
+        {
+            if (!nearFrameHoldActive || (host != null && host.IsFarWatchRunningForWatch))
+                return;
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam == null || cam.mode != FlightCamera.Modes.AUTO)
+                return;
+            FlightCamera.Modes held = ResolveNearHeldMode();
+            FlightCamera.Modes before = nearHeldMode;
+            nearHeldMode = held;
+            lastNearHeldKey = currentCameraMode + ">" + held;
+            nearFrameCarryPending = false;
+            float p = cam.camPitch, h = cam.camHdg;
+            bool applied;
+            if (remembered || !hasViewOffset)
+            {
+                cam.autoMode = held;
+                SetNearForLerpDone(cam);
+                applied = true;
+            }
+            else
+            {
+                applied = WriteNearWatchViewInHeldFrame(cam, viewOffset, out p, out h);
+            }
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch camera frame follows the mode: context={0} mode={1} autoMode={2}>{3} view={4} pitch={5:F1} hdg={6:F1} applied={7}",
+                context, currentCameraMode, before, held,
+                remembered ? "remembered" : (hasViewOffset ? "on-screen" : "as-is"),
+                p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, applied));
+        }
+
+        private bool WriteNearWatchViewInHeldFrame(FlightCamera cam, Vector3 offset, out float pitchRad, out float hdgRad)
+        {
+            pitchRad = cam.camPitch;
+            hdgRad = cam.camHdg;
+            cam.autoMode = nearHeldMode;
+            SetNearForLerpDone(cam);
+            Quaternion frame = FlightGlobals.GetFoR(nearHeldMode == FlightCamera.Modes.ORBITAL
+                ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH);
+            float dist;
+            if (!FarWatchCameraCarry.TryDecomposeOffset(frame, offset, out pitchRad, out hdgRad, out dist))
+                return false;
+            cam.camPitch = pitchRad;
+            cam.camHdg = hdgRad;
+            return true;
+        }
+
+        /// <summary>Height of the camera pivot (the ghost) above the ground or sea below it; NaN when unknown.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadWatchPivotHeightAboveGround()
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            Transform pivot = cam != null ? cam.GetPivot() : null;
+            if (pivot == null)
+                return double.NaN;
+            Vector3d pos = pivot.position;
+            CelestialBody body = FlightGlobals.getMainBody(pos);
+            if (body == null)
+                return double.NaN;
+            double alt = body.GetAltitude(pos);
+            double ground = body.pqsController != null
+                ? body.TerrainAltitude(body.GetLatitude(pos), body.GetLongitude(pos), true)
+                : 0.0;
+            if (body.ocean && ground < 0.0)
+                ground = 0.0;
+            return alt - ground;
+        }
+
+        private float ReadNearForLerp(FlightCamera cam)
+        {
+            FieldInfo f = NearForLerpField();
+            try { return f != null ? (float)f.GetValue(cam) : 0f; }
+            catch (Exception) { return 0f; }
+        }
+
+        private void SetNearForLerpDone(FlightCamera cam)
+        {
+            FieldInfo f = NearForLerpField();
+            try { if (f != null) f.SetValue(cam, 1f); }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("CameraFollow", "watch-forlerp-threw",
+                    "watch camera frame blend write threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
+        }
+
+        private FieldInfo NearForLerpField()
+        {
+            if (!nearForLerpLookedUp)
+            {
+                nearForLerpLookedUp = true;
+                nearForLerpField = typeof(FlightCamera).GetField("FoRlerp",
+                    BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                if (nearForLerpField == null)
+                    ParsekLog.Warn("CameraFollow", "stock FlightCamera.FoRlerp not found; the watch camera may blend frames");
+            }
+            return nearForLerpField;
+        }
+    }
+}

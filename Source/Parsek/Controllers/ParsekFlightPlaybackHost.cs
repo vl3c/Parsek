@@ -509,9 +509,50 @@ namespace Parsek
             if (entry.ghost == null)
                 return;
 
+            // The flight camera's pivot sits under the watched ghost (stock SetTarget parents
+            // it), and stock wrote its world rotation this frame from the camera frame, not
+            // from the ghost. A re-apply after that would carry the camera round with the
+            // ghost's attitude (a tumbling or spinning ghost spun the stars round a fixed
+            // view), so the pivot keeps the world rotation stock gave it; it still moves with
+            // the ghost.
+            Transform cameraPivot = ReadCameraPivotUnder(entry.ghost.transform);
+            Quaternion cameraPivotRotation = cameraPivot != null ? cameraPivot.rotation : Quaternion.identity;
+
             entry.ghost.transform.position = targetPosition;
             entry.ghost.transform.rotation =
                 host.Positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation);
+
+            if (cameraPivot != null)
+            {
+                float turnedDeg = Quaternion.Angle(cameraPivotRotation, cameraPivot.rotation);
+                cameraPivot.rotation = cameraPivotRotation;
+                if (ShouldLogCameraPivotKept(turnedDeg) && ParsekLog.IsVerboseEnabled)
+                {
+                    ParsekLog.VerboseRateLimited("CameraFollow", "reapply-camera-pivot-kept",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "ghost re-apply would have turned the watch camera by {0:F2} deg; kept stock's view rec=#{1} phase={2}",
+                            turnedDeg, entry.hasRecordingIndex ? entry.recordingIndex : -1, phase),
+                        5.0);
+                }
+            }
+        }
+
+        /// <summary>The smallest camera turn (degrees) a re-apply keeps that the log reports.</summary>
+        internal const float CameraPivotKeptLogMinDeg = 0.05f;
+
+        internal static bool ShouldLogCameraPivotKept(float turnedDeg)
+        {
+            return turnedDeg >= CameraPivotKeptLogMinDeg && !float.IsNaN(turnedDeg);
+        }
+
+        /// <summary>The flight camera's pivot when it sits under <paramref name="ghostRoot"/>, else null.</summary>
+        private static Transform ReadCameraPivotUnder(Transform ghostRoot)
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam == null || ghostRoot == null)
+                return null;
+            Transform pivot = cam.GetPivot();
+            return pivot != null && pivot.IsChildOf(ghostRoot) ? pivot : null;
         }
 
         internal static string ResolveGhostPosEntryRecordingId(ParsekFlight.GhostPosEntry entry)
@@ -3638,6 +3679,22 @@ namespace Parsek
         /// something else placed it, when its Unity position is current). Runs after the
         /// continuation coasts, so a coast's placement counts.
         /// </summary>
+        // One answer per recording id for the watched hold (the end orbit does not change while held).
+        private string unfinishedClearOrbitRecordingId;
+        private bool unfinishedClearOrbitAnswer;
+
+        private bool UnfinishedClearOrbitFor(Recording rec)
+        {
+            if (string.Equals(unfinishedClearOrbitRecordingId, rec.RecordingId, StringComparison.Ordinal))
+                return unfinishedClearOrbitAnswer;
+            string evidence;
+            unfinishedClearOrbitAnswer = ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out evidence);
+            unfinishedClearOrbitRecordingId = rec.RecordingId;
+            ParsekLog.Verbose("Policy", "Watched hold of an unfinished recording: id=" + rec.RecordingId
+                + " onClearOrbit=" + unfinishedClearOrbitAnswer + " evidence=" + (evidence ?? "(none)"));
+            return unfinishedClearOrbitAnswer;
+        }
+
         private void UpdateWatchedHoldGhost(IReadOnlyList<Recording> committed, double currentUT)
         {
             WatchModeController watch = host.watchMode;
@@ -3662,9 +3719,12 @@ namespace Parsek
                 && host.policy.continuationCoasts.ContainsKey(rec.RecordingId);
             bool placedThisFrame = HasGhostPosEntryThisFrame(state.ghost);
             string reason;
+            bool pastEnd = currentUT > rec.EndUT;
+            bool unfinishedOnClearOrbit = pastEnd && !rec.TerminalStateValue.HasValue
+                && UnfinishedClearOrbitFor(rec);
             WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
-                true, currentUT > rec.EndUT, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
-                placedThisFrame, rec.TerminalStateValue, out reason);
+                true, pastEnd, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
+                placedThisFrame, rec.TerminalStateValue, out reason, unfinishedOnClearOrbit);
             if (placement == WatchedHoldPlacement.None)
             {
                 // A frame something else placed the ghost: its Unity position is current, so
@@ -3685,7 +3745,7 @@ namespace Parsek
                 bool encode;
                 string source;
                 if (ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
-                        out segment, out encode, out source))
+                        out segment, out encode, out source, allowUnfinishedClearOrbit: true))
                 {
                     watchedHoldGhostSerial++;
                     h.Segment = segment;
