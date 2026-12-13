@@ -11531,6 +11531,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the seam bridge is drawn from the burn leg of a later chain piece; owed: the ordinary promotion call after its first flights",
         "MRW-5-rewatch-jump.toml": "tier=operator by the calibration discipline (authored 2026-12-02 on branch rewatch-jump, tag flown), NOT debt; design-mission-rewatch.md 13, the jump to a mission moment on B4's host b2-lko-craft: B4's flight, a Mission Rewatch, Rewatch op=jump to=next and to=last across the chain seams, op=stop; owed: the ordinary promotion call after its first flights",
         "MRW-6-rewatch-jump-minmus.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `minmus3-c1` (V's Minmus III lander from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). Mission Rewatch jumps by Profile row to non-consecutive moments, a stop on the row's x, a passed row refused; careerCompare",
+        "MRW-13-rewatch-warp-cap.toml": "tier=operator by MECHANISM, NOT debt: MRW-6's host, the operator-local fixture `minmus3-c1` (V's Minmus III lander, never committed), so a cadence tier would red everywhere as INVALID(staging). The watch warp cap in a Mission Rewatch: a manual warp refused above 1000x on the suborbital coast with the message, free in orbit, a Profile jump held for the descent; careerCompare (todo WATCH-WARP-CAP)",
         "LSD-0-station-meeting-reading.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch claude/project-thread-9scy1x, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 1 on bdock-recorded: loop tree 2 through MissionConfig and read the report-only StationMeeting line (meeting point, live pass, miss, move limit, class, bias, residuals); owed: the first flight",
         "LSD-1-looped-dock-live-station.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, re-pinned the same day against the committed bdock-relative-recorded, flown green 2026-12-11_2228 before its seam gate and LIVE-PROVEN 2026-12-11_2348 with it, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-relative-recorded: loop tree 55111233 and fly one cycle through the dock with the live station approach (lead skew, hand-over onto the live station, final on the port), gating the plan, the three stretches, dock-under-100-m and after-dock hide lines; the lock may read the undock-re-keyed station Gone (header); the dock line gates maxSeamJump under 5000 m",
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
@@ -15214,6 +15215,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-11-rewatch-return-steam-mods",
         # The board hand-over in a rewatch, no Next: countdown: the save comes back as it was.
         "MRW-12-rewatch-board-follows-at-once",
+        # The watch warp cap in a rewatch (manual warp and a jump): the save comes back as it was.
+        "MRW-13-rewatch-warp-cap",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
@@ -25003,6 +25006,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # MRW-6, 2026-12-02. The same kind of host: V's Minmus III lander, staged from his
         # career (`minmus3-c1`); its subject is the rewatch jumps and careerCompare.
         "MRW-6-rewatch-jump-minmus.toml",
+        # MRW-13, 2026-12-13. MRW-6's host (`minmus3-c1`), the same findings it neither causes
+        # nor observes; its subject is the watch warp cap and careerCompare.
+        "MRW-13-rewatch-warp-cap.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):

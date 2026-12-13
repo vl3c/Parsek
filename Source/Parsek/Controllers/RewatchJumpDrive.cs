@@ -46,6 +46,13 @@ namespace Parsek
         internal bool LowMode;
         /// <summary>The most real seconds one Update can advance (the larger of the physics tick and Unity's maximumDeltaTime).</summary>
         internal double TickRealS;
+        /// <summary>
+        /// True when a stretch under the watch warp cap (<see cref="WatchWarpCap"/>) lies at or
+        /// ahead of the watched ghost; false (the default) leaves the jump uncapped.
+        /// </summary>
+        internal bool CapAhead;
+        /// <summary>Game seconds until that stretch, 0 inside one; read only with <see cref="CapAhead"/>.</summary>
+        internal double CapSecondsAhead;
     }
 
     /// <summary>The decision of one jump tick.</summary>
@@ -120,6 +127,29 @@ namespace Parsek
         internal static int SelectRateIndex(double nowUT, double targetUT, double seamUT, IList<float> rates,
             int ceilingIndex, double tickRealS)
         {
+            return SelectRateIndex(nowUT, targetUT, seamUT, double.NaN, rates, ceilingIndex, tickRealS);
+        }
+
+        /// <summary>
+        /// <see cref="SelectRateIndex(double, double, double, IList{float}, int, double)"/> under the
+        /// watch warp cap (design-far-watch.md 8.6): at most the cap's rung inside a capped
+        /// stretch (<paramref name="capSecondsAhead"/> 0), and before one the same stepped
+        /// slowdown down to the cap's rung by the stretch's start. NaN: no stretch ahead.
+        /// </summary>
+        internal static int SelectRateIndex(double nowUT, double targetUT, double seamUT, double capSecondsAhead,
+            IList<float> rates, int ceilingIndex, double tickRealS)
+        {
+            int index = SelectRateIndexUncapped(nowUT, targetUT, seamUT, rates, ceilingIndex, tickRealS);
+            if (double.IsNaN(capSecondsAhead) || rates == null)
+                return index;
+            int cap = WarpLadder.SteppedRateIndex(capSecondsAhead, rates, ceilingIndex, WatchWarpCap.CapIndex(rates),
+                RewatchDecisions.WarpStepSettleRealSeconds, RewatchDecisions.WarpStepEaseRealSeconds, tickRealS);
+            return cap < index ? cap : index;
+        }
+
+        private static int SelectRateIndexUncapped(double nowUT, double targetUT, double seamUT, IList<float> rates,
+            int ceilingIndex, double tickRealS)
+        {
             double dwell = RewatchDecisions.WarpStepSettleRealSeconds;
             double ease = RewatchDecisions.WarpStepEaseRealSeconds;
             int index = WarpLadder.SteppedRateIndex(targetUT - nowUT, rates, ceilingIndex, 0, dwell, ease, tickRealS);
@@ -180,7 +210,8 @@ namespace Parsek
                 r.Step = RewatchJumpStep.Arrived;
                 return r;
             }
-            int desired = SelectRateIndex(i.NowUT, i.TargetUT, i.SeamUT, i.Rates, i.CeilingIndex, i.TickRealS);
+            int desired = SelectRateIndex(i.NowUT, i.TargetUT, i.SeamUT,
+                i.CapAhead ? i.CapSecondsAhead : double.NaN, i.Rates, i.CeilingIndex, i.TickRealS);
             if (desired == i.CurrentRateIndex)
                 return r;
             if (desired == i.LastRequestedIndex && i.CurrentRateIndex == i.LastAppliedIndex)

@@ -4207,12 +4207,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # origin reading (StationOriginLock, called by the unit builder) joins too: 480. The
         # openers live on the window, reached through ParsekWindowSet, not on ParsekUI, so
         # ParsekUI takes no RouteCandidate reference and the flight cut keeps it.
+        # The watch warp cap's live side (WatchWarpCapController, owned by ParsekFlight and
+        # reading the committed list and the rewatch jump) joins: 481.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [480, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [481, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4448,9 +4450,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # scenario module for third (419 -> 399), and the scenario cut is fourth
         # (399 -> 380). The route origin reading (StationOriginLock) sits on the uncut side
         # of all four, each one higher (480 -> 446, 446 -> 420, 420 -> 400, 400 -> 381).
+        # The watch warp cap's controller sits on the knot side of the flight cut only, so
+        # the cut drops it (481 -> 446).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 480)
+        self.assertEqual(first["sizeBefore"], 481)
         self.assertEqual(first["sizeAfter"], 446)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",

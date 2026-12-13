@@ -30,6 +30,17 @@ change: no new modules are docked.` and the one button is `Close`. So the dialog
 22; 3.12), from 21 production spawn sites for 22 production dialogs. It is the owner's explicit
 exception to the no-new-UI-surfaces rule, not a precedent.
 
+SURFACE CHANGE 2026-12-13, the watch warp cap message (owner request 2026-12-13 19:08Z, "with a
+notification like stock does about why warping faster is not allowed"; `docs/dev/design-far-watch.md`
+8.6): one screen message joins (3.14, **107** producers, was 106): while a ghost is watched, a warp
+request the watch warp cap lowers, or a warp it lowers when a capped stretch starts, posts `Cannot
+warp faster than 1000x while <vessel> is flying in the atmosphere` (or the stretch's other reason,
+or `...: <vessel> enters the atmosphere soon` before one) in stock's own warp-message place and
+form, replacing its previous copy (`WatchWarpCapController.PostMessage`, text from
+`WatchWarpCap.FormatMessage`), one per refused request or lowering, never for a Parsek warp step
+the player did not ask for. No new window, overlay or control. It is the owner's explicit
+exception to the no-new-UI-surfaces rule, not a precedent.
+
 SURFACE CHANGE 2026-12-12, the Add docked modules notice (owner request V 2026-12-12): one
 screen message joins (3.14, **106** producers, was 105): every press of a route's `Add docked
 modules` posts `Depot configuration updated for '<route>': +2 parts (Oxidizer +440, LiquidFuel
@@ -1870,7 +1881,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (106 producers)
+### 3.14 Screen messages (107 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1927,6 +1938,10 @@ unchanged` (`RouteEndpointPartAdoption.AnnounceDepotChange`), one per press (sin
 one per confirmed `Update` in its confirm dialog, 3.12); it posts on a press that changed nothing
 because the owner asked for a notification on the press itself (with the confirm that is only a
 world that changed while the dialog stood: a preview that changes nothing offers only `Close`).
+One has joined (107, 2026-12-13, owner request, `docs/dev/design-far-watch.md` 8.6): the watch
+warp cap message `Cannot warp faster than 1000x while <vessel> is ...`
+(`WatchWarpCapController.PostMessage`), one per warp request the cap refuses or per lowering when
+a capped stretch starts, replacing its previous copy.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1937,7 +1952,7 @@ world that changed while the dialog stood: a preview that changes nothing offers
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
 | Mission Rewatch | 5 (`RewatchSession`, four through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end or a pause-menu exit, 11.17), `Restoring your save...` on every leave, `Warping to <row> (<body>), T+<time>` when a jump starts (13), and `Next: <vessel> in N` before the camera moves to the next mission vessel (14); the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
-| Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
+| Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 1000x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |

@@ -8,21 +8,21 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 | what | lanes |
 |---|---|
-| lanes | 836 |
+| lanes | 837 |
 | tier daily | 39 |
 | tier nightly | 346 |
-| tier operator | 446 |
+| tier operator | 447 |
 | tier longhaul | 5 |
 | profile stock-minimal | 748 |
 | profile stock-tree | 64 |
 | profile modded-compat | 12 |
-| profile c1-career | 7 |
+| profile c1-career | 8 |
 | profile steam-mirror | 3 |
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 175 |
-| seam-only lanes | 661 |
+| seam-only lanes | 662 |
 | LIVE-PROVEN date in status row | 715 |
-| no LIVE-PROVEN date | 121 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -109,7 +109,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | MC | 7 | - | 3 | 4 | - | 1 | 6 |
 | MF | 1 | - | 1 | - | - | - | 1 |
 | MINE | 14 | - | 14 | - | - | - | 14 |
-| MRW | 12 | - | - | 12 | - | 8 | 12 |
+| MRW | 13 | - | - | 13 | - | 8 | 12 |
 | MS | 1 | - | 1 | - | - | - | 1 |
 | MV | 1 | - | - | 1 | - | - | 1 |
 | OC | 1 | - | 1 | - | - | - | 1 |
@@ -195,7 +195,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 165 hosts serve 836 lanes.
+The host is the leaf of `fixture.saveTemplate`. 165 hosts serve 837 lanes.
 
 | host save | lanes | families |
 |---|---|---|
@@ -284,6 +284,7 @@ The host is the leaf of `fixture.saveTemplate`. 165 hosts serve 836 lanes.
 | lab-pad-career | 2 | LAB 1, RW 1 |
 | laythe-orbit-recorded | 2 | V 2 |
 | miner-rover-relay | 2 | MINE 1, RVR 1 |
+| minmus3-c1 | 2 | MRW 2 |
 | moho-orbit-recorded | 2 | V 2 |
 | mun-minmus-recorded | 2 | V 2 |
 | pbr-break-rover | 2 | PBR 1, PSP 1 |
@@ -343,7 +344,6 @@ The host is the leaf of `fixture.saveTemplate`. 165 hosts serve 836 lanes.
 | miner-rover-starved | 1 | MINE 1 |
 | minmus-mun-recorded | 1 | V 1 |
 | minmus-park-kerbalx | 1 | B 1 |
-| minmus3-c1 | 1 | MRW 1 |
 | mun-escape-probe-stack | 1 | SOI 1 |
 | mun-orbit-recorded-v3 | 1 | GS 1 |
 | pol-orbit-recorded | 1 | V 1 |
@@ -411,7 +411,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 |---|---|---|---|---|
 | Kerbin | 556 | 143 | 486 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +120 |
 | Mun | 88 | 15 | 78 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +23 |
-| Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
+| Minmus | 16 | 5 | 11 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
 | Gilly | 7 | 2 | 5 | V 4, B 2, FAR 1 |
@@ -438,8 +438,8 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | re-fly | 75 | RF 25, QL 6, RB 5, RW 5, S 5, CI 4, VN 3, LAB 2, RFK 2, RFN 2 +15 |
 | revert | 25 | QL 4, RW 4, IR 3, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +4 |
 | reload | 227 | V 30, QL 24, RF 17, EVA 11, LAB 10, SPW 9, RW 8, FW 7, MINE 7 +61 |
-| save | 372 | RW 28, QL 25, V 21, RVR 18, EVA 15, LAB 14, RF 14, CS 13, MINE 12 +89 |
-| warp | 402 | FW 32, RW 28, V 21, LAB 18, EVA 15, QL 15, MINE 14, MRW 11 +103 |
+| save | 373 | RW 28, QL 25, V 21, RVR 18, EVA 15, LAB 14, RF 14, CS 13, MRW 13 +89 |
+| warp | 403 | FW 32, RW 28, V 21, LAB 18, EVA 15, QL 15, MINE 14, MRW 12 +103 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 150 | V 44, RVR 16, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +26 |
 | scene-change | 267 | V 30, RW 28, QL 14, RF 13, CS 11, MRW 11, RLH 9, LAB 8, IR 6 +74 |
@@ -455,7 +455,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Kerbin | 556 | 131 | 61 | 19 | 187 | 288 | 332 | 23 | 60 | 223 | 33 | - |
 | Mun | 88 | 38 | 12 | 7 | 25 | 56 | 67 | - | 20 | 57 | 1 | 1 |
-| Minmus | 15 | - | - | - | 2 | 3 | 7 | 1 | 8 | 2 | - | - |
+| Minmus | 16 | - | - | - | 2 | 4 | 8 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
 | Eve | 12 | - | - | - | 4 | 3 | - | - | 6 | 4 | 1 | - |
 | Gilly | 7 | - | - | - | 3 | 2 | - | - | 3 | 3 | 1 | - |
@@ -551,7 +551,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MC | 7 | - | 1 | - | - | - | 1 | - | 2 | - | - | - |
 | MF | 1 | - | - | - | 1 | 1 | - | - | - | 1 | - | - |
 | MINE | 14 | 10 | - | - | 7 | 12 | 14 | - | 4 | 4 | 2 | - |
-| MRW | 12 | - | - | - | 1 | 12 | 11 | 4 | - | 11 | 1 | - |
+| MRW | 13 | - | - | - | 1 | 13 | 12 | 4 | - | 11 | 1 | - |
 | MS | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | MV | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | OC | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
@@ -705,12 +705,12 @@ Lanes per family (rows) per timeline operation (columns).
 
 | verb | lanes | families |
 |---|---|---|
-| FlushAndQuit | 836 | H 75, V 67, B 41, RF 33, FW 32, GUI 28, RW 28, QL 26, RVR 23 +147 |
-| LoadGame | 836 | H 75, V 67, B 41, RF 33, FW 32, GUI 28, RW 28, QL 26, RVR 23 +147 |
-| SetSetting | 826 | H 75, V 67, B 41, FW 32, RF 32, GUI 28, RW 28, QL 26, RVR 23 +146 |
+| FlushAndQuit | 837 | H 75, V 67, B 41, RF 33, FW 32, GUI 28, RW 28, QL 26, RVR 23 +147 |
+| LoadGame | 837 | H 75, V 67, B 41, RF 33, FW 32, GUI 28, RW 28, QL 26, RVR 23 +147 |
+| SetSetting | 827 | H 75, V 67, B 41, FW 32, RF 32, GUI 28, RW 28, QL 26, RVR 23 +146 |
 | StopRecording | 480 | V 65, FW 28, RW 27, RF 26, RVR 23, EVA 19, LAB 17, H 15, B 14 +97 |
-| WarpToUT | 402 | FW 32, RW 28, V 21, LAB 18, EVA 15, QL 15, MINE 14, MRW 11 +103 |
-| SaveGame | 372 | RW 28, QL 25, V 21, RVR 18, EVA 15, LAB 14, RF 14, CS 13, MINE 12 +89 |
+| WarpToUT | 403 | FW 32, RW 28, V 21, LAB 18, EVA 15, QL 15, MINE 14, MRW 12 +103 |
+| SaveGame | 373 | RW 28, QL 25, V 21, RVR 18, EVA 15, LAB 14, RF 14, CS 13, MRW 13 +89 |
 | DiscardTree | 319 | V 65, FW 28, RVR 23, LAB 17, H 15, B 14, EVA 14, MINE 14, SPW 9 +61 |
 | RecordingState | 317 | RF 28, V 21, FW 20, QL 19, LAB 14, EVA 13, MINE 12, VN 12, CS 11 +70 |
 | MissionMark | 286 | RW 28, EVA 17, LAB 17, MINE 12, SPW 11, CS 10, QL 9, RLH 9, IR 7 +86 |
@@ -752,8 +752,8 @@ Lanes per family (rows) per timeline operation (columns).
 | PartParitySweep | 14 | PP 14 |
 | RealSpawn | 14 | CI 6, MINE 4, VN 4 |
 | RenameVessel | 14 | VN 14 |
+| Rewatch | 14 | MRW 13, MAPBR 1 |
 | GoToTrackingStation | 13 | RFF 6, RLH 4, LF 2, LS 1 |
-| Rewatch | 13 | MRW 12, MAPBR 1 |
 | DumpMapGeometry | 10 | TP 9, WL 1 |
 | MapCamera | 10 | TP 9, WL 1 |
 | AlarmJump | 9 | FLY 2, AJ 1, ASR 1, FW 1, LS 1, MRW 1, S 1, SAVE 1 |
@@ -952,17 +952,17 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 253 lan
 
 | block | lanes present |
 |---|---|
-| logContracts | 835 |
+| logContracts | 836 |
 | recordings | 789 |
 | rewind | 181 |
 | renderComposition | 42 |
 | routes | 33 |
 | unityExceptions | 29 |
 | ledger | 26 |
-| careerCompare | 19 |
+| careerCompare | 20 |
 | partParity | 14 |
+| analyzer | 12 |
 | ghostLifecycle | 12 |
-| analyzer | 11 |
 | soak | 1 |
 | world | 1 |
 
@@ -970,7 +970,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 253 lan
 |---|---|
 | recordings.structure | 101 |
 | rewind | 88 |
-| careerCompare | 19 |
+| careerCompare | 20 |
 | routes | 19 |
 | ghostLifecycle | 9 |
 | partParity | 7 |
@@ -981,7 +981,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 253 lan
 
 ## Dimension coverage (`dimensionsCovered`)
 
-Per registry dimension: values claimed by at least one lane, then the claimed values with their lane counts, thinnest first. Unclaimed values are listed under "Never used by any lane". 66 lanes declare no `dimensionsCovered`.
+Per registry dimension: values claimed by at least one lane, then the claimed values with their lane counts, thinnest first. Unclaimed values are listed under "Never used by any lane". 67 lanes declare no `dimensionsCovered`.
 
 | dimension | claimed | values by lane count (thinnest first) |
 |---|---|---|
@@ -1814,7 +1814,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | MINE-8-rover-space-center-round-trip | nightly | miner-rover-watched | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | - | LIVE-PROVEN 2026-10-17 |
 | MINE-9-rover-real-spawn-and-loaded-jump | nightly | miner-rover-watched | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | - | LIVE-PROVEN 2026-10-17 |
 
-### MRW (12)
+### MRW (13)
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
@@ -1822,6 +1822,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | MRW-10-rewatch-jump-follows-row-vessel | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | save, warp, physics-warp, scene-change | - | LIVE-PROVEN 2026-12-11 |
 | MRW-11-rewatch-return-steam-mods | operator | gloops-airshow | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |
 | MRW-12-rewatch-board-follows-at-once | operator | gloops-airshow | seam | Kerbin | save, warp, physics-warp, scene-change | - | LIVE-PROVEN 2026-12-13 |
+| MRW-13-rewatch-warp-cap | operator | minmus3-c1 | seam | Minmus | save, warp | - | AUTHORED 2026-12-13, never flown; c1-care... |
 | MRW-2-rewatch-ends-by-itself | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-01 |
 | MRW-3-rewatch-mission-only | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-01 |
 | MRW-4-rewatch-crash-recovery | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-01 |
