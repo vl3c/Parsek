@@ -20,9 +20,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## GHOST-FIRST-BUILD-HIDDEN-BEFORE-IT-FINISHES: a ghost hidden by distance in the middle of its first build never logs its spawn [FILED 2026-12-13 from the nightly of 2026-12-12/13, lane GS-8 `2026-12-13_0713` PARSEK-FAIL]
+## ~~GHOST-FIRST-BUILD-HIDDEN-BEFORE-IT-FINISHES~~: a ghost hidden by distance in the middle of its first build never logs its spawn [FILED 2026-12-13 from the nightly of 2026-12-12/13, lane GS-8 `2026-12-13_0713` PARSEK-FAIL; CLOSED same day as intended behaviour (owner)]
 
 The probe's first recording in GS-8 activates about 61 km from the flown vessel. Its first build was split across frames (`build split across frames: 7/11 snapshot parts built (first spawn, budget=4.0ms)`, three KSP copies flying at once), and the next frame hid it by the distance LOD, so the rest was never built and no `MeshSpawned` was written; the ghost was later destroyed with a `MeshDestroyed` line all the same. Every earlier green built the 11 parts inside one frame. Nothing is visible to the player either way (the ghost is out of range). GS-8 was re-pinned to accept 9 or 10 spawns (Probe 1 or 2), PR for the nightly re-pins of 2026-12-13. Open question, low priority: skip the first build of a ghost that activates beyond the visual range (saves the work and makes the trace deterministic) or write no `MeshDestroyed` for a ghost whose `MeshSpawned` never came; either changes several lanes' counts.
+
+Closed as intended (owner, 2026-12-13): the first build has been staged across frames since #450 (de6995d74, 2026-04-19, so one spawn never costs a whole frame), and a ghost hidden by the distance LOD needs no mesh, so `HandleHiddenGhostVisualState` leaves an unfinished build alone until the ghost comes back into range (here it never did). No product change; GS-8's 9..10 window is the lasting pin.
 
 ## ~~CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW~~: a Parsek window closed under the pointer kept time warp locked in a flight reached without a Space Center visit [FILED 2026-12-13 from the nightly of 2026-12-12/13, lane VN-3 `2026-12-13_0609` / `_0610_a2` INVALID; FIXED same day; xUnit `ParsekUiScaleTests.ReleaseClickThroughLock_*`, `ClickThroughWindowLock_IsNotedAtEveryScaleOneDraw_AndFreedBySweepAndSeamClose`]
 
