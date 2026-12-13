@@ -4,6 +4,9 @@ id = "FW-36-icon-menu-watch"
 # THE GHOST ICON MENU IN FLIGHT: A LEFT CLICK ON A GHOST'S STOCK MAP ICON OPENS THE MENU,
 # ITS WATCH ENTRY STARTS THE WATCH, AND THE SAME ENTRY (NOW "Stop Watching") ENDS IT.
 #
+# FLOWN GREEN 2026-12-13 on its first flight: `2026-12-13_0023` PASS attempt 1 (106 s,
+# deployed DLL sha256 prefix 18eda5770bee998b built from 8b7f125a2, stock-minimal-3).
+#
 # AUTHORED 2026-12-13 (seam ops `FarWatch op=iconmenu` / `op=iconwatch`,
 # design-autotest-command-seam.md). Since the map icon steps a ghost in flight gets a placed
 # map vessel, so stock draws its icon and the player's way to watch it is the icon's own
@@ -44,9 +47,9 @@ id = "FW-36-icon-menu-watch"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Ghost icon menu in flight on FW-9's host refly-a-recorded: in map view a left click on the looped Kerbal X ascent ghost's stock map icon (seam op=iconmenu, through the icon's own click and GhostIconClickPatch) opens the menu with an enabled Watch, pressing it (op=iconwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. Never flown."
+description = "Ghost icon menu in flight on FW-9's host refly-a-recorded: in map view a left click on the looped Kerbal X ascent ghost's stock map icon (seam op=iconmenu, through the icon's own click and GhostIconClickPatch) opens the menu with an enabled Watch, pressing it (op=iconwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. LIVE-PROVEN 2026-12-13 (2026-12-13_0023)."
 instanceProfile = "stock-minimal"
-tags = ["FW-36", "far-watch", "watch-mode", "map-view", "map-icons", "loop-playback", "kerbin"]
+tags = ["FW-36", "far-watch", "watch-mode", "map-view", "map-icons", "loop-playback", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"
