@@ -99,6 +99,7 @@ steps = [
 ]
 
 [dimensionsCovered]
+D1  = ["commit-scene-exit", "auto-merge"]
 D9  = ["rewind-to-launch", "fast-forward"]
 D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
 
