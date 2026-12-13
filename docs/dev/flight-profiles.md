@@ -438,7 +438,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | warp | 398 | FW 32, RW 28, V 21, LAB 18, EVA 15, QL 15, MINE 14, MRW 11 +101 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 148 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +26 |
-| scene-change | 265 | V 30, RW 28, QL 14, RF 13, CS 11, MRW 11, RLH 9, LAB 8, IR 6 +74 |
+| scene-change | 267 | V 30, RW 28, QL 14, RF 13, CS 11, MRW 11, RLH 9, LAB 8, IR 6 +74 |
 | vessel-switch | 39 | FLY 6, S 5, EVA 3, RLH 3, ASR 2, CI 2, FW 2, MINE 2, SWC 2, AJ 1 +11 |
 | new-game | 3 | CS 2, SWS 1 |
 | (none) | 233 | H 70, B 36, GUI 22, L 16, V 13, GS 7, S 7, MC 5, EVA 4, LT 4, PP 4 +28 |
@@ -449,7 +449,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 552 | 129 | 61 | 19 | 185 | 286 | 328 | 23 | 60 | 221 | 33 | - |
+| Kerbin | 552 | 129 | 61 | 19 | 185 | 286 | 328 | 23 | 60 | 223 | 33 | - |
 | Mun | 87 | 37 | 12 | 7 | 24 | 55 | 66 | - | 20 | 57 | 1 | 1 |
 | Minmus | 15 | - | - | - | 2 | 3 | 7 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
@@ -545,7 +545,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MAPBR | 1 | - | - | - | - | 1 | 1 | - | - | 1 | - | - |
 | MC | 7 | - | 1 | - | - | - | 1 | - | 2 | - | - | - |
 | MF | 1 | - | - | - | 1 | 1 | - | - | - | 1 | - | - |
-| MINE | 14 | 10 | - | - | 7 | 12 | 14 | - | 4 | 2 | 2 | - |
+| MINE | 14 | 10 | - | - | 7 | 12 | 14 | - | 4 | 4 | 2 | - |
 | MRW | 12 | - | - | - | 1 | 12 | 11 | 4 | - | 11 | 1 | - |
 | MS | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | MV | 1 | - | - | - | - | - | - | - | - | - | - | - |
@@ -710,11 +710,11 @@ Lanes per family (rows) per timeline operation (columns).
 | MissionMark | 282 | RW 28, EVA 17, LAB 17, MINE 12, SPW 11, CS 10, QL 9, RLH 9, IR 7 +84 |
 | StartRecording | 266 | RW 26, B 23, EVA 18, LAB 14, MINE 12, RLH 9, SPW 9, QL 8, VN 8 +68 |
 | RunTests | 251 | H 71, RW 27, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +58 |
-| CommitTree | 239 | RW 27, EVA 17, QL 12, MINE 11, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +65 |
+| CommitTree | 237 | RW 27, EVA 17, QL 12, MINE 9, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +65 |
 | ListHandles | 209 | RF 23, QL 19, EVA 15, CI 12, MINE 12, SPW 11, VN 11, LAB 9, IR 7 +54 |
 | TimeJump | 148 | V 44, RVR 14, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, IR 4 +26 |
+| ExitToSpaceCenter | 142 | RW 18, MRW 11, QL 10, RF 10, RLH 9, LAB 7, ASR 5, IR 5, LF 5, S 5 +35 |
 | InvokeRewindToLaunch | 142 | RW 27, EVA 13, MINE 10, SPW 9, RSQ 5, L 4, PADX 3, SEAT 3, SRV 3 +46 |
-| ExitToSpaceCenter | 140 | RW 18, MRW 11, QL 10, RF 10, RLH 9, LAB 7, ASR 5, IR 5, LF 5, S 5 +35 |
 | MissionConfig | 126 | V 59, FW 26, TP 7, LF 5, GUI 3, LSD 3, WL 3, LX 2, AP 1, AT 1 +16 |
 | GoToEditor | 115 | RW 28, CS 11, RLH 7, CI 5, RSQ 5, FW 4, IR 3, LAB 3, STR 3, CT 2 +34 |
 | LaunchFromEditor | 113 | RW 28, CS 11, RLH 7, CI 5, RSQ 5, FW 4, IR 3, LAB 3, STR 3, CT 2 +32 |
@@ -1785,8 +1785,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| MINE-11a-rover-full-tanks | nightly | miner-rover-full | seam | Kerbin | rewind-to-launch, save, warp | - | LIVE-PROVEN 2026-10-17 |
-| MINE-11b-rover-ec-starved | nightly | miner-rover-starved | seam | Kerbin | rewind-to-launch, save, warp | - | LIVE-PROVEN 2026-10-17 |
+| MINE-11a-rover-full-tanks | nightly | miner-rover-full | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-10-17 |
+| MINE-11b-rover-ec-starved | nightly | miner-rover-starved | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-10-17 |
 | MINE-12-rover-background-miner | nightly | miner-rover-watched | seam | Kerbin | save, warp, vessel-switch | - | LIVE-PROVEN 2026-10-17 |
 | MINE-13-rover-rewind-and-mine-again | nightly | miner-rover-watched | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | - | LIVE-PROVEN 2026-10-17 |
 | MINE-14-rover-radiators-off-overheat | nightly | miner-rover-watched | seam | Kerbin | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-10-17 |
