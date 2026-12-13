@@ -414,11 +414,14 @@ namespace Parsek.Tests
             ParsekUiScale.NoteClickThroughDrawForTesting(42, "Parsek - Missions", 10);
             Assert.Equal("Parsek - Missions", ParsekUiScale.ClickThroughTitleForTesting(42));
 
-            // No ClickThroughBlocker lock of that name is held here, so nothing is removed,
-            // and the title is not tried again.
+            // ClickThroughBlocker holds no record of window 42 here, so nothing is destroyed,
+            // and the window is not tried again. Its internal members still resolve (no
+            // "record not released" warning), so the shipped ClickThroughBlocker keeps the
+            // shape the release reflects over.
             Assert.False(ParsekUiScale.ReleaseClickThroughLock(42, "test"));
             Assert.Null(ParsekUiScale.ClickThroughTitleForTesting(42));
             Assert.DoesNotContain(lines, l => l.Contains("ClickThroughBlocker window lock released"));
+            Assert.DoesNotContain(lines, l => l.Contains("window record not released"));
         }
 
         [Fact]

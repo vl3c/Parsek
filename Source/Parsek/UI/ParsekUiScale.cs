@@ -546,7 +546,14 @@ namespace Parsek
         /// time warp included) while the pointer is over the window and frees it only on a
         /// later draw of the same window or from its Space Center monitor, so a window
         /// closed under the pointer in a flight reached without a Space Center visit kept
-        /// time warp locked. Returns whether a lock was removed.
+        /// time warp locked. The release does what that monitor does for a window not
+        /// drawn for a few ticks: it destroys ClickThroughBlocker's record of the window
+        /// (`CTBWin.OnDestroy`, which drops the record, frees the lock under the name the
+        /// record was made with and clears its "we locked" flags), so a later draw of the
+        /// window builds a fresh record and locks again while the pointer is over it.
+        /// Removing only the lock would leave the record believing it still holds it, and a
+        /// window shown again under the pointer would then let clicks through. Returns
+        /// whether a record was destroyed.
         /// </summary>
         internal static bool ReleaseClickThroughLock(int id, string reason)
         {
@@ -555,18 +562,61 @@ namespace Parsek
                 return false;
             string title = state.ClickThroughTitle;
             state.ClickThroughTitle = null;
-            if (!RemoveControlLockIfHeldCore(title)) return false;
+            string failure;
+            bool destroyed = DestroyClickThroughWindowCore(id, out failure);
+            if (failure != null)
+            {
+                ParsekLog.WarnRateLimited(Tag, "ctb-window-destroy-unavailable", string.Format(
+                    CultureInfo.InvariantCulture,
+                    "ClickThroughBlocker window record not released: '{0}' id={1} reason={2} ({3})",
+                    title, id, reason, failure));
+                return false;
+            }
+            if (!destroyed) return false;
             ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                 "ClickThroughBlocker window lock released: '{0}' id={1} reason={2}", title, id, reason));
             return true;
         }
 
+        private static System.Reflection.FieldInfo ctbWinListField;
+        private static System.Reflection.MethodInfo ctbWinDestroyMethod;
+        private static bool ctbReflectionResolved;
+
+        /// <summary>
+        /// Calls ClickThroughBlocker's internal `CTBWin.OnDestroy` for the window id, if
+        /// ClickThroughBlocker holds a record of it (`ClickThruBlocker.winList`, internal
+        /// static, keyed by the id passed to `GUILayoutWindow`). Reflection because both
+        /// members are internal to ClickThroughBlocker 2.1.10.
+        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool RemoveControlLockIfHeldCore(string lockId)
+        private static bool DestroyClickThroughWindowCore(int id, out string failure)
         {
-            if (InputLockManager.lockStack == null || !InputLockManager.lockStack.ContainsKey(lockId))
+            failure = null;
+            const System.Reflection.BindingFlags Any =
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            if (!ctbReflectionResolved)
+            {
+                ctbReflectionResolved = true;
+                ctbWinListField = typeof(ClickThruBlocker).GetField(
+                    "winList", Any | System.Reflection.BindingFlags.Static);
+                ctbWinDestroyMethod = typeof(ClickThruBlocker.CTBWin).GetMethod(
+                    "OnDestroy", Any | System.Reflection.BindingFlags.Instance,
+                    null, Type.EmptyTypes, null);
+            }
+            if (ctbWinListField == null || ctbWinDestroyMethod == null)
+            {
+                failure = "ClickThruBlocker.winList or CTBWin.OnDestroy not found";
                 return false;
-            InputLockManager.RemoveControlLock(lockId);
+            }
+            var winList = ctbWinListField.GetValue(null) as System.Collections.IDictionary;
+            if (winList == null)
+            {
+                failure = "ClickThruBlocker.winList is not a dictionary";
+                return false;
+            }
+            object win = winList.Contains(id) ? winList[id] : null;
+            if (win == null) return false;
+            ctbWinDestroyMethod.Invoke(win, null);
             return true;
         }
 

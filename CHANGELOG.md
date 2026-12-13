@@ -177,6 +177,8 @@ Not released yet.
 
 ### Fixed
 
+- **A Parsek window closed under the mouse no longer keeps time warp locked** in a flight loaded
+  without a Space Center visit. (CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW)
 - **A compressed launch save or Re-Fly point packed again by a gzip tool now loads** instead of
   reading as damaged. (EVE2-LAUNCH-SAVE-GZIP-FNAME)
 - **A part placed on the ground no longer shows up late in a replay** when the game was saved
