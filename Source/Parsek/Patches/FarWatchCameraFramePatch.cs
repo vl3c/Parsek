@@ -11,8 +11,9 @@ namespace Parsek
     /// when it changes; during a far watch the active vessel is the camera drone, whose orbit is
     /// the watched ghost's, so the view swung between the surface-north and the world-axes frame
     /// at orbit-kind changes and segment handoffs. For the drone the result follows the watch
-    /// camera mode instead (<see cref="FarWatchController.ResolveDroneAutoMode"/>). Inert for any
-    /// other vessel and outside a far watch; an exception leaves stock's result.
+    /// camera mode instead (<see cref="FarWatchController.ResolveDroneAutoMode"/>), and in a near
+    /// watch so does the player's ship's (<see cref="WatchModeController.ResolveNearWatchAutoMode"/>).
+    /// Inert for any other vessel and outside a watch; an exception leaves stock's result.
     /// </summary>
     [HarmonyPatch]
     internal static class FarWatchCameraFramePatch
@@ -26,14 +27,16 @@ namespace Parsek
         static void Postfix(Vessel v, ref FlightCamera.Modes __result)
         {
             if (ParsekGameModeGate.CheckInert("FarWatchCameraFramePatch.Postfix")) return; // S9 game-mode gate
-            if (!CameraDroneIdentity.Exists)
-                return;
             try
             {
-                FarWatchController fw = ParsekFlight.Instance != null ? ParsekFlight.Instance.FarWatch : null;
-                if (fw == null)
+                ParsekFlight flight = ParsekFlight.Instance;
+                if (flight == null)
                     return;
-                __result = fw.ResolveDroneAutoMode(v, __result);
+                FarWatchController fw = CameraDroneIdentity.Exists ? flight.FarWatch : null;
+                if (fw != null)
+                    __result = fw.ResolveDroneAutoMode(v, __result);
+                // The near watch holds the player's ship frame the same way (owner 2026-12-13).
+                __result = flight.ResolveNearWatchAutoMode(v, __result);
             }
             catch (Exception ex)
             {

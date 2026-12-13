@@ -16,7 +16,7 @@ Not released yet.
   (WATCH-CAMERA-SOI-TURN)
 - **A watched ship in orbit no longer freezes over the ground** between two recordings of its
   flight. (FAR-WATCH-UNFINISHED-END-HOLD-FREEZES)
-- **A rewatch or far watch keeps your camera steady:** Horizon stays level with the planet, Free
+- **Watching a ghost keeps your camera steady:** Horizon stays level with the planet, Free
   stays fixed to the stars, and V returns each to your view. (REWATCH-CAMERA-FRAME-SWINGS)
 - **A watch at high warp no longer ends when a short part of the flight is skipped;** it moves on
   to the part the clock is in. (WATCH-SUCCESSOR-ENDED-AT-WARP)

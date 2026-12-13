@@ -514,6 +514,41 @@ namespace Parsek.Tests
             Assert.Contains("return stockMode;", hook);
         }
 
+        // catches: the near watch showing one frame for both modes (V 2026-12-13: "all this
+        // applies to regular watch mode also"): the player's ship's frame is held only while a
+        // near watch watches a ghost from it, never in a far watch or for another vessel.
+        [Theory]
+        [InlineData(true, false, true, true)]
+        [InlineData(false, false, true, false)]
+        [InlineData(true, true, true, false)]
+        [InlineData(true, false, false, false)]
+        public void NearWatch_HoldsTheShipFrame_OnlyWhileItWatchesAGhost(bool watching, bool far, bool active, bool expected)
+        {
+            Assert.Equal(expected, WatchModeController.NearWatchHoldsFrame(watching, far, active));
+        }
+
+        // catches: the near watch's hold not wired into the patch, the mode changes or the
+        // per-frame carry, or reading another rule than the far watch's.
+        [Fact]
+        public void NearWatchFrame_IsWiredToThePatch_TheModeChanges_AndTheCarry()
+        {
+            string patch = FarWatchSource.Strip(FarWatchSource.Read("Patches", "FarWatchCameraFramePatch.cs"));
+            string post = FarWatchSource.Body(patch, "static void Postfix(Vessel v, ref FlightCamera.Modes __result)");
+            Assert.Contains("__result = flight.ResolveNearWatchAutoMode(v, __result);", post);
+
+            string frame = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.CameraFrame.cs"));
+            string resolve = FarWatchSource.Body(frame, "internal FlightCamera.Modes ResolveNearWatchAutoMode(");
+            Assert.Contains("NearWatchHoldsFrame(IsWatchingGhost, farRunning, v != null && v.isActiveVessel)", resolve);
+            Assert.Contains("FarWatchCameraCarry.IsNearGroundForFree(", resolve);
+            Assert.Contains("nearFrameCarryPending = true;", resolve);
+            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, currentCameraMode, nearFreeNearGround, out held);", frame);
+
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            Assert.Contains("PlaceNearWatchViewAfterModeChange(toggleRemembered, hasViewOffset, viewOffset, \"toggle\");", watch);
+            Assert.Contains("PlaceNearWatchViewAfterModeChange(autoRemembered, autoHasViewOffset, autoViewOffset, \"auto-mode\");", watch);
+            Assert.Contains("UpdateHorizonProxy(state);\n            TickNearWatchFrameCarry();", watch.Replace("\r\n", "\n"));
+        }
+
         // catches: HorizonLocked in a far watch facing a fixed bearing while the ghost turns (V,
         // 2026-12-13: "free and horizon are the same orientation type now"). A turn of the travel
         // bearing by d must turn the camera's view by d about the local up, in the same sense:

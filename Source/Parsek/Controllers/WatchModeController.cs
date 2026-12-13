@@ -3034,6 +3034,8 @@ namespace Parsek
                 ? WatchCameraMode.HorizonLocked
                 : WatchCameraMode.Free;
             WatchCameraMode previousMode = currentCameraMode;
+            Vector3 viewOffset = Vector3.zero;
+            bool hasViewOffset = nearFrameHoldActive && TryReadNearWatchViewOffset(out viewOffset);
             if (TryCaptureActiveWatchCameraState(out var previousModeState))
                 RememberWatchCameraStateAsTargetRelative(previousModeState);
             userModeOverride = true;
@@ -3042,14 +3044,15 @@ namespace Parsek
             lastLoggedHorizonVectorKey = null;
 
             PrimeWatchTargetOrientation(state);
-            if (!TryRestoreRememberedWatchCameraState(
-                    state,
-                    nextMode,
-                    modeOverride: true,
-                    logContext: "toggle-restore"))
-            {
+            bool toggleRemembered = TryRestoreRememberedWatchCameraState(
+                state,
+                nextMode,
+                modeOverride: true,
+                logContext: "toggle-restore");
+            if (!toggleRemembered)
                 ApplyCameraTarget(state);
-            }
+            // A near watch holds the frame of the mode (7.7): place the view in it with no blend.
+            PlaceNearWatchViewAfterModeChange(toggleRemembered, hasViewOffset, viewOffset, "toggle");
             // A far watch holds the drone's frame and flips it here (7.7); its view is placed in
             // the new frame after the near watch's restore, which knows only the ghost's rotation.
             if (host != null && host.IsFarWatchRunningForWatch && host.FarWatch != null)
@@ -3100,18 +3103,20 @@ namespace Parsek
                     // atmosphere boundary must not leave a stale world-orbit
                     // vector in the outgoing mode's remembered slot, or a later
                     // auto-switch back will replay it and drift the camera.
+                    Vector3 autoViewOffset = Vector3.zero;
+                    bool autoHasViewOffset = nearFrameHoldActive && TryReadNearWatchViewOffset(out autoViewOffset);
                     if (TryCaptureActiveWatchCameraState(out var previousModeState))
                         RememberWatchCameraStateAsTargetRelative(previousModeState);
                     currentCameraMode = autoMode;
                     lastLoggedHorizonVectorKey = null;
-                    if (!TryRestoreRememberedWatchCameraState(
-                            state,
-                            autoMode,
-                            modeOverride: false,
-                            logContext: "auto-mode-restore"))
-                    {
+                    bool autoRemembered = TryRestoreRememberedWatchCameraState(
+                        state,
+                        autoMode,
+                        modeOverride: false,
+                        logContext: "auto-mode-restore");
+                    if (!autoRemembered)
                         ApplyCameraTarget(state);
-                    }
+                    PlaceNearWatchViewAfterModeChange(autoRemembered, autoHasViewOffset, autoViewOffset, "auto-mode");
                     RememberCurrentWatchCameraState();
                     ParsekLog.Info("CameraFollow",
                         string.Format(CultureInfo.InvariantCulture,
@@ -3659,6 +3664,7 @@ namespace Parsek
 
             // Update horizon proxy rotation and auto-detect camera mode
             UpdateHorizonProxy(state);
+            TickNearWatchFrameCarry();
             LogWatchTargetMismatch(state);
             LogWatchFocusStateChanged(state);
         }
