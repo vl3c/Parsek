@@ -102,10 +102,6 @@ namespace Parsek
 
         private GUIStyle wrappedTooltipStyle;
         private GUIStyle nowrapScrollStyle;
-        // The wrapped style with no background, drawn in place of it while the strip is
-        // empty when HideEmptyFrame is set. Same margins and padding, so the reserved rect
-        // is the same either way.
-        private GUIStyle emptyFrameStyle;
         private float fixedStripHeight;
         private float oneLineProbeHeight;
 
@@ -153,21 +149,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// When set, an empty strip paints no box background: the strip still reserves its
-        /// fixed rect with the same control count (the shape contract above), so the window
-        /// does not change height when a hover starts, but nothing is drawn there until a
-        /// control is hovered. Off by default; a window that sets it is one whose empty
-        /// strip read as a stray box (the Route Trim window).
-        /// </summary>
-        internal bool HideEmptyFrame { get; set; }
-
-        /// <summary>Whether an empty strip paints its box. Pure.</summary>
-        internal static bool ShouldDrawFrame(bool hideEmptyFrame, string text)
-        {
-            return !hideEmptyFrame || !string.IsNullOrEmpty(text);
-        }
-
-        /// <summary>
         /// The only two legal strip heights; anything but 1 reads as 2.
         /// </summary>
         internal static int NormalizeLines(int requested)
@@ -209,7 +190,6 @@ namespace Parsek
         {
             wrappedTooltipStyle = null;
             nowrapScrollStyle = null;
-            emptyFrameStyle = null;
             fixedStripHeight = 0f;
             oneLineProbeHeight = 0f;
             scrollText = null;
@@ -310,7 +290,7 @@ namespace Parsek
             {
                 GUILayout.Label(
                     text,
-                    ShouldDrawFrame(HideEmptyFrame, text) ? wrappedTooltipStyle : emptyFrameStyle,
+                    wrappedTooltipStyle,
                     GUILayout.Height(fixedStripHeight),
                     GUILayout.ExpandWidth(true));
             }
@@ -403,19 +383,6 @@ namespace Parsek
                 {
                     wordWrap = false
                 };
-            }
-
-            if (emptyFrameStyle == null)
-            {
-                emptyFrameStyle = new GUIStyle(wrappedTooltipStyle);
-                emptyFrameStyle.normal.background = null;
-                emptyFrameStyle.hover.background = null;
-                emptyFrameStyle.active.background = null;
-                emptyFrameStyle.focused.background = null;
-                emptyFrameStyle.onNormal.background = null;
-                emptyFrameStyle.onHover.background = null;
-                emptyFrameStyle.onActive.background = null;
-                emptyFrameStyle.onFocused.background = null;
             }
 
             if (fixedStripHeight <= 0f)

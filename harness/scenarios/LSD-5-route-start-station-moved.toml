@@ -1,0 +1,325 @@
+schema = 1
+id = "LSD-5-route-start-station-moved"
+tier = "operator"
+# =====================================================================================
+# LSD-5: A SUPPLY ROUTE THAT STARTS DOCKED AT AN ORBITAL STATION PAUSES WHILE THAT STATION
+# IS OFF ITS RECORDED ORBIT (owner ruling R14, the origin half of the looped station dock:
+# todo LOOPED-DOCK-LIVE-STATION plan step 7, PR #3202, proven there by xUnit only).
+#
+# NOT YET GREEN (authored 2026-12-13 on branch `claude/route-trim-lanes-2`; four flights
+# INVALID, the fourth stopped at the Sepratron press on an unloaded Station A; the fifth,
+# `2026-12-13_2007`, PARSEK-FAIL: the create and send-once halves held, the hold half is
+# blocked by todo ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP; the flight record is the row
+# in docs/dev/autotest-status.md). Every log pattern was dry-checked
+# against a line built from its C# format string with the values derived here (`re.search`
+# on the sample); the ones from the Station A load on are not measured lines yet.
+#
+# WHY A NEW HOST AND A SEPRATRON. No seam moves a non-active vessel's orbit, and the route's
+# origin station is never the active vessel after the commit. So the origin station carries
+# its own push: one Sepratron the lane fires through `PartAction button=activate pid=<A>`
+# (the seam presses only a LOADED vessel's part: the fourth flight was refused
+# `partaction-vessel-unloaded` with the tug parked by Station B, so the lane first flies
+# Station A through a save and `LoadGame focusPid=` of it, IR-3's and LAB-6's switch shape;
+# `SimulateStockSwitchClick` refuses an unloaded target).
+#
+# THE HOST: `station-pair-lko` (harness/tools/build_station_pair_lko.py; its module comment
+# is the authority), all three vessels on the LABX orbit of `lab-lko-sandbox` (SMA
+# 699745.83, ECC 0.0104, periapsis about 92.5 km, apoapsis about 107 km), save UT 355.83:
+#   `LSD5 Tug`  (active, pid 2710511000) at 0 m: one EMPTY RadialOreTank, part pid
+#               2710011007; a Ready Jr port on top facing Station A; 80 MonoPropellant.
+#   `Station A` (pid 2710512000) 40 m ahead: three RadialOreTanks of 75 Ore (225), a Ready Jr
+#               port facing the tug, one Sepratron (part pid 2710012006) with 1 SolidFuel.
+#   `Station B` (pid 2710513000) 40 m behind: three EMPTY RadialOreTanks (the first part pid
+#               2710013003), a Ready Jr port facing the tug.
+#
+# THE DRIVE, recording on the tug from UT about 365:
+#   1. MISSION `station_pair_dock`: dock with Station A under MechJeb (B-DOCK's DOCK phase);
+#      a mid-mission seam `PartAction transfer` fills the tug's tank (75 Ore from A's first
+#      tank); a seam undock; switch back to the tug (Station A is dominant after the dock,
+#      so the undock leaves it active, as AST-3's depot and LAB-13b's lab); back off 10 s,
+#      coast 10 s; dock with Station B.
+#   2. Post-mission seam steps: the tug's 75 Ore into Station B's first tank, the undock, a
+#      rails warp to UT 2000, commit, seal, `RouteCommand create` ("LSD5 Ore Run").
+#   3. The route is a MID-TREE DOCKED ORIGIN route (the recording starts undocked in orbit;
+#      its first window is a docking-port window at A whose undock precedes the second
+#      window's dock at B): origin `midtree:pid=2710512000`, one stop (B), cost and delivery
+#      75 Ore, `RecordedOriginUndockUT` = the A undock, so `HasOrbitalOriginStation` holds
+#      and every build reads A against its post-undock orbit (`StationOriginLock`).
+#   4. `send-once` + TimeJump to UT 6000: one run, A debited and B credited 75 Ore (the
+#      origin reading seeds matched), the route Paused after it (delivered-then-paused).
+#   5. A save and `LoadGame focusPid=2710512000` (Station A active and loaded; the StopRecording
+#      + DiscardTree pair after it drops anything the load started, so no live tree touches
+#      the sealed one), `activate`, a 1x wait to UT 6005 (the route tick runs at 1 Hz game time, so the
+#      route's hold memory seeds UNHELD, a Verbose line), the Sepratron fired, a 1x wait to
+#      UT 6020 (the burn lasts about 0.66 s; the next tick rebuilds, reads A Moved, and
+#      posts the paused screen message), TimeJump to UT 10000 across many dock crossings:
+#      the first one is BLOCKED (EndpointLost, the origin detail, one RouteHeld row), the
+#      jump snaps past the rest, and nothing is debited or delivered. A and B read back
+#      unchanged.
+#
+# THE NUMBERS, derived (none measured):
+#   Ore: A 225 -> 150 (recording) -> 75 (send-once run); B 0 -> 75 (recording) -> 150 (run);
+#        held: unchanged (a failed hold would read A 0, B 225). The lane pins A + B = 225 after
+#        the run and each of A, B unchanged across the held jump; the run's own amounts sit in
+#        the log contract (`Delivery write: ... requested=75 written=75`).
+#   The push: A weighs about 1.275 t at the burn (OKTO 0.1, Jr 0.02, Z-200 0.01, three tanks
+#        0.375 dry + 75 Ore 0.75, Sepratron 0.0125 + 1 SolidFuel 0.0075); vacuum Isp about
+#        154 s gives dv = 154 x 9.80665 x ln(1.275 / 1.2675) = about 8.9 m/s in about 0.66 s
+#        (Sepratron figures stock 1.12.5 as remembered, not read here). Every heavy part of A
+#        sits on the motor (builder comment), so the push carries no spin and its direction
+#        does not matter.
+#   The verdict: `StationOrbitMatch` moves a station by its meeting-point miss against
+#        `ComputeMoveLimitMeters` (a 0.4 m/s budget: about 500 m in LKO) or by a speed delta
+#        over 2.0 m/s. An 8.9 m/s push in any direction exceeds both (prograde: speed delta
+#        between dv and 3 dv; radial: about dv; normal: speed delta dv |cos| or a miss of
+#        about 315 m per m/s |sin|), so the class is Moved (`:speed` when the speed check alone
+#        moved it). NotAnOrbit needs the periapsis at or below 70 km: the worst case (all
+#        retrograde at apoapsis, about 1.26 km of periapsis per m/s) leaves about 81 km.
+#   The clock: every route is a loop route; activation re-anchors the loop at its UT and the
+#        first dock crossing after it falls one span (A undock -> B dock: the switch, 20 s of
+#        back-off and coast and the MechJeb approach of about 80 m, so about 100 to 400 s)
+#        later, past the burn at activation + 5 s. The send-once's TimeJump (about 2000 ->
+#        6000) and the held one (6020 -> 10000) each cover at least one crossing.
+#   The mission's game-time bound: UT 365 + start 5 + 2 x (target 60 + dock 600 + settle 5)
+#        + 2 x seam 60 + switch 60 + back-off 10 + coast 10 = UT 1900; the first post-mission
+#        wait (WarpToUT 2000) is past it plus 30 s.
+#   Recordings: the tug root, the A dock child (A dominant), the A undock's two children (A,
+#        the tug), the B dock child, the B undock's two children (B, the tug): 7. Two undock
+#        rewind points (both sides controllable), reaped by the SealSlot step.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here): the load focused on Station A starts no
+# recording the StopRecording + DiscardTree pair cannot drop, and keeps the route Paused; KSP loads Station A's overlapping parts and
+# the Sepratron fires with `packed=0` (the press line pins it); the push reads Moved, not
+# NotAnOrbit; the station stays dominant at each dock (the switch step handles either way, and
+# no pattern pins the undock's `newName`); MechJeb docks from 40 m and from about 80 m; the
+# A dock window's endpoint pid is A's own (`origin=midtree:pid=2710512000`); the activation
+# re-anchor puts the first crossing past the burn (a crossing before it would show as a
+# FIRED cycle inside the `lsd5-burn` window, which the forbidden list names); the loop-unit
+# signature folds the origin reading's class, so the tick after the burn rebuilds.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no committed flight docks with two stations, and LSD-0 to LSD-2 loop a recorded
+#     tree whose origin is the space center; the host is built so both docks start at rest
+#     40 to 80 m apart.
+#   2 explicit-UT waits only (WarpToUT 365 / 2000 / 6005 / 6020, TimeJump 6000 / 10000).
+#   3 minimal dwells: start 5 s, settle 5 s, back-off and coast 10 s each, 5 s and 15 s
+#     around the burn (the route tick runs at 1 Hz game time).
+#   4 the long waits are a rails warp and two instant TimeJumps.
+#   5 no coast lead needed (both docks start parked).
+#   6 fail fast: every mission phase has a named give-up; retry once.
+#   7 tight windows: recordings 7..7, Ore pinned by `expect` reads, the hold patterns pinned
+#     to the derived class.
+#   8 tier operator until the first green flight (expected wall about 10 to 15 min, the two
+#     MechJeb docks).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-5 (owner ruling R14, the origin half): a tug docks with Station A, takes 75 Ore, undocks, docks with Station B and delivers it; the supply route made from that recording starts docked at Station A (a mid-tree docked origin). One sent run moves 75 Ore from A to B; then the route is activated, Station A's own Sepratron pushes it about 9 m/s off its orbit, and the route pauses: the origin reading turns Moved, the next dock crossing is BLOCKED with origin-endpoint-station-off-orbit, one RouteHeld row and one paused screen message, and no Ore moves. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-hold", "origin-station", "dock", "undock", "mechjeb",
+        "rcs", "LSD-5", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/station-pair-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "station_pair_dock"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Station A holds 225 Ore; the tug and Station B none.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710511000,2710513000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "365", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd5-fly" },                           expect = "OK" },
+  # 1: dock A, take its Ore into the tug, undock, switch to the tug, dock B.
+  { phase = "mission",           expect = "MISSION-OK", budget = 2400 },
+  { cmd = "MissionMark",         args = { label = "lsd5-docked-b" },                      expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "active" }, label = "dk",                expect = "OK" },
+  # 2: the tug's Ore into Station B's first tank, the undock, a rails warp past the bound.
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "2710013003", resource = "Ore" }, label = "tr", expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "lsd5-undock" },                        expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "2000", maxRate = "50" },                  expect = "OK", budget = 300 },
+  # Ore conserved over the whole flight: A + B + the tug still hold 225.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000,${dk.activePid},${und.newPid}", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "rf", expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "lsd5-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  # 3: the route; 4: one sent run.
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD5 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "send-once", route = "LSD5 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",            args = { ut = "6000" },                                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd5-sent" },                          expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "rs", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore" }, label = "ra", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore" }, label = "rb", expect = "OK" },
+  # 5: fly Station A (the press needs it loaded; the tug is parked by Station B), then
+  # activate, let the hold memory seed unheld, push Station A off its orbit.
+  { cmd = "SaveGame",            args = { name = "lsd5-sent" },                           expect = "OK", budget = 120 },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "lsd5-sent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  # No ListHandles read here: `kind=active` reads the active RECORDING's vessel, and the
+  # DiscardTree above leaves none (the fifth flight read count=0 and activePid=0). The
+  # loadgame focus line is the proof Station A is the active vessel.
+  { cmd = "MissionMark",         args = { label = "lsd5-station-a" },                     expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "activate", route = "LSD5 Ore Run" },  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd5-active" },                        expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "6005", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd5-burn" },                          expect = "OK" },
+  { cmd = "PartAction",          args = { button = "activate", part = "sepMotor1", pid = "2710512000" }, label = "sep", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "6020", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "TimeJump",            args = { ut = "10000" },                                 expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd5-held" },                          expect = "OK" },
+  # Held: neither station's Ore moved.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:${ra.Ore}", tolerance = "0.01" }, label = "rha", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:${rb.Ore}", tolerance = "0.01" }, label = "rhb", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[driver.missionParams]
+tugName                = "LSD5 Tug"
+firstTargetName        = "Station A"
+secondTargetName       = "Station B"
+startSettleSeconds     = 5
+targetTimeoutSeconds   = 60
+settleSeconds          = 5
+transferPart           = "RadialOreTank"
+transferPartPid        = "2710011007"
+transferResource       = "Ore"
+seamTimeoutSeconds     = 60
+switchTimeoutSeconds   = 60
+backoffSeconds         = 10
+backoffTranslation     = 0.3
+coastSeconds           = 10
+# bdock_dock_transfer's DOCK keys (as AST-3's and LAB-13b's docks).
+dockSpeedMetersPerSec  = 0.5
+dockTimeoutSeconds     = 600
+dockNoProgressSeconds  = 120
+
+[dimensionsCovered]
+# dock-producer <- `Route proof dock window captured: ... kind=DockingPort` (both stations)
+# delivery      <- `Delivery write: ... dest=Station B` on the sent run
+D5  = ["cross-tree-foreign-dock", "undock-split"]
+D7  = ["dock-undock"]
+D10 = ["dock-producer", "delivery", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The tug root, the A dock child, the A undock's two children, the B dock child, the B
+# undock's two children (derived; AST-3's measured shape with a station for the rock).
+count = { min = 7, max = 7 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY, derived (never flown): two docks, two undocks, one committed tree.
+gating            = false
+trees             = { min = 1, max = 1 }
+committedTrees    = { min = 1, max = 1 }
+branchPoints      = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
+recordingNames    = { "LSD5 Tug" = { min = 3, max = 3 }, "Station A" = { min = 2, max = 2 }, "Station B" = { min = 2, max = 2 } }
+
+[expectations.rewind]
+# REPORT-ONLY, derived: each undock authors a two-slot point; the SealSlot step the route
+# needs seals every slot of the tree and the reaper takes both (AST-3's measured reap).
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.routes]
+# REPORT-ONLY, derived: one route of one DockingPort stop at Station B, the sent run
+# completed, the held crossing skipped, Active after the activation.
+gating                = false
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 1, max = 1 }
+skippedCycles         = { min = 1, max = 1 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+  # 1. THE FLIGHT: two docking-port windows, one at each station; the mid-mission transfer
+  # fills the tug's tank, the post-mission one fills Station B's.
+  "Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710512000 kind=DockingPort ",
+  "Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710513000 kind=DockingPort ",
+  "(?s)MISSIONMARK label=lsd5-fly (?:(?!MISSIONMARK label=lsd5-docked-b ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=75\\.0000 sources=1 destBefore=0\\.0000 destAfter=75\\.0000 destMax=75\\.0000",
+  "(?s)MISSIONMARK label=lsd5-docked-b (?:(?!MISSIONMARK label=lsd5-undock ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=75\\.0000 sources=1 destBefore=0\\.0000 destAfter=75\\.0000 destMax=75\\.0000",
+  "(?s)MISSIONMARK label=lsd5-undock (?:(?!partaction applied button=).)*?partaction applied button=undock pid=[0-9]+ part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* ",
+  "committree committed=true",
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  # 3. THE ROUTE: a mid-tree docked origin at Station A, one stop at Station B, and every
+  # build reads Station A against its post-undock orbit.
+  "routecommand create gate tree=[0-9a-f]{32} treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "RouteAnalysis: mid-tree docked origin resolved originWindowSource=[0-9a-f]{32} window=[^ \\r\\n]+ dockUT=[0-9.E+]+ undockUT=[0-9.E+]+ stops=1",
+  "RouteAnalysis eligible: source=[0-9a-f]{32} window=[^ \\r\\n]+ stops=1 resources=1 [^\\r\\n]*harvestOrigin=0 midTreeOrigin=1",
+  "Built route id=[^ \\r\\n]+ origin=midtree:pid=2710512000 originSurface=0 [^\\r\\n]* stops=1 stop-resources=1 ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD5 Ore Run' status=Paused ",
+  "BuildMission: id=[^ \\r\\n]+ tree=[0-9a-f]{32} [^\\r\\n]*originStation=2710512000 ",
+  "Station route origin reading seeded: mission='[^'\\r\\n]*' station=2710512000 name='Station A' notMatched=false [^\\r\\n]*-> the route runs",
+  # 4. THE SENT RUN: debit at A, 75 Ore into Station B.
+  "routecommand complete action=send-once route=[^ \\r\\n]+ name='LSD5 Ore Run' ",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
+  "Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:75|74\\.9[0-9]*) written=(?:75|74\\.9[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd5-sent (?:(?!MISSIONMARK label=lsd5-active ).)*?readvesselresources expect resource=Ore expected=225\\.0000 actual=22[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  # 5. Station A flown (loaded and active) before the activation.
+  "(?s)loadgame focus pid=2710512000 idx=[0-9]+ name='Station A' (?:(?!MISSIONMARK label=).)*?MISSIONMARK label=lsd5-station-a ",
+  # 5. THE HOLD: activated, seeded unheld before the burn, the Sepratron fired on the loaded
+  # station, the origin reading turns Moved, the paused message, the blocked crossing and its
+  # history row, and neither station's Ore moved.
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD5 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "(?s)MISSIONMARK label=lsd5-active (?:(?!MISSIONMARK label=lsd5-burn ).)*?Station route hold seeded: route='LSD5 Ore Run' id=[^ \\r\\n]+ held=false ",
+  "(?s)MISSIONMARK label=lsd5-burn (?:(?!MISSIONMARK label=lsd5-held ).)*?partaction applied button=activate pid=2710512000 part='sepMotor1' partId=[0-9]+ event=Activate [^\\r\\n]*state='[^'\\r\\n]*engine:ignited=1[^'\\r\\n]*' count=1 packed=0 ",
+  "(?s)MISSIONMARK label=lsd5-burn (?:(?!MISSIONMARK label=lsd5-held ).)*?Station route origin reading changed: mission='[^'\\r\\n]*' station=2710512000 name='Station A' notMatched=true class=Moved [^\\r\\n]*-> the route holds its runs and hides its ghost until the station matches again",
+  "(?s)MISSIONMARK label=lsd5-burn (?:(?!MISSIONMARK label=lsd5-held ).)*?Station route hold screen message: route='LSD5 Ore Run' id=[^ \\r\\n]+ held text='Supply route LSD5 Ore Run paused: Station A (?:was moved off the orbit the route was recorded to\\. Put it back to resume deliveries|now passes the docking point at a different speed\\. Put it back on its recorded orbit to resume deliveries)\\.'",
+  "(?s)MISSIONMARK label=lsd5-burn (?:(?!MISSIONMARK label=lsd5-held ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 BLOCKED kind=EndpointLost reason=origin-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 - no run, holdRow=1, ",
+  "(?s)MISSIONMARK label=lsd5-burn (?:(?!MISSIONMARK label=lsd5-held ).)*?RouteHeld: route [^ \\r\\n]+ kind=EndpointLost detail=origin-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 cycle=cycle-1 ut=[0-9.E+]+ - hold row written",
+  "(?s)MISSIONMARK label=lsd5-held (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=[0-9]+\\.[0-9]{4} actual=[0-9]+\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=[0-9]+\\.[0-9]{4} actual=[0-9]+\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "BLOCKED kind=DestinationFull",
+  # No run between the activation and the held read-back: a crossing before the burn, or a
+  # hold that failed, would fire (and debit and deliver) here.
+  "(?s)MISSIONMARK label=lsd5-active (?:(?!MISSIONMARK label=lsd5-held ).)*?FIRED full cycle",
+  "(?s)MISSIONMARK label=lsd5-active (?:(?!MISSIONMARK label=lsd5-held ).)*?Delivery write: ",
+  # Seeded HELD means the burn's reading landed before the hold memory seeded: no message.
+  "Station route hold seeded: route='LSD5 Ore Run' id=[^ \\r\\n]+ held=true",
+]
+
+[runtime]
+# Two LoadGames (300 s each), the mission (up to 2,400 s wall: two MechJeb docks at 1x), a rails
+# warp (up to about 1,600 game s at 50x), a commit, a seal, a route create, two TimeJumps,
+# about 20 s at 1x and two saves.
+budgetSeconds = 4600
+
+[retry]
+policy = "once"

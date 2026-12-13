@@ -841,9 +841,9 @@ namespace Parsek.Tests.Logistics
             RecordingTree tree = BuildKscShuttleTree(thirdStop: true);
 
             HashSet<string> toA = RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
-                tree, StartUndockUT, DeliveryDockUT);
+                tree, StartUndockUT, DeliveryDockUT, out _);
             HashSet<string> toC = RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
-                tree, StartUndockUT, ThirdDockUT);
+                tree, StartUndockUT, ThirdDockUT, out _);
 
             Assert.DoesNotContain("depotA", toA);
             Assert.Contains("depotA", toC);
@@ -1007,14 +1007,14 @@ namespace Parsek.Tests.Logistics
             // and the stop-start exclusions.
             HashSet<string> excluded = RouteBackingMission.ComputeExcludedIntervalKeys(tree, 400.0, 111.0);
             excluded.UnionWith(RouteBackingMission.ComputeStartExcludedIntervalKeys(tree, 212.0));
-            excluded.UnionWith(RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, 212.0, 400.0));
+            excluded.UnionWith(RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, 212.0, 400.0, out _));
 
             Assert.True(stationKeys.IsSubsetOf(excluded), "station keys not excluded");
             Assert.True(RouteBackingMission.TryComputeSelectionSpan(tree, excluded, out double start, out double end));
             Assert.True(Math.Abs(end - 400.0) < 1e-3, "end=" + end.ToString("R", CultureInfo.InvariantCulture)
                 + " excluded=[" + string.Join(",", excluded) + "] stationKeys=[" + string.Join(",", stationKeys)
                 + "] legs=[" + string.Join(",", legs) + "] stopKeys=["
-                + string.Join(",", RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, 212.0, 400.0)) + "]");
+                + string.Join(",", RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, 212.0, 400.0, out _)) + "]");
             Assert.True(Math.Abs(start - 212.0) < 1.0, "start " + start.ToString("R", CultureInfo.InvariantCulture));
             // The transporter's own leg after the intermediate undock stays drawn.
             Assert.DoesNotContain("transD", excluded);

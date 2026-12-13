@@ -83,45 +83,35 @@ namespace Parsek.Tests
             Assert.Equal("Ay\nAy", TooltipEchoBox.ProbeText(0));
         }
 
-        // catches: an opted-in strip painting its empty box (the Route Trim window's stray
-        // box above its buttons), or the opt-in hiding a strip that holds text, or the
-        // default strip losing its permanent frame.
-        [Theory]
-        [InlineData(false, "", true)]
-        [InlineData(false, null, true)]
-        [InlineData(false, "help", true)]
-        [InlineData(true, "", false)]
-        [InlineData(true, null, false)]
-        [InlineData(true, "help", true)]
-        public void ShouldDrawFrame_HidesOnlyAnEmptyOptedInStrip(bool hide, string text, bool expected)
-        {
-            Assert.Equal(expected, TooltipEchoBox.ShouldDrawFrame(hide, text));
-        }
-
-        // catches: the hidden frame changing the strip's control shape. The empty-frame
-        // style must be swapped into the same wrapped label call (same height and width
-        // options), never drawn as a separate or skipped control.
+        // catches: an empty strip painting no box (the Route Trim window's strip went
+        // missing while nothing was hovered), or the strip's wrapped label losing its
+        // fixed height or width options. Every window's strip draws its box always.
         [Fact]
-        public void EmptyFrame_IsAStyleSwapInsideTheOneWrappedLabel()
+        public void WrappedLabel_AlwaysDrawsTheBoxStyle_AtTheFixedHeight()
         {
             string draw = ReadDrawBody();
-            int swap = draw.IndexOf("ShouldDrawFrame(HideEmptyFrame, text) ? wrappedTooltipStyle : emptyFrameStyle",
-                StringComparison.Ordinal);
-            Assert.True(swap >= 0, "the wrapped label does not swap in emptyFrameStyle");
-            int close = draw.IndexOf(");", swap, StringComparison.Ordinal);
-            string call = draw.Substring(swap, close - swap);
+            int at = draw.IndexOf("text,\n                    wrappedTooltipStyle,", StringComparison.Ordinal);
+            Assert.True(at >= 0, "the wrapped label does not draw wrappedTooltipStyle directly");
+            int close = draw.IndexOf(");", at, StringComparison.Ordinal);
+            string call = draw.Substring(at, close - at);
             Assert.Contains("GUILayout.Height(fixedStripHeight)", call);
             Assert.Contains("GUILayout.ExpandWidth(true)", call);
             Assert.Equal(2, Regex.Matches(draw, @"GUILayout\.Label\(").Count);
+            Assert.DoesNotContain(".background = null", ReadSource());
         }
 
-        private static string ReadDrawBody()
+        private static string ReadSource()
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string src = File.ReadAllText(Path.Combine(
                 root, "Source", "Parsek", "UI", "TooltipEchoBox.cs"));
-            src = Regex.Replace(src, @"//[^\n]*", "");
+            return Regex.Replace(src, @"//[^\n]*", "").Replace("\r\n", "\n");
+        }
+
+        private static string ReadDrawBody()
+        {
+            string src = ReadSource();
             int start = src.IndexOf("internal void Draw(", StringComparison.Ordinal);
             Assert.True(start >= 0, "TooltipEchoBox.Draw not found");
             int end = src.IndexOf("private float AdvanceScroll(", start, StringComparison.Ordinal);
