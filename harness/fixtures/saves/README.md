@@ -1110,6 +1110,32 @@ approach holds SAS Target), Bob and Valentina freed. Whether KSP loads and saves
 Klaw normally is a first-flight observation. Drift-gated by `--check` and
 `harness/lib/test_ast_klaw_fixtures.py`.
 
+## station-pair-lko (GAME Mode = SANDBOX, 3 VESSELS ORBITING, derived from lab-lko-sandbox)
+
+The LSD-5 host (owner ruling R14's origin half: a supply route that starts docked at an
+orbital station pauses while that station is off its recorded orbit).
+`harness/tools/build_station_pair_lko.py` runs `build_ast_klaw_fixtures.py`'s writer over
+`lab-lko-sandbox` with every vessel replaced, all three on the LABX's own orbit (about 100 km,
+UT 355.83) with only MNA moved:
+
+- `LSD5 Tug` (active, type Probe, pid 2710511000) at 0 m: an OKTO, a Ready Jr port on top
+  facing Station A, a Z-200, four RV-105 blocks, two Stratus-V pairs (80 MonoPropellant), two
+  Z-400 packs and one EMPTY RadialOreTank (part pid 2710011007).
+- `Station A` (type Station, pid 2710512000) 40 m ahead: an OKTO, a Ready Jr port under it
+  facing the tug, a Z-200, three RadialOreTanks of 75 Ore each and one Sepratron (part pid
+  2710012006) whose SolidFuel is cut to 1 unit (about 8.9 m/s for the station). The tanks and
+  the Sepratron all sit at the OKTO's origin on the stack axis, so the centre of mass stays on
+  the motor whatever the tanks drain and the push spins nothing.
+- `Station B` (type Station, pid 2710513000) 40 m behind: an OKTO, a Ready Jr port on top
+  facing the tug, a Z-200 and three EMPTY RadialOreTanks (the first of part pid 2710013003).
+
+Part bodies are donor text byte for byte (`lab-lko-sandbox`, `bdock-recorded`,
+`miner-rover-full`, `b18-dres-pad`); every position, the overlapping Station A layout and the
+identities are invented. Save edits are the Klaw hosts' (CommNet off, full SAS in sandbox, Bob
+and Valentina freed). Whether KSP loads the overlapping parts and the Sepratron's push as
+derived is a first-flight observation. Drift-gated by `--check` and
+`harness/lib/test_station_pair_lko.py`.
+
 ## lab-pad-career (GAME Mode = CAREER, 1 VESSEL PRELAUNCH, derived from strategy-career + lab-pad-seeded)
 
 The LAB-12 host (a lab transmit under a science-taking strategy). `harness/tools/build_lab_pad_career.py`

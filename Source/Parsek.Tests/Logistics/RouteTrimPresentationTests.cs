@@ -356,21 +356,82 @@ namespace Parsek.Tests.Logistics
                 RouteTrimPresentation.TrimButtonTooltip);
         }
 
-        // catches: the two in-game layout nits coming back: a clipped Cargo cell (the
-        // Docked row's cargo list cut off at the window's right edge) and the empty hover
-        // strip painted as a box above the confirm buttons.
+        // catches: the in-game layout nits coming back: a clipped Cargo cell (the Docked
+        // row's cargo list cut off at the window's right edge), and the hover strip going
+        // missing while nothing is hovered (it is the other windows' TooltipEchoBox, drawn
+        // every frame between the result and hint lines and the buttons).
         [Fact]
-        public void WindowSource_CargoCellWraps_AndEmptyStripPaintsNoBox()
+        public void WindowSource_CargoCellWraps_AndHoverStripAlwaysDrawsAboveTheButtons()
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
                 root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs"));
             src = System.Text.RegularExpressions.Regex.Replace(src, @"//[^\n]*", "");
-            Assert.Contains("tooltipEcho.HideEmptyFrame = true;", src);
+            Assert.Contains("new TooltipEchoBox(TooltipEchoBox.DefaultSpacing, TooltipEchoBox.SingleLine);", src);
+            int body = src.IndexOf("private void DrawWindow(int windowID)", StringComparison.Ordinal);
+            Assert.True(body >= 0, "DrawWindow not found");
+            int results = src.IndexOf("DrawResultLines();", body, StringComparison.Ordinal);
+            int strip = src.IndexOf("tooltipEcho.Draw();", body, StringComparison.Ordinal);
+            int buttons = src.IndexOf("DrawButtons();", body, StringComparison.Ordinal);
+            Assert.True(results > body && strip > results && buttons > strip,
+                "the hover strip is not drawn between the result lines and the buttons");
             Assert.Contains("cargoCellLabel = new GUIStyle(bodyCellLabel) { wordWrap = true };", src);
             Assert.Contains("mutedCargoCellLabel = new GUIStyle(mutedCellLabel) { wordWrap = true };", src);
             Assert.Contains("row.Greyed ? mutedCargoCellLabel : cargoCellLabel, GUILayout.Width(ColW_Cargo)", src);
+        }
+
+        // catches: the trim form's Apply and Cancel shrinking back to one button width, or
+        // the create form's Create Paused / Create and Activate / Cancel widening with them.
+        // Apply and Cancel each span the create form's two confirm buttons and the gap
+        // GUILayout puts between them (the larger of the facing margins).
+        [Fact]
+        public void WindowButtons_TrimFormSpansTheCreatePair_CreateFormKeepsItsWidths()
+        {
+            Assert.Equal(2f * RouteTrimWindowUI.ButtonWidth + 4f, RouteTrimWindowUI.TrimFormButtonWidth(4, 4));
+            Assert.Equal(2f * RouteTrimWindowUI.ButtonWidth + 6f, RouteTrimWindowUI.TrimFormButtonWidth(2, 6));
+            Assert.Equal(2f * RouteTrimWindowUI.ButtonWidth + 5f, RouteTrimWindowUI.TrimFormButtonWidth(5, 0));
+
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs"));
+            src = System.Text.RegularExpressions.Regex.Replace(src, @"//[^\n]*", "");
+            int body = src.IndexOf("private void DrawButtons()", StringComparison.Ordinal);
+            Assert.True(body >= 0, "DrawButtons not found");
+            int end = src.IndexOf("private void DrawConfirmButton(", body, StringComparison.Ordinal);
+            string buttons = src.Substring(body, end - body);
+            Assert.Contains("RectOffset margin = GUI.skin.button.margin;", buttons);
+            Assert.Contains("float cancelWidth = ButtonWidth;", buttons);
+            Assert.Contains("cancelWidth = TrimFormButtonWidth(margin.right, margin.left);", buttons);
+            Assert.Contains("RouteTrimPresentation.ApplyTooltip, cancelWidth);", buttons);
+            Assert.Contains("RouteTrimPresentation.CreatePausedTooltip, ButtonWidth);", buttons);
+            Assert.Contains("RouteTrimPresentation.CreateActivateTooltip, ButtonWidth);", buttons);
+            Assert.Contains("RouteTrimPresentation.CancelTooltip), GUILayout.Width(cancelWidth))", buttons);
+            Assert.Contains("GUILayout.Width(width));", src.Substring(end));
+        }
+
+        // catches: the window minimum falling below the trim form's button row, so a
+        // window dragged narrow clips Cancel at its right edge (the minimum was 620 while
+        // the row needs 684), or the minimum outgrowing the first-open width.
+        [Fact]
+        public void Sizing_TheMinimumWidthFitsTheTrimFormButtonRow()
+        {
+            int margin = RouteTrimWindowUI.SkinButtonMarginPx;
+            Assert.Equal(4, margin);
+            float row = RouteTrimWindowUI.TrimFormButtonWidth(margin, margin)
+                        + 2f * margin
+                        + RouteTrimWindowUI.TrimFormButtonWidth(margin, margin);
+            Assert.True(RouteTrimWindowUI.MinWindowWidth
+                        >= row + 2f * RouteTrimWindowUI.WindowEdgeInsetPx,
+                "the minimum width no longer fits the trim form's Apply and Cancel");
+            float createRow = 3f * RouteTrimWindowUI.ButtonWidth + 4f * margin;
+            Assert.True(RouteTrimWindowUI.MinWindowWidth
+                        >= createRow + 2f * RouteTrimWindowUI.WindowEdgeInsetPx,
+                "the minimum width no longer fits the create form's three buttons");
+            Assert.Equal(684f, RouteTrimWindowUI.MinWindowWidth);
+            Assert.True(RouteTrimWindowUI.MinWindowWidth < RouteTrimWindowUI.DefaultWindowWidth,
+                "the minimum width must stay below the first-open width");
         }
     }
 }

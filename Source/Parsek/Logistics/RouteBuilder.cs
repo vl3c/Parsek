@@ -333,24 +333,22 @@ namespace Parsek.Logistics
             // here instead of building a wrong-span route.
             if (isMidTreeOrigin)
             {
-                // A stop start keeps the transport's leg out of the start undock
-                // even when it is the peeled child (the docked recording kept the
-                // depot's identity); a Default mid-tree origin takes the plain rule.
+                // The transport's leg out of the origin undock is drawn and the depot's
+                // own leg is cut, whichever vessel kept the docked recording's name. A
+                // stop start, and a Default start whose transport left as the peeled
+                // child, also drop what separated from the carrier before the start and
+                // the depot side of every undock before the last dock, read from the
+                // tree, so a stop the clamp dropped is cut too (plan 2.5). Every other
+                // Default start takes the plain rule. The auto-exclude re-derivation
+                // reads the same helper.
                 excludedIntervalKeys.UnionWith(
-                    RouteBackingMission.ComputeStartExcludedIntervalKeys(committedTree, spanStartUT,
-                        isStopStart ? recordedDockUT : double.NaN));
-                // A stop start also drops what separated from the carrier before
-                // the start and the depot side of every undock before the last dock,
-                // read from the tree, so a stop the clamp dropped is cut too (plan 2.5).
-                if (isStopStart)
-                {
-                    excludedIntervalKeys.UnionWith(
-                        RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
-                            committedTree, spanStartUT, recordedDockUT, out string stopUnresolved));
-                    if (stopUnresolved != null)
-                        return RejectStartTrimUnresolved(source, committedTree, "stop", stopUnresolved,
-                            excludedIntervalKeys.Count);
-                }
+                    RouteBackingMission.ComputeOriginStartExcludedIntervalKeys(
+                        committedTree, spanStartUT, recordedDockUT, isStopStart,
+                        out string startUnresolved, out bool peeledTransport));
+                if (startUnresolved != null)
+                    return RejectStartTrimUnresolved(source, committedTree,
+                        isStopStart ? "stop" : "origin-peeled-transport", startUnresolved,
+                        excludedIntervalKeys.Count);
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
                     committedTree, excludedIntervalKeys,
                     out double selectionStartUT, out double selectionEndUT);
@@ -364,7 +362,8 @@ namespace Parsek.Logistics
                         $"expectedStart={spanStartUT.ToString("R", ic)} expectedEnd={recordedDockUT.ToString("R", ic)} " +
                         $"derivedStart={(spanResolved ? selectionStartUT.ToString("R", ic) : "<none>")} " +
                         $"derivedEnd={(spanResolved ? selectionEndUT.ToString("R", ic) : "<none>")} " +
-                        $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)}");
+                        $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)} " +
+                        $"peeledTransport={(peeledTransport ? "1" : "0")}");
                     return new RouteBuildOutcome { RejectReason = "origin-span-mismatch" };
                 }
             }

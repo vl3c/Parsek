@@ -122,7 +122,8 @@ namespace Parsek.Logistics
             if (built.Route == null)
                 return Refused(preview, RouteTrimRefusals.NotEligible, built.RejectReason);
 
-            Func<RouteEndpoint, string> name = endpointName ?? DefaultEndpointName;
+            Func<RouteEndpoint, string> resolver = endpointName ?? DefaultEndpointName;
+            Func<RouteEndpoint, string> name = ep => NameOrPlace(resolver, ep);
             Route scratch = built.Route;
             preview.Eligible = true;
             preview.Scratch = scratch;
@@ -188,6 +189,14 @@ namespace Parsek.Logistics
         private static string DefaultEndpointName(RouteEndpoint endpoint)
         {
             return RouteCreationFormatters.FormatEndpointPlace(endpoint);
+        }
+
+        /// <summary>The resolver's name for a stop, or its place when the resolver has no
+        /// name for it (no live vessel), as the window's rows name it.</summary>
+        internal static string NameOrPlace(Func<RouteEndpoint, string> resolver, RouteEndpoint endpoint)
+        {
+            string resolved = resolver != null ? resolver(endpoint) : null;
+            return string.IsNullOrEmpty(resolved) ? RouteCreationFormatters.FormatEndpointPlace(endpoint) : resolved;
         }
 
         private static string OriginName(RouteAnalysisResult analysis, RecordingTree tree, Func<RouteEndpoint, string> name)
