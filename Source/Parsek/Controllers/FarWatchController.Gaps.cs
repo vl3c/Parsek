@@ -584,7 +584,7 @@ namespace Parsek
             string source = "body-fixed";
             bool chosen = hold == FarWatchEndSpawnHold.Inertial
                 && ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, evalUT,
-                    out segment, out encode, out source);
+                    out segment, out encode, out source, allowUnfinishedClearOrbit: true);
             CelestialBody body = chosen ? FlightGlobals.GetBodyByName(segment.bodyName) : null;
             bool valid = false;
             Vector3d pos = Vector3d.zero;
@@ -657,7 +657,14 @@ namespace Parsek
                 pastEndHoldTicks = 0;
                 pastEndMinAltM = double.NaN;
                 TerminalState? terminal = rec.TerminalStateValue;
-                FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChoosePastEndHold(terminal);
+                string clearOrbitEvidence = null;
+                bool unfinishedOnClearOrbit = !terminal.HasValue
+                    && ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out clearOrbitEvidence);
+                FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChoosePastEndHold(terminal, unfinishedOnClearOrbit);
+                if (!terminal.HasValue)
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "past-end hold of an unfinished recording: onClearOrbit={0} rec=#{1} id={2} evidence={3}",
+                        unfinishedOnClearOrbit, index, rec.RecordingId, clearOrbitEvidence ?? "(none)"));
                 pastEndHold = hold;
                 FarWatchPastEndHoldSpot spot = FarWatchGapDecisions.ChoosePastEndHoldSpot(hold, droneFollowWritten);
                 if (hold == FarWatchEndSpawnHold.BodyFixed)

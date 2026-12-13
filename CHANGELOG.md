@@ -10,6 +10,16 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **The watch camera no longer spins with a tumbling or turning ship.**
+  (WATCH-CAMERA-SPINS-WITH-GHOST)
+- **Entering a new SOI in a rewatch or far watch, the camera turns to show the new body.**
+  (WATCH-CAMERA-SOI-TURN)
+- **A watched ship in orbit no longer freezes over the ground** between two recordings of its
+  flight. (FAR-WATCH-UNFINISHED-END-HOLD-FREEZES)
+- **Watching a ghost keeps your camera steady:** Horizon stays level with the planet, Free
+  stays fixed to the stars, and V returns each to your view. (REWATCH-CAMERA-FRAME-SWINGS)
+- **A watch at high warp no longer ends when a short part of the flight is skipped;** it moves on
+  to the part the clock is in. (WATCH-SUCCESSOR-ENDED-AT-WARP)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
   installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
 - **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down

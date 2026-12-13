@@ -442,6 +442,319 @@ namespace Parsek.Tests
             Assert.Equal(want, FarWatchCameraCarry.ResolveFrame(mode, auto));
         }
 
+        // catches: V's Steam rewatch 2026-12-13 ("Minmus 9 - CL"): stock's AUTO mode re-read the
+        // drone's orbit, so the view swung between the surface-north and world-axes frames at
+        // segment cuts; and V's second test: in the star-fixed frame the ground turned under a
+        // still camera, so the angles he set "kept changing randomly"; and V's third test: "for
+        // horizon the horizon is horizontal, for free the horizon is vertical". The held frame is
+        // the ghost's horizon in HorizonLocked and the star-fixed frame in Free, whatever stock picks.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void HeldAutoMode_IsThePlanetFrameInHorizon_AndTheStarFrameInFree(bool horizon)
+        {
+            var mode = horizon ? WatchCameraMode.HorizonLocked : WatchCameraMode.Free;
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, mode, false, out var held));
+            Assert.Equal(horizon ? FlightCamera.Modes.FREE : FlightCamera.Modes.ORBITAL, held);
+            Assert.Equal(horizon ? FarWatchCameraFrame.SurfaceNorth : FarWatchCameraFrame.Absolute,
+                FarWatchCameraCarry.ResolveFrame(FlightCamera.Modes.AUTO, held));
+            // Near the ground both modes hold the horizon frame, as stock refuses ORBITAL there.
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, mode, true, out held));
+            Assert.Equal(FlightCamera.Modes.FREE, held);
+        }
+
+        // catches: Free showing a landing or the pad sideways in the star-fixed frame (Fable
+        // review 2026-12-13: stock refuses ORBITAL below 2 km radar altitude), and a flip at
+        // every metre around the line.
+        [Theory]
+        [InlineData(1999.0, false, true)]
+        [InlineData(2001.0, false, false)]
+        [InlineData(2400.0, true, true)]
+        [InlineData(2501.0, true, false)]
+        [InlineData(double.NaN, true, true)]
+        [InlineData(double.NaN, false, false)]
+        public void FreeNearGround_FollowsStocksTwoKilometreLine_WithHysteresis(double radarAlt, bool was, bool expected)
+        {
+            Assert.Equal(expected, FarWatchCameraCarry.IsNearGroundForFree(radarAlt, was));
+        }
+
+        // catches: the hold leaking onto the ship (near watch, hand-back), onto a far watch with
+        // no ghost watched, or outside a far watch, where stock's own pick must stand.
+        [Theory]
+        [InlineData(false, true, true)]
+        [InlineData(true, false, true)]
+        [InlineData(true, true, false)]
+        [InlineData(false, false, false)]
+        public void HeldAutoMode_LeavesStockOutsideAWatchedFarWatchDrone(bool running, bool watching, bool isDrone)
+        {
+            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, WatchCameraMode.Free, false, out _));
+            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, WatchCameraMode.HorizonLocked, true, out _));
+        }
+
+        // catches: the patch or the controller hook dropping a guard or the stock fallback.
+        [Fact]
+        public void FramePatch_PostfixesStockAutoMode_ThroughTheDroneGuardedHook()
+        {
+            string patch = FarWatchSource.Strip(FarWatchSource.Read("Patches", "FarWatchCameraFramePatch.cs"));
+            Assert.Contains("nameof(FlightCamera.GetAutoModeForVessel)", patch);
+            string post = FarWatchSource.Body(patch, "static void Postfix(Vessel v, ref FlightCamera.Modes __result)");
+            Assert.Contains("ParsekGameModeGate.CheckInert(", post);
+            Assert.Contains("CameraDroneIdentity.Exists", post);
+            Assert.Contains("__result = fw.ResolveDroneAutoMode(v, __result);", post);
+            Assert.Contains("catch (Exception", post);
+
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string hook = FarWatchSource.Body(ctl, "internal FlightCamera.Modes ResolveDroneAutoMode(");
+            Assert.Contains("droneFrameHoldStartFrame = stockMode;", hook);
+            Assert.Contains("holdStartCarryPending = stockMode != startHeld;", hook);
+            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, freeNearGround, out held)", hook);
+            Assert.Contains("FarWatchCameraCarry.IsNearGroundForFree(v.radarAltitude, freeNearGround)", hook);
+            Assert.Contains("holdStartCarryPending = true;", hook);
+            Assert.Contains("if (!isDrone)\n                return stockMode;", hook.Replace("\r\n", "\n"));
+            Assert.Contains("return stockMode;", hook);
+        }
+
+        // catches: the near watch showing one frame for both modes (V 2026-12-13: "all this
+        // applies to regular watch mode also"): the player's ship's frame is held only while a
+        // near watch watches a ghost from it, never in a far watch or for another vessel.
+        [Theory]
+        [InlineData(true, false, true, true)]
+        [InlineData(false, false, true, false)]
+        [InlineData(true, true, true, false)]
+        [InlineData(true, false, false, false)]
+        public void NearWatch_HoldsTheShipFrame_OnlyWhileItWatchesAGhost(bool watching, bool far, bool active, bool expected)
+        {
+            Assert.Equal(expected, WatchModeController.NearWatchHoldsFrame(watching, far, active));
+        }
+
+        // catches: the near watch's hold not wired into the patch, the mode changes or the
+        // per-frame carry, or reading another rule than the far watch's.
+        [Fact]
+        public void NearWatchFrame_IsWiredToThePatch_TheModeChanges_AndTheCarry()
+        {
+            string patch = FarWatchSource.Strip(FarWatchSource.Read("Patches", "FarWatchCameraFramePatch.cs"));
+            string post = FarWatchSource.Body(patch, "static void Postfix(Vessel v, ref FlightCamera.Modes __result)");
+            Assert.Contains("__result = flight.ResolveNearWatchAutoMode(v, __result);", post);
+
+            string frame = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.CameraFrame.cs"));
+            string resolve = FarWatchSource.Body(frame, "internal FlightCamera.Modes ResolveNearWatchAutoMode(");
+            Assert.Contains("NearWatchHoldsFrame(IsWatchingGhost, farRunning, v != null && v.isActiveVessel)", resolve);
+            Assert.Contains("FarWatchCameraCarry.IsNearGroundForFree(", resolve);
+            Assert.Contains("nearFrameCarryPending = true;", resolve);
+            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, currentCameraMode, nearFreeNearGround, out held);", frame);
+
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            Assert.Contains("PlaceNearWatchViewAfterModeChange(toggleRemembered, hasViewOffset, viewOffset, \"toggle\");", watch);
+            Assert.Contains("PlaceNearWatchViewAfterModeChange(autoRemembered, autoHasViewOffset, autoViewOffset, \"auto-mode\");", watch);
+            Assert.Contains("UpdateHorizonProxy(state);\n            TickNearWatchFrameCarry();", watch.Replace("\r\n", "\n"));
+        }
+
+        // catches: HorizonLocked in a far watch facing a fixed bearing while the ghost turns (V,
+        // 2026-12-13: "free and horizon are the same orientation type now"). A turn of the travel
+        // bearing by d must turn the camera's view by d about the local up, in the same sense:
+        // checked against stock's own heading through TryDecomposeOffset in the surface-north
+        // frame (identity here: north +z, up +y, east +x).
+        [Theory]
+        [InlineData(10f, 30f, 0.3f)]
+        [InlineData(-40f, 170f, -0.2f)]
+        [InlineData(175f, -175f, 0.6f)]
+        public void TravelHeading_TurnsTheViewWithTheDirectionOfTravel(float bearingBefore, float bearingAfter, float pitch)
+        {
+            Assert.True(FarWatchCameraCarry.TryHorizonBearingDeg(YawDir(bearingBefore), out float b0));
+            Assert.True(FarWatchCameraCarry.TryHorizonBearingDeg(YawDir(bearingAfter), out float b1));
+            Close(bearingBefore, b0, 3);
+            // A camera behind-left of the ship, looked through stock's heading.
+            Vector3 offset = new Vector3(-0.6f, (float)System.Math.Sin(pitch), -0.5f);
+            Assert.True(FarWatchCameraCarry.TryDecomposeOffset(Quaternion.identity, offset, out _, out float hdg, out _));
+            float hdgAfter = FarWatchCameraCarry.FollowTravelHeadingRad(hdg, b0, b1);
+            // The same camera offset turned with the travel direction.
+            float turn = (bearingAfter - bearingBefore) * (float)System.Math.PI / 180f;
+            Quaternion yaw = new Quaternion(0f, (float)System.Math.Sin(turn / 2f), 0f, (float)System.Math.Cos(turn / 2f));
+            Assert.True(FarWatchCameraCarry.TryDecomposeOffset(Quaternion.identity, yaw * offset, out _, out float want, out _));
+            Close(0f, (float)System.Math.IEEERemainder(hdgAfter - want, 2.0 * System.Math.PI), 4);
+            Assert.False(FarWatchCameraCarry.TryHorizonBearingDeg(new Vector3(0f, 1f, 0f), out _));
+        }
+
+        private static Vector3 YawDir(float bearingDeg)
+        {
+            double a = bearingDeg * System.Math.PI / 180.0;
+            return new Vector3((float)System.Math.Sin(a), 0.2f, (float)System.Math.Cos(a));
+        }
+
+        [Fact]
+        public void TravelHeading_RunsOnlyInHorizonLocked_AndVKeepsItRelativeToTravel()
+        {
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string tick = FarWatchSource.Body(ctl, "private void TickTravelHeading()");
+            Assert.Contains("host.WatchCameraModeForFarWatch != WatchCameraMode.HorizonLocked", tick);
+            Assert.Contains("cam.Target == travelBearingTarget", tick);
+            // Fable review: the SOI turn writes the heading, and a bearing delta across two
+            // bodies' horizons would flick it.
+            Assert.Contains("|| soiSwingActive", tick);
+            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(before, travelBearingDeg, bearing)", tick);
+            string read = FarWatchSource.Body(ctl, "private bool TryReadTravelBearing(");
+            Assert.Contains("target.name != \"horizonProxy\"", read);
+            string sample = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
+            Assert.True(sample.IndexOf("TickTravelHeading();", System.StringComparison.Ordinal)
+                < sample.IndexOf("SampleCameraView();", System.StringComparison.Ordinal));
+            string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
+            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(fromHdg, travelBearingDeg, 0f)", apply);
+            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(toHdg, 0f, bearingNow)", apply);
+        }
+
+        // catches: V not bringing back the angles the player set in the other mode.
+        [Fact]
+        public void ToggleView_RestoresTheRememberedAnglesOfThatMode()
+        {
+            FarWatchCameraCarry.ToggleTargetAngles(true, 0.4f, -2.1f, 1.0f, out float p, out float h);
+            Close(0.4f, p, 5);
+            Close(-2.1f, h, 5);
+        }
+
+        // catches: the first V in a mode pointing the view somewhere unrelated: it keeps the
+        // bearing and looks down past the ghost at the body below.
+        [Theory]
+        [InlineData(false, 0.4f, 1.0f)]
+        [InlineData(true, float.NaN, 1.0f)]
+        [InlineData(false, 0f, float.NaN)]
+        public void ToggleView_WithNoRememberedView_KeepsTheBearing_AndLooksDownAtTheBody(bool remembered, float remPitch, float curHdg)
+        {
+            FarWatchCameraCarry.ToggleTargetAngles(remembered, remPitch, 0.2f, curHdg, out float p, out float h);
+            Close(FarWatchCameraCarry.ToggleDefaultElevationDeg, p * 180f / (float)System.Math.PI, 3);
+            Close(float.IsNaN(curHdg) ? 0f : curHdg, h, 5);
+        }
+
+        [Fact]
+        public void ToggleView_IsAppliedAfterTheNearRestore_InTheFarWatch()
+        {
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            string toggle = FarWatchSource.Body(watch, "internal void ToggleCameraMode()");
+            int restore = toggle.IndexOf("TryRestoreRememberedWatchCameraState(", System.StringComparison.Ordinal);
+            int far = toggle.IndexOf("host.ApplyFarWatchCameraModeToggle(previousMode, nextMode);", System.StringComparison.Ordinal);
+            Assert.True(restore >= 0);
+            Assert.True(far > restore);
+            string flight = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs"));
+            string hop = FarWatchSource.Body(flight, "internal void ApplyFarWatchCameraModeToggle(");
+            Assert.Contains("!farWatch.IsRunning", hop);
+            Assert.Contains("farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);", hop);
+
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
+            Assert.Contains("!droneFrameHoldActive", apply);
+            Assert.Contains("CameraDrone.Is(active)", apply);
+            Assert.Contains("toFrame == FarWatchCameraFrame.Unsupported", apply);
+            // No view kept for the new mode: the view on screen read in its frame, no jump.
+            Assert.Contains("soiLastOffsetValid ? soiLastOffset", apply);
+            Assert.Contains("FarWatchCameraCarry.TryDecomposeOffset(", apply);
+            Assert.Contains("toPitch = onScreenPitch;", apply);
+            // The camera already carries the near watch's restore: the angles left are the last
+            // LateUpdate's, and the zoom is the player's.
+            Assert.Contains("bool sampled = viewSampleValid && viewSampleMode == from;", apply);
+            Assert.Contains("float fromPitch = sampled ? viewSamplePitch : cam.camPitch;", apply);
+            Assert.Contains("cam.SetDistance(dist);", apply);
+            Assert.Contains("SetFrameBlendDone(cam);", apply);
+            Assert.DoesNotContain("TryReadCameraHorizon", apply);
+
+            string sample = FarWatchSource.Body(ctl, "private void SampleCameraView()");
+            Assert.Contains("viewSampleMode = host.WatchCameraModeForFarWatch;", sample);
+            Assert.Contains("viewSampleDist = cam.Distance;", sample);
+            string reset = FarWatchSource.Body(ctl, "private void ResetCameraFrameHoldState()");
+            Assert.Contains("viewSampleValid = false;", reset);
+            Assert.Contains("holdStartCarryPending = false;", reset);
+        }
+
+        [Theory]
+        [InlineData(0f, false)]
+        [InlineData(0.01f, false)]
+        [InlineData(0.05f, true)]
+        [InlineData(90f, true)]
+        [InlineData(float.NaN, false)]
+        public void ReapplyCameraPivotKept_LogsOnlyARealTurn(float turnedDeg, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPlaybackHost.ShouldLogCameraPivotKept(turnedDeg));
+        }
+
+        [Fact]
+        public void GhostReapply_KeepsTheCameraPivotsWorldRotation()
+        {
+            string host = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlightPlaybackHost.cs"));
+            string apply = FarWatchSource.Body(host, "private void ApplyGhostReapplyTransform(").Replace("\r\n", "\n");
+            int read = apply.IndexOf("Transform cameraPivot = ReadCameraPivotUnder(entry.ghost.transform);", System.StringComparison.Ordinal);
+            int keep = apply.IndexOf("Quaternion cameraPivotRotation = cameraPivot != null ? cameraPivot.rotation", System.StringComparison.Ordinal);
+            int write = apply.IndexOf("entry.ghost.transform.rotation =", System.StringComparison.Ordinal);
+            int restore = apply.IndexOf("cameraPivot.rotation = cameraPivotRotation;", System.StringComparison.Ordinal);
+            Assert.True(read >= 0 && keep > read && write > keep && restore > write);
+
+            string under = FarWatchSource.Body(host, "private static Transform ReadCameraPivotUnder(");
+            Assert.Contains("pivot.IsChildOf(ghostRoot)", under);
+        }
+
+        [Fact]
+        public void SoiTurn_EndsOnTheBearingRaisedAboveTheNewHorizon()
+        {
+            Vector3 from = new Vector3(0f, 0.2f, -1f);
+            Vector3 to = FarWatchCameraCarry.RaiseToElevation(from, FarWatchCameraCarry.SoiSwingElevationDeg);
+            FarWatchCameraCarry.HorizonAngles(to, out float p, out float hdg);
+            Close(FarWatchCameraCarry.SoiSwingElevationDeg, p, 3);
+            Close(180f, System.Math.Abs(hdg), 3);
+
+            FarWatchCameraCarry.HorizonAngles(FarWatchCameraCarry.SoiSwingDir(from, to, 0f), out float p0, out _);
+            FarWatchCameraCarry.HorizonAngles(from, out float pf, out _);
+            Close(pf, p0, 3);
+            Near(FarWatchCameraCarry.SoiSwingDir(from, to, 1f), to);
+            Near(FarWatchCameraCarry.SoiSwingDir(from, to, 5f), to);
+            Near(FarWatchCameraCarry.SoiSwingDir(from, to, float.NaN), FarWatchCameraCarry.SoiSwingDir(from, to, 0f));
+        }
+
+        [Fact]
+        public void SoiTurn_RisesSteadily_AndStaysUnit()
+        {
+            Vector3 from = new Vector3(1f, -0.3f, 0f);
+            Vector3 to = FarWatchCameraCarry.RaiseToElevation(from, FarWatchCameraCarry.SoiSwingElevationDeg);
+            float last = -90f;
+            for (int i = 0; i <= 20; i++)
+            {
+                Vector3 h = FarWatchCameraCarry.SoiSwingDir(from, to, i / 20f);
+                Close(1f, h.magnitude, 4);
+                FarWatchCameraCarry.HorizonAngles(h, out float p, out _);
+                Assert.True(p >= last - 1e-3f);
+                last = p;
+            }
+        }
+
+        [Fact]
+        public void SlerpUnit_OppositeAndEqualDirections_StayFinite()
+        {
+            Vector3 a = new Vector3(0f, 1f, 0f);
+            Near(FarWatchCameraCarry.SlerpUnit(a, a, 0.5f), a);
+            Vector3 m = FarWatchCameraCarry.SlerpUnit(a, new Vector3(0f, -1f, 0f), 0.5f);
+            Assert.False(float.IsNaN(m.x) || float.IsNaN(m.y) || float.IsNaN(m.z));
+        }
+
+        [Fact]
+        public void SoiTurn_IsTickedAfterTheWatchCamera_AndOnlyInAHeldFarWatch()
+        {
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string sample = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
+            Assert.StartsWith("{", sample);
+            int carry = sample.IndexOf("TickHoldStartCarry();", System.StringComparison.Ordinal);
+            int swing = sample.IndexOf("TickSoiCameraSwing();", System.StringComparison.Ordinal);
+            int seen = sample.IndexOf("SampleCameraView();", System.StringComparison.Ordinal);
+            Assert.True(carry >= 0 && swing > carry && seen > swing);
+            string tick = FarWatchSource.Body(ctl, "private void TickSoiCameraSwing()");
+            Assert.Contains("if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost)", tick);
+            Assert.Contains("FlightGlobals.getMainBody((Vector3d)pivot.position)", tick);
+            Assert.Contains("FarWatchCameraCarry.SoiSwingDir(soiSwingFrom, soiSwingTo, t)", tick);
+            // The turn starts from the view of the frame before the change, not this frame's.
+            Assert.Contains("FarWatchCameraCarry.ToHorizon(soiLastOffset / dist, up, north, east)", tick);
+            string hold = FarWatchSource.Body(ctl, "private void TickHoldStartCarry()");
+            Assert.Contains("CameraDrone.Is(active)", hold);
+            Assert.Contains("TryWriteCarriedView(cam, active, offset,", hold);
+            Assert.Contains("CameraDrone.Is(active)", tick);
+            string toggle = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
+            Assert.Contains("soiSwingActive = false;", toggle);
+        }
+
         [Fact]
         public void HorizonBasis_IsOrthonormal_AndAnglesReadNorthAndEast()
         {
