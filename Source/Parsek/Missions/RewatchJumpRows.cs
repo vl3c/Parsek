@@ -31,7 +31,7 @@ namespace Parsek
         Ahead,
         /// <summary>Behind the clock: a greyed `&gt;`, "Already passed".</summary>
         Passed,
-        /// <summary>The phase the mission is in now: a greyed `&gt;`, the row drawn bold.</summary>
+        /// <summary>The row the mission is at now: a greyed `&gt;`, the element drawn in green.</summary>
         Current,
         /// <summary>The running jump's target: the `x` button, a press stops the warp.</summary>
         Target,
@@ -96,7 +96,7 @@ namespace Parsek
         internal const string AheadArrivalTooltip = "Warp to this moment (arrives 30 s before it)";
         internal const string TargetTooltip = "Warping here now. Press to stop the warp";
         internal const string PassedTooltip = "Already passed. Time only moves forward in a rewatch";
-        internal const string CurrentTooltip = "The mission is in this phase now";
+        internal const string CurrentTooltip = "The mission is at this moment now";
         internal const string NotNowTooltip = "Not available now";
 
         /// <summary>
@@ -144,7 +144,7 @@ namespace Parsek
         /// Watching; Target for the running jump's row; Ahead / Current / Passed by the clock.
         /// </summary>
         internal static RewatchJumpRowState DecideRowState(MissionProfileRow row, RewatchJumpFacts facts,
-            string currentPhaseKey)
+            string currentRowKey)
         {
             if (!IsMoment(row))
                 return RewatchJumpRowState.None;
@@ -155,7 +155,7 @@ namespace Parsek
                 return RewatchJumpRowState.Target;
             if (IsAhead(TargetUTFor(row), facts.NowUT))
                 return RewatchJumpRowState.Ahead;
-            if (!string.IsNullOrEmpty(currentPhaseKey) && string.Equals(currentPhaseKey, row.Key, StringComparison.Ordinal))
+            if (!string.IsNullOrEmpty(currentRowKey) && string.Equals(currentRowKey, row.Key, StringComparison.Ordinal))
                 return RewatchJumpRowState.Current;
             return RewatchJumpRowState.Passed;
         }
@@ -445,10 +445,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The phase the mission is in now: on the watched line, the last phase row whose UT is at
-        /// or before the clock. Null when none has started (the pad countdown).
+        /// The row the mission is at now (design 13, owner 2026-12-13): on the watched line, the
+        /// deepest moment whose jump cell is no longer ahead of the clock, so the green mark sits
+        /// on the last greyed `&gt;&gt;&gt;` and moves with the cells, down to a sub-phase, an
+        /// event or a single burn. The latest row UT wins; a tie goes to the row later in table
+        /// order (the deeper one: a phase after the event that ended the phase before it, a
+        /// line's first phase after its header). Null when every moment is still ahead.
         /// </summary>
-        internal static string FindCurrentPhaseKey(IList<MissionProfileRow> rows, string lineId, double nowUT)
+        internal static string FindCurrentRowKey(IList<MissionProfileRow> rows, string lineId, double nowUT)
         {
             if (rows == null || double.IsNaN(nowUT))
                 return null;
@@ -457,17 +461,43 @@ namespace Parsek
             for (int i = 0; i < rows.Count; i++)
             {
                 MissionProfileRow r = rows[i];
-                if (r == null || r.Kind != MissionProfileRowKind.Phase || double.IsNaN(r.UT))
+                if (!IsMoment(r))
                     continue;
                 if (lineId != null && !string.Equals(r.LineId, lineId, StringComparison.Ordinal))
                     continue;
-                if (r.UT <= nowUT && r.UT >= best)
+                if (IsAhead(TargetUTFor(r), nowUT))
+                    continue;
+                if (r.UT >= best)
                 {
                     best = r.UT;
                     key = r.Key;
                 }
             }
             return key;
+        }
+
+        /// <summary>
+        /// The row that shows the current mark: <paramref name="key"/> itself when it is drawn,
+        /// else its nearest drawn ancestor (a burn inside a closed group marks the group). Null
+        /// when neither is drawn. Bounded by the row count, so a malformed parent cycle cannot spin.
+        /// </summary>
+        internal static string ShownRowKey(IList<MissionProfileRow> rows, string key, Func<string, bool> isShown)
+        {
+            if (rows == null || string.IsNullOrEmpty(key) || isShown == null)
+                return null;
+            var parentOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < rows.Count; i++)
+                if (rows[i] != null && !string.IsNullOrEmpty(rows[i].Key) && !parentOf.ContainsKey(rows[i].Key))
+                    parentOf[rows[i].Key] = rows[i].ParentKey;
+            for (int guard = 0; !string.IsNullOrEmpty(key) && guard <= parentOf.Count; guard++)
+            {
+                if (isShown(key))
+                    return key;
+                if (!parentOf.TryGetValue(key, out string parent))
+                    return null;
+                key = parent;
+            }
+            return null;
         }
 
         /// <summary>

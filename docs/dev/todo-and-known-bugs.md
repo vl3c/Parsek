@@ -20,6 +20,16 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-PROFILE-CURRENT-ROW~~: in a rewatch the Profile's green "current" mark stayed on a top-level phase while the mission was at an event or sub-entry under it [FILED 2026-12-13 from the owner's play test (screenshot in the project thread: "On the surface" green while the clock was past "EVA: Jebediah Kerman" under it); FIXED 2026-12-13, branch `claude/project-thread-ob3r3l` (1.0.5); xUnit `MissionRewatchJumpTests` (current row, shown row); lane MRW-7 extended; Mission Rewatch UI, low]
+
+Seen: the warp column greys each row's `>>>` as the clock passes it, at every depth, but the green mark only ever sat on a phase row, so it lagged below the greyed cells whenever an event, a burn or a sub-phase came after the phase started.
+
+Cause: `RewatchJumpRows.FindCurrentPhaseKey` considered phase rows only, and only once their own UT had come (the cells grey 12 s before, 32 s before an arrival).
+
+Fix: `FindCurrentRowKey` takes the jump cells' own notion: on the watched line, the moment whose cell is no longer ahead of the clock with the latest UT, a tie to the row later in table order (the deeper one). A row hidden by a closed caret (a burn inside its group) hands the mark to its nearest drawn ancestor (`ShownRowKey`). The cell hover reads `The mission is at this moment now`. Each move of the mark logs `Profile window current row:` (Verbose); MRW-7 opens the Profile after its step and requires the mark on the kerbal's `Part placed` event row.
+
+---
+
 ## PLACED-PART-SPAWN-FLOATS: a placed ground part spawned as a real vessel hung about 2 m above the ground for good [FILED 2026-12-13 from the owner's Steam play test of 2026-12-13 (Mission Rewatch of "Mun 9 - CL2", screenshot in the project thread, logs on the owner's PC `logs/2026-12-13_1807_steam-floating-deployables`); FIXED on branch `placed-part-float` (1.0.5); xUnit `PlacedGroundPartSpawnAltitudeTests` (new); Spawn, medium]
 
 Seen: in the rewatch the four parts Jebediah placed on the Mun (two OX-STAT-PD panels, the Go-ob ED Monitor, the Experiment Control Station) floated in the air once their recordings ended. Their ghosts stood on the ground (`Landed ghost clamp ... held at its recorded ground clearance`, 0.06 to 0.16 m), but each end spawn moved the part up 1.8 to 1.9 m (`Clamped altitude for LANDED spawn ... below-pqs-floor` and `Applied underground safety floor: recorded=3774.2 pqsTerrain=3774.0 -> 3776.0`), stock logged `landed - waiting for ground contact to resume physics...` and the part never came down: the restored main save still holds all four at the lifted altitude (`alt = 3776.02`).

@@ -22,6 +22,8 @@ Not released yet.
   to target from. (REWATCH-GHOST-MENU-NO-TARGET)
 - **In a rewatch [ and ] step to the next / previous vessel of the mission**; W does nothing, and
   you leave through the Esc menu, which asks first. (REWATCH-KEYS-STEP-ESC-LEAVES)
+- **In a rewatch the Profile's green row follows the mission down to the event or burn it is at,**
+  in step with the warp buttons. (REWATCH-PROFILE-CURRENT-ROW)
 - **The Profile's stop button for a running rewatch warp reads 1x,** centred, so it says the press
   drops the warp back to 1x.
 - **When a watched kerbal boards a vessel, or a ship docks, the camera moves to that vessel at

@@ -225,11 +225,11 @@ namespace Parsek.Tests
         {
             List<MissionProfileRow> rows = Rows();
             var facts = new RewatchJumpFacts { InVisit = true, Watching = true, NowUT = 1100.0 };
-            string current = RewatchJumpRows.FindCurrentPhaseKey(rows, "L1", facts.NowUT);
-            Assert.Equal("ascent", current);
+            string current = RewatchJumpRows.FindCurrentRowKey(rows, "L1", facts.NowUT);
+            Assert.Equal("stage", current);
             Assert.Equal(RewatchJumpRowState.None, RewatchJumpRows.DecideRowState(rows[0], facts, current));
-            Assert.Equal(RewatchJumpRowState.Current, RewatchJumpRows.DecideRowState(rows[2], facts, current));
-            Assert.Equal(RewatchJumpRowState.Passed, RewatchJumpRows.DecideRowState(rows[3], facts, current));
+            Assert.Equal(RewatchJumpRowState.Passed, RewatchJumpRows.DecideRowState(rows[2], facts, current));
+            Assert.Equal(RewatchJumpRowState.Current, RewatchJumpRows.DecideRowState(rows[3], facts, current));
             Assert.Equal(RewatchJumpRowState.Ahead, RewatchJumpRows.DecideRowState(rows[4], facts, current));
             Assert.Equal(RewatchJumpRowState.None, RewatchJumpRows.DecideRowState(rows[8], facts, current));
             // 2 s rule: target 1290 is ahead of 1287.9, not of 1288.
@@ -247,15 +247,91 @@ namespace Parsek.Tests
             Assert.Equal(RewatchJumpRowState.None, RewatchJumpRows.DecideRowState(rows[0], facts, current));
         }
 
+        // catches: the green mark stuck on a top-level phase while the mission is at an event
+        // or a sub-entry under it (owner 2026-12-13: "down to the current subentry ... just
+        // like the warp buttons"), the mark lagging the greyed cells, and a tie at one UT
+        // picking the shallower row.
         [Fact]
-        public void CurrentPhase_IsNoneOnThePad_AndFollowsTheWatchedLine()
+        public void CurrentRow_IsTheDeepestGreyedMomentOfTheWatchedLine()
         {
             List<MissionProfileRow> rows = Rows();
             rows.Add(Row("lander-orbit", MissionProfileRowKind.Phase, 1200.0, ProfilePhaseKind.Orbit, line: "L2"));
-            Assert.Null(RewatchJumpRows.FindCurrentPhaseKey(rows, "L1", 995.0));
-            Assert.Equal("ascent", RewatchJumpRows.FindCurrentPhaseKey(rows, "L1", 1250.0));
-            Assert.Equal("lander-orbit", RewatchJumpRows.FindCurrentPhaseKey(rows, "L2", 1250.0));
-            Assert.Equal("surface", RewatchJumpRows.FindCurrentPhaseKey(rows, "L1", 5250.0));
+            // Every moment still ahead: no mark.
+            Assert.Null(RewatchJumpRows.FindCurrentRowKey(rows, "L1", 980.0));
+            // The pad countdown 10 s before launch: the launch cells are grey, the mark is on the
+            // ascent (the header and the phase share the UT; the phase is the deeper row).
+            Assert.Equal("ascent", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 990.0));
+            // An event under the phase: the mark moves down to it.
+            Assert.Equal("stage", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1250.0));
+            Assert.Equal("lander-orbit", RewatchJumpRows.FindCurrentRowKey(rows, "L2", 1250.0));
+            // In sync with the cells: the orbit cell greys 12 s before its UT, and so the mark moves.
+            Assert.Equal("stage", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1287.9));
+            Assert.Equal(RewatchJumpRowState.Ahead, RewatchJumpRows.DecideRowState(rows[4],
+                new RewatchJumpFacts { InVisit = true, Watching = true, NowUT = 1287.9 }, null));
+            Assert.Equal("orbit", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1288.0));
+            // The touchdown and the surface stay share a UT: the surface stay (later in the table).
+            Assert.Equal("surface", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 5250.0));
+            // The End row is no moment, so the mark stays on the last moment past it.
+            Assert.Equal("surface", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 6000.0));
+        }
+
+        // catches: a sub-phase or a burn inside a group missed because only top-level phases
+        // counted, and a moment another mission recorded (or one past the line's end) marked.
+        [Fact]
+        public void CurrentRow_ReachesSubPhasesAndSingleBurns_NotForeignRows()
+        {
+            var rows = new List<MissionProfileRow>
+            {
+                Row("line", MissionProfileRowKind.Line, 1000.0),
+                Row("orbit", MissionProfileRowKind.Phase, 1000.0, ProfilePhaseKind.Orbit),
+                Row("sub", MissionProfileRowKind.Phase, 1500.0, ProfilePhaseKind.Orbit),
+                Row("burns", MissionProfileRowKind.Event, 2000.0, ev: ProfileEventKind.Burn),
+                Row("burn1", MissionProfileRowKind.Event, 2000.0, ev: ProfileEventKind.Burn),
+                Row("burn2", MissionProfileRowKind.Event, 2100.0, ev: ProfileEventKind.Burn),
+            };
+            rows[2].ParentKey = "orbit";
+            rows[3].ParentKey = "sub";
+            rows[4].ParentKey = "burns";
+            rows[5].ParentKey = "burns";
+            Assert.Equal("sub", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1600.0));
+            Assert.Equal("burn1", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 2050.0));
+            Assert.Equal("burn2", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 2200.0));
+            var other = Row("other-dock", MissionProfileRowKind.Event, 2300.0, ev: ProfileEventKind.Docking);
+            other.IsOtherMission = true;
+            var late = Row("late", MissionProfileRowKind.Event, 2300.0, ev: ProfileEventKind.Undocking);
+            late.IsAfterLineEnd = true;
+            rows.Add(other);
+            rows.Add(late);
+            Assert.Equal("burn2", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 2400.0));
+            Assert.Null(RewatchJumpRows.FindCurrentRowKey(null, "L1", 2400.0));
+            Assert.Null(RewatchJumpRows.FindCurrentRowKey(rows, "L1", double.NaN));
+        }
+
+        // catches: the mark vanishing when the current row sits inside a closed caret (a burn
+        // group starts closed): the nearest drawn row up its parent chain carries it instead.
+        [Fact]
+        public void ShownRow_IsTheRowOrItsNearestDrawnAncestor()
+        {
+            var rows = new List<MissionProfileRow>
+            {
+                Row("orbit", MissionProfileRowKind.Phase, 1000.0, ProfilePhaseKind.Orbit),
+                Row("burns", MissionProfileRowKind.Event, 2000.0, ev: ProfileEventKind.Burn),
+                Row("burn1", MissionProfileRowKind.Event, 2000.0, ev: ProfileEventKind.Burn),
+            };
+            rows[1].ParentKey = "orbit";
+            rows[2].ParentKey = "burns";
+            var shown = new HashSet<string>(StringComparer.Ordinal) { "orbit", "burns", "burn1" };
+            Assert.Equal("burn1", RewatchJumpRows.ShownRowKey(rows, "burn1", shown.Contains));
+            shown.Remove("burn1");
+            Assert.Equal("burns", RewatchJumpRows.ShownRowKey(rows, "burn1", shown.Contains));
+            shown.Remove("burns");
+            Assert.Equal("orbit", RewatchJumpRows.ShownRowKey(rows, "burn1", shown.Contains));
+            shown.Clear();
+            Assert.Null(RewatchJumpRows.ShownRowKey(rows, "burn1", shown.Contains));
+            Assert.Null(RewatchJumpRows.ShownRowKey(rows, null, shown.Contains));
+            // A parent cycle ends instead of spinning.
+            rows[0].ParentKey = "burn1";
+            Assert.Null(RewatchJumpRows.ShownRowKey(rows, "burn1", shown.Contains));
         }
 
         [Fact]
