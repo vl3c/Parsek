@@ -91,7 +91,7 @@ namespace Parsek.Tests.Logistics
             double start = RouteTrimTests.StartUndockUT;
             var all = new HashSet<string>(RouteBackingMission.ComputeExcludedIntervalKeys(tree, RedockUT, 0.0));
             all.UnionWith(RouteBackingMission.ComputeStartExcludedIntervalKeys(tree, start, RedockUT));
-            all.UnionWith(RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, start, RedockUT));
+            all.UnionWith(RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, start, RedockUT, out _));
             return all;
         }
 
@@ -162,7 +162,7 @@ namespace Parsek.Tests.Logistics
 
             HashSet<string> plain = RouteBackingMission.ComputeStartExcludedIntervalKeys(tree, start);
             HashSet<string> stop = RouteBackingMission.ComputeStartExcludedIntervalKeys(tree, start, lastDock);
-            HashSet<string> stopStart = RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, start, lastDock);
+            HashSet<string> stopStart = RouteBackingMission.ComputeStopStartExcludedIntervalKeys(tree, start, lastDock, out _);
 
             Assert.True(plain.SetEquals(stop), "plain=[" + string.Join(",", plain.OrderBy(s => s)) + "] stop=["
                 + string.Join(",", stop.OrderBy(s => s)) + "]");

@@ -52,7 +52,6 @@ namespace Parsek
 
         internal const float DefaultWindowWidth = 980f;
         internal const float DefaultWindowHeight = 400f;
-        internal const float MinWindowWidth = 620f;
         internal const float MinWindowHeight = 240f;
         internal const float CascadeOffset = 120f;
 
@@ -61,6 +60,34 @@ namespace Parsek
         internal const float ColW_Takes = 90f;
         internal const float ColW_Cargo = 320f;
         internal const float ButtonWidth = 160f;
+
+        /// <summary>The skin's horizontal button margin (KSP reports L4/R4 for button, label,
+        /// box, toggle and text field alike).</summary>
+        internal const int SkinButtonMarginPx = ParsekUI.DefaultTableCellHorizontalMarginPx;
+
+        /// <summary>How far a row's first cell sits inside the opaque window's edge, its
+        /// margin included, per side: 14 px, the census reading behind
+        /// <c>KerbalsWindowUI.MinWindowWidth</c> (same window style).</summary>
+        internal const float WindowEdgeInsetPx = 14f;
+
+        /// <summary>The narrowest window the button row still fits in: the trim form's
+        /// Apply and Cancel (each <see cref="TrimFormButtonWidth"/> at the skin margin)
+        /// with the two facing margins the flexible space between them keeps apart, plus
+        /// the window edge inset on both sides: 2 * 14 + 2 * (2 * 160 + 4) + 2 * 4 = 684.
+        /// The create form's three single-width buttons need less. Narrower, Cancel clipped
+        /// at the right edge.</summary>
+        internal const float MinWindowWidth =
+            2f * WindowEdgeInsetPx
+            + 2f * (2f * ButtonWidth + SkinButtonMarginPx)
+            + 2f * SkinButtonMarginPx;
+
+        /// <summary>The trim form's Apply and Cancel width: the create form's Create Paused
+        /// and Create and Activate side by side, with the layout gap between them (the larger
+        /// of the facing button margins, as GUILayout spaces two buttons).</summary>
+        internal static float TrimFormButtonWidth(int leftButtonMarginRight, int rightButtonMarginLeft)
+        {
+            return 2f * ButtonWidth + Math.Max(leftButtonMarginRight, rightButtonMarginLeft);
+        }
 
         // How often (realtime seconds) an open window re-checks that its target can still
         // be trimmed or created.
@@ -112,8 +139,6 @@ namespace Parsek
             this.onRouteTrimmed = onRouteTrimmed;
             frame = new LogTableWindowFrame(WindowIdKey, InputLockId, LogName, "RouteTrim",
                 MinWindowWidth, MinWindowHeight);
-            // The strip keeps its line above the buttons but paints no empty box.
-            tooltipEcho.HideEmptyFrame = true;
         }
 
         public bool IsOpen
@@ -601,34 +626,37 @@ namespace Parsek
 
         private void DrawButtons()
         {
+            RectOffset margin = GUI.skin.button.margin;
+            float cancelWidth = ButtonWidth;
             GUILayout.BeginHorizontal();
             if (mode == RouteTrimWindowMode.Trim)
             {
+                cancelWidth = TrimFormButtonWidth(margin.right, margin.left);
                 DrawConfirmButton(RouteTrimPress.Apply, RouteTrimPresentation.ApplyLabel,
-                    RouteTrimPresentation.ApplyTooltip);
+                    RouteTrimPresentation.ApplyTooltip, cancelWidth);
             }
             else if (mode == RouteTrimWindowMode.Create)
             {
                 DrawConfirmButton(RouteTrimPress.CreatePaused, RouteTrimPresentation.CreatePausedLabel,
-                    RouteTrimPresentation.CreatePausedTooltip);
+                    RouteTrimPresentation.CreatePausedTooltip, ButtonWidth);
                 DrawConfirmButton(RouteTrimPress.CreateAndActivate, RouteTrimPresentation.CreateActivateLabel,
-                    RouteTrimPresentation.CreateActivateTooltip);
+                    RouteTrimPresentation.CreateActivateTooltip, ButtonWidth);
             }
             GUILayout.FlexibleSpace();
             if (GUILayout.Button(new GUIContent(RouteTrimPresentation.CancelLabel,
-                    RouteTrimPresentation.CancelTooltip), GUILayout.Width(ButtonWidth)))
+                    RouteTrimPresentation.CancelTooltip), GUILayout.Width(cancelWidth)))
                 Press(RouteTrimPress.Cancel, out _);
             GUILayout.EndHorizontal();
         }
 
-        private void DrawConfirmButton(RouteTrimPress which, string label, string tooltip)
+        private void DrawConfirmButton(RouteTrimPress which, string label, string tooltip, float width)
         {
             bool rewatchLocked = RewatchEditLock.IsLocked;
             bool live = confirmReason == null && !rewatchLocked;
             bool prev = GUI.enabled;
             GUI.enabled = prev && live;
             bool clicked = GUILayout.Button(new GUIContent(label, live ? tooltip : null),
-                GUILayout.Width(ButtonWidth));
+                GUILayout.Width(width));
             GUI.enabled = prev;
             DisabledHoverEcho.CarryLastControl(live, RewatchEditLock.ReasonFirst(rewatchLocked, confirmReason));
             if (clicked && live)

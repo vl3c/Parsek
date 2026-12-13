@@ -220,7 +220,110 @@ namespace Parsek.Logistics
         internal static HashSet<string> ComputeStartExcludedIntervalKeys(
             RecordingTree tree, double segmentStartUT, double transporterLastDockUT = double.NaN)
         {
+            return ComputeStartExcludedIntervalKeys(tree, segmentStartUT, transporterLastDockUT,
+                lineOnlyWhenPeeled: false, out _, out _);
+        }
+
+        /// <summary>
+        /// The start-side trim of a mid-tree docked-origin route, the one rule the builder
+        /// (<c>RouteBuilder.BuildRoute</c>, and through it the Trim window's dry build) and
+        /// the auto-exclude re-derivation (<see cref="ComputeAutoExcludedNewIntervalKeys"/>)
+        /// both read, so they never disagree. Pure. A route whose loop starts at the origin
+        /// undock draws the transport's leg out of that undock and never the origin depot's
+        /// own leg, whichever vessel kept the docked recording's name:
+        /// <list type="bullet">
+        /// <item>a Stop start (<paramref name="isStopStart"/>): the start trim with the
+        /// transporter's line to <paramref name="lastDockUT"/>, unioned with
+        /// <see cref="ComputeStopStartExcludedIntervalKeys(RecordingTree, double, double, out string)"/>;</item>
+        /// <item>a Default start whose transport left the origin undock as the peeled child
+        /// (the docked recording kept the depot's identity, so the composition's line follows
+        /// the depot): the same set as a Stop start (<paramref name="peeledTransport"/> true);</item>
+        /// <item>any other Default start: the plain start trim, unchanged.</item>
+        /// </list>
+        /// <paramref name="unresolvedReason"/> is the stop-start set's reason it cannot be
+        /// trusted (the builder refuses <c>start-trim-unresolved</c> on it), null otherwise.
+        /// <paramref name="peeledTransport"/> is true when the peeled rule's set is returned.
+        /// <para><paramref name="savedExcludedKeys"/> (the auto-exclude only; null for a new
+        /// build): a SAVED route keeps the rule it was built under. A multi-stop Default
+        /// route with a peeled transport could build under the plain rule before the peeled
+        /// rule existed (the span check compares only the two ends, and a leg peeled at a
+        /// later stop can supply the end), so when the saved set already cuts a key the plain
+        /// rule cuts and the peeled rule keeps (the transport's peeled-child leg), the plain
+        /// set is returned instead: re-deriving the peeled rule would add the depot's own leg
+        /// to a set that still cuts the transport's, and shrink the saved loop's span.</para>
+        /// </summary>
+        internal static HashSet<string> ComputeOriginStartExcludedIntervalKeys(
+            RecordingTree tree, double originUndockUT, double lastDockUT, bool isStopStart,
+            out string unresolvedReason, out bool peeledTransport,
+            ICollection<string> savedExcludedKeys = null)
+        {
+            unresolvedReason = null;
+            peeledTransport = false;
+            if (isStopStart)
+            {
+                HashSet<string> stopKeys = ComputeStartExcludedIntervalKeys(tree, originUndockUT, lastDockUT);
+                stopKeys.UnionWith(ComputeStopStartExcludedIntervalKeys(
+                    tree, originUndockUT, lastDockUT, out unresolvedReason));
+                return stopKeys;
+            }
+
+            HashSet<string> keys = ComputeStartExcludedIntervalKeys(tree, originUndockUT, lastDockUT,
+                lineOnlyWhenPeeled: true, out peeledTransport, out HashSet<string> plainKeys);
+            if (!peeledTransport)
+                return keys;
+            keys.UnionWith(ComputeStopStartExcludedIntervalKeys(
+                tree, originUndockUT, lastDockUT, out string peeledUnresolved));
+            if (savedExcludedKeys == null)
+            {
+                unresolvedReason = peeledUnresolved;
+                return keys;
+            }
+
+            // Keys the plain rule cuts and the peeled rule keeps: the transport's leg.
+            int plainOnlyCount = 0;
+            int plainOnlySaved = 0;
+            var plainOnlyKeys = new List<string>();
+            foreach (string key in plainKeys)
+            {
+                if (keys.Contains(key))
+                    continue;
+                plainOnlyCount++;
+                plainOnlyKeys.Add(key);
+                if (savedExcludedKeys.Contains(key))
+                    plainOnlySaved++;
+            }
+            plainOnlyKeys.Sort(StringComparer.Ordinal);
+            var ic = CultureInfo.InvariantCulture;
+            bool savedPlain = plainOnlySaved > 0;
+            ParsekLog.Verbose(Tag,
+                $"ComputeOriginStartExcludedIntervalKeys: tree={tree?.Id ?? "<null>"} " +
+                $"originUndockUT={originUndockUT.ToString("R", ic)} peeledTransport=1 " +
+                $"plainOnlyKeys={plainOnlyCount.ToString(ic)} [{string.Join(",", plainOnlyKeys)}] " +
+                $"savedPlainOnly={plainOnlySaved.ToString(ic)} " +
+                (savedPlain
+                    ? "savedRule=plain -> plain rule (the saved route was built under it)"
+                    : "savedRule=peeled -> stop-start rule"));
+            if (savedPlain)
+            {
+                peeledTransport = false;
+                return plainKeys;
+            }
+            unresolvedReason = peeledUnresolved;
+            return keys;
+        }
+
+        // lineOnlyWhenPeeled (a Default start): the transporter's line is read, but its set
+        // is taken only when it keeps something the plain rule cuts, which is the transport's
+        // own leg when it left the origin undock as the peeled child (peeledTransport); any
+        // other shape returns the plain set and logs the plain line, byte-identical.
+        // plainKeys is the plain set (when lineOnlyWhenPeeled), else the returned set.
+        private static HashSet<string> ComputeStartExcludedIntervalKeys(
+            RecordingTree tree, double segmentStartUT, double transporterLastDockUT,
+            bool lineOnlyWhenPeeled, out bool peeledTransport, out HashSet<string> plainKeys)
+        {
+            peeledTransport = false;
             var excluded = new HashSet<string>();
+            plainKeys = excluded;
             var ic = CultureInfo.InvariantCulture;
 
             if (tree == null)
@@ -279,6 +382,9 @@ namespace Parsek.Logistics
             HashSet<string> transporterLine = double.IsNaN(transporterLastDockUT)
                 ? null
                 : ResolveTransporterLine(tree, transporterLastDockUT, out unresolvedMerges);
+            HashSet<string> plainChildLegIds = lineOnlyWhenPeeled
+                ? new HashSet<string>(originUndockChildLegIds)
+                : null;
             if (transporterLine != null)
             {
                 transporterChildrenOnLine = CountOnLine(originUndockChildLegIds, transporterLine);
@@ -304,6 +410,33 @@ namespace Parsek.Logistics
                     ref scanned, ref excludedCount, ref keptCount);
             }
 
+            if (lineOnlyWhenPeeled)
+            {
+                var plain = new HashSet<string>();
+                int plainScanned = 0;
+                int plainExcluded = 0;
+                int plainKept = 0;
+                for (int i = 0; i < roots.Count; i++)
+                {
+                    WalkAndClassifyStart(roots[i], boundary, plainChildLegIds, plain,
+                        ref plainScanned, ref plainExcluded, ref plainKept);
+                }
+                plainKeys = plain;
+                peeledTransport = transporterChildrenKept > 0 && !plain.SetEquals(excluded);
+                if (!peeledTransport)
+                {
+                    // The transport flew on along the composition's line: the plain rule
+                    // already keeps its leg, and its set and line stay as they were.
+                    ParsekLog.Verbose(Tag,
+                        $"ComputeStartExcludedIntervalKeys: tree={tree.Id ?? "<null>"} " +
+                        $"segmentStartUT={segmentStartUT.ToString("R", ic)} " +
+                        $"edgeUT={edgeUT.ToString("R", ic)} " +
+                        $"scanned={plainScanned.ToString(ic)} excluded={plainExcluded.ToString(ic)} " +
+                        $"kept={plainKept.ToString(ic)} originUndockChildren={plainChildLegIds.Count.ToString(ic)}");
+                    return plain;
+                }
+            }
+
             ParsekLog.Verbose(Tag,
                 $"ComputeStartExcludedIntervalKeys: tree={tree.Id ?? "<null>"} " +
                 $"segmentStartUT={segmentStartUT.ToString("R", ic)} " +
@@ -315,7 +448,8 @@ namespace Parsek.Logistics
                       $" transporterChildrenKept={transporterChildrenKept.ToString(ic)}" +
                       $" unresolvedMerges={unresolvedMerges.ToString(ic)}" +
                       (transporterChildrenOnLine == 1 ? string.Empty : " -> plain rule")
-                    : string.Empty));
+                    : string.Empty) +
+                (peeledTransport ? " peeledTransport=1 -> stop-start rule" : string.Empty));
             return excluded;
         }
 
@@ -340,22 +474,13 @@ namespace Parsek.Logistics
         /// Returns an empty set on any guard failure or when no carrier line is
         /// found (logged). An undock in the span whose depot side cannot be told apart
         /// (both children on the transporter's line) is not cut and the rest is still
-        /// applied. The builder reads the overload with <c>unresolvedReason</c> and
-        /// refuses on a non-null reason (no carrier, or such an undock), because the
-        /// set then cannot be trusted to cut every depot (a depot leg that ends inside
-        /// the span leaves the span check unchanged).
+        /// applied. The builder refuses on a non-null <c>unresolvedReason</c> (no
+        /// carrier, or such an undock), because the set then cannot be trusted to cut
+        /// every depot (a depot leg that ends inside the span leaves the span check
+        /// unchanged); the auto-exclude reads the set alone.
         /// </summary>
-        internal static HashSet<string> ComputeStopStartExcludedIntervalKeys(
-            RecordingTree tree, double segmentStartUT, double lastDockUT)
-        {
-            return ComputeStopStartExcludedIntervalKeys(tree, segmentStartUT, lastDockUT, out _);
-        }
-
-        /// <summary>
-        /// <see cref="ComputeStopStartExcludedIntervalKeys(RecordingTree, double, double)"/>
-        /// with the reason the set cannot be trusted: <c>no-carrier</c> or
-        /// <c>ambiguous-undock-in-span</c>; null when it can. Pure.
-        /// </summary>
+        /// <param name="unresolvedReason">Why the set cannot be trusted:
+        /// <c>no-carrier</c> or <c>ambiguous-undock-in-span</c>; null when it can.</param>
         internal static HashSet<string> ComputeStopStartExcludedIntervalKeys(
             RecordingTree tree, double segmentStartUT, double lastDockUT, out string unresolvedReason)
         {
@@ -1420,6 +1545,7 @@ namespace Parsek.Logistics
             // excluded regardless of their key string. Creation-time keys are
             // filtered so the derived set stays "NEW exclusions only".
             int utTrimAdded = 0;
+            HashSet<string> utTrim = null;
             double rootLaunchUT = double.NaN;
             if (!string.IsNullOrEmpty(tree.RootRecordingId)
                 && tree.Recordings != null
@@ -1430,8 +1556,7 @@ namespace Parsek.Logistics
             }
             if (route.RecordedDockUT > 0.0 && !double.IsNaN(rootLaunchUT))
             {
-                HashSet<string> utTrim =
-                    ComputeExcludedIntervalKeys(tree, route.RecordedDockUT, rootLaunchUT);
+                utTrim = ComputeExcludedIntervalKeys(tree, route.RecordedDockUT, rootLaunchUT);
                 foreach (string key in utTrim)
                 {
                     if (!route.ExcludedIntervalKeys.Contains(key) && autoExcluded.Add(key))
@@ -1453,27 +1578,25 @@ namespace Parsek.Logistics
             // by UT regardless of their key string, mirroring the end trim above.
             // Every route without a persisted RecordedOriginUndockUT (all
             // launch-rooted routes) skips this prong — end-prong-only, byte-identical.
+            // The builder's own rule (ComputeOriginStartExcludedIntervalKeys): a
+            // stop start, and a Default start whose transport left the origin undock
+            // as the peeled child, also re-derive their pre-start separations and
+            // intermediate depot offshoots (plan-route-loop-start-choice.md 2.5).
+            // The saved set is passed so a Default route built under the plain rule
+            // before the peeled rule existed keeps the plain rule (savedRule=plain);
+            // the keys the end trim cuts are left out of it, since a route built under
+            // either rule cuts those and they tell the rules apart for neither.
             int startTrimAdded = 0;
             if (route.RecordedOriginUndockUT > 0.0)
             {
-                HashSet<string> startTrim = ComputeStartExcludedIntervalKeys(
-                    tree, route.RecordedOriginUndockUT,
-                    route.StartKind == RouteStartKind.Stop ? route.RecordedDockUT : double.NaN);
+                var savedRuleKeys = new HashSet<string>(route.ExcludedIntervalKeys);
+                if (utTrim != null)
+                    savedRuleKeys.ExceptWith(utTrim);
+                HashSet<string> startTrim = ComputeOriginStartExcludedIntervalKeys(
+                    tree, route.RecordedOriginUndockUT, route.RecordedDockUT,
+                    route.StartKind == RouteStartKind.Stop, out _, out _,
+                    savedExcludedKeys: savedRuleKeys);
                 foreach (string key in startTrim)
-                {
-                    if (!route.ExcludedIntervalKeys.Contains(key) && autoExcluded.Add(key))
-                        startTrimAdded++;
-                }
-            }
-
-            // Stop-start routes (plan-route-loop-start-choice.md 2.5) re-derive
-            // their pre-start separations and intermediate depot offshoots the
-            // same way; a Default route never takes this branch.
-            if (route.StartKind == RouteStartKind.Stop && route.RecordedOriginUndockUT > 0.0)
-            {
-                HashSet<string> stopStartTrim = ComputeStopStartExcludedIntervalKeys(
-                    tree, route.RecordedOriginUndockUT, route.RecordedDockUT);
-                foreach (string key in stopStartTrim)
                 {
                     if (!route.ExcludedIntervalKeys.Contains(key) && autoExcluded.Add(key))
                         startTrimAdded++;
