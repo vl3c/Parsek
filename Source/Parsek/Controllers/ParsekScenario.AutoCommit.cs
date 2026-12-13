@@ -422,7 +422,7 @@ namespace Parsek
                     // Discard) stays alive, and once it does not the load-time sweep ends the
                     // session and discards the attempt as a zombie, keeping the old flight.
                     int snapshotsNulled = AutoCommitTreeGhostOnly(
-                        pt, keepCommittedVessels: reason != "re-fly-active");
+                        pt, keepCommittedVessels: !reFlyActive);
                     if (!CommitPendingTreeAsApplied(pt))
                     {
                         ParsekLog.Warn("Scenario",
@@ -509,8 +509,9 @@ namespace Parsek
         /// Whether <paramref name="rec"/> of a pending copy of <paramref name="committedTwin"/>
         /// (the committed tree with the same id) flies a vessel that tree committed with a
         /// snapshot: the same recording id, or a recording of the same launch
-        /// (<see cref="VesselLaunchIdentity.RecordingsShareLaunch"/>: a version-4 later-flight
-        /// piece or a resumed-spawn segment). Pure.
+        /// (<see cref="VesselLaunchIdentity.RecordingsShareLaunch"/>, a version-4 later-flight
+        /// piece; or both launch guids known and equal, a resumed-spawn segment, which carries
+        /// the spawn pid with the original guid). An unknown guid never matches by name. Pure.
         /// </summary>
         internal static bool FliesCommittedVesselOfTree(Recording rec, RecordingTree committedTwin)
         {
@@ -522,10 +523,19 @@ namespace Parsek
                     || committedRec.VesselSnapshot == null)
                     continue;
                 if (string.Equals(committedRec.RecordingId, rec.RecordingId, StringComparison.Ordinal)
-                    || VesselLaunchIdentity.RecordingsShareLaunch(committedRec, rec))
+                    || VesselLaunchIdentity.RecordingsShareLaunch(committedRec, rec)
+                    || BothGuidsKnownAndEqual(committedRec, rec))
                     return true;
             }
             return false;
+        }
+
+        private static bool BothGuidsKnownAndEqual(Recording a, Recording b)
+        {
+            string ga = VesselLaunchIdentity.NormalizeGuid(a.RecordedVesselGuid);
+            string gb = VesselLaunchIdentity.NormalizeGuid(b.RecordedVesselGuid);
+            return ga != null && gb != null
+                && string.Equals(ga, gb, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

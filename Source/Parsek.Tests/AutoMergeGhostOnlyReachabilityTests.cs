@@ -397,6 +397,15 @@ namespace Parsek.Tests
             piece.RecordedVesselGuid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
             Assert.False(ParsekScenario.FliesCommittedVesselOfTree(piece, committed));
             Assert.True(ParsekScenario.FliesCommittedVesselOfTree(same, committed));
+
+            // A resumed-spawn segment: the spawn pid differs, the launch guid is the same.
+            Recording segment = AddRecording(pending, "rec_lf_pure_segment", withSnapshot: true);
+            segment.VesselPersistentId = 777;
+            segment.RecordedVesselGuid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            Assert.True(ParsekScenario.FliesCommittedVesselOfTree(segment, committed));
+            // An unknown guid with another pid never matches (no name fallback).
+            segment.RecordedVesselGuid = null;
+            Assert.False(ParsekScenario.FliesCommittedVesselOfTree(segment, committed));
         }
 
         // ---------------------------------------------------------------------
