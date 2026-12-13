@@ -96,6 +96,17 @@ namespace Parsek
         private int watchSuccessorCacheVersion = int.MinValue;
         private string watchSuccessorCacheGuid;
         private int watchSuccessorCacheIndex = -1;
+        // The walk past successors the clock has already passed (ResolveWatchSuccessorIndexAt):
+        // its answer holds for currentUT in (walkFromUT, walkToUT].
+        private int watchSuccessorWalkWatched = -1;
+        private int watchSuccessorWalkVersion = int.MinValue;
+        private string watchSuccessorWalkGuid;
+        private double watchSuccessorWalkFromUT = double.NaN;
+        private double watchSuccessorWalkToUT = double.NaN;
+        private int watchSuccessorWalkIndex = -1;
+
+        /// <summary>Most recordings the successor walk steps over in one answer.</summary>
+        internal const int WatchSuccessorWalkMaxHops = 10;
 
         /// <summary>
         /// The slot the watch on <paramref name="watchedIndex"/> moves to at its end: the
@@ -128,6 +139,56 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The successor of <see cref="ResolveWatchSuccessorIndex"/>, walked on past every
+        /// successor whose recording the clock has already passed (V's Steam rewatch 2026-12-13:
+        /// at 100x a 16 s piece after an undock ended before its ghost was built, the warp hide
+        /// kept only that ended piece built, the watch's end hold found no live continuation and
+        /// the rewatch ended). The walk follows the auto-follow's own pick from each piece, so the
+        /// slot kept built is the one the hold's per-frame search reaches through the ghost-less
+        /// pieces. -1 when none.
+        /// </summary>
+        internal int ResolveWatchSuccessorIndexAt(int watchedIndex, double currentUT)
+        {
+            int first = ResolveWatchSuccessorIndex(watchedIndex);
+            var committed = RecordingStore.CommittedRecordings;
+            if (first < 0 || first >= committed.Count || committed[first] == null || double.IsNaN(currentUT))
+                return first;
+            if (!(committed[first].EndUT < currentUT))
+                return first;
+            int version = RecordingStore.StateVersion;
+            string guid = CurrentWatchedIdentityGuid();
+            if (watchedIndex == watchSuccessorWalkWatched && version == watchSuccessorWalkVersion
+                && string.Equals(guid, watchSuccessorWalkGuid, StringComparison.Ordinal)
+                && currentUT > watchSuccessorWalkFromUT && !(currentUT > watchSuccessorWalkToUT))
+                return watchSuccessorWalkIndex;
+            var scenario = ParsekScenario.Instance;
+            var supersedes = object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
+            int at = first;
+            double fromUT = double.NegativeInfinity;
+            int hops = 0;
+            while (hops < WatchSuccessorWalkMaxHops && committed[at].EndUT < currentUT)
+            {
+                int next = GhostPlaybackLogic.FindNextWatchTarget(committed[at], committed,
+                    RecordingStore.CommittedTrees, _ => true, supersedes, guid);
+                if (next < 0 || next >= committed.Count || next == at || committed[next] == null)
+                    break;
+                fromUT = committed[at].EndUT;
+                at = next;
+                hops++;
+            }
+            watchSuccessorWalkWatched = watchedIndex;
+            watchSuccessorWalkVersion = version;
+            watchSuccessorWalkGuid = guid;
+            watchSuccessorWalkFromUT = fromUT;
+            watchSuccessorWalkToUT = committed[at].EndUT < currentUT ? double.PositiveInfinity : committed[at].EndUT;
+            watchSuccessorWalkIndex = at;
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Watch successor walked past ended recordings for the warp hide: watched=#{0} first=#{1} successor=#{2} id={3} hops={4} ut={5:F1} endUT={6:F1}",
+                watchedIndex, first, at, committed[at].RecordingId, hops, currentUT, committed[at].EndUT));
+            return at;
+        }
+
+        /// <summary>
         /// The engine's question for the warp hide: is <paramref name="index"/> the watched
         /// slot's successor with the clock near or past the watched recording's end?
         /// </summary>
@@ -142,7 +203,7 @@ namespace Parsek
                 && RewatchHooks.CallIsJumpFollowWarpExempt(committed[index].RecordingId))
                 return true;
             return GhostPlaybackLogic.IsWatchSuccessorWarpExempt(index, watchedIndex,
-                ResolveWatchSuccessorIndex(watchedIndex), currentUT, committed[watchedIndex].EndUT);
+                ResolveWatchSuccessorIndexAt(watchedIndex, currentUT), currentUT, committed[watchedIndex].EndUT);
         }
 
         /// <summary>The chain / tree auto-follow target of a watched completion (-1 when none).</summary>
@@ -162,12 +223,14 @@ namespace Parsek
         /// </summary>
         internal static bool TryChooseContinuationCoastSegment(
             Recording rec, bool endsOnOrbitSegment,
-            out OrbitSegment segment, out bool encodeEndAttitude, out string source)
+            out OrbitSegment segment, out bool encodeEndAttitude, out string source,
+            bool allowUnfinished = false)
         {
             segment = default(OrbitSegment);
             encodeEndAttitude = false;
             source = null;
-            if (rec == null || rec.TerminalStateValue != TerminalState.Orbiting)
+            bool unfinished = allowUnfinished && rec != null && !rec.TerminalStateValue.HasValue;
+            if (rec == null || (rec.TerminalStateValue != TerminalState.Orbiting && !unfinished))
             {
                 source = "terminal-not-orbiting";
                 return false;
@@ -224,11 +287,27 @@ namespace Parsek
         /// attitude is encoded from the ghost at its first placement, as for the terminal orbit.
         /// </summary>
         internal static bool TryResolveContinuationEndOrbit(Recording rec, double ut,
-            out OrbitSegment segment, out bool encodeEndAttitude, out string source)
+            out OrbitSegment segment, out bool encodeEndAttitude, out string source,
+            bool allowUnfinishedClearOrbit = false)
         {
             segment = default(OrbitSegment);
             encodeEndAttitude = false;
             source = null;
+            if (allowUnfinishedClearOrbit && rec != null && !rec.TerminalStateValue.HasValue)
+            {
+                string evidence;
+                if (!EndsUnfinishedOnClearOrbit(rec, out evidence))
+                {
+                    source = "unfinished-not-clear-orbit:" + evidence;
+                    return false;
+                }
+                bool onSegment = RecordingEndpointResolver.TryGetOrbitEndpointUT(rec, out _);
+                if (!TryChooseContinuationCoastSegment(rec, onSegment, out segment, out encodeEndAttitude,
+                        out source, allowUnfinished: true))
+                    return false;
+                source = "unfinished:" + source;
+                return true;
+            }
             if (rec == null || rec.TerminalStateValue != TerminalState.Orbiting)
             {
                 source = "terminal-not-orbiting";
@@ -272,6 +351,94 @@ namespace Parsek
                     if (string.IsNullOrEmpty(source))
                         source = seedSource ?? "none";
                     return false;
+            }
+        }
+
+        /// <summary>Periapsis clearance above the atmosphere top (or the surface) an unfinished end's orbit needs.</summary>
+        internal const double UnfinishedEndOrbitMinClearanceM = 1000.0;
+
+        /// <summary>
+        /// Pure: a recording with no ending (an unfinished piece whose vessel goes on in a later
+        /// recording, the gap between them flown on rails) that ends on a closed orbit whose
+        /// periapsis clears the atmosphere (or the surface) by
+        /// <see cref="UnfinishedEndOrbitMinClearanceM"/>. A watch held past such an end coasts on
+        /// that orbit, as for an orbiting end, instead of standing still over the ground
+        /// (todo FAR-WATCH-UNFINISHED-END-HOLD-FREEZES).
+        /// </summary>
+        internal static bool IsUnfinishedEndOnClearOrbit(TerminalState? terminal, bool hasOrbit,
+            double semiMajorAxis, double eccentricity, double bodyRadius, double atmosphereTopM)
+        {
+            if (terminal.HasValue || !hasOrbit)
+                return false;
+            if (!(semiMajorAxis > 0) || double.IsInfinity(semiMajorAxis)
+                || !(eccentricity >= 0) || !(eccentricity < 1) || !(bodyRadius > 0))
+                return false;
+            double top = atmosphereTopM > 0 && !double.IsInfinity(atmosphereTopM) ? atmosphereTopM : 0;
+            double periapsisAlt = semiMajorAxis * (1.0 - eccentricity) - bodyRadius;
+            return periapsisAlt > top + UnfinishedEndOrbitMinClearanceM;
+        }
+
+        /// <summary>
+        /// <see cref="IsUnfinishedEndOnClearOrbit"/> over a recording: the orbit is the one the
+        /// coast would draw (<see cref="TryChooseContinuationCoastSegment"/>), its body's radius and
+        /// atmosphere read live.
+        /// </summary>
+        internal static bool EndsUnfinishedOnClearOrbit(Recording rec, out string evidence)
+        {
+            evidence = null;
+            if (rec == null)
+            {
+                evidence = "no-recording";
+                return false;
+            }
+            if (rec.TerminalStateValue.HasValue)
+            {
+                evidence = "terminal-set";
+                return false;
+            }
+            OrbitSegment segment;
+            bool encode;
+            string source;
+            bool onSegment = RecordingEndpointResolver.TryGetOrbitEndpointUT(rec, out _);
+            if (!TryChooseContinuationCoastSegment(rec, onSegment, out segment, out encode, out source,
+                    allowUnfinished: true))
+            {
+                evidence = source ?? "no-orbit";
+                return false;
+            }
+            double radius, atmosphereTop;
+            if (!TryReadBodyShapeCore(segment.bodyName, out radius, out atmosphereTop))
+            {
+                evidence = "no-body:" + (segment.bodyName ?? "(none)");
+                return false;
+            }
+            bool clear = IsUnfinishedEndOnClearOrbit(null, true, segment.semiMajorAxis, segment.eccentricity,
+                radius, atmosphereTop);
+            evidence = string.Format(CultureInfo.InvariantCulture, "{0} body={1} peAlt={2:F0}m atmoTop={3:F0}m clear={4}",
+                source, segment.bodyName, segment.semiMajorAxis * (1.0 - segment.eccentricity) - radius,
+                atmosphereTop, clear);
+            return clear;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool TryReadBodyShapeCore(string bodyName, out double radius, out double atmosphereTop)
+        {
+            radius = 0;
+            atmosphereTop = 0;
+            if (string.IsNullOrEmpty(bodyName))
+                return false;
+            try
+            {
+                CelestialBody body = FlightGlobals.GetBodyByName(bodyName);
+                if (body == null)
+                    return false;
+                radius = body.Radius;
+                atmosphereTop = body.atmosphere ? body.atmosphereDepth : 0;
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
 
@@ -366,7 +533,7 @@ namespace Parsek
         /// </summary>
         internal static WatchedHoldPlacement DecideWatchedHoldPlacement(bool held, bool pastEnd,
             bool coasting, bool hasLoadedVisuals, bool placedThisFrame, TerminalState? terminal,
-            out string reason)
+            out string reason, bool unfinishedOnClearOrbit = false)
         {
             if (!held) { reason = "not-held"; return WatchedHoldPlacement.None; }
             if (!pastEnd) { reason = "inside-recording"; return WatchedHoldPlacement.None; }
@@ -376,6 +543,11 @@ namespace Parsek
             if (terminal.HasValue && terminal.Value == TerminalState.Orbiting)
             {
                 reason = "end-orbit";
+                return WatchedHoldPlacement.EndOrbit;
+            }
+            if (!terminal.HasValue && unfinishedOnClearOrbit)
+            {
+                reason = "end-orbit-unfinished";
                 return WatchedHoldPlacement.EndOrbit;
             }
             reason = "body-fixed";

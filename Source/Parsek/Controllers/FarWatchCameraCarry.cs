@@ -71,6 +71,55 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The AUTO mode stock's FlightCamera reads for the camera drone during a far watch
+        /// (design-far-watch.md 7.7, owner ruling 2026-11-30: the far watch keeps the player's
+        /// camera mode). Stock picks FREE (the surface-north frame) or ORBITAL (the world axes)
+        /// from the drone's own orbit every frame, and the drone takes the watched ghost's state,
+        /// so stock's pick flipped wherever the ghost's orbit changed kind and at every segment
+        /// handoff, where the split rules cut. While a far watch runs and watches a ghost, the
+        /// frame is held by watch camera mode (owner 2026-12-13: "for horizon the horizon is
+        /// horizontal, for free the horizon is vertical"): HorizonLocked holds FREE (the ghost's
+        /// local horizon, north along the body's axis), so stock keeps the player's angles
+        /// relative to the ground; Free holds ORBITAL (fixed to the stars), except near the ground
+        /// (<paramref name="freeNearGround"/>, <see cref="IsNearGroundForFree"/>), where stock
+        /// itself refuses ORBITAL and Free holds FREE too. False leaves stock's own pick.
+        /// </summary>
+        internal static bool TryResolveHeldAutoMode(bool farWatchRunning, bool watchingGhost,
+            bool vesselIsDrone, WatchCameraMode watchMode, bool freeNearGround, out FlightCamera.Modes held)
+        {
+            held = FlightCamera.Modes.AUTO;
+            if (!farWatchRunning || !watchingGhost || !vesselIsDrone)
+                return false;
+            held = watchMode == WatchCameraMode.HorizonLocked || freeNearGround
+                ? FlightCamera.Modes.FREE
+                : FlightCamera.Modes.ORBITAL;
+            return true;
+        }
+
+        /// <summary>Radar altitude below which stock's FlightCamera refuses ORBITAL (decompiled LateUpdate).</summary>
+        internal const double FreeNearGroundEnterM = 2000.0;
+
+        /// <summary>Radar altitude above which Free goes back to the star-fixed frame (hysteresis).</summary>
+        internal const double FreeNearGroundLeaveM = 2500.0;
+
+        /// <summary>
+        /// Free near the ground (owner pick 2026-12-13, after the Fable review: like stock, the
+        /// star-fixed frame is not used below 2 km, where it would show the ground sideways):
+        /// true below <see cref="FreeNearGroundEnterM"/>, false above
+        /// <see cref="FreeNearGroundLeaveM"/>, else (and for a non-finite altitude) unchanged.
+        /// </summary>
+        internal static bool IsNearGroundForFree(double radarAltitudeM, bool wasNearGround)
+        {
+            if (double.IsNaN(radarAltitudeM) || double.IsInfinity(radarAltitudeM))
+                return wasNearGround;
+            if (radarAltitudeM < FreeNearGroundEnterM)
+                return true;
+            if (radarAltitudeM > FreeNearGroundLeaveM)
+                return false;
+            return wasNearGround;
+        }
+
+        /// <summary>
         /// The ghost's local horizon at <paramref name="pivotWorld"/>: up from the body's centre,
         /// north along the body's spin axis in the tangent plane, east = up x north. False when
         /// the pivot is at the centre or on the axis line.
@@ -122,6 +171,126 @@ namespace Parsek
             double y = Math.Max(-1.0, Math.Min(1.0, h.y / len));
             pitchDeg = (float)(Math.Asin(y) * 180.0 / Math.PI);
             hdgDeg = (float)(Math.Atan2(h.x, h.z) * 180.0 / Math.PI);
+        }
+
+        /// <summary>Elevation above the ghost's horizon of the first view a V press gives a watch camera mode.</summary>
+        internal const float ToggleDefaultElevationDeg = 35f;
+
+        /// <summary>
+        /// The camera angles (stock's camPitch / camHdg in the held frame of the mode switched to:
+        /// surface north for HorizonLocked, the stars for Free) a V press in a far watch gives
+        /// that mode: the angles the player last had in it, else the given bearing at
+        /// <see cref="ToggleDefaultElevationDeg"/> (the caller keeps the on-screen pitch for Free),
+        /// so the ghost is seen from above with the body it orbits below it.
+        /// </summary>
+        internal static void ToggleTargetAngles(bool hasRemembered, float rememberedPitchRad, float rememberedHdgRad,
+            float currentHdgRad, out float pitchRad, out float hdgRad)
+        {
+            if (hasRemembered && !float.IsNaN(rememberedPitchRad) && !float.IsInfinity(rememberedPitchRad)
+                && !float.IsNaN(rememberedHdgRad) && !float.IsInfinity(rememberedHdgRad))
+            {
+                pitchRad = rememberedPitchRad;
+                hdgRad = rememberedHdgRad;
+                return;
+            }
+            pitchRad = (float)(ToggleDefaultElevationDeg * Math.PI / 180.0);
+            hdgRad = float.IsNaN(currentHdgRad) || float.IsInfinity(currentHdgRad) ? 0f : currentHdgRad;
+        }
+
+        /// <summary>
+        /// The bearing (degrees from north toward east) of <paramref name="horizonDir"/>, a
+        /// direction in the horizon basis of <see cref="ToHorizon"/>; false when it has no
+        /// horizontal part.
+        /// </summary>
+        internal static bool TryHorizonBearingDeg(Vector3 horizonDir, out float bearingDeg)
+        {
+            bearingDeg = 0f;
+            double hl = Math.Sqrt((double)horizonDir.x * horizonDir.x + (double)horizonDir.z * horizonDir.z);
+            if (!(hl > 1e-6) || double.IsInfinity(hl))
+                return false;
+            bearingDeg = (float)(Math.Atan2(horizonDir.x, horizonDir.z) * 180.0 / Math.PI);
+            return true;
+        }
+
+        /// <summary>
+        /// HorizonLocked in a far watch (7.7, owner 2026-12-13): the camera turns with the ghost's
+        /// direction of travel. Stock's camHdg in the held surface-north frame is a bearing from
+        /// north toward east, so the travel bearing's turn since the last frame (wrapped to
+        /// +-180 degrees) is added to it; the player's own turn stays in it.
+        /// </summary>
+        internal static float FollowTravelHeadingRad(float camHdgRad, float lastBearingDeg, float bearingDeg)
+        {
+            double d = bearingDeg - lastBearingDeg;
+            d -= 360.0 * Math.Round(d / 360.0);
+            if (double.IsNaN(d) || double.IsInfinity(d))
+                return camHdgRad;
+            return (float)(camHdgRad + d * Math.PI / 180.0);
+        }
+
+        /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>
+        internal const float SoiSwingElevationDeg = 70f;
+
+        /// <summary>Real seconds the SOI turn takes.</summary>
+        internal const float SoiSwingSeconds = 2f;
+
+        /// <summary>
+        /// A unit horizon direction (x = east, y = up, z = north) on the bearing of
+        /// <paramref name="current"/> at <paramref name="elevationDeg"/> above the horizon; a
+        /// camera straight above or below the ghost takes the south bearing.
+        /// </summary>
+        internal static Vector3 RaiseToElevation(Vector3 current, float elevationDeg)
+        {
+            float hx = current.x, hz = current.z;
+            float hl = (float)Math.Sqrt(hx * hx + hz * hz);
+            if (!(hl > 1e-4f) || float.IsInfinity(hl))
+            {
+                hx = 0f;
+                hz = -1f;
+                hl = 1f;
+            }
+            double e = elevationDeg * Math.PI / 180.0;
+            float c = (float)Math.Cos(e), sn = (float)Math.Sin(e);
+            return new Vector3(hx / hl * c, sn, hz / hl * c);
+        }
+
+        /// <summary>
+        /// The view during the SOI turn at <paramref name="t"/> (0 = start, 1 = done), eased in
+        /// and out: a unit direction on the great circle from <paramref name="from"/> to
+        /// <paramref name="to"/>.
+        /// </summary>
+        internal static Vector3 SoiSwingDir(Vector3 from, Vector3 to, float t)
+        {
+            if (float.IsNaN(t) || t < 0f) t = 0f;
+            if (t > 1f) t = 1f;
+            float eased = t * t * (3f - 2f * t);
+            return SlerpUnit(from, to, eased);
+        }
+
+        /// <summary>Spherical interpolation between two directions, normalized (no Unity call).</summary>
+        internal static Vector3 SlerpUnit(Vector3 a, Vector3 b, float t)
+        {
+            float la = Length(a), lb = Length(b);
+            if (!(la > 1e-6f) || !(lb > 1e-6f))
+                return lb > 1e-6f ? new Vector3(b.x / lb, b.y / lb, b.z / lb) : new Vector3(0f, 1f, 0f);
+            Vector3 ua = new Vector3(a.x / la, a.y / la, a.z / la);
+            Vector3 ub = new Vector3(b.x / lb, b.y / lb, b.z / lb);
+            double dot = Math.Max(-1.0, Math.Min(1.0, Vector3.Dot(ua, ub)));
+            double omega = Math.Acos(dot);
+            double so = Math.Sin(omega);
+            Vector3 r;
+            if (so < 1e-5)
+            {
+                r = new Vector3(ua.x + (ub.x - ua.x) * t, ua.y + (ub.y - ua.y) * t, ua.z + (ub.z - ua.z) * t);
+                if (Length(r) < 1e-6f)
+                    return ub;
+            }
+            else
+            {
+                float wa = (float)(Math.Sin((1.0 - t) * omega) / so), wb = (float)(Math.Sin(t * omega) / so);
+                r = new Vector3(ua.x * wa + ub.x * wb, ua.y * wa + ub.y * wb, ua.z * wa + ub.z * wb);
+            }
+            float lr = Length(r);
+            return new Vector3(r.x / lr, r.y / lr, r.z / lr);
         }
 
         /// <summary>The angle between two directions in degrees (0 for a zero vector).</summary>

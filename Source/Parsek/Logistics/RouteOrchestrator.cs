@@ -36,14 +36,16 @@ namespace Parsek.Logistics
         /// Surface proximity radius (metres) for endpoint resolution fallback. When
         /// the saved <see cref="RouteEndpoint.VesselPersistentId"/> no longer
         /// resolves but the endpoint is surface-typed, the resolver searches for
-        /// the closest matching surface vessel within this radius. 500 m is tight
-        /// enough that a depot the player intentionally drove away from its dock
-        /// spot loses the route (correct behaviour), while still tolerating the
-        /// small drift from terrain settling, autostrut adjustments, and
-        /// floating-origin shifts after warp / scene-load. Tuned down from 2000 m
-        /// after the v0 playtests on the user's feedback.
+        /// the closest matching surface vessel within this radius: a missing depot is
+        /// replaced only by a vessel within 100 m of where it was (owner ruling
+        /// 2026-12-13). That still covers a depot Parsek respawned at its recorded
+        /// spot (measured at 1-3 m) and the drift from terrain settling, autostrut
+        /// adjustments and floating-origin shifts, while a craft parked on the
+        /// runway beside a depot (measured at 429 m and 482 m in the owner's game,
+        /// where 500 m let it take both ends of a route) is out of reach. Was 2000 m
+        /// in v0, then 500 m after the v0 playtests.
         /// </summary>
-        internal const double SurfaceProximityRadiusMeters = 500.0;
+        internal const double SurfaceProximityRadiusMeters = 100.0;
 
         /// <summary>
         /// (M4a A3) Per-window <see cref="RouteEvent.Sequence"/> stride. Under

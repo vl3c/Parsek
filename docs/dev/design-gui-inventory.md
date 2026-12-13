@@ -161,7 +161,7 @@ to a mission moment starts. In a rewatch the F key toggles the rewatched mission
 (the window also draws with the main window closed then; stock F, SAS hold, is input-locked on the
 drone), and the Profile window of the rewatched mission gains a first column `Warp to...` of row buttons (`>>>` warp
 there, `x` stop, a greyed `>>>` with `Already passed. Time only moves forward in a rewatch`,
-`The mission is in this phase now` or `Not available now`; 3.7b). The rewatch hint line reads
+`The mission is at this moment now` or `Not available now`; 3.7b). The rewatch hint line reads
 `[ ] leave  |  V camera  |  W next vessel  |  F forward`. No new window, dialog or overlay.
 
 SURFACE CHANGE 2026-12-01 (owner request 18:06Z, todo WATCH-END-COUNTDOWN): the watch-end
@@ -1561,7 +1561,7 @@ Mission Rewatch of this window's mission only, a first column headed `Warp to...
 `>>>` / `1x` buttons, at least `ColW_JumpMin` 64) carries one button per moment row: `>>>` ahead of the clock (`Warp to this moment (arrives 10 s before it)` / `... 30 s
 before it`), `1x` on the running jump's row (`Warping here now. Press to stop the warp`; label centred, `x` until 2026-12-10), a greyed
 `>>>` behind the clock (`Already passed. Time only moves forward in a rewatch`) or on the current
-phase (`The mission is in this phase now`, its element bold and green), all greyed `Not available now` while
+row, the deepest greyed moment of the watched line (`The mission is at this moment now`, its element bold and green), all greyed `Not available now` while
 the rewatch enters or ends. The rewatch's F key toggles the window on the rewatched mission, and in
 the visit it draws even with the main window closed (`ParsekUI.DrawMissionProfileWindowIfOpen`).
 
