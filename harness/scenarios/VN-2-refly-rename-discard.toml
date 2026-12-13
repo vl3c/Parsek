@@ -146,7 +146,7 @@ required = [
   "reflyrevert pressed dialog button='Discard Re-Fly' choice=discard",
   "Load classified: early=DiscardReFly refined=DiscardReFly scene=SPACECENTER",
   "Revert undo: dropped StockDialog decision seq=[0-9]+ 'VN2 Booster Stock', restored seq=[0-9]+ 'VN2 Booster' guids=[1-9]",
-  "Revert undo \\(onload:DiscardReFly\\): epoch=[0-9]+ entries=2 undone=1 keptParsekRename=1 keptReplacedLater=0 legsRestored=[0-9]+ ",
+  "Revert undo \\(onload:DiscardReFly\\): epoch=[0-9]+ entries=2 undone=1 keptParsekRename=1 keptReplacedLater=0 rowsUndone=0 legsRestored=[0-9]+ ",
   "reflyrevert complete choice=discard target=launch scene=SPACECENTER ",
 ]
 forbidden = [
