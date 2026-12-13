@@ -157,6 +157,10 @@ namespace Parsek.TestCommands
         private int groundSciPresses;
         private int groundSciLastPressFrame;
         private bool groundSciPreviewSeen;
+        // holdSeconds= on place: how long the preview stays up before the first press, and when
+        // it first showed (real time; NaN before).
+        private double groundSciHoldSeconds;
+        private double groundSciPreviewUpAt = double.NaN;
         private bool groundSciPreviewGone;
         private HashSet<uint> groundSciPreExistingVessels;
         private Vessel groundSciTarget;
@@ -223,6 +227,15 @@ namespace Parsek.TestCommands
             }
             // A detach names the part it takes off with target=; the applier sets the part.
             if (action == EvaGroundScienceAction.Detach && string.IsNullOrEmpty(part)) part = "-";
+            double holdSeconds = 0;
+            if (action == EvaGroundScienceAction.Place
+                && !TestCommandEvaGroundScience.TryParseHoldSeconds(
+                    ArgOrNull(cmd, TestCommandEvaGroundScience.HoldSecondsArg), out holdSeconds, out string holdError))
+            {
+                ParsekLog.Warn(Tag, $"evagroundscience refused reason={holdError}");
+                SetExecResult("REJECTED", null, holdError);
+                return;
+            }
             if (string.IsNullOrEmpty(part))
             {
                 ParsekLog.Warn(Tag, "evagroundscience refused reason=missing-part");
@@ -257,6 +270,8 @@ namespace Parsek.TestCommands
             groundSciLastPressFrame = -1;
             groundSciPreviewSeen = false;
             groundSciPreviewGone = false;
+            groundSciHoldSeconds = holdSeconds;
+            groundSciPreviewUpAt = double.NaN;
             groundSciPreExistingVessels = new HashSet<uint>();
             groundSciTarget = null;
             groundSciTargetPartPid = 0;
@@ -1087,6 +1102,16 @@ namespace Parsek.TestCommands
                     }
                     if (d == GroundPlaceConfirmDecision.Press)
                     {
+                        if (double.IsNaN(groundSciPreviewUpAt)) groundSciPreviewUpAt = now;
+                        if (TestCommandEvaGroundScience.ShouldHoldPreview(
+                                groundSciHoldSeconds, groundSciPresses, now - groundSciPreviewUpAt))
+                        {
+                            ParsekLog.VerboseRateLimited(Tag, "evagroundscience-place-hold",
+                                "evagroundscience place holding preview "
+                                + (now - groundSciPreviewUpAt).ToString("F2", CultureInfo.InvariantCulture) + "/"
+                                + groundSciHoldSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s " + diag, 1.0);
+                            return;
+                        }
                         if (!EvaJumpKeyPressInjection.Install())
                         {
                             inv.CancelPartPlacementMode();

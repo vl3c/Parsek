@@ -427,6 +427,38 @@ namespace Parsek.TestCommands
         /// bearing (<paramref name="hasBearing"/> false, success). Present, it must be an
         /// unsigned InvariantCulture decimal in [0, 360); otherwise false with
         /// <c>step-bearing-invalid</c>.</summary>
+        /// <summary>Optional <c>holdSeconds=</c> on place: keep the preview up this long (real
+        /// time, from when it first shows) before the first confirm press, so the kerbal visibly
+        /// holds the part (design: docs/parsek-flight-recorder-design.md section 4.14).</summary>
+        internal const string HoldSecondsArg = "holdSeconds";
+
+        /// <summary>The longest hold a place step may ask for; the verb's whole budget is 60 s.</summary>
+        internal const double MaxHoldSeconds = 20.0;
+
+        /// <summary>Parses <c>holdSeconds=</c>: absent is 0; otherwise InvariantCulture, finite, in
+        /// [0, <see cref="MaxHoldSeconds"/>]. Returns false with <c>hold-seconds-invalid</c>.</summary>
+        internal static bool TryParseHoldSeconds(string raw, out double holdSeconds, out string error)
+        {
+            holdSeconds = 0;
+            error = null;
+            if (string.IsNullOrEmpty(raw)) return true;
+            if (!double.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double h)
+                || double.IsNaN(h) || double.IsInfinity(h) || h < 0 || h > MaxHoldSeconds)
+            {
+                error = "hold-seconds-invalid";
+                return false;
+            }
+            holdSeconds = h;
+            return true;
+        }
+
+        /// <summary>Is the place step still holding the preview before its first press?</summary>
+        internal static bool ShouldHoldPreview(double holdSeconds, int pressesSoFar, double secondsSincePreviewUp)
+        {
+            return holdSeconds > 0 && pressesSoFar == 0
+                && secondsSincePreviewUp < holdSeconds;
+        }
+
         internal static bool TryParseStepBearing(string raw, out bool hasBearing,
             out double bearingDegrees, out string error)
         {

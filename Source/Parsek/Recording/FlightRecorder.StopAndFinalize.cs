@@ -25,6 +25,7 @@ namespace Parsek
             bool stopIsChainBoundary = false,
             TrackSection? openSectionForDistance = null)
         {
+            CloseHeldPartAtStop();
             var capture = new Recording
             {
                 RecordingId = System.Guid.NewGuid().ToString("N"),

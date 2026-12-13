@@ -274,6 +274,15 @@ namespace Parsek
         public double lastDistance; // meters from active vessel, updated per frame in ApplyZonePolicy
         public double lastRenderDistance = double.NaN; // meters from the active render camera/reference, updated per frame in ApplyZonePolicy
         public int flagEventIndex;               // tracks which flags have been spawned
+        // The part an EVA kerbal held while placing it (GhostHeldPart, design section 4.14): the
+        // parsed samples (read once per segment-event list), the mesh drawn under the ghost and
+        // the part / variant it was built for. Never persisted.
+        public List<HeldPartSample> heldPartSamples;
+        public List<SegmentEvent> heldPartSamplesSource;
+        public int heldPartSamplesSourceCount = -1;
+        public GameObject heldPartVisual;
+        public string heldPartVisualKey;
+        public double heldPartShownSampleUT = double.NaN;
         public bool hadVisibleRenderersLastFrame; // true after the ghost produced visible mesh on the previous frame
         public int appearanceCount;              // increments every time the ghost becomes visibly rendered again
         public bool initialRelativeActivationHiddenPrimed;

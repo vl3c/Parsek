@@ -409,7 +409,8 @@ SegmentEvents record significant state changes that do NOT create DAG branches. 
 SegmentEvent
   type:      CONTROLLER_CHANGE | CONTROLLER_DISABLED | CONTROLLER_ENABLED |
              CREW_LOST | CREW_TRANSFER | PART_DESTROYED | PART_REMOVED | PART_ADDED |
-             TIME_JUMP | FLAG_PICKED_UP
+             TIME_JUMP | FLAG_PICKED_UP | CROSS_BODY_TELEPORT |
+             HELD_PART_POSE | HELD_PART_RELEASED
   ut:        universal time
   details:   type-specific data
 ```
@@ -426,6 +427,7 @@ Types:
 - **PART_ADDED** — Part added via construction without creating a new vessel. Ghost starts rendering this part mesh after this UT. Also a stored part put into a foreign vessel's inventory (Section 4.12).
 - **TIME_JUMP** — Discontinuity from a relative-state time jump (see Section 14.5). Stores pre-jump and post-jump state vectors (position, velocity, UT) so playback can handle the gap as a visual cut.
 - **FLAG_PICKED_UP** — The recording's kerbal took a standing flag down on EVA (stock `FlagSite.PickUp`). Stores the flag's body, surface position and name, so replay takes that flag down at this UT (Section 4.13).
+- **HELD_PART_POSE / HELD_PART_RELEASED** — The recording's kerbal holds a part it is placing (inventory placement or EVA construction), at this pose in the kerbal's frame, or let go of it. Replay draws the part's mesh with the ghost kerbal in between (Section 4.14).
 
 ### 4.9 Merge Events
 
@@ -912,6 +914,104 @@ tombstone already written (the live pick-up itself, an earlier walk, a loop cycl
 after a rewind to before a pick-up and a re-plant elsewhere, the flag stands at its first spot until
 the pick-up's moment and at the new spot from the re-plant's moment: one flag, in one place. A
 Tracking Station or Space Center removal is not part of any flight: a rewind before it undoes it.
+
+### 4.14 Held Parts (a part a kerbal is placing)
+
+**The game rule.** While a kerbal on EVA holds a part to place it (a ground experiment dragged out of
+the inventory, or a part picked up in EVA construction), the ghost of that kerbal shows the part
+where the player saw it, moving with the kerbal and turning as the player turned it, until the kerbal
+lets go. A ghost never changes the game: the drawn part is only a mesh, with no collider, no part
+and no vessel. Recordings made before this rule show no held part.
+
+**What stock does (decompiled KSP 1.12.5).** The held part is a live `Part` that is not a vessel of
+its own, so nothing Parsek already records sees it:
+
+- Inventory placement: `ModuleInventoryPart.CreatePartObject` turns on `KerbalEVA.PartPlacementMode`,
+  builds the part from the stored snapshot (with its variant) in the `PLACEMENT` state, makes its
+  colliders triggers, parents it to the kerbal's vessel transform and keeps it in
+  `ModuleInventoryPart.SelectedPart`. Every frame `Update` turns it with the rotate keys
+  (`placementRotateSpeed` 80 deg/s about its local axes) and `SetPositionFromTerrain` puts it
+  `spawnDistance` (its largest extent + 0.2 m) in front of the kerbal, dropped onto the terrain. The
+  confirm key deletes it and calls `DeployGroundPart` at its last pose (the placed vessel of section
+  4.11); Escape, a jump or a switch cancels it. It is drawn opaque (`placementOpacity` is unused) with
+  the part highlight.
+- EVA construction: `EVAConstructionModeEditor.SelectedPart` is the part taken from an inventory or
+  detached from a vessel, following the pointer within construction range until it is attached
+  (section 4.12), dropped (`DroppedPart`, section 4.11) or put back.
+
+Both belong only to the ACTIVE kerbal, which is the vessel the foreground recorder samples.
+
+**What is recorded.** Two additive `SegmentEventType` members on the kerbal's own recording (no
+key, field or layout change, so no format bump: an older build reads the raw number from the binary
+sidecar, and its ghosting-trigger and switch-segment gates read an unknown type as a change, the
+`CrossBodyTeleport` precedent):
+
+- `HELD_PART_POSE` (11): `part=<name>;src=inventory|construction;pos=x,y,z;rot=x,y,z,w;variant=<name>`.
+  The pose is the held part's transform in the kerbal's vessel-transform frame, the frame the ghost
+  root reproduces (a trajectory point stores `v.transform.position` and `v.srfRelRotation`). Each
+  sample names the part, so any one sample is enough to draw it.
+- `HELD_PART_RELEASED` (12): `part=<name>`, when the kerbal lets go (placed, attached, dropped, put
+  back or cancelled: what became of the part is recorded by its own sections; this only ends the
+  drawing), and when the recording stops while a part is held.
+
+`FlightRecorder.CheckHeldPart` reads the holder every physics frame from `CheckEvaState`, and the pure
+`HeldPartTrack.Decide` writes: a sample at once when a hold starts or the part changes (a release of
+the old part first, at the same UT); a sample on a change past 3 cm or 3 degrees once 0.1 s has passed
+since the last one; and a sample on any change past 5 mm or 0.5 degrees that has stood 1 s, so the last
+pose before a still spell is not lost. A held part that does not move writes one sample.
+
+**What playback does.** `GhostHeldPart.Apply`, from the engine's per-frame part-state pass
+(`ApplyPartStateForFrame`, so the flight scene's ghosts, loops, overlap copies, watch and rewatch), reads
+the samples once per ghost and evaluates them at the playback UT (`HeldPartTrack.Evaluate`): the last
+sample at or before the UT decides; a release, or no sample yet, draws nothing; a pose draws the part,
+eased toward the next sample when that one continues the same hold within 0.35 s (otherwise the part
+stood still, so the earlier pose holds until the next sample). The mesh is built once per hold from
+the part prefab and the recorded variant (`GhostVisualBuilder.BuildHeldPartVisual`, the same per-part
+clone a ghost vessel's parts get, meshes only) under the ghost's visuals root, so it moves with the
+ghost kerbal. It is a pure function of the UT: a loop, a seek, a rewatch or a rebuilt ghost needs no
+replay state. A part missing from the install is not drawn (one Verbose line). The Space Center scene's
+ghosts and the Tracking Station do not draw held parts (a kerbal-sized prop is not visible there).
+
+**A cut inside a hold.** When the optimizer or the Re-Fly splitter cuts a recording while the kerbal
+holds a part (in practice never: placement needs a kerbal standing on the ground, and a kerbal's surface
+run is not cut), `RecordingOptimizer.SplitAtUT` re-states the open hold's last sample at the cut on the
+second piece (`HeldPartTrack.SeedSecondPieceAtSplit`), so that piece's ghost draws the part from its
+first frame. A merge simply keeps both copies.
+
+**Known limit.** The recorder's segment events reach the tree recording when the recorder stops, not at
+a mid-flight save (the same as `TIME_JUMP`), so an F5 taken while a part is held and then loaded with F9
+loses the samples written before the F5: the replay of that stretch shows the kerbal without the part.
+
+**Scenarios, step by step.**
+
+1. *Place a seismometer.* Jeb stands on the pad with a seismometer in his inventory and drags it out
+   (UT 100.00). Stock builds the preview 1.1 m in front of him on the ground. Next physics tick
+   `CheckHeldPart` reads `PartPlacementMode`, `SelectedPart` = `DeployedSeismicSensor`, local pose
+   (0, -0.6, 1.1), identity rotation: `Decide` -> Start, `HELD_PART_POSE` at 100.02,
+   `Held part: start part='DeployedSeismicSensor' ... src=inventory`. He turns it 90 degrees over
+   1.1 s: one sample every ~0.1 s (about 11). He stands still 2 s: nothing (one settle sample if the
+   last turn left more than 0.5 degrees). He confirms at 103.40: stock deletes the preview and places
+   the part (section 4.11 member, `InventoryPartPlaced` at 103.40); next tick `Decide` -> Release,
+   `HELD_PART_RELEASED` at 103.42. Replay: from 100.02 the ghost Jeb has the seismometer in front of
+   him, turning with the recorded samples, standing still during the still spell; at 103.40 the
+   placed member's ghost appears where the held one was and at 103.42 the held copy is hidden.
+2. *Walk with it.* He drags it out, walks 5 m and turns: the part is parented to him, so its pose in
+   his frame changes only with the terrain under it (a few cm on the pad); the ghost carries it along
+   because it is drawn under the ghost kerbal, which follows his recorded path.
+3. *Cancel.* He drags it out and presses Escape: a pose then a release, the ghost holds it for that
+   moment and nothing is placed.
+4. *Swap parts.* In construction he picks a Z-200 from the inventory, puts it back and picks a
+   battery: release of the Z-200 and pose of the battery in one tick, the ghost swaps the mesh.
+5. *Attach in construction.* He picks a panel (pose samples as it follows the pointer) and attaches
+   it to the rover: the rover member's `InventoryPartPlaced` shows it on the rover ghost (section 4.12)
+   and the release hides the held copy one tick later.
+6. *Loop and rewatch.* The mission loop replays the tree each cycle: each cycle's ghost Jeb evaluates
+   the same samples at its own playback UT, so the held part appears and disappears in every cycle,
+   with no state carried between cycles.
+7. *Old recording.* A recording made before this rule has no held-part events: `Apply` finds none and
+   draws nothing, the kerbal walks with empty hands as before. Nothing is rewritten.
+8. *Older build.* A 1.0.4 build loading a recording with these events keeps the raw type number and
+   writes it back; it draws nothing for them.
 
 ---
 
