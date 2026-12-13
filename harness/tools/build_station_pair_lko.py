@@ -29,8 +29,8 @@ proved):
                Ore each (225), and one Sepratron (`sepMotor1`, part pid 2710012006) with
                its SolidFuel cut from 8 to 1 unit.
   `Station B`  (type Station, pid 2710513000) 40 m behind: an OKTO root, a Ready Jr port on
-               top (+Y, facing the tug), a Z-200 under it, THREE EMPTY RadialOreTanks (the
-               first of part pid 2710013003).
+               top (+Y, facing the tug), a Z-200 under it, THREE EMPTY RadialOreTanks on the
+               axis 1 m below the OKTO (the first of part pid 2710013003).
 
 STATION A'S MASS LAYOUT. The three ore tanks and the Sepratron sit at ONE POINT on the stack
 axis 1 m above the OKTO (CARGO_POS: at the OKTO's origin their meshes reached past the port
@@ -160,6 +160,11 @@ def tug_parts() -> List[PartSpec]:
 # port face, the tug's port stopped against them at 0.40 m and never latched.
 CARGO_POS = "0,1,0"
 
+# Station B's tanks, mirrored: on the axis 1 m below the OKTO (past the Z-200), away from its
+# Jr port 0.187 m above it. The second flight (2026-12-13_1602) had them radial at the OKTO's
+# height, their meshes reached past the port face and the tug stopped 0.40 m short again.
+CARGO_POS_B = "0,-1,0"
+
 
 def station_a_parts() -> List[PartSpec]:
     """OKTO root, Jr port under it facing the tug, Z-200 on top, and the cargo and the
@@ -178,16 +183,17 @@ def station_a_parts() -> List[PartSpec]:
 
 
 def station_b_parts() -> List[PartSpec]:
-    """The AST depot's stack (port on top facing the tug) with three empty tanks."""
+    """The AST depot's stack (port on top facing the tug) with three empty tanks on the
+    axis below the Z-200 (see CARGO_POS_B)."""
     return [
         PartSpec(akf.D_OKTO, 0, "0,0,0", akf.IDENT, att=(("bottom", 2), ("top", 1))),
         PartSpec(akf.D_JR, 0, akf._pos(0, akf.OKTO_TO_PORT, 0), akf.IDENT,
                  att=(("top", -1), ("bottom", 0)), dock_state="Ready"),
         PartSpec(akf.D_Z200, 0, akf._pos(0, -akf.OKTO_TO_Z200, 0), akf.FLIP,
                  att=(("top", -1), ("bottom", 0))),
-        PartSpec(akf.D_ORE, 0, "0.32,0,0.32", akf.IDENT, srf_parent=0, ore=0.0),
-        PartSpec(akf.D_ORE, 0, "-0.32,0,0.32", akf.IDENT, srf_parent=0, ore=0.0),
-        PartSpec(akf.D_ORE, 0, "0,0,-0.45", akf.IDENT, srf_parent=0, ore=0.0),
+        PartSpec(akf.D_ORE, 0, CARGO_POS_B, akf.IDENT, srf_parent=0, ore=0.0),
+        PartSpec(akf.D_ORE, 0, CARGO_POS_B, akf.IDENT, srf_parent=0, ore=0.0),
+        PartSpec(akf.D_ORE, 0, CARGO_POS_B, akf.IDENT, srf_parent=0, ore=0.0),
     ]
 
 

@@ -25,7 +25,10 @@ tier = "nightly"
 # send-once cycle still delivers the whole witnessed harvest (every unit was mined after the
 # start, R2). The transit shrinks by the idle stretch: about 1780 s against MINE-5b's 1810.
 #
-# FIRST FLIGHT MUST READ: `RouteAnalysis trim eligible harvestStart ... spanStartUT=` (T,
+# SECOND FLIGHT (2026-12-13_1558) docked and trimmed (`newSpan=600.01..2359.02
+# transit=1759.005`); its one red was this spec's harvest-window pin: with the converters
+# started at UT 600 under rails, the window opens at the rails exit (`trigger=rails-exit`),
+# not on the toggle. FIRST FLIGHT MUST READ: `RouteAnalysis trim eligible harvestStart ... spanStartUT=` (T,
 # expected 630.x), `Trim applied: ... newSpan=<T>..<dock>` and the trimmed transit, the
 # `Trim sections:` rows (a mining row is expected only when T falls inside a moving row),
 # the delivery (requested = written = the witnessed harvest, no cap), then pin the numbers.
@@ -120,7 +123,7 @@ allowedAnomalies = []
 [expectations.logContracts]
 required = [
   "partaction applied button=startconverter pid=110406740 part='MiniDrill' [^\\r\\n]*count=4",
-  "Harvest window opened: window=[^ \\r\\n]+ ut=(?:59[0-9]|6[0-9]{2})\\.[0-9]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=toggle",
+  "Harvest window opened: window=[^ \\r\\n]+ ut=(?:59[0-9]|6[0-9]{2})\\.[0-9]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=rails-exit",
   "drivevessel dock end: outcome=docked vessel=Mining Rover RC pid=110406740 [^\\r\\n]*activePid=110406740 activeName='Mining Rover RC'",
   "sealslot complete mode=tree tree=[0-9a-f]{32} ",
   "routecommand create gate tree=[0-9a-f]{32} treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
