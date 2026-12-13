@@ -112,6 +112,24 @@ namespace Parsek
         private Vector3 soiSwingFrom, soiSwingTo;
 
         /// <summary>
+        /// A new far watch starts with no frame hold, no remembered V views and no SOI turn: a hold
+        /// is released only on a frame stock asks for the drone's camera mode with no ghost
+        /// watched, which a lost drone or a non-AUTO camera mode never gives.
+        /// </summary>
+        private void ResetCameraFrameHoldState()
+        {
+            if (droneFrameHoldActive || soiSwingActive)
+                ParsekLog.Info(CameraTag, "far watch camera frame hold reset: a new far watch started holdActive="
+                    + droneFrameHoldActive + " soiTurn=" + soiSwingActive);
+            droneFrameHoldActive = false;
+            lastHeldDroneFrameKey = null;
+            lastStockDroneFrameKey = null;
+            toggleViewFreeValid = toggleViewLockedValid = false;
+            soiSwingLastBody = null;
+            soiSwingActive = false;
+        }
+
+        /// <summary>
         /// The drone's AUTO camera mode for <c>FlightCamera.GetAutoModeForVessel</c> (7.7, the
         /// frame hold): while a far watch watches a ghost, the frame stock picked when the hold
         /// began, flipped by each watch camera mode change (V) since; else stock's own
@@ -162,9 +180,10 @@ namespace Parsek
             }
             else if (stockMode.ToString() != lastStockDroneFrameKey)
             {
-                ParsekLog.Verbose(CameraTag, "far watch camera frame kept across a stock change: watchMode="
+                ParsekLog.VerboseRateLimited(CameraTag, "frame-kept-across-stock-change",
+                    "far watch camera frame kept across a stock change: watchMode="
                     + watchMode + " autoMode=" + held + " stockAutoMode=" + lastStockDroneFrameKey + ">" + stockMode
-                    + " ghost=" + host.WatchedRecordingIndex);
+                    + " ghost=" + host.WatchedRecordingIndex, 2.0);
                 lastStockDroneFrameKey = stockMode.ToString();
             }
             return held;

@@ -3664,6 +3664,22 @@ namespace Parsek
         /// something else placed it, when its Unity position is current). Runs after the
         /// continuation coasts, so a coast's placement counts.
         /// </summary>
+        // One answer per recording id for the watched hold (the end orbit does not change while held).
+        private string unfinishedClearOrbitRecordingId;
+        private bool unfinishedClearOrbitAnswer;
+
+        private bool UnfinishedClearOrbitFor(Recording rec)
+        {
+            if (string.Equals(unfinishedClearOrbitRecordingId, rec.RecordingId, StringComparison.Ordinal))
+                return unfinishedClearOrbitAnswer;
+            string evidence;
+            unfinishedClearOrbitAnswer = ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out evidence);
+            unfinishedClearOrbitRecordingId = rec.RecordingId;
+            ParsekLog.Verbose("Policy", "Watched hold of an unfinished recording: id=" + rec.RecordingId
+                + " onClearOrbit=" + unfinishedClearOrbitAnswer + " evidence=" + (evidence ?? "(none)"));
+            return unfinishedClearOrbitAnswer;
+        }
+
         private void UpdateWatchedHoldGhost(IReadOnlyList<Recording> committed, double currentUT)
         {
             WatchModeController watch = host.watchMode;
@@ -3689,10 +3705,8 @@ namespace Parsek
             bool placedThisFrame = HasGhostPosEntryThisFrame(state.ghost);
             string reason;
             bool pastEnd = currentUT > rec.EndUT;
-            string ignoredEvidence;
             bool unfinishedOnClearOrbit = pastEnd && !rec.TerminalStateValue.HasValue
-                && (watchedHoldGhost != null && watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit
-                    || ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out ignoredEvidence));
+                && UnfinishedClearOrbitFor(rec);
             WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
                 true, pastEnd, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
                 placedThisFrame, rec.TerminalStateValue, out reason, unfinishedOnClearOrbit);
