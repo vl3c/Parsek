@@ -250,14 +250,20 @@ The window has three sections, Active Routes, Paused Routes and Candidates, each
 
 #### Trimming a route
 
-A route repeats the part of your recorded flight you choose. The Create Route window (when you create a route) and the Trim Route window (the **Trim...** button under **Log** in a route's details) list the flight's sections in order: the launch and flight to the first stop, the time docked at each stop, each flight between stops, and the flight after your last undock. Tick **Use** on the sections the route should repeat:
+A route repeats the part of your recorded flight you choose. The Create Route window (when you create a route) and the Trim Route window (the **Trim...** button under **Log** in a route's details) list the flight's sections in order: the launch and flight to the first stop, the time docked at each stop, each flight between stops, the mining and refining (when your ship mined what it delivers), and the flight after your last undock. Tick **Use** on the sections the route should repeat:
 
-- Untick sections from the top to start the route later, for example at a station you docked at, so the route skips the launch. Untick sections from the bottom to end it at an earlier stop.
+- Untick sections from the top to start the route later. Start at a depot where your ship loaded cargo: that depot becomes the route's origin and gives up what the route delivers, and the launch is skipped. Or start at the mining site: the route starts at the first drilling or refining that filled the tanks it delivers, and every run includes all the mining time after that, pauses and hops included. Untick sections from the bottom to end it at an earlier stop; a route must end at a stop that receives cargo.
+- A route that starts later delivers only what your ship took on after its start: what it loaded at the start depot or a later stop, and what it mined or refined itself after the start. Fuel or cargo it already carried (from Kerbin, or from an earlier depot) is not delivered, and the start depot gives up only what is delivered, never the fuel your ship burned on the way. To chain a separate miner and refinery, make two routes: one delivers ore to the refinery, the other starts at the refinery and carries its fuel.
+- The route's ghost starts where the route starts: undocking from the start depot, or landed at the mining site with its drills and converters working.
 - Time docked at a stop is waiting time: its box is greyed and can be ticked only when the section before it is ticked. The flight after the last undock is never part of a route.
 - A new route starts with everything ticked except that last flight, which is the whole recorded run.
 - Under the list the window says what the route does now and what it will do with your choice: where it starts and ends, what it picks up and delivers where, and how long one run takes. If your choice drops a delivery (cargo loaded before the new start, or unloaded after the new end), an amber line says so. A choice that cannot work (a gap between ticked sections, or a route that would not end at a stop) is explained there and the confirm buttons stay greyed.
 
 Trim a route while it is Paused and no run is under way; the **Trim...** button is greyed with the reason otherwise. **Apply** saves the new trim (the route's Log shows it), **Cancel** changes nothing. A trim can always be undone by ticking the sections again.
+
+A route that starts docked at a station in orbit stops while that station is moved off the orbit it was on when you undocked from it, with a message naming the station, and runs again by itself when the station is back, as a route's destination station already does.
+
+Drills and refineries work only while their vessel is loaded (near the ship you fly); Parsek does not run them while you are away. When you come back, stock KSP catches up the production of the time you were away, as far as its inputs and tank space allow. So a route that starts at a refinery depot waits ("origin is out of LiquidFuel") until the refinery has made the full amount, then delivers. Visit the refinery now and then, or use a mod that runs converters in the background. A route that starts at the mining site does not wait: each run replays the mining you recorded.
 
 See `docs/parsek-logistics-supply-routes-design.md` for the full feature design.
 
