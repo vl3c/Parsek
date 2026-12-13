@@ -376,11 +376,13 @@ namespace Parsek.Logistics
         /// interval of another owner line than the carrier that began before T, with
         /// everything below it (a dropped stage, a parked transfer stage); and the
         /// depot-side offshoot of every undock between T and <paramref name="lastDockUT"/>
-        /// (<see cref="CollectSpanOffshoots"/>). The carrier lines
-        /// are the owners of the intervals that straddle T and whose head leg is on the
-        /// way to the route's last stop (<paramref name="arrivalRecordingIds"/>, the
-        /// last stop's dock-merged recording: chain predecessors and branch parents),
-        /// so a separate miner that only fed the transport is not drawn. The carrier interval that straddles T stays; the backing
+        /// (<see cref="CollectSpanOffshoots"/>). The carrier lines are the owners of the
+        /// intervals that straddle T and whose head leg is on the transport's own line to
+        /// the route's last stop (<paramref name="arrivalRecordingIds"/>, the last stop's
+        /// dock-merged recording, walked back by <see cref="RouteHarvestAnalysis.CollectCarrierLineIds"/>
+        /// with the transport scope of its cargo window at <paramref name="lastDockUT"/>: the
+        /// same line whose harvest windows the analysis credits), so a separate miner is
+        /// not drawn. The carrier interval that straddles T stays; the backing
         /// mission's span floor (<see cref="Mission.SpanStartFloorUT"/>) clips it to T.
         /// Returns an empty set on any guard failure or when no carrier is found
         /// (logged); the caller's span check then refuses the build.
@@ -409,7 +411,7 @@ namespace Parsek.Logistics
                 return excluded;
             }
 
-            HashSet<string> onTheWay = CollectAncestorRecordingIds(tree, new List<string>(arrivalRecordingIds));
+            HashSet<string> onTheWay = CollectHarvestCarrierLine(tree, arrivalRecordingIds, lastDockUT);
             double boundary = startUT + BoundaryEpsilonSeconds;
             var carrierOwners = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < roots.Count; i++)
@@ -448,8 +450,44 @@ namespace Parsek.Logistics
             return excluded;
         }
 
+        // The transport's own line to the last stop, the set the analysis reads
+        // harvest windows from (RouteAnalysisEngine.CarrierLineOf): walked back from
+        // each arrival recording with the transport scope of its cargo window
+        // nearest lastDockUT (none: a merge with several parents ends the walk).
+        private static HashSet<string> CollectHarvestCarrierLine(
+            RecordingTree tree, IList<string> arrivalRecordingIds, double lastDockUT)
+        {
+            var line = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < arrivalRecordingIds.Count; i++)
+            {
+                Recording arrival = FindRecording(tree, arrivalRecordingIds[i]);
+                if (arrival == null)
+                    continue;
+                RouteConnectionWindow window = null;
+                if (arrival.RouteConnectionWindows != null)
+                {
+                    for (int w = 0; w < arrival.RouteConnectionWindows.Count; w++)
+                    {
+                        RouteConnectionWindow c = arrival.RouteConnectionWindows[w];
+                        if (c == null)
+                            continue;
+                        if (window == null
+                            || Math.Abs(c.DockUT - lastDockUT) < Math.Abs(window.DockUT - lastDockUT))
+                            window = c;
+                    }
+                }
+                line.UnionWith(RouteHarvestAnalysis.CollectCarrierLineIds(tree, arrival,
+                    RouteHarvestAnalysis.ToScopeSet(window?.TransportPartPersistentIds), out string stopReason));
+                ParsekLog.Verbose(Tag,
+                    $"CollectHarvestCarrierLine: tree={tree.Id ?? "<null>"} arrival={arrival.RecordingId} " +
+                    $"window={window?.WindowId ?? "<none>"} legs={line.Count.ToString(CultureInfo.InvariantCulture)} " +
+                    $"stop={stopReason ?? "first-leg"}");
+            }
+            return line;
+        }
+
         // The owner lines of the selectable intervals alive at the mining start
-        // whose head leg is on the way to the last stop.
+        // whose head leg is on the transport's own line.
         private static void CollectHarvestCarrierOwners(
             MissionCompositionNode node, double boundary, HashSet<string> onTheWay, HashSet<string> carrierOwners)
         {
