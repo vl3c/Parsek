@@ -129,6 +129,50 @@ namespace Parsek.Tests
                 l => l.Contains("Watch successor resolved"));
         }
 
+        // catches: V's Steam rewatch 2026-12-13 (`logs/steam-camera-test3-2026-12-13`, #333 ->
+        // #334 at 100x): the successor ended before its ghost was built, the hide kept only that
+        // ended piece, the end hold never found a live continuation and the rewatch ended.
+        [Fact]
+        public void Policy_WalksPastSuccessorsTheClockHasPassed()
+        {
+            var a = Piece("a", 0, 0, 100);
+            var b = Piece("b", 1, 100, 116);
+            var c = Piece("c", 2, 116, 300);
+            var d = Piece("d", 3, 300, 900);
+            foreach (var r in new[] { a, b, c, d })
+                RecordingStore.AddRecordingWithTreeForTesting(r);
+            int ai = IndexOf(a), bi = IndexOf(b), ci = IndexOf(c), di = IndexOf(d);
+
+            var engine = new GhostPlaybackEngine(null);
+            var policy = new ParsekPlaybackPolicy(engine, NewHost())
+            {
+                WatchedRecordingIndexOverrideForTesting = () => ai,
+            };
+
+            // Before and inside the first successor: that successor, as before.
+            Assert.Equal(bi, policy.ResolveWatchSuccessorIndexAt(ai, 50.0));
+            Assert.Equal(bi, policy.ResolveWatchSuccessorIndexAt(ai, 116.0));
+            // Past it: the piece the clock is in.
+            Assert.Equal(ci, policy.ResolveWatchSuccessorIndexAt(ai, 117.0));
+            Assert.Contains(logLines, l => l.Contains("[Policy]")
+                && l.Contains("Watch successor walked past ended recordings for the warp hide: watched=#" + ai
+                    + " first=#" + bi + " successor=#" + ci + " id=c hops=1"));
+            Assert.Equal(di, policy.ResolveWatchSuccessorIndexAt(ai, 500.0));
+            // Past the line's end: its last piece.
+            Assert.Equal(di, policy.ResolveWatchSuccessorIndexAt(ai, 5000.0));
+            // Cached inside its window: a repeat ask logs nothing new.
+            Assert.Equal(ci, policy.ResolveWatchSuccessorIndexAt(ai, 200.0));
+            int before = logLines.Count;
+            Assert.Equal(ci, policy.ResolveWatchSuccessorIndexAt(ai, 250.0));
+            Assert.Equal(before, logLines.Count);
+
+            // The engine's question keeps the piece the clock is in built, not the ended one.
+            Assert.True(engine.IsWatchSuccessorWarpExemptSlot(ci, ai, 250.0));
+            Assert.False(engine.IsWatchSuccessorWarpExemptSlot(bi, ai, 250.0));
+            Assert.True(engine.IsWatchSuccessorWarpExemptSlot(bi, ai, 110.0));
+            Assert.Equal(-1, policy.ResolveWatchSuccessorIndexAt(di, 5000.0));
+        }
+
         private static Recording Piece(string id, int index, double start, double end, string chainId = "chain_seam")
         {
             var rec = new Recording

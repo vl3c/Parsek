@@ -1,0 +1,222 @@
+# =============================================================================
+# RS-2: A ROUTE'S DEPOT AND SILO COME BACK AS PARSEK SPAWNS AFTER A REWIND, A ROVER STANDS ON
+# THE RUNWAY, AND THE ROUTE KEEPS ITS OWN ENDPOINTS. Todos ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-
+# AS-TRANSPORT and ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL, and the owner's
+# 2026-12-13 radius ruling (a missing depot is replaced only by a vessel within 100 m of where
+# it was). Authored 2026-12-13 (branch `claude/route-endpoint-rebind`). NEVER FLOWN: every
+# token below is a first-flight prediction.
+#
+# THE OWNER'S CASE (Steam career, 2026-12-13). A transporter launched from the runway docked
+# at a depot, loaded, undocked and delivered to a second depot; a supply route was made from
+# it. After a Rewind-to-Launch the depots came back as Parsek spawns, and a rover he rolled
+# out to the runway sat 429 m and 482 m from the two endpoints. The route's transport set
+# held the depots' own legs (the depot half after the undock and the dock-merged child at the
+# destination), so each respawned depot was skipped as `route-own-transport`; the 500 m
+# proximity step then bound the route's origin AND its only stop to the rover, and the route
+# loaded from and delivered into one craft (`RouteHeld ... DestinationFull` for good).
+#
+# THE HOST is MINE-4's flight on `miner-rover-relay`, verbatim up to the route create: the
+# miner docks to the Ore Depot, loads 75 Ore, undocks, backs into the Ore Silo, unloads and
+# undocks; the tree is committed and sealed and `RS2 Ore Shuttle` is created (the depot is
+# its docked origin, the silo its stop). It is the one committed shape that gives a route
+# whose endpoints a Rewind-to-Launch hands back as Parsek spawns with fresh pids (MINE-4
+# measured the transfers at 1.64 m and 2.29 m). MINE-4's visitor cycle is left out: it is
+# its own lane. Then:
+#   1. `InvokeRewindToLaunch tree=latest`: the route goes dormant and the depot, silo and
+#      miner are claimed by the tree; `WarpToUT 600` passes the tree end, the three respawn
+#      with fresh pids and the route materializes Paused.
+#   2. The rover: the rewind lands at the Space Center, so straight to the SPH, the stock
+#      `Bug-E Buggy`, launched to the Runway (autoRecordOnLaunch off, so no recording). It is
+#      the owner's rover: a live surface craft that is neither an endpoint nor the transport.
+#   3. `send-once` and a warp to 3000: the cycle's endpoint resolution runs with the rover
+#      out. The silo stop and the depot origin must transfer to the RESPAWNED silo and depot,
+#      within metres, and the cargo must move depot -> silo.
+#
+# WHAT THIS LANE GATES, AND WHAT IT CANNOT. It gates the fixed end state on a live flight:
+# both endpoints transferred to their own respawns (never to the rover, never to the miner,
+# whose respawn is excluded as the transport - the mirror direction of the transport fix),
+# the new `fromGuid= ... toGuid=` tail on the transfer line (a build marker), the one-vessel
+# guard's Info line when the origin resolves after the silo was rebound (the silo respawn is
+# then another endpoint of the route and is skipped; the depot respawn wins), and the
+# delivery. It does NOT reproduce the Steam defects on the old build: MINE-4's route sources
+# hold only the miner (the miner dominated both docks), so no depot leg is in the transport
+# set, and the runway is about 810 m from this depot and silo, out of reach of even the old
+# 500 m radius. No committed fixture carries a rewindable route tree whose sources hold a
+# depot leg; that shape is pinned headlessly with the Steam ids by
+# `RouteEndpointDepotLegAndOneVesselTests`.
+#
+# ORDER ASSUMPTION. The guard token assumes the cycle resolves the silo stop before the depot
+# origin, the order MINE-4's flights logged (`stop=0 role=destination` transfer, then
+# `stop=-1 role=origin`). If a flight shows the other order, the guard line is absent by
+# design (the depot resolves first, against the silo's OLD identity); re-pin from that flight.
+# =============================================================================
+
+schema = 1
+id = "RS-2-route-rewind-respawned-depot-runway-rover"
+tier = "nightly"
+description = "RS-2, NEVER FLOWN: on miner-rover-relay, MINE-4's recorded flight (the miner docks to the Ore Depot, loads, undocks, backs into the Ore Silo, unloads, undocks), commit, seal and create RS2 Ore Shuttle (depot = docked origin, silo = stop). Rewind-to-Launch the tree and warp to 600: the depot, silo and miner respawn as Parsek spawns with fresh pids and the route materializes. Roll the stock Bug-E Buggy out to the Runway, then send-once and warp to 3000: the silo stop and the depot origin must transfer to their own respawns within metres (never to the rover or the respawned miner), the transfer line carries the new launch-guid tail, the one-vessel guard skips the rebound silo while resolving the depot, and 75 Ore moves depot -> silo. Gates the fixed end state of ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT / ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL; the Steam source-ref shape itself is pinned headlessly."
+instanceProfile = "stock-minimal"
+tags = ["mining", "logistics", "route", "dock", "docked-origin", "rewind", "endpoint-resolve", "RS-2"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-relay"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Miner (110406740) 0, depot (3950359723) 150, silo (4030840545) 0 Ore.
+  { cmd = "ReadVesselResources", args = { pid = "110406740,3950359723,4030840545", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  # The control point on the miner's own probe core (2300437286): V's save carries
+  # `ref = 0`, and with no reference part aboard stock moves the focus to the undocked half
+  # after every undock (flight 2026-11-07_0921).
+  { cmd = "PartAction",          args = { button = "controlfrom", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # 1. Forward into the depot until the front ports couple.
+  { cmd = "MissionMark",         args = { label = "rs2-dock-depot" },                   expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dkd", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "95", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # Load: everything else's Ore into the miner's first ore tank (its capacity, 75).
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "3466353313", resource = "Ore" }, label = "tl", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rs2-undock-depot" },                 expect = "OK" },
+  # Undock. Stock offers the Undock event only on the absorbed half's port (the depot's;
+  # flight 2026-11-07_0931 refused the miner's own port `candidates=0`), so the press names
+  # no port; the control point set above keeps the focus on the miner.
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und1",            expect = "OK" },
+  # A short wait, then straight back into the silo. Driving at once fails: the split leaves
+  # the miner FLYING for a few frames (flight 2026-11-07_0945_a2 drove 70 ms after the
+  # undock: `drivevessel-not-on-surface`; flight `_1003` was back on the ground within
+  # 0.4 s). Waiting longer fails too: brakes on, the miner creeps back down the slope and
+  # docks the silo by itself (`_1003`: undock UT 94.9, settle from 95.8, self-dock at
+  # 105.74, so the dock drive then had nothing to dock). The undock lands at about UT 94.9
+  # (the warp to 95 stops just short), so 95.6 is always ahead.
+  { cmd = "WarpToUT",            args = { ut = "95.6", maxRate = "1" },                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",         args = { label = "rs2-dock-silo" },                    expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "-0.5", seconds = "30", untilDocked = "true", maxSpeed = "0.4" }, label = "dks", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "170", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # The miner (now docked to the empty silo) holds 75, the depot kept 75.
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rm1", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und1.newPid}", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rdep1", expect = "OK" },
+  # Unload into the silo's first ore tank.
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "24625215", resource = "Ore" }, label = "tu", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rs2-undock-silo" },                  expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und2",            expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "180", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und2.newPid}", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rsilo1", expect = "OK" },
+  # 2. Commit; CommitTree on the still-active miner re-takes the committed tree (a
+  # copy-on-write clone); stop and discard the clone, the committed original stays.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rs2-committed-${c0.count}" },        expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "RS2 Ore Shuttle" }, expect = "OK", budget = 120 },
+  # 3. The rewind: stop and discard any live recording first, then
+  # Rewind-to-Launch the committed tree. The route goes dormant; the warp past the tree end
+  # respawns the depot, silo and miner and materializes the route Paused.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rs2-rewind-${c1.count}" },             expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rs2-rewound" },                        expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "600", maxRate = "10" },                   expect = "OK", budget = 300 },
+  { cmd = "ListHandles",         args = { kind = "committed" },                           expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rs2-materialized" },                   expect = "OK" },
+  # 4. The rover: the rewind landed at the Space Center (no ExitToSpaceCenter, a FLIGHT
+  # verb), so the SPH, the stock Bug-E Buggy to the Runway, unrecorded (autoRecordOnLaunch
+  # off, so there is no recording to stop after the launch).
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "GoToEditor",          args = { facility = "SPH", craft = "Bug-E Buggy" },      expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                            label = "rover", expect = "OK", budget = 180 },
+  { cmd = "MissionMark",         args = { label = "rs2-rover-out" },                      expect = "OK" },
+  # 5. One cycle with the rover out: the endpoint resolution and the delivery.
+  { cmd = "RouteCommand",        args = { action = "send-once", route = "RS2 Ore Shuttle" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "3000", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rs2-delivered" },                      expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D5 = ["cross-tree-foreign-dock", "undock-split"]
+D7 = ["dock-undock"]
+D10 = ["dock-producer", "delivery", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.routes]
+gating          = false
+count           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # The recorded flight and the route (MINE-4's own tokens, the subset this lane relies on).
+  "drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=3950359723 partnerName='Ore Depot' ut=",
+  "drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=4030840545 partnerName='Ore Silo' ut=",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='RS2 Ore Shuttle' status=Paused ",
+  # The rewind and the materialize after the tree end.
+  "(?s)MISSIONMARK label=rs2-rewound (?:(?!MISSIONMARK label=rs2-materialized).)*?Materialize: 1 dormant route\\(s\\) materialized at ut=[0-9.E+-]+ \\(RS2 Ore Shuttle\\); 0 dropped occupied; 0 still dormant",
+  # The rover on the Runway.
+  "goeditor complete facility=SPH craft=Bug-E Buggy scene=EDITOR parts=[1-9][0-9]* ship=",
+  "launchfromeditor complete scene=FLIGHT vessel=[^\\r\\n]* pid=[0-9]+ site=Runway situation=PRELAUNCH ",
+  # THE SUBJECT, after the rover is out: both endpoints transfer to their own respawns,
+  # within metres, and the line carries the launch-guid tail (the new build's marker).
+  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Route endpoint transferred: route=[0-9a-f]{8} stop=0 role=destination from=4030840545/'<unknown>' to=[0-9]+/'Ore Silo' step=proximity distance=[0-9]\\.[0-9]{2} body=Kerbin at ut=[0-9.E+-]+ fromGuid=\\S+ toGuid=[0-9a-f]{32}",
+  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Route endpoint transferred: route=[0-9a-f]{8} stop=-1 role=origin from=3950359723/'<unknown>' to=[0-9]+/'Ore Depot' step=proximity distance=[0-9]\\.[0-9]{2} body=Kerbin at ut=[0-9.E+-]+ fromGuid=\\S+ toGuid=[0-9a-f]{32}",
+  # The respawned miner is still the route's transport (the mirror direction).
+  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Endpoint proximity transport excluded: skipped=[1-9] reason=route-own-transport body=Kerbin",
+  # The one-vessel guard: resolving the depot origin after the silo stop was rebound skips
+  # the silo's respawn as another endpoint of this route, and the depot's respawn wins.
+  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Endpoint proximity other-endpoint excluded: skipped=1 pid=[0-9]+ reason=route-other-endpoint endpointPid=3950359723 body=Kerbin resolvedPid=[0-9]+",
+  # The cargo moves depot -> silo.
+  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Origin debit: route=[^ \\r\\n]+ origin=Ore Depot pid=[0-9]+ resource=Ore requested=(?:75|74\\.9[0-9]*)(?:\\.[0-9]+)?(?:E[+-]?[0-9]+)? debited=(?:75|74\\.9[0-9]*)(?:\\.[0-9]+)?(?:E[+-]?[0-9]+)? ",
+  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Delivery write: route=[^ \\r\\n]+ dest=Ore Silo pid=[0-9]+ resource=Ore requested=(?:75|74\\.9[0-9]*)(?:\\.[0-9]+)?(?:E[+-]?[0-9]+)? written=(?:75|74\\.9[0-9]*)(?:\\.[0-9]+)?(?:E[+-]?[0-9]+)? ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "routecommand rejected",
+  "goeditor rejected",
+  "BLOCKED kind=",
+  "Built route .* mode=CAREER",
+  "Materialize: dormant route [^\\r\\n]*DROPPED",
+  "Vessel switch detected: 'Mining Rover RC'",
+  # No endpoint may go to anything but its own respawn: not the rover, not the miner.
+  "Route endpoint transferred: [^\\r\\n]*to=[0-9]+/'(?!Ore Silo'|Ore Depot')",
+  "Route endpoint transferred: [^\\r\\n]*role=destination [^\\r\\n]*to=[0-9]+/'Ore Depot'",
+  "Route endpoint transferred: [^\\r\\n]*role=origin [^\\r\\n]*to=[0-9]+/'Ore Silo'",
+  # A respawned endpoint must never be missed as the transport or as another endpoint.
+  "no-candidate-after-transport-exclusion",
+  "no-candidate-after-other-endpoint-exclusion",
+  "no-vessel-within-radius",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

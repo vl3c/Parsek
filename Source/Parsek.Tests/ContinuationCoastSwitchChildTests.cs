@@ -280,6 +280,16 @@ namespace Parsek.Tests
                 true, true, false, true, false, null, out _));
         }
 
+        [Fact]
+        public void DecideWatchedHoldPlacement_UnfinishedOnAClearOrbit_IsEndOrbit()
+        {
+            Assert.Equal(WatchedHoldPlacement.EndOrbit, ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
+                true, true, false, true, false, null, out string reason, unfinishedOnClearOrbit: true));
+            Assert.Equal("end-orbit-unfinished", reason);
+            Assert.Equal(WatchedHoldPlacement.BodyFixed, ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
+                true, true, false, true, false, TerminalState.Landed, out _, unfinishedOnClearOrbit: true));
+        }
+
         // ---- pure: a restore at a later Fly does not resume the old recording across the gap ----
 
         [Theory]

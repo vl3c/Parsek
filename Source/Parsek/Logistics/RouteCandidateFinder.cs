@@ -233,7 +233,9 @@ namespace Parsek.Logistics
                 result.Add(new RouteCandidate { Tree = tree, Analysis = analysis });
             }
 
-            ParsekLog.Verbose(Tag,
+            // The Logistics window re-derives every second it is open: rate limited on
+            // the summary text itself, so a changed count prints at once.
+            string deriveCandidatesSummary =
                 $"DeriveCandidates: trees={committedTrees.Count} candidates={result.Count} " +
                 $"notSealed={notSealed} ineligible={ineligible} alreadyPromoted={alreadyPromoted} dismissed={dismissed} " +
                 $"[missingProof={missingProof} unorderableWindows={unorderableWindows} " +
@@ -241,7 +243,8 @@ namespace Parsek.Logistics
                 $"noManifest={noManifest} undockedStart={undockedStart} " +
                 $"untrackedGain={untrackedGain} flowNotClosed={flowNotClosed} " +
                 $"startTrimUnsupported={startTrimUnsupported} " +
-                $"unsupportedKind={unsupportedKind}]");
+                $"unsupportedKind={unsupportedKind}]";
+            ParsekLog.VerboseRateLimited(Tag, "DeriveCandidates|" + deriveCandidatesSummary, deriveCandidatesSummary);
             return result;
         }
 
@@ -362,7 +365,9 @@ namespace Parsek.Logistics
                 // Eligible (candidate or already promoted): not a near-miss, skip.
             }
 
-            ParsekLog.Verbose(Tag,
+            // The Logistics window re-derives every second it is open: rate limited on
+            // the summary text itself, so a changed count prints at once.
+            string deriveNearMissesSummary =
                 $"DeriveNearMisses: trees={committedTrees.Count} nearMisses={result.Count} " +
                 $"notSealed={notSealed} ineligible={ineligible} dismissed={dismissed} " +
                 $"[missingProof={missingProof} unorderableWindows={unorderableWindows} " +
@@ -370,7 +375,8 @@ namespace Parsek.Logistics
                 $"noManifest={noManifest} undockedStart={undockedStart} " +
                 $"untrackedGain={untrackedGain} flowNotClosed={flowNotClosed} " +
                 $"startTrimUnsupported={startTrimUnsupported} " +
-                $"unsupportedKind={unsupportedKind}]");
+                $"unsupportedKind={unsupportedKind}]";
+            ParsekLog.VerboseRateLimited(Tag, "DeriveNearMisses|" + deriveNearMissesSummary, deriveNearMissesSummary);
             return result;
         }
 
