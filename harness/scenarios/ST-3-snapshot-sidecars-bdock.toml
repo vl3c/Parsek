@@ -58,15 +58,19 @@ allowedAnomalies = []
 count = { min = 21, max = 21 }
 
 # Pinned WHOLE off reading `2026-09-25_2158` (PASS attempt 1, 61 s): both cells executed
-# and passed. The deflate census is a property of the fixture's files (21 vessel + 20
+# and passed. The deflate census is a property of the fixture's files (19 vessel + 20
 # ghost sidecars; the one recording without a ghost sidecar is the AliasVessel one), so
-# files / vessel / ghost are pinned exactly; `matchedInMemory` (24) depends on which
+# files / vessel / ghost are pinned exactly. It read 21 vessel files until #3047
+# (CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9, 2026-12-05): the boot's optimizer splits two
+# chain heads (a32f62f5, 5157d655) and their stale `_vessel.craft` is now deleted at the
+# next sidecar write (`given-away vessel snapshot dropped ... deletedFile=True`), read
+# 19 on `2026-12-13_0025`; `matchedInMemory` (24) depends on which
 # snapshots the boot kept in memory and stays a floor, `differedInMemory=0` is pinned.
 [expectations.logContracts]
 required = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SnapshotSidecars scene=FLIGHT",
-  "deflate snapshot sidecars: files=41 vessel=21 ghost=20 matchedInMemory=[1-9][0-9]* differedInMemory=0 uncompressedBytes=[1-9][0-9]* compressedBytes=[1-9][0-9]* liveRoundTrips=1",
+  "deflate snapshot sidecars: files=39 vessel=19 ghost=20 matchedInMemory=[1-9][0-9]* differedInMemory=0 uncompressedBytes=[1-9][0-9]* compressedBytes=[1-9][0-9]* liveRoundTrips=1",
   "alias-vessel sidecars: recordings=1 onDiskChecked=1 rewritten=1 reloaded=1",
   "SaveRecordingFiles: id=ingamealias[0-9a-f]{32} .*snapshotEncoding=DeflateV1 .*ghostSnapshotMode=AliasVessel wroteVessel=True wroteGhost=False",
 ]

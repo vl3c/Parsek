@@ -21,9 +21,13 @@ id = "FLY-2-ksc-marker-fly-surface-defer"
 # Kerbin after the splashdown recording, a Ship, so it carries a stock marker). The pid is
 # the selector because the vessel's saved name is a localization token.
 #
-# AFTER THE CONSUME. The committed-tree restore runs after the consume in OnFlightReady and
-# may resume recording into a clone of the committed tree; RecordingState records whether it
-# did, and StopRecording (OK either way) keeps a live recorder from reaching the quit.
+# AROUND THE CONSUME. The committed-tree restore may resume recording into a clone of the
+# committed tree before the consume runs; RecordingState records whether it did, and
+# StopRecording (OK either way) keeps a live recorder from reaching the quit. Since #3142
+# (COMMITTED-ROW-IMMUTABILITY-GAPS gap 1) the restore never records into this host's v1 row
+# in place: it continues in a resumed-spawn segment, which the consume must not read as a
+# duplicate click (FLY-CLICK-REFUSED-AS-DUPLICATE-OF-RESTORE-SEGMENT); the on-surface defer
+# still declines the click.
 #
 # FAST-LANE CHECKLIST: (1) no lane flies a KSC marker Fly; the KscMarkerRecover lanes press
 # Recover on the same control and stay at the Space Center. (2) no idle waits: the verb waits
@@ -65,9 +69,10 @@ allowedAnomalies = []
 [expectations.recordings]
 # Measured 9 on `2026-11-20_2300`: the fixture's 7 committed recordings become 9 at the
 # first load (the optimizer's two PersistedPhaseChange splits of the ascent recording, at
-# UT 212.2 and 853.7), and the committed-tree restore resumes the split tail in place
-# (no new recording).
-count = { min = 9, max = 9 }
+# UT 212.2 and 853.7). The committed-tree restore resumed the split tail in place until
+# #3142; it now continues in a resumed-spawn segment (one new recording, 950bdd0b... on
+# `2026-12-13_0054`), so the produced save holds 10.
+count = { min = 10, max = 10 }
 
 [expectations.logContracts]
 required = [

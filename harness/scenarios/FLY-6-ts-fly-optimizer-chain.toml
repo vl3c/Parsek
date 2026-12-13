@@ -22,10 +22,13 @@ id = "FLY-6-ts-fly-optimizer-chain"
 # last piece below catches a resolver that picks any other piece. The press is FLY-1's (`SimulateStockSwitchClick site=ts`, the
 # stock Fly control), so the committed-tree clone branch runs as for a click.
 #
-# GATES. The resolver's own Info line names the one leaf (piece 2), the creation line
-# names it as the segment's parent, and the ambiguous Warn is forbidden. The adopt variant
-# (the 1 Hz committed-tree restore continued first, FLY-1's header) logs no `created`
-# line, so the parent is pinned through the resolver line, which both variants log.
+# GATES. The consume's route line names the last piece as the segment's parent, and the
+# ambiguous Warn is forbidden. Both variants log that route line with `parentRecId=`: the
+# clone variant after the resolver picks the one leaf, the adopt variant (the committed-tree
+# restore continued in a segment first, FLY-1's header) with the parent the restore
+# matched. Since #3142 (COMMITTED-ROW-IMMUTABILITY-GAPS gap 1) this host's v1 row always
+# takes the adopt variant, which runs no resolver, so the resolver line is no longer pinned
+# (FLY-CLICK-REFUSED-AS-DUPLICATE-OF-RESTORE-SEGMENT, 2026-12-13).
 #
 # FAST-LANE CHECKLIST: (1) FLY-1 is the shape; its host has a single recording, so it
 # cannot exercise a chain, and no existing lane flies a Fly onto a chained flight. (2) no
@@ -79,8 +82,7 @@ count = { min = 4, max = 4 }
 required = [
   "switchclick fly pressed site=ts targetPid=2200110044 targetName=DD1 Duna Direct Probe control=trackingstation-fly",
   "\\[SwitchIntentPatch\\] TS Fly intent armed: intentId=\\S+ action=TrackingStationFly targetPid=2200110044 sourceScene=TrackingStation",
-  "\\[SwitchSegmentResolver\\] unique-terminal-leaf treeId=\\S+ focusedPid=2200110044 leafRecId=0efa81df\\S*",
-  "\\[SwitchSegment\\] route=committed-spawned-clone .*focusedPid=2200110044",
+  "\\[SwitchSegment\\] route=committed-spawned-clone .*parentRecId=0efa81df\\S* .*focusedPid=2200110044",
   "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2200110044 reason=consumed-into-segment",
   "switchclick complete site=ts targetPid=2200110044 .*switched=true",
 ]

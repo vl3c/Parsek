@@ -23,6 +23,13 @@ namespace Parsek.TestCommands
         /// <summary>The open ghost marker menu's Watch entry pressed.</summary>
         MarkerWatch,
         /// <summary>
+        /// The ghost icon menu (Focus / Set As Target / Watch) opened by a left click on the stock
+        /// map icon of a ghost's map vessel, through the click's own Harmony prefix.
+        /// </summary>
+        IconMenu,
+        /// <summary>The open ghost icon menu's Watch entry pressed.</summary>
+        IconWatch,
+        /// <summary>
         /// The player ship destroyed while a far watch runs (design 7.6, the ship-lost screen):
         /// a real <c>Vessel.Die</c> on the packed ship, so the watch's own loss path runs.
         /// </summary>
@@ -111,6 +118,14 @@ namespace Parsek.TestCommands
     /// entry through the live button's own callback, refused when the entry is greyed
     /// (<c>marker-entry-refused:&lt;reason&gt;</c>); it answers at once, a near watch entered or
     /// a far start begun, so a far start is read with <c>op=status</c>.
+    /// <c>op=iconmenu (index | tree | rec)</c> opens the ghost icon menu of a ghost that has a
+    /// map vessel (the stock map icon's left click, <c>OrbitRendererBase.objectNode_OnClick</c>,
+    /// invoked so its Harmony prefix <c>GhostIconClickPatch</c> runs; only the pointer hit test
+    /// is left out); map view must be open and the ghost must have a map vessel
+    /// (<c>icon-map-vessel-missing</c>), and it answers at once once the menu stands for that
+    /// ghost (<c>icon-menu-not-opened</c> otherwise). <c>op=iconwatch</c> presses the open icon
+    /// menu's Watch entry through the live button's own callback (<c>icon-menu-not-open</c>,
+    /// <c>icon-entry-refused:&lt;reason&gt;</c>), at once. Both read the marker ops' args.
     /// A window button start (<c>via=recordings|timeline|missions</c>) is also taken while a far
     /// watch runs: it is the W press during the watch, and the far watch acts on it as it does on
     /// the player's click (<see cref="IsButtonPressDuringFarWatch"/>). <c>op=loseship</c> (a watch
@@ -220,6 +235,12 @@ namespace Parsek.TestCommands
         internal const string MarkerEntryMissingReason = "marker-entry-missing";
         internal const string MarkerEntryRefusedReasonPrefix = "marker-entry-refused:";
         internal const string NoMarkerHostReason = "no-map-markers";
+        internal const string IconMapVesselMissingReason = "icon-map-vessel-missing";
+        internal const string IconClickMissingReason = "icon-click-missing";
+        internal const string IconMenuNotOpenedReason = "icon-menu-not-opened";
+        internal const string IconMenuNotOpenReason = "icon-menu-not-open";
+        internal const string IconEntryMissingReason = "icon-entry-missing";
+        internal const string IconEntryRefusedReasonPrefix = "icon-entry-refused:";
 
         /// <summary>How long <c>op=markermenu</c> waits for the ghost's marker to draw (real seconds).</summary>
         internal const double MarkerMenuBudgetSeconds = 10.0;
@@ -232,7 +253,7 @@ namespace Parsek.TestCommands
         internal const double AutosaveBudgetSeconds = 60.0;
 
         internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via", "rec", "dt", "button", "press" };
-        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch", "loseship", "orbitcontract", "pausemenu", "cleanship" };
+        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch", "loseship", "orbitcontract", "pausemenu", "cleanship", "iconmenu", "iconwatch" };
         /// <summary>The pause-menu buttons <c>op=pausemenu</c> names, in <c>FarWatchPauseMenuButtons.LabelKeys</c> order.</summary>
         internal static readonly string[] PauseMenuButtonValues = { "revert", "load", "save", "spacecenter", "tracking", "quit", "mainmenu" };
         internal static readonly string[] ModeValues = { "follow", "hold" };
@@ -302,6 +323,8 @@ namespace Parsek.TestCommands
                 case "orbitcontract": args.Op = FarWatchOp.OrbitContract; break;
                 case "pausemenu": args.Op = FarWatchOp.PauseMenu; break;
                 case "cleanship": args.Op = FarWatchOp.CleanShip; break;
+                case "iconmenu": args.Op = FarWatchOp.IconMenu; break;
+                case "iconwatch": args.Op = FarWatchOp.IconWatch; break;
                 default: return OpInvalidReason;
             }
             if (args.Op == FarWatchOp.PauseMenu)
@@ -317,13 +340,14 @@ namespace Parsek.TestCommands
                     ? null
                     : LoseShipArgUnreadReason;
             }
-            if (args.Op == FarWatchOp.MarkerMenu || args.Op == FarWatchOp.MarkerWatch)
+            if (args.Op == FarWatchOp.MarkerMenu || args.Op == FarWatchOp.MarkerWatch
+                || args.Op == FarWatchOp.IconMenu || args.Op == FarWatchOp.IconWatch)
             {
                 // The menu is the player's click: no mode, via or dt applies, and the press
                 // acts on the menu that stands, so it names no target.
                 if (!string.IsNullOrEmpty(mode) || !string.IsNullOrEmpty(via) || !string.IsNullOrEmpty(dt))
                     return MarkerArgUnreadReason;
-                if (args.Op == FarWatchOp.MarkerWatch)
+                if (args.Op == FarWatchOp.MarkerWatch || args.Op == FarWatchOp.IconWatch)
                 {
                     return string.IsNullOrEmpty(index) && string.IsNullOrEmpty(tree) && string.IsNullOrEmpty(rec)
                         ? null
@@ -357,7 +381,7 @@ namespace Parsek.TestCommands
                 return ViaMapNeedsFollowReason;
             if (args.ViaButton != null && !args.Follow)
                 return ViaButtonNeedsFollowReason;
-            if (args.Op != FarWatchOp.Start && args.Op != FarWatchOp.MarkerMenu)
+            if (args.Op != FarWatchOp.Start && args.Op != FarWatchOp.MarkerMenu && args.Op != FarWatchOp.IconMenu)
                 return null;
             bool hasIndex = !string.IsNullOrEmpty(index);
             bool hasTree = !string.IsNullOrEmpty(tree);
@@ -539,6 +563,17 @@ namespace Parsek.TestCommands
             if (enabled)
                 return null;
             return MarkerEntryRefusedReasonPrefix + (string.IsNullOrEmpty(reason) ? (label ?? "(none)") : reason);
+        }
+
+        /// <summary>
+        /// The icon menu Watch entry's refusal, or null when the press may go ahead: the marker
+        /// menu's rule (a greyed entry cannot be pressed) under the icon menu's own prefix.
+        /// </summary>
+        internal static string IconEntryRefusal(bool enabled, string label, string reason)
+        {
+            if (enabled)
+                return null;
+            return IconEntryRefusedReasonPrefix + (string.IsNullOrEmpty(reason) ? (label ?? "(none)") : reason);
         }
 
         /// <summary>The marker menu's payload: which ghost it stands for and what its Watch entry reads.</summary>
