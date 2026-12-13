@@ -509,6 +509,52 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ToggleView_RestoresTheRememberedViewOfThatMode()
+        {
+            Vector3 h = FarWatchCameraCarry.ToggleTargetHorizonDir(true, new Vector3(0f, 2f, 0f), new Vector3(1f, 0f, 0f));
+            Near(h, new Vector3(0f, 1f, 0f));
+        }
+
+        [Fact]
+        public void ToggleView_WithNoRememberedView_KeepsTheBearing_AndLooksDownAtTheBody()
+        {
+            // The camera east of the ghost, level: the first view of the other mode stays east,
+            // raised to the default elevation, so the view looks down past the ghost at the body.
+            Vector3 h = FarWatchCameraCarry.ToggleTargetHorizonDir(false, new Vector3(0f, 1f, 0f), new Vector3(3f, -1f, 0f));
+            FarWatchCameraCarry.HorizonAngles(h, out float p, out float hdg);
+            Close(FarWatchCameraCarry.ToggleDefaultElevationDeg, p, 3);
+            Close(90f, hdg, 3);
+            Close(1f, h.magnitude, 4);
+        }
+
+        [Fact]
+        public void ToggleView_CameraStraightAboveOrBelow_FallsBackToABearing()
+        {
+            Vector3 h = FarWatchCameraCarry.ToggleTargetHorizonDir(false, Vector3.zero, new Vector3(0f, -1f, 0f));
+            FarWatchCameraCarry.HorizonAngles(h, out float p, out float hdg);
+            Close(FarWatchCameraCarry.ToggleDefaultElevationDeg, p, 3);
+            Assert.False(float.IsNaN(hdg));
+        }
+
+        [Fact]
+        public void ToggleView_IsAppliedAfterTheNearRestore_InTheFarWatch()
+        {
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            string toggle = FarWatchSource.Body(watch, "internal void ToggleCameraMode()");
+            int restore = toggle.IndexOf("TryRestoreRememberedWatchCameraState(", System.StringComparison.Ordinal);
+            int far = toggle.IndexOf("host.FarWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);", System.StringComparison.Ordinal);
+            Assert.True(restore >= 0);
+            Assert.True(far > restore);
+
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
+            Assert.Contains("!droneFrameHoldActive", apply);
+            Assert.Contains("CameraDrone.Is(active)", apply);
+            Assert.Contains("FarWatchCameraCarry.ToggleTargetHorizonDir(remembered, rememberedDir, currentDir)", apply);
+            Assert.Contains("TryWriteCarriedView(cam, active, world,", apply);
+        }
+
+        [Fact]
         public void HorizonBasis_IsOrthonormal_AndAnglesReadNorthAndEast()
         {
             Vector3 body = new Vector3(100f, -50f, 20f);

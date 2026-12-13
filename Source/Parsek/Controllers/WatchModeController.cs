@@ -3033,6 +3033,7 @@ namespace Parsek
             WatchCameraMode nextMode = currentCameraMode == WatchCameraMode.Free
                 ? WatchCameraMode.HorizonLocked
                 : WatchCameraMode.Free;
+            WatchCameraMode previousMode = currentCameraMode;
             if (TryCaptureActiveWatchCameraState(out var previousModeState))
                 RememberWatchCameraStateAsTargetRelative(previousModeState);
             userModeOverride = true;
@@ -3049,6 +3050,10 @@ namespace Parsek
             {
                 ApplyCameraTarget(state);
             }
+            // A far watch holds the drone's frame and flips it here (7.7); its view is placed in
+            // the new frame after the near watch's restore, which knows only the ghost's rotation.
+            if (host != null && host.IsFarWatchRunningForWatch && host.FarWatch != null)
+                host.FarWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);
             RememberCurrentWatchCameraState();
 
             ParsekLog.Info("CameraFollow",

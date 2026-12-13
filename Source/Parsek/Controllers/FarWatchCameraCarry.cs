@@ -151,6 +151,34 @@ namespace Parsek
             hdgDeg = (float)(Math.Atan2(h.x, h.z) * 180.0 / Math.PI);
         }
 
+        /// <summary>Elevation above the ghost's horizon of the first view a V press gives a watch camera mode.</summary>
+        internal const float ToggleDefaultElevationDeg = 35f;
+
+        /// <summary>
+        /// The view (a unit direction from the ghost to the camera, in the horizon basis of
+        /// <see cref="ToHorizon"/>) a V press in a far watch gives the mode it switches to: the
+        /// view the player last had in that mode (<paramref name="remembered"/>), else the
+        /// camera's current bearing raised to <see cref="ToggleDefaultElevationDeg"/> above the
+        /// horizon, so the ghost is seen from above with the body it orbits below it.
+        /// </summary>
+        internal static Vector3 ToggleTargetHorizonDir(bool hasRemembered, Vector3 remembered, Vector3 current)
+        {
+            float rl = Length(remembered);
+            if (hasRemembered && rl > 1e-6f && !float.IsInfinity(rl))
+                return new Vector3(remembered.x / rl, remembered.y / rl, remembered.z / rl);
+            float hx = current.x, hz = current.z;
+            float hl = (float)Math.Sqrt(hx * hx + hz * hz);
+            if (!(hl > 1e-4f) || float.IsInfinity(hl))
+            {
+                hx = 0f;
+                hz = -1f;
+                hl = 1f;
+            }
+            double e = ToggleDefaultElevationDeg * Math.PI / 180.0;
+            float c = (float)Math.Cos(e), sn = (float)Math.Sin(e);
+            return new Vector3(hx / hl * c, sn, hz / hl * c);
+        }
+
         /// <summary>The angle between two directions in degrees (0 for a zero vector).</summary>
         internal static float AngleBetweenDeg(Vector3 a, Vector3 b)
         {
