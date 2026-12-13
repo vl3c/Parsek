@@ -170,11 +170,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when <paramref name="rec"/> was created by a
-        /// <see cref="BranchPointType.GroundPartPlaced"/> branch point of
-        /// <paramref name="tree"/>.
-        /// </summary>
-        /// <summary>
         /// A committed recording is a placed-part member of its committed tree. The playback
         /// engine's placed-part hold asks this (only for a slot whose clock is between the
         /// placement and its first sample).
@@ -188,6 +183,11 @@ namespace Parsek
             return IsPlacedPartMember(RecordingStore.FindCommittedTreeById(rec.TreeId), rec);
         }
 
+        /// <summary>
+        /// True when <paramref name="rec"/> was created by a
+        /// <see cref="BranchPointType.GroundPartPlaced"/> branch point of
+        /// <paramref name="tree"/>.
+        /// </summary>
         internal static bool IsPlacedPartMember(RecordingTree tree, Recording rec)
         {
             if (tree?.BranchPoints == null || rec == null
