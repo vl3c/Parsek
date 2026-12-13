@@ -112,8 +112,6 @@ namespace Parsek
             this.onRouteTrimmed = onRouteTrimmed;
             frame = new LogTableWindowFrame(WindowIdKey, InputLockId, LogName, "RouteTrim",
                 MinWindowWidth, MinWindowHeight);
-            // The strip keeps its line above the buttons but paints no empty box.
-            tooltipEcho.HideEmptyFrame = true;
         }
 
         public bool IsOpen

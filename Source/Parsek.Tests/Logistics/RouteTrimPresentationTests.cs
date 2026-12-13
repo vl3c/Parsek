@@ -356,18 +356,26 @@ namespace Parsek.Tests.Logistics
                 RouteTrimPresentation.TrimButtonTooltip);
         }
 
-        // catches: the two in-game layout nits coming back: a clipped Cargo cell (the
-        // Docked row's cargo list cut off at the window's right edge) and the empty hover
-        // strip painted as a box above the confirm buttons.
+        // catches: the in-game layout nits coming back: a clipped Cargo cell (the Docked
+        // row's cargo list cut off at the window's right edge), and the hover strip going
+        // missing while nothing is hovered (it is the other windows' TooltipEchoBox, drawn
+        // every frame between the result and hint lines and the buttons).
         [Fact]
-        public void WindowSource_CargoCellWraps_AndEmptyStripPaintsNoBox()
+        public void WindowSource_CargoCellWraps_AndHoverStripAlwaysDrawsAboveTheButtons()
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
                 root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs"));
             src = System.Text.RegularExpressions.Regex.Replace(src, @"//[^\n]*", "");
-            Assert.Contains("tooltipEcho.HideEmptyFrame = true;", src);
+            Assert.Contains("new TooltipEchoBox(TooltipEchoBox.DefaultSpacing, TooltipEchoBox.SingleLine);", src);
+            int body = src.IndexOf("private void DrawWindow(int windowID)", StringComparison.Ordinal);
+            Assert.True(body >= 0, "DrawWindow not found");
+            int results = src.IndexOf("DrawResultLines();", body, StringComparison.Ordinal);
+            int strip = src.IndexOf("tooltipEcho.Draw();", body, StringComparison.Ordinal);
+            int buttons = src.IndexOf("DrawButtons();", body, StringComparison.Ordinal);
+            Assert.True(results > body && strip > results && buttons > strip,
+                "the hover strip is not drawn between the result lines and the buttons");
             Assert.Contains("cargoCellLabel = new GUIStyle(bodyCellLabel) { wordWrap = true };", src);
             Assert.Contains("mutedCargoCellLabel = new GUIStyle(mutedCellLabel) { wordWrap = true };", src);
             Assert.Contains("row.Greyed ? mutedCargoCellLabel : cargoCellLabel, GUILayout.Width(ColW_Cargo)", src);

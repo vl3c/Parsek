@@ -1588,7 +1588,8 @@ undock (`After undocking from <stop>`, never tickable). A create form starts wit
 ticked but that last row; a trim form with the route's current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
 delivers where, one run's time) or the selection's refusal, then at most one amber warning (a
-delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip and
+delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip
+(the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
 confirm buttons with the reason as their hover. The window closes itself when a trim form's
 route is deleted, goes dormant, leaves Paused or starts a run, when a create form's tree is
