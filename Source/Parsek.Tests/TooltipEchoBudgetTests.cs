@@ -165,6 +165,10 @@ namespace Parsek.Tests
             // (the strip's marquee carries the long ones) and the caret hovers are consts
             // picked at runtime; ProfileButtonAndCaretHovers_FitTheirStrips pins those.
             yield return new object[] { "UI/MissionProfileWindowUI.cs", 1160f, 0, TooltipEchoBox.SingleLine };
+            // Route Trim (RouteTrimWindowUI): first-open DefaultWindowWidth = 980. Single-line
+            // strip; floor 0 - its hovers are RouteTrimPresentation consts and runtime row
+            // hovers; RouteTrimHovers_FitTheirStrips pins the consts.
+            yield return new object[] { "UI/RouteTrimWindowUI.cs", RouteTrimWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.SingleLine };
             // Test runner (Settings-launched) and the global Ctrl+Shift+T twin: 440.
             yield return new object[] { "UI/TestRunnerUI.cs", 440f, 3, TooltipEchoBox.DoubleLine };
             yield return new object[] { "InGameTests/TestRunnerShortcut.cs", 440f, 2, TooltipEchoBox.DoubleLine };
@@ -232,6 +236,50 @@ namespace Parsek.Tests
             foreach (string caret in new[] { MissionProfileWindowUI.CaretExpandedTooltip,
                                              MissionProfileWindowUI.CaretCollapsedTooltip })
                 Assert.True(caret.Length <= profileBudget, caret);
+        }
+
+        // catches: the Route Trim window's button and row hovers (RouteTrimPresentation
+        // consts and refusal sentences, which the literal scan cannot see) outgrowing its
+        // single-line strip, and the Logistics detail block's Trim... hovers outgrowing the
+        // Logistics strip.
+        [Fact]
+        public void RouteTrimHovers_FitTheirStrips()
+        {
+            int trimBudget = BudgetChars(RouteTrimWindowUI.DefaultWindowWidth, TooltipEchoBox.SingleLine);
+            var windowTexts = new List<string>
+            {
+                RouteTrimPresentation.ApplyTooltip, RouteTrimPresentation.CreatePausedTooltip,
+                RouteTrimPresentation.CreateActivateTooltip, RouteTrimPresentation.CancelTooltip,
+                RouteTrimPresentation.TailReason, RouteTrimPresentation.DefaultOriginDockedReason,
+                RouteTrimPresentation.DockedNeedsPreviousReason, RouteTrimPresentation.SameAsNowReason,
+                RouteTrimPresentation.NoTargetReason, RouteTrimRefusals.UnknownSentence,
+            };
+            foreach (string token in new[]
+            {
+                RouteTrimRefusals.NothingTicked, RouteTrimRefusals.Gap, RouteTrimRefusals.DockedFirst,
+                RouteTrimRefusals.TailTicked, RouteTrimRefusals.EndsWithoutStop, RouteTrimRefusals.EndsAtMining,
+                RouteTrimRefusals.BreaksLink,
+            })
+                windowTexts.Add(RouteTrimRefusals.Sentence(token));
+            foreach (string text in windowTexts)
+            {
+                Assert.DoesNotContain("\n", text);
+                Assert.True(text.Length <= trimBudget, text);
+            }
+
+            int logisticsBudget = BudgetChars(1556f, TooltipEchoBox.SingleLine);
+            var buttonTexts = new List<string> { RouteTrimPresentation.TrimButtonTooltip };
+            foreach (string token in new[]
+            {
+                RouteTrimRefusals.RouteNotPaused, RouteTrimRefusals.RunInFlight,
+                RouteTrimRefusals.RouteDormant, RouteTrimRefusals.SourceMissing, RouteTrimRefusals.RouteMissing,
+            })
+                buttonTexts.Add(RouteTrimPresentation.TrimButtonDisabledReason(token));
+            foreach (string text in buttonTexts)
+            {
+                Assert.DoesNotContain("\n", text);
+                Assert.True(text.Length <= logisticsBudget, text);
+            }
         }
 
         // catches: the looped station dock's cancel reason (step 6, StationLoopCancel; composed

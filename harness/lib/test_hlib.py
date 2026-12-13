@@ -23326,6 +23326,83 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         errors = hlib.validate_ui_action_step(5, dict(ok, confirm="Warp"))
         self.assertTrue(any("warp-confirm-arg-invalid" in e for e in errors), errors)
 
+    # ---- op=trim: the Route Trim window (plan-route-loop-start-choice.md 2.7) ----
+
+    def test_the_trim_op_vocabulary_mirrors_the_c_sharp(self):
+        """Reads OUTSIDE harness/. The three arg keys, the four press tokens and the
+        refusal reasons of TestCommandUiRouteTrim, read off its const declarations
+        (comment-stripped): a key or token renamed on one side alone validates here and
+        is a typed REJECTED after a whole KSP boot."""
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandUiRouteTrim.cs")
+        self.assertTrue(os.path.isfile(path),
+                        "the C# route trim half moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            text = "\n".join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', text))
+        self.assertEqual(hlib.UIROUTETRIM_ROW_KEY, consts["RowArg"])
+        self.assertEqual(hlib.UIROUTETRIM_TICK_KEY, consts["TickArg"])
+        self.assertEqual(hlib.UIROUTETRIM_PRESS_KEY, consts["PressArg"])
+        self.assertEqual(hlib.UIROUTETRIM_PRESS_VALUES,
+                         tuple(consts[k] for k in ("PressApplyToken", "PressCreatePausedToken",
+                                                   "PressCreateActivateToken",
+                                                   "PressCancelToken")))
+        reasons = {v for k, v in consts.items() if k.endswith("Reason")}
+        self.assertEqual({"trim-unsupported-window", "trim-arg-conflict",
+                          "trim-tick-arg-missing", "trim-row-invalid", "trim-tick-invalid",
+                          "trim-press-invalid", "routetrim-not-open"}, reasons)
+        op_path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandUiAction.cs")
+        with open(op_path, encoding="utf-8-sig") as fh:
+            op_text = fh.read()
+        self.assertIn('TrimOpToken = "trim"', op_text)
+        self.assertIn('RouteTrimWindow = "routetrim"', op_text)
+
+    def test_trim_validates_its_three_forms(self):
+        ok = {"op": "trim", "window": "routetrim"}
+        self.assertEqual([], hlib.validate_ui_action_step(0, ok))
+        self.assertEqual([], hlib.validate_ui_action_step(
+            1, dict(ok, trimRow="2", trimTick="false")))
+        self.assertEqual([], hlib.validate_ui_action_step(2, dict(ok, trimPress="cancel")))
+        errors = hlib.validate_ui_action_step(3, {"op": "trim"})
+        self.assertTrue(any("window-arg-missing" in e for e in errors), errors)
+        errors = hlib.validate_ui_action_step(4, {"op": "trim", "window": "logistics"})
+        self.assertTrue(any("trim-unsupported-window" in e for e in errors), errors)
+        errors = hlib.validate_ui_action_step(
+            5, dict(ok, trimPress="apply", trimRow="1", trimTick="true"))
+        self.assertTrue(any("trim-arg-conflict" in e for e in errors), errors)
+        errors = hlib.validate_ui_action_step(6, dict(ok, trimRow="1"))
+        self.assertTrue(any("trim-tick-arg-missing" in e for e in errors), errors)
+        errors = hlib.validate_ui_action_step(7, dict(ok, trimRow="-1", trimTick="true"))
+        self.assertTrue(any("trim-row-invalid" in e for e in errors), errors)
+        errors = hlib.validate_ui_action_step(
+            8, {"op": "open", "window": "routetrim", "trimPress": "cancel"})
+        self.assertTrue(any("only op=trim reads it" in e for e in errors), errors)
+
+    def test_target_routetrim_takes_route_or_mission_not_both(self):
+        self.assertEqual([], hlib.validate_ui_action_step(
+            0, {"op": "target", "window": "routetrim", "route": "abc"}))
+        self.assertEqual([], hlib.validate_ui_action_step(
+            1, {"op": "target", "window": "routetrim", "mission": "abc"}))
+        errors = hlib.validate_ui_action_step(2, {"op": "target", "window": "routetrim"})
+        self.assertTrue(any("target-arg-missing" in e for e in errors), errors)
+        errors = hlib.validate_ui_action_step(
+            3, {"op": "target", "window": "routetrim", "route": "a", "mission": "b"})
+        self.assertTrue(any("target-route-and-mission" in e for e in errors), errors)
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandUiState.cs")
+        with open(path, encoding="utf-8-sig") as fh:
+            text = fh.read()
+        self.assertIn('TargetRouteAndMissionReason = "target-route-and-mission"', text)
+        self.assertIn('TargetNotACandidateReason = "target-not-a-candidate"', text)
+
+    def test_the_create_route_confirm_is_no_longer_raisable(self):
+        """The Create Route confirm became the Route Trim window's create form, so
+        `popup=createroute` is outside the closed popup set."""
+        self.assertNotIn("createroute", hlib.UIACTION_POPUP_VALUES)
+        owner, allowed = hlib.VERB_SCOPED_CLOSED_ARGS[hlib.UIACTION_POPUP_KEY]
+        self.assertEqual("UiAction", owner)
+        self.assertNotIn("createroute", allowed)
+        self.assertEqual(("UiAction", hlib.UIROUTETRIM_PRESS_VALUES),
+                         hlib.VERB_SCOPED_CLOSED_ARGS[hlib.UIROUTETRIM_PRESS_KEY])
+
     # ---- op=mock: the GUI state gallery primitive (P1) ----
 
     def test_the_mock_op_vocabularies_mirror_the_c_sharp_tables(self):

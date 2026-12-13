@@ -117,9 +117,11 @@ namespace Parsek.Tests
                                             "mock",
                                             // Presses the Real Spawn Control row warp
                                             // button through its own click body.
-                                            "warp" })
+                                            "warp",
+                                            // Drives the Route Trim window's form.
+                                            "trim" })
                 Assert.Contains(token, listed.Split(','));
-            Assert.Equal(22, listed.Split(',').Length);
+            Assert.Equal(23, listed.Split(',').Length);
         }
 
         [Theory]
@@ -139,6 +141,7 @@ namespace Parsek.Tests
         [InlineData(14, false)]  // raise - a uGUI popup; it takes popup=, not window=
         [InlineData(15, false)]  // dismiss - the same
         [InlineData(23, true)]   // warp - the spawncontrol row button
+        [InlineData(24, true)]   // trim - the Route Trim window's form
         public void OpNeedsWindow_MatchesTheOpsThatNameOne(int op, bool needs)
         {
             Assert.Equal(needs, TestCommandUiAction.OpNeedsWindow((UiActionOp)op));
@@ -215,7 +218,8 @@ namespace Parsek.Tests
             // for at all.
             Assert.Equal(
                 new[] { "main", "missions", "timeline", "kerbals", "logistics",
-                        "structure", "routehistory", "profile", "settings", "spawncontrol",
+                        "structure", "routehistory", "profile", "routetrim", "settings",
+                        "spawncontrol",
                         "testrunner", "testrunnerglobal" },
                 TestCommandUiAction.Windows.Select(w => w.Name).ToArray());
         }

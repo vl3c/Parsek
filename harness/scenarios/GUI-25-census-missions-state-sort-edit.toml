@@ -99,9 +99,11 @@ tier = "operator"
 # TWO REFUSALS ARE DECLARED RATHER THAN AVOIDED, and both are the gate working. This host
 # carries NO dormant route (the dormant list is disjoint from the committed one) and NO
 # live route candidate (its eligible trees have already become routes - GUI-13's header
-# derives the same fact from the other side), so `popup=deletedormantroute` and
-# `popup=createroute` each answer `REJECTED dialog-target-unavailable`. The Create Route
-# confirm's own picture is GUI-26's, on the candidate-carrying host. The Delete Dormant
+# derives the same fact from the other side), so `popup=deletedormantroute` answers
+# `REJECTED dialog-target-unavailable` and the Route Trim window's create form
+# (`op=target window=routetrim mission=`, which replaced the Create Route confirm on
+# 2026-12-12) answers `REJECTED target-not-a-candidate`. The create form's own picture is
+# GUI-26's, on the candidate-carrying host. The Delete Dormant
 # Route confirm has NO host in the committed set at all and is filed as
 # GUI-CENSUS-NO-FIXTURE-CARRIES-A-DORMANT-ROUTE.
 #
@@ -230,7 +232,7 @@ steps = [
   # --- the two refusals this host owns by construction (see the header). Declared, not
   # avoided: each names what the fixture does not carry.
   { cmd = "UiAction", args = { op = "raise", popup = "deletedormantroute" }, expect = "REJECTED" },
-  { cmd = "UiAction", args = { op = "raise", popup = "createroute" }, expect = "REJECTED" },
+  { cmd = "UiAction", args = { op = "target", window = "routetrim", mission = "e652acdafdfb438081972b1b15e31d1a" }, expect = "REJECTED" },
 
   # --- THE ROUND-TRIP LINK AND A NON-1x CADENCE, the two route states the Logistics
   # detail panel has never drawn: the `Round-trip linked to '<name>'` note and an ENABLED
@@ -276,9 +278,9 @@ count = { min = 1 }
 # THE TWO REFUSALS ARE PINNED BY REASON, so a fixture that grew a dormant route or a live
 # candidate reds this lane instead of silently photographing a dialog under no label.
 required = [
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=advanced windows=12 open=1 openWindows=main",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=advanced windows=12 open=2 openWindows=main,missions",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=advanced windows=12 open=2 openWindows=main,logistics",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=advanced windows=13 open=1 openWindows=main",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=advanced windows=13 open=2 openWindows=main,missions",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=advanced windows=13 open=2 openWindows=main,logistics",
 
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction sort window=missions tab=recordings column=name dir=desc changed=true frames=[0-9]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction sort window=missions tab=recordings column=duration dir=asc changed=true frames=[0-9]+",
@@ -297,7 +299,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dialog open=true count=1 name=ParsekLogisticsDeleteRouteConfirm ",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=deleteroute press=- open=false",
   "\\[Parsek\\]\\[WARN\\]\\[TestCommands\\] uiaction rejected reason=dialog-target-unavailable popup=deletedormantroute",
-  "\\[Parsek\\]\\[WARN\\]\\[TestCommands\\] uiaction rejected reason=dialog-target-unavailable popup=createroute",
+  "\\[Parsek\\]\\[WARN\\]\\[TestCommands\\] uiaction rejected reason=target-not-a-candidate window=routetrim ",
 
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] routecommand complete action=link route=8f644e71b1164df3bb735330127d2ee7 partner=71a983a16dc04d78bc2a2b90f1d184b0 .*linked=71a983a16dc04d78bc2a2b90f1d184b0",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] routecommand complete action=unlink route=8f644e71b1164df3bb735330127d2ee7 ",

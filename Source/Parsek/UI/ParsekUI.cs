@@ -87,6 +87,8 @@ namespace Parsek
         private IStructureLogWindow routeHistoryUI;
         // The Mission Profile window (one instance, retargeted per mission).
         private IMissionProfileWindow missionProfileUI;
+        // The Route Trim window (a route's Trim... and a candidate's Create route).
+        private IRouteTrimWindow routeTrimUI;
 
         // Logistics window (v0 — Supply Routes tab + Send Once button)
         private ILogisticsWindow logisticsUI;
@@ -212,6 +214,7 @@ namespace Parsek
             this.structureListUI = windows.StructureList;
             this.routeHistoryUI = windows.RouteHistory;
             this.missionProfileUI = windows.MissionProfile;
+            this.routeTrimUI = windows.RouteTrim;
             activeInstance = this;
             InitializeAppliedUiComplexityModeFromSettings();
             timelineUI.SubscribeTimelineDataChanged();
@@ -235,6 +238,7 @@ namespace Parsek
             this.structureListUI = windows.StructureList;
             this.routeHistoryUI = windows.RouteHistory;
             this.missionProfileUI = windows.MissionProfile;
+            this.routeTrimUI = windows.RouteTrim;
             activeInstance = this;
             InitializeAppliedUiComplexityModeFromSettings();
             timelineUI.SubscribeTimelineDataChanged();
@@ -560,7 +564,9 @@ namespace Parsek
         /// window), <c>structureListUI</c> (the Mission Log, reachable from the Missions
         /// rows), <c>routeHistoryUI</c> (the Route History, reachable from every Logistics
         /// route's Log in both modes), <c>missionProfileUI</c> (the Mission Profile, reachable
-        /// from every mission's Profile button in both modes), <c>kerbalsUI</c> (drawn in Basic since the 2026-09-22 owner
+        /// from every mission's Profile button in both modes), <c>routeTrimUI</c> (the Route Trim
+        /// window, reachable from a route's Trim... and a candidate's Create route in both
+        /// modes), <c>kerbalsUI</c> (drawn in Basic since the 2026-09-22 owner
         /// re-ruling: it is the only surface that explains why a reserved kerbal is
         /// missing from stock crew assignment), and the ungated <c>timelineUI</c> /
         /// <c>logisticsUI</c> / <c>settingsUI</c> / <c>missionsUI</c>.</para>
@@ -945,6 +951,7 @@ namespace Parsek
             structureListUI.DrawIfOpen(mainWindowRect);
             routeHistoryUI.DrawIfOpen(mainWindowRect);
             missionProfileUI.DrawIfOpen(mainWindowRect);
+            routeTrimUI.DrawIfOpen(mainWindowRect);
         }
 
         /// <summary>Opens the Route History window on one supply route (the route's Log
@@ -2007,6 +2014,7 @@ namespace Parsek
             structureListUI.ReleaseInputLock();
             routeHistoryUI.ReleaseInputLock();
             missionProfileUI.ReleaseInputLock();
+            routeTrimUI.ReleaseInputLock();
             ResetCachedWindowStylesForSceneChange();
             // Map marker resources (icon atlas, fallback diamond, label style) are
             // owned by MapMarkerRenderer and reset per scene via ResetForSceneChange.

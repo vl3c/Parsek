@@ -211,7 +211,7 @@ namespace Parsek
             => NearMissGroupKeyPrefix + (group?.Key ?? "<none>");
 
         /// <summary>
-        /// One reason: a caret line "No dock was recorded (18): A, B, C ..." whose hover
+        /// One reason: a caret line "Did not end with an undocking (18): A, B, C ..." whose hover
         /// names every mission (cut with "+N more" to the strip). Opened, the full reason
         /// sentence once (only when every mission shares it and it says more than the short
         /// reason), then one row per mission with its own Dismiss in the candidates' Interact

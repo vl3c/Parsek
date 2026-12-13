@@ -257,7 +257,8 @@ namespace Parsek.TestCommands
         internal const string ExpandStateWithBulkKeyReason = "expand-state-with-bulk-key";
 
         /// <summary><c>op=target</c> against a window with no targeted opener. The ones
-        /// that have one: <c>structure</c>, <c>routehistory</c> and <c>profile</c>.</summary>
+        /// that have one: <c>structure</c>, <c>routehistory</c>, <c>profile</c> and
+        /// <c>routetrim</c>.</summary>
         internal const string TargetUnsupportedWindowReason = "target-unsupported-window";
 
         /// <summary>No <c>mission=</c>.</summary>
@@ -273,6 +274,20 @@ namespace Parsek.TestCommands
         /// <summary>The named mission does not exist. The message lists what
         /// does.</summary>
         internal const string TargetNotFoundReason = "target-not-found";
+
+        /// <summary><c>op=target window=routetrim</c> with both <c>route=</c> and
+        /// <c>mission=</c>: the trim form and the create form are different targets.</summary>
+        internal const string TargetRouteAndMissionReason = "target-route-and-mission";
+
+        /// <summary><c>op=target window=routetrim mission=</c> named a mission that is not a
+        /// route candidate the Logistics window is drawing (open it first: the candidate
+        /// list is read off its cache, as the raise resolver reads it).</summary>
+        internal const string TargetNotACandidateReason = "target-not-a-candidate";
+
+        /// <summary>The Route Trim window refused to open on the target; the message
+        /// carries the window's own refusal token (a route that is not Paused, a run under
+        /// way, a dormant route, its mission gone, no sections).</summary>
+        internal const string TargetOpenRefusedReason = "target-open-refused";
 
         // ----- run: reject reasons -----
         //
@@ -419,13 +434,36 @@ namespace Parsek.TestCommands
         /// Log (<c>structure</c>) and the Mission Profile (<c>profile</c>) take
         /// <c>mission=</c> (a <c>route=</c> there is refused:
         /// a route's history is its own window), the Route History (<c>routehistory</c>)
-        /// takes <c>route=</c>.</summary>
+        /// takes <c>route=</c>, and the Route Trim window (<c>routetrim</c>) takes exactly
+        /// one of the two: <c>route=</c> for the trim form, <c>mission=</c> for a drawn
+        /// candidate's create form.</summary>
         internal static bool TryParseTarget(string window, string rawMission, string rawRoute,
                                             out UiTargetKind kind, out string value,
                                             out string rejectReason)
         {
             kind = UiTargetKind.Mission;
             value = null;
+            if (window == TestCommandUiAction.RouteTrimWindow)
+            {
+                // The Route Trim window takes either selector: route= opens a stored route's
+                // trim form, mission= a drawn candidate's create form. Exactly one.
+                bool hasRoute = !string.IsNullOrEmpty(rawRoute);
+                bool hasMission = !string.IsNullOrEmpty(rawMission);
+                if (hasRoute && hasMission)
+                {
+                    rejectReason = TargetRouteAndMissionReason;
+                    return false;
+                }
+                if (!hasRoute && !hasMission)
+                {
+                    rejectReason = TargetArgMissingReason;
+                    return false;
+                }
+                kind = hasRoute ? UiTargetKind.Route : UiTargetKind.Mission;
+                value = hasRoute ? rawRoute : rawMission;
+                rejectReason = null;
+                return true;
+            }
             if (window == TestCommandUiAction.RouteHistoryWindow)
             {
                 kind = UiTargetKind.Route;

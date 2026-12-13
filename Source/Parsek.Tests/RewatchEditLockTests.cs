@@ -411,7 +411,7 @@ namespace Parsek.Tests
                 new object[] { "LogisticsWindowUI.Actions.cs", "void ApplyPendingActions(", refuse },
                 new object[] { "LogisticsWindowUI.Actions.cs", "void SpawnDeleteRouteConfirmation(", refuse },
                 new object[] { "LogisticsWindowUI.Actions.cs", "void SpawnDeleteDormantRouteConfirmation(", refuse },
-                new object[] { "LogisticsWindowUI.Actions.cs", "void HandleCreateRouteChoice(", refuse },
+                new object[] { "LogisticsWindowUI.Actions.cs", "string HandleCreateRouteChoice(", refuse },
                 new object[] { "LogisticsWindowUI.Actions.cs", "void ApplyConfirmedUpdateParts(", refuse },
                 new object[] { "LogisticsWindowUI.Rows.cs", "void DrawRouteInteractCell(", grey },
                 new object[] { "LogisticsWindowUI.Rows.cs", "void DrawIntervalCell(", grey },
@@ -430,6 +430,10 @@ namespace Parsek.Tests
                 new object[] { "LogisticsWindowUI.LinkPicker.cs", "void OpenLinkPicker(", refuse },
                 new object[] { "LogisticsWindowUI.LinkPicker.cs", "void DrawLinkPickerContents(", refuse },
                 new object[] { "LogisticsWindowUI.MainWindowSection.cs", "void DrawMainWindowSection(", grey },
+                // Route Trim window
+                new object[] { "RouteTrimWindowUI.cs", "void DrawTable(", refuse },
+                new object[] { "RouteTrimWindowUI.cs", "bool PressApply(", refuse },
+                new object[] { "RouteTrimWindowUI.cs", "void DrawConfirmButton(", grey },
                 // Settings: the auto-launch period lives in persistent.sfs (GameParameters)
                 new object[] { "SettingsWindowUI.cs", "void DrawSettingsWindow(", grey },
                 new object[] { "SettingsWindowUI.cs", "void DrawLoopingSettings(", grey },

@@ -352,7 +352,7 @@ namespace Parsek.TestCommands
                 string detail = reject == TestCommandUiState.TargetUnsupportedWindowReason
                     ? $"{reject} window={spec.Name} "
                       + $"valid={TestCommandUiAction.StructureWindow},{TestCommandUiAction.RouteHistoryWindow},"
-                      + $"{TestCommandUiAction.ProfileWindow}"
+                      + $"{TestCommandUiAction.ProfileWindow},{TestCommandUiAction.RouteTrimWindow}"
                     : reject == TestCommandUiState.TargetRouteRetiredReason
                         ? $"{reject} window={spec.Name} use=window:{TestCommandUiAction.RouteHistoryWindow}"
                         : $"{reject} window={spec.Name}";
@@ -365,6 +365,11 @@ namespace Parsek.TestCommands
             if (spec.Name == TestCommandUiAction.ProfileWindow)
             {
                 UiActionTargetProfile(cmd, ui, spec, kind);
+                return;
+            }
+            if (spec.Name == TestCommandUiAction.RouteTrimWindow)
+            {
+                UiActionTargetRouteTrim(ui, spec, kind, wanted);
                 return;
             }
 
@@ -444,6 +449,94 @@ namespace Parsek.TestCommands
             SetExecResult(PendingVerdict, null, null);
         }
 
+        // The Route Trim window, through the production openers its two buttons call: a
+        // stored route's Trim... (route=) or a drawn candidate's Create route (mission=,
+        // resolved like the Log's and matched against the Logistics window's candidate cache).
+        private void UiActionTargetRouteTrim(ParsekUI ui, UiWindowSpec spec, UiTargetKind kind,
+                                             string wanted)
+        {
+            RouteTrimWindowUI window = ParsekWindowSet.Of(ui).GetRouteTrimUI();
+            string resolvedId;
+            string title;
+            string refusal;
+            if (kind == UiTargetKind.Route)
+            {
+                if (!TryResolveRouteTarget(wanted, out resolvedId, out title,
+                                           out List<string> routeCandidates))
+                {
+                    RejectTargetNotFound(kind, wanted, routeCandidates);
+                    return;
+                }
+                refusal = window.OpenForRoute(resolvedId);
+            }
+            else
+            {
+                if (!TryResolveMissionTarget(wanted, out resolvedId, out _, out title,
+                                             out List<string> candidates))
+                {
+                    RejectTargetNotFound(kind, wanted, candidates);
+                    return;
+                }
+                Logistics.RouteCandidate candidate = FindDrawnRouteCandidate(resolvedId, out int drawn);
+                if (candidate == null)
+                {
+                    ParsekLog.Warn(Tag, "uiaction rejected reason="
+                        + TestCommandUiState.TargetNotACandidateReason
+                        + $" window={spec.Name} tree={resolvedId} drawnCandidates={Int(drawn)}");
+                    SetExecResult("REJECTED", null,
+                        $"{TestCommandUiState.TargetNotACandidateReason} window={spec.Name} "
+                        + $"tree={resolvedId} drawnCandidates={Int(drawn)}");
+                    return;
+                }
+                refusal = window.OpenForCandidate(candidate);
+            }
+            if (refusal != null)
+            {
+                ParsekLog.Warn(Tag, "uiaction rejected reason="
+                    + TestCommandUiState.TargetOpenRefusedReason
+                    + $" window={spec.Name} target={TestCommandUiState.TargetKindToken(kind)} "
+                    + $"id={resolvedId} refusal={refusal}");
+                SetExecResult("REJECTED", null,
+                    $"{TestCommandUiState.TargetOpenRefusedReason} window={spec.Name} "
+                    + $"id={resolvedId} refusal={refusal}");
+                return;
+            }
+            uiActionPending = new UiActionPending
+            {
+                Op = UiActionOp.Target,
+                Window = spec.Name,
+                StartFrame = Time.frameCount,
+                TargetKind = kind,
+                TargetId = resolvedId,
+                TargetTitle = title,
+                TargetSteps = window.RowCountForTesting,
+            };
+            ParsekLog.Info(Tag, $"uiaction target initiated window={spec.Name} "
+                + $"target={TestCommandUiState.TargetKindToken(kind)} id={resolvedId} "
+                + $"title={title} steps={Int(window.RowCountForTesting)} "
+                + "(awaiting one drawn frame)");
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        /// <summary>The candidate of tree <paramref name="treeId"/> among those the Logistics
+        /// window is drawing (its throttled cache, the raise resolver's source), or null.</summary>
+        private static Logistics.RouteCandidate FindDrawnRouteCandidate(string treeId, out int drawn)
+        {
+            drawn = 0;
+            ParsekUI ui = ParsekUI.ActiveInstance;
+            LogisticsWindowUI window = ui != null ? ParsekWindowSet.Of(ui).GetLogisticsUI() : null;
+            IReadOnlyList<Logistics.RouteCandidate> cached = window?.CachedCandidatesForTesting;
+            drawn = cached != null ? cached.Count : 0;
+            for (int i = 0; i < drawn; i++)
+            {
+                Logistics.RouteCandidate c = cached[i];
+                if (c?.Tree != null && c.Analysis != null
+                    && string.Equals(c.Tree.Id, treeId, StringComparison.Ordinal))
+                    return c;
+            }
+            return null;
+        }
+
         private void RejectTargetNotFound(UiTargetKind kind, string wanted,
                                           List<string> candidates)
         {
@@ -461,13 +554,16 @@ namespace Parsek.TestCommands
                                             UiActionPending pending)
         {
             bool isProfile = pending.Window == TestCommandUiAction.ProfileWindow;
+            bool isRouteTrim = pending.Window == TestCommandUiAction.RouteTrimWindow;
             MissionProfileWindowUI profile = isProfile
                 ? ParsekWindowSet.Of(ctx.Ui).GetMissionProfileUI() : null;
-            StructureListWindowUI structure = isProfile ? null
+            RouteTrimWindowUI routeTrim = isRouteTrim
+                ? ParsekWindowSet.Of(ctx.Ui).GetRouteTrimUI() : null;
+            StructureListWindowUI structure = isProfile || isRouteTrim ? null
                 : pending.TargetKind == UiTargetKind.Route
                     ? ParsekWindowSet.Of(ctx.Ui).GetRouteHistoryUI()
                     : ParsekWindowSet.Of(ctx.Ui).GetStructureListUI();
-            bool open = isProfile ? profile.IsOpen : structure.IsOpen;
+            bool open = isProfile ? profile.IsOpen : isRouteTrim ? routeTrim.IsOpen : structure.IsOpen;
             if (!open)
             {
                 // The opener raised the flag and a drawn frame put it back down. Reported
@@ -482,8 +578,11 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            int steps = isProfile ? profile.StepCountForTesting : structure.StepCountForTesting;
-            string targetMode = isProfile ? profile.TargetModeForTesting : structure.TargetModeForTesting;
+            int steps = isProfile ? profile.StepCountForTesting
+                : isRouteTrim ? routeTrim.RowCountForTesting : structure.StepCountForTesting;
+            string targetMode = isProfile ? profile.TargetModeForTesting
+                : isRouteTrim ? TestCommandUiRouteTrim.ModeToken(routeTrim.ModeForTesting)
+                : structure.TargetModeForTesting;
             ParsekLog.Info(Tag, $"uiaction target window={pending.Window} "
                 + $"target={TestCommandUiState.TargetKindToken(pending.TargetKind)} "
                 + $"id={pending.TargetId} title={pending.TargetTitle} "
