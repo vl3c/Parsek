@@ -1014,6 +1014,8 @@ namespace Parsek
         // Camera follow (watch mode) — extracted to WatchModeController
         internal WatchModeController watchMode;
         internal FarWatchController farWatch;
+        // The watch warp cap (design-far-watch.md 8.6): near and far watch alike.
+        private WatchWarpCapController watchWarpCap;
         internal WatchModeController WatchMode => watchMode;
 
         // UI
@@ -1388,6 +1390,7 @@ namespace Parsek
             // Far watch (camera drone, design-far-watch.md); reachable only through the seam in step 2.
             farWatch = new FarWatchController(this);
             GameEvents.onVesselSwitching.Add(OnVesselSwitchingForFarWatch);
+            watchWarpCap = new WatchWarpCapController(this);
 
             // Ghost playback engine + policy (T25 extraction)
             engine = new GhostPlaybackEngine(Positioner);
@@ -1473,6 +1476,8 @@ namespace Parsek
 
             // Far watch per-frame waits and the camera net (design-far-watch.md 7.5).
             farWatch?.Update();
+            // The watch warp cap: a rate above it goes down while a ghost is watched.
+            watchWarpCap?.Tick();
 
             // Frame F+1 of a Real Spawn Control placement jump: FixedUpdate has run since the
             // clock set, so body rotation and Zup are the new clock's.
@@ -3346,6 +3351,21 @@ namespace Parsek
         }
 
         internal FarWatchController FarWatch => farWatch;
+        internal WatchWarpCapController WatchWarpCap => watchWarpCap;
+
+        /// <summary>
+        /// Game seconds until the watched ghost's next watch warp cap stretch (0 inside one),
+        /// NaN when none is ahead or nothing is watched. The rewatch jump reads it here so it
+        /// does not name the controller.
+        /// </summary>
+        internal double WatchWarpCapSecondsAhead()
+        {
+            WatchWarpCapWindow window;
+            Recording rec;
+            return watchWarpCap != null && watchWarpCap.TryGetWindow(out window, out rec)
+                ? window.SecondsToCap
+                : double.NaN;
+        }
 
         /// <summary>The watch camera's mode toggle reaches the far watch through here, so the
         /// watch controller does not name the far watch's type (the architecture knot).</summary>

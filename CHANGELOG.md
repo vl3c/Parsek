@@ -60,6 +60,8 @@ Not released yet.
 
 ### Changed
 
+- **While you watch a ghost, warp stops at 1000x as it takes off, lands, drives or docks,** with a
+  message why; orbits, transfers and resting ghosts warp at any rate. (WATCH-WARP-CAP)
 - **A supply route's row has a Watch button** that follows its delivery ghost in flight; Log moved
   into the route's details, under Rename and Delete.
 - **A mission run by a supply route has a Route button** (was the words "Run by route") that opens

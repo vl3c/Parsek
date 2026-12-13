@@ -59,6 +59,7 @@ namespace Parsek
             (new[] { "AutomationFocusLock", "EvaMoveInput" }, "automated testing"),
             (new[] { "CameraDrone", "FarWatch" }, "far watch camera"),
             (new[] { "Rewatch" }, "mission rewatch"),
+            (new[] { "WatchWarpCap" }, "the watch time warp cap"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
         };
 

@@ -36,6 +36,8 @@ namespace Parsek
         private static int jumpLastApplied = -1;
         private static int jumpLastRequested = -1;
         private static double jumpMaxRate = 1.0;
+        // Ladder requests of this jump the watch warp cap held below the rung the jump wanted.
+        private static int jumpCapHeld;
         private static readonly List<double> jumpSeams = new List<double>();
         private static double jumpCurrentSeam = double.NaN;
         private static int jumpSeamsCrossed;
@@ -210,6 +212,7 @@ namespace Parsek
                 jumpStartReal = RealNow();
                 jumpMaxRate = 1.0;
                 jumpSeamsCrossed = 0;
+                jumpCapHeld = 0;
                 jumpLastApplied = -1;
                 jumpLastRequested = -1;
             }
@@ -273,7 +276,9 @@ namespace Parsek
                 Rates = ReadWarpRates(),
                 LowMode = ReadLowWarpMode(),
                 TickRealS = ReadFrameBoundRealS(),
+                CapSecondsAhead = ReadWatchWarpCapSecondsAhead(),
             };
+            inputs.CapAhead = !double.IsNaN(inputs.CapSecondsAhead);
             inputs.CeilingIndex = inputs.Rates != null ? inputs.Rates.Count - 1 : 0;
             RewatchJumpTickResult result = RewatchJumpDrive.DecideTick(inputs);
             switch (result.Step)
@@ -300,16 +305,18 @@ namespace Parsek
                     ReadWarp(out applied, out appliedRate);
                     jumpLastRequested = result.RateIndex;
                     jumpLastApplied = applied;
+                    NoteJumpCapHeld(inputs, result.RateIndex);
                     // The rung's own rate: stock eases an upshift, so the live rate lags the rung.
                     float rungRate = inputs.Rates != null && applied >= 0 && applied < inputs.Rates.Count
                         ? inputs.Rates[applied] : appliedRate;
                     if (rungRate > jumpMaxRate)
                         jumpMaxRate = rungRate;
                     ParsekLog.Verbose(Tag, string.Format(ic,
-                        "Jump ladder requested={0} applied={1} rate={2} instant={3} remainingS={4} seamUT={5} ut={6}",
+                        "Jump ladder requested={0} applied={1} rate={2} instant={3} remainingS={4} seamUT={5} ut={6} capInS={7}",
                         result.RateIndex, applied, appliedRate.ToString("0.##", ic), result.Instant ? "true" : "false",
                         (jumpRequest.TargetUT - now).ToString("F1", ic),
-                        double.IsNaN(seam) ? "none" : RewatchJumpDrive.FormatUT(seam), RewatchJumpDrive.FormatUT(now)));
+                        double.IsNaN(seam) ? "none" : RewatchJumpDrive.FormatUT(seam), RewatchJumpDrive.FormatUT(now),
+                        !inputs.CapAhead ? "none" : inputs.CapSecondsAhead.ToString("F1", ic)));
                     return;
                 }
                 default:
@@ -324,10 +331,10 @@ namespace Parsek
             lastJumpArrivedUT = now;
             lastJumpErrorSeconds = now - jumpRequest.TargetUT;
             ParsekLog.Info(Tag, string.Format(ic,
-                "Jump arrived row={0} ut={1} targetUT={2} errS={3} maxRate={4} seams={5} realS={6} watched={7}",
+                "Jump arrived row={0} ut={1} targetUT={2} errS={3} maxRate={4} seams={5} realS={6} watched={7} capHeld={8}",
                 jumpRequest.RowKey ?? "(ut)", RewatchJumpDrive.FormatUT(now), RewatchJumpDrive.FormatUT(jumpRequest.TargetUT),
                 lastJumpErrorSeconds.ToString("0.00", ic), jumpMaxRate.ToString("0.##", ic), jumpSeamsCrossed,
-                (RealNow() - jumpStartReal).ToString("F1", ic), ReadWatchedRecordingId() ?? "(none)"));
+                (RealNow() - jumpStartReal).ToString("F1", ic), ReadWatchedRecordingId() ?? "(none)", jumpCapHeld));
         }
 
         private static void EndJumpCancelled(string reason)
@@ -362,6 +369,7 @@ namespace Parsek
             jumpLastApplied = -1;
             jumpLastRequested = -1;
             jumpMaxRate = 1.0;
+            jumpCapHeld = 0;
             jumpSeams.Clear();
             jumpCurrentSeam = double.NaN;
             jumpSeamsCrossed = 0;
@@ -459,6 +467,50 @@ namespace Parsek
             catch (Exception)
             {
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Counts a ladder request the watch warp cap held below the rung the jump wanted
+        /// (design-far-watch.md 8.6); the first of a jump is logged.
+        /// </summary>
+        private static void NoteJumpCapHeld(RewatchJumpTickInputs inputs, int requested)
+        {
+            if (!inputs.CapAhead)
+                return;
+            int uncapped = RewatchJumpDrive.SelectRateIndex(inputs.NowUT, inputs.TargetUT, inputs.SeamUT,
+                inputs.Rates, inputs.CeilingIndex, inputs.TickRealS);
+            if (requested >= uncapped)
+                return;
+            jumpCapHeld++;
+            if (jumpCapHeld == 1)
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Jump held by the watch warp cap requested={0} wanted={1} capInS={2} ut={3} watched={4}",
+                    requested, uncapped, inputs.CapSecondsAhead.ToString("F1", ic), RewatchJumpDrive.FormatUT(inputs.NowUT),
+                    ReadWatchedRecordingId() ?? "(none)"));
+        }
+
+        /// <summary>
+        /// Game seconds until the watched ghost's next stretch under the watch warp cap (0 inside
+        /// one), NaN when none is ahead or nothing is watched (design-far-watch.md 8.6).
+        /// </summary>
+        private static double ReadWatchWarpCapSecondsAhead()
+        {
+            return WarpRatesForTesting != null ? double.NaN : ReadWatchWarpCapSecondsAheadCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadWatchWarpCapSecondsAheadCore()
+        {
+            try
+            {
+                return ParsekFlight.Instance != null
+                    ? ParsekFlight.Instance.WatchWarpCapSecondsAhead()
+                    : double.NaN;
+            }
+            catch (Exception)
+            {
+                return double.NaN;
             }
         }
 

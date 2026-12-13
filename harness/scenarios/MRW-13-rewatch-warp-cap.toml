@@ -1,0 +1,161 @@
+schema = 1
+id = "MRW-13-rewatch-warp-cap"
+# =====================================================================================
+# MISSION REWATCH, THE WATCH WARP CAP: WHILE THE WATCHED GHOST IS COMING OUT OF ITS ASCENT
+# A MANUAL WARP STOPS AT 1000x WITH STOCK'S KIND OF MESSAGE, THE SAME WARP RUNS FREE ONCE
+# THE GHOST IS IN ORBIT, AND A PROFILE JUMP INTO THE MINMUS LANDING PLANS ITS SLOWDOWN AROUND
+# THE CAP AND ARRIVES ON TIME.
+#
+# LIVE-PROVEN 2026-12-13: `2026-12-13_2053` PASS attempt 1 (235 s wall, c1-career copy lease, DLL e641f22a
+# from branch claude/project-thread-il5qn6 at ea3fe7402). RE-FLOWN GREEN `2026-12-13_2113` at 8abd777a2
+# (the next-piece look-ahead; DLL 99846feb).
+# AUTHORED 2026-12-13 (todo WATCH-WARP-CAP, docs/dev/design-far-watch.md 8.6; owner requests
+# 2026-12-13 19:03Z - 19:12Z: cap watch / rewatch warp at 1000x while the ghost flies in an
+# atmosphere, is suborbital, drives or walks, and around docking, undocking, EVA exits and
+# boardings; never for a long orbit, transit or rest; manual warp too, with a message "like
+# stock does").
+#
+# HOST: the operator-local fixture `minmus3-c1` of MRW-6 (GITIGNORED, staged on the owner's PC
+# only; tier operator, c1-career). Its committed tree a42f8e2f0d6d438084c8dbf4b9875c51 ("Minmus
+# III - SPL"): launch UT 520154.4, the circularization burn row at 520762.44 (the jump lands 10 s
+# before it, still on the suborbital coast to apoapsis), Entered Minmus SOI 655726.27, the
+# Minmus deorbit burn 1170689.18 and the touchdown 1171374.12 (the jump lands 30 s before it).
+#
+# WHAT IT PROVES (design-far-watch.md 8.6):
+#   1. The cap's stretches are built from the watched recording (`stretches built`).
+#   2. Manual warp (the WarpToUT verb presses TimeWarp.SetRate the way the warp keys do, at up
+#      to 100000x, from 10 s before the circularization burn): the first request above 1000x
+#      is refused while the ghost is on its suborbital path (`refused a request ... granted=1000x`)
+#      and the message posts (`message posted text="Cannot warp faster than 1000x ..."`).
+#   3. Once the burn has lifted the orbit out of the atmosphere the same warp runs at 10000x or
+#      more (`warptout progress ... rate=10000`; the `warptout rate` line prints the live rate
+#      before stock's ease, so it never shows the new rung): an orbit is never capped.
+#   4. A jump across the 5.9 day Minmus coast into the landing sees the descent ahead
+#      (`Jump ladder ... capInS=<seconds>`) and arrives under 1 s from its target, never
+#      cancelled by the cap. Its own slowdown toward the touchdown is already at or under the
+#      cap when the descent starts (first flight 2026-12-13_2022: 1000x at capInS=409.7,
+#      125x at capInS=0.0), so this jump is never HELD: the descent is too short for it.
+#   5. `Rewatch op=stop` restores the folder; careerCompare clean.
+#
+# NOT PROVEN HERE: a jump HELD by the cap (`Jump held by the watch warp cap`, `capHeld=` above
+# 0). Every capped stretch of this flight ends at a recording seam (the optimizer cuts at the
+# environment change that ends it), and the jump already slows to the seam rate (25x) for a
+# seam, so the cap never has to hold it. Second flight 2026-12-13_2043 tried a second Rewatch
+# jumping from the suborbital coast before the circularization burn: the seam sat 31 s ahead
+# (seamUT=520783.6), the jump stayed at 25x and the stretch was over when it crossed. The hold
+# needs a capped stretch with no seam in it (a long flight in an atmosphere, a rover drive);
+# it is xUnit-only (WatchWarpCapTests, the jump's cap cells).
+#
+# LOCAL FIXTURE RULES (harness/fixtures/local-saves/README.md): tier operator; a run without the
+# fixture is refused pre-boot INVALID(staging). Every pin is mechanism-level.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the owner's own flight (no mission is flown here), MRW-6's host.
+#   2 no idle waits: the jumps and one warp are the waits; one 5 s explicit-UT 1x WarpToUT.
+#   3 minimal dwells: 5 s at 1x after the last arrival.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: errS pinned under 1 s on both arrivals.
+#   8 tier: operator (local fixture).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch watch warp cap on the owner's Minmus III lander (operator-local fixture minmus3-c1, c1-career): a manual warp started on the suborbital coast before the circularization burn is refused above 1000x with the stock-style message, then runs at 10000x or more in orbit; a Profile jump into the landing plans its slowdown around the descent and arrives under 1 s from target; op=stop restores the folder and careerCompare is clean."
+instanceProfile = "c1-career"
+tags = ["MRW-13", "rewatch", "far-watch", "watch-mode", "minmus", "career", "save-compare",
+        "warp-rails", "operator-local-fixture", "mission-profile", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/minmus3-c1"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: LoadGame 300 + SaveGame 120 + Rewatch start 420 + two jumps 240 each +
+# the capped warp 300 + the 1x WarpToUT 60 + Rewatch stop 420 + SaveGame 120 + the inert
+# steps = about 2300; runtime 3000.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "mrw13-ref" },                                           expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "start", tree = "a42f8e2f0d6d438084c8dbf4b9875c51" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "Rewatch",    args = { op = "profile", show = "open" },                    label = "pf",  expect = "OK" },
+  # 10 s before the circularization burn: still on the suborbital coast to apoapsis.
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762.44" },     label = "j1", expect = "OK", budget = 240 },
+  # A manual warp at up to 100000x toward the Minmus SOI entry: capped until the burn lifts
+  # the orbit, then free.
+  { cmd = "WarpToUT",   args = { ut = "655700", maxRate = "100000" },                label = "w1",  expect = "OK", budget = 300 },
+  # Into the landing: the jump slows to 1000x for the descent.
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374.12" }, label = "j2", expect = "OK", budget = 240 },
+  { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${j2.ut+5}", maxRate = "1" },                                 expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "profile", show = "close" },                                 expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" },                                       label = "out", expect = "OK", budget = 420 },
+  { cmd = "SaveGame",   args = { name = "mrw13-after" },                                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                          expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw13-ref", candidate = "mrw13-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # The cap's stretches, built from the watched recording.
+  "\\[WatchWarpCap\\] watch warp cap stretches built rec=[0-9a-f]+ vessel=\"[^\"\\n]*\" stretches=[1-9][0-9]* ",
+  "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762\\.44 [^\\n]*errS=-?0\\.[0-9]+ ",
+  # The manual warp on the suborbital coast: refused above the cap rung (1000x on the stock ladder), with the message.
+  "\\[WatchWarpCap\\] watch warp cap refused a request requested=[0-9]{5,}x granted=[0-9]{1,4}x message=True rec=[0-9a-f]+ now=Suborbital ",
+  "\\[WatchWarpCap\\] watch warp cap message posted text=\"Cannot warp faster than [0-9]{1,4}x while [^\"\\n]+ is on a suborbital path\" ",
+  "\\[TestCommands\\] warptout rate requested=[0-9]+ applied=[0-9]+ rate=[0-9]{1,4}(\\.[0-9]+)? [^\\n]*clamped=true",
+  # In orbit the same warp runs free (the progress line reads the live rate after the ease).
+  "\\[TestCommands\\] warptout progress [^\\n]*rate=[1-9][0-9]{4,}(\\.[0-9]+)? rateIndex=[0-9]+ ",
+  # The refusal comes before the free warp.
+  "(?s)\\[WatchWarpCap\\] watch warp cap refused a request [^\\n]*now=Suborbital .*?\\[TestCommands\\] warptout progress [^\\n]*rate=[1-9][0-9]{4,}",
+  # The jump into the landing: the descent seen ahead, on time.
+  "\\[Rewatch\\] Jump ladder requested=[0-9]+ applied=[0-9]+ [^\\n]*capInS=[1-9][0-9]*\\.[0-9]",
+  "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374\\.12 [^\\n]*errS=-?0\\.[0-9]+ [^\\n]*capHeld=[0-9]+",
+  "\\[Rewatch\\] seam: Profile window closed ",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[WatchWarpCap\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[WatchWarpCap\\]",
+  "\\[Rewatch\\] Jump cancelled reason=",
+  "\\[Rewatch\\] Jump refused reason=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Ending reason=",
+  "warptout timeout",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
