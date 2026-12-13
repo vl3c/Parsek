@@ -10569,6 +10569,131 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- placed-part-hold (PLH-1): a placed part's ghost stands from its placement -----
+        //
+        // The subject of lane PLH-1 (todo PLACED-PART-GHOST-LATE-START), on gloops-airshow (pad
+        // vessel, sandbox, save UT 21.16). ONE committed tree in the shape the 2026-12-11 Minmus 9
+        // members have: an EVA kerbal (Bob, Available in the host's roster) whose recording places
+        // a DeployedSeismicSensor, joined by a GroundPartPlaced branch point at the placement. The
+        // member's recording STARTS at the placement (ExplicitStartUT) but its first sample comes
+        // 120 s later, in a SurfaceStationary Absolute section, so its ghost activation start is
+        // that first sample. Both rows are stamped split rule version 4 (organized, as every
+        // current commit leaves them), so the load pass neither merges, cuts nor trims them, and
+        // both end Landed an hour out, past the lane. The part stands about 117 m north of the
+        // pad, outside the 50 m launch-site circle, so the launch-site ghost rule never hides it.
+        //   plh1-kerbal  "Bob Kerman"          EVA, save + 30 s walking to the site, places the
+        //                                       part at save + 60 s, stands beside it to the end;
+        //   plh1-part    "PLH Seismic Sensor"  ExplicitStartUT = save + 60 s (the placement, with
+        //                                       its InventoryPartPlaced event), first sample at
+        //                                       save + 180 s, standing to save + 3600 s.
+
+        internal const double PlacedPartHoldSaveUT = 21.159999999999638;
+        internal const string PlacedPartHoldKerbalRecordingId = "plh1-kerbal";
+        internal const string PlacedPartHoldPartRecordingId = "plh1-part";
+        internal const string PlacedPartHoldBranchPointId = "plh1-placed";
+        internal const string PlacedPartHoldKerbalName = "Bob Kerman";
+        internal const string PlacedPartHoldPartVesselName = "PLH Seismic Sensor";
+        internal const string PlacedPartHoldPartName = "DeployedSeismicSensor";
+        internal const uint PlacedPartHoldKerbalPid = 71000901u;
+        internal const uint PlacedPartHoldPartVesselPid = 71000902u;
+        /// <summary>The placed part is part index 0 of its snapshot (100000 + 0 * 1111).</summary>
+        internal const uint PlacedPartHoldPartPid = 100000u;
+        internal const double PlacedPartHoldKerbalStartOffsetSeconds = 30.0;
+        internal const double PlacedPartHoldPlacementOffsetSeconds = 60.0;
+        internal const double PlacedPartHoldFirstSampleOffsetSeconds = 180.0;
+        internal const double PlacedPartHoldEndOffsetSeconds = 3600.0;
+        internal const double PlacedPartHoldSiteLat = -0.0860;
+        internal const double PlacedPartHoldSiteLon = -74.557683401431589;
+        internal const double PlacedPartHoldSiteAlt = 70.0;
+        /// <summary>The kerbal's walk starts about 30 m south of the site, toward the pad.</summary>
+        internal const double PlacedPartHoldKerbalWalkStartLat = -0.0889;
+        /// <summary>PLH-1's in-gap WarpToUT target (the spec literal): past the placement, before the first sample.</summary>
+        internal const double PlacedPartHoldGapWarpTargetUT = 140.0;
+        /// <summary>PLH-1's second WarpToUT target (the spec literal): past the first sample.</summary>
+        internal const double PlacedPartHoldAfterWarpTargetUT = 240.0;
+
+        /// <summary>The kerbal, the placed part and their GroundPartPlaced branch point.</summary>
+        internal static (RecordingBuilder[] builders, BranchPoint[] branchPoints) PlacedPartHoldPreset(double baseUT)
+        {
+            double kerbalStart = baseUT + PlacedPartHoldKerbalStartOffsetSeconds;
+            double placed = baseUT + PlacedPartHoldPlacementOffsetSeconds;
+            double firstSample = baseUT + PlacedPartHoldFirstSampleOffsetSeconds;
+            double end = baseUT + PlacedPartHoldEndOffsetSeconds;
+            const double besideSiteLat = PlacedPartHoldSiteLat - 0.0002;
+
+            var kerbal = new RecordingBuilder(PlacedPartHoldKerbalName)
+                .WithRecordingId(PlacedPartHoldKerbalRecordingId)
+                .WithVesselPersistentId(PlacedPartHoldKerbalPid)
+                .WithEvaCrewName(PlacedPartHoldKerbalName)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW);
+            kerbal.AddPoint(kerbalStart, PlacedPartHoldKerbalWalkStartLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            kerbal.AddPoint(kerbalStart + 15.0, 0.5 * (PlacedPartHoldKerbalWalkStartLat + besideSiteLat),
+                PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            kerbal.AddPoint(placed, besideSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            kerbal.AddPoint(end, besideSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            kerbal.WithTerminalState((int)TerminalState.Landed);
+            kerbal.WithGhostVisualSnapshot(VesselSnapshotBuilder.EvaKerbal(PlacedPartHoldKerbalName, PlacedPartHoldKerbalPid)
+                .AsLanded(PlacedPartHoldKerbalWalkStartLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt));
+            kerbal.WithVesselSnapshot(VesselSnapshotBuilder.EvaKerbal(PlacedPartHoldKerbalName, PlacedPartHoldKerbalPid)
+                .AsLanded(besideSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt));
+
+            var part = new RecordingBuilder(PlacedPartHoldPartVesselName)
+                .WithRecordingId(PlacedPartHoldPartRecordingId)
+                .WithVesselPersistentId(PlacedPartHoldPartVesselPid)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithExplicitStartUT(placed)
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
+                .AsPlacedGroundPart(PlacedPartHoldPartPid, PlacedPartHoldPartName, placed);
+            part.AddPoint(firstSample, PlacedPartHoldSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            part.AddPoint(end, PlacedPartHoldSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            part.AddTrackSection(
+                SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute,
+                TrackSectionSource.Background, firstSample, end, sampleRateHz: 1.0f);
+            part.WithTerminalState((int)TerminalState.Landed);
+            part.WithTerrainHeightAtEnd(PlacedPartHoldSiteAlt - 0.5);
+            VesselSnapshotBuilder PartSnapshot() => new VesselSnapshotBuilder()
+                .WithName(PlacedPartHoldPartVesselName)
+                .WithPersistentId(PlacedPartHoldPartVesselPid)
+                .AddPart(PlacedPartHoldPartName)
+                .AsLanded(PlacedPartHoldSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            part.WithGhostVisualSnapshot(PartSnapshot());
+            part.WithVesselSnapshot(PartSnapshot());
+
+            BranchPoint bp = ScenarioWriter.GroundPartPlacedBranch(
+                PlacedPartHoldBranchPointId, PlacedPartHoldKerbalRecordingId,
+                PlacedPartHoldPartRecordingId, placed);
+            return (new[] { kerbal, part }, new[] { bp });
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="PlacedPartHoldPreset"/> (the <c>placed-part-hold</c> preset
+        /// behind <c>PLH-1-placed-part-hold-from-placement</c>): one committed two-recording tree,
+        /// no RewindPoint sidecar. The lane's warp targets are literals against gloops-airshow's
+        /// clock, so any other clock is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("placed-part-hold-fixture")]
+        public void InjectPlacedPartHold()
+        {
+            InjectSingleSubjectPreset("placed-part-hold-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - PlacedPartHoldSaveUT) < 1e-3,
+                        "placed-part-hold is clocked against gloops-airshow at UT "
+                        + PlacedPartHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "; the target save reads UT=" + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    var preset = PlacedPartHoldPreset(baseUT);
+                    writer.AddRecordingsAsTree(preset.builders, branchPoints: preset.branchPoints);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + PlacedPartHoldPartVesselName, content);
+                    Assert.Contains("vesselName = " + PlacedPartHoldKerbalName, content);
+                    Assert.Contains("type = " + ((int)BranchPointType.GroundPartPlaced).ToString(CultureInfo.InvariantCulture), content);
+                });
+        }
+
         /// <summary>
         /// Injects ONLY <see cref="DrillHarvestRouteTree"/> (the <c>drill-harvest-route</c>
         /// preset behind <c>HV-1-harvest-route-analysis</c>): the M2 synthetic drill-run

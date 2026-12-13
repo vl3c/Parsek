@@ -1407,7 +1407,10 @@ namespace Parsek.Tests.Generators
                 // segments) leaves the start unset, so the recording's start is its first
                 // sample, as production's finalizer sets it; GetStartUT's 0 would make the
                 // recording start at UT 0, before anything it recorded.
-                ExplicitStartUT = builder.GetPointCount() > 0 ? builder.GetStartUT() : double.NaN,
+                // WithExplicitStartUT overrides it (a placed part's start at its placement).
+                ExplicitStartUT = !double.IsNaN(builder.GetExplicitStartUTOverride())
+                    ? builder.GetExplicitStartUTOverride()
+                    : builder.GetPointCount() > 0 ? builder.GetStartUT() : double.NaN,
                 ExplicitEndUT = builder.GetEndUT(),
                 LoopPlayback = builder.GetLoopPlayback(),
                 LaunchSiteName = builder.GetLaunchSiteName(),
@@ -1420,6 +1423,8 @@ namespace Parsek.Tests.Generators
                 GhostVisualSnapshot = builder.GetGhostVisualSnapshot()?.CreateCopy(),
             };
             rec.GhostSnapshotMode = RecordingSidecarStore.DetermineGhostSnapshotMode(rec);
+            if (builder.GetSplitRuleVersion() > 0)
+                rec.SplitRuleVersion = builder.GetSplitRuleVersion();
 
             int? ts = builder.GetTerminalState();
             if (ts.HasValue)

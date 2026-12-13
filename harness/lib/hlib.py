@@ -515,7 +515,19 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectMeasuredStayMap`.
                                         # No RP. Consumer:
                                         # FRM-4-measured-stay-ellipse.
-                                        "measured-stay-map")
+                                        "measured-stay-map",
+                                        # placed-part-hold: ONE committed
+                                        # tree, an EVA kerbal and the
+                                        # DeployedSeismicSensor he places
+                                        # (a GroundPartPlaced member whose
+                                        # recording starts at the placement,
+                                        # save + 60 s, and whose first
+                                        # sample comes at save + 180 s, on
+                                        # the surface).
+                                        # `--filter InjectPlacedPartHold`.
+                                        # No RP. Consumer:
+                                        # PLH-1-placed-part-hold-from-placement.
+                                        "placed-part-hold")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
