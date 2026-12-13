@@ -187,7 +187,7 @@ namespace Parsek
 
     /// <summary>
     /// Watches the real time between two consecutive flight-scene <c>ParsekFlight.Update</c>
-    /// calls and warns when it exceeds <see cref="GapThresholdSeconds"/>, with the garbage
+    /// calls and logs (Info) when it exceeds <see cref="GapThresholdSeconds"/>, with the garbage
     /// collections and managed heap size across the gap and, when the previous frame ran the
     /// playback flags pass, that pass's numbers (todo PLAYBACK-FLAGS-STALL-UNTIMED). It tells a
     /// stall inside Parsek's flags pass from a stop-the-world collection or a stall elsewhere.
@@ -251,7 +251,7 @@ namespace Parsek
             return warned;
         }
 
-        /// <summary>Whether the real time between two Updates is a gap worth a Warn. Pure.</summary>
+        /// <summary>Whether the real time between two Updates is a gap worth a log line. Pure.</summary>
         internal static bool IsFrameGap(double gapSeconds) =>
             !double.IsNaN(gapSeconds) && gapSeconds > GapThresholdSeconds;
 
@@ -263,7 +263,7 @@ namespace Parsek
         internal static bool PassBelongsToGap(PlaybackFlagsPassSample lastPass, int previousTickFrame) =>
             lastPass.Valid && lastPass.Frame == previousTickFrame;
 
-        /// <summary>The frame-gap Warn text. Pure; invariant culture.</summary>
+        /// <summary>The frame-gap log text. Pure; invariant culture.</summary>
         internal static string FormatFrameGap(double gapSeconds, int fromFrame, int toFrame,
             int gc0Delta, int gc1Delta, int gc2Delta, long totalMemoryBytes,
             bool passInGap, PlaybackFlagsPassSample pass)
