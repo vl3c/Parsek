@@ -455,6 +455,17 @@ namespace Parsek
                     ref extraction, tree, ComputeTimingMemberWindows(memberWindowByIndex, committed),
                     committed, bodyInfo, bodyInfo as IStationGeometrySource);
                 StationLockMemo.Remember(mission.Id, stationLock);
+                // The origin half of the route station hold: a route that starts docked at an
+                // orbital station reads that station against the orbit it was on at the recorded
+                // undock, beside the destination lock and independent of it. Read only; changes no
+                // timing (StationOriginLock).
+                if (StationOriginLock.HasOriginStation(mission))
+                {
+                    StationLockResult originLock = StationOriginLock.Read(
+                        mission, tree, bodyInfo as IStationGeometrySource);
+                    StationLockMemo.Remember(StationOriginLock.MemoKey(mission.Id), originLock);
+                    StationLoopCancel.ObserveRouteBackingOrigin(mission, originLock, committed);
+                }
                 // Looped station dock step 6 (StationLoopCancel): the one station outside the
                 // mission no longer passes the recorded meeting point (Gone / NotAnOrbit /
                 // OtherBody / Moved), so the mission's loop is cancelled: no unit, no ghost,
@@ -2100,7 +2111,14 @@ namespace Parsek
                         // moves, vanishes or shifts phase rebuilds the locked schedule.
                         var stationSource = bodyInfo as IStationGeometrySource;
                         if (stationSource != null)
+                        {
                             sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource)).Append('@');
+                            // A route's origin station: a class change rebuilds the unit, and the
+                            // build reads the origin station again (StationOriginLock).
+                            if (StationOriginLock.HasOriginStation(m))
+                                sb.Append("SO:").Append(StationLockMemo.SignatureToken(
+                                    StationOriginLock.MemoKey(m.Id), stationSource)).Append('@');
+                        }
                     }
                 }
             }

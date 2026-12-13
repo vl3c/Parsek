@@ -77,7 +77,7 @@ namespace Parsek
                     // pointing at Re-scan or Delete.
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
-                    if (!origin && Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
+                    if (Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
                         return StationHoldClause(detail, compact: false);
                     if (IsChainGhostHold(detail))
                         return origin
@@ -413,7 +413,7 @@ namespace Parsek
                 {
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
-                    if (!origin && Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
+                    if (Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
                         return StationHoldClause(detail, compact: true);
                     if (IsChainGhostHold(detail))
                         return origin
@@ -532,31 +532,45 @@ namespace Parsek
         /// The station hold's clause (looped station dock, owner request 2026-12-12: say what
         /// changed, so the player learns that moving the station stopped the route): the cause
         /// the detail carries (<see cref="Logistics.RouteStationOrbitGate.TryParseStationCause"/>),
-        /// long or compact; the generic off-orbit clause when the cause does not parse.
+        /// long or compact, for the route's origin station
+        /// (<see cref="Logistics.RouteStationOrbitGate.IsOriginStationHold"/>) or a stop station;
+        /// the generic off-orbit clause when the cause does not parse.
         /// </summary>
         private static string StationHoldClause(string detail, bool compact)
         {
+            bool origin = Logistics.RouteStationOrbitGate.IsOriginStationHold(detail);
             if (!Logistics.RouteStationOrbitGate.TryParseStationCause(detail, out StationOrbitClass cls, out bool bySpeed))
-                return compact
-                    ? LogisticsHoldClauses.CompactDestinationStationOffOrbit
-                    : LogisticsHoldClauses.DestinationStationOffOrbit;
+                return origin
+                    ? (compact ? LogisticsHoldClauses.CompactOriginStationOffOrbit : LogisticsHoldClauses.OriginStationOffOrbit)
+                    : (compact ? LogisticsHoldClauses.CompactDestinationStationOffOrbit : LogisticsHoldClauses.DestinationStationOffOrbit);
             switch (cls)
             {
                 case StationOrbitClass.Gone:
-                    return compact ? LogisticsHoldClauses.CompactDestinationStationGone
-                        : LogisticsHoldClauses.DestinationStationGone;
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginStationGone : LogisticsHoldClauses.OriginStationGone)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationStationGone : LogisticsHoldClauses.DestinationStationGone);
                 case StationOrbitClass.NotAnOrbit:
-                    return compact ? LogisticsHoldClauses.CompactDestinationStationNotInStableOrbit
-                        : LogisticsHoldClauses.DestinationStationNotInStableOrbit;
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginStationNotInStableOrbit
+                            : LogisticsHoldClauses.OriginStationNotInStableOrbit)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationStationNotInStableOrbit
+                            : LogisticsHoldClauses.DestinationStationNotInStableOrbit);
                 case StationOrbitClass.OtherBody:
-                    return compact ? LogisticsHoldClauses.CompactDestinationStationOrbitsOtherBody
-                        : LogisticsHoldClauses.DestinationStationOrbitsOtherBody;
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginStationOrbitsOtherBody
+                            : LogisticsHoldClauses.OriginStationOrbitsOtherBody)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationStationOrbitsOtherBody
+                            : LogisticsHoldClauses.DestinationStationOrbitsOtherBody);
                 default:
                     if (bySpeed)
-                        return compact ? LogisticsHoldClauses.CompactDestinationStationAtDifferentSpeed
-                            : LogisticsHoldClauses.DestinationStationAtDifferentSpeed;
-                    return compact ? LogisticsHoldClauses.CompactDestinationStationMoved
-                        : LogisticsHoldClauses.DestinationStationMovedOffOrbit;
+                        return origin
+                            ? (compact ? LogisticsHoldClauses.CompactOriginStationAtDifferentSpeed
+                                : LogisticsHoldClauses.OriginStationAtDifferentSpeed)
+                            : (compact ? LogisticsHoldClauses.CompactDestinationStationAtDifferentSpeed
+                                : LogisticsHoldClauses.DestinationStationAtDifferentSpeed);
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginStationMoved : LogisticsHoldClauses.OriginStationMovedOffOrbit)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationStationMoved : LogisticsHoldClauses.DestinationStationMovedOffOrbit);
             }
         }
 

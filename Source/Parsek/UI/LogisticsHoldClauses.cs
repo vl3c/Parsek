@@ -116,6 +116,39 @@ namespace Parsek
         internal const string DestinationStationGone =
             "destination station is gone - the route cannot deliver without it";
 
+        /// <summary>EndpointLost because the station the route starts docked at is no longer on
+        /// the orbit it was on at the recorded undock (the origin station hold,
+        /// <c>origin-endpoint-station-off-orbit</c>) for a cause the detail does not name: it
+        /// comes back by itself.</summary>
+        internal const string OriginStationOffOrbit =
+            "origin station is no longer on the orbit this route was recorded to"
+            + " - deliveries resume when it is back";
+
+        /// <summary>The origin station hold, Moved past the distance limit.</summary>
+        internal const string OriginStationMovedOffOrbit =
+            "origin station was moved off the orbit this route was recorded to"
+            + " - deliveries resume when it is back on it";
+
+        /// <summary>The origin station hold, Moved by the speed check alone: its path still
+        /// passes the undocking point, at a different speed.</summary>
+        internal const string OriginStationAtDifferentSpeed =
+            "origin station now passes the undocking point at a different speed"
+            + " - deliveries resume when it is back on its recorded orbit";
+
+        /// <summary>The origin station hold, OtherBody.</summary>
+        internal const string OriginStationOrbitsOtherBody =
+            "origin station now orbits another body"
+            + " - deliveries resume when it is back on its recorded orbit";
+
+        /// <summary>The origin station hold, NotAnOrbit (landed, or an orbit in the air).</summary>
+        internal const string OriginStationNotInStableOrbit =
+            "origin station is no longer in a stable orbit"
+            + " - deliveries resume when it is back on its recorded orbit";
+
+        /// <summary>The origin station hold, Gone: no live vessel is the station.</summary>
+        internal const string OriginStationGone =
+            "origin station is gone - the route cannot deliver without it";
+
         /// <summary>SourcesStale: the flights the route copies did not resolve this run.</summary>
         internal const string SourceRecordingsUnavailable =
             "a flight this route copies is unavailable right now";
@@ -270,6 +303,24 @@ namespace Parsek
         /// <summary>Compact station hold, Gone.</summary>
         internal const string CompactDestinationStationGone = "station gone";
 
+        /// <summary>Compact origin station hold (cause not named).</summary>
+        internal const string CompactOriginStationOffOrbit = "origin off its recorded orbit";
+
+        /// <summary>Compact origin station hold, Moved past the distance limit.</summary>
+        internal const string CompactOriginStationMoved = "origin moved off its orbit";
+
+        /// <summary>Compact origin station hold, Moved by the speed check alone.</summary>
+        internal const string CompactOriginStationAtDifferentSpeed = "origin at a different speed";
+
+        /// <summary>Compact origin station hold, OtherBody.</summary>
+        internal const string CompactOriginStationOrbitsOtherBody = "origin orbits another body";
+
+        /// <summary>Compact origin station hold, NotAnOrbit.</summary>
+        internal const string CompactOriginStationNotInStableOrbit = "origin not in a stable orbit";
+
+        /// <summary>Compact origin station hold, Gone.</summary>
+        internal const string CompactOriginStationGone = "origin station gone";
+
         /// <summary>Compact SourcesStale.</summary>
         internal const string CompactSourceRecordingsUnavailable = "flight unavailable";
 
@@ -405,6 +456,12 @@ namespace Parsek
                 Hold("DestinationStationOrbitsOtherBody", DestinationStationOrbitsOtherBody),
                 Hold("DestinationStationNotInStableOrbit", DestinationStationNotInStableOrbit),
                 Hold("DestinationStationGone", DestinationStationGone),
+                Hold("OriginStationOffOrbit", OriginStationOffOrbit),
+                Hold("OriginStationMovedOffOrbit", OriginStationMovedOffOrbit),
+                Hold("OriginStationAtDifferentSpeed", OriginStationAtDifferentSpeed),
+                Hold("OriginStationOrbitsOtherBody", OriginStationOrbitsOtherBody),
+                Hold("OriginStationNotInStableOrbit", OriginStationNotInStableOrbit),
+                Hold("OriginStationGone", OriginStationGone),
                 Hold("SourceRecordingsUnavailable", SourceRecordingsUnavailable),
                 Hold("WaitingForLinkedRoute", WaitingForLinkedRoute),
                 Hold("WaitingForNamedLinkedRoute", WaitingForNamedLinkedRoute),
@@ -444,6 +501,12 @@ namespace Parsek
                 Hold("CompactDestinationStationOrbitsOtherBody", CompactDestinationStationOrbitsOtherBody),
                 Hold("CompactDestinationStationNotInStableOrbit", CompactDestinationStationNotInStableOrbit),
                 Hold("CompactDestinationStationGone", CompactDestinationStationGone),
+                Hold("CompactOriginStationOffOrbit", CompactOriginStationOffOrbit),
+                Hold("CompactOriginStationMoved", CompactOriginStationMoved),
+                Hold("CompactOriginStationAtDifferentSpeed", CompactOriginStationAtDifferentSpeed),
+                Hold("CompactOriginStationOrbitsOtherBody", CompactOriginStationOrbitsOtherBody),
+                Hold("CompactOriginStationNotInStableOrbit", CompactOriginStationNotInStableOrbit),
+                Hold("CompactOriginStationGone", CompactOriginStationGone),
                 Hold("CompactSourceRecordingsUnavailable", CompactSourceRecordingsUnavailable),
                 Hold("CompactWaitingForLinkedRoute", CompactWaitingForLinkedRoute),
                 Hold("CompactWaitingForNamedRoute", CompactWaitingForNamedRoute),

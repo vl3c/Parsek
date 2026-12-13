@@ -59,6 +59,15 @@ namespace Parsek
         // the transporter, not the station it docked to. Null = hide nothing.
         public Dictionary<string, HashSet<uint>> RouteHiddenPartPidsByRecordingId;
 
+        // Route-owned backing missions only (never saved): the orbital station a supply route
+        // starts docked at (a Stop start or a mid-tree docked origin), and the recorded undock
+        // that starts its loop. The loop-unit build reads that station against the orbit it was
+        // on at the undock (StationOriginLock), so the route pauses while it is moved off it.
+        // 0 / null / NaN = the route does not start at an orbital station.
+        public uint RouteOriginStationPid;
+        public string RouteOriginStationGuid;
+        public double RouteOriginUndockUT = double.NaN;
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost

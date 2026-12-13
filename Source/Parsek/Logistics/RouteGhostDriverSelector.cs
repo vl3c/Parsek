@@ -40,8 +40,8 @@ namespace Parsek.Logistics
         /// route in a <see cref="RouteStatusPolicy.GhostDriving"/> status and
         /// returns them as a fresh list (never null). Routes in a non-ghost-driving
         /// status (Paused / EndpointLost / MissingSourceRecording / SourceChanged)
-        /// and null routes are skipped, and so is a ghost-driving route whose destination
-        /// station is off the orbit its backing flight recorded
+        /// and null routes are skipped, and so is a ghost-driving route whose origin or
+        /// destination station is off the orbit its backing flight recorded
         /// (<see cref="RouteStationOrbitGate"/>, looped station dock step 7). A null-yielding
         /// <see cref="RouteBackingMission.BuildMission"/> (null route) never reaches
         /// the result. Emits a rate-limited per-frame summary (shared key).
@@ -82,11 +82,12 @@ namespace Parsek.Logistics
                     continue;
                 }
                 // Looped station dock step 7: the route's destination station no longer passes
-                // the meeting point the backing flight recorded, so its runs are held and its
+                // the meeting point the backing flight recorded (or its origin station left the
+                // orbit it was on at the recorded undock), so its runs are held and its
                 // ghost is not drawn (it would dock with empty space). The route's own loop clock
                 // keeps its unit (RouteOrchestrator.ResolveLoopUnit), which keeps the reading
                 // current; the ghost comes back when the station matches again.
-                if (RouteStationOrbitGate.TryGetBlock(r, mission.Id, out int stationStop, out StationLoopReading reading))
+                if (RouteStationOrbitGate.TryGetHold(r, mission.Id, out _, out int stationStop, out StationLoopReading reading))
                 {
                     skippedByStation++;
                     // Per frame per held route in every host: the key is cached per route id and
@@ -130,8 +131,8 @@ namespace Parsek.Logistics
 
         private static string FormatStationHiddenLine(StationHiddenLog state)
         {
-            return "SelectGhostDrivingBackingMissions: route " + state.RouteId + " ghost hidden: stop "
-                + state.Stop.ToString(CultureInfo.InvariantCulture)
+            return "SelectGhostDrivingBackingMissions: route " + state.RouteId + " ghost hidden: "
+                + (state.Stop < 0 ? "origin" : "stop " + state.Stop.ToString(CultureInfo.InvariantCulture))
                 + " station=" + state.Reading.StationPid.ToString(CultureInfo.InvariantCulture)
                 + " class=" + state.Reading.Class
                 + " is off the orbit the route was recorded to";

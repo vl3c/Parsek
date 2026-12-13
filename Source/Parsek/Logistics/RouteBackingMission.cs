@@ -1195,6 +1195,17 @@ namespace Parsek.Logistics
                 }
             }
 
+            // A route that starts docked at an orbital station (a Stop start or a mid-tree docked
+            // origin): the loop-unit build reads that station against the orbit it was on at the
+            // recorded undock (StationOriginLock), and the route holds while it is off it.
+            bool originStation = HasOrbitalOriginStation(route);
+            if (originStation)
+            {
+                mission.RouteOriginStationPid = route.Origin.VesselPersistentId;
+                mission.RouteOriginStationGuid = route.Origin.LaunchGuid;
+                mission.RouteOriginUndockUT = route.RecordedOriginUndockUT;
+            }
+
             mission.LoopPlayback = true;
             mission.LoopIntervalSeconds = route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
@@ -1210,11 +1221,30 @@ namespace Parsek.Logistics
                 $"excludedKeys={copied.ToString(ic)} " +
                 $"autoExcludedKeys={autoExcludedCount.ToString(ic)} " +
                 $"stationLegKeys={stationLegKeys.ToString(ic)} hiddenPartRecordings={hiddenPartRecordings.ToString(ic)} " +
+                $"originStation={(originStation ? route.Origin.VesselPersistentId.ToString(ic) : "none")} " +
                 $"loopInterval={route.DispatchInterval.ToString("R", ic)} " +
                 $"loopAnchorUT={route.LoopAnchorUT.ToString("R", ic)} " +
                 $"currentUT={currentUT.ToString("R", ic)} (render phase owned by loop clock, anchor floored to spanEnd)",
                 5.0);
             return mission;
+        }
+
+        /// <summary>
+        /// True when <paramref name="route"/> starts docked at an orbital station: a vessel origin
+        /// (not the Space Center, not a harvest), not on the surface, with a known pid and a
+        /// recorded origin undock (a Stop start or a mid-tree docked origin, the routes whose loop
+        /// starts at that undock). Such a route holds while that station is off the orbit it was
+        /// on at the undock (the origin station hold). Pure.
+        /// </summary>
+        internal static bool HasOrbitalOriginStation(Route route)
+        {
+            return route != null
+                && !route.IsKscOrigin
+                && !route.IsHarvestOrigin
+                && !route.Origin.IsSurface
+                && route.Origin.VesselPersistentId != 0
+                && route.RecordedOriginUndockUT > 0.0
+                && !double.IsInfinity(route.RecordedOriginUndockUT);
         }
 
         /// <summary>
