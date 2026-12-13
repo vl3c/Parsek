@@ -214,6 +214,14 @@ namespace Parsek.Tests
         // into the terrain), or an orbiting end held body-fixed (a past-end tick before the end-spawn
         // switch would overwrite the orbit the end-spawn hold keeps): the two holds must agree on
         // every spawnable ending.
+        [Fact]
+        public void PastEndHold_UnfinishedOnAClearOrbit_IsInertial()
+        {
+            Assert.Equal(FarWatchEndSpawnHold.Inertial, FarWatchGapDecisions.ChoosePastEndHold(null, true));
+            Assert.Equal(FarWatchEndSpawnHold.BodyFixed, FarWatchGapDecisions.ChoosePastEndHold(null, false));
+            Assert.Equal(FarWatchEndSpawnHold.BodyFixed, FarWatchGapDecisions.ChoosePastEndHold(TerminalState.Landed, true));
+        }
+
         [Theory]
         [InlineData(null, (int)FarWatchEndSpawnHold.BodyFixed)]
         [InlineData((int)TerminalState.Orbiting, (int)FarWatchEndSpawnHold.Inertial)]
@@ -457,7 +465,7 @@ namespace Parsek.Tests
             Assert.True(past >= 0 && past < isPast && isPast < hold && hold < release && release < trajectory,
                 "the past-end hold must gate the trajectory resolve");
             string holdBody = Body(src, "private void HoldPastRecordingEnd(");
-            Assert.Contains("FarWatchGapDecisions.ChoosePastEndHold(terminal)", holdBody);
+            Assert.Contains("FarWatchGapDecisions.ChoosePastEndHold(terminal, unfinishedOnClearOrbit)", holdBody);
             Assert.Contains("FormatPastEndHoldLine(", holdBody);
             Assert.DoesNotContain("WriteState(", holdBody);
             // REWATCH-STEP-LANDED-GHOST-CAMERA: the body-fixed hold of a recording the drone

@@ -754,6 +754,7 @@ namespace Parsek
             shipSpotCaptured = false;
             shipSpotBody = null;
             ResetReleaseTraceState();
+            ResetCameraFrameHoldState();
             warpModeLogKey = null;
             followVelocitySourceKey = null;
             shipLostScreenPending = false;
