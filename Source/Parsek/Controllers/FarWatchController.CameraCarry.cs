@@ -90,37 +90,59 @@ namespace Parsek
             switchHorizonValid = host.IsWatchingGhost && TryReadCameraHorizon(cam, out switchHorizonDir, out dist);
         }
 
-        // The drone frame hold's last logged state (7.7): the held mode, and stock's own pick.
+        // The drone frame hold (7.7): stock's pick and the watch camera mode when the hold began,
+        // and the last logged state (the held mode, and stock's own pick).
+        private bool droneFrameHoldActive;
+        private FlightCamera.Modes droneFrameHoldStartFrame;
+        private WatchCameraMode droneFrameHoldStartWatchMode;
         private string lastHeldDroneFrameKey;
         private string lastStockDroneFrameKey;
 
         /// <summary>
         /// The drone's AUTO camera mode for <c>FlightCamera.GetAutoModeForVessel</c> (7.7, the
-        /// frame hold): the watch camera mode's frame while a far watch watches a ghost, else
-        /// stock's own <paramref name="stockMode"/>. Logs when the held mode changes, and when
+        /// frame hold): while a far watch watches a ghost, the frame stock picked when the hold
+        /// began, flipped by each watch camera mode change (V) since; else stock's own
+        /// <paramref name="stockMode"/>. Logs when the hold begins or its mode changes, and when
         /// stock's own pick changes under the hold (a segment handoff, an orbit-kind change).
         /// </summary>
         internal FlightCamera.Modes ResolveDroneAutoMode(Vessel v, FlightCamera.Modes stockMode)
         {
+            bool running = IsRunning;
+            bool isDrone = CameraDrone.Is(v);
+            if (!isDrone)
+                return stockMode;
             bool watching = host.IsWatchingGhost;
             WatchCameraMode watchMode = watching ? host.WatchCameraModeForFarWatch : WatchCameraMode.Free;
-            FlightCamera.Modes held;
-            if (!FarWatchCameraCarry.TryResolveHeldAutoMode(IsRunning, watching, CameraDrone.Is(v), watchMode, out held))
+            // The hold begins once the drone sits at the ghost (Following, no follow jump pending):
+            // at the takeover it is still beside the ship, and a handoff jump is pending for a tick.
+            if (running && watching && !droneFrameHoldActive)
             {
-                if (lastHeldDroneFrameKey != null && IsRunning && CameraDrone.Is(v))
+                if (state != FarWatchState.Following || followJumpPending)
+                    return stockMode;
+                droneFrameHoldActive = true;
+                droneFrameHoldStartFrame = stockMode;
+                droneFrameHoldStartWatchMode = watchMode;
+            }
+            FlightCamera.Modes held;
+            if (!droneFrameHoldActive || !FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone,
+                    droneFrameHoldStartFrame, droneFrameHoldStartWatchMode, watchMode, out held))
+            {
+                if (droneFrameHoldActive)
                 {
                     ParsekLog.Info(CameraTag, "far watch camera frame released to stock: autoMode=" + stockMode
-                        + " (no ghost watched)");
-                    lastHeldDroneFrameKey = null;
-                    lastStockDroneFrameKey = null;
+                        + (running ? " (no ghost watched)" : " (far watch not running)"));
                 }
+                droneFrameHoldActive = false;
+                lastHeldDroneFrameKey = null;
+                lastStockDroneFrameKey = null;
                 return stockMode;
             }
             string heldKey = watchMode + ">" + held;
             if (heldKey != lastHeldDroneFrameKey)
             {
                 ParsekLog.Info(CameraTag, "far watch camera frame held: watchMode=" + watchMode
-                    + " autoMode=" + held + " stockAutoMode=" + stockMode);
+                    + " autoMode=" + held + " stockAutoMode=" + stockMode
+                    + " startFrame=" + droneFrameHoldStartFrame + " startWatchMode=" + droneFrameHoldStartWatchMode);
                 lastHeldDroneFrameKey = heldKey;
                 lastStockDroneFrameKey = stockMode.ToString();
             }

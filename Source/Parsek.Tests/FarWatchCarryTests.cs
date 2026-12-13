@@ -445,14 +445,32 @@ namespace Parsek.Tests
         // catches: V's Steam rewatch 2026-12-13 ("Minmus 9 - CL"): stock's AUTO mode re-read the
         // drone's orbit, so the view swung between the surface-north and world-axes frames at
         // circularization / deorbit segment cuts and at each handoff's one-tick past-end hold.
+        // The frame stock picked when the hold began stays, whatever the watch mode's name.
         [Theory]
-        [InlineData(true, FlightCamera.Modes.FREE)]
-        [InlineData(false, FlightCamera.Modes.ORBITAL)]
-        public void HeldAutoMode_FollowsTheWatchCameraMode(bool horizonLocked, FlightCamera.Modes want)
+        [InlineData(FlightCamera.Modes.FREE, true)]
+        [InlineData(FlightCamera.Modes.FREE, false)]
+        [InlineData(FlightCamera.Modes.ORBITAL, true)]
+        [InlineData(FlightCamera.Modes.ORBITAL, false)]
+        public void HeldAutoMode_KeepsTheStartFrame_WhileTheWatchModeIsUnchanged(FlightCamera.Modes start, bool horizonLocked)
         {
-            var watchMode = horizonLocked ? WatchCameraMode.HorizonLocked : WatchCameraMode.Free;
-            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, watchMode, out var held));
-            Assert.Equal(want, held);
+            var mode = horizonLocked ? WatchCameraMode.HorizonLocked : WatchCameraMode.Free;
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, start, mode, mode, out var held));
+            Assert.Equal(start, held);
+        }
+
+        // catches: V doing nothing to the held frame: a watch camera mode change flips it, and a
+        // second change brings it back.
+        [Theory]
+        [InlineData(FlightCamera.Modes.FREE, FlightCamera.Modes.ORBITAL)]
+        [InlineData(FlightCamera.Modes.ORBITAL, FlightCamera.Modes.FREE)]
+        public void HeldAutoMode_FlipsOnAWatchModeChange(FlightCamera.Modes start, FlightCamera.Modes flipped)
+        {
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, start,
+                WatchCameraMode.HorizonLocked, WatchCameraMode.Free, out var held));
+            Assert.Equal(flipped, held);
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, start,
+                WatchCameraMode.Free, WatchCameraMode.HorizonLocked, out held));
+            Assert.Equal(flipped, held);
         }
 
         // catches: the hold leaking onto the ship (near watch, hand-back), onto a far watch with
@@ -465,9 +483,9 @@ namespace Parsek.Tests
         public void HeldAutoMode_LeavesStockOutsideAWatchedFarWatchDrone(bool running, bool watching, bool isDrone)
         {
             Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone,
-                WatchCameraMode.HorizonLocked, out _));
+                FlightCamera.Modes.FREE, WatchCameraMode.HorizonLocked, WatchCameraMode.HorizonLocked, out _));
             Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone,
-                WatchCameraMode.Free, out _));
+                FlightCamera.Modes.ORBITAL, WatchCameraMode.Free, WatchCameraMode.Free, out _));
         }
 
         // catches: the patch or the controller hook dropping a guard or the stock fallback.
@@ -484,7 +502,9 @@ namespace Parsek.Tests
 
             string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
             string hook = FarWatchSource.Body(ctl, "internal FlightCamera.Modes ResolveDroneAutoMode(");
-            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(IsRunning, watching, CameraDrone.Is(v), watchMode, out held)", hook);
+            Assert.Contains("droneFrameHoldStartFrame = stockMode;", hook);
+            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone,", hook);
+            Assert.Contains("if (!isDrone)\n                return stockMode;", hook.Replace("\r\n", "\n"));
             Assert.Contains("return stockMode;", hook);
         }
 

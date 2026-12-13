@@ -50,7 +50,7 @@ id = "MRW-5-rewatch-jump"
 #      the 80 km orbit to the 25 km periapsis descent, so stock's own AUTO pick for it flips
 #      FREE <-> ORBITAL (`far watch camera frame kept across a stock change`, which only stock's
 #      per-frame FlightCamera.LateUpdate call can log), while the held frame never changes
-#      (one watch camera mode for the whole rewatch, no V press in the lane).
+#      (the frame stock picked when the hold began stays; no V press in the lane).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: B4's flight is the host's mission (no fixture can carry the launch save, and no
@@ -162,7 +162,7 @@ required = [
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Jump arrived .*?\\[Rewatch\\] Jump arrived .*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
   # The camera frame hold (item 5): the drone's frame follows the watch camera mode, and stock's
   # own pick flips under it during the long jump (orbit, then the descent) without moving it.
-  "\\[CameraFollow\\] far watch camera frame held: watchMode=(Free autoMode=ORBITAL|HorizonLocked autoMode=FREE) stockAutoMode=[A-Z]+",
+  "\\[CameraFollow\\] far watch camera frame held: watchMode=(Free|HorizonLocked) autoMode=(FREE|ORBITAL) stockAutoMode=[A-Z]+ startFrame=(FREE|ORBITAL) startWatchMode=(Free|HorizonLocked)",
   "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=FREE>ORBITAL .*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=ORBITAL>FREE .*?\\[Rewatch\\] Jump arrived",
 ]
 forbidden = [
