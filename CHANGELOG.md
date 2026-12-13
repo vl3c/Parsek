@@ -179,6 +179,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost shows its ship's flag** on flag decals and flag parts, instead of a black patch.
+  (GHOST-FLAG-DECAL-BLACK)
 - **Kerbal and ground-part ghosts stand on the ground** instead of floating a little above it.
   (GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR)
 - **A Parsek window closed under the mouse no longer keeps time warp locked** in a flight loaded
