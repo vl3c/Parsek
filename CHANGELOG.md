@@ -22,15 +22,15 @@ All notable changes to Parsek are documented here.
   so stock cannot pay it again. (CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK)
 - **A first-time reward stock pays again at the Space Center after a rewind is no longer lost**
   from the career's funds, science and reputation. (KSC-KIND-ROW-COUNTS-REPEAT-BEFORE-ENRICHMENT)
-- **Loading a save or merging a Re-Fly no longer briefly gives the career reputation and firsts**
-  from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
+- **Loading from the main menu or merging a Re-Fly no longer briefly gives the career reputation**
+  and firsts from flights still ahead of its clock. (REPUTATION-UNCUT-WALK-WRITES-FUTURE)
 
 ### Timeline, Missions and Recordings
 
 - **The Timeline shows the funds and science you could spend at each row's time,** in two
   tight columns after the date (repeats left blank); its dates drop their commas.
-- **The Timeline's Overview is shorter:** EVA, Board and spawns you cannot control moved to
-  Details, and identical rows show once with a count, such as "(x2)". (TIMELINE-REPEATED-ROWS)
+- **The Timeline is shorter:** identical rows show once with a count, such as "(x2)", and EVA,
+  Board and spawns you cannot control moved to Details. (TIMELINE-REPEATED-ROWS)
 - **Cheats show on the Timeline's Overview as one pink row per run,** and tech unlocks as blue
   rows such as "Tech: Heavy Rocketry -90 sci". (TIMELINE-CHEAT-AND-EVA-ROWS)
 - **The Timeline's Launch row names the mission too,** it skips stock's automatic crew removals
@@ -69,8 +69,8 @@ All notable changes to Parsek are documented here.
   Their Recordings rows line up with the Profile's sections. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
 - **An older flight's rows no longer change:** flying the ship again gets its own row, and undoing
   a loop, hide or ghost-off setting no longer regroups it. (COMMITTED-ROW-IMMUTABILITY-GAPS)
-- **A save keeps the recorded path and orbit of the ship you fly and the ships near it,** also a
-  save made during time warp, so a reload loses none of it. (BG-SECTIONS-NOT-SAVED-AT-ONSAVE)
+- **A save keeps the recorded path and orbit of every ship a flight records,** also a save made
+  during time warp, so a reload loses none of it. (BG-SECTIONS-NOT-SAVED-AT-ONSAVE)
 - **Leaving time warp no longer cuts the orbits of ships you are not flying into hundreds of tiny
   pieces**, which bloated recordings. (BG-CHECKPOINT-PER-FRAME-WARP-EVENT)
 - **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
@@ -97,7 +97,7 @@ All notable changes to Parsek are documented here.
 - **A Rewind to Launch no longer brings back a finished Switch-To flight's merge question**
   from the save on disk. (REWIND-RESURRECTS-CLEARED-SWITCH-SESSION)
 - **A ship or debris an older flight docked to, boarded or took a part from is a ghost after a
-  rewind** to before it, even if that flight ended lost. (SEALED-FATE-RULINGS-2026-11-30)
+  rewind** to before it, even if it ended recovered or lost. (SEALED-FATE-RULINGS-2026-11-30)
 - **Fast-forward and warp messages give the jump in years, days, hours and minutes,** not a
   long count of seconds, on the game's calendar.
 
