@@ -1,0 +1,201 @@
+# =============================================================================
+# RVR-23: A SUPPLY ROUTE BUILT IN THE SESSION OF ITS FLIGHT KEEPS ITS STATUS ACROSS A COLD
+# LOAD (todo ROUTE-PROOF-HASH-EMPTY-VS-NULL, PR #3177).
+#
+# Authored 2026-12-13 (branch `owed-lanes-2026-12-13`).
+#
+# THE DEFECT. The undock bind copies the transport half's measured start inventory, and a
+# half with no stored parts records an explicit EMPTY list (`RouteProofCapture`, the
+# `transportHalf.StartInventory` clone). `RouteProofCodec` writes nothing for an empty list
+# and reads it back as missing, and before the fix `RouteProofHasher` spelled an empty list
+# differently from a missing one. A route created in the same session as its flight stores
+# its source refs' proof hash from the in-memory proof (empty list); after a cold load the
+# recording's proof comes off disk (missing), so `RouteStore.RevalidateSources reason=OnLoad`
+# found `route-proof-hash` drift and flipped the route to SourceChanged (Broken in the UI),
+# which never recovers by itself. The owner met it after a main-menu cold load.
+#
+# HOST AND FLIGHT: MINE-4's (`miner-rover-relay`, its header is the authority for the
+# fixture, the control point, the drive timings and every undock note), up to its route
+# create, verbatim: the miner docks the Ore depot, loads 75, undocks (the bind, `startInv=0`:
+# the miner carries no stored parts), backs into the silo, unloads, undocks; commit, seal,
+# `RouteCommand create` (a docked-origin route, depot -> silo, Paused).
+#
+# THEN: the route's read-back (`rvr23-created`), the stock Quit to Main Menu (the seam's
+# ExitToMainMenu: confirm-exit, save, load; `coldReason=main-menu`), a load of the save it
+# wrote, the read-back again (`rvr23-reloaded`), and a `send-once`, which a SourceChanged
+# route refuses.
+#
+# WHAT IT GATES (required):
+#   * the bind ran with an empty transport inventory (`startInv=0`);
+#   * the reload is a Cold main-menu load, and its `RevalidateSources reason=OnLoad routes=1
+#     transitioned=0`;
+#   * at `rvr23-reloaded` the route is the one created (same id, backreference), still
+#     Paused, `sourceDrift=none`, every captured/live epoch pair equal;
+#   * `send-once` on the reloaded route arms it (`statusBefore=Paused status=Active`).
+# Forbidden: any `-drift id=` cause, a SourceChanged transition, a refused send-once.
+#
+# WHY IT REDS WITHOUT THE FIX. The pre-fix hash of the in-memory proof differs from the one
+# recomputed from the loaded proof, so the OnLoad revalidation transitions the route
+# (`transitioned=1`, `Route <id> Paused->SourceChanged reason=OnLoad/SourceChanged/
+# route-proof-hash-drift id=...`), the read-back reads `status=SourceChanged` with
+# `sourceDrift=route-proof-hash:<id>`, and `send-once` is refused: four required tokens
+# miss and two forbidden ones match.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: MINE-4's host and flight to the route create, no new flight.
+#   2 no idle waits: every wait is MINE-4's explicit-UT WarpToUT.
+#   3 minimal dwells: MINE-4's; the reload adds one ExitToMainMenu and one LoadGame.
+#   4/5 not applicable (no burn, no coast).
+#   6 fail fast: retry "once" (MINE-4's drives).
+#   7 tight windows: the reloaded read-back pinned to the created route's id and epochs.
+#   8 tier: nightly with MINE-4 (same flight, shorter).
+#   9 flight_efficiency.py owed after the first green flight.
+#
+# wall about 4 min (two LoadGames, about 2.5 min of 1x and drives, a commit, a seal, a create).
+# =============================================================================
+schema = 1
+id = "RVR-23-route-proof-survives-cold-load"
+tier = "nightly"
+description = "RVR-23 (todo ROUTE-PROOF-HASH-EMPTY-VS-NULL): MINE-4's mining rover flight on miner-rover-relay (dock the Ore depot, load, undock with an empty transport inventory, back into the silo, unload, undock), commit, seal and create the docked-origin route in the same session, then Quit to Main Menu and load the save: the route must come back the same route, still Paused, with no source drift (no route-proof-hash drift, no SourceChanged), and send-once must arm it."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "route-source", "dock", "docked-origin", "cold-load", "main-menu", "RVR-23"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-relay"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Miner (110406740) 0, depot (3950359723) 150, silo (4030840545) 0 Ore.
+  { cmd = "ReadVesselResources", args = { pid = "110406740,3950359723,4030840545", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  # The control point on the miner's own probe core (2300437286): V's save carries
+  # `ref = 0`, and with no reference part aboard stock moves the focus to the undocked half
+  # after every undock (flight 2026-11-07_0921).
+  { cmd = "PartAction",          args = { button = "controlfrom", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # 1. Forward into the depot until the front ports couple.
+  { cmd = "MissionMark",         args = { label = "rvr23-dock-depot" },                   expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dkd", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "95", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # Load: everything else's Ore into the miner's first ore tank (its capacity, 75).
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "3466353313", resource = "Ore" }, label = "tl", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rvr23-undock-depot" },                 expect = "OK" },
+  # Undock. Stock offers the Undock event only on the absorbed half's port (the depot's;
+  # flight 2026-11-07_0931 refused the miner's own port `candidates=0`), so the press names
+  # no port; the control point set above keeps the focus on the miner.
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und1",            expect = "OK" },
+  # A short wait, then straight back into the silo. Driving at once fails: the split leaves
+  # the miner FLYING for a few frames (flight 2026-11-07_0945_a2 drove 70 ms after the
+  # undock: `drivevessel-not-on-surface`; flight `_1003` was back on the ground within
+  # 0.4 s). Waiting longer fails too: brakes on, the miner creeps back down the slope and
+  # docks the silo by itself (`_1003`: undock UT 94.9, settle from 95.8, self-dock at
+  # 105.74, so the dock drive then had nothing to dock). The undock lands at about UT 94.9
+  # (the warp to 95 stops just short), so 95.6 is always ahead.
+  { cmd = "WarpToUT",            args = { ut = "95.6", maxRate = "1" },                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",         args = { label = "rvr23-dock-silo" },                    expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "-0.5", seconds = "30", untilDocked = "true", maxSpeed = "0.4" }, label = "dks", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "170", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # The miner (now docked to the empty silo) holds 75, the depot kept 75.
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rm1", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und1.newPid}", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rdep1", expect = "OK" },
+  # Unload into the silo's first ore tank.
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "24625215", resource = "Ore" }, label = "tu", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rvr23-undock-silo" },                  expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und2",            expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "180", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und2.newPid}", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rsilo1", expect = "OK" },
+  # 2. Commit; CommitTree on the still-active miner re-takes the committed tree (a
+  # copy-on-write clone); stop and discard the clone, the committed original stays.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rvr23-committed-${c0.count}" },        expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "RVR23 Ore Shuttle" }, expect = "OK", budget = 120 },
+  # 3. The route's read-back in the session that built it.
+  { cmd = "MissionMark",         args = { label = "rvr23-created" },                      expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  # 4. The cold load: stock Quit to Main Menu (it saves persistent), then load that save.
+  { cmd = "ExitToMainMenu",                                                               expect = "OK", budget = 120 },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "rvr23-reloaded" },                     expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  # A SourceChanged route refuses this.
+  { cmd = "RouteCommand",        args = { action = "send-once", route = "RVR23 Ore Shuttle" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D5 = ["undock-split"]
+D7 = ["dock-undock"]
+D10 = ["dock-producer", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.routes]
+# REPORT-ONLY until a reading run: the one route, Paused at the last read-back (before the
+# send-once).
+gating          = false
+count           = { min = 1, max = 1 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # 1. MINE-4's recorded run: the two docks and the two undocks, the miner active throughout.
+  "drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=3950359723 partnerName='Ore Depot' ut=",
+  "drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=4030840545 partnerName='Ore Silo' ut=",
+  "(?s)MISSIONMARK label=rvr23-undock-depot (?:(?!partaction applied button=).)*?partaction applied button=undock pid=110406740 part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* ",
+  "(?s)MISSIONMARK label=rvr23-undock-silo (?:(?!partaction applied button=).)*?partaction applied button=undock pid=110406740 part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* ",
+  # The bind: the depot is the origin, the transport half carries no stored parts.
+  "RouteOriginProof bound at undock: recording=[0-9a-f]{32} [^\\r\\n]*originName='Ore Depot' [^\\r\\n]*startInv=0 undockInv=0 ",
+  # 2. The route, created in this session.
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  "RouteAnalysis eligible: source=[0-9a-f]{32} window=[^ \\r\\n]+ stops=1 resources=1 [^\\r\\n]*midTreeOrigin=1",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='RVR23 Ore Shuttle' status=Paused ",
+  "(?s)MISSIONMARK label=rvr23-created (?:(?!listhandles route ).)*listhandles route index=0 id=[0-9a-f]{32} name='RVR23 Ore Shuttle' status=Paused [^\\r\\n]* sources=[1-9] sourceIds=[0-9a-f,]+ sourceEpochs=[0-9/,]+ sourceDrift=none\\b",
+  # 3. The reload is a Cold main-menu load, and the OnLoad revalidation moves nothing.
+  "exittomainmenu complete scene=MAINMENU ",
+  "(?s)exittomainmenu complete scene=MAINMENU (?:(?!MISSIONMARK label=rvr23-reloaded).)*?\\[LoadPolicy\\] Load classified: early=Cold refined=Cold [^\\r\\n]*coldReason=main-menu ",
+  "(?s)exittomainmenu complete scene=MAINMENU (?:(?!MISSIONMARK label=rvr23-reloaded).)*?RevalidateSources reason=OnLoad routes=1 transitioned=0 ",
+  # 4. The same route (id, source ids and epoch pairs as created), Paused, no drift.
+  "(?s)MISSIONMARK label=rvr23-created (?:(?!listhandles route ).)*listhandles route index=0 id=(?P<rid>[0-9a-f]{32}) name='RVR23 Ore Shuttle' status=Paused [^\\r\\n]* sources=(?P<n>[1-9]) sourceIds=(?P<ids>[0-9a-f,]+) sourceEpochs=(?P<ep>[0-9/,]+) sourceDrift=none\\b.*?MISSIONMARK label=rvr23-reloaded (?:(?!listhandles route ).)*listhandles route index=0 id=(?P=rid) name='RVR23 Ore Shuttle' status=Paused [^\\r\\n]* sources=(?P=n) sourceIds=(?P=ids) sourceEpochs=(?P=ep) sourceDrift=none\\b",
+  # 5. The reloaded route still runs: send-once arms it.
+  "routecommand complete action=send-once route=[0-9a-f]{32} name='RVR23 Ore Shuttle' match=name statusBefore=Paused status=Active",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "routecommand (?:rejected|refused)",
+  # The defect: a source-ref fingerprint drift at the load, and the flip it causes.
+  "SourceChanged/[a-z-]+-drift id=",
+  "status=SourceChanged",
+  "sourceDrift=(?!none\\b)",
+  "Vessel switch detected: 'Mining Rover RC'",
+]
+
+[runtime]
+# Two LoadGames (300 s each), StartRecording (180 s), about 2.5 min of 1x and drives, a
+# commit, a seal, a route create, ExitToMainMenu (120 s). Expected wall about 4 min.
+budgetSeconds = 2000
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
