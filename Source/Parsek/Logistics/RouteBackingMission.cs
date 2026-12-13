@@ -338,11 +338,28 @@ namespace Parsek.Logistics
         /// earlier stop does not draw a ghost or stretch the loop span.</item>
         /// </list>
         /// Returns an empty set on any guard failure or when no carrier line is
-        /// found (logged); the caller's span check then refuses the build.
+        /// found (logged). An undock in the span whose depot side cannot be told apart
+        /// (both children on the transporter's line) is not cut and the rest is still
+        /// applied. The builder reads the overload with <c>unresolvedReason</c> and
+        /// refuses on a non-null reason (no carrier, or such an undock), because the
+        /// set then cannot be trusted to cut every depot (a depot leg that ends inside
+        /// the span leaves the span check unchanged).
         /// </summary>
         internal static HashSet<string> ComputeStopStartExcludedIntervalKeys(
             RecordingTree tree, double segmentStartUT, double lastDockUT)
         {
+            return ComputeStopStartExcludedIntervalKeys(tree, segmentStartUT, lastDockUT, out _);
+        }
+
+        /// <summary>
+        /// <see cref="ComputeStopStartExcludedIntervalKeys(RecordingTree, double, double)"/>
+        /// with the reason the set cannot be trusted: <c>no-carrier</c> or
+        /// <c>ambiguous-undock-in-span</c>; null when it can. Pure.
+        /// </summary>
+        internal static HashSet<string> ComputeStopStartExcludedIntervalKeys(
+            RecordingTree tree, double segmentStartUT, double lastDockUT, out string unresolvedReason)
+        {
+            unresolvedReason = null;
             var excluded = new HashSet<string>();
             var ic = CultureInfo.InvariantCulture;
 
@@ -403,7 +420,8 @@ namespace Parsek.Logistics
                 ParsekLog.Info(Tag,
                     $"ComputeStopStartExcludedIntervalKeys: no carrier line starts at the start undock " +
                     $"tree={tree.Id ?? "<null>"} segmentStartUT={segmentStartUT.ToString("R", ic)} " +
-                    "-> empty (the span check decides)");
+                    "-> empty, unresolved=no-carrier (the build refuses)");
+                unresolvedReason = "no-carrier";
                 return excluded;
             }
 
@@ -411,14 +429,18 @@ namespace Parsek.Logistics
                 edgeUT + OriginUndockEdgeSlackSeconds, lastDockUT,
                 out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys,
                 out int ambiguousUndocks);
+            // An undock in the span with both children on the line keeps its depot side
+            // (CollectSpanOffshoots skips it); everything else is still cut, and the
+            // reason makes the builder refuse: a depot leg that ends inside the span
+            // would be drawn on top of the live depot without moving the span.
             if (ambiguousUndocks > 0)
             {
+                unresolvedReason = "ambiguous-undock-in-span";
                 ParsekLog.Info(Tag,
                     $"ComputeStopStartExcludedIntervalKeys: cannot tell the depot side of an undock in the span " +
                     $"tree={tree.Id ?? "<null>"} segmentStartUT={segmentStartUT.ToString("R", ic)} " +
                     $"ambiguousUndocks={ambiguousUndocks.ToString(ic)} unresolvedMerges={unresolvedMerges.ToString(ic)} " +
-                    "-> empty (the span check decides)");
-                return excluded;
+                    $"-> unresolved={unresolvedReason} (the build refuses)");
             }
             stationLineKeys.UnionWith(startDepotLineKeys);
 
@@ -460,12 +482,34 @@ namespace Parsek.Logistics
         /// not drawn. The carrier interval that straddles T stays; the backing
         /// mission's span floor (<see cref="Mission.SpanStartFloorUT"/>) clips it to T.
         /// Returns an empty set on any guard failure or when no carrier is found
-        /// (logged); the caller's span check then refuses the build.
+        /// (logged). An undock whose depot side cannot be told apart (both children on
+        /// the transporter's line) is skipped and the rest is still applied: before T
+        /// its depot-line keys are not taken out of the carrier candidates, in the span
+        /// its depot side is not cut. The builder reads the overload with
+        /// <c>unresolvedReason</c> and refuses on a non-null reason, because its span
+        /// check is one-sided on the start (an earlier derived start is clipped by the
+        /// floor), so an under-excluded set would build and draw a depot over the live one.
         /// </summary>
         internal static HashSet<string> ComputeHarvestStartExcludedIntervalKeys(
             RecordingTree tree, double startUT, IList<string> arrivalRecordingIds,
             double lastDockUT)
         {
+            return ComputeHarvestStartExcludedIntervalKeys(tree, startUT, arrivalRecordingIds,
+                lastDockUT, out _);
+        }
+
+        /// <summary>
+        /// <see cref="ComputeHarvestStartExcludedIntervalKeys(RecordingTree, double, IList{string}, double)"/>
+        /// with the reason the set cannot be trusted, null when it can:
+        /// <c>no-carrier</c>; <c>ambiguous-undock-before-start</c> when an undock up to T
+        /// cannot be told apart and more than one interval holding T is a carrier
+        /// candidate (the depot's leg may be one); <c>ambiguous-undock-in-span</c>. Pure.
+        /// </summary>
+        internal static HashSet<string> ComputeHarvestStartExcludedIntervalKeys(
+            RecordingTree tree, double startUT, IList<string> arrivalRecordingIds,
+            double lastDockUT, out string unresolvedReason)
+        {
+            unresolvedReason = null;
             var excluded = new HashSet<string>();
             var ic = CultureInfo.InvariantCulture;
             if (tree?.Recordings == null || double.IsNaN(startUT) || double.IsInfinity(startUT)
@@ -493,31 +537,43 @@ namespace Parsek.Logistics
             // interval of a line whose head is on the way, so it must not be read as
             // the carrier (a depot still alive at T would be drawn and stretch the span).
             // An undock up to T with more than one child on the line cannot be told
-            // apart, so the depot's leg could be read as the carrier: refuse (fails closed).
+            // apart: it contributes no keys, so the depot's leg could be read as the
+            // carrier. The transport's own interval holds T, so that shows as a second
+            // carrier candidate; with exactly one the depot is not the carrier and its
+            // leg is cut below as a pre-start separation.
             var preStartDepotLineKeys = new HashSet<string>(StringComparer.Ordinal);
             HashSet<string> transporterLine = ResolveTransporterLine(tree, lastDockUT, out int unresolvedMerges);
             int ambiguousPreStart = 0;
             if (transporterLine != null)
                 CollectDepotLineKeys(tree, structure, roots, transporterLine,
                     double.NegativeInfinity, startUT, preStartDepotLineKeys, out ambiguousPreStart);
-            if (ambiguousPreStart > 0)
-            {
-                ParsekLog.Info(Tag,
-                    $"ComputeHarvestStartExcludedIntervalKeys: cannot tell the depot side of an undock before the mining start " +
-                    $"tree={tree.Id ?? "<null>"} startUT={startUT.ToString("R", ic)} " +
-                    $"ambiguousUndocks={ambiguousPreStart.ToString(ic)} unresolvedMerges={unresolvedMerges.ToString(ic)} " +
-                    "-> empty (the span check decides)");
-                return excluded;
-            }
             var carrierOwners = new HashSet<string>(StringComparer.Ordinal);
+            int carrierCandidates = 0;
             for (int i = 0; i < roots.Count; i++)
-                CollectHarvestCarrierOwners(roots[i], boundary, onTheWay, preStartDepotLineKeys, carrierOwners);
+                CollectHarvestCarrierOwners(roots[i], boundary, onTheWay, preStartDepotLineKeys, carrierOwners,
+                    ref carrierCandidates);
             if (carrierOwners.Count == 0)
             {
                 ParsekLog.Info(Tag,
                     $"ComputeHarvestStartExcludedIntervalKeys: no carrier interval holds the mining start " +
-                    $"tree={tree.Id ?? "<null>"} startUT={startUT.ToString("R", ic)} -> empty (the span check decides)");
+                    $"tree={tree.Id ?? "<null>"} startUT={startUT.ToString("R", ic)} " +
+                    "-> empty, unresolved=no-carrier (the build refuses)");
+                unresolvedReason = "no-carrier";
                 return excluded;
+            }
+            if (ambiguousPreStart > 0)
+            {
+                bool told = carrierCandidates == 1;
+                if (!told)
+                    unresolvedReason = "ambiguous-undock-before-start";
+                ParsekLog.Info(Tag,
+                    $"ComputeHarvestStartExcludedIntervalKeys: cannot tell the depot side of an undock before the mining start " +
+                    $"tree={tree.Id ?? "<null>"} startUT={startUT.ToString("R", ic)} " +
+                    $"ambiguousUndocks={ambiguousPreStart.ToString(ic)} unresolvedMerges={unresolvedMerges.ToString(ic)} " +
+                    $"carrierCandidates={carrierCandidates.ToString(ic)} " +
+                    (told
+                        ? "-> one carrier candidate, the undock's depot side is cut as a pre-start separation"
+                        : $"-> unresolved={unresolvedReason} (the build refuses)"));
             }
 
             int scanned = 0;
@@ -531,14 +587,16 @@ namespace Parsek.Logistics
             int undocks = CollectSpanOffshoots(tree, structure, roots, startUT, lastDockUT,
                 out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys,
                 out int ambiguousUndocks);
+            // As on a Stop start: the ambiguous undock keeps its depot side, the rest
+            // is still cut, and the builder refuses.
             if (ambiguousUndocks > 0)
             {
+                unresolvedReason = unresolvedReason ?? "ambiguous-undock-in-span";
                 ParsekLog.Info(Tag,
                     $"ComputeHarvestStartExcludedIntervalKeys: cannot tell the depot side of an undock in the span " +
                     $"tree={tree.Id ?? "<null>"} startUT={startUT.ToString("R", ic)} " +
                     $"ambiguousUndocks={ambiguousUndocks.ToString(ic)} unresolvedMerges={unresolvedMerges.ToString(ic)} " +
-                    "-> empty (the span check decides)");
-                return new HashSet<string>();
+                    "-> unresolved=ambiguous-undock-in-span (the build refuses)");
             }
             stationLineKeys.UnionWith(preStartDepotLineKeys);
             int walked = 0;
@@ -554,7 +612,7 @@ namespace Parsek.Logistics
                 $"scanned={scanned.ToString(ic)} endedBefore={endedBefore.ToString(ic)} " +
                 $"preStartSeparations={preStart.ToString(ic)} intermediateOffshoots={offshoots.ToString(ic)} " +
                 $"intermediateUndocks={undocks.ToString(ic)} preStartDepotLineKeys={preStartDepotLineKeys.Count.ToString(ic)} " +
-                $"excluded={excluded.Count.ToString(ic)}");
+                $"excluded={excluded.Count.ToString(ic)} unresolved={unresolvedReason ?? "none"}");
             return excluded;
         }
 
@@ -595,10 +653,10 @@ namespace Parsek.Logistics
         }
 
         // The owner lines of the selectable intervals alive at the mining start
-        // whose head leg is on the transport's own line.
+        // whose head leg is on the transport's own line; candidates counts those intervals.
         private static void CollectHarvestCarrierOwners(
             MissionCompositionNode node, double boundary, HashSet<string> onTheWay,
-            HashSet<string> depotLineKeys, HashSet<string> carrierOwners)
+            HashSet<string> depotLineKeys, HashSet<string> carrierOwners, ref int candidates)
         {
             if (node == null)
                 return;
@@ -609,9 +667,11 @@ namespace Parsek.Logistics
                 && !depotLineKeys.Contains(node.HeadLegId))
             {
                 carrierOwners.Add(node.OwnerHeadId);
+                candidates++;
             }
             for (int i = 0; i < node.Children.Count; i++)
-                CollectHarvestCarrierOwners(node.Children[i], boundary, onTheWay, depotLineKeys, carrierOwners);
+                CollectHarvestCarrierOwners(node.Children[i], boundary, onTheWay, depotLineKeys, carrierOwners,
+                    ref candidates);
         }
 
         // The owner lines of the selectable intervals that begin at the start
@@ -647,7 +707,7 @@ namespace Parsek.Logistics
         /// them that does not rejoin that line. An undock with more than one child on the
         /// line (an unresolved merge put a depot's leg on it) cannot be told apart: its
         /// depot side is not cut and it counts in <paramref name="ambiguousUndocks"/>,
-        /// on which the callers refuse.
+        /// on which the builder refuses.
         /// <paramref name="offshootLegIds"/> holds those recordings (an interval
         /// headed by one, or by a <c>/segN</c> / <c>@dockM</c> key of one, is an
         /// offshoot); <paramref name="stationLineKeys"/> holds the keys of every
