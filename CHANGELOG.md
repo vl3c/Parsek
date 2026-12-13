@@ -10,6 +10,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch or far watch keeps its camera view across mission segments;** only V switches between
+  level with the ground (Horizon Locked) and fixed to the stars (Free). (REWATCH-CAMERA-FRAME-SWINGS)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
   installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
 - **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down

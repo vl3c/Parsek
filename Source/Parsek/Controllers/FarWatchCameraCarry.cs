@@ -71,6 +71,29 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The AUTO mode stock's FlightCamera reads for the camera drone during a far watch
+        /// (design-far-watch.md 7.7, owner ruling 2026-11-30: the far watch keeps the player's
+        /// camera mode). Stock picks FREE (the surface-north frame) or ORBITAL (the world axes)
+        /// from the drone's own orbit every frame, and the drone takes the watched ghost's state,
+        /// so stock's pick flipped wherever the ghost's orbit changed kind and at every segment
+        /// handoff, where the split rules cut. While a far watch runs and watches a ghost, the
+        /// drone's AUTO mode follows the watch camera mode the player sees instead:
+        /// HorizonLocked reads FREE (level with the ground below), Free reads ORBITAL (fixed to
+        /// the stars); only a mode change (V) moves it. False leaves stock's own pick.
+        /// </summary>
+        internal static bool TryResolveHeldAutoMode(bool farWatchRunning, bool watchingGhost,
+            bool vesselIsDrone, WatchCameraMode watchMode, out FlightCamera.Modes held)
+        {
+            held = FlightCamera.Modes.AUTO;
+            if (!farWatchRunning || !watchingGhost || !vesselIsDrone)
+                return false;
+            held = watchMode == WatchCameraMode.HorizonLocked
+                ? FlightCamera.Modes.FREE
+                : FlightCamera.Modes.ORBITAL;
+            return true;
+        }
+
+        /// <summary>
         /// The ghost's local horizon at <paramref name="pivotWorld"/>: up from the body's centre,
         /// north along the body's spin axis in the tangent plane, east = up x north. False when
         /// the pivot is at the centre or on the axis line.

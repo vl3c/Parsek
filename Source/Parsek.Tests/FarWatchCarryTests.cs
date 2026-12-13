@@ -442,6 +442,52 @@ namespace Parsek.Tests
             Assert.Equal(want, FarWatchCameraCarry.ResolveFrame(mode, auto));
         }
 
+        // catches: V's Steam rewatch 2026-12-13 ("Minmus 9 - CL"): stock's AUTO mode re-read the
+        // drone's orbit, so the view swung between the surface-north and world-axes frames at
+        // circularization / deorbit segment cuts and at each handoff's one-tick past-end hold.
+        [Theory]
+        [InlineData(true, FlightCamera.Modes.FREE)]
+        [InlineData(false, FlightCamera.Modes.ORBITAL)]
+        public void HeldAutoMode_FollowsTheWatchCameraMode(bool horizonLocked, FlightCamera.Modes want)
+        {
+            var watchMode = horizonLocked ? WatchCameraMode.HorizonLocked : WatchCameraMode.Free;
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, watchMode, out var held));
+            Assert.Equal(want, held);
+        }
+
+        // catches: the hold leaking onto the ship (near watch, hand-back), onto a far watch with
+        // no ghost watched, or outside a far watch, where stock's own pick must stand.
+        [Theory]
+        [InlineData(false, true, true)]
+        [InlineData(true, false, true)]
+        [InlineData(true, true, false)]
+        [InlineData(false, false, false)]
+        public void HeldAutoMode_LeavesStockOutsideAWatchedFarWatchDrone(bool running, bool watching, bool isDrone)
+        {
+            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone,
+                WatchCameraMode.HorizonLocked, out _));
+            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone,
+                WatchCameraMode.Free, out _));
+        }
+
+        // catches: the patch or the controller hook dropping a guard or the stock fallback.
+        [Fact]
+        public void FramePatch_PostfixesStockAutoMode_ThroughTheDroneGuardedHook()
+        {
+            string patch = FarWatchSource.Strip(FarWatchSource.Read("Patches", "FarWatchCameraFramePatch.cs"));
+            Assert.Contains("nameof(FlightCamera.GetAutoModeForVessel)", patch);
+            string post = FarWatchSource.Body(patch, "static void Postfix(Vessel v, ref FlightCamera.Modes __result)");
+            Assert.Contains("ParsekGameModeGate.CheckInert(", post);
+            Assert.Contains("CameraDroneIdentity.Exists", post);
+            Assert.Contains("__result = fw.ResolveDroneAutoMode(v, __result);", post);
+            Assert.Contains("catch (Exception", post);
+
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string hook = FarWatchSource.Body(ctl, "internal FlightCamera.Modes ResolveDroneAutoMode(");
+            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(IsRunning, watching, CameraDrone.Is(v), watchMode, out held)", hook);
+            Assert.Contains("return stockMode;", hook);
+        }
+
         [Fact]
         public void HorizonBasis_IsOrthonormal_AndAnglesReadNorthAndEast()
         {

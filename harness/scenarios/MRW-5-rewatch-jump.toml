@@ -45,6 +45,12 @@ id = "MRW-5-rewatch-jump"
 #   3. 1x for 5 s after the arrival: the watch keeps following.
 #   4. `Rewatch op=stop` restores the folder (`verified=True`) and returns cold; the save after
 #      equals the save before the entry (careerCompare mrw5-ref vs mrw5-after, gating).
+#   5. The camera frame hold (design-far-watch.md 7.7, todo REWATCH-CAMERA-FRAME-SWINGS,
+#      V's Steam rewatch 2026-12-13): the long jump carries the drone from the ascent through
+#      the 80 km orbit to the 25 km periapsis descent, so stock's own AUTO pick for it flips
+#      FREE <-> ORBITAL (`far watch camera frame kept across a stock change`, which only stock's
+#      per-frame FlightCamera.LateUpdate call can log), while the held frame never changes
+#      (one watch camera mode for the whole rewatch, no V press in the lane).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: B4's flight is the host's mission (no fixture can carry the launch save, and no
@@ -154,6 +160,10 @@ required = [
   "\\[Rewatch\\] Return restore folder=b2-lko-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Jump arrived .*?\\[Rewatch\\] Jump arrived .*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
+  # The camera frame hold (item 5): the drone's frame follows the watch camera mode, and stock's
+  # own pick flips under it during the long jump (orbit, then the descent) without moving it.
+  "\\[CameraFollow\\] far watch camera frame held: watchMode=(Free autoMode=ORBITAL|HorizonLocked autoMode=FREE) stockAutoMode=[A-Z]+",
+  "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=FREE>ORBITAL .*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=ORBITAL>FREE .*?\\[Rewatch\\] Jump arrived",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
@@ -170,6 +180,9 @@ forbidden = [
   "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
   "\\[Rewatch\\] Leave deferred reason=",
   "\\[Rewatch\\] Scene load refused",
+  # The held frame never changes in a rewatch with no V press, and the hold never throws.
+  "(?s)far watch camera frame held: watchMode=(\\w+) .*far watch camera frame held: watchMode=(?!\\1 )",
+  "far watch camera frame patch threw",
 ]
 
 [runtime]

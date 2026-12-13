@@ -90,6 +90,50 @@ namespace Parsek
             switchHorizonValid = host.IsWatchingGhost && TryReadCameraHorizon(cam, out switchHorizonDir, out dist);
         }
 
+        // The drone frame hold's last logged state (7.7): the held mode, and stock's own pick.
+        private string lastHeldDroneFrameKey;
+        private string lastStockDroneFrameKey;
+
+        /// <summary>
+        /// The drone's AUTO camera mode for <c>FlightCamera.GetAutoModeForVessel</c> (7.7, the
+        /// frame hold): the watch camera mode's frame while a far watch watches a ghost, else
+        /// stock's own <paramref name="stockMode"/>. Logs when the held mode changes, and when
+        /// stock's own pick changes under the hold (a segment handoff, an orbit-kind change).
+        /// </summary>
+        internal FlightCamera.Modes ResolveDroneAutoMode(Vessel v, FlightCamera.Modes stockMode)
+        {
+            bool watching = host.IsWatchingGhost;
+            WatchCameraMode watchMode = watching ? host.WatchCameraModeForFarWatch : WatchCameraMode.Free;
+            FlightCamera.Modes held;
+            if (!FarWatchCameraCarry.TryResolveHeldAutoMode(IsRunning, watching, CameraDrone.Is(v), watchMode, out held))
+            {
+                if (lastHeldDroneFrameKey != null && IsRunning && CameraDrone.Is(v))
+                {
+                    ParsekLog.Info(CameraTag, "far watch camera frame released to stock: autoMode=" + stockMode
+                        + " (no ghost watched)");
+                    lastHeldDroneFrameKey = null;
+                    lastStockDroneFrameKey = null;
+                }
+                return stockMode;
+            }
+            string heldKey = watchMode + ">" + held;
+            if (heldKey != lastHeldDroneFrameKey)
+            {
+                ParsekLog.Info(CameraTag, "far watch camera frame held: watchMode=" + watchMode
+                    + " autoMode=" + held + " stockAutoMode=" + stockMode);
+                lastHeldDroneFrameKey = heldKey;
+                lastStockDroneFrameKey = stockMode.ToString();
+            }
+            else if (stockMode.ToString() != lastStockDroneFrameKey)
+            {
+                ParsekLog.Verbose(CameraTag, "far watch camera frame kept across a stock change: watchMode="
+                    + watchMode + " autoMode=" + held + " stockAutoMode=" + lastStockDroneFrameKey + ">" + stockMode
+                    + " ghost=" + host.WatchedRecordingIndex);
+                lastStockDroneFrameKey = stockMode.ToString();
+            }
+            return held;
+        }
+
         /// <summary>
         /// Writes the view <paramref name="worldOffset"/> from the pivot as stock's angles in the
         /// frame the camera reads next for <paramref name="active"/>, the vessel that now holds
