@@ -82,7 +82,9 @@ steps = [
   # Close the windows before the rails warp: ClickThroughBlocker locks TIMEWARP under a
   # window the OS cursor happens to sit over (the copy runs unfocused, so where the cursor
   # rests is arbitrary), and the seam refuses a warp above 1x as `warp-locked`
-  # (nightly 2026-12-13_0609, holders=Parsek - Missions).
+  # (nightly 2026-12-13_0609, holders=Parsek - Missions). The close also frees that lock
+  # (`clickThroughLockReleased=`, todo CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW): this flight never
+  # visits the Space Center, whose ClickThroughBlocker monitor would otherwise free it.
   { cmd = "UiAction",       args = { op = "close", window = "missions" },              expect = "OK" },
   { cmd = "UiAction",       args = { op = "close", window = "main" },                  expect = "OK" },
   # Puts the rewind's landing UT (the pod recording's start - 15 s) past the trimmed spawn

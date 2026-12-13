@@ -72,6 +72,12 @@ namespace Parsek
             internal bool Held;
             internal int LastDrawFrame;
             internal string Title;
+
+            // The title the window last drew with through ClickThruBlocker (scale 1), whose
+            // per-draw lock ClickThroughBlocker names after the title and frees only from a
+            // later draw of the same window (or from its Space Center monitor). Null once
+            // released or while the window draws scaled.
+            internal string ClickThroughTitle;
         }
 
         private static readonly Dictionary<int, ScaledLockState> scaledLocks =
@@ -412,6 +418,7 @@ namespace Parsek
             {
                 ReleaseScaledLock(id, "scale-1");
                 drawn = ClickThruBlocker.GUILayoutWindow(id, rect, func, title, style, options);
+                NoteClickThroughDraw(id, title);
             }
             else
             {
@@ -506,6 +513,63 @@ namespace Parsek
             }
         }
 
+        private static void NoteClickThroughDraw(int id, string title)
+        {
+            NoteClickThroughDrawAt(id, title, ReadFrameCountCore());
+        }
+
+        private static void NoteClickThroughDrawAt(int id, string title, int frame)
+        {
+            ScaledLockState state;
+            if (!scaledLocks.TryGetValue(id, out state))
+            {
+                state = new ScaledLockState();
+                scaledLocks[id] = state;
+            }
+            state.LastDrawFrame = frame;
+            state.ClickThroughTitle = title;
+        }
+
+        internal static void NoteClickThroughDrawForTesting(int id, string title, int frame)
+            => NoteClickThroughDrawAt(id, title, frame);
+
+        /// <summary>The title a scale-1 window last drew with, until its lock is released.</summary>
+        internal static string ClickThroughTitleForTesting(int id)
+        {
+            ScaledLockState state;
+            return scaledLocks.TryGetValue(id, out state) ? state.ClickThroughTitle : null;
+        }
+
+        /// <summary>
+        /// Frees ClickThroughBlocker's input lock for a window that stopped drawing at
+        /// scale 1. ClickThroughBlocker sets that lock (every control but the cameras,
+        /// time warp included) while the pointer is over the window and frees it only on a
+        /// later draw of the same window or from its Space Center monitor, so a window
+        /// closed under the pointer in a flight reached without a Space Center visit kept
+        /// time warp locked. Returns whether a lock was removed.
+        /// </summary>
+        internal static bool ReleaseClickThroughLock(int id, string reason)
+        {
+            ScaledLockState state;
+            if (!scaledLocks.TryGetValue(id, out state) || string.IsNullOrEmpty(state.ClickThroughTitle))
+                return false;
+            string title = state.ClickThroughTitle;
+            state.ClickThroughTitle = null;
+            if (!RemoveControlLockIfHeldCore(title)) return false;
+            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                "ClickThroughBlocker window lock released: '{0}' id={1} reason={2}", title, id, reason));
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool RemoveControlLockIfHeldCore(string lockId)
+        {
+            if (InputLockManager.lockStack == null || !InputLockManager.lockStack.ContainsKey(lockId))
+                return false;
+            InputLockManager.RemoveControlLock(lockId);
+            return true;
+        }
+
         private static void ReleaseScaledLock(int id, string reason)
         {
             ScaledLockState state;
@@ -524,7 +588,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Frees every scaled-window lock whose window was not drawn last frame. Each draw
+        /// Frees every scaled-window lock, and ClickThroughBlocker's lock of every scale-1
+        /// window, whose window was not drawn last frame. Each draw
         /// host calls it at the top of its OnGUI, before any early return, so a window that
         /// closed (or a host that stopped drawing) never leaves the game input locked.
         /// </summary>
@@ -535,7 +600,8 @@ namespace Parsek
             List<int> stale = null;
             foreach (var kv in scaledLocks)
             {
-                if (kv.Value.Held && IsLockStale(kv.Value.LastDrawFrame, frame))
+                if ((kv.Value.Held || kv.Value.ClickThroughTitle != null)
+                    && IsLockStale(kv.Value.LastDrawFrame, frame))
                 {
                     if (stale == null) stale = new List<int>();
                     stale.Add(kv.Key);
@@ -543,7 +609,10 @@ namespace Parsek
             }
             if (stale == null) return;
             for (int i = 0; i < stale.Count; i++)
+            {
                 ReleaseScaledLock(stale[i], "window-not-drawn");
+                ReleaseClickThroughLock(stale[i], "window-not-drawn");
+            }
         }
 
         /// <summary>Frees every scaled-window lock; called when a draw host is destroyed.</summary>
