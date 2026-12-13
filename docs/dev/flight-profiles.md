@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 175 |
 | seam-only lanes | 657 |
-| LIVE-PROVEN date in status row | 712 |
-| no LIVE-PROVEN date | 120 |
+| LIVE-PROVEN date in status row | 713 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -78,7 +78,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | FXR | 1 | - | - | 1 | - | - | 1 |
 | GA | 2 | - | 1 | 1 | - | - | 2 |
 | GC | 2 | - | 1 | 1 | - | - | 2 |
-| GGH | 2 | - | 1 | 1 | - | - | 1 |
+| GGH | 2 | - | 1 | 1 | - | - | 2 |
 | GM | 1 | - | - | 1 | - | - | 1 |
 | GPOS | 2 | - | - | 2 | - | 2 | 2 |
 | GS | 11 | - | 4 | 7 | - | 10 | 7 |
@@ -406,8 +406,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 554 | 143 | 483 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +119 |
-| Mun | 88 | 15 | 77 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +23 |
+| Kerbin | 554 | 143 | 484 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +119 |
+| Mun | 88 | 15 | 78 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +23 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -1429,7 +1429,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| GGH-1-grounded-ghosts-stand-on-ground | nightly | mun-landing-recorded | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp | GroundedGhostHeight | stock-minimal; re-hosted twice, not yet f... |
+| GGH-1-grounded-ghosts-stand-on-ground | nightly | mun-landing-recorded | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp | GroundedGhostHeight | LIVE-PROVEN 2026-12-13 |
 | GGH-2-grounded-ghosts-steam-mods | operator | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | LIVE-PROVEN 2026-12-13 |
 
 ### GM (1)
