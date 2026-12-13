@@ -9049,7 +9049,7 @@ code. Until then, the operator rule: watch a run through `parallel_runner.py sta
 or `events.jsonl`, never through an open handle on `summary.txt` (no `tail -F`, no editor that
 keeps it open).
 
-## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby enters Ike's SOI and ends its first attempt, costing a retry of a long lane [FILED 2026-11-15 from the 1.0.2 release check (v1.0.2 released from main 76d3f23c5); mission library; option 1 below taken 2026-12-13 (aim 10,000 km), done once B7 flies green on it; low (one extra B7 flight per occurrence, not a Parsek defect)]
+## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby enters Ike's SOI and ends its first attempt, costing a retry of a long lane [FILED 2026-11-15 from the 1.0.2 release check (v1.0.2 released from main 76d3f23c5); mission library; option 1 below taken 2026-12-13 (aim 10,000 km), first flight `2026-12-13_1116` PASS attempt 1; open until several nightlies fly it green on attempt 1; low (one extra B7 flight per occurrence, not a Parsek defect)]
 
 `B7-duna-flyby` needed a second attempt in three separate runs on 2026-11-15 and passed on
 attempt 2 each time:
