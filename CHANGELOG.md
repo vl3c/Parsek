@@ -177,6 +177,8 @@ Not released yet.
 
 ### Fixed
 
+- **Kerbal and ground-part ghosts stand on the ground** instead of floating a little above it.
+  (GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR)
 - **A Parsek window closed under the mouse no longer keeps time warp locked** in a flight loaded
   without a Space Center visit. (CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW)
 - **A compressed launch save or Re-Fly point packed again by a gzip tool now loads** instead of

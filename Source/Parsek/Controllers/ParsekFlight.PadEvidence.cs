@@ -283,6 +283,14 @@ namespace Parsek
             return DistanceThresholds.GhostFlight.ComputeTerrainClearance(distanceToVessel);
         }
 
+        /// <summary>See <see cref="DistanceThresholds.GhostFlight.ResolveGroundedGhostClearance"/>.</summary>
+        internal static double ResolveGroundedGhostClearance(
+            double floorClearance, double recordedGroundClearance)
+        {
+            return DistanceThresholds.GhostFlight.ResolveGroundedGhostClearance(
+                floorClearance, recordedGroundClearance);
+        }
+
         /// <summary>
         /// Returns true if every recording in the tree qualifies as a pad failure AND the
         /// tree shows pad evidence. A tree with any non-pad-failure recording is not

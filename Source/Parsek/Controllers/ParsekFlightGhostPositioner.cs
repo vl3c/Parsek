@@ -333,7 +333,8 @@ namespace Parsek
                         point, index, traj.VesselName, traj.TerrainHeightAtEnd,
                         ResolveImmediateLandedGhostClearanceMeters(
                             index, traj.VesselName,
-                            point.bodyName, point.latitude, point.longitude, point.altitude));
+                            point.bodyName, point.latitude, point.longitude, point.altitude),
+                        point.recordedGroundClearance);
                     altitudeAuthoritative = true;
                 }
             }
@@ -472,6 +473,8 @@ namespace Parsek
             if (state?.ghost == null || traj?.SurfacePos == null) return;
 
             SurfacePosition positioned = traj.SurfacePos.Value;
+            double surfaceRecordedClearance = ParsekFlight.ResolveLandedGhostRecordedClearance(
+                positioned.altitude, double.NaN, traj.TerrainHeightAtEnd);
             if (ParsekFlight.ShouldApplyImmediateSurfacePositionClearance(
                     traj.TerminalStateValue,
                     traj.TerrainHeightAtEnd,
@@ -497,7 +500,7 @@ namespace Parsek
             }
 
             PositionGhostAtSurface(state.ghost, positioned, ParsekFlight.ShouldAutoActivateGhost(state),
-                traj?.RecordingId);
+                traj?.RecordingId, recordedGroundClearance: surfaceRecordedClearance);
             // Surface holds are stationary. Keep watch-mode diagnostics and
             // downstream state consumers from inheriting stale in-flight velocity.
             state.SetInterpolated(new InterpolationResult(

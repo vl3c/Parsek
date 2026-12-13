@@ -104,15 +104,44 @@ namespace Parsek
                 return altitudeMeters < threshold;
             }
 
+            /// <summary>
+            /// The ghost terrain floor inside the physics bubble: a ghost origin is kept at
+            /// least this far above the PQS terrain height.
+            /// </summary>
+            internal const double InBubbleTerrainClearanceMeters = 0.5;
+
             internal static double ComputeTerrainClearance(double distanceToVesselMeters)
             {
                 if (distanceToVesselMeters <= PhysicsBubbleMeters)
-                    return 0.5;
+                    return InBubbleTerrainClearanceMeters;
 
                 double t = (distanceToVesselMeters - PhysicsBubbleMeters)
                     / (GhostVisualRangeMeters - PhysicsBubbleMeters);
                 if (t > 1.0) t = 1.0;
                 return 2.0 + t * 3.0;
+            }
+
+            /// <summary>
+            /// The terrain floor for a ghost placed from a sample recorded on the ground
+            /// (a finite recorded ground clearance: the origin's height above the PQS
+            /// terrain when it was recorded). Something that stood on the ground is drawn
+            /// where it stood: inside the physics bubble the floor never lifts the ghost
+            /// above its own recorded clearance (an EVA kerbal's origin is about 0.25 m
+            /// above its feet, a deployed ground experiment's about 0), and never below
+            /// the terrain. A NaN clearance (a flight sample, an orbit) and the larger
+            /// far floor (low-LOD terrain overshoot past the bubble) are returned as given.
+            /// </summary>
+            internal static double ResolveGroundedGhostClearance(
+                double floorClearanceMeters, double recordedGroundClearanceMeters)
+            {
+                if (double.IsNaN(recordedGroundClearanceMeters)
+                    || double.IsInfinity(recordedGroundClearanceMeters))
+                    return floorClearanceMeters;
+                if (floorClearanceMeters > InBubbleTerrainClearanceMeters)
+                    return floorClearanceMeters;
+                return System.Math.Min(
+                    floorClearanceMeters,
+                    System.Math.Max(0.0, recordedGroundClearanceMeters));
             }
         }
 

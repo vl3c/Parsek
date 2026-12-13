@@ -5169,9 +5169,16 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # RW-28-cheat-rows-kept-on-rewind ENTERED on 2026-12-12 (owner ruling 2026-12-11, cheat
     # rows kept across a Rewind-to-Launch: LedgerGroundTruth `total=3` literal with the split
     # regexed, RW-19's passed=3 skipped=0 expected). It leaves on its first green flight.
+    # GGH-1-grounded-ghosts-stand-on-ground and GGH-2-grounded-ghosts-steam-mods ENTERED on
+    # 2026-12-13 (todo GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR: the new GroundedGhostHeight
+    # category, `total=1` literal with the split regexed, 1 / 0 predicted beside the kerbal's
+    # and the seismometer's ghosts). Not H-series ids; CommittedBatchTallySourceSyncTests
+    # gates their `total=`. Each leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
+        "GGH-1-grounded-ghosts-stand-on-ground",
+        "GGH-2-grounded-ghosts-steam-mods",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -11539,6 +11546,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-36-icon-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-13), NOT debt; FW-21's first host `refly-a-recorded` looped: in map view the seam's iconmenu op clicks the ascent ghost's stock map icon through the icon's own click (GhostIconClickPatch takes it), the icon menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHT 2026-12-13 (`2026-12-13_0023`); owed: the ordinary promotion call",
         "FW-27-far-watch-ship-lost-screen.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 7.6 / 19.4 on FW-13's host `refly-a-recorded`: the seam's op=loseship destroys the packed Jumping Flea during the follow, the far watch aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
         "FW-33-far-watch-origin-follows-drone.toml": "tier=operator by the calibration discipline, NOT debt; design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK) on FW-10's host `kerbin-splashdown-recorded`: a 35 s far follow of the coast member at 1x reads the drone's render-time distance from the floating origin under 100 m (`origin distance over the watch ... maxOriginDistM=`) with the per-tick re-centre counted (`recentres=`). LIVE-PROVEN 2026-12-03 (run _2159, attempt 1, maxOriginDistM=0.0 over 2132 samples); counter-proof _2209 without the re-centre red (maxOriginDistM=497.4, recentres=0). Owed: the ordinary promotion call.",
+        "GGH-2-grounded-ghosts-steam-mods.toml": "tier=operator by profile, NOT debt: steam-mirror (the owner's Steam install with Parallax Continued, Kopernicus, Scatterer and EVE) is in no cadence tier; GGH-1 on that copy (todo GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR, owner request 2026-12-13 for Parallax Continued): a kerbal's ghost and a placed seismometer's ghost are drawn at their recorded height above the terrain. AUTHORED 2026-12-13, never flown; owed: the first flight, then the ordinary promotion call.",
         "FW-34-far-watch-origin-steam-mods.toml": "tier=operator by profile, NOT debt: steam-mirror (the owner's Steam install with Scatterer, EVE and the rest) is in no cadence tier; FW-33 on that copy, design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK): the far follow keeps the drone on the floating origin at render time with the modded render stack running, plus three follow screenshots. LIVE-PROVEN 2026-12-04 (run 2026-12-03_2233 _run2, attempt 1, maxOriginDistM=0.0 over 2131 samples, recentres=1808). Owed: the ordinary promotion call.",
         "FW-32-far-watch-pause-menu-exit.toml": "tier=operator by the calibration discipline (authored 2026-12-03, never flown), NOT debt; design-far-watch.md 9.3 (revised 2026-12-03, owner request) on FW-10's host `kerbin-splashdown-recorded`: during a far watch the seam's op=pausemenu reads Save greyed and Tracking Station live, and the Tracking Station press ends the far watch first (PlayerStop), then stock's own button runs from a redrawn menu and the Tracking Station loads; owed: the first flight, then the ordinary promotion call",
         "FW-28-far-watch-orbit-contract-fence.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; owner ruling 2026-12-01 20:27Z (todo FAR-WATCH-FENCE-PROOF-FIXTURE) on FW-7's host `cs-career-mun2`: the seam's op=orbitcontract accepts a stock Satellite contract whose goal is the orbit the far-watch drone is on (stock's own orbit test reads atOrbit=True), and the fence keeps the goal, the contract and every milestone from completing while the drone is active; owed: the first flight, then the ordinary promotion call",
