@@ -1747,7 +1747,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | LIVE-PROVEN 2026-12-12 |
 | LSD-1-looped-dock-live-station | operator | bdock-relative-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
-| LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | reload, save, warp, time-jump | - | AUTHORED 2026-12-13, FLOWN FOUR TIMES INV... |
+| LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | reload, save, warp, time-jump | - | AUTHORED 2026-12-13, FLOWN FIVE TIMES, NO... |
 
 ### LT (5)
 
