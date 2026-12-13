@@ -158,10 +158,10 @@ namespace Parsek.Tests
                 new TimelineEntry { UT = 300 },
             };
 
-            string[] cells = TimelineWindowUI.ComputeResourceCells(entries, curve);
+            string[] cells = TimelineWindowUI.ComputeResourceCells(entries, curve, double.NaN, double.NaN);
 
             Assert.Equal(new[] { "5000", "", "25k" }, cells);
-            Assert.Null(TimelineWindowUI.ComputeResourceCells(entries, null));
+            Assert.Null(TimelineWindowUI.ComputeResourceCells(entries, null, double.NaN, double.NaN));
             Assert.Equal("", TimelineWindowUI.CellText(null, 0));
             Assert.Equal("", TimelineWindowUI.CellText(cells, 7));
         }
@@ -180,6 +180,107 @@ namespace Parsek.Tests
             Assert.Equal("fundsNow=4000.0 fundsAvailable=5000.0 fundsMatch=False",
                 TimelineWindowUI.DescribeNowAgreement("funds", curve, 5000, 100));
             Assert.Equal("scienceNow=n/a", TimelineWindowUI.DescribeNowAgreement("science", null, 3, 100));
+        }
+
+        // catches: the Science column losing the extra character the owner asked for
+        // (2026-12-12), or sitting narrower than a 4-character value.
+        [Fact]
+        public void ResolveScienceColumnWidth_AddsOneCharacterAndFitsFourCharacters()
+        {
+            // Widest cell 21 ("106"), header 18, one digit 7, "9999" 28: 21 + 7 = 28 -> 30.
+            Assert.Equal(30f, TimelineWindowUI.ResolveScienceColumnWidth(21f, 18f, 7f, 28f));
+            // Only small values ("5"): the header plus a digit is under four digits, so the
+            // four-character floor wins.
+            Assert.Equal(30f, TimelineWindowUI.ResolveScienceColumnWidth(7f, 18f, 7f, 28f));
+            // A 5-character cell ("12.5k", 33) still gets its extra digit.
+            Assert.Equal(42f, TimelineWindowUI.ResolveScienceColumnWidth(33f, 18f, 7f, 28f));
+            Assert.True(TimelineWindowUI.ResolveScienceColumnWidth(21f, 18f, 7f, 28f)
+                > TimelineWindowUI.ResolveResourceColumnWidth(21f, 18f));
+            Assert.Equal(TimelineWindowUI.ResourceColumnFallbackWidth,
+                TimelineWindowUI.ResolveScienceColumnWidth(float.NaN, float.NaN, 7f, 28f));
+            Assert.Equal(23f, TimelineWindowUI.ResolveScienceColumnWidth(21f, 18f, float.NaN, float.NaN));
+        }
+
+        [Fact]
+        public void DescribeScienceColumnFit_ReportsTheFit()
+        {
+            Assert.Equal("scienceColumnWidth=30 fourCharWidth=28 fourCharFits=True",
+                TimelineWindowUI.DescribeScienceColumnFit(30f, 28f));
+            Assert.Equal("scienceColumnWidth=23 fourCharWidth=28 fourCharFits=False",
+                TimelineWindowUI.DescribeScienceColumnFit(23f, 28f));
+            Assert.EndsWith("fourCharFits=False", TimelineWindowUI.DescribeScienceColumnFit(30f, 0f));
+        }
+
+        // catches (todo TIMELINE-SPENDABLE-LEAD-WINDOW): a row inside a Rewind to Launch's
+        // held window reading the curve at its own UT, so it leaves out a held earning the
+        // stock hover (Total less Reserved) already counts.
+        [Fact]
+        public void ResolveCellReadUT_ReadsHeldWindowRowsAtTheHeldThroughUT()
+        {
+            Assert.Equal(150.0, TimelineWindowUI.ResolveCellReadUT(120, 100, 150));
+            Assert.Equal(150.0, TimelineWindowUI.ResolveCellReadUT(150, 100, 150));
+            // Past rows keep their own UT: their value is what the player had then.
+            Assert.Equal(90.0, TimelineWindowUI.ResolveCellReadUT(90, 100, 150));
+            Assert.Equal(100.0, TimelineWindowUI.ResolveCellReadUT(100, 100, 150));
+            // Rows past the window, no window, unknown clock.
+            Assert.Equal(300.0, TimelineWindowUI.ResolveCellReadUT(300, 100, 150));
+            Assert.Equal(120.0, TimelineWindowUI.ResolveCellReadUT(120, 100, double.NaN));
+            Assert.Equal(120.0, TimelineWindowUI.ResolveCellReadUT(120, double.NaN, 150));
+            // A window already behind the clock changes nothing.
+            Assert.Equal(220.0, TimelineWindowUI.ResolveCellReadUT(220, 200, 150));
+        }
+
+        // The todo's shape: seed 10000 at 0, held earnings +5000 at 120 and +1000 at 140, the
+        // walk cutoff raised to 150 by the held window, clock 100; the hover's available is
+        // 16000.
+        private static SpendableCurve LeadWindowCurve()
+        {
+            return SpendableCurve.Build(
+                new[]
+                {
+                    new SpendableCurve.DeltaRow { UT = 120, Delta = 5000 },
+                    new SpendableCurve.DeltaRow { UT = 140, Delta = 1000 },
+                },
+                new[]
+                {
+                    new SpendableCurve.BalancePoint { UT = 0, Balance = 10000 },
+                    new SpendableCurve.BalancePoint { UT = 120, Balance = 15000 },
+                    new SpendableCurve.BalancePoint { UT = 140, Balance = 16000 },
+                },
+                150, 16000);
+        }
+
+        [Fact]
+        public void ComputeResourceCells_HeldWindowRowsShowWhatTheHoverCounts()
+        {
+            SpendableCurve curve = LeadWindowCurve();
+            var entries = new List<TimelineEntry>
+            {
+                new TimelineEntry { UT = 50 },   // past: what the player had then
+                new TimelineEntry { UT = 120 },  // held earning, ahead of the clock
+                new TimelineEntry { UT = 140 },  // held earning, ahead of the clock
+                new TimelineEntry { UT = 300 },  // past the window
+            };
+
+            string[] before = TimelineWindowUI.ComputeResourceCells(entries, curve, double.NaN, double.NaN);
+            string[] after = TimelineWindowUI.ComputeResourceCells(entries, curve, 100, 150);
+
+            // Without the window the first held row misses the second held earning.
+            Assert.Equal(new[] { "10k", "15k", "16k", "16k" }, before);
+            // In the window every held row reads what the hover counts.
+            Assert.Equal(new[] { "10k", "16k", "16k", "16k" }, after);
+        }
+
+        [Fact]
+        public void DescribeNowAgreement_AtTheLedgerNowMatchesInTheHeldWindow()
+        {
+            SpendableCurve curve = LeadWindowCurve();
+            double available = 16000; // the projection at the raised cutoff
+            Assert.EndsWith("fundsMatch=False",
+                TimelineWindowUI.DescribeNowAgreement("funds", curve, available, 100));
+            double ledgerNow = LedgerHeldWindow.ApplyHeldFloor(100, 150);
+            Assert.Equal("fundsNow=16000.0 fundsAvailable=16000.0 fundsMatch=True",
+                TimelineWindowUI.DescribeNowAgreement("funds", curve, available, ledgerNow));
         }
 
         [Theory]
