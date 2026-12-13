@@ -10,6 +10,10 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
+  installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
+- **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down
+  with the camera in the ground. (REWATCH-STEP-LANDED-GHOST-CAMERA)
 - **A rewatch no longer ends when a watched kerbal places a ground experiment;** it goes on until
   the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
@@ -173,8 +177,12 @@ Not released yet.
 
 ### Fixed
 
+- **A compressed launch save or Re-Fly point packed again by a gzip tool now loads** instead of
+  reading as damaged. (EVE2-LAUNCH-SAVE-GZIP-FNAME)
 - **A part placed on the ground no longer shows up late in a replay** when the game was saved
   and loaded soon after. (MERGE-DROPS-FLAT-HEAD-BEFORE-FIRST-SECTION)
+- **A save keeps the recent path of every nearby ship it records,** so a reload loses none of it,
+  also near a station. (BG-SECTIONS-NOT-SAVED-AT-ONSAVE)
 - **Hovering a long help text no longer widens a Parsek window,** such as a mission's event chain in
   the Missions window.
 - **A supply route no longer shows Broken after a reload** when nothing about its flight changed.
@@ -264,6 +272,8 @@ Not released yet.
   as the flight map does, not one marker for all launches. (LOOP-FALL-KSC-TS-SINGLE-COPY)
 - **A looped mission's falling stage, line and marker, on the map and in the Tracking Station**
   now turns with the planet, so it falls onto the real crash site. (LOOP-FALL-KSC-TS-SINGLE-COPY)
+- **A far watch on a looped mission no longer flicks the camera away for a moment** near a
+  moon's surface stretch. (FW5-FOLLOW-TARGET-SKIPS-LOOP-TURN-BACK)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**
   with the flight-ended screen. (FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS)
 - **A modded contract goal can no longer complete on the far-watch camera while you watch;**

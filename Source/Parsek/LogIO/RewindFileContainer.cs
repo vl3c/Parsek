@@ -34,7 +34,9 @@ namespace Parsek
     /// stored as <c>&lt;plain path&gt;.gz</c> beside the logical plain name. Written by hand
     /// (fixed 10-byte header, one raw Deflate stream, CRC-32 and length trailer) and read by
     /// hand (the header parsed here, the CRC and length checked here), so no check depends on
-    /// the runtime's <c>GZipStream</c>. Directory-agnostic: every method takes the plain path
+    /// the runtime's <c>GZipStream</c>. The reader accepts every header a standard gzip writer
+    /// produces (the optional FEXTRA, FNAME, FCOMMENT and FHCRC fields of RFC 1952), because a
+    /// stored file may have been unpacked and packed again by an outside tool. Directory-agnostic: every method takes the plain path
     /// or the stored path; the callers own which directory that is. Nothing else in the tree
     /// names the compressed suffix.
     /// </summary>
@@ -48,6 +50,7 @@ namespace Parsek
         internal const string ReasonTruncated = "truncated";
         internal const string ReasonBadMagic = "bad-magic";
         internal const string ReasonUnsupportedFlags = "unsupported-flags";
+        internal const string ReasonHeaderCrcMismatch = "header-crc-mismatch";
         internal const string ReasonInflateError = "inflate-error";
         internal const string ReasonCrcMismatch = "crc-mismatch";
         internal const string ReasonLengthMismatch = "length-mismatch";
@@ -153,10 +156,106 @@ namespace Parsek
             }
         }
 
+        // RFC 1952 FLG bits. FTEXT is only a hint about the content and changes nothing here;
+        // the top three bits are reserved and must be zero.
+        private const byte FlagHeaderCrc = 0x02;
+        private const byte FlagExtra = 0x04;
+        private const byte FlagName = 0x08;
+        private const byte FlagComment = 0x10;
+        private const byte FlagsReserved = 0xE0;
+
+        /// <summary>
+        /// Pure: the offset of the Deflate body after the gzip header of <paramref name="stored"/>
+        /// (RFC 1952 2.3.1): the fixed 10 bytes, then, as FLG says, FEXTRA (2-byte length and
+        /// that many bytes), FNAME and FCOMMENT (each up to and including a zero byte) and FHCRC
+        /// (the low 16 bits of the CRC-32 of every header byte before it, checked). False with
+        /// <see cref="ReasonBadMagic"/>, <see cref="ReasonUnsupportedFlags"/> (a reserved FLG
+        /// bit set), <see cref="ReasonTruncated"/> (an optional field runs into the trailer) or
+        /// <see cref="ReasonHeaderCrcMismatch"/>. The caller has checked the length covers the
+        /// fixed header and the trailer.
+        /// </summary>
+        internal static bool TryParseHeader(byte[] stored, out int bodyOffset, out string reason)
+        {
+            bodyOffset = 0;
+            reason = null;
+            if (stored[0] != 0x1f || stored[1] != 0x8b || stored[2] != 0x08)
+            {
+                reason = ReasonBadMagic;
+                return false;
+            }
+            byte flags = stored[3];
+            if ((flags & FlagsReserved) != 0)
+            {
+                reason = ReasonUnsupportedFlags;
+                return false;
+            }
+
+            int limit = stored.Length - TrailerLength;
+            int offset = HeaderLength;
+            if ((flags & FlagExtra) != 0)
+            {
+                if (offset + 2 > limit)
+                {
+                    reason = ReasonTruncated;
+                    return false;
+                }
+                int extraLength = stored[offset] | (stored[offset + 1] << 8);
+                offset += 2;
+                if (extraLength > limit - offset)
+                {
+                    reason = ReasonTruncated;
+                    return false;
+                }
+                offset += extraLength;
+            }
+            if ((flags & FlagName) != 0 && !TrySkipZeroTerminated(stored, limit, ref offset))
+            {
+                reason = ReasonTruncated;
+                return false;
+            }
+            if ((flags & FlagComment) != 0 && !TrySkipZeroTerminated(stored, limit, ref offset))
+            {
+                reason = ReasonTruncated;
+                return false;
+            }
+            if ((flags & FlagHeaderCrc) != 0)
+            {
+                if (offset + 2 > limit)
+                {
+                    reason = ReasonTruncated;
+                    return false;
+                }
+                uint expected = (uint)(stored[offset] | (stored[offset + 1] << 8));
+                uint actual = Crc32.Compute(stored, 0, offset) & 0xFFFF;
+                if (actual != expected)
+                {
+                    reason = ReasonHeaderCrcMismatch;
+                    return false;
+                }
+                offset += 2;
+            }
+            bodyOffset = offset;
+            return true;
+        }
+
+        private static bool TrySkipZeroTerminated(byte[] stored, int limit, ref int offset)
+        {
+            for (int i = offset; i < limit; i++)
+            {
+                if (stored[i] == 0)
+                {
+                    offset = i + 1;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>
         /// Pure: decodes and verifies a stored container fully in memory. False with one of the
-        /// <c>Reason*</c> constants when the header is not <c>1f 8b 08</c> with FLG 0, the
-        /// Deflate stream does not inflate, or the trailer's CRC-32 or length disagrees.
+        /// <c>Reason*</c> constants when the header is not a gzip Deflate header
+        /// (<see cref="TryParseHeader"/>), the Deflate stream does not inflate, or the trailer's
+        /// CRC-32 or length disagrees.
         /// </summary>
         internal static bool TryDecode(byte[] stored, out byte[] plain, out string reason)
         {
@@ -167,16 +266,8 @@ namespace Parsek
                 reason = ReasonTruncated;
                 return false;
             }
-            if (stored[0] != 0x1f || stored[1] != 0x8b || stored[2] != 0x08)
-            {
-                reason = ReasonBadMagic;
+            if (!TryParseHeader(stored, out int bodyOffset, out reason))
                 return false;
-            }
-            if (stored[3] != 0x00)
-            {
-                reason = ReasonUnsupportedFlags;
-                return false;
-            }
 
             int trailer = stored.Length - TrailerLength;
             uint expectedCrc = ReadUInt32LittleEndian(stored, trailer);
@@ -186,7 +277,7 @@ namespace Parsek
             bool overLength = false;
             try
             {
-                using (var input = new MemoryStream(stored, HeaderLength, trailer - HeaderLength, writable: false))
+                using (var input = new MemoryStream(stored, bodyOffset, trailer - bodyOffset, writable: false))
                 using (var inflater = new DeflateStream(input, CompressionMode.Decompress))
                 using (var output = new MemoryStream())
                 {

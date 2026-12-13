@@ -391,6 +391,31 @@ namespace Parsek.Tests
             Assert.Equal("no-profile", why);
         }
 
+        // catches: a kerbal's line read as ending Landed because the boarded vessel's piece,
+        // which starts at the Board branch point before the kerbal's recording ends, sorts last
+        // on the person's line; the approach then ran a "Next:" countdown on a boarding
+        // (todo WATCH-BOARD-FOLLOWS-AT-ONCE, lane MRW-12).
+        [Fact]
+        public void LineEnd_WatchedPieceEndsBoarded_NoEnd_EvenWhenTheLineGoesOnLanded()
+        {
+            var profile = new MissionProfile();
+            var person = new MissionProfileLine { LineId = "L-kerbal", EndUT = 184.9 };
+            person.Pieces.Add(new Recording { RecordingId = "rec-kerbal", TerminalStateValue = TerminalState.Boarded });
+            person.Pieces.Add(new Recording { RecordingId = "rec-boarded", TerminalStateValue = TerminalState.Landed });
+            profile.Lines.Add(person);
+            string line, why;
+            Assert.True(double.IsNaN(RewatchLineEndReads.WatchedLineEndUT(profile, "rec-kerbal", out line, out why)));
+            Assert.Equal("L-kerbal", line);
+            Assert.Equal("watched-ends-boarded", why);
+            // Docked is the same rule.
+            person.Pieces[0].TerminalStateValue = TerminalState.Docked;
+            Assert.True(double.IsNaN(RewatchLineEndReads.WatchedLineEndUT(profile, "rec-kerbal", out line, out why)));
+            Assert.Equal("watched-ends-docked", why);
+            // The line's own last piece still reads its end.
+            Assert.Equal(184.9, RewatchLineEndReads.WatchedLineEndUT(profile, "rec-boarded", out line, out why));
+            Assert.Equal("ends-landed", why);
+        }
+
         // ------------------------------------------------------------------ the session
 
         /// <summary>

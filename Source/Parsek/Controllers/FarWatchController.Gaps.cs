@@ -450,7 +450,10 @@ namespace Parsek
                     world = drawnPos;
                     return true;
                 default:
-                    return host.Positioner.TryResolvePlaybackWorldPosition(index, rec, null, playbackUT, out world);
+                    // The watched copy's state carries the engine's loop turn-back stamp: without
+                    // it a looping ghost's body-fixed stretch on an orbit-only body resolves
+                    // unturned, a body rotation away from where the engine draws it (FW-5).
+                    return host.Positioner.TryResolvePlaybackWorldPosition(index, rec, host.WatchedGhostStateForFarWatch(index), playbackUT, out world);
             }
         }
 
@@ -656,9 +659,11 @@ namespace Parsek
                 TerminalState? terminal = rec.TerminalStateValue;
                 FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChoosePastEndHold(terminal);
                 pastEndHold = hold;
+                FarWatchPastEndHoldSpot spot = FarWatchGapDecisions.ChoosePastEndHoldSpot(hold, droneFollowWritten);
                 if (hold == FarWatchEndSpawnHold.BodyFixed)
                 {
-                    SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
+                    if (spot != FarWatchPastEndHoldSpot.AtTheGhost || !TryPlacePastEndHoldAtGhost(index, rec))
+                        SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
                 }
                 else
                 {
@@ -678,6 +683,55 @@ namespace Parsek
             if (surfaceHeld)
                 WriteHoldPoint();
             NotePastEndHoldTick();
+        }
+
+        /// <summary>
+        /// A body-fixed past-end hold of a recording the drone never followed
+        /// (<see cref="FarWatchGapDecisions.ChoosePastEndHoldSpot"/>): the drone goes
+        /// <see cref="CameraDrone.SpawnOffsetMeters"/> straight above the ghost, read from its
+        /// drawn pose, else from the trajectory at the follow's last authored UT, and holds there.
+        /// False when no ghost position or body resolves (the caller holds where the drone stands).
+        /// </summary>
+        private bool TryPlacePastEndHoldAtGhost(int index, Recording rec)
+        {
+            Vector3d ghost;
+            Quaternion ignored;
+            string source = "drawn";
+            double endUT = FollowEndUT(rec);
+            bool resolved = host.TryGetWatchedGhostRootPoseForFarWatch(out ghost, out ignored);
+            if (!resolved)
+            {
+                source = "trajectory";
+                resolved = host.Positioner.TryResolvePlaybackWorldPosition(index, rec, null, endUT, out ghost);
+            }
+            CelestialBody body = null;
+            if (resolved)
+            {
+                CelestialBody mainBody = FlightGlobals.getMainBody(ghost);
+                string recordingBody = ResolveRecordingBodyName(rec, endUT);
+                CelestialBody recordingCelestial = string.IsNullOrEmpty(recordingBody)
+                    ? null : FlightGlobals.GetBodyByName(recordingBody);
+                FarWatchFollowBodySource bodySource = FarWatchDecisions.ChooseFollowBodySource(
+                    recordingBody, recordingCelestial != null, mainBody != null);
+                body = bodySource == FarWatchFollowBodySource.Recording ? recordingCelestial
+                    : bodySource == FarWatchFollowBodySource.MainBody ? mainBody : null;
+            }
+            if (body == null)
+            {
+                ParsekLog.Warn(DroneTag, string.Format(ic,
+                    "past-end hold could not place the drone at the ghost rec=#{0} id={1} ghostResolved={2}; the drone holds where it stands",
+                    index, rec.RecordingId ?? "(null)", resolved));
+                return false;
+            }
+            double jump = (drone.GetWorldPos3D() - ghost).magnitude;
+            // A degenerate placement leaves the hold unset, so the caller's fallback runs.
+            surfaceHeld = false;
+            PlaceDroneNear(body, ghost, Vector3d.zero, true, CameraDrone.SpawnOffsetMeters, "past-end-at-ghost");
+            if (!surfaceHeld || holdBody != body)
+                return false;
+            ParsekLog.Info(DroneTag, FarWatchGapDecisions.FormatPastEndGhostPlacementLine(index, rec.RecordingId,
+                source, body.bodyName, jump, CameraDrone.SpawnOffsetMeters));
+            return true;
         }
 
         /// <summary>One past-end hold tick: the lowest drone altitude of the hold is kept for its summary.</summary>

@@ -56,7 +56,7 @@ tier = "operator"
 # =====================================================================================
 description = "Looped station dock step 1 (todo LOOPED-DOCK-LIVE-STATION), report-only: on bdock-recorded in flight, loop tree 2 (the ship that docks with tree 1's station) through MissionConfig and read the StationMeeting line the loop unit build writes: the recorded meeting point, the live station's pass time and miss, the orbit-scaled move limit, the class and bias, and the phase residual the present schedule accepts."
 instanceProfile = "stock-minimal"
-tags = ["LSD0", "missions", "loop", "docking", "station", "report-only", "pending-flight"]
+tags = ["LSD0", "missions", "loop", "docking", "station", "report-only", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-recorded"

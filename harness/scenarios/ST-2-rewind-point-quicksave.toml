@@ -16,7 +16,10 @@ tier = "nightly"
 # whose RewindPointQuicksavesOnDisk cell reads every live RP's quicksave back through the stored
 # file resolver (either name): present, non-empty, parses as a KSP save with a GAME / FLIGHTSTATE and at least one
 # VESSEL, its UT within 5 s of the RP's UT, and no `Parsek_TempRP_<id>.sfs` left in the save
-# root. The path cell also validates the live RP id. The mirror cell self-skips (this sandbox
+# root. The repack cell (2026-12-12, todo EVE2-LAUNCH-SAVE-GZIP-FNAME) packs that quicksave again
+# with the header Python's gzip module writes (FNAME) and with every optional RFC 1952 header
+# field, and requires both copies to expand to the same bytes and load as a KSP save with their
+# VESSELs (4 each, so vessels=8). The path cell also validates the live RP id. The mirror cell self-skips (this sandbox
 # save has no committed recording); ST-1 runs it on the earned career.
 #
 # RE-HOSTED 2026-09-27 (branch `refly-separations-only`). The lane used to ride CI-1's EVA
@@ -97,13 +100,14 @@ required = [
   # this point is written `kept plain`. The pin stays compressed: the lane is flown on main,
   # where step 3 lands first.
   "\\[RewindSave\\] Wrote rp=rp_[0-9a-f]{32} path=Parsek/RewindPoints[\\\\/]rp_[0-9a-f]{32}\\.sfs\\.gz bytes=[1-9][0-9]* raw=[1-9][0-9]*",
-  "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=Storage scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=3 failed=0 skipped=1 category=Storage scene=FLIGHT",
   # vessels=4, re-pinned 2026-10-09 (branch `release-check-final`): the automation instance runs
   # the player default DECLUTTER_KSC = True since the 2026-09-27 re-provision (KSS S6), and stock
   # cleans the fixture's three LaunchPad launch-clamp debris on the first FLIGHT load, before
   # onFlightReady (`Vessel Kerbal X Debris was removed from the game: it was debris cluttering up
   # KSC.` x3 in `2026-10-09_0701` / `_0859`): six fixture vessels - 3 clamps + the released probe.
   "rewind point quicksaves: checked=1 vessels=4 bytes=[1-9][0-9]*",
+  "repacked rewind files: checked=1 variants=2 vessels=8",
   "path validation on live save: rejected=47 invalidCharIds=39 acceptedRecordings=0 resolvedOnDisk=0 acceptedRewindPoints=1",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]",
