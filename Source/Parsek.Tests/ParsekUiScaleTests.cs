@@ -400,6 +400,50 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ReleaseClickThroughLock_NothingNoted_ReleasesNothing()
+        {
+            Assert.False(ParsekUiScale.ReleaseClickThroughLock(42, "test"));
+            Assert.Null(ParsekUiScale.ClickThroughTitleForTesting(42));
+        }
+
+        [Fact]
+        public void ReleaseClickThroughLock_NotedTitle_IsForgottenAfterRelease()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekUiScale.NoteClickThroughDrawForTesting(42, "Parsek - Missions", 10);
+            Assert.Equal("Parsek - Missions", ParsekUiScale.ClickThroughTitleForTesting(42));
+
+            // ClickThroughBlocker holds no record of window 42 here, so nothing is destroyed,
+            // and the window is not tried again. Its internal members still resolve (no
+            // "record not released" warning), so the shipped ClickThroughBlocker keeps the
+            // shape the release reflects over.
+            Assert.False(ParsekUiScale.ReleaseClickThroughLock(42, "test"));
+            Assert.Null(ParsekUiScale.ClickThroughTitleForTesting(42));
+            Assert.DoesNotContain(lines, l => l.Contains("ClickThroughBlocker window lock released"));
+            Assert.DoesNotContain(lines, l => l.Contains("window record not released"));
+        }
+
+        [Fact]
+        public void ClickThroughWindowLock_IsNotedAtEveryScaleOneDraw_AndFreedBySweepAndSeamClose()
+        {
+            string scale = SourceScanText.StripCommentsAndMaskLiterals(
+                File.ReadAllText(Path.Combine(SourceRoot(), "UI", "ParsekUiScale.cs")));
+            int ctb = scale.IndexOf("ClickThruBlocker.GUILayoutWindow(", StringComparison.Ordinal);
+            int note = scale.IndexOf("NoteClickThroughDraw(id, title);", StringComparison.Ordinal);
+            Assert.True(ctb > 0 && note > ctb, "the scale-1 draw must note its ClickThroughBlocker title");
+            int sweep = scale.IndexOf("internal static void SweepStaleLocks()", StringComparison.Ordinal);
+            int sweepRelease = scale.IndexOf("ReleaseClickThroughLock(stale[i], ", sweep, StringComparison.Ordinal);
+            int nextMember = scale.IndexOf("internal static void ReleaseAllScaledLocks(", sweep, StringComparison.Ordinal);
+            Assert.True(sweep > 0 && sweepRelease > sweep && sweepRelease < nextMember,
+                "the stale sweep must free ClickThroughBlocker's lock of a window no longer drawn");
+
+            string seam = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(
+                Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.UiAction.cs")));
+            Assert.Contains("ParsekUiScale.ReleaseClickThroughLock(handle.GetWindowId(), ", seam);
+        }
+
+        [Fact]
         public void Window_RecordsItsRepaintRect()
         {
             string src = SourceScanText.StripCommentsAndMaskLiterals(

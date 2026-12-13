@@ -441,7 +441,16 @@ allowedAnomalies = []
 # RE-PINNED 13 (2026-11-21, run 2026-11-21_1559): split rule version 3 adds circularization and departure-burn rows
 # to this flight (burn cuts at orbit-kind changes, design section 14.1). The
 # ascent and debris population above is unchanged; this was `count = { min = 11, max = 11 }`.
-count = { min = 13, max = 13 }
+# RE-PINNED 14..15 (2026-12-13, first flight on a split rule version 4 build, nightly run
+# 2026-12-13_0823, main 2b78d8ca06): 14, PARSEK-FAIL against the exact 13, no product fault.
+# Version 4 judged the Minmus capture and descent burns (277007.4..277087.5, two burns under
+# the 120 s maneuver gap) as one maneuver, E -> F rule L4, and cut a `descent` row at its
+# start (transfer | descent | approach | surface; version 3 went transfer | approach).
+# The other v4 cuts are version 3's circularization (A1) and departure (L1); the 74196 s
+# mid-course burn is a correction, no cut. Same reading as B13: 14 when the Minmus parking
+# stay is under 120 s, 15 when a longer stay gives the capture its own orbit row.
+# This was `count = { min = 13, max = 13 }`.
+count = { min = 14, max = 15 }
 
 [expectations.logContracts]
 # Sourced from the ACTUAL emitting ParsekLog call sites; identical set to B13
