@@ -105,6 +105,29 @@ namespace Parsek
         private const double TwoPi = 2.0 * Math.PI;
 
         /// <summary>The highest rung at or under <see cref="CapRate"/> (0 for a missing ladder).</summary>
+        /// <summary>
+        /// True when a rate request steps down from a rung the cap no longer allows: that step
+        /// must be instant, because stock's eased step spends about 1 s of real time near the
+        /// old rate (from 100000x that is some 50000 game seconds past the stretch's start).
+        /// </summary>
+        internal static bool ForceInstantStepDown(int currentIndex, int allowedIndex, int requestedIndex)
+        {
+            return currentIndex > allowedIndex && requestedIndex < currentIndex;
+        }
+
+        /// <summary>
+        /// True when stock is still easing down from above the allowed rung although its index
+        /// already reads that rung or a lower one (an eased step that started before the cap
+        /// tightened): the cap then finishes the step at once, at stock's own target rung. Only while a cap is in force (the allowed rung is
+        /// below the top), so an ordinary climb or a free warp is never touched.
+        /// </summary>
+        internal static bool ShouldFinishEasedStepDown(float liveRate, int currentIndex, int allowedIndex, IList<float> rates)
+        {
+            if (rates == null || allowedIndex < 0 || allowedIndex >= rates.Count - 1 || currentIndex > allowedIndex)
+                return false;
+            return liveRate > rates[allowedIndex] * 1.001f + 0.001f;
+        }
+
         internal static int CapIndex(IList<float> rates)
         {
             int cap = 0;

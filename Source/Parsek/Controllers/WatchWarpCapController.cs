@@ -87,7 +87,18 @@ namespace Parsek
             int allowed = WatchWarpCap.AllowedRateIndex(window, tw.warpRates, ReadFrameBoundRealS());
             int current = tw.current_rate_index;
             if (current <= allowed)
+            {
+                float live = ReadLiveRate();
+                if (!WatchWarpCap.ShouldFinishEasedStepDown(live, current, allowed, tw.warpRates))
+                    return;
+                ParsekLog.Info(WatchWarpCap.Tag, string.Format(ic,
+                    "watch warp cap finished an eased step down rate={0}x to={1}x rec={2} vessel=\"{3}\" {4}",
+                    live.ToString("0", ic), RateAt(tw.warpRates, current).ToString("0", ic),
+                    rec.RecordingId, rec.VesselName, WatchWarpCap.Describe(window)));
+                // Stock's own target rung, reached at once (never a rung above it).
+                TimeWarp.SetRate(current, true, false);
                 return;
+            }
             ParsekLog.Info(WatchWarpCap.Tag, string.Format(ic,
                 "watch warp cap lowered time warp from={0}x to={1}x rec={2} vessel=\"{3}\" {4}",
                 RateAt(tw.warpRates, current).ToString("0", ic), RateAt(tw.warpRates, allowed).ToString("0", ic),
@@ -241,6 +252,12 @@ namespace Parsek
             if (idx < 0) idx = 0;
             if (idx >= rates.Count) idx = rates.Count - 1;
             return rates[idx];
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadLiveRate()
+        {
+            return TimeWarp.CurrentRate;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

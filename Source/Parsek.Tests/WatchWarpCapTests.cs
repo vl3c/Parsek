@@ -542,6 +542,47 @@ namespace Parsek.Tests
             Assert.NotNull(InvokeTargetMethod(typeof(WatchWarpCapLimitPatch)));
         }
 
+        // catches: stock's per-tick re-request (setRate(current, instantChange:false,
+        // instantIfLower:true)) lowered to the cap but left eased, so 100000x eases for about a
+        // real second (some 50000 game seconds) into a capped stretch.
+        [Fact]
+        public void StepDown_OutOfAnUnallowedRung_IsInstant()
+        {
+            Assert.True(WatchWarpCap.ForceInstantStepDown(7, 5, 5));   // the cap lowered the request
+            Assert.True(WatchWarpCap.ForceInstantStepDown(7, 5, 6));   // the player's own step, still above
+            Assert.True(WatchWarpCap.ForceInstantStepDown(6, 5, 2));
+            Assert.False(WatchWarpCap.ForceInstantStepDown(5, 5, 4));  // the player's step under the cap
+            Assert.False(WatchWarpCap.ForceInstantStepDown(7, 7, 6));  // no cap: stock's ease
+            Assert.False(WatchWarpCap.ForceInstantStepDown(4, 5, 5));  // a climb
+        }
+
+        // catches: an eased step down already under way when the cap tightens, which the index
+        // check alone cannot see (the index reads the lower rung at once).
+        [Fact]
+        public void EasedStepDown_AboveTheCap_IsFinished_NeverAClimb()
+        {
+            Assert.True(WatchWarpCap.ShouldFinishEasedStepDown(40000f, 5, 5, StockRates));
+            Assert.True(WatchWarpCap.ShouldFinishEasedStepDown(5000f, 4, 5, StockRates));
+            Assert.False(WatchWarpCap.ShouldFinishEasedStepDown(1000f, 5, 5, StockRates));
+            Assert.False(WatchWarpCap.ShouldFinishEasedStepDown(400f, 5, 5, StockRates));   // climbing into it
+            Assert.False(WatchWarpCap.ShouldFinishEasedStepDown(40000f, 6, 5, StockRates)); // the index check's case
+            Assert.False(WatchWarpCap.ShouldFinishEasedStepDown(40000f, 7, 7, StockRates)); // no cap in force
+            Assert.False(WatchWarpCap.ShouldFinishEasedStepDown(40000f, 5, 5, null));
+        }
+
+        // catches: the Prefix losing its instantChange hook (the instant step is the fix above).
+        [Fact]
+        public void RatePatch_Prefix_CanMakeTheStepInstant()
+        {
+            MethodInfo prefix = typeof(WatchWarpCapRatePatch).GetMethod("Prefix", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.NotNull(prefix);
+            ParameterInfo instant = Array.Find(prefix.GetParameters(), p => p.Name == "instantChange");
+            Assert.NotNull(instant);
+            Assert.True(instant.ParameterType.IsByRef);
+            MethodBase target = InvokeTargetMethod(typeof(WatchWarpCapRatePatch));
+            Assert.Contains(target.GetParameters(), p => p.Name == "instantChange");
+        }
+
         private static MethodBase InvokeTargetMethod(Type patch)
         {
             MethodInfo m = patch.GetMethod("TargetMethod", BindingFlags.NonPublic | BindingFlags.Static);

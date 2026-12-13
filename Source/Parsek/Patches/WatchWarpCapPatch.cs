@@ -20,7 +20,7 @@ namespace Parsek
                 new[] { typeof(int), typeof(bool), typeof(bool), typeof(bool), typeof(bool) });
         }
 
-        static void Prefix(TimeWarp __instance, ref int rateIdx, bool postScreenMessage)
+        static void Prefix(TimeWarp __instance, ref int rateIdx, ref bool instantChange, bool postScreenMessage)
         {
             if (ParsekGameModeGate.CheckInert("WatchWarpCapRatePatch.Prefix")) return; // S9 game-mode gate
             try
@@ -33,11 +33,18 @@ namespace Parsek
                 int allowed;
                 WatchWarpCapWindow window;
                 Recording rec;
-                if (!cap.TryGetAllowedRateIndex(__instance.warpRates, out allowed, out window, out rec) || rateIdx <= allowed)
+                if (!cap.TryGetAllowedRateIndex(__instance.warpRates, out allowed, out window, out rec))
                     return;
                 int requested = rateIdx;
-                rateIdx = allowed;
-                cap.NoteRequestCapped(__instance.warpRates, requested, allowed, postScreenMessage, window, rec);
+                if (rateIdx > allowed)
+                    rateIdx = allowed;
+                // A step down out of a rate the cap no longer allows is instant: stock's 1 s ease
+                // (stock's own per-tick re-request, its warp-to and the player's step key all ask
+                // for one) would cover thousands of game seconds above the cap.
+                if (!instantChange && WatchWarpCap.ForceInstantStepDown(__instance.current_rate_index, allowed, rateIdx))
+                    instantChange = true;
+                if (requested > allowed)
+                    cap.NoteRequestCapped(__instance.warpRates, requested, allowed, postScreenMessage, window, rec);
             }
             catch (Exception ex)
             {
