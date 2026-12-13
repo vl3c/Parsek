@@ -12,9 +12,10 @@ namespace Parsek.Tests
     /// <summary>
     /// The <c>placed-part-spawn</c> preset behind lane PLH-2 (todo PLACED-PART-SPAWN-FLOATS):
     /// the part's end snapshot is an anchored ground part standing inside the old 2 m landed
-    /// floor and above the PQS terrain, its recording ends before the lane's warp target and
-    /// the kerbal's after the lane, and the spec's required and forbidden lines are the ones
-    /// the clamp writes for the preset's altitude, with the fix and without it.
+    /// floor, 0.15 m above its stored terrain height, its recording ends before the lane's warp
+    /// target and the kerbal's after the lane, and the spec's required and forbidden lines are
+    /// the ones the spawn writes for the preset's altitude: seated on a collider with the fix,
+    /// the PQS fallback when the ray misses, and the old landed clamp without the fix.
     /// </summary>
     [Collection("Sequential")]
     public class PlacedPartSpawnPresetTests : IDisposable
@@ -119,15 +120,33 @@ namespace Parsek.Tests
             Assert.True(kerbal.EndUT > warps[0] + 600.0, "the kerbal never ends (or spawns) in the lane");
         }
 
+        /// <summary>A collider surface like the KSC pad grounds' at the site: metres above the PQS height.</summary>
+        private const double SampleColliderAlt = 67.54;
+
         [Fact]
-        public void Clamp_WithTheFix_WritesTheRequiredLineAndNoForbiddenOne()
+        public void Clearance_IsTheRecordedHeightAboveTheStoredTerrain()
         {
-            // Index -1: the chain-tip spawn path the lane's end spawn takes.
+            Recording part = PresetTree().Recordings[SyntheticRecordingTests.PlacedPartSpawnPartRecordingId];
+            double clearance = VesselSpawner.ResolvePlacedGroundPartClearance(
+                SyntheticRecordingTests.PlacedPartSpawnSiteAlt, part.TerrainHeightAtEnd);
+            Assert.Equal(0.15, clearance, 9);
+            Assert.InRange(clearance, 0.0, VesselSpawner.PlacedGroundPartMaxClearanceMeters);
+        }
+
+        [Fact]
+        public void Seating_WithTheFix_WritesTheRequiredLineAndNoForbiddenOne()
+        {
+            // Index -1 and site resolve-spawn-position: the chain-tip spawn path the lane's end
+            // spawn takes (VesselGhoster -> VesselSpawner.ResolveSpawnPosition).
             string spec = ReadSpec();
-            double kept = VesselSpawner.ClampAltitudeForLanded(
-                SyntheticRecordingTests.PlacedPartSpawnSiteAlt, SyntheticRecordingTests.PlacedPartSpawnSitePqsTerrain,
-                -1, SyntheticRecordingTests.PlacedPartSpawnPartVesselName, anchoredGroundPart: true);
-            Assert.Equal(SyntheticRecordingTests.PlacedPartSpawnSiteAlt, kept);
+            Recording part = PresetTree().Recordings[SyntheticRecordingTests.PlacedPartSpawnPartRecordingId];
+            double clearance = VesselSpawner.ResolvePlacedGroundPartClearance(
+                SyntheticRecordingTests.PlacedPartSpawnSiteAlt, part.TerrainHeightAtEnd);
+            double seated = VesselSpawner.ResolvePlacedGroundPartAltitude(
+                SyntheticRecordingTests.PlacedPartSpawnSiteAlt, clearance, SampleColliderAlt,
+                SyntheticRecordingTests.PlacedPartSpawnSitePqsTerrain,
+                -1, SyntheticRecordingTests.PlacedPartSpawnPartVesselName, "resolve-spawn-position");
+            Assert.Equal(SampleColliderAlt + 0.15, seated, 9);
 
             string text = string.Join("\n", logLines);
             Assert.Matches(new Regex(SpecPatterns(spec, "required")[0]), text);
@@ -136,10 +155,28 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Seating_WithNoColliderHit_IsForbidden()
+        {
+            // The ray missing (the ground not loaded) falls back to the PQS height: the part
+            // keeps its recorded altitude, the seating is not proven, and the spec reds.
+            string spec = ReadSpec();
+            double kept = VesselSpawner.ResolvePlacedGroundPartAltitude(
+                SyntheticRecordingTests.PlacedPartSpawnSiteAlt, 0.15, double.NaN,
+                SyntheticRecordingTests.PlacedPartSpawnSitePqsTerrain,
+                -1, SyntheticRecordingTests.PlacedPartSpawnPartVesselName, "resolve-spawn-position");
+            Assert.Equal(SyntheticRecordingTests.PlacedPartSpawnSiteAlt, kept);
+
+            string text = string.Join("\n", logLines);
+            Assert.DoesNotMatch(new Regex(SpecPatterns(spec, "required")[0]), text);
+            Assert.Contains(SpecPatterns(spec, "forbidden"), p => Regex.IsMatch(text, p));
+        }
+
+        [Fact]
         public void Clamp_WithoutTheFix_LiftsThePartAndTheSpecReds()
         {
-            // The mutation: the anchored flag dropped (the pre-fix call). The preset's altitude is
-            // lifted to terrain + 2 m, the forbidden clamp line is written, the keeps line is not.
+            // The mutation: the placed-part branch removed, so the part takes the landed floor
+            // every other vessel takes. The preset's altitude is lifted to terrain + 2 m, the
+            // forbidden clamp line is written, the seated line is not.
             string spec = ReadSpec();
             double lifted = VesselSpawner.ClampAltitudeForLanded(
                 SyntheticRecordingTests.PlacedPartSpawnSiteAlt, SyntheticRecordingTests.PlacedPartSpawnSitePqsTerrain,

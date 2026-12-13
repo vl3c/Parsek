@@ -10704,8 +10704,9 @@ namespace Parsek.Tests
         // crosses its end and the end spawn makes it a real vessel in flight. Its recorded
         // altitude stands 0.15 m above the PQS terrain PLH-1's flight measured at the site
         // (`TailLift ... curTerrain=63.3`): inside the old 2 m landed safety floor, which lifted
-        // it to terrain + 2 m (`Clamped altitude for LANDED spawn ... below-pqs-floor`), and at
-        // or above the terrain, where the fix keeps it. The kerbal ends an hour out, so he
+        // it to terrain + 2 m (`Clamped altitude for LANDED spawn ... below-pqs-floor`); the fix
+        // seats it on the ground collider at that 0.15 m clearance (the stored
+        // TerrainHeightAtEnd is the same PQS value). The kerbal ends an hour out, so he
         // never spawns during the lane; both rows are split rule version 4 (organized).
         //   plh2-kerbal  "Bob Kerman"        EVA, save + 5 s walking to the site, places the part
         //                                     at save + 15 s, stands beside it to save + 3600 s;
