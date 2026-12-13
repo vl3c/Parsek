@@ -834,9 +834,11 @@ bytes KSP's `SaveGame` wrote.
 - Header written: `1f 8b 08 00` + mtime 0 + XFL 0 + OS 255 (10 bytes, no optional fields);
   body: one raw Deflate stream (`DeflateStream`, Optimal); trailer: CRC-32 of the plain bytes,
   then their length mod 2^32 (8 bytes).
-- The reader parses the 10-byte header itself (rejects anything but `1f 8b 08` with FLG 0),
-  inflates with `DeflateStream`, recomputes the CRC-32 with the shared table and compares the
-  trailer's CRC and length. It does not rely on `GZipStream` checking anything, so Unity's Mono
+- The reader parses the header itself: `1f 8b 08`, then the optional FEXTRA, FNAME, FCOMMENT
+  and FHCRC fields a standard gzip tool may write (skipped; FHCRC checked), refusing a reserved
+  FLG bit (as built after todo EVE2-LAUNCH-SAVE-GZIP-FNAME: the first build accepted FLG 0 only,
+  and a launch save a hand repair packed again with Python's gzip read as damaged). It inflates with `DeflateStream`, recomputes the CRC-32 with
+  the shared table and compares the trailer's CRC and length. It does not rely on `GZipStream` checking anything, so Unity's Mono
   behaves the same as any other runtime.
 - Why gzip and not a PSN0-style container: same compression, same CRC, but any tool opens it.
   A player stuck on an older build, or a developer reading a bug report, can `gunzip` the file
@@ -864,8 +866,9 @@ about which directory it is in:
   deep parse, 8.6.3).
 
 Damage reasons (the `RewindFileDamagedException.Reason` and the log token): `truncated` (under
-18 bytes), `bad-magic` (not `1f 8b 08`), `unsupported-flags` (FLG not 0), `inflate-error`,
-`crc-mismatch`, `length-mismatch` (the trailer length disagrees, or the body inflates past it;
+18 bytes, or an optional header field running into the trailer), `bad-magic` (not `1f 8b 08`),
+`unsupported-flags` (a reserved FLG bit set), `header-crc-mismatch` (FHCRC disagrees),
+`inflate-error`, `crc-mismatch`, `length-mismatch` (the trailer length disagrees, or the body inflates past it;
 the inflate stops there, so a forged trailer cannot make the reader allocate without bound).
 As built (step 4): the family is `LogIO/RewindFileContainer.cs` (pure `Encode` / `TryDecode` /
 `Decode` plus the file shell); `TryWriteCompressedFromPlain` also returns the failure reason,

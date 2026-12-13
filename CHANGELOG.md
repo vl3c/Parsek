@@ -175,6 +175,8 @@ Not released yet.
 
 ### Fixed
 
+- **A compressed launch save or Re-Fly point packed again by a gzip tool now loads** instead of
+  reading as damaged. (EVE2-LAUNCH-SAVE-GZIP-FNAME)
 - **A part placed on the ground no longer shows up late in a replay** when the game was saved
   and loaded soon after. (MERGE-DROPS-FLAT-HEAD-BEFORE-FIRST-SECTION)
 - **A save keeps the recent path of every nearby ship it records,** so a reload loses none of it,

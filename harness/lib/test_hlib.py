@@ -8140,7 +8140,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # pinned whole off reading run 2026-09-25_2043.
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
-            "Storage": 3,
+            "Storage": 4,
         }),
         # Single-category until 2026-11-29, when LT-1's Watch constituent moved here:
         # its map-focus cell (todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs a live orbiting
