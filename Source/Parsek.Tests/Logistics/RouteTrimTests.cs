@@ -83,7 +83,7 @@ namespace Parsek.Tests.Logistics
             };
         }
 
-        private static Dictionary<string, ResourceAmount> R(params (string name, double amount)[] entries)
+        internal static Dictionary<string, ResourceAmount> R(params (string name, double amount)[] entries)
         {
             var d = new Dictionary<string, ResourceAmount>();
             foreach (var e in entries)

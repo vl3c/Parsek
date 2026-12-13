@@ -7,13 +7,14 @@ namespace Parsek.Logistics
     /// <summary>The kind of one row of the Trim window (plan-route-loop-start-choice.md 2.1).</summary>
     internal enum RouteTrimSectionKind
     {
-        /// <summary>From the tree root to the first cargo stop (the Default start).</summary>
+        /// <summary>A leg from the tree root to the first cargo stop (the Default start).</summary>
         LaunchLeg = 0,
 
-        /// <summary>Docked at a cargo stop: dead time, follows the row before it (R11).</summary>
+        /// <summary>Docked at a cargo stop a leg leaves from: waiting time, never ticked
+        /// and never tickable (R15).</summary>
         DockedStop = 1,
 
-        /// <summary>From one cargo stop's undock to the next stop's dock.</summary>
+        /// <summary>A leg from one cargo stop's undock to the next stop's dock.</summary>
         Flight = 2,
 
         /// <summary>
@@ -23,7 +24,7 @@ namespace Parsek.Logistics
         /// </summary>
         Mining = 3,
 
-        /// <summary>After the last undock: never part of a route.</summary>
+        /// <summary>From the last dock on: never part of a route.</summary>
         Tail = 4
     }
 
@@ -49,7 +50,8 @@ namespace Parsek.Logistics
         /// cargo windows in dock order (the seam's <c>stop:&lt;n&gt;</c>); 0 when none.</summary>
         public int CargoWindowNumber;
 
-        /// <summary>DockedStop: how the stop connects (docking port or claw).</summary>
+        /// <summary>DockedStop: how the stop connects (docking port or claw). LaunchLeg /
+        /// Flight: how the stop it arrives at connects.</summary>
         public RouteConnectionKind ConnectionKind;
 
         /// <summary>Flight / Tail: the stop it departs from. DockedStop: null.</summary>
@@ -64,8 +66,9 @@ namespace Parsek.Logistics
         /// <summary>Mining: the body mined on; null otherwise.</summary>
         public string BodyName;
 
-        /// <summary>DockedStop: what the Default run loads and delivers there. Mining: what
-        /// the mining makes per run (in <see cref="Load"/>).</summary>
+        /// <summary>LaunchLeg / Flight: what the Default run loads and delivers at the stop
+        /// the leg arrives at. DockedStop: what it loads there (the start depot fallback).
+        /// Mining: what the mining makes per run (in <see cref="Load"/>).</summary>
         public Dictionary<string, double> Load;
         public List<InventoryPayloadItem> InventoryLoad;
         public Dictionary<string, double> Delivery;
@@ -88,7 +91,7 @@ namespace Parsek.Logistics
         public string EndRefusal;
 
         /// <summary>Never part of a route: the Tail, and the docked time at a mid-tree
-        /// Default origin.</summary>
+        /// Default origin. Every DockedStop is never ticked either (R15).</summary>
         public bool AlwaysExcluded;
 
         /// <summary>Inside the route's current trim (everything but the Tail for an
@@ -122,7 +125,7 @@ namespace Parsek.Logistics
     }
 
     /// <summary>
-    /// Trimming a supply route's loop (plan-route-loop-start-choice.md 2.1, R9 to R11): the
+    /// Trimming a supply route's loop (plan-route-loop-start-choice.md 2.1, R9, R10, R15): the
     /// Trim window's rows, the tick rules, the mapping from ticked rows to a
     /// <see cref="RouteTrimChoice"/>, the preview and the apply. Pure except for the store
     /// write in <see cref="Apply"/>.
@@ -170,7 +173,9 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The rows for <paramref name="tree"/> from its Default analysis, ticked for
+        /// The rows for <paramref name="tree"/> from its Default analysis (R15: one leg per
+        /// flight that ends at a cargo stop, carrying that stop's cargo; a docked row only
+        /// where a leg leaves the stop again; the Tail from the last dock on), ticked for
         /// <paramref name="currentTrim"/> (null = untrimmed: every row but the excluded
         /// ones). Runs one Quiet analysis per Flight row (can it start a route) and one per
         /// arriving row (can a Default-start route end there); built when the window opens
@@ -205,11 +210,11 @@ namespace Parsek.Logistics
             bool midTree = defaultAnalysis.IsMidTreeDockedOrigin;
             if (!midTree)
                 set.Rows.Add(LaunchLegRow(tree, defaultAnalysis, windows[0], 1));
-            for (int i = 0; i < windows.Count; i++)
+            // The last window gets no docked row: no leg leaves it, the Tail starts at its dock.
+            for (int i = 0; i + 1 < windows.Count; i++)
             {
                 set.Rows.Add(DockedRow(windows[i], i + 1, isDefaultOrigin: midTree && i == 0));
-                if (i + 1 < windows.Count)
-                    set.Rows.Add(FlightRow(windows[i], windows[i + 1], i + 2, departsDefaultOrigin: midTree && i == 0));
+                set.Rows.Add(FlightRow(windows[i], windows[i + 1], i + 2, departsDefaultOrigin: midTree && i == 0));
             }
             set.Rows.Add(TailRow(tree, windows[windows.Count - 1]));
 
@@ -218,12 +223,15 @@ namespace Parsek.Logistics
                 startable++;
             TickForChoice(set, currentTrim);
 
-            int ticked = 0;
+            int ticked = 0, docked = 0;
             for (int i = 0; i < set.Rows.Count; i++)
+            {
                 if (set.Rows[i].Ticked) ticked++;
+                if (set.Rows[i].Kind == RouteTrimSectionKind.DockedStop) docked++;
+            }
             ParsekLog.Info(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} rows={set.Rows.Count.ToString(IC)} " +
                 $"cargoWindows={windows.Count.ToString(IC)} midTreeOrigin={midTree} startable={startable.ToString(IC)} " +
-                $"ticked={ticked.ToString(IC)} {RouteTrimChoice.Describe(currentTrim)}");
+                $"ticked={ticked.ToString(IC)} docked={docked.ToString(IC)} {RouteTrimChoice.Describe(currentTrim)}");
             return set;
         }
 
@@ -278,7 +286,7 @@ namespace Parsek.Logistics
             RecordingTree tree, RouteAnalysisResult analysis, CargoWindow first, int arrivalNumber)
         {
             double startUT = RootStartUT(tree, analysis);
-            return new RouteTrimSection
+            var row = new RouteTrimSection
             {
                 Kind = RouteTrimSectionKind.LaunchLeg,
                 StartUT = startUT,
@@ -289,6 +297,21 @@ namespace Parsek.Logistics
                 Origin = RouteCreationFormatters.ResolveOriginIdentity(analysis, tree),
                 CanStartHere = true
             };
+            CopyArrivalCargo(row, first);
+            return row;
+        }
+
+        /// <summary>A leg carries the cargo of the stop it arrives at (R15): what the Default
+        /// run loads and delivers there, and how it connects.</summary>
+        private static void CopyArrivalCargo(RouteTrimSection row, CargoWindow arrival)
+        {
+            row.ConnectionKind = arrival.Window.TransferKind;
+            if (arrival.Stop == null)
+                return;
+            row.Load = arrival.Stop.ResourceLoadManifest;
+            row.InventoryLoad = arrival.Stop.InventoryLoadManifest;
+            row.Delivery = arrival.Stop.ResourceDeliveryManifest;
+            row.InventoryDelivery = arrival.Stop.InventoryDeliveryManifest;
         }
 
         private static RouteTrimSection DockedRow(CargoWindow w, int number, bool isDefaultOrigin)
@@ -327,7 +350,7 @@ namespace Parsek.Logistics
         private static RouteTrimSection FlightRow(
             CargoWindow from, CargoWindow to, int arrivalNumber, bool departsDefaultOrigin)
         {
-            return new RouteTrimSection
+            var row = new RouteTrimSection
             {
                 Kind = RouteTrimSectionKind.Flight,
                 StartUT = from.Window.UndockUT,
@@ -339,12 +362,15 @@ namespace Parsek.Logistics
                 ToEndpoint = to.Window.EndpointAtDock,
                 IsDefaultOrigin = departsDefaultOrigin
             };
+            CopyArrivalCargo(row, to);
+            return row;
         }
 
         private static RouteTrimSection TailRow(RecordingTree tree, CargoWindow last)
         {
-            double startUT = last.Window.UndockUT;
-            double endUT = CarrierEndUT(tree, last.Source, startUT);
+            // From the last dock: the time docked there is never part of a route either.
+            double startUT = last.Window.DockUT;
+            double endUT = CarrierEndUT(tree, last.Source, last.Window.UndockUT);
             return new RouteTrimSection
             {
                 Kind = RouteTrimSectionKind.Tail,
@@ -353,6 +379,7 @@ namespace Parsek.Logistics
                 WindowId = last.Window.WindowId,
                 FromWindowId = last.Window.WindowId,
                 FromEndpoint = last.Window.EndpointAtDock,
+                ConnectionKind = last.Window.TransferKind,
                 AlwaysExcluded = true
             };
         }
@@ -492,15 +519,25 @@ namespace Parsek.Logistics
                     WindowId = row.WindowId,
                     CargoWindowNumber = row.CargoWindowNumber,
                     ToEndpoint = row.ToEndpoint,
+                    ConnectionKind = row.ConnectionKind,
+                    Load = row.Load,
+                    InventoryLoad = row.InventoryLoad,
+                    Delivery = row.Delivery,
+                    InventoryDelivery = row.InventoryDelivery,
                     StartRefusal = RouteTrimRefusals.DepartsMining,
                     CanEndHere = row.CanEndHere,
                     EndRefusal = row.EndRefusal
                 };
-                // The part before T arrives nowhere.
+                // The part before T arrives nowhere and carries no stop's cargo.
                 row.DurationSeconds = t - row.StartUT;
                 row.WindowId = null;
                 row.CargoWindowNumber = 0;
                 row.ToEndpoint = null;
+                row.ConnectionKind = RouteConnectionKind.None;
+                row.Load = null;
+                row.InventoryLoad = null;
+                row.Delivery = null;
+                row.InventoryDelivery = null;
                 row.CanEndHere = false;
                 row.EndRefusal = RouteTrimRefusals.EndsAtMining;
                 set.Rows.Insert(i + 1, mining);
@@ -594,11 +631,19 @@ namespace Parsek.Logistics
                     "nothing ticked");
                 return;
             }
+            // Legs and the Mining row only: a docked row is never ticked (R15).
             for (int i = startRow; i <= endRow; i++)
-                rows[i].Ticked = !rows[i].AlwaysExcluded;
-            // The end stop's docked row is ticked with the row arriving there (R11).
-            if (endRow + 1 < rows.Count && rows[endRow + 1].Kind == RouteTrimSectionKind.DockedStop)
-                rows[endRow + 1].Ticked = true;
+                rows[i].Ticked = IsChoosable(rows[i]);
+        }
+
+        /// <summary>A leg or the Mining row: a row with a box (R15). Never a docked row, the
+        /// Tail or an always-excluded row.</summary>
+        internal static bool IsChoosable(RouteTrimSection row)
+        {
+            return row != null
+                && row.Kind != RouteTrimSectionKind.DockedStop
+                && row.Kind != RouteTrimSectionKind.Tail
+                && !row.AlwaysExcluded;
         }
 
         private static int FindStartRow(List<RouteTrimSection> rows, RouteTrimChoice trim)
@@ -650,61 +695,39 @@ namespace Parsek.Logistics
         // ---------------------------------------------------------------------
 
         /// <summary>
-        /// True when row <paramref name="index"/>'s checkbox can be clicked (R11): never the
-        /// Tail or an always-excluded row; a docked row only while the row before it is
-        /// ticked; every other row always.
+        /// True when row <paramref name="index"/>'s checkbox can be clicked (R15): every leg
+        /// and the Mining row, always; never a docked row, the Tail or an always-excluded
+        /// row (those rows have no box). <paramref name="ticked"/> is not read any more.
         /// </summary>
         internal static bool IsTickable(List<RouteTrimSection> sections, bool[] ticked, int index)
         {
             if (sections == null || index < 0 || index >= sections.Count)
                 return false;
-            RouteTrimSection row = sections[index];
-            if (row.Kind == RouteTrimSectionKind.Tail || row.AlwaysExcluded)
-                return false;
-            if (row.Kind == RouteTrimSectionKind.DockedStop)
-                return index > 0 && ticked != null && index - 1 < ticked.Length && ticked[index - 1];
-            return true;
+            return IsChoosable(sections[index]);
         }
 
         /// <summary>
-        /// The ticks after a click on row <paramref name="changedIndex"/> (R11; -1 = no
-        /// click, just normalize). A moving row carries the docked row after it: ticking it
-        /// ticks that row, unticking it unticks it. A docked row whose previous row is not
-        /// ticked is unticked; the Tail and always-excluded rows are never ticked. Returns a
-        /// new array. Pure.
+        /// The ticks after a click on row <paramref name="changedIndex"/> (R15; -1 = no
+        /// click, just normalize): the docked rows, the Tail and always-excluded rows are
+        /// never ticked, every other tick stays as given. Returns a new array. Pure.
         /// </summary>
         internal static bool[] NormalizeTicks(List<RouteTrimSection> sections, bool[] ticked, int changedIndex)
         {
             int n = sections != null ? sections.Count : 0;
             var result = new bool[n];
             for (int i = 0; i < n; i++)
-                result[i] = ticked != null && i < ticked.Length && ticked[i];
-            if (changedIndex >= 0 && changedIndex < n
-                && sections[changedIndex].Kind != RouteTrimSectionKind.DockedStop
-                && changedIndex + 1 < n
-                && sections[changedIndex + 1].Kind == RouteTrimSectionKind.DockedStop)
-            {
-                result[changedIndex + 1] = result[changedIndex];
-            }
-            for (int i = 0; i < n; i++)
-            {
-                RouteTrimSection row = sections[i];
-                if (row.Kind == RouteTrimSectionKind.Tail || row.AlwaysExcluded)
-                    result[i] = false;
-                else if (row.Kind == RouteTrimSectionKind.DockedStop && (i == 0 || !result[i - 1]))
-                    result[i] = false;
-            }
+                result[i] = ticked != null && i < ticked.Length && ticked[i] && IsChoosable(sections[i]);
             return result;
         }
 
         /// <summary>
         /// Maps ticked rows to a <see cref="RouteTrimChoice"/>, or a refusal token with its
-        /// sentence (R9, R11). The ticked rows must be one unbroken run. The first ticked row
-        /// names the start: the launch leg (or the Flight leaving a mid-tree Default origin)
-        /// is Default, another Flight is a Stop start at the stop it departs from, Mining is
-        /// Harvest; a docked row is never first. The end is the stop the last ticked moving
-        /// row arrives at (its docked row ticked or not), null when that is the last stop.
-        /// Pure.
+        /// sentence (R9, R15). Only the rows with a box count: the ticked ones must be an
+        /// unbroken run among them (a docked row between two ticked legs is no gap, a
+        /// ticked docked row or Tail is refused). The first ticked row names the start: the
+        /// launch leg (or the Flight leaving a mid-tree Default origin) is Default, another
+        /// Flight is a Stop start at the stop it departs from, Mining is Harvest. The end is
+        /// the stop the last ticked leg arrives at, null when that is the last stop. Pure.
         /// </summary>
         internal static RouteTrimSelection SelectionToChoice(List<RouteTrimSection> sections, bool[] ticked)
         {
@@ -714,6 +737,8 @@ namespace Parsek.Logistics
             {
                 if (ticked == null || i >= ticked.Length || !ticked[i])
                     continue;
+                if (!IsChoosable(sections[i]))
+                    return Refuse(RouteTrimRefusals.TailTicked);
                 if (first < 0) first = i;
                 last = i;
             }
@@ -721,18 +746,14 @@ namespace Parsek.Logistics
                 return Refuse(RouteTrimRefusals.NothingTicked);
             for (int i = first; i <= last; i++)
             {
-                if (!ticked[i])
+                if (IsChoosable(sections[i]) && !ticked[i])
                     return Refuse(RouteTrimRefusals.Gap);
-                if (sections[i].Kind == RouteTrimSectionKind.Tail || sections[i].AlwaysExcluded)
-                    return Refuse(RouteTrimRefusals.TailTicked);
             }
 
             RouteTrimSection head = sections[first];
             RouteStartChoice start;
             switch (head.Kind)
             {
-                case RouteTrimSectionKind.DockedStop:
-                    return Refuse(RouteTrimRefusals.DockedFirst);
                 case RouteTrimSectionKind.Mining:
                     start = new RouteStartChoice { Kind = RouteStartKind.Harvest };
                     break;
@@ -746,13 +767,10 @@ namespace Parsek.Logistics
                     break;
             }
 
-            int endRow = last;
-            while (endRow > first && sections[endRow].Kind == RouteTrimSectionKind.DockedStop)
-                endRow--;
-            RouteTrimSection tail = sections[endRow];
+            RouteTrimSection tail = sections[last];
             if (tail.Kind == RouteTrimSectionKind.Mining)
                 return Refuse(RouteTrimRefusals.EndsAtMining);
-            if (tail.Kind == RouteTrimSectionKind.DockedStop || string.IsNullOrEmpty(tail.WindowId))
+            if (string.IsNullOrEmpty(tail.WindowId))
                 return Refuse(RouteTrimRefusals.EndsWithoutStop);
 
             string lastStopWindowId = LastStopWindowId(sections);
@@ -765,11 +783,48 @@ namespace Parsek.Logistics
             };
         }
 
+        /// <summary>
+        /// The time docked INSIDE a ticked run: the docked rows strictly between the first
+        /// ticked row and the last ticked leg (a stop start's own depot and the docks after
+        /// the end are outside). <paramref name="dockedRows"/> gets their indices. 0 when
+        /// nothing is ticked. Pure. The route still replays this time until the follow-up
+        /// todo ROUTE-DOCKED-TIME-IN-RUN.
+        /// </summary>
+        internal static double DockedSecondsInsideRun(List<RouteTrimSection> sections, bool[] ticked,
+            List<int> dockedRows)
+        {
+            int n = sections != null ? sections.Count : 0;
+            int first = -1, last = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (ticked == null || i >= ticked.Length || !ticked[i] || !IsChoosable(sections[i]))
+                    continue;
+                if (first < 0) first = i;
+                last = i;
+            }
+            double total = 0.0;
+            for (int i = first + 1; first >= 0 && i < last; i++)
+            {
+                if (sections[i].Kind != RouteTrimSectionKind.DockedStop)
+                    continue;
+                total += Math.Max(0.0, sections[i].DurationSeconds);
+                dockedRows?.Add(i);
+            }
+            return total;
+        }
+
+        // The last cargo window: the Tail's (it starts at the last dock), else the last
+        // window a leg arrives at.
         private static string LastStopWindowId(List<RouteTrimSection> sections)
         {
             for (int i = sections.Count - 1; i >= 0; i--)
-                if (sections[i].Kind == RouteTrimSectionKind.DockedStop)
-                    return sections[i].WindowId;
+            {
+                RouteTrimSection row = sections[i];
+                if (row.Kind == RouteTrimSectionKind.Tail
+                    || ((row.Kind == RouteTrimSectionKind.LaunchLeg || row.Kind == RouteTrimSectionKind.Flight)
+                        && !string.IsNullOrEmpty(row.WindowId)))
+                    return row.WindowId;
+            }
             return null;
         }
 

@@ -250,13 +250,16 @@ namespace Parsek.Tests
             {
                 RouteTrimPresentation.ApplyTooltip, RouteTrimPresentation.CreatePausedTooltip,
                 RouteTrimPresentation.CreateActivateTooltip, RouteTrimPresentation.CancelTooltip,
-                RouteTrimPresentation.TailReason, RouteTrimPresentation.DefaultOriginDockedReason,
-                RouteTrimPresentation.DockedNeedsPreviousReason, RouteTrimPresentation.SameAsNowReason,
+                RouteTrimPresentation.TailReason, RouteTrimPresentation.DockedReason,
+                // A docked row's hover with a 20-character stop name and a two-part duration.
+                "Docked at Kerbin Fuel Depot Two for 12m 30s. " + RouteTrimPresentation.DockedHoverRule
+                    + " " + RouteTrimPresentation.DockedHoverStillWaits,
+                RouteTrimPresentation.SameAsNowReason,
                 RouteTrimPresentation.NoTargetReason, RouteTrimRefusals.UnknownSentence,
             };
             foreach (string token in new[]
             {
-                RouteTrimRefusals.NothingTicked, RouteTrimRefusals.Gap, RouteTrimRefusals.DockedFirst,
+                RouteTrimRefusals.NothingTicked, RouteTrimRefusals.Gap,
                 RouteTrimRefusals.TailTicked, RouteTrimRefusals.EndsWithoutStop, RouteTrimRefusals.EndsAtMining,
                 RouteTrimRefusals.BreaksLink,
             })

@@ -793,13 +793,15 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[]
             {
                 RouteTrimSectionKind.LaunchLeg, RouteTrimSectionKind.Mining, RouteTrimSectionKind.Flight,
-                RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Tail
+                RouteTrimSectionKind.Tail
             }, set.Rows.Select(r => r.Kind).ToArray());
             RouteTrimSection launch = set.Rows[0];
             RouteTrimSection mining = set.Rows[1];
             RouteTrimSection flight = set.Rows[2];
             Assert.Equal(1200.0, launch.DurationSeconds);
             Assert.Null(launch.WindowId);
+            Assert.Null(launch.Delivery);
+            Assert.Null(launch.Load);
             Assert.Equal(1200.0, mining.StartUT);
             Assert.Equal(600.0, mining.DurationSeconds);
             Assert.Equal("Mun", mining.BodyName);
@@ -808,23 +810,24 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1800.0, flight.StartUT);
             Assert.Equal("w-a", flight.WindowId);
             Assert.False(flight.CanStartHere);
-            Assert.True(set.Rows.Take(4).All(r => r.Ticked));
+            Assert.NotNull(flight.Delivery);
+            Assert.Equal(new[] { true, true, true, false }, RouteTrimService.TicksOf(set.Rows));
 
             RouteTrimSelection harvest = RouteTrimService.SelectionToChoice(set.Rows,
-                new[] { false, true, true, true, false });
+                new[] { false, true, true, false });
             Assert.True(harvest.Ok, harvest.Refusal);
             Assert.Equal(RouteStartKind.Harvest, harvest.Choice.Start.Kind);
             Assert.Null(harvest.Choice.EndWindowId);
 
-            Assert.True(RouteTrimService.SelectionToChoice(set.Rows, new[] { true, true, true, true, false }).Ok);
+            Assert.True(RouteTrimService.SelectionToChoice(set.Rows, new[] { true, true, true, false }).Ok);
             Assert.Equal(RouteTrimRefusals.DepartsMining,
-                RouteTrimService.SelectionToChoice(set.Rows, new[] { false, false, true, true, false }).Refusal);
+                RouteTrimService.SelectionToChoice(set.Rows, new[] { false, false, true, false }).Refusal);
             Assert.Equal(RouteTrimRefusals.EndsAtMining,
-                RouteTrimService.SelectionToChoice(set.Rows, new[] { false, true, false, false, false }).Refusal);
+                RouteTrimService.SelectionToChoice(set.Rows, new[] { false, true, false, false }).Refusal);
 
             // A Harvest route ticks from the Mining row.
             RouteTrimSectionSet trimmed = RouteTrimService.BuildSections(tree, RouteAnalysisEngine.AnalyzeTree(tree), Mining());
-            Assert.Equal(new[] { false, true, true, true, false }, RouteTrimService.TicksOf(trimmed.Rows));
+            Assert.Equal(new[] { false, true, true, false }, RouteTrimService.TicksOf(trimmed.Rows));
         }
 
         // catches: the Preview of a mining start not reading eligible with the span

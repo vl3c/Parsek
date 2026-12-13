@@ -16,7 +16,6 @@ namespace Parsek.Logistics
         // ---- selection (the ticked rows) ----
         internal const string NothingTicked = "trim-nothing-ticked";
         internal const string Gap = "trim-gap";
-        internal const string DockedFirst = "trim-docked-first";
         internal const string TailTicked = "trim-tail-ticked";
         internal const string EndsWithoutStop = "trim-ends-without-stop";
         internal const string EndsAtMining = "trim-ends-at-mining";
@@ -53,8 +52,7 @@ namespace Parsek.Logistics
             {
                 case NothingTicked: return "Tick the part of the flight the route repeats.";
                 case Gap: return "The ticked sections must follow each other without a gap.";
-                case DockedFirst: return "A route cannot start with time docked; tick the flight before it.";
-                case TailTicked: return "The flight after the last stop is never part of a route.";
+                case TailTicked: return "Time docked and the time after the last dock are never part of a route.";
                 case EndsWithoutStop: return "The route must end at a stop.";
                 case EndsAtMining: return "The route must end at a stop, not at the mining site.";
                 case DepartsMining: return "A route that mines starts at the mining site; tick it too.";

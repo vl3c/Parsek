@@ -20,38 +20,43 @@ namespace Parsek.Tests.Logistics
         private static string Names(RouteEndpoint e) =>
             e.VesselPersistentId == 1 ? "Depot A" : e.VesselPersistentId == 2 ? "Depot B" : null;
 
+        private static RouteCreationFormatters.RouteOriginIdentity Ksc() =>
+            new RouteCreationFormatters.RouteOriginIdentity
+            {
+                Kind = RouteCreationFormatters.RouteOriginKind.Ksc,
+                BodyName = "Kerbin",
+                LaunchSiteName = "LaunchPad",
+            };
+
         private static List<RouteTrimSection> FourRows()
         {
-            // Launch from KSC -> Docked at A -> Flight A to B -> Tail after B.
+            // R15 shape of a load-then-deliver shuttle: launch leg loading at A, docked at
+            // A (waiting), the leg from A delivering at B, the tail from B's dock.
             return new List<RouteTrimSection>
             {
                 new RouteTrimSection
                 {
                     Kind = RouteTrimSectionKind.LaunchLeg, StartUT = 100, DurationSeconds = 3600,
-                    ToEndpoint = Ep(1), CanStartHere = true,
-                    Origin = new RouteCreationFormatters.RouteOriginIdentity
-                    {
-                        Kind = RouteCreationFormatters.RouteOriginKind.Ksc,
-                        BodyName = "Kerbin",
-                        LaunchSiteName = "LaunchPad",
-                    },
+                    WindowId = "w-a", ToEndpoint = Ep(1), CanStartHere = true, Origin = Ksc(),
+                    Load = new Dictionary<string, double> { { "LiquidFuel", 154.4 } },
                 },
                 new RouteTrimSection
                 {
                     Kind = RouteTrimSectionKind.DockedStop, StartUT = 3700, DurationSeconds = 600,
-                    ToEndpoint = Ep(1),
+                    WindowId = "w-a", ToEndpoint = Ep(1),
                     Load = new Dictionary<string, double> { { "LiquidFuel", 154.4 } },
-                    Delivery = new Dictionary<string, double> { { "Ore", 200.0 } },
                 },
                 new RouteTrimSection
                 {
                     Kind = RouteTrimSectionKind.Flight, StartUT = 4300, DurationSeconds = 7200,
+                    WindowId = "w-b", FromWindowId = "w-a",
                     FromEndpoint = Ep(1), ToEndpoint = Ep(2), CanStartHere = true,
+                    Delivery = new Dictionary<string, double> { { "Ore", 200.0 } },
                 },
                 new RouteTrimSection
                 {
                     Kind = RouteTrimSectionKind.Tail, StartUT = 11500, DurationSeconds = 60,
-                    FromEndpoint = Ep(2), AlwaysExcluded = true,
+                    WindowId = "w-b", FromEndpoint = Ep(2), AlwaysExcluded = true,
                 },
             };
         }
@@ -71,49 +76,96 @@ namespace Parsek.Tests.Logistics
 
         // ------------------------------------------------------------------ rows
 
+        // catches (R15): a row not reading as the leg it is (what it does where it
+        // arrives), the docked row or the tail with the old wording.
         [Fact]
         public void SectionLabels_ReadAsTheFlight()
         {
             List<RouteTrimSection> rows = FourRows();
-            Assert.StartsWith("Launch from ", RouteTrimPresentation.SectionLabel(rows[0], Names));
-            Assert.EndsWith(", flight to Depot A", RouteTrimPresentation.SectionLabel(rows[0], Names));
+            Assert.Equal("Launch from KSC, load by docking at Depot A", RouteTrimPresentation.SectionLabel(rows[0], Names));
             Assert.Equal("Docked at Depot A", RouteTrimPresentation.SectionLabel(rows[1], Names));
-            Assert.Equal("Flight from Depot A to Depot B", RouteTrimPresentation.SectionLabel(rows[2], Names));
-            Assert.Equal("After undocking from Depot B", RouteTrimPresentation.SectionLabel(rows[3], Names));
+            Assert.Equal("Deliver by docking at Depot B", RouteTrimPresentation.SectionLabel(rows[2], Names));
+            Assert.Equal("After docking at Depot B", RouteTrimPresentation.SectionLabel(rows[3], Names));
             Assert.Equal(string.Empty, RouteTrimPresentation.SectionLabel(null, Names));
         }
 
+        // catches (R15): any leg label form wrong: deliver / load / both / neither, the
+        // grapple wording, the launch, depot and harvest prefixes, a leg arriving at the
+        // mining site, the Mining row.
         [Fact]
-        public void SectionLabel_GrappledStopAndMiningRow()
+        public void SectionLabel_EveryLegForm()
         {
-            var grappled = new RouteTrimSection
+            var leg = new RouteTrimSection { Kind = RouteTrimSectionKind.Flight, WindowId = "w", ToEndpoint = Ep(2) };
+            Assert.Equal("Dock at Depot B", RouteTrimPresentation.SectionLabel(leg, Names));
+            leg.Delivery = new Dictionary<string, double> { { "Ore", 1.0 } };
+            Assert.Equal("Deliver by docking at Depot B", RouteTrimPresentation.SectionLabel(leg, Names));
+            leg.InventoryLoad = new List<InventoryPayloadItem> { new InventoryPayloadItem { PartName = "evaJetpack", Quantity = 1 } };
+            Assert.Equal("Deliver and load by docking at Depot B", RouteTrimPresentation.SectionLabel(leg, Names));
+            leg.Delivery = null;
+            Assert.Equal("Load by docking at Depot B", RouteTrimPresentation.SectionLabel(leg, Names));
+            leg.ConnectionKind = RouteConnectionKind.Grapple;
+            Assert.Equal("Load by grappling Depot B", RouteTrimPresentation.SectionLabel(leg, Names));
+            leg.InventoryLoad = null;
+            Assert.Equal("Grapple Depot B", RouteTrimPresentation.SectionLabel(leg, Names));
+
+            var launch = new RouteTrimSection
             {
-                Kind = RouteTrimSectionKind.DockedStop, ToEndpoint = Ep(2),
-                ConnectionKind = RouteConnectionKind.Grapple,
+                Kind = RouteTrimSectionKind.LaunchLeg, WindowId = "w", ToEndpoint = Ep(1), Origin = Ksc(),
+                Delivery = new Dictionary<string, double> { { "Ore", 1.0 } },
             };
-            Assert.Equal("Docked at Depot B (grappled)", RouteTrimPresentation.SectionLabel(grappled, Names));
+            Assert.Equal("Launch from KSC, deliver by docking at Depot A", RouteTrimPresentation.SectionLabel(launch, Names));
+            launch.Origin = new RouteCreationFormatters.RouteOriginIdentity
+            {
+                Kind = RouteCreationFormatters.RouteOriginKind.Depot, DepotVesselName = "Fuel Depot",
+            };
+            Assert.Equal("From Fuel Depot, deliver by docking at Depot A", RouteTrimPresentation.SectionLabel(launch, Names));
+            launch.Origin = new RouteCreationFormatters.RouteOriginIdentity
+            {
+                Kind = RouteCreationFormatters.RouteOriginKind.Harvest,
+            };
+            Assert.Equal("Mining, then deliver by docking at Depot A", RouteTrimPresentation.SectionLabel(launch, Names));
+            launch.Origin = new RouteCreationFormatters.RouteOriginIdentity();
+            Assert.Equal("Deliver by docking at Depot A", RouteTrimPresentation.SectionLabel(launch, Names));
+
+            // A leg cut before a Mining row arrives nowhere.
+            launch.WindowId = null;
+            launch.Origin = Ksc();
+            Assert.Equal("Launch from KSC, fly to the mining site", RouteTrimPresentation.SectionLabel(launch, Names));
+            launch.Origin = new RouteCreationFormatters.RouteOriginIdentity();
+            Assert.Equal("Fly to the mining site", RouteTrimPresentation.SectionLabel(launch, Names));
+            var toMine = new RouteTrimSection { Kind = RouteTrimSectionKind.Flight, FromEndpoint = Ep(1) };
+            Assert.Equal("Fly to the mining site", RouteTrimPresentation.SectionLabel(toMine, Names));
+
             var mining = new RouteTrimSection { Kind = RouteTrimSectionKind.Mining, BodyName = "Minmus" };
-            Assert.Equal("Mining and refining on Minmus", RouteTrimPresentation.SectionLabel(mining, Names));
+            Assert.Equal("Load by mining on Minmus", RouteTrimPresentation.SectionLabel(mining, Names));
             mining.BodyName = null;
-            Assert.Equal("Mining and refining", RouteTrimPresentation.SectionLabel(mining, Names));
+            Assert.Equal("Load by mining", RouteTrimPresentation.SectionLabel(mining, Names));
+
+            var grappledDock = new RouteTrimSection
+            {
+                Kind = RouteTrimSectionKind.DockedStop, ToEndpoint = Ep(2), ConnectionKind = RouteConnectionKind.Grapple,
+            };
+            Assert.Equal("Docked at Depot B", RouteTrimPresentation.SectionLabel(grappledDock, Names));
         }
 
         [Fact]
-        public void Cargo_DockedStopMiningAndTail()
+        public void Cargo_LegsDockedMiningAndTail()
         {
             List<RouteTrimSection> rows = FourRows();
-            Assert.Equal("loads 154.4 LiquidFuel; delivers 200.0 Ore",
-                RouteTrimPresentation.CargoText(rows[1], null));
-            Assert.Equal(string.Empty, RouteTrimPresentation.CargoText(rows[2], null));
+            Assert.Equal("loads 154.4 LiquidFuel", RouteTrimPresentation.CargoText(rows[0], null));
+            Assert.Equal(RouteTrimPresentation.DockedCargo, RouteTrimPresentation.CargoText(rows[1], null));
+            Assert.Equal("delivers 200.0 Ore", RouteTrimPresentation.CargoText(rows[2], null));
             Assert.Equal(RouteTrimPresentation.TailCargo, RouteTrimPresentation.CargoText(rows[3], null));
+            rows[2].Load = new Dictionary<string, double> { { "LiquidFuel", 10.0 } };
+            Assert.Equal("loads 10.0 LiquidFuel; delivers 200.0 Ore", RouteTrimPresentation.CargoText(rows[2], null));
             var mining = new RouteTrimSection
             {
                 Kind = RouteTrimSectionKind.Mining,
                 Load = new Dictionary<string, double> { { "Ore", 50.0 } },
             };
             Assert.Equal("makes 50.0 Ore", RouteTrimPresentation.CargoText(mining, null));
-            rows[1].Load = null;
-            Assert.Equal("delivers 200.0 Ore", RouteTrimPresentation.CargoText(rows[1], null));
+            Assert.Equal(string.Empty, RouteTrimPresentation.CargoText(
+                new RouteTrimSection { Kind = RouteTrimSectionKind.Flight }, null));
         }
 
         [Fact]
@@ -125,44 +177,105 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(string.Empty, RouteTrimPresentation.FormatCargoList(null, null, null));
         }
 
+        // catches (R15): a docked row with a reason that suggests a tick could free it.
         [Fact]
-        public void DisabledReasons_FollowTheTickRule()
+        public void DisabledReasons_DockedAndTailNeverChosen()
         {
             List<RouteTrimSection> rows = FourRows();
-            bool[] ticks = { true, true, true, false };
+            bool[] ticks = { true, false, true, false };
             Assert.Null(RouteTrimPresentation.DisabledReason(rows, ticks, 0));
-            Assert.Null(RouteTrimPresentation.DisabledReason(rows, ticks, 1));
+            Assert.Equal(RouteTrimPresentation.DockedReason, RouteTrimPresentation.DisabledReason(rows, ticks, 1));
+            Assert.Null(RouteTrimPresentation.DisabledReason(rows, ticks, 2));
             Assert.Equal(RouteTrimPresentation.TailReason, RouteTrimPresentation.DisabledReason(rows, ticks, 3));
-            bool[] noLaunch = { false, false, true, false };
-            Assert.Equal(RouteTrimPresentation.DockedNeedsPreviousReason,
-                RouteTrimPresentation.DisabledReason(rows, noLaunch, 1));
             rows[1].AlwaysExcluded = true;
             rows[1].IsDefaultOrigin = true;
-            Assert.Equal(RouteTrimPresentation.DefaultOriginDockedReason,
-                RouteTrimPresentation.DisabledReason(rows, ticks, 1));
+            Assert.Equal(RouteTrimPresentation.DockedReason, RouteTrimPresentation.DisabledReason(rows, ticks, 1));
         }
 
+        // catches (R15): a docked row or the tail drawn with a box, a leg without one,
+        // the grey state wrong, or the hovers losing the cargo, the departure or the
+        // docked-time rule.
         [Fact]
-        public void BuildRows_CarriesTicksGreysAndHovers()
+        public void BuildRows_BoxesGreysAndHovers()
         {
             List<RouteTrimSection> rows = FourRows();
-            bool[] ticks = { false, false, true, false };
+            bool[] ticks = { true, false, true, false };
             List<RouteTrimRowView> views = RouteTrimPresentation.BuildRows(rows, ticks, Names, null,
                 ut => "T" + ut.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Assert.Equal(4, views.Count);
             Assert.Equal("T100", views[0].Starts);
-            Assert.False(views[0].Ticked);
-            Assert.True(views[0].Greyed);
-            Assert.True(views[0].Tickable);
-            Assert.False(views[1].Tickable);
-            Assert.Contains(RouteTrimPresentation.DockedNeedsPreviousReason, views[1].Hover);
-            Assert.StartsWith("Docked at Depot A: loads 154.4 LiquidFuel", views[1].Hover);
-            Assert.True(views[2].Ticked);
-            Assert.False(views[2].Greyed);
-            Assert.Equal("Flight from Depot A to Depot B.", views[2].Hover);
-            Assert.False(views[3].Tickable);
-            Assert.Equal("After undocking from Depot B. " + RouteTrimPresentation.TailReason, views[3].Hover);
+            Assert.Equal(new[] { true, false, true, false }, views.Select(v => v.HasBox).ToArray());
+            Assert.Equal(new[] { true, false, true, false }, views.Select(v => v.Tickable).ToArray());
+            Assert.Equal(new[] { false, true, false, true }, views.Select(v => v.Greyed).ToArray());
+            Assert.Equal("Launch from KSC, load by docking at Depot A: loads 154.4 LiquidFuel.", views[0].Hover);
+            Assert.Equal("Docked at Depot A", views[1].Label);
+            Assert.Equal(RouteTrimPresentation.DockedCargo, views[1].Cargo);
+            Assert.Equal("Docked at Depot A for 10m 0s. " + RouteTrimPresentation.DockedHoverRule + " "
+                + RouteTrimPresentation.DockedHoverStillWaits, views[1].Hover);
+            Assert.Equal("Deliver by docking at Depot B: delivers 200.0 Ore. Flight from Depot A to Depot B.",
+                views[2].Hover);
+            Assert.Equal("After docking at Depot B. " + RouteTrimPresentation.TailReason, views[3].Hover);
+
+            // One side unticked: no still-waits note; an unticked leg greys but keeps its box.
+            views = RouteTrimPresentation.BuildRows(rows, new[] { true, false, false, false }, Names, null, null);
+            Assert.DoesNotContain(RouteTrimPresentation.DockedHoverStillWaits, views[1].Hover);
+            Assert.True(views[2].HasBox);
+            Assert.True(views[2].Greyed);
             Assert.Empty(RouteTrimPresentation.BuildRows(null, null, null, null, null));
+        }
+
+        // catches (R15): the start depot line missing for a stop start, showing for a
+        // launch start, or not reading the previewed route's cost (and its fallback).
+        [Fact]
+        public void BuildRows_StartDepotLine()
+        {
+            List<RouteTrimSection> rows = FourRows();
+            bool[] stopStart = { false, false, true, false };
+            var preview = new RouteTrimPreview
+            {
+                Eligible = true,
+                Scratch = new Route
+                {
+                    CostManifest = new Dictionary<string, double> { { "LiquidFuel", 150.0 } },
+                    InventoryCostManifest = new List<InventoryPayloadItem>
+                    {
+                        new InventoryPayloadItem { PartName = "evaJetpack", Quantity = 3 }
+                    },
+                },
+            };
+            List<RouteTrimRowView> views = RouteTrimPresentation.BuildRows(rows, stopStart, Names,
+                n => n == "evaJetpack" ? "Jetpack" : null, null, preview);
+            Assert.True(RouteTrimPresentation.IsStartDepotRow(rows, stopStart, 1));
+            Assert.Equal("Start depot: Depot A", views[1].Label);
+            Assert.Equal("gives 150.0 LiquidFuel, Jetpack x3 each run", views[1].Cargo);
+            Assert.False(views[1].HasBox);
+            Assert.StartsWith("Start depot: Depot A: gives 150.0 LiquidFuel, Jetpack x3 each run. Docked at Depot A for ",
+                views[1].Hover);
+
+            // An ineligible preview falls back to what the flight loaded there.
+            views = RouteTrimPresentation.BuildRows(rows, stopStart, Names, null, null,
+                new RouteTrimPreview { Eligible = false });
+            Assert.Equal("Start depot: Depot A", views[1].Label);
+            Assert.Equal("loads 154.4 LiquidFuel", views[1].Cargo);
+            views = RouteTrimPresentation.BuildRows(rows, stopStart, Names, null, null);
+            Assert.Equal("loads 154.4 LiquidFuel", views[1].Cargo);
+
+            // A launch start keeps the plain docked line.
+            views = RouteTrimPresentation.BuildRows(rows, new[] { true, false, true, false }, Names, null, null, preview);
+            Assert.Equal("Docked at Depot A", views[1].Label);
+            Assert.False(RouteTrimPresentation.IsStartDepotRow(rows, new[] { true, false, true, false }, 1));
+            Assert.False(RouteTrimPresentation.IsStartDepotRow(rows, new bool[4], 1));
+
+            // A mining start: the row below the Mining row is no docked row.
+            var mined = new List<RouteTrimSection>
+            {
+                new RouteTrimSection { Kind = RouteTrimSectionKind.LaunchLeg, Origin = Ksc() },
+                new RouteTrimSection { Kind = RouteTrimSectionKind.Mining, CanStartHere = true },
+                new RouteTrimSection { Kind = RouteTrimSectionKind.Flight, WindowId = "w", ToEndpoint = Ep(2) },
+                new RouteTrimSection { Kind = RouteTrimSectionKind.Tail, AlwaysExcluded = true },
+            };
+            views = RouteTrimPresentation.BuildRows(mined, new[] { false, true, true, false }, Names, null, null, preview);
+            Assert.DoesNotContain(views, v => v.Label.StartsWith("Start depot", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -170,10 +283,37 @@ namespace Parsek.Tests.Logistics
         {
             List<RouteTrimSection> rows = FourRows();
             rows[2].CanStartHere = false;
-            rows[2].StartRefusal = RouteTrimRefusals.DockedFirst;
+            rows[2].StartRefusal = RouteTrimRefusals.DepartsMining;
             List<RouteTrimRowView> views = RouteTrimPresentation.BuildRows(rows,
-                new[] { true, true, true, false }, Names, null, null);
-            Assert.Contains("A route cannot start here: a route cannot start with time docked", views[2].Hover);
+                new[] { true, false, true, false }, Names, null, null);
+            Assert.Contains("A route cannot start here: a route that mines starts at the mining site", views[2].Hover);
+        }
+
+        // catches (R15): the docked time inside a run said wrong: counted with nothing
+        // docked inside, a stop start counting its own depot, the name or the plural.
+        [Fact]
+        public void DockedClause_NamesTheDockedTimeInsideTheRun()
+        {
+            List<RouteTrimSection> rows = FourRows();
+            Assert.Equal(", 10m 0s of it docked at Depot A",
+                RouteTrimPresentation.DockedClause(rows, new[] { true, false, true, false }, Names));
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, new[] { false, false, true, false }, Names));
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, new[] { true, false, false, false }, Names));
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, new bool[4], Names));
+
+            var three = new List<RouteTrimSection>
+            {
+                rows[0], rows[1], rows[2],
+                new RouteTrimSection { Kind = RouteTrimSectionKind.DockedStop, DurationSeconds = 3300, ToEndpoint = Ep(2) },
+                new RouteTrimSection { Kind = RouteTrimSectionKind.Flight, WindowId = "w-c", ToEndpoint = Ep(3) },
+                rows[3],
+            };
+            Assert.Equal(", 1h 5m of it docked at stops",
+                RouteTrimPresentation.DockedClause(three, new[] { true, false, true, false, true, false }, Names));
+            Assert.Equal(", 55m 0s of it docked at Depot B",
+                RouteTrimPresentation.DockedClause(three, new[] { false, false, true, false, true, false }, Names));
+            Assert.Equal(", 10m 0s of it docked at Depot A",
+                RouteTrimPresentation.DockedClause(three, new[] { true, false, true, false, false, false }, Names));
         }
 
         // ------------------------------------------------------------------ result lines
@@ -204,6 +344,9 @@ namespace Parsek.Tests.Logistics
             Assert.StartsWith("Now: KSC -> Depot B. Picks up 10.0 LiquidFuel at Depot A, "
                 + "delivers 200.0 LiquidFuel to Depot B. One run takes ", line);
             Assert.EndsWith(".", line);
+            Assert.EndsWith("One run takes 1h 0m, 35s of it docked at Depot A.",
+                RouteTrimPresentation.SummaryLine("Now", Preview(), null, ", 35s of it docked at Depot A"));
+            Assert.EndsWith("One run takes 1h 0m.", RouteTrimPresentation.SummaryLine("Now", Preview(), null, ""));
             Assert.Null(RouteTrimPresentation.SummaryLine("Now", null, null));
             Assert.Null(RouteTrimPresentation.SummaryLine("Now", new RouteTrimPreview(), null));
             var empty = new RouteTrimPreview { Eligible = true, OriginName = "KSC" };
@@ -221,6 +364,8 @@ namespace Parsek.Tests.Logistics
             Assert.StartsWith("After trim: ", RouteTrimPresentation.ResultLine(
                 RouteTrimWindowMode.Trim, ok, Preview(), null, out refused));
             Assert.False(refused);
+            Assert.EndsWith(", 2m of it docked at stops.", RouteTrimPresentation.ResultLine(
+                RouteTrimWindowMode.Trim, ok, Preview(), null, out refused, ", 2m of it docked at stops"));
 
             var bad = new RouteTrimSelection { Refusal = RouteTrimRefusals.Gap, Sentence = "Gap sentence." };
             Assert.Equal("Gap sentence.", RouteTrimPresentation.ResultLine(
@@ -345,6 +490,8 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("-", RouteTrimPresentation.TicksToken(new bool[0]));
             Assert.Equal(RouteTrimPresentation.CreateHint, RouteTrimPresentation.HintLine(RouteTrimWindowMode.Create));
             Assert.Equal(RouteTrimPresentation.TrimHint, RouteTrimPresentation.HintLine(RouteTrimWindowMode.Trim));
+            Assert.Equal("Untick sections from the top to start the route later, or from the bottom to end it "
+                + "earlier. Grey lines are never chosen.", RouteTrimPresentation.TrimHint);
             Assert.Null(RouteTrimPresentation.HintLine(RouteTrimWindowMode.None));
         }
 
@@ -371,6 +518,8 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("cargoCellLabel = new GUIStyle(bodyCellLabel) { wordWrap = true };", src);
             Assert.Contains("mutedCargoCellLabel = new GUIStyle(mutedCellLabel) { wordWrap = true };", src);
             Assert.Contains("row.Greyed ? mutedCargoCellLabel : cargoCellLabel, GUILayout.Width(ColW_Cargo)", src);
+            // A grey line has no box at all (R15): an empty label in the Use column.
+            Assert.Contains("GUILayout.Label(new GUIContent(\"\", row.Hover), cell, GUILayout.Width(ColW_Use));", src);
         }
     }
 }
