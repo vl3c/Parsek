@@ -36,6 +36,8 @@ Seen on three lanes, all on the leased copy `automation/stock-minimal-2`, all in
 
 Next: log the path the restore was moving or deleting when it threw, and retry an access-denied move after a short wait before failing the cell. Fly the three lanes again on a copy lease to see whether it repeats.
 
+Re-flown 2026-12-13 on main f05c7daf4e: H38 `2026-12-13_0943` (stock-minimal), HV-1 `_0945` and H73 `_0957` (both on stock-minimal-2) all PASS attempt 1, so it did not repeat on the same copy; intermittent. The next step above stands.
+
 ## ~~GHOST-ONLY-COMMIT-DROPS-COMMITTED-VESSEL-RETURN~~: after a rewind, a committed vessel flown on for a moment never came back at the end of its replay [FILED 2026-12-13 from the nightly of 2026-12-12/13, lane EX-1]
 
 Seen on EX-1 (`2026-12-13_0147`, green on `2026-12-04_0259`): the lane commits the pad flight in flight, flies on a few frames and Rewinds to Launch. The rewind's save outside flight commits the stashed tree through `ParsekScenario.SafetyNetAutoCommitPending`, ghost-only, which nulled every vessel snapshot in the tree. Before split rules version 4 the one recording kept going and its earlier vessel file brought the vessel back; since version 4 (design-split-rule-v4.md 5.4) the later frames are appended as a new chain piece that holds the ending, and that piece carried the nulled snapshot, so the replay's end spawned (here: retired on the pad) nothing. Same loss for any ghost-only commit of a later flight of a committed vessel (autoMerge off, a main-menu exit).
@@ -9049,7 +9051,7 @@ code. Until then, the operator rule: watch a run through `parallel_runner.py sta
 or `events.jsonl`, never through an open handle on `summary.txt` (no `tail -F`, no editor that
 keeps it open).
 
-## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby enters Ike's SOI and ends its first attempt, costing a retry of a long lane [FILED 2026-11-15 from the 1.0.2 release check (v1.0.2 released from main 76d3f23c5); mission library, no fix yet; low (one extra B7 flight per occurrence, not a Parsek defect)]
+## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby enters Ike's SOI and ends its first attempt, costing a retry of a long lane [FILED 2026-11-15 from the 1.0.2 release check (v1.0.2 released from main 76d3f23c5); mission library; option 1 below taken 2026-12-13 (aim 10,000 km), first flight `2026-12-13_1116` PASS attempt 1; open until several nightlies fly it green on attempt 1; low (one extra B7 flight per occurrence, not a Parsek defect)]
 
 `B7-duna-flyby` needed a second attempt in three separate runs on 2026-11-15 and passed on
 attempt 2 each time:
@@ -9095,6 +9097,8 @@ Where a fix would go (a choice for whoever takes it; no code changed):
      would need a tolerated-moon list, like `viaBodyNames` for the coast). This changes what B7
      asserts, so it is an owner call.
 Option 1 is the smallest. Done when B7 flies attempt 1 green across several nightlies.
+
+2026-12-13: the nightly of 2026-12-12/13 lost BOTH attempts to Ike (`2026-12-13_0723`, `_0736_a2`, main 0e2b9cc1ef) and so did its re-flight on f05c7daf4e (`_1023`, `_1036_a2`: arrival periapsis 3,523 km altitude, inside the shell, then `body='Ike'`); it was green on the 12-04 nightly. Option 1 taken: `courseCorrectPeriapsisMeters` 300 km -> 10,000 km (branch `claude/project-thread-hcswt3`).
 
 ## ~~B43-VALL-TYLO-FLYBY-SUBSURFACE~~: B43's first flight reaches Tylo on an impact course and never arms the capture [CLOSED 2026-11-16: B43 flew green with fix 3, `2026-11-16_1638` PASS attempt 1 (1,097 s, automation DLL 5bc76f4a; the last correction refined MechJeb's node, predicted Tylo pe -578,497 m, to an 8.12 m/s radial-out burn whose read-back predicted pe was 101,389 m, inside the window), and `vall-tylo-recorded` is harvested and committed, V43M handed over. FILED 2026-11-15 from B43's first flights; FIX 1 (cap 120) FLOWN 2026-11-16, still INVALID; FIX 2 (cap 250) FLOWN 2026-11-16, still INVALID; FIX 3 AUTHORED 2026-11-16 (node search, mission library, not flown); low (the forge cannot harvest `vall-tylo-recorded`, so V43M stays unflyable; not a Parsek defect)]
 
