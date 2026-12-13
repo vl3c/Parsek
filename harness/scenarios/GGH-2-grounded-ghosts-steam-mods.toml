@@ -1,7 +1,12 @@
 schema = 1
 id = "GGH-2-grounded-ghosts-steam-mods"
 # AUTHORED 2026-12-13 (todo GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR, owner request "make sure
-# it's compatible with Parallax Continued"). GGH-1's steps verbatim on the steam-mirror copy
+# it's compatible with Parallax Continued"). GGH-1's first (natural-ground) shape on
+# `kerbin-splashdown-recorded`: Jeb places a seismometer 13 m from the landed capsule and
+# stands 4 m from it (both recorded ~0.74-1.04 m above the PQS height there, so this lane
+# checks the drawn height on Parallax's natural ground; GGH-1 is the lane that tells the fix
+# from the old floor). `2026-12-13_1202` PASS (Jeb 1.038 -> 1.063, seismometer 0.732 ->
+# 0.723); `_1132` red on two lane errors, fixed. The same steps on the steam-mirror copy
 # of the owner's Steam install (Kopernicus, Parallax Continued, Scatterer, EVE and the rest),
 # FW-34's precedent for a stock-parts fixture on that install. The kerbal and the seismometer
 # stand on the terrain collider Parallax leaves in place, the recorder stores their height
@@ -69,9 +74,10 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "${ex.ut+8}", maxRate = "1" },         expect = "OK", budget = 120 },
   { cmd = "RunTests",   args = { category = "GroundedGhostHeight" },         expect = "OK", budget = 300 },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
-  # For a look: watch Jeb's ghost (row 9, after the fixture's nine) from 6 m, the
-  # seismometer 4 m behind him, and photograph them.
+  # For a look: watch Jeb's ghost (row 9, after the fixture's nine) from 6 m, let the watch
+  # camera settle, and photograph him beside the seismometer.
   { cmd = "EnterWatchMode", args = { index = "9", distance = "6", pitch = "-5" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+20}", maxRate = "1" },        expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "ggh2-grounded-ghosts" },    expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -101,7 +107,7 @@ required = [
   "\\[GroundedGhostHeight\\] GroundedGhostHeight: kind=eva [^\\r\\n]*vessel='Jebediah Kerman' body=Kerbin [^\\r\\n]*verdict=ok",
   "\\[GroundedGhostHeight\\] GroundedGhostHeight: kind=vessel [^\\r\\n]*body=Kerbin [^\\r\\n]*verdict=ok",
   "\\[GroundedGhostHeight\\] GroundedGhostHeight summary: scene=FLIGHT [^\\r\\n]* bad=0 eva=[1-9][0-9]* vessel=[1-9][0-9]* ",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GroundedGhostHeight scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GroundedGhostHeight scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 175 |
 | seam-only lanes | 657 |
-| LIVE-PROVEN date in status row | 711 |
-| no LIVE-PROVEN date | 121 |
+| LIVE-PROVEN date in status row | 712 |
+| no LIVE-PROVEN date | 120 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -78,7 +78,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | FXR | 1 | - | - | 1 | - | - | 1 |
 | GA | 2 | - | 1 | 1 | - | - | 2 |
 | GC | 2 | - | 1 | 1 | - | - | 2 |
-| GGH | 2 | - | 1 | 1 | - | - | - |
+| GGH | 2 | - | 1 | 1 | - | - | 1 |
 | GM | 1 | - | - | 1 | - | - | 1 |
 | GPOS | 2 | - | - | 2 | - | 2 | 2 |
 | GS | 11 | - | 4 | 7 | - | 10 | 7 |
@@ -202,7 +202,7 @@ The host is the leaf of `fixture.saveTemplate`. 165 hosts serve 832 lanes.
 | eva2-lko-crewed | 54 | PP 10, SPW 7, S 6, EVA 4, CI 3, FLY 3, FW 3, RSC 2, SWC 2, VN 2 +12 |
 | gs1-two-stage-pad | 44 | GS 8, VN 7, RF 6, ASR 4, QL 4, AIR 3, H 3, MRW 3, RB 2, BAY 1, CA 1 +2 |
 | cs-career-mun4 | 36 | RW 22, RSQ 5, RFK 2, RFN 2, CS 1, REV 1, RLH 1, SWS 1, WTT 1 |
-| kerbin-splashdown-recorded | 25 | FW 6, EVA 4, RLH 3, V 3, CX 2, GGH 2, CHEATDB 1, FLY 1, RR 1, SE 1 +1 |
+| kerbin-splashdown-recorded | 24 | FW 6, EVA 4, RLH 3, V 3, CX 2, CHEATDB 1, FLY 1, GGH 1, RR 1, SE 1 +1 |
 | bdock-recorded | 23 | RF 6, GUI 4, CI 3, H 2, LSD 2, BDOCK 1, MS 1, RC 1, RH 1, ST 1, WDK 1 |
 | rover-route-recorded | 23 | RVR 7, IR 6, H 5, GUI 2, LX 1, SSC 1, V 1 |
 | b2-lko-craft | 22 | B 10, PWR 3, H 2, DV 1, KSS 1, MAPBR 1, MRW 1, R 1, RF 1, V 1 |
@@ -214,8 +214,8 @@ The host is the leaf of `fixture.saveTemplate`. 165 hosts serve 832 lanes.
 | gs2-orbital-stack | 14 | RF 3, GS 2, H 2, QL 2, SURV 2, LGT 1, PAD 1, ST 1 |
 | fresh-sandbox | 11 | RLH 5, M 2, GUI 1, L 1, LT 1, S 1 |
 | bdock-forge-base | 10 | FORGE 9, LABX 1 |
+| eva-construct-pad | 10 | EVA 7, GGH 1, RC 1, SR 1 |
 | pad-runway-pair | 10 | SLM 3, LF 2, LS 2, EX 1, OC 1, RL 1 |
-| eva-construct-pad | 9 | EVA 7, RC 1, SR 1 |
 | lab-lko-science | 9 | LAB 7, QL 1, SDM 1 |
 | career-earned-pad | 8 | L 4, CLK 1, H 1, LT 1, ST 1 |
 | interbody-route-recorded | 8 | GUI 2, IR 1, MF 1, QL 1, TP 1, V 1, VN 1 |
@@ -406,7 +406,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 554 | 143 | 482 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +119 |
+| Kerbin | 554 | 143 | 483 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +119 |
 | Mun | 87 | 15 | 77 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +22 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1429,8 +1429,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| GGH-1-grounded-ghosts-stand-on-ground | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | FIRST FLIGHT 2026-12-13 2026-12-13_1127 P... |
-| GGH-2-grounded-ghosts-steam-mods | operator | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | FIRST FLIGHT 2026-12-13 2026-12-13_1132 P... |
+| GGH-1-grounded-ghosts-stand-on-ground | nightly | eva-construct-pad | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | stock-minimal; re-hosted, not yet flown o... |
+| GGH-2-grounded-ghosts-steam-mods | operator | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | LIVE-PROVEN 2026-12-13 |
 
 ### GM (1)
 

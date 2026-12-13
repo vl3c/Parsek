@@ -5173,12 +5173,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # 2026-12-13 (todo GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR: the new GroundedGhostHeight
     # category, `total=1` literal with the split regexed, 1 / 0 predicted beside the kerbal's
     # and the seismometer's ghosts). Not H-series ids; CommittedBatchTallySourceSyncTests
-    # gates their `total=`. Each leaves on its first green flight.
+    # gates their `total=`. Each leaves on its first green flight: GGH-2 LEFT on
+    # 2026-12-13 `_1202` 1 / 0, pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
         "GGH-1-grounded-ghosts-stand-on-ground",
-        "GGH-2-grounded-ghosts-steam-mods",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
