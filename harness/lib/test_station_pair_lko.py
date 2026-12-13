@@ -108,10 +108,12 @@ class StationPairFixtureTests(unittest.TestCase):
         self.assertEqual(len(seps), 1)
         self.assertEqual(self._res(seps[0], "SolidFuel"), (1.0, 8.0))
         self.assertIn(P + "\tEngineIgnited = False", seps[0])
-        # Every heavy part (the cargo and the motor) at the OKTO's origin, on the axis.
+        # Every heavy part (the cargo and the motor) at one point on the axis, above the
+        # OKTO and so behind the port (at the origin they blocked the dock).
         for p in parts:
             if self._hv(p, "name") in ("sepMotor1", "RadialOreTank"):
-                self.assertEqual(self._hv(p, "position"), "0,0,0")
+                self.assertEqual(self._hv(p, "position"), self.b.CARGO_POS)
+        self.assertEqual(self.b.CARGO_POS, "0,1,0")
         self.assertFalse(any(self._hv(p, "name") == "sepMotor1"
                              for v in (self.b.TUG_NAME, self.b.STATION_B)
                              for p in self._parts(v)))

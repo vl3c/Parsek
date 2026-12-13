@@ -12,15 +12,16 @@ tier = "nightly"
 # measured line yet.
 #
 # REUSES MINE-5b's FLIGHT (fast-lane checklist 1): its host `miner-rover-depot`, its drill,
-# dock, transfer, undock and commit, shifted by one idle stretch. Before the drills deploy
-# the rover sits on the ground until UT 600 on rails, so the recording starts about 600 s
-# before the first harvest window. MINE-5b's own times (60 / 75 / 1800 / 1815 / 1840 /
-# 1850) are all +570 here; its header is the authority for every reading the flight shares.
+# dock, transfer, undock and commit, shifted by one idle stretch. After MINE-5b's deploy and
+# its 1x settle to UT 60 the rover idles on rails with the drills out until UT 600, and only
+# then starts the converters, so the recording starts about 570 s before the first harvest
+# window. MINE-5b's later times (75 / 1800 / 1815 / 1840 / 1850) are +540 here; its header
+# is the authority for every reading the flight shares.
 #
 # THE TRIM. The Default route is MINE-5b's harvest-origin route: its span starts at the
 # recording's start (UT about 30). `RouteCommand action=trim start=mining` moves the span
 # start to the opening of the first contributing harvest window (the `startconverter` at
-# UT about 630; `needed` = Ore, the one delivered resource), keeps the one stop, and the
+# UT about 600; `needed` = Ore, the one delivered resource), keeps the one stop, and the
 # send-once cycle still delivers the whole witnessed harvest (every unit was mined after the
 # start, R2). The transit shrinks by the idle stretch: about 1780 s against MINE-5b's 1810.
 #
@@ -34,7 +35,7 @@ tier = "nightly"
 # INVALID as in MINE-5b; (7-9) pin counts, tier and flight_efficiency after the first green
 # flight. Expected wall about 4 min.
 # =====================================================================================
-description = "MINE-16: MINE-5b's mining rover idles 570 s, mines for half an hour, docks with the Ore depot, transfers and undocks; the harvest route created from the recording is trimmed to start at the mining site (RouteCommand action=trim start=mining): its span starts at the first harvest window instead of the recording's start, and its one cycle still delivers the whole witnessed harvest into the depot. NEVER FLOWN."
+description = "MINE-16: MINE-5b's mining rover deploys its drills and idles to UT 600, mines for half an hour, docks with the Ore depot, transfers and undocks; the harvest route created from the recording is trimmed to start at the mining site (RouteCommand action=trim start=mining): its span starts at the first harvest window instead of the recording's start, and its one cycle still delivers the whole witnessed harvest into the depot. NEVER FLOWN."
 instanceProfile = "stock-minimal"
 tags = ["mining", "logistics", "harvest", "route", "trim", "dock", "MINE-16"]
 
@@ -55,31 +56,34 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "110406740,3950359723", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0", expect = "OK" },
   { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                                               expect = "OK" },
-  # Idle on the ground until UT 600 (rails) before the drills deploy: the Default route
-  # starts at the recording's start (about UT 30), a mining start at the first harvest
-  # window (about UT 630), so the trim moves the span start by about 600 s.
-  { cmd = "WarpToUT",            args = { ut = "600", maxRate = "100" },                  expect = "OK", budget = 120 },
+  # MINE-5b's deploy and its 1x settle, then an idle stretch on rails with the drills
+  # deployed but not mining (the rails state MINE-5b's half hour already proves) before the
+  # converters start at UT 600: the Default route starts at the recording's start (about UT
+  # 30), a mining start at the first harvest window (about UT 600). The first flight
+  # (2026-12-13_1530) warped to UT 600 at 100x with the drills still stowed, and after it the
+  # rover's wheels never moved (DriveVessel pathMeters=0.0); MINE-5b's order is kept instead.
   { cmd = "PartAction",          args = { button = "deploy", part = "MiniDrill", all = "true" },   expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "630", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "600", maxRate = "100" },                  expect = "OK", budget = 120 },
   { cmd = "PartAction",          args = { button = "startconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "645", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "615", maxRate = "1" },                    expect = "OK", budget = 120 },
   # Half an hour of mining on rails.
-  { cmd = "WarpToUT",            args = { ut = "2370", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "2340", maxRate = "100" },                 expect = "OK", budget = 300 },
   { cmd = "PartAction",          args = { button = "stopconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,ElectricCharge" }, label = "rm", expect = "OK" },
   { cmd = "PartAction",          args = { button = "retract", part = "MiniDrill", all = "true" },  expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "2385", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "2355", maxRate = "1" },                   expect = "OK", budget = 120 },
   # Drive into the depot until the ports couple.
   { cmd = "MissionMark",         args = { label = "mine16-dock" },                        expect = "OK" },
   { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dk", expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "2410", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "2380", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, label = "rd", expect = "OK" },
   # The depot's first ore tank (build_miner_rover_depot.py prints it).
   { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "864846284", resource = "Ore" }, label = "tr", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine16-undock" },                      expect = "OK" },
   { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "2420", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "2390", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "ReadVesselResources", args = { pid = "110406740,${und.newPid}", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:${tr.destAfter}", tolerance = "0.01" }, label = "rdep", expect = "OK" },
   # Commit; CommitTree on the still-active miner re-takes the committed tree (a
@@ -116,17 +120,17 @@ allowedAnomalies = []
 [expectations.logContracts]
 required = [
   "partaction applied button=startconverter pid=110406740 part='MiniDrill' [^\\r\\n]*count=4",
-  "Harvest window opened: window=[^ \\r\\n]+ ut=6[0-9]{2}\\.[0-9]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=toggle",
+  "Harvest window opened: window=[^ \\r\\n]+ ut=(?:59[0-9]|6[0-9]{2})\\.[0-9]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=toggle",
   "drivevessel dock end: outcome=docked vessel=Mining Rover RC pid=110406740 [^\\r\\n]*activePid=110406740 activeName='Mining Rover RC'",
   "sealslot complete mode=tree tree=[0-9a-f]{32} ",
   "routecommand create gate tree=[0-9a-f]{32} treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
   "RouteAnalysis eligible: source=[0-9a-f]{32} window=[^ \\r\\n]+ stops=1 resources=1 [^\\r\\n]*harvestData=1 harvestOrigin=1 midTreeOrigin=0",
   "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='MINE16 Ore Run' status=Paused ",
   # The mining start: T is the first harvest window's opening, about UT 630.
-  "RouteAnalysis trim eligible harvestStart window=[^ \\r\\n]+ spanStartUT=6[0-9]{2}\\.[0-9]+ body=Kerbin contributing=[1-9][0-9]* needed=\\[[^\\]\\r\\n]*Ore[^\\]\\r\\n]*\\] ",
-  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Harvest\\] oldSpan=[0-9.E+-]+\\.\\.[0-9.E+-]+ newSpan=6[0-9]{2}\\.[0-9]+\\.\\.[0-9.E+-]+ transit=1[5-9][0-9]{2}\\.[0-9]+ interval=[0-9.E+-]+ cadence=1 stops=1->1 adoptionsKept=0 adoptionsDropped=0 status=Paused",
+  "RouteAnalysis trim eligible harvestStart window=[^ \\r\\n]+ spanStartUT=(?:59[0-9]|6[0-9]{2})\\.[0-9]+ body=Kerbin contributing=[1-9][0-9]* needed=\\[[^\\]\\r\\n]*Ore[^\\]\\r\\n]*\\] ",
+  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Harvest\\] oldSpan=[0-9.E+-]+\\.\\.[0-9.E+-]+ newSpan=(?:59[0-9]|6[0-9]{2})\\.[0-9]+\\.\\.[0-9.E+-]+ transit=1[5-9][0-9]{2}\\.[0-9]+ interval=[0-9.E+-]+ cadence=1 stops=1->1 adoptionsKept=0 adoptionsDropped=0 status=Paused",
   "Added event: type=RouteTrimmed route=[0-9a-f]{8} cycle=\\(none\\) ut=[0-9.E+-]+ total=[0-9]+",
-  "routecommand complete action=trim route=[^ \\r\\n]+ name='MINE16 Ore Run' match=name start=mining end=[0-9]+ spanStartUT=6[0-9]{2}\\.[0-9]+ spanEndUT=[0-9.E+-]+ stops=1 transit=1[5-9][0-9]{2}\\.[0-9]+",
+  "routecommand complete action=trim route=[^ \\r\\n]+ name='MINE16 Ore Run' match=name start=mining end=[0-9]+ spanStartUT=(?:59[0-9]|6[0-9]{2})\\.[0-9]+ spanEndUT=[0-9.E+-]+ stops=1 transit=1[5-9][0-9]{2}\\.[0-9]+",
   # The whole witnessed harvest is delivered (mined after the start, R2), uncapped.
   "Delivery write: route=[^ \\r\\n]+ dest=[^\\r\\n]+ pid=[0-9]+ resource=Ore requested=[0-9][0-9.E+-]* written=[0-9][0-9.E+-]* [^\\r\\n]*path=loaded",
   "(?s)MISSIONMARK label=mine16-delivered (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources expect resource=Ore expected=[0-9]+\\.[0-9]{4} actual=[0-9]+\\.[0-9]{4} diff=(?:0\\.(?:0[1-9]|[1-9][0-9])[0-9]{2}|[1-9][0-9]{0,2}\\.[0-9]{4}) tolerance=0\\.0100 match=false",

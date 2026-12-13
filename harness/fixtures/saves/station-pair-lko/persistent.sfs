@@ -4150,7 +4150,7 @@ GAME
 				persistentId = 2710012003
 				launchID = 112
 				parent = 0
-				position = 0,0,0
+				position = 0,1,0
 				rotation = 0,0,0,1
 				mirror = 1,1,1
 				symMethod = Radial
@@ -4295,7 +4295,7 @@ GAME
 				persistentId = 2710012004
 				launchID = 112
 				parent = 0
-				position = 0,0,0
+				position = 0,1,0
 				rotation = 0,0,0,1
 				mirror = 1,1,1
 				symMethod = Radial
@@ -4440,7 +4440,7 @@ GAME
 				persistentId = 2710012005
 				launchID = 112
 				parent = 0
-				position = 0,0,0
+				position = 0,1,0
 				rotation = 0,0,0,1
 				mirror = 1,1,1
 				symMethod = Radial
@@ -4585,7 +4585,7 @@ GAME
 				persistentId = 2710012006
 				launchID = 112
 				parent = 0
-				position = 0,0,0
+				position = 0,1,0
 				rotation = 0,0,0,1
 				mirror = 1,1,1
 				symMethod = Radial

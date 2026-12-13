@@ -32,8 +32,9 @@ proved):
                top (+Y, facing the tug), a Z-200 under it, THREE EMPTY RadialOreTanks (the
                first of part pid 2710013003).
 
-STATION A'S MASS LAYOUT. The three ore tanks and the Sepratron sit AT THE OKTO'S ORIGIN, on
-the stack axis (same-vessel collisions are off, so overlapping parts never collide). The
+STATION A'S MASS LAYOUT. The three ore tanks and the Sepratron sit at ONE POINT on the stack
+axis 1 m above the OKTO (CARGO_POS: at the OKTO's origin their meshes reached past the port
+and blocked the dock) (same-vessel collisions are off, so overlapping parts never collide). The
 recording, the route and a failed hold drain those tanks in an order no fixture can know,
 so radial tanks would put the centre of mass up to about 0.26 m off the axis, and a
 Sepratron's 18 kN 0.26 m from the centre of mass spins the station through radians inside
@@ -153,19 +154,26 @@ def tug_parts() -> List[PartSpec]:
     ]
 
 
+# Station A's cargo and motor point, on the stack axis 1 m above the OKTO (past the Z-200),
+# so no tank or motor mesh reaches past the Jr port 0.187 m below the OKTO. The first
+# flight (2026-12-13_1542) put them at the OKTO's origin: the tanks stuck 0.4 m out past the
+# port face, the tug's port stopped against them at 0.40 m and never latched.
+CARGO_POS = "0,1,0"
+
+
 def station_a_parts() -> List[PartSpec]:
     """OKTO root, Jr port under it facing the tug, Z-200 on top, and the cargo and the
-    Sepratron at the OKTO's own origin (see the module comment)."""
+    Sepratron at one point on the axis above the Z-200 (see the module comment)."""
     return [
         PartSpec(akf.D_OKTO, 0, "0,0,0", akf.IDENT, att=(("bottom", 1), ("top", 2))),
         PartSpec(akf.D_JR, 0, akf._pos(0, -akf.OKTO_TO_PORT, 0), akf.FLIP,
                  att=(("top", -1), ("bottom", 0)), dock_state="Ready"),
         PartSpec(akf.D_Z200, 0, akf._pos(0, akf.OKTO_TO_Z200, 0), akf.IDENT,
                  att=(("top", -1), ("bottom", 0))),
-        PartSpec(akf.D_ORE, 0, "0,0,0", akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
-        PartSpec(akf.D_ORE, 0, "0,0,0", akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
-        PartSpec(akf.D_ORE, 0, "0,0,0", akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
-        PartSpec(D_SEP, 0, "0,0,0", akf.IDENT, srf_parent=0),
+        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
+        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
+        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
+        PartSpec(D_SEP, 0, CARGO_POS, akf.IDENT, srf_parent=0),
     ]
 
 
