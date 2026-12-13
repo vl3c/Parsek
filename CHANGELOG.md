@@ -181,6 +181,8 @@ Not released yet.
 
 ### Fixed
 
+- **Supply routes keep their own depots after a rewind;** a missing depot is replaced only by a
+  craft within 100 m, never one craft for both ends. (ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT)
 - **A ship whose orbit reaches a moon no longer spawns in the moon's pull and crashes** after a long
   warp: it follows its path, or does not spawn if it hits it. (TERMINAL-ORBIT-SPAWN-IGNORES-MOON)
 - **Kerbal and ground-part ghosts stand on the ground** instead of floating a little above it.

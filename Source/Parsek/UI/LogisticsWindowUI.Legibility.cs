@@ -143,10 +143,13 @@ namespace Parsek
                         destShort),
                 };
             }
-            ParsekLog.Verbose("UI",
+            // Rebuilt about once a second while the window is open: rate limited on the
+            // summary text, so a changed count prints at once.
+            string cacheSummary =
                 $"Logistics candidate display cache rebuilt candidates={candidateDisplayCache.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"destinationsResolved={resolved.ToString(CultureInfo.InvariantCulture)} " +
-                $"missionNamed={missionNamed.ToString(CultureInfo.InvariantCulture)}");
+                $"missionNamed={missionNamed.ToString(CultureInfo.InvariantCulture)}";
+            ParsekLog.VerboseRateLimited("UI", "candidate-display-cache|" + cacheSummary, cacheSummary);
         }
 
         // ------------------------------------------------------------------

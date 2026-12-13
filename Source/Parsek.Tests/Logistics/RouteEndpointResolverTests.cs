@@ -46,8 +46,9 @@ namespace Parsek.Tests.Logistics
             const uint closestPid = 777u;
             var snapshots = new List<RouteEndpointResolver.SurfaceVesselSnapshot>
             {
-                Snap(1u,          Body, Vessel.Situations.LANDED, new Vector3d(500, 0, 0)),
-                Snap(closestPid,  Body, Vessel.Situations.LANDED, new Vector3d(100, 0, 0)), // closest
+                // Both of the first two are inside the 100 m radius; the second is closer.
+                Snap(1u,          Body, Vessel.Situations.LANDED, new Vector3d(90, 0, 0)),
+                Snap(closestPid,  Body, Vessel.Situations.LANDED, new Vector3d(30, 0, 0)), // closest
                 Snap(3u,          Body, Vessel.Situations.LANDED, new Vector3d(1500, 0, 0)),
             };
 
@@ -74,7 +75,7 @@ namespace Parsek.Tests.Logistics
             var snapshots = new List<RouteEndpointResolver.SurfaceVesselSnapshot>
             {
                 Snap(wrongBodyPid, "Mun",   Vessel.Situations.LANDED, new Vector3d(10, 0, 0)),
-                Snap(rightBodyPid, Body,    Vessel.Situations.LANDED, new Vector3d(500, 0, 0)),
+                Snap(rightBodyPid, Body,    Vessel.Situations.LANDED, new Vector3d(80, 0, 0)),
             };
 
             bool ok = RouteEndpointResolver.TrySurfaceFallbackPure(
@@ -82,7 +83,7 @@ namespace Parsek.Tests.Logistics
                 radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
                 out _, out uint pickedPid, out string reason);
 
-            // Only the Body=="Kerbin" candidate (distance 500) should be considered.
+            // Only the Body=="Kerbin" candidate (distance 80) should be considered.
             Assert.True(ok, reason);
             Assert.Equal(rightBodyPid, pickedPid);
         }
@@ -96,8 +97,8 @@ namespace Parsek.Tests.Logistics
             const uint realPid = 200u;
             var snapshots = new List<RouteEndpointResolver.SurfaceVesselSnapshot>
             {
-                Snap(ghostPid, Body, Vessel.Situations.LANDED, new Vector3d(100, 0, 0)),  // closest, but is a ghost
-                Snap(realPid,  Body, Vessel.Situations.LANDED, new Vector3d(500, 0, 0)),  // next-closest, real
+                Snap(ghostPid, Body, Vessel.Situations.LANDED, new Vector3d(10, 0, 0)),   // closest, but is a ghost
+                Snap(realPid,  Body, Vessel.Situations.LANDED, new Vector3d(100, 0, 0)),  // next-closest, real
             };
             var ghostPids = new HashSet<uint> { ghostPid };
 
@@ -107,8 +108,44 @@ namespace Parsek.Tests.Logistics
                 out _, out uint pickedPid, out string reason);
 
             Assert.True(ok, reason);
-            // Ghost was at distance 100; the real candidate at 500 is within the 500 m radius (boundary-inclusive).
+            // Ghost was at distance 10; the real candidate at 100 is within the 100 m radius (boundary-inclusive).
             Assert.Equal(realPid, pickedPid);
+        }
+
+        // catches: the radius drifting back up. Owner ruling 2026-12-13: a missing depot is
+        // replaced only by a vessel within 100 m of where it was. The two distances are the
+        // ones measured in the owner's game, where a rover on the runway took both ends of a
+        // route at 500 m.
+        [Fact]
+        public void Surface_RadiusIs100Metres_RunwayRoverAt429And482IsOutOfReach()
+        {
+            Assert.Equal(100.0, RouteOrchestrator.SurfaceProximityRadiusMeters);
+
+            foreach (double distance in new[] { 428.90, 481.93, 100.01 })
+            {
+                var snapshots = new List<RouteEndpointResolver.SurfaceVesselSnapshot>
+                {
+                    Snap(2326610345u, Body, Vessel.Situations.LANDED, new Vector3d(distance, 0, 0)),
+                };
+                bool ok = RouteEndpointResolver.TrySurfaceFallbackPure(
+                    new Vector3d(0, 0, 0), Body, snapshots, excludePids: null,
+                    radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
+                    out _, out uint pickedPid, out string reason);
+                Assert.False(ok);
+                Assert.Equal("no-vessel-within-radius", reason);
+                Assert.Equal(0u, pickedPid);
+            }
+
+            // A depot Parsek respawned at its recorded spot (MINE-4 measured 2.30 m) still wins.
+            var respawn = new List<RouteEndpointResolver.SurfaceVesselSnapshot>
+            {
+                Snap(364730224u, Body, Vessel.Situations.LANDED, new Vector3d(2.30, 0, 0)),
+            };
+            Assert.True(RouteEndpointResolver.TrySurfaceFallbackPure(
+                new Vector3d(0, 0, 0), Body, respawn, excludePids: null,
+                radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
+                out _, out uint respawnPid, out string respawnReason), respawnReason);
+            Assert.Equal(364730224u, respawnPid);
         }
 
         // catches: a fallback that succeeds even when all candidates are outside the radius.

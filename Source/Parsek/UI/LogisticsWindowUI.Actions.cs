@@ -628,7 +628,7 @@ namespace Parsek
                     }
                 }
                 ParsekLog.Info("UI",
-                    $"Logistics: Create Route from candidate tree={ShortId(candidate.Tree.Id)} -> route={ShortId(outcome.Route.Id)} name='{outcome.Route.Name}' (Paused, interval={interval.ToString("R", CultureInfo.InvariantCulture)}s)");
+                    $"Logistics: Create Route from candidate tree={ShortId(candidate.Tree.Id)} -> route={ShortId(outcome.Route.Id)} name='{outcome.Route.Name}' (Paused, interval={outcome.Route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture)}s requestedInterval={interval.ToString("R", CultureInfo.InvariantCulture)}s)");
                 return outcome.Route;
             }
 
