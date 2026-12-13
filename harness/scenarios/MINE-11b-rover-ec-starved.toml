@@ -15,7 +15,8 @@ tier = "nightly"
 #
 # THE STORY. Record MINE-2's mining shape (deploy all four drills, start all four
 # `Surface Harvester`s and the ISRU's `Lf+Ox`), warp on rails at no more than 100x for an
-# hour, stop, commit, Rewind-to-Launch, then warp at the Space Center: halfway through the
+# hour, leave for the Space Center (autoMerge commits there), Rewind-to-Launch, then warp at
+# the Space Center: halfway through the
 # recording the rover must NOT have spawned yet (the tail was kept), and past its end it
 # spawns with its end snapshot.
 #   * A STARVED CONVERTER PRODUCES NOTHING. With no ElectricCharge and nothing generating
@@ -67,6 +68,7 @@ steps = [
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoMerge", value = "true" },           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant,ElectricCharge", expect = "Ore:0;LiquidFuel:0;Oxidizer:0;MonoPropellant:0;ElectricCharge:0", tolerance = "0.01" }, label = "r0", expect = "OK" },
   { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                                               expect = "OK" },
@@ -82,10 +84,10 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant,ElectricCharge", expect = "Ore:0;LiquidFuel:0;Oxidizer:0;MonoPropellant:0;ElectricCharge:0", tolerance = "0.01" }, label = "r1", expect = "OK" },
   { cmd = "PartAction",          args = { button = "inspect", part = "MiniDrill", all = "true" },  expect = "OK" },
   { cmd = "PartAction",          args = { button = "inspect", part = "MiniISRU" },               expect = "OK" },
-  { cmd = "StopRecording",                                                                expect = "OK" },
-  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
-  # CommitTree re-takes the committed tree for the still-active rover; stop it (RC-6).
-  { cmd = "StopRecording",                                                                expect = "OK" },
+  # Commit by leaving for the Space Center (autoMerge): an in-flight CommitTree keeps the
+  # tail of a vessel the player keeps flying (`live-continuation`, PR #3020), which would
+  # hide the running-converter rule this lane is about.
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine11b-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
@@ -118,7 +120,8 @@ count = { min = 1, max = 1 }
 # (category `resource-changing-tail` RecordingOptimizer.TailTrim.cs:843); `MISSIONMARK label=`
 # TestCommandMissionMark.cs:22; `exec id= cmd=<verb> start` TestCommandDiagnostics.cs:45;
 # `readvesselresources complete vessels=` TestCommandReadVesselResources.cs:590;
-# `committree committed=true` ParsekTestCommandAddon.cs:2538; `invokerewindtolaunch complete
+# `exittospacecenter start` and `full-fidelity auto-commit (scene-exit` (grep the seam and
+# ParsekScenario.AutoCommit.cs); `invokerewindtolaunch complete
 # rec=` ParsekTestCommandAddon.InvokeRewindToLaunch.cs:243; the `spawned` token
 # TestCommandListHandles.cs:452.
 [expectations.logContracts]
@@ -135,7 +138,8 @@ required = [
   # themselves off, the starved ISRU is still on.
   "partaction applied button=inspect pid=110406740 part='MiniDrill' [^\\r\\n]*state='(?:[^'\\r\\n]*Surface Harvester:active=0){4}",
   "partaction applied button=inspect pid=110406740 part='MiniISRU' [^\\r\\n]*Lf\\+Ox:active=1",
-  "committree committed=true",
+  "exittospacecenter start scene=FLIGHT autoMerge=true hasActiveTree=true hasPendingTree=false ",
+  "full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='Mining Rover RC' recordings=1 ",
   "MISSIONMARK label=mine11b-committed-1-[0-9a-f]{32} ",
   "Optimization pass: TrimBoringTail skipped [0-9]+ recording\\(s\\) [^\\r\\n]*resource-changing-tail=[1-9]",
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
