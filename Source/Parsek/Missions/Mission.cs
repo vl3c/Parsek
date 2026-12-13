@@ -59,6 +59,15 @@ namespace Parsek
         // the transporter, not the station it docked to. Null = hide nothing.
         public Dictionary<string, HashSet<uint>> RouteHiddenPartPidsByRecordingId;
 
+        // Route-owned backing missions only (never saved): the orbital station a supply route
+        // starts docked at (a Stop start or a mid-tree docked origin), and the recorded undock
+        // that starts its loop. The loop-unit build reads that station against the orbit it was
+        // on at the undock (StationOriginLock), so the route pauses while it is moved off it.
+        // 0 / null / NaN = the route does not start at an orbital station.
+        public uint RouteOriginStationPid;
+        public string RouteOriginStationGuid;
+        public double RouteOriginUndockUT = double.NaN;
+
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
         // begins at inside a recording. MissionLoopUnitBuilder clips every member window to

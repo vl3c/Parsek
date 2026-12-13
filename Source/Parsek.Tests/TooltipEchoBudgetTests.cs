@@ -272,6 +272,9 @@ namespace Parsek.Tests
                 "stop-9-endpoint-station-off-orbit:Moved", "stop-9-endpoint-station-off-orbit:Moved:speed",
                 "stop-9-endpoint-station-off-orbit:OtherBody", "stop-9-endpoint-station-off-orbit:NotAnOrbit",
                 "stop-9-endpoint-station-off-orbit:Gone", "stop-9-endpoint-station-off-orbit:Unknown",
+                "origin-endpoint-station-off-orbit:Moved", "origin-endpoint-station-off-orbit:Moved:speed",
+                "origin-endpoint-station-off-orbit:OtherBody", "origin-endpoint-station-off-orbit:NotAnOrbit",
+                "origin-endpoint-station-off-orbit:Gone", "origin-endpoint-station-off-orbit:Unknown",
             })
             {
                 string clause = LogisticsHoldPresentation.DescribeHold(
