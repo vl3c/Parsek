@@ -107,13 +107,15 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
-  { cmd = "MissionMark", args = { label = "ex1-reloaded-count-${c1.count}-pid-${c1.rec0spawnedPid}-spawned-${c1.rec0spawned}" }, expect = "OK" },
+  # Since split rules version 4 the flying after the in-flight commit is its own chain
+  # piece (rec1), which holds the ending; rec0 is the committed head, a chain middle.
+  { cmd = "MissionMark", args = { label = "ex1-reloaded-count-${c1.count}-pid-${c1.rec1spawnedPid}-spawned-${c1.rec1spawned}" }, expect = "OK" },
   # --- ACT 3: 1x flight time carries UT through StartUT (ghost goes live on the pad,
   # ~1.8 km from the focused runway rover) and EndUT (~30; the spawn call retires the
   # recording; no hold), to UT 38. The post-load physics hold is the verb's own defer.
   { cmd = "WarpToUT", args = { ut = "38", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2", expect = "OK" },
-  { cmd = "MissionMark", args = { label = "ex1-after-end-count-${c2.count}-pid-${c2.rec0spawnedPid}-spawned-${c2.rec0spawned}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ex1-after-end-count-${c2.count}-pid-${c2.rec1spawnedPid}-spawned-${c2.rec1spawned}" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -130,17 +132,24 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 [expectations]
 allowedAnomalies = []
 
+# 2026-12-13: two recordings since split rules version 4 (design-split-rule-v4.md 5.4): the
+# few frames flown after the in-flight commit, up to the Rewind-to-Launch, are appended as
+# a second chain piece instead of folding into the committed row; both read Landed. The
+# nightly of 2026-12-13 (`2026-12-13_0147`) also showed that piece losing its vessel
+# snapshot to the ghost-only safety-net commit the rewind runs, so the vessel never came
+# back (no RETIRED line); fixed by todo GHOST-ONLY-COMMIT-DROPS-COMMITTED-VESSEL-RETURN.
 [expectations.recordings]
-count = { min = 1, max = 1 }
+count = { min = 2, max = 2 }
 
 # ARMED 2026-09-23 off reading run `2026-09-23_0000` (PASS attempt 1 on its report-only
-# block): trees 1, committedTrees 1, recordings 1, Landed 1.
+# block): trees 1, committedTrees 1, recordings 1, Landed 1. Re-pinned 2026-12-13 for the
+# version-4 chain piece: recordings 2, Landed 2.
 [expectations.recordings.structure]
 gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
-recordings     = { min = 1, max = 1 }
-terminalStates = { Landed = { min = 1, max = 1 } }
+recordings     = { min = 2, max = 2 }
+terminalStates = { Landed = { min = 2, max = 2 } }
 
 # Carried over from `2026-09-23_0000` / `_1510`: the commit, rewind and reload marks and
 # the PlaybackCompleted line. The RETIRED line, the teardown reason and the after-end mark
@@ -150,7 +159,7 @@ required  = [
   "Recording started",
   "MISSIONMARK label=ex1-commit-count-1-pid-[1-9][0-9]*-spawned-true ",
   "invokerewindtolaunch complete rec=",
-  "MISSIONMARK label=ex1-reloaded-count-1-pid-0-spawned-false ",
+  "MISSIONMARK label=ex1-reloaded-count-2-pid-0-spawned-false ",
   # Since 21d45f293 a flight that never left the launch site replays with no ghost
   # (`[LaunchSiteGhost] Ghost hidden`), so the completion reads ghostWasActive=False and no
   # ghost is torn down. Two completions log (needsSpawn=False first, then True); the spawn
@@ -161,7 +170,7 @@ required  = [
   # The retirement, one Info line, pad circle (`_1810`).
   "\\[Spawner\\] Spawn RETIRED for #[0-9]+ \\(Logi Cargo Rig\\): flight ended within KSC exclusion zone \\(pad\\) - no vessel lat=-0\\.097[0-9] lon=-74\\.557[0-9] body=Kerbin terminal=Landed rec=",
   # Settled with no vessel in the session, the retirement's state (`_1810`).
-  "MISSIONMARK label=ex1-after-end-count-1-pid-0-spawned-true ",
+  "MISSIONMARK label=ex1-after-end-count-2-pid-0-spawned-true ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

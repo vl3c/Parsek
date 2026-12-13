@@ -327,6 +327,79 @@ namespace Parsek.Tests
         }
 
         // ---------------------------------------------------------------------
+        // 6b. A later flight of a vessel the tree already committed (todo
+        //     GHOST-ONLY-COMMIT-DROPS-COMMITTED-VESSEL-RETURN). The pending copy's
+        //     recording of a committed vessel (same id, or a later piece / segment
+        //     of the same launch) keeps its snapshot; a vessel new in the flight
+        //     still loses it; a Re-Fly commit still nulls everything.
+        // ---------------------------------------------------------------------
+
+        // catches: the ghost-only commit nulling the snapshot a committed vessel's return
+        // rides on, so after a rewind the vessel never comes back at the end.
+        [Fact]
+        public void GhostOnlyAutoCommit_KeepsSnapshotsOfVesselsTheTreeAlreadyCommitted()
+        {
+            var committed = MakeTree("tree_later_flight", "Later Flight", "rec_lf_head");
+            committed.Recordings["rec_lf_head"].VesselSnapshot = MakeSnapshotNode("Head");
+            RecordingStore.CommittedTrees.Add(committed);
+
+            var pending = MakeTree("tree_later_flight", "Later Flight", "rec_lf_head");
+            pending.Recordings["rec_lf_head"].VesselSnapshot = MakeSnapshotNode("Live");
+            Recording piece = AddRecording(pending, "rec_lf_piece", withSnapshot: true);
+            Recording newcomer = AddRecording(pending, "rec_lf_newcomer", withSnapshot: true);
+            newcomer.VesselPersistentId = 999;
+
+            int nulled = ParsekScenario.AutoCommitTreeGhostOnly(pending);
+
+            Assert.Equal(1, nulled);
+            Assert.NotNull(pending.Recordings["rec_lf_head"].VesselSnapshot);
+            Assert.NotNull(piece.VesselSnapshot);
+            Assert.Null(newcomer.VesselSnapshot);
+            Assert.Contains(logLines, l =>
+                l.Contains("[Scenario]")
+                && l.Contains("Auto-commit tree ghost-only")
+                && l.Contains("1 snapshot(s) nulled, 2 kept on a vessel the tree already committed"));
+        }
+
+        // catches: the keep leaking into the Re-Fly branch, whose ghost-only commit is designed.
+        [Fact]
+        public void GhostOnlyAutoCommit_ReFlyBranch_StillNullsTheCommittedVessel()
+        {
+            var committed = MakeTree("tree_lf_refly", "LF ReFly", "rec_lf_refly");
+            committed.Recordings["rec_lf_refly"].VesselSnapshot = MakeSnapshotNode("Head");
+            RecordingStore.CommittedTrees.Add(committed);
+            var pending = MakeTree("tree_lf_refly", "LF ReFly", "rec_lf_refly");
+            pending.Recordings["rec_lf_refly"].VesselSnapshot = MakeSnapshotNode("Live");
+
+            Assert.Equal(1, ParsekScenario.AutoCommitTreeGhostOnly(pending, keepCommittedVessels: false));
+            Assert.Null(pending.Recordings["rec_lf_refly"].VesselSnapshot);
+        }
+
+        // catches: a committed row with no snapshot (never granted a return) or another launch
+        // of the same craft (baked pid, different launch guid) counted as the committed vessel.
+        [Fact]
+        public void FliesCommittedVesselOfTree_NeedsASnapshotAndTheSameLaunch()
+        {
+            var committed = MakeTree("tree_lf_pure", "LF Pure", "rec_lf_pure");
+            Recording committedRec = committed.Recordings["rec_lf_pure"];
+            var pending = MakeTree("tree_lf_pure", "LF Pure", "rec_lf_pure");
+            Recording same = pending.Recordings["rec_lf_pure"];
+            Recording piece = AddRecording(pending, "rec_lf_pure_piece", withSnapshot: true);
+
+            Assert.False(ParsekScenario.FliesCommittedVesselOfTree(same, committed));
+            Assert.False(ParsekScenario.FliesCommittedVesselOfTree(same, null));
+
+            committedRec.VesselSnapshot = MakeSnapshotNode("Head");
+            Assert.True(ParsekScenario.FliesCommittedVesselOfTree(same, committed));
+            Assert.True(ParsekScenario.FliesCommittedVesselOfTree(piece, committed));
+
+            committedRec.RecordedVesselGuid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            piece.RecordedVesselGuid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+            Assert.False(ParsekScenario.FliesCommittedVesselOfTree(piece, committed));
+            Assert.True(ParsekScenario.FliesCommittedVesselOfTree(same, committed));
+        }
+
+        // ---------------------------------------------------------------------
         // 7. THE HARNESS FIXTURE'S PREDICTED NUMBERS, machine-checked. S0.9 and
         //    S0.10 carry a PREDICTED post-fix reading pending their confirm
         //    re-fly; this cell derives those same numbers from the SAME tree the

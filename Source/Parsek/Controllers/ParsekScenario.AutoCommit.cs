@@ -23,7 +23,14 @@ namespace Parsek
             {
                 if (PendingTreeSlot.HasPendingTree)
                 {
-                    AutoCommitTreeGhostOnly(PendingTreeSlot.PendingTree);
+                    // A Re-Fly attempt stays ghost-only whole, as on the outside-flight
+                    // branch's re-fly-active reason.
+                    var safetyNetScenario = ParsekScenario.Instance;
+                    bool safetyNetReFlyActive =
+                        !object.ReferenceEquals(null, safetyNetScenario)
+                        && safetyNetScenario.ActiveReFlySessionMarker != null;
+                    AutoCommitTreeGhostOnly(PendingTreeSlot.PendingTree,
+                        keepCommittedVessels: !safetyNetReFlyActive);
                     var treeToCommit = PendingTreeSlot.PendingTree;
                     // Resources were applied live during the originating flight (the
                     // pending tree came from a prior FLIGHT scene). MarkTreeAsApplied
@@ -414,7 +421,8 @@ namespace Parsek
                     // its session marker; while the marker validates the session (and its
                     // Discard) stays alive, and once it does not the load-time sweep ends the
                     // session and discards the attempt as a zombie, keeping the old flight.
-                    int snapshotsNulled = AutoCommitTreeGhostOnly(pt);
+                    int snapshotsNulled = AutoCommitTreeGhostOnly(
+                        pt, keepCommittedVessels: reason != "re-fly-active");
                     if (!CommitPendingTreeAsApplied(pt))
                     {
                         ParsekLog.Warn("Scenario",
@@ -455,24 +463,69 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Prepares all recordings in a pending tree for ghost-only commit (no vessel spawn).
-        /// Nulls vessel snapshot and unreserves crew. Call TreeCommitService.CommitPendingTree() after this.
+        /// Prepares the recordings of a pending tree for ghost-only commit (no vessel spawn):
+        /// nulls each vessel snapshot and unreserves its crew. Call
+        /// TreeCommitService.CommitPendingTree() after this.
+        /// <para>A recording that flies on a vessel this tree already committed keeps its
+        /// snapshot and crew (<paramref name="keepCommittedVessels"/>, every caller but the
+        /// Re-Fly branch): that vessel's return at its end was granted at the earlier commit,
+        /// and a commit with no dialog does not take it back. Since split rules version 4 the
+        /// later flying is a new chain piece that holds the ending, so nulling its snapshot
+        /// left the committed vessel with no return at all (todo
+        /// GHOST-ONLY-COMMIT-DROPS-COMMITTED-VESSEL-RETURN).</para>
         /// <para>Returns the number of recordings that actually HAD a
-        /// <see cref="Recording.VesselSnapshot"/> to null — i.e. how much full-fidelity
+        /// <see cref="Recording.VesselSnapshot"/> to null - i.e. how much full-fidelity
         /// spawn-at-end eligibility this commit gave up. The caller logs it.</para>
         /// </summary>
-        internal static int AutoCommitTreeGhostOnly(RecordingTree tree)
+        internal static int AutoCommitTreeGhostOnly(RecordingTree tree, bool keepCommittedVessels = true)
         {
             int snapshotsNulled = 0;
+            int snapshotsKept = 0;
+            RecordingTree committedTwin = keepCommittedVessels
+                ? FindCommittedTreeById(tree?.Id)
+                : null;
             foreach (var rec in tree.Recordings.Values)
             {
+                if (rec == null) continue;
+                if (rec.VesselSnapshot != null
+                    && FliesCommittedVesselOfTree(rec, committedTwin))
+                {
+                    snapshotsKept++;
+                    continue;
+                }
                 if (rec.VesselSnapshot != null) snapshotsNulled++;
                 CrewReservationManager.UnreserveCrewInSnapshot(rec.VesselSnapshot);
                 rec.VesselSnapshot = null;
             }
             ParsekLog.Info("Scenario", $"Auto-commit tree ghost-only: tree '{tree.Id}' " +
-                $"({tree.Recordings.Count} recordings, {snapshotsNulled} snapshot(s) nulled)");
+                $"({tree.Recordings.Count} recordings, {snapshotsNulled} snapshot(s) nulled" +
+                (snapshotsKept > 0
+                    ? $", {snapshotsKept} kept on a vessel the tree already committed)"
+                    : ")"));
             return snapshotsNulled;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="rec"/> of a pending copy of <paramref name="committedTwin"/>
+        /// (the committed tree with the same id) flies a vessel that tree committed with a
+        /// snapshot: the same recording id, or a recording of the same launch
+        /// (<see cref="VesselLaunchIdentity.RecordingsShareLaunch"/>: a version-4 later-flight
+        /// piece or a resumed-spawn segment). Pure.
+        /// </summary>
+        internal static bool FliesCommittedVesselOfTree(Recording rec, RecordingTree committedTwin)
+        {
+            if (rec == null || committedTwin?.Recordings == null)
+                return false;
+            foreach (Recording committedRec in committedTwin.Recordings.Values)
+            {
+                if (committedRec == null || ReferenceEquals(committedRec, rec)
+                    || committedRec.VesselSnapshot == null)
+                    continue;
+                if (string.Equals(committedRec.RecordingId, rec.RecordingId, StringComparison.Ordinal)
+                    || VesselLaunchIdentity.RecordingsShareLaunch(committedRec, rec))
+                    return true;
+            }
+            return false;
         }
     }
 }
