@@ -152,7 +152,7 @@ namespace Parsek
         /// <summary>
         /// The drone's AUTO camera mode for <c>FlightCamera.GetAutoModeForVessel</c> (7.7, the
         /// frame hold): while a far watch watches a ghost, FREE (the ghost's local horizon) in
-        /// both watch camera modes; else stock's own <paramref name="stockMode"/>. Logs when the hold begins or its mode changes, and when
+        /// HorizonLocked and ORBITAL (fixed to the stars) in Free; else stock's own <paramref name="stockMode"/>. Logs when the hold begins or its mode changes, and when
         /// stock's own pick changes under the hold (a segment handoff, an orbit-kind change).
         /// </summary>
         internal FlightCamera.Modes ResolveDroneAutoMode(Vessel v, FlightCamera.Modes stockMode)
@@ -169,16 +169,19 @@ namespace Parsek
             {
                 if (state != FarWatchState.Following || followJumpPending)
                     return stockMode;
+                FlightCamera.Modes startHeld;
+                FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, out startHeld);
                 droneFrameHoldActive = true;
                 toggleViewFreeValid = toggleViewLockedValid = false;
                 viewSampleValid = false;
                 droneFrameHoldStartFrame = stockMode;
-                // Stock picked the star-fixed frame: the view on screen is carried into the held
-                // horizon frame on the next camera tick, so the hold's start does not swing it.
-                holdStartCarryPending = stockMode != FlightCamera.Modes.FREE;
+                // Stock picked another frame than the held one: the view on screen is carried into
+                // the held frame on the next camera tick, so the hold's start does not swing it.
+                holdStartCarryPending = stockMode != startHeld;
             }
             FlightCamera.Modes held;
-            if (!droneFrameHoldActive || !FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, out held))
+            if (!droneFrameHoldActive
+                || !FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, out held))
             {
                 if (droneFrameHoldActive)
                 {
@@ -212,12 +215,13 @@ namespace Parsek
 
         /// <summary>
         /// A V press during a far watch that holds the drone's frame (7.7, owner 2026-12-13): the
-        /// frame stays the ghost's horizon in both watch camera modes, so each mode keeps its own
-        /// angles relative to the ground. The angles the player leaves (as the last LateUpdate left
-        /// them: the near watch's toggle restore has moved the camera by now) are kept for mode
-        /// <paramref name="from"/>; mode <paramref name="to"/> gets the angles the player last had
-        /// in it, else the current bearing at <see cref="FarWatchCameraCarry.ToggleDefaultElevationDeg"/>
-        /// (<see cref="FarWatchCameraCarry.ToggleTargetAngles"/>). The zoom stays the player's.
+        /// held frame follows the mode (HorizonLocked the ghost's horizon, Free the stars), and each
+        /// mode keeps its own angles in its frame. The angles the player leaves (as the last
+        /// LateUpdate left them: the near watch's toggle restore has moved the camera by now) are
+        /// kept for mode <paramref name="from"/>; mode <paramref name="to"/> gets the angles the
+        /// player last had in it, else the view on screen read in its frame (Free) or that view's
+        /// bearing at <see cref="FarWatchCameraCarry.ToggleDefaultElevationDeg"/> (HorizonLocked,
+        /// <see cref="FarWatchCameraCarry.ToggleTargetAngles"/>). The zoom stays the player's.
         /// False (nothing written) outside a held far watch.
         /// </summary>
         internal bool ApplyWatchCameraModeToggle(WatchCameraMode from, WatchCameraMode to)
@@ -228,10 +232,12 @@ namespace Parsek
             Vessel active = FlightGlobals.ActiveVessel;
             if (cam == null || active == null || !CameraDrone.Is(active))
                 return false;
+            // The held frame of mode `to` (the near watch has switched the mode by now).
             FlightCamera.Modes autoFor = FlightCamera.GetAutoModeForVessel(active);
-            if (FarWatchCameraCarry.ResolveFrame(cam.mode, autoFor) != FarWatchCameraFrame.SurfaceNorth)
+            FarWatchCameraFrame toFrame = FarWatchCameraCarry.ResolveFrame(cam.mode, autoFor);
+            if (toFrame == FarWatchCameraFrame.Unsupported)
             {
-                ParsekLog.Info(CameraTag, "far watch camera mode toggle: the camera is not in the held horizon frame; stock's angles kept mode="
+                ParsekLog.Info(CameraTag, "far watch camera mode toggle: the camera mode has no frame the carry models; stock's angles kept mode="
                     + cam.mode + " autoMode=" + autoFor + " to=" + to);
                 return false;
             }
@@ -262,11 +268,22 @@ namespace Parsek
                 toggleViewFreeHdg = fromHdg;
             }
             bool remembered = to == WatchCameraMode.HorizonLocked ? toggleViewLockedValid : toggleViewFreeValid;
+            // No view kept for `to` yet: the view on screen, read in `to`'s frame. Free keeps it
+            // as it is; HorizonLocked keeps its bearing and looks down at the body.
+            Transform pivot = cam.GetPivot();
+            Vector3 lastOffset = soiLastOffsetValid ? soiLastOffset
+                : (pivot != null ? cam.transform.position - pivot.position : Vector3.zero);
+            float onScreenPitch = cam.camPitch, onScreenHdg = cam.camHdg, onScreenDist;
+            bool onScreen = !remembered && FarWatchCameraCarry.TryDecomposeOffset(
+                FlightGlobals.GetFoR(toFrame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS),
+                lastOffset, out onScreenPitch, out onScreenHdg, out onScreenDist);
             float toPitch, toHdg;
             FarWatchCameraCarry.ToggleTargetAngles(remembered,
                 to == WatchCameraMode.HorizonLocked ? toggleViewLockedPitch : toggleViewFreePitch,
                 to == WatchCameraMode.HorizonLocked ? toggleViewLockedHdg : toggleViewFreeHdg,
-                fromHdg, out toPitch, out toHdg);
+                onScreenHdg, out toPitch, out toHdg);
+            if (!remembered && onScreen && to == WatchCameraMode.Free)
+                toPitch = onScreenPitch;
             float bearingNow = 0f;
             bool travelNow = to == WatchCameraMode.HorizonLocked && TryReadTravelBearing(cam, out bearingNow);
             if (travelNow && remembered && toggleViewLockedHdgRelative)
@@ -276,6 +293,8 @@ namespace Parsek
             travelBearingTarget = travelNow ? cam.Target : null;
             if (cam.mode == FlightCamera.Modes.AUTO && cam.autoMode != autoFor)
                 cam.autoMode = autoFor;
+            // Stock blends between frames when its AUTO mode changes; the angles are written for
+            // the new frame, so the blend is skipped.
             SetFrameBlendDone(cam);
             cam.camPitch = toPitch;
             cam.camHdg = toHdg;
@@ -283,9 +302,10 @@ namespace Parsek
                 cam.SetDistance(dist);
             viewSampleValid = false;
             ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
-                "far watch camera mode toggle: from={0} to={1} view={2} fromSource={3} fromPitch={4:F1} fromHdg={5:F1} toPitch={6:F1} toHdg={7:F1} dist={8:F1} applied=True",
-                from, to, remembered ? "remembered" : "default", sampled ? "last-frame" : "camera",
-                fromPitch * Mathf.Rad2Deg, fromHdg * Mathf.Rad2Deg, toPitch * Mathf.Rad2Deg, toHdg * Mathf.Rad2Deg, dist));
+                "far watch camera mode toggle: from={0} to={1} frame={9} view={2} fromSource={3} fromPitch={4:F1} fromHdg={5:F1} toPitch={6:F1} toHdg={7:F1} dist={8:F1} applied=True",
+                from, to, remembered ? "remembered" : (onScreen ? "on-screen" : "default"), sampled ? "last-frame" : "camera",
+                fromPitch * Mathf.Rad2Deg, fromHdg * Mathf.Rad2Deg, toPitch * Mathf.Rad2Deg, toHdg * Mathf.Rad2Deg, dist,
+                FarWatchCameraCarry.FrameToken(toFrame)));
             return true;
         }
 
@@ -528,7 +548,7 @@ namespace Parsek
             float p, h, d;
             bool applied = TryWriteCarriedView(cam, active, offset, out frame, out autoMode, out p, out h, out d);
             ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
-                "far watch camera frame hold carried the view into the horizon frame: startFrame={0} frame={1} autoMode={2} pitch={3:F1} hdg={4:F1} dist={5:F1} applied={6}",
+                "far watch camera frame hold carried the view into the held frame: startFrame={0} frame={1} autoMode={2} pitch={3:F1} hdg={4:F1} dist={5:F1} applied={6}",
                 droneFrameHoldStartFrame, FarWatchCameraCarry.FrameToken(frame), autoMode,
                 p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, d, applied));
         }

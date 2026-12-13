@@ -445,17 +445,19 @@ namespace Parsek.Tests
         // catches: V's Steam rewatch 2026-12-13 ("Minmus 9 - CL"): stock's AUTO mode re-read the
         // drone's orbit, so the view swung between the surface-north and world-axes frames at
         // segment cuts; and V's second test: in the star-fixed frame the ground turned under a
-        // still camera, so the angles he set "kept changing randomly". The held frame is the
-        // ghost's horizon in both watch camera modes.
+        // still camera, so the angles he set "kept changing randomly"; and V's third test: "for
+        // horizon the horizon is horizontal, for free the horizon is vertical". The held frame is
+        // the ghost's horizon in HorizonLocked and the star-fixed frame in Free, whatever stock picks.
         [Theory]
-        [InlineData(false)]
         [InlineData(true)]
-        public void HeldAutoMode_IsTheHorizonFrame_InBothWatchModes(bool unused)
+        [InlineData(false)]
+        public void HeldAutoMode_IsThePlanetFrameInHorizon_AndTheStarFrameInFree(bool horizon)
         {
-            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, out var held));
-            Assert.Equal(FlightCamera.Modes.FREE, held);
-            Assert.Equal(FarWatchCameraFrame.SurfaceNorth, FarWatchCameraCarry.ResolveFrame(FlightCamera.Modes.AUTO, held));
-            _ = unused;
+            var mode = horizon ? WatchCameraMode.HorizonLocked : WatchCameraMode.Free;
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, mode, out var held));
+            Assert.Equal(horizon ? FlightCamera.Modes.FREE : FlightCamera.Modes.ORBITAL, held);
+            Assert.Equal(horizon ? FarWatchCameraFrame.SurfaceNorth : FarWatchCameraFrame.Absolute,
+                FarWatchCameraCarry.ResolveFrame(FlightCamera.Modes.AUTO, held));
         }
 
         // catches: the hold leaking onto the ship (near watch, hand-back), onto a far watch with
@@ -467,7 +469,8 @@ namespace Parsek.Tests
         [InlineData(false, false, false)]
         public void HeldAutoMode_LeavesStockOutsideAWatchedFarWatchDrone(bool running, bool watching, bool isDrone)
         {
-            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, out _));
+            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, WatchCameraMode.Free, out _));
+            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, WatchCameraMode.HorizonLocked, out _));
         }
 
         // catches: the patch or the controller hook dropping a guard or the stock fallback.
@@ -485,8 +488,8 @@ namespace Parsek.Tests
             string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
             string hook = FarWatchSource.Body(ctl, "internal FlightCamera.Modes ResolveDroneAutoMode(");
             Assert.Contains("droneFrameHoldStartFrame = stockMode;", hook);
-            Assert.Contains("holdStartCarryPending = stockMode != FlightCamera.Modes.FREE;", hook);
-            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, out held)", hook);
+            Assert.Contains("holdStartCarryPending = stockMode != startHeld;", hook);
+            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, out held)", hook);
             Assert.Contains("if (!isDrone)\n                return stockMode;", hook.Replace("\r\n", "\n"));
             Assert.Contains("return stockMode;", hook);
         }
@@ -577,7 +580,11 @@ namespace Parsek.Tests
             string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
             Assert.Contains("!droneFrameHoldActive", apply);
             Assert.Contains("CameraDrone.Is(active)", apply);
-            Assert.Contains("FarWatchCameraFrame.SurfaceNorth", apply);
+            Assert.Contains("toFrame == FarWatchCameraFrame.Unsupported", apply);
+            // No view kept for the new mode: the view on screen read in its frame, no jump.
+            Assert.Contains("soiLastOffsetValid ? soiLastOffset", apply);
+            Assert.Contains("FarWatchCameraCarry.TryDecomposeOffset(", apply);
+            Assert.Contains("toPitch = onScreenPitch;", apply);
             // The camera already carries the near watch's restore: the angles left are the last
             // LateUpdate's, and the zoom is the player's.
             Assert.Contains("bool sampled = viewSampleValid && viewSampleMode == from;", apply);

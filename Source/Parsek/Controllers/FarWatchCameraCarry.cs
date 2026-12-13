@@ -77,18 +77,21 @@ namespace Parsek
         /// from the drone's own orbit every frame, and the drone takes the watched ghost's state,
         /// so stock's pick flipped wherever the ghost's orbit changed kind and at every segment
         /// handoff, where the split rules cut. While a far watch runs and watches a ghost, the
-        /// frame is FREE (the ghost's local horizon, north along the body's axis) in both watch
-        /// camera modes (owner 2026-12-13: keep the same camera angle relative to the planet), so
-        /// stock keeps the player's angles relative to the ground below through orbits, warp and
-        /// segment changes. False leaves stock's own pick.
+        /// frame is held by watch camera mode (owner 2026-12-13: "for horizon the horizon is
+        /// horizontal, for free the horizon is vertical"): HorizonLocked holds FREE (the ghost's
+        /// local horizon, north along the body's axis), so stock keeps the player's angles
+        /// relative to the ground; Free holds ORBITAL (fixed to the stars). False leaves stock's
+        /// own pick.
         /// </summary>
         internal static bool TryResolveHeldAutoMode(bool farWatchRunning, bool watchingGhost,
-            bool vesselIsDrone, out FlightCamera.Modes held)
+            bool vesselIsDrone, WatchCameraMode watchMode, out FlightCamera.Modes held)
         {
             held = FlightCamera.Modes.AUTO;
             if (!farWatchRunning || !watchingGhost || !vesselIsDrone)
                 return false;
-            held = FlightCamera.Modes.FREE;
+            held = watchMode == WatchCameraMode.HorizonLocked
+                ? FlightCamera.Modes.FREE
+                : FlightCamera.Modes.ORBITAL;
             return true;
         }
 
