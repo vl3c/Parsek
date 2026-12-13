@@ -6497,6 +6497,44 @@ Pure halves in `TestCommandFarWatch`, applier `ParsekTestCommandAddon.FarWatch.c
 `FlightGhostMarkerMenuSeamTests` (it also source-gates the click's place in the draw scope
 and that the seam never opens the menu or watches by itself). Lane `FW-21-marker-menu-watch`.
 
+#### FarWatch op=iconmenu / op=iconwatch (additive; the ghost icon menu in flight)
+
+**Why.** A ghost with a map vessel (the map icon steps: every ghost but a Recovered, Boarded
+or Disassembled one gets one) is drawn in the flight map by stock's own icon, and a left
+click on that icon opens the ghost icon menu (`GhostIconClickPatch.OpenGhostIconMenu`:
+Focus, Set As Target, Watch). It is the player's usual way to watch a ghost from the map. A
+lane proves it only when the seam reaches it the way a click does: through the icon's own
+click and the Watch button's own callback, never by calling `OpenGhostIconMenu` or
+`HandleWatchRequest` itself.
+
+**Grammar.** `cmd=FarWatch op=iconmenu (index=<n> | tree=<id|handle> | rec=<recording id>)`
+and `cmd=FarWatch op=iconwatch`, with the marker ops' argument rules and refusals
+(`marker-arg-unread`, `target-missing`, `target-ambiguous`, `index-invalid`; hlib's
+`FARWATCH_MARKER_OPS` / `FARWATCH_MENU_OPEN_OPS`, `FarWatchSourceSyncTests.test_the_icon_menu_ops`).
+
+**`op=iconmenu` (single-phase).** REJECTED `map-closed` (`MapView.MapIsEnabled` false),
+`icon-map-vessel-missing` (`GhostMapPresence.TryGetGhostMapVesselForRecording` finds no map
+vessel for the index) or `icon-click-missing` (no orbit renderer, or the stock method is not
+found). Otherwise it logs `farwatch icon menu requested index= recId= tree= pid= ghost=''
+mapObject= open=` and invokes stock's `OrbitRendererBase.objectNode_OnClick(null,
+Mouse.Buttons.Left)` on the map vessel's orbit renderer, so the Harmony prefix
+`GhostIconClickPatch` takes the click with all its gates (`[GhostMap] Ghost icon clicked: ''
+pid= recIndex= via=icon click`); only the pointer hit test is skipped. OK when the menu then
+stands for the index (`GhostIconClickPatch.CurrentGhostMenuRecordingIndex`), with the marker
+menu's payload `index recId ghost label enabled reason` read off the live Watch entry
+(`farwatch icon menu opened index= recId= ghost='' label= enabled= reason=`); else REJECTED
+`icon-menu-not-opened` (`farwatch icon menu error reason=`, or `farwatch icon click threw:`).
+
+**`op=iconwatch` (single-phase).** REJECTED `icon-menu-not-open` (no icon menu stands),
+`icon-entry-missing`, or `icon-entry-refused:<reason or label>` on a greyed entry
+(`TestCommandFarWatch.IconEntryRefusal`). An enabled entry is logged `farwatch icon entry
+index= label= enabled= reason=` and pressed through `DialogGUIButton.OptionSelected` (the
+menu's press body: `HandleWatchRequest` via `icon menu`, then stock's dismiss on select); OK
+`farwatch icon watch pressed index= label= watched=<before>-><after> farState= menuOpen=`,
+payload the open payload plus `watchedBefore watchedAfter state`. Applier
+`ParsekTestCommandAddon.FarWatch.cs`, xUnit `FlightGhostIconMenuSeamTests`. Lane
+`FW-36-icon-menu-watch`.
+
 #### FarWatch op=pausemenu (additive; stock's pause menu during a far watch)
 
 **Why.** During a far watch stock's pause menu greys only Save; Load, Revert, Space Center,
