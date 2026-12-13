@@ -313,6 +313,18 @@ namespace Parsek.Patches
     {
         // Track current popup so we can dismiss on re-click
         private static PopupDialog currentGhostMenu;
+        // The committed index and the Watch entry of the menu that stands (read by the seam's
+        // FarWatch op=iconmenu / op=iconwatch through the accessors below).
+        private static int currentGhostMenuRecordingIndex = -1;
+        private static DialogGUIButton currentGhostMenuWatchButton;
+
+        /// <summary>The committed index the standing ghost icon menu was opened for, or -1.</summary>
+        internal static int CurrentGhostMenuRecordingIndex =>
+            currentGhostMenu != null ? currentGhostMenuRecordingIndex : -1;
+
+        /// <summary>The standing ghost icon menu's Watch entry (the live button), or null.</summary>
+        internal static DialogGUIButton CurrentGhostMenuWatchButton =>
+            currentGhostMenu != null ? currentGhostMenuWatchButton : null;
 
         /// <summary>
         /// Returns true when the click-up bitmask represents a left click (either
@@ -446,6 +458,8 @@ namespace Parsek.Patches
                 GhostMapWatchHelper.StockMenuButtonFitSize, GhostMapWatchHelper.StockMenuButtonFitSize,
                 true, (DialogGUIBase[])null));
             DialogGUIBase[] entries = options.ToArray();
+            currentGhostMenuRecordingIndex = recIndex;
+            currentGhostMenuWatchButton = watchButton;
 
             // Anchors at (0,0) — matches KSP's MapContextMenu pattern (#196).
             // SpawnPopupDialog forces localPosition=zero after setting anchors;

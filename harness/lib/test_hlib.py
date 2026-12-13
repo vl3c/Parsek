@@ -11535,6 +11535,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
         "FW-35-far-watch-ship-removed-as-ksc-debris.toml": "tier=operator by the calibration discipline (authored 2026-12-08, LIVE-PROVEN 2026-12-08 `2026-12-08_1945` on its first flight), NOT debt; todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS (design-far-watch.md 7.6) on FW-27's host `refly-a-recorded`: the seam's op=cleanship removes the packed Jumping Flea through stock's Vessel.Clean (the KSC debris cleanup's removal, no onVesselWillDestroy), the far watch's liveness check aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
+        "FW-36-icon-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-13), NOT debt; FW-21's first host `refly-a-recorded` looped: in map view the seam's iconmenu op clicks the ascent ghost's stock map icon through the icon's own click (GhostIconClickPatch takes it), the icon menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; owed: the first flight, then the ordinary promotion call",
         "FW-27-far-watch-ship-lost-screen.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 7.6 / 19.4 on FW-13's host `refly-a-recorded`: the seam's op=loseship destroys the packed Jumping Flea during the follow, the far watch aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
         "FW-33-far-watch-origin-follows-drone.toml": "tier=operator by the calibration discipline, NOT debt; design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK) on FW-10's host `kerbin-splashdown-recorded`: a 35 s far follow of the coast member at 1x reads the drone's render-time distance from the floating origin under 100 m (`origin distance over the watch ... maxOriginDistM=`) with the per-tick re-centre counted (`recentres=`). LIVE-PROVEN 2026-12-03 (run _2159, attempt 1, maxOriginDistM=0.0 over 2132 samples); counter-proof _2209 without the re-centre red (maxOriginDistM=497.4, recentres=0). Owed: the ordinary promotion call.",
         "FW-34-far-watch-origin-steam-mods.toml": "tier=operator by profile, NOT debt: steam-mirror (the owner's Steam install with Scatterer, EVE and the rest) is in no cadence tier; FW-33 on that copy, design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK): the far follow keeps the drone on the floating origin at render time with the modded render stack running, plus three follow screenshots. LIVE-PROVEN 2026-12-04 (run 2026-12-03_2233 _run2, attempt 1, maxOriginDistM=0.0 over 2131 samples, recentres=1808). Owed: the ordinary promotion call.",
@@ -20507,6 +20508,30 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertIn('MarkerArgUnreadReason = "%s";' % hlib.FARWATCH_MARKER_ARG_UNREAD_REASON, text)
         for op in hlib.FARWATCH_MARKER_OPS:
             self.assertIn('case "%s":' % op, text)
+
+    def test_the_icon_menu_ops(self):
+        # The ghost icon menu (the stock map icon's menu of a ghost with a map vessel, lane
+        # FW-36): iconmenu takes one target like markermenu, iconwatch none.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "iconmenu", "tree": "abc"}))
+        self.assertEqual([], v(0, {"op": "iconmenu", "index": "${im.index}"}))
+        self.assertEqual([], v(0, {"op": "iconmenu", "rec": "r"}))
+        self.assertEqual([], v(0, {"op": "iconwatch"}))
+        bad = [
+            ({"op": "iconmenu"}, "target-missing"),
+            ({"op": "iconmenu", "index": 1, "rec": "r"}, "target-ambiguous"),
+            ({"op": "iconmenu", "tree": "t", "mode": "hold"}, "marker-arg-unread"),
+            ({"op": "iconwatch", "index": 1}, "marker-arg-unread"),
+            ({"op": "iconwatch", "rec": "r"}, "marker-arg-unread"),
+        ]
+        for args, reason in bad:
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn(reason, errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        for op in hlib.FARWATCH_MENU_OPEN_OPS:
+            self.assertIn('case "%s":' % op, text)
+            self.assertIn(op, hlib.FARWATCH_MARKER_OPS)
 
 
 class RewatchSourceSyncTests(unittest.TestCase):
