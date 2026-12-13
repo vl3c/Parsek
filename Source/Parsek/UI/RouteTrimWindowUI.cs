@@ -52,7 +52,6 @@ namespace Parsek
 
         internal const float DefaultWindowWidth = 980f;
         internal const float DefaultWindowHeight = 400f;
-        internal const float MinWindowWidth = 620f;
         internal const float MinWindowHeight = 240f;
         internal const float CascadeOffset = 120f;
 
@@ -61,6 +60,26 @@ namespace Parsek
         internal const float ColW_Takes = 90f;
         internal const float ColW_Cargo = 320f;
         internal const float ButtonWidth = 160f;
+
+        /// <summary>The skin's horizontal button margin (KSP reports L4/R4 for button, label,
+        /// box, toggle and text field alike).</summary>
+        internal const int SkinButtonMarginPx = ParsekUI.DefaultTableCellHorizontalMarginPx;
+
+        /// <summary>How far a row's first cell sits inside the opaque window's edge, its
+        /// margin included, per side: 14 px, the census reading behind
+        /// <c>KerbalsWindowUI.MinWindowWidth</c> (same window style).</summary>
+        internal const float WindowEdgeInsetPx = 14f;
+
+        /// <summary>The narrowest window the button row still fits in: the trim form's
+        /// Apply and Cancel (each <see cref="TrimFormButtonWidth"/> at the skin margin)
+        /// with the two facing margins the flexible space between them keeps apart, plus
+        /// the window edge inset on both sides: 2 * 14 + 2 * (2 * 160 + 4) + 2 * 4 = 684.
+        /// The create form's three single-width buttons need less. Narrower, Cancel clipped
+        /// at the right edge.</summary>
+        internal const float MinWindowWidth =
+            2f * WindowEdgeInsetPx
+            + 2f * (2f * ButtonWidth + SkinButtonMarginPx)
+            + 2f * SkinButtonMarginPx;
 
         /// <summary>The trim form's Apply and Cancel width: the create form's Create Paused
         /// and Create and Activate side by side, with the layout gap between them (the larger

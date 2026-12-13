@@ -410,5 +410,28 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("RouteTrimPresentation.CancelTooltip), GUILayout.Width(cancelWidth))", buttons);
             Assert.Contains("GUILayout.Width(width));", src.Substring(end));
         }
+
+        // catches: the window minimum falling below the trim form's button row, so a
+        // window dragged narrow clips Cancel at its right edge (the minimum was 620 while
+        // the row needs 684), or the minimum outgrowing the first-open width.
+        [Fact]
+        public void Sizing_TheMinimumWidthFitsTheTrimFormButtonRow()
+        {
+            int margin = RouteTrimWindowUI.SkinButtonMarginPx;
+            Assert.Equal(4, margin);
+            float row = RouteTrimWindowUI.TrimFormButtonWidth(margin, margin)
+                        + 2f * margin
+                        + RouteTrimWindowUI.TrimFormButtonWidth(margin, margin);
+            Assert.True(RouteTrimWindowUI.MinWindowWidth
+                        >= row + 2f * RouteTrimWindowUI.WindowEdgeInsetPx,
+                "the minimum width no longer fits the trim form's Apply and Cancel");
+            float createRow = 3f * RouteTrimWindowUI.ButtonWidth + 4f * margin;
+            Assert.True(RouteTrimWindowUI.MinWindowWidth
+                        >= createRow + 2f * RouteTrimWindowUI.WindowEdgeInsetPx,
+                "the minimum width no longer fits the create form's three buttons");
+            Assert.Equal(684f, RouteTrimWindowUI.MinWindowWidth);
+            Assert.True(RouteTrimWindowUI.MinWindowWidth < RouteTrimWindowUI.DefaultWindowWidth,
+                "the minimum width must stay below the first-open width");
+        }
     }
 }
