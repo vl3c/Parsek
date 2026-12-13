@@ -24,7 +24,7 @@ namespace Parsek.InGameTests
     public partial class FlightIntegrationTests
     {
         [InGameTest(Category = "StockUiOverlay", Scene = GameScenes.SPACECENTER,
-            Description = "Stock-UI annotation: the KSC facility menu of a facility the committed timeline upgrades later through an unnumbered row (an older save's) shows a non-interactable Upgrade button with the explanation in a stock tooltip, through a stock refresh; another facility whose committed future upgrade is an ordinary numbered row keeps a stock menu (owner ruling 2026-12-06); Upgrade comes back when the committed row goes.")]
+            Description = "Stock-UI annotation: the KSC facility menu of a facility the committed timeline upgrades later through an unnumbered row (an older save's) shows a non-interactable Upgrade button with the explanation in a stock tooltip, through a stock refresh; another facility whose committed future upgrade is an ordinary numbered row keeps a clickable Upgrade carrying only the allowed-earlier note (owner ruling 2026-12-06); Upgrade comes back when the committed row goes.")]
         public IEnumerator FacilityMenuUpgradeDisabledWithReasonAndRestored()
         {
             yield return WaitForLoadedScene(GameScenes.SPACECENTER, 15f);
@@ -112,8 +112,10 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(expectedCount, CountOccurrences(FacilityMenuReasonText(menu), ReservationExplanation.BlockedByTimeline),
                     "The reason should appear once per surface after a stock refresh");
 
-                // Menus are per facility: another facility's menu carries none of it, and its
-                // own ordinary numbered committed upgrade leaves its Upgrade to stock.
+                // Menus are per facility: another facility's menu carries none of it. Its own
+                // ordinary numbered committed upgrade leaves its Upgrade clickable, with the
+                // allowed-earlier note (text only) in the reason's slot (owner ruling
+                // 2026-12-06, design "The note").
                 otherMenu = KSCFacilityContextMenu.Create(other, OnFacilityMenuTestDismiss);
                 KSCFacilityContextMenu openOther = otherMenu;
                 // Start (and with it the stock button fill) runs on the next frame; the
@@ -125,10 +127,11 @@ namespace Parsek.InGameTests
                 Button otherUpgrade = StockUiFacilityDecoration.UpgradeButtonOf(otherMenu);
                 InGameAssert.IsTrue(otherUpgrade != null && otherUpgrade.interactable,
                     $"Upgrade on the other facility '{other.Facility.id}' should stay interactable");
-                InGameAssert.IsNull(StockUiFacilityDecoration.StateOf(otherMenu),
-                    "Parsek should not have touched the other facility's menu");
-                InGameAssert.IsFalse(FacilityMenuReasonText(otherMenu).Contains(ReservationExplanation.BlockedByTimeline),
-                    "The other facility's menu should carry no explanation");
+                string otherShown = FacilityMenuReasonText(otherMenu).Replace('\n', ' ');
+                InGameAssert.IsFalse(otherShown.Contains(ReservationExplanation.BlockedByTimeline),
+                    "The other facility's menu should carry no block explanation");
+                InGameAssert.IsTrue(otherShown.Contains(ReservationExplanation.EarlierNoteMarker + "upgrade earlier"),
+                    $"The other facility's menu should carry the allowed-earlier note; got '{otherShown}'");
                 DismissFacilityMenuForTest(otherMenu);
                 otherMenu = null;
 

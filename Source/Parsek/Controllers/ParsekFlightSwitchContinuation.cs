@@ -433,8 +433,24 @@ namespace Parsek
             bool missedSwitchRecoveryActive =
                 host.currentVesselSwitchRecoveryDiagnosticContext.IsRecovery;
 
-            uint activeSessionFocusedPid =
-                scenario.ActiveSwitchSegmentSession?.FocusedVesselPersistentId ?? 0u;
+            // The committed-tree restore may already have continued this vessel in a
+            // resumed-spawn segment before this consume runs (a v1-3 committed row is never
+            // resumed in place, todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 1). That segment is
+            // the restore's own, not an earlier click for the same target: the click adopts
+            // it (TryAdoptResumedSpawnSegmentForIntent), so it must not read as a duplicate.
+            SwitchSegmentSession activeSession = scenario.ActiveSwitchSegmentSession;
+            uint activeSessionFocusedPid = ParsekFlight.ResolveDuplicateGuardFocusedPid(
+                activeSession,
+                host.activeTree?.Id,
+                host.activeTree?.ActiveRecordingId,
+                newPid);
+            if (activeSession != null && activeSessionFocusedPid == 0u)
+            {
+                ParsekLog.Verbose("SwitchIntent",
+                    $"duplicate guard skips the restore's resumed-spawn session: " +
+                    $"sessionId={activeSession.SessionId:D} intentId={marker.IntentId:D} " +
+                    $"focusedPid={newPid} segmentRecId={activeSession.ActiveSegmentRecordingId ?? "<null>"}");
+            }
 
             float currentRealtime = Time.realtimeSinceStartup;
             double currentUT = Planetarium.fetch != null

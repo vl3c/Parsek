@@ -437,6 +437,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the focused pid the stock-action consume's duplicate-same-target guard reads.
+        /// 0 (no duplicate) for no session and for the restore's own resumed-spawn session on
+        /// the same vessel (<see cref="IsAdoptableResumedSpawnSession"/>), which the click
+        /// adopts; otherwise the session's focused pid.
+        /// </summary>
+        internal static uint ResolveDuplicateGuardFocusedPid(
+            SwitchSegmentSession session,
+            string activeTreeId,
+            string activeRecordingId,
+            uint focusedPid)
+        {
+            if (session == null)
+                return 0u;
+            if (IsAdoptableResumedSpawnSession(session, activeTreeId, activeRecordingId, focusedPid))
+                return 0u;
+            return session.FocusedVesselPersistentId;
+        }
+
+        /// <summary>
         /// Pure: true when <paramref name="session"/> is the session
         /// <see cref="TryContinueRestoredSpawnInNewSegment"/> armed for the live tree's
         /// current active recording on <paramref name="focusedPid"/>, so a stock Fly /
