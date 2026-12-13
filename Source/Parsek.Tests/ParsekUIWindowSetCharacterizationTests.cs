@@ -276,7 +276,8 @@ namespace Parsek.Tests
             new object[] { "public void DrawStructureWindowIfOpen(Rect mainWindowRect)",
                 new[] { "structureListUI.DrawIfOpen(mainWindowRect);",
                         "routeHistoryUI.DrawIfOpen(mainWindowRect);",
-                        "missionProfileUI.DrawIfOpen(mainWindowRect);" } },
+                        "missionProfileUI.DrawIfOpen(mainWindowRect);",
+                        "routeTrimUI.DrawIfOpen(mainWindowRect);" } },
             new object[] { "public void DrawSettingsWindowIfOpen(Rect mainWindowRect)",
                 new[] { "settingsUI.DrawIfOpen(mainWindowRect);" } },
             new object[] { "public void DrawSpawnControlWindowIfOpen(Rect mainWindowRect)",
@@ -374,6 +375,8 @@ namespace Parsek.Tests
                 "spawnControlUI.ReleaseInputLock();",
                 "structureListUI.ReleaseInputLock();",
                 "routeHistoryUI.ReleaseInputLock();",
+                "missionProfileUI.ReleaseInputLock();",
+                "routeTrimUI.ReleaseInputLock();",
                 "ResetCachedWindowStylesForSceneChange();",
             });
             Assert.DoesNotContain("logisticsUI.ReleaseInputLock", body);
@@ -402,6 +405,8 @@ namespace Parsek.Tests
                 "this.logisticsUI = windows.Logistics;",
                 "this.structureListUI = windows.StructureList;",
                 "this.routeHistoryUI = windows.RouteHistory;",
+                "this.missionProfileUI = windows.MissionProfile;",
+                "this.routeTrimUI = windows.RouteTrim;",
                 "activeInstance = this;",
                 "InitializeAppliedUiComplexityModeFromSettings();",
                 "timelineUI.SubscribeTimelineDataChanged();",
@@ -413,7 +418,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WindowSet_BuildsTheElevenWindowsInOrder()
+        public void WindowSet_BuildsTheTwelveWindowsInOrder()
         {
             string body = Body("UI/ParsekWindowSet.cs", "private ParsekWindowSet(ParsekUI ui)");
             AssertCallsInOrder("ParsekWindowSet", body, new[]
@@ -429,10 +434,11 @@ namespace Parsek.Tests
                 "structureListUI = new StructureListWindowUI(ui);",
                 "routeHistoryUI = new StructureListWindowUI(ui, routeHistory: true);",
                 "missionProfileUI = new MissionProfileWindowUI(ui, StructureListWindowUI.BuildProfileRequest);",
+                "routeTrimUI = new RouteTrimWindowUI(ui, logisticsUI.CreateRouteFromTrimWindow, logisticsUI.OnRouteTrimmed);",
             });
             int news = 0, at = 0;
             while ((at = body.IndexOf("new ", at, StringComparison.Ordinal)) >= 0) { news++; at++; }
-            Assert.Equal(11, news);
+            Assert.Equal(12, news);
         }
 
         private sealed class ReferenceEqualityComparer : IEqualityComparer<object>

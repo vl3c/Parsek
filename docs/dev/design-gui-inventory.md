@@ -3,6 +3,15 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+STRUCTURAL CHANGE 2026-12-12, the supply route Trim window (owner rulings 2026-12-12, plan
+`docs/dev/plans/plan-route-loop-start-choice.md` 2.7; owner ruling 2026-12-12 23:05Z: it ships in
+1.0.5): a route's `Trim...` button (3.6, directly under Log) opens `Parsek - Trim Route: <route>`,
+and a candidate's `Create route` opens the same window as `Parsek - Create Route: <name>` (3.7c,
+row 8d), which replaced the `Create Supply Route?` confirm (owner card 2026-12-12 "Trim window
+only"). So the window population is **14** (was 13; section 2) and the dialog population is
+**22** (was 23; 3.12), from 20 production spawn sites for 21 production dialogs. It is the owner's explicit exception to
+the no-new-UI-surfaces rule, not a precedent.
+
 STRUCTURAL CHANGE 2026-12-12, the depot configuration confirm (owner request V 2026-12-12 13:52Z:
 "list ... what a press would add ... in the confirmation window ... after pressing the update
 button"): a route's `Add docked modules` no longer applies on the click. It opens
@@ -382,8 +391,8 @@ structure:
 
 | grep over `Source/Parsek` | result |
 |---|---|
-| `ClickThruBlocker.GUILayoutWindow(` / `GUILayout.Window(` / `GUI.Window(` | 14 sites since the Gloops removal (2026-10-05): 13 player-facing hosts drawing **14 distinct windows** since the Mission Profile (2026-11-23; the main window has two hosts, and `LogTableWindowFrame`'s one site draws the Log, the Route History and the Profile), 1 test-only probe at `InGameTests/GuiTreeDumpImguiTest.cs:484`. 16 sites and 14 windows at `4eb427e9e` |
-| `PopupDialog.SpawnPopupDialog(` excluding `InGameTests/` + `TestCommands/` | **21** modal dialogs (21 at `4eb427e9e`; the two Settings wipe confirmations were removed 2026-09-26; the flight map ghost marker menu was added 2026-11-29 and shares the Tracking Station ghost popup's one spawn site in `Controllers/GhostMarkerPopup.cs`, so the grep read 18 production sites for 19 production dialogs; the Mission Rewatch confirm was added 2026-12-01 with its own site, 19 sites for 20) |
+| `ClickThruBlocker.GUILayoutWindow(` / `GUILayout.Window(` / `GUI.Window(` | 14 sites since the Gloops removal (2026-10-05): 13 player-facing hosts drawing **15 distinct windows** since the Route Trim window (2026-12-12; the main window has two hosts, and `LogTableWindowFrame`'s one site draws the Log, the Route History, the Profile and the Route Trim window), 1 test-only probe at `InGameTests/GuiTreeDumpImguiTest.cs:484`. 16 sites and 14 windows at `4eb427e9e` |
+| `PopupDialog.SpawnPopupDialog(` excluding `InGameTests/` + `TestCommands/` | **21** modal dialogs (21 at `4eb427e9e`; the two Settings wipe confirmations were removed 2026-09-26; the flight map ghost marker menu was added 2026-11-29 and shares the Tracking Station ghost popup's one spawn site in `Controllers/GhostMarkerPopup.cs`, so the grep read 18 production sites for 19 production dialogs; the Mission Rewatch confirm was added 2026-12-01 with its own site, 19 sites for 20; the Create Supply Route confirm's site left 2026-12-12 when the Route Trim window's create form replaced it) |
 | `void OnGUI()` in production | **5** hosts: `ParsekFlight.cs:2087`, `ParsekKSC.cs:227`, `ParsekTrackingStation.cs:350`, `CurrencyReservationOverlay.cs:87`, `InGameTests/TestRunnerShortcut.cs:177` (`OverlayBadge.cs` was the sixth until 2026-09-25, when the stock-UI badges moved to stock mechanisms and the file was deleted) |
 | IMGUI draw calls outside `UI/` | 6 files: `CurrencyReservationOverlay.cs`, `MapMarkerRenderer.cs`, `ParsekFlight.cs`, `ParsekKSC.cs`, `ParsekUI.cs`, `WatchModeController.cs` (`OverlayBadge.cs` deleted 2026-09-25) |
 | `UiSurfaceVisibility.IsVisible(` | **12** call sites in 5 files at `4eb427e9e`, where 4 of the 14 enum keys had none; the enum has **13** keys since the Gloops removal (3.16) |
@@ -580,12 +589,13 @@ not these lines.
 
 ### 3.0 Window index
 
-The 13 IMGUI windows Parsek draws (14 before the 2026-12-09 removal of the group picker), in the main window's own button order (the order
+The 14 IMGUI windows Parsek draws (13 from the 2026-12-09 removal of the group picker until the Route Trim window of 2026-12-12), in the main window's own button order (the order
 `TestCommands/TestCommandUiAction.cs` pins for the same reason). Rows 5 and 11 are unused
 numbers kept so the rows other sections cite keep their numbers, and so is row 14 since the
 group picker's removal (2026-12-09); the Route History is row 8b,
-the second instance of row 8's class, and the Mission Profile row 8c (owner ruling 2026-11-22,
-`docs/dev/design-mission-profile.md` section 0).
+the second instance of row 8's class, the Mission Profile row 8c (owner ruling 2026-11-22,
+`docs/dev/design-mission-profile.md` section 0) and the Route Trim window row 8d (owner rulings
+2026-12-12, `docs/dev/plans/plan-route-loop-start-choice.md` 2.7).
 
 | # | title | class + host line | scenes | seam token | census labels |
 |---|---|---|---|---|---|
@@ -599,6 +609,7 @@ the second instance of row 8's class, and the Mission Profile row 8c (owner ruli
 | 8 | `Parsek - Log: <mission>` (bare `Parsek - Log` untargeted) | `UI/StructureListWindowUI.cs` (`BuildWindowTitle`) | FLIGHT, SPACECENTER | `structure` (`op=target mission=`) | `ib-structure-route-log-advanced`, `ib-structure-mission-advanced` (GUI-3), `ksc-structure-advanced` (GUI-1) |
 | 8b | `Parsek - Route History: <route>` | `UI/StructureListWindowUI.cs` (second instance, `RouteHistoryWindowIdKey`) | FLIGHT, SPACECENTER | `routehistory` (`op=target route=`) | `ib-routehistory-advanced` (GUI-3) |
 | 8c | `Parsek - Profile: <mission>` (bare `Parsek - Profile` untargeted) | `UI/MissionProfileWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`) | FLIGHT, SPACECENTER | `profile` (`op=target mission=`; `op=mock` states `profile.mission.mun-return`, `profile.mission.empty`) | `ksc-profile-mission-advanced/basic` (GUI-1), `bd-profile-mission-advanced/basic`, `mock-profile-mission-mun-return-advanced`, `mock-profile-mission-empty-advanced` (GUI-4); none flown yet |
+| 8d | `Parsek - Trim Route: <route>` (a route's `Trim...`) / `Parsek - Create Route: <name>` (a candidate's `Create Route`) | `UI/RouteTrimWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`, pure `UI/RouteTrimPresentation.cs`) | FLIGHT, SPACECENTER | `routetrim` (`op=target route=` or `mission=`; driven by `op=trim`) | `rr-routetrim-create` (GUI-26); not flown yet |
 | 9 | `Parsek - Settings` | `UI/SettingsWindowUI.cs:128` | FLIGHT, SPACECENTER | `settings` | `ksc-settings-advanced/basic` |
 | 10 | `Parsek - Real Spawn Control` | `UI/SpawnControlUI.cs` | FLIGHT only | `spawncontrol` | `rsc-spawncontrol-before-warp` (RSC-1, one candidate row) |
 | 11 | (unused number) | - | - | - | - |
@@ -1290,8 +1301,12 @@ of the column's width (`DrawDetailSlotCell`), and the first lines carry full-wid
 (two grid cells and the gap), owner layout 2026-12-12: `Rename` and `Delete` side by side at
 the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Log` (line 2,
 the route's Route History window, 3.7; it moved here from the row's grid, where Watch took its
-cell), `Add docked modules` (line 3, both modes; `Update parts` until 2026-12-12), and in Advanced
-`Link round-trip...` / `Unlink` (line 4); every later line keeps a same-width space. A block
+cell), `Trim...` (line 3, both modes, owner ruling 2026-12-12: directly under Log; opens the
+Route Trim window's trim form, 3.7c; hover `Choose which part of the recorded flight this route
+repeats.`, greyed with its reason unless the route is Paused with no run under way, not dormant
+and its mission still there), `Add docked modules` (line 4, both modes; `Update parts` until
+2026-12-12), and in Advanced `Link round-trip...` / `Unlink` (line 5); every later line keeps a
+same-width space. A block
 short of lines for its buttons gets one information line (`Delivered so far: ...` or `Not run
 yet.`); only a Basic block with neither a next-run line nor a source mission to name is still
 short after it and draws one bare button line. While a route is renamed, its
@@ -1376,22 +1391,23 @@ Empty state: `No supply runs to offer yet. Fly a cargo run that docks, transfers
 undocks, then finish the mission.`, or, when the near-miss list below has rows, `No supply runs
 to offer yet. The list below shows why your finished missions cannot become routes; open a reason
 to see them.` (`CandidatesEmptyStateText`). The expanded candidate is the cost line and `Built from
-mission 'X'.`. The create dialog names its ends as the candidate row does (`Origin: KSC
-(Runway)`, a depot by its name, `harvested en route`; `Destination:` the live vessel's name, else
-the place `Mun (surface)`, never coordinates), lists resources amount first (`97.6 LiquidFuel`)
-and stored parts by their title (`EVA Parachute x2`, the internal name when PartLoader knows no
-title), and adds a `Picks up:` block for a run that loads cargo.
+mission 'X'.`. `Create route` opens the Route Trim window's create form (3.7c; it replaced the
+`Create Supply Route?` confirm on 2026-12-12), which names the stops as the candidate row does
+(a depot by its live vessel name, else its place, never coordinates), lists resources amount
+first (`97.6 LiquidFuel`) and stored parts by their title (`EVA Parachute x2`, the internal name
+when PartLoader knows no title).
 
 Below the table, `Missions that cannot become routes yet (N)` (collapsed by default) draws ONE
 line per reason (`LogisticsNearMissPresentation.Group`): a caret, the short reason, the count
-and a preview of names up to 60 characters, `No dock was recorded (18): Kerbal X, Kerbal X
-[2], Duna Supply 1 ...`, largest group first; the hover is `Missions: ` and every name, cut
+and a preview of names up to 60 characters, `Did not end with an undocking (18): Kerbal X,
+Kerbal X [2], Duna Supply 1 ...`, largest group first; the hover is `Missions: ` and every name, cut
 with `, +N more` to the strip. A name is the mission's current name (else the launch name), and
 a repeated one is numbered `Name`, `Name [2]` across the whole list. A group opens (key `nearmiss:group:<status>`, collapsed by default) to one row per
 mission with its own `Dismiss` in the Interact column. Above the rows the full reason sentence
 shows once only when every mission shares it AND it says more than the short reason
-(`LogisticsNearMissPresentation.ReasonAddsToShort`: advice or a count; `No dock was recorded on
-this flight, so there is nothing to repeat.` and the unidentified-vessel clause only restate
+(`LogisticsNearMissPresentation.ReasonAddsToShort`: advice or a count; `The route is not valid
+because the flight did not end with an undocking.` (a flight that never docked, or that was
+still docked when it ended) and the unidentified-vessel clause only restate
 theirs and are left out). A group whose missions carry different details (amounts) shows each
 row as `Name - <sentence>`, its hover the sentence cut with `...` to the strip. Dismiss acts on the one mission on its row; there is no dismiss-all. `Hidden
 missions (N)` lists each dismissed mission (numbered the same way) with `Restore` in the
@@ -1548,6 +1564,35 @@ before it`), `1x` on the running jump's row (`Warping here now. Press to stop th
 phase (`The mission is in this phase now`, its element bold and green), all greyed `Not available now` while
 the rewatch enters or ends. The rewatch's F key toggles the window on the rewatched mission, and in
 the visit it draws even with the main window closed (`ParsekUI.DrawMissionProfileWindowIfOpen`).
+
+### 3.7c Parsek - Trim Route / Create Route (the Route Trim window)
+
+`UI/RouteTrimWindowUI.cs`, one instance owned by `ParsekUI` (`IRouteTrimWindow`), in the Log's
+frame (`LogTableWindowFrame`: position log `RouteTrim`, input lock `Parsek_RouteTrimWindow`;
+first opens 120 px right of and below the Mission Log, 980 x 400, floor 620 x 240), drawn by
+`ParsekUI.DrawStructureWindowIfOpen` after the Profile, released in `ParsekUI.Cleanup`, not in
+the Basic close set (both modes), closed by Esc (row `route-trim`). Owner rulings 2026-12-12,
+plan `docs/dev/plans/plan-route-loop-start-choice.md` 2.7. Two forms:
+
+| form | title | opened by | buttons |
+|---|---|---|---|
+| trim | `Parsek - Trim Route: <route>` | a route's `Trim...` (3.6) | `Apply` (`RouteTrimService.Apply`; closes, no screen message; a refusal shows in the window), `Cancel` |
+| create | `Parsek - Create Route: <default name>` | a candidate's `Create Route` (replaced the `Create Supply Route?` confirm) | `Create Paused`, `Create and Activate`, `Cancel` |
+
+Columns: `Use` 44 (a tick box), `Section` expand, `Starts` 150 (the section's date), `Takes` 90,
+`Cargo` 320. One row per section of the recorded flight: the launch leg (`Launch from KSC, flight
+to <stop>`), each stop's docked time (`Docked at <stop>`, greyed, tickable only when the row
+before it is ticked; ticking or unticking a flight carries the docked row after it), each flight
+between stops, a mining stretch (`Mining and refining on <body>`), and the flight after the last
+undock (`After undocking from <stop>`, never tickable). A create form starts with everything
+ticked but that last row; a trim form with the route's current trim. Under the rows: `Now: ...`
+(trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
+delivers where, one run's time) or the selection's refusal, then at most one amber warning (a
+delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip and
+the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
+confirm buttons with the reason as their hover. The window closes itself when a trim form's
+route is deleted, goes dormant, leaves Paused or starts a run, when a create form's tree is
+gone, and on a scene change. Rewatch: every tick and confirm refuses through the edit lock.
 
 ### 3.8 Parsek - Settings
 
@@ -1720,10 +1765,10 @@ Pictures: `ksc-testrunner-advanced` (GUI-1); `cek-testrunner-idle-advanced`,
 `career-earned-ksc`). No picture: a FAILED row (the red error row that expands out of its
 `Height(0)` collapse), the `Run+` isolated path, and either window MID-RUN.
 
-### 3.12 Dialogs (23)
+### 3.12 Dialogs (22)
 
 All are stock `PopupDialog` / `MultiOptionDialog` on `HighLogic.UISkin`, so all are invisible
-to `DumpGuiTree` (PNG only). The population is the 22 production dialogs below, raised from 21
+to `DumpGuiTree` (PNG only). The population is the 21 production dialogs below, raised from 20
 spawn sites (`PopupDialog.SpawnPopupDialog(` outside `InGameTests/` and `TestCommands/`; the
 Tracking Station ghost popup and the flight map ghost marker menu share the one in
 `Controllers/GhostMarkerPopup.cs`, each passing its own `MultiOptionDialog`), plus the in-game
@@ -1760,7 +1805,6 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Teleport and leave the Parsek timeline?` (owner request 2026-12-08) | `ParsekCheatTeleportConfirm` | `CheatTeleportTestMode.ShowConfirmDialog` | a player's Set Orbit, Set Position or Rendezvous in the Alt+F12 cheat menu, or the console `/rendezvous`, in a Parsek game on the timeline (`docs/dev/design-teleport-test-mode.md`) | 2: `Teleport` (reads the refusal gates again, writes the return save, reloads it off the timeline, replays the teleport), `Cancel` |
 | `Confirm: Delete Route` | `ParsekLogisticsDeleteRouteConfirm` | `LogisticsWindowUI` | Delete on an Active or Paused route | 2: `Delete`, `Cancel` |
 | `Confirm: Delete Dormant Route` | `ParsekLogisticsDeleteDormantRouteConfirm` | `LogisticsWindowUI` | Delete in the Dormant disclosure | 2: `Delete`, `Cancel` |
-| `Create Supply Route?` | `ParsekLogisticsCreateRouteConfirm` | `LogisticsWindowUI` | `Create Route` on a candidate row | 3: `Create Paused`, `Create and Activate`, `Cancel` |
 | `Confirm: Update depot configuration` (owner request 2026-12-12) | `ParsekLogisticsUpdatePartsConfirm` | `LogisticsWindowUI.SpawnUpdatePartsConfirmation` | `Add docked modules` on a route (3.6); the body lists what the press would change from a dry run that stores nothing | 2: `Update` (refused in a rewatch; re-reads the route and its in-flight gate, then presses again), `Cancel`; 1: `Close` when nothing would change or be stored |
 
 Two seam facts that shape any dialog lane: `AnswerMergeDialog` finds the live popup by
@@ -2293,7 +2337,7 @@ wave-6 lane plan, the grammar and refusals in
 | `op=select key=vessel:` | the greyed include-OFF row and the `" (partial)"` suffix, which test the non-cascading `ExcludedIntervalKeys` contract | Missions |
 | `op=select key=link:` | the foreign partner-journey subtree - an entire recursive renderer with zero coverage | Missions |
 | `op=edit field=recordingname\|groupname\|missiontitle\|vesselname` | four label-becomes-a-text-field layout changes (`vesselname`: the Missions tab's ship-row rename, 2026-12-04) | Missions |
-| `op=raise popup=deleteroute\|deletedormantroute\|createroute` | the three Logistics modals, PNG-only (a `PopupDialog` is uGUI and contributes zero nodes to any dump) | Logistics |
+| `op=raise popup=deleteroute\|deletedormantroute` | the two Logistics delete modals, PNG-only (a `PopupDialog` is uGUI and contributes zero nodes to any dump). `popup=createroute` left 2026-12-12 with the `Create Supply Route?` confirm; its successor, the Route Trim window's create form, opens through `op=target window=routetrim mission=` and is driven by `op=trim` | Logistics |
 | `op=run await=false` | the Test Runner's RUNNING control bar - Run All / Run+ / Reset disabled, Cancel enabled, a yellow Running row. The awaiting form can never photograph it, returning only once the batch has ended | Test Runner x2 |
 | `RouteCommand action=link\|unlink\|set-cadence` | the `Unlink` button, the `Round-trip linked to 'X'` note, `WaitingForPartner`, and the `-` stepper enabled at a cadence of 2 or more | Logistics |
 | `selectedIndex` in the dump | not a state: it makes every tab verdict READABLE from a dump instead of derived from the tab body, which is how every tab row in the audit had to be established | all tabbed windows |
@@ -2323,7 +2367,8 @@ SPACECENTER - both archive keys, four `op=sort` states (the `expandedStats` step
 Phase sort when the Info toggle was removed 2026-09-26), all three
 `op=edit` editors, the Logistics sort, `popup=deleteroute` and the link + cadence pair),
 `GUI-26-census-createroute-and-running-batch` (`rover-route-recorded`, SPACECENTER -
-`popup=createroute` and `op=run await=false`) and `GUI-27-census-missions-include`
+`popup=createroute`, since 2026-12-12 the Route Trim window's create form, and
+`op=run await=false`) and `GUI-27-census-missions-include`
 (`bdock-recorded`, SPACECENTER - `op=select` in all three forms). Their status rows are in
 `autotest-status.md` under "The GUI census, wave 6".
 

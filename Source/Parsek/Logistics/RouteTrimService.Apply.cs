@@ -260,6 +260,22 @@ namespace Parsek.Logistics
             Route route, RouteTrimChoice choice, double currentUT, Game.Modes mode,
             Func<RouteEndpoint, string> endpointName = null)
         {
+            RouteTrimApplyContext ctx = LiveContext(route, currentUT, mode, endpointName);
+            RouteTrimApplyOutcome outcome = Apply(route, choice, ctx);
+            if (outcome.Applied)
+                RouteStore.DropRouteEscrow(route.Id);
+            return outcome;
+        }
+
+        /// <summary>
+        /// The apply context of a stored route from the live stores: its source tree,
+        /// whether it is dormant and its source state. What the production
+        /// <see cref="Apply(Route, RouteTrimChoice, double, Game.Modes, Func{RouteEndpoint, string})"/>
+        /// and <see cref="LiveApplyGate"/> read.
+        /// </summary>
+        internal static RouteTrimApplyContext LiveContext(
+            Route route, double currentUT, Game.Modes mode, Func<RouteEndpoint, string> endpointName)
+        {
             bool dormant = false;
             if (route != null)
             {
@@ -269,7 +285,7 @@ namespace Parsek.Logistics
                         || string.Equals(dormantRoutes[i]?.Id, route.Id, StringComparison.Ordinal))
                         dormant = true;
             }
-            var ctx = new RouteTrimApplyContext
+            return new RouteTrimApplyContext
             {
                 Tree = route != null ? RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId) : null,
                 IsDormant = dormant,
@@ -278,10 +294,20 @@ namespace Parsek.Logistics
                 Mode = mode,
                 EndpointName = endpointName
             };
-            RouteTrimApplyOutcome outcome = Apply(route, choice, ctx);
-            if (outcome.Applied)
-                RouteStore.DropRouteEscrow(route.Id);
-            return outcome;
+        }
+
+        /// <summary>
+        /// <see cref="ApplyGate"/> for a stored route against the live stores: the standing
+        /// reason the Trim... button greys with and the Trim window closes on, or null. The
+        /// cheap route-state checks run first; the tree and source lookups only for a route
+        /// that passes them.
+        /// </summary>
+        internal static string LiveApplyGate(Route route)
+        {
+            string early = ApplyGate(route, null);
+            if (early != RouteTrimRefusals.SourceMissing)
+                return early;
+            return ApplyGate(route, LiveContext(route, 0.0, Game.Modes.SANDBOX, null));
         }
 
         /// <summary>

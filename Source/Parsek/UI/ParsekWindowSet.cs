@@ -29,6 +29,10 @@ namespace Parsek
         // The Mission Profile, opened from a mission's Profile button (one instance,
         // retargeted per mission, beside an open Log).
         private readonly MissionProfileWindowUI missionProfileUI;
+        // The Route Trim window: a route's trim form or a candidate's create form. Built
+        // with the Logistics window's create path and cache dirtying as delegates, so it
+        // names neither the Logistics window nor its caches.
+        private readonly RouteTrimWindowUI routeTrimUI;
 
         private ParsekWindowSet(ParsekUI ui)
         {
@@ -43,6 +47,7 @@ namespace Parsek
             structureListUI = new StructureListWindowUI(ui);
             routeHistoryUI = new StructureListWindowUI(ui, routeHistory: true);
             missionProfileUI = new MissionProfileWindowUI(ui, StructureListWindowUI.BuildProfileRequest);
+            routeTrimUI = new RouteTrimWindowUI(ui, logisticsUI.CreateRouteFromTrimWindow, logisticsUI.OnRouteTrimmed);
         }
 
         /// <summary>The FLIGHT scene's ParsekUI with its windows.</summary>
@@ -86,6 +91,7 @@ namespace Parsek
         internal StructureListWindowUI GetStructureListUI() => structureListUI;
         internal StructureListWindowUI GetRouteHistoryUI() => routeHistoryUI;
         internal MissionProfileWindowUI GetMissionProfileUI() => missionProfileUI;
+        internal RouteTrimWindowUI GetRouteTrimUI() => routeTrimUI;
 
         private List<EscClosableWindow> escClosable;
 
@@ -146,6 +152,10 @@ namespace Parsek
                     () => MissionProfileWindowUI.WindowIdKey.GetHashCode(),
                     () => missionProfileUI.IsOpen,
                     () => { missionProfileUI.IsOpen = false; missionProfileUI.ReleaseInputLock(); }),
+                new EscClosableWindow("route-trim",
+                    () => RouteTrimWindowUI.WindowIdKey.GetHashCode(),
+                    () => routeTrimUI.IsOpen,
+                    () => routeTrimUI.Press(RouteTrimPress.Cancel, out _)),
                 new EscClosableWindow("settings",
                     () => SettingsWindowUI.WindowIdKey.GetHashCode(),
                     () => settingsUI.IsOpen,
@@ -171,5 +181,6 @@ namespace Parsek
         IStructureLogWindow IParsekUIWindows.StructureList => structureListUI;
         IStructureLogWindow IParsekUIWindows.RouteHistory => routeHistoryUI;
         IMissionProfileWindow IParsekUIWindows.MissionProfile => missionProfileUI;
+        IRouteTrimWindow IParsekUIWindows.RouteTrim => routeTrimUI;
     }
 }

@@ -168,7 +168,8 @@ namespace Parsek.Logistics
         /// first, pid fallback - a pid match counts unless a known guid on BOTH sides
         /// conclusively disagrees, which is the same rule every other identity site in Parsek
         /// uses. A candidate whose guid continues a transport's guid through the identity link
-        /// rows (<see cref="VesselNameStore.GuidContinuesIdentity"/>: a Parsek spawn, a resumed
+        /// rows (<see cref="VesselLaunchIdentity.GuidContinuesThroughLinkRows"/>, the rule the
+        /// vessel name store installs: a Parsek spawn, a resumed
         /// spawn or an undock re-keys a ship) is that transport too, whatever its pid.
         /// <paramref name="reason"/> is <c>route-own-transport</c> on a hit and empty
         /// otherwise, so callers log one stable token.
@@ -195,7 +196,7 @@ namespace Parsek.Logistics
                 // A Parsek spawn of the transport's chain tip (after a rewind, the tree's end
                 // spawns it again) carries a fresh pid and guid; its identity link row points
                 // back at the recorded guid.
-                if (VesselNameStore.GuidContinuesIdentity(candidateLaunchGuid, t.LaunchGuid))
+                if (VesselLaunchIdentity.GuidContinuesThroughLinkRows(candidateLaunchGuid, t.LaunchGuid))
                 {
                     reason = "route-own-transport";
                     return true;

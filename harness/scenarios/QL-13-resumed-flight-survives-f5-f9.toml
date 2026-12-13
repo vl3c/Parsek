@@ -28,20 +28,23 @@ tier = "nightly"
 #   abandoned  coast to 1200, stop the recorder (the LoadGame verb refuses a live one, the
 #              QL-4 / QL-11 deviation), then F9 (`playerLoad=true`, a Cold save-file load).
 #   after      note the active recording again (the SAME id), coast to 1300, commit, then
-#              StopRecording + DiscardTree of the next re-take (LAB-6's shape), so the
-#              committed set is the one resumed recording.
+#              StopRecording + DiscardTree of the next re-take (LAB-6's shape). The
+#              committed row is organized at its first commit (split rules v4), so the
+#              flight past UT 600 commits as a new chain piece after it (design 5.4,
+#              PR #3060): two committed recordings, the resumed id and its appended piece.
 #
 # THE GATES: the re-take arms the attempt; the F5 writes the resumed recording; the F9 reads
 # the committed copy and the resumed one from two versions of the same id (`owners=2`, the one
 # shape only the fix produces), re-arms the attempt, and the same recording is active again;
-# no both-or-neither skip, no unresolved version, no ERROR; one committed recording.
+# no both-or-neither skip, no unresolved version, no ERROR; the resumed recording plus the
+# later-flight piece the v4 append adds at the final commit.
 #
 # STATUS: AUTHORED 2026-10-21 (branch `claude/project-thread-hvhou8`). First flights
 # `2026-10-21_2030` / `_2032_a2` INVALID driver-verdict-mismatch: the F9 was refused with the
 # recorder live (`reject ... cmd=LoadGame reason=recording-active`); the F5 already logged
 # `writing restore-attempt recording`. StopRecording added before the F9; LIVE-PROVEN
 # `2026-10-21_2058` PASS attempt 1.
-description = "QL-13: a committed orbiting lab is flown again and resumes its recording in place; an F5 at UT 900 writes the resumed recording beside the committed copy's hashed version, an F9 after 300 s of abandoned future reads both, resumes the same recording, and the final commit holds that one recording."
+description = "QL-13: a committed orbiting lab is flown again and resumes its recording in place; an F5 at UT 900 writes the resumed recording beside the committed copy's hashed version, an F9 after 300 s of abandoned future reads both, resumes the same recording, and the final commit appends the flight after the first commit as a second chain piece."
 instanceProfile = "stock-minimal"
 tags = ["QL-13", "quickload", "resume", "sidecar-versions", "reading-run"]
 
@@ -104,7 +107,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The one recording, resumed in place and merged.
-count = { min = 1, max = 1 }
+count = { min = 2, max = 2 }
 
 [expectations.logContracts]
 required = [
@@ -121,7 +124,9 @@ required = [
   "MISSIONMARK label=ql13-f9 [\\s\\S]*recordingstate recording=true tree=\\S+ points=",
   # ... and the same recording is the active one again.
   "MISSIONMARK label=ql13-before-f5-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ql13-after-f9-\\1 ",
-  "MISSIONMARK label=ql13-done-1 ",
+  # The final commit appends the flight past the first commit end to the resumed id.
+  "MISSIONMARK label=ql13-after-f9-([0-9a-f]{32}) [\\s\\S]*CommitTree: split rules v4 append: later flight of '\\1' \\(tree=[0-9a-f]{32}\\) appended as '[0-9a-f]{32}' ",
+  "MISSIONMARK label=ql13-done-2 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

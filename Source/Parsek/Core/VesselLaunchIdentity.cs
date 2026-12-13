@@ -113,6 +113,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The link-row test alone (<see cref="GuidLinkRule"/>): true when the live guid
+        /// continues the recorded guid through the identity link rows. For a caller that needs
+        /// the store's answer without referencing the store that holds the rows.
+        /// </summary>
+        internal static bool GuidContinuesThroughLinkRows(string liveGuid, string recordedGuid)
+        {
+            return GuidContinuesThroughLink(liveGuid, recordedGuid);
+        }
+
+        /// <summary>
         /// Normalizes a vessel Guid string to canonical "N" form (32 lowercase hex, no dashes) for
         /// comparison. Returns null for null/empty; returns the trimmed input unchanged when it is
         /// not a parseable Guid (so a malformed value still compares equal to itself).
