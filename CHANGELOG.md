@@ -181,6 +181,8 @@ Not released yet.
 
 - **A ghost shows its ship's flag** on flag decals and flag parts, instead of a black patch.
   (GHOST-FLAG-DECAL-BLACK)
+- **A ship whose orbit reaches a moon no longer spawns in the moon's pull and crashes** after a long
+  warp: it follows its path, or does not spawn if it hits it. (TERMINAL-ORBIT-SPAWN-IGNORES-MOON)
 - **Kerbal and ground-part ghosts stand on the ground** instead of floating a little above it.
   (GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR)
 - **A Parsek window closed under the mouse no longer keeps time warp locked** in a flight loaded
