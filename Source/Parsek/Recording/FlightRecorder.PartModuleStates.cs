@@ -807,6 +807,8 @@ namespace Parsek
                     ParsekLog.Verbose("Recorder", $"Part event: {ragdollEvt.Value.eventType} '{partName}' pid={pid} (eva)");
                 }
 
+                CheckHeldPart(v, p, eva, ut);
+
                 reusableEventBuffer.Clear();
                 ProcessEvaThrustDebounce(
                     pid, partName, eva.JetpackIsThrusting, ut,

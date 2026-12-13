@@ -174,7 +174,9 @@ namespace Parsek
                 for (int i = 0; i < segment.SegmentEvents.Count; i++)
                 {
                     SegmentEventType t = segment.SegmentEvents[i].type;
-                    if (t != SegmentEventType.TimeJump)
+                    // A held part is a preview; what the kerbal did with it (placed, attached,
+                    // dropped) is recorded on its own, so holding one changes nothing by itself.
+                    if (t != SegmentEventType.TimeJump && !HeldPartTrack.IsHeldPartEvent(t))
                     {
                         keepReason = "segment-event:" + t;
                         return false;
@@ -343,7 +345,8 @@ namespace Parsek
                 for (int i = 0; i < segment.SegmentEvents.Count; i++)
                 {
                     SegmentEvent se = segment.SegmentEvents[i];
-                    if (se.ut >= sinceUT && se.type != SegmentEventType.TimeJump)
+                    if (se.ut >= sinceUT && se.type != SegmentEventType.TimeJump
+                        && !HeldPartTrack.IsHeldPartEvent(se.type))
                     {
                         keepReason = "segment-event:" + se.type;
                         return false;
