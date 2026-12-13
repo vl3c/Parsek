@@ -1248,6 +1248,8 @@ namespace Parsek.MapRender
                     on.AddValue("backingMissionTreeId", u.Route.BackingMissionTreeId ?? "");
                     on.AddValue("recordedDockUT", D(u.Route.RecordedDockUT));
                     on.AddValue("recordedOriginUndockUT", D(u.Route.RecordedOriginUndockUT));
+                    if (u.Route.SpanStartFloorUT != -1.0)
+                        on.AddValue("spanStartFloorUT", D(u.Route.SpanStartFloorUT));
                     on.AddValue("dispatchWindowPeriod", D(u.Route.DispatchWindowPeriod));
                     on.AddValue("excludedIntervalKeys", u.Route.ExcludedIntervalKeys ?? "");
                 }
@@ -1841,6 +1843,7 @@ namespace Parsek.MapRender
             internal string BackingMissionTreeId;
             internal double RecordedDockUT;
             internal double RecordedOriginUndockUT;
+            internal double SpanStartFloorUT = -1.0;
             internal double DispatchWindowPeriod;
             internal string ExcludedIntervalKeys;
         }

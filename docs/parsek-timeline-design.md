@@ -328,12 +328,17 @@ pick over "between the description and the buttons", whose button count varies p
 what the player could spend at the row's UT: the running balance there less the deepest dip
 the later committed rows take it to, floored at 0 (`SpendableCurve`, built from every ledger
 walk: the visible walk's own balances up to the cutoff, the projection's counted deltas after
-it, so at the clock it is exactly the stock widget hover's Total less Reserved). It is what a
+it, so at the clock it is exactly the stock widget hover's Total less Reserved). In the seconds
+after a Rewind to Launch the clock sits behind rows the loaded world already holds (the ledger's
+held window, `LedgerHeldWindow`): the hover counts them, so a row ahead of the clock inside that
+window reads the curve at the held-through UT, the ledger's now, and shows what the player has
+(`TimelineWindowUI.ResolveCellReadUT`; todo TIMELINE-SPENDABLE-LEAD-WINDOW). It is what a
 rewind to that row would leave spendable, so it never falls down the list: a purchase's cost
 is held back from the start and the purchase row does not lower it. The cells are short and
 floored (three significant digits: `950`, `9999`, `12.5k`, `250k`, `1.52m`,
-`TimelineResourceColumns.FormatCompact`), right-aligned in columns as wide as `99.9k` or the
-header, and a cell repeating the drawn row above is blank; the first row in view and the first
+`TimelineResourceColumns.FormatCompact`), right-aligned in columns as wide as the widest cell in
+the list or the header; the Sci column gets one more digit of room and is never narrower than a
+four-character value (owner request 2026-12-12), and a cell repeating the drawn row above is blank; the first row in view and the first
 row after the now divider always print. A fixed `Funds` / `Science` header above the list,
 outside the scroll view, names the columns (hover: what the number means). Career shows both
 columns, Science mode Science only, Sandbox neither. The window opens 940 px wide (820 before

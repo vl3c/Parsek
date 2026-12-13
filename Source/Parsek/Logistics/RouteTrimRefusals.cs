@@ -20,6 +20,7 @@ namespace Parsek.Logistics
         internal const string TailTicked = "trim-tail-ticked";
         internal const string EndsWithoutStop = "trim-ends-without-stop";
         internal const string EndsAtMining = "trim-ends-at-mining";
+        internal const string DepartsMining = "trim-departs-mining";
 
         // ---- apply and the seam ----
         internal const string ArgInvalid = "trim-arg-invalid";
@@ -36,7 +37,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The short player sentence for <paramref name="token"/>: a selection, apply or
-        /// analysis trim token. A builder reject reason or an unknown token reads
+        /// analysis trim token, or the span-mismatch builder reasons a row's dry build
+        /// carries. Any other builder reject reason or an unknown token reads
         /// <see cref="UnknownSentence"/>. Pure.
         /// </summary>
         internal static string Sentence(string token)
@@ -55,6 +57,7 @@ namespace Parsek.Logistics
                 case TailTicked: return "The flight after the last stop is never part of a route.";
                 case EndsWithoutStop: return "The route must end at a stop.";
                 case EndsAtMining: return "The route must end at a stop, not at the mining site.";
+                case DepartsMining: return "A route that mines starts at the mining site; tick it too.";
                 case ArgInvalid: return "That trim choice is not valid.";
                 case NotEligible: return UnknownSentence;
                 case RouteMissing: return "That route no longer exists.";
@@ -68,13 +71,14 @@ namespace Parsek.Logistics
             }
         }
 
-        /// <summary>The sentence of a route analysis trim token; null for any other.</summary>
+        /// <summary>The sentence of a route analysis trim token, or of a builder reason a
+        /// row's dry build can carry; null for any other.</summary>
         private static string AnalysisSentence(string token)
         {
             switch (token)
             {
-                case "harvest-start-not-built":
-                    return "A route cannot start at a mining site yet.";
+                case "no-contributing-harvest":
+                    return "Nothing mined on this flight is delivered at a later stop.";
                 case "unknown-start-kind":
                     return "That start is not known.";
                 case "no-tree":
@@ -95,11 +99,16 @@ namespace Parsek.Logistics
                 case "start-is-default-origin":
                     return "The route already starts at that stop.";
                 case "no-delivery-after-clamp":
-                    return "Nothing loaded at that stop is delivered later.";
+                    return "Nothing taken on after the start is delivered later.";
                 case "every-stop-is-origin":
                     return "Every later stop is the starting depot itself.";
                 case "end-not-after-start":
                     return "The route must end after it starts.";
+                case "end-stop-delivers-nothing":
+                    return "A route must end at a stop that receives cargo.";
+                case "origin-span-mismatch":
+                case "harvest-span-mismatch":
+                    return "The recorded flight cannot be cut cleanly at that point.";
                 default:
                     return null;
             }

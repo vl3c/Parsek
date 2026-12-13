@@ -185,6 +185,7 @@ namespace Parsek
         private List<TimelineEntry> resourceCellsTimeline;
         private SpendableCurve resourceCellsFundsCurve;
         private SpendableCurve resourceCellsScienceCurve;
+        private double resourceCellsHeldThroughUT = double.NaN;
         private string[] fundsCellText;
         private string[] scienceCellText;
         private bool drawFundsColumn;
@@ -2338,6 +2339,40 @@ namespace Parsek
             return (float)System.Math.Ceiling(w) + 2f;
         }
 
+        /// <summary>
+        /// Pure: the Science column's width (owner request 2026-12-12, "1 more character
+        /// width"): the widest cell or header plus one digit, and never narrower than a
+        /// four-character value, so 4-character values always fit with room to spare.
+        /// </summary>
+        internal static float ResolveScienceColumnWidth(
+            float measuredWidestCell, float measuredWidestHeader, float oneCharWidth, float fourCharWidth)
+        {
+            float w = Math.Max(measuredWidestCell, measuredWidestHeader);
+            if (float.IsNaN(w) || float.IsInfinity(w) || w <= 0f)
+                return ResourceColumnFallbackWidth;
+            float extra = float.IsNaN(oneCharWidth) || float.IsInfinity(oneCharWidth) || oneCharWidth < 0f
+                ? 0f : oneCharWidth;
+            float floor = float.IsNaN(fourCharWidth) || float.IsInfinity(fourCharWidth) || fourCharWidth < 0f
+                ? 0f : fourCharWidth;
+            return ResolveResourceColumnWidth(Math.Max(w + extra, floor), 0f);
+        }
+
+        /// <summary>
+        /// Pure: the UT a row's Funds / Science cell reads the curve at (todo
+        /// TIMELINE-SPENDABLE-LEAD-WINDOW). A row ahead of the clock but inside the ledger's
+        /// held window (<see cref="LedgerHeldWindow"/>: the seconds a Rewind to Launch winds the
+        /// clock back, whose rows the loaded world already holds) reads at the held-through UT,
+        /// the point the ledger and the stock hover count as now, so every such row shows what
+        /// the player has; any other row reads at its own UT.
+        /// </summary>
+        internal static double ResolveCellReadUT(double entryUT, double clockUT, double heldThroughUT)
+        {
+            if (double.IsNaN(entryUT) || double.IsNaN(clockUT) || double.IsInfinity(clockUT)
+                || entryUT <= clockUT)
+                return entryUT;
+            return LedgerHeldWindow.ApplyHeldFloor(entryUT, heldThroughUT);
+        }
+
         /// <summary>Pure: a row's cell text, empty when the array does not cover it.</summary>
         internal static string CellText(string[] cells, int entryIndex)
         {
@@ -2347,16 +2382,22 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the Funds / Science cell text of every entry, from the curves (null when a
-        /// curve is missing, so the column stays blank).
+        /// curve is missing, so the column stays blank). With the clock and the ledger's
+        /// held-through UT, a row inside the held window reads the curve where the ledger's
+        /// now is (<see cref="ResolveCellReadUT"/>); NaN for either reads every row at its own UT.
         /// </summary>
-        internal static string[] ComputeResourceCells(IReadOnlyList<TimelineEntry> entries, SpendableCurve curve)
+        internal static string[] ComputeResourceCells(
+            IReadOnlyList<TimelineEntry> entries, SpendableCurve curve, double clockUT, double heldThroughUT)
         {
             if (entries == null || curve == null) return null;
             var cells = new string[entries.Count];
             for (int i = 0; i < entries.Count; i++)
             {
                 TimelineEntry e = entries[i];
-                cells[i] = e == null ? "" : TimelineResourceColumns.FormatCompact(curve.SpendableAt(e.UT));
+                cells[i] = e == null
+                    ? ""
+                    : TimelineResourceColumns.FormatCompact(
+                        curve.SpendableAt(ResolveCellReadUT(e.UT, clockUT, heldThroughUT)));
             }
             return cells;
         }
@@ -2367,29 +2408,83 @@ namespace Parsek
         {
             SpendableCurve funds = LedgerOrchestrator.Funds?.SpendableCurve;
             SpendableCurve science = LedgerOrchestrator.Science?.SpendableCurve;
+            double heldThroughUT = LedgerHeldWindow.HeldThroughUT;
             if (ReferenceEquals(resourceCellsTimeline, cachedTimeline)
                 && ReferenceEquals(resourceCellsFundsCurve, funds)
-                && ReferenceEquals(resourceCellsScienceCurve, science))
+                && ReferenceEquals(resourceCellsScienceCurve, science)
+                && SameHeldThroughUT(resourceCellsHeldThroughUT, heldThroughUT))
                 return;
             resourceCellsTimeline = cachedTimeline;
             resourceCellsFundsCurve = funds;
             resourceCellsScienceCurve = science;
-            fundsCellText = ComputeResourceCells(cachedTimeline, funds);
-            scienceCellText = ComputeResourceCells(cachedTimeline, science);
-            listDateLabelWidth = MeasureWidestDateLabel(cachedTimeline);
-            fundsColumnWidth = MeasureResourceColumn(fundsCellText, TimelineResourceColumns.FundsHeader);
-            scienceColumnWidth = MeasureResourceColumn(scienceCellText, TimelineResourceColumns.ScienceHeader);
+            resourceCellsHeldThroughUT = heldThroughUT;
 
             double nowUT = double.NaN;
             try { nowUT = Planetarium.GetUniversalTime(); } catch { }
+            // The ledger's now: the clock, or the held-through UT while a Rewind to Launch's
+            // lead window holds rows the loaded world already has (what the hover counts).
+            double ledgerNowUT = LedgerHeldWindow.ApplyHeldFloor(nowUT, heldThroughUT);
+
+            fundsCellText = ComputeResourceCells(cachedTimeline, funds, nowUT, heldThroughUT);
+            scienceCellText = ComputeResourceCells(cachedTimeline, science, nowUT, heldThroughUT);
+            listDateLabelWidth = MeasureWidestDateLabel(cachedTimeline);
+            fundsColumnWidth = MeasureResourceColumn(fundsCellText, TimelineResourceColumns.FundsHeader);
+            scienceColumnWidth = MeasureScienceColumn(scienceCellText);
+
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Verbose("Timeline",
                 "Resource columns refreshed: entries=" + (cachedTimeline?.Count ?? 0).ToString(ic)
                 + " fundsCurve=" + (funds != null) + " scienceCurve=" + (science != null)
                 + " fundsColumn=" + drawFundsColumn + " scienceColumn=" + drawScienceColumn
-                + " " + DescribeNowAgreement("funds", funds, LedgerOrchestrator.Funds?.GetAvailableFunds(), nowUT)
-                + " " + DescribeNowAgreement("science", science, LedgerOrchestrator.Science?.GetAvailableScience(), nowUT)
-                + " dateColumn=" + listDateLabelWidth.ToString("F0", ic));
+                + " " + DescribeNowAgreement("funds", funds, LedgerOrchestrator.Funds?.GetAvailableFunds(), ledgerNowUT)
+                + " " + DescribeNowAgreement("science", science, LedgerOrchestrator.Science?.GetAvailableScience(), ledgerNowUT)
+                + " heldThroughUT=" + (LedgerHeldWindow.IsUsableHeldUT(heldThroughUT)
+                    ? heldThroughUT.ToString("F1", ic) : "none")
+                + " dateColumn=" + listDateLabelWidth.ToString("F0", ic)
+                + " " + DescribeScienceColumnFit(scienceColumnWidth, MeasureGray(ScienceColumnFourCharSample)));
+        }
+
+        /// <summary>The four-character value the Science column always fits.</summary>
+        internal const string ScienceColumnFourCharSample = "9999";
+
+        /// <summary>Pure: "scienceColumnWidth=W fourCharWidth=F fourCharFits=True" for the
+        /// refresh line (lane TL-3 pins the fit).</summary>
+        internal static string DescribeScienceColumnFit(float columnWidth, float fourCharWidth)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            return "scienceColumnWidth=" + columnWidth.ToString("F0", ic)
+                + " fourCharWidth=" + fourCharWidth.ToString("F0", ic)
+                + " fourCharFits=" + (fourCharWidth > 0f && columnWidth >= fourCharWidth);
+        }
+
+        private static bool SameHeldThroughUT(double a, double b)
+            => (double.IsNaN(a) && double.IsNaN(b)) || a == b;
+
+        private float MeasureGray(string text)
+        {
+            if (timelineGrayStyle == null || string.IsNullOrEmpty(text)) return 0f;
+            return timelineGrayStyle.CalcSize(new GUIContent(text)).x;
+        }
+
+        /// <summary>The Science column: <see cref="ResolveScienceColumnWidth"/> over the
+        /// widest cell, the header, one digit and a four-character value.</summary>
+        private float MeasureScienceColumn(string[] cells)
+        {
+            if (timelineGrayStyle == null) return ResourceColumnFallbackWidth;
+            float widest = 0f;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (cells != null)
+            {
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    string c = cells[i];
+                    if (string.IsNullOrEmpty(c) || !seen.Add(c)) continue;
+                    widest = Math.Max(widest, MeasureGray(c));
+                }
+            }
+            return ResolveScienceColumnWidth(widest,
+                MeasureGray(TimelineResourceColumns.ScienceHeader),
+                MeasureGray("0"), MeasureGray(ScienceColumnFourCharSample));
         }
 
         /// <summary>The widest date label the list draws (each distinct text measured once),

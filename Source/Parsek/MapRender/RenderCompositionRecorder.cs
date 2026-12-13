@@ -1043,6 +1043,7 @@ namespace Parsek.MapRender
                     BackingMissionTreeId = route.BackingMissionTreeId,
                     RecordedDockUT = route.RecordedDockUT,
                     RecordedOriginUndockUT = route.RecordedOriginUndockUT,
+                    SpanStartFloorUT = route.SpanStartFloorUT,
                     DispatchWindowPeriod = route.DispatchWindowPeriod,
                     ExcludedIntervalKeys = JoinSorted(route.ExcludedIntervalKeys),
                 };

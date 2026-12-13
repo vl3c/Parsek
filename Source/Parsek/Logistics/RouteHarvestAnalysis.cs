@@ -772,6 +772,119 @@ namespace Parsek.Logistics
             return lineage;
         }
 
+        /// <summary>
+        /// The carrier line of a trimmed route (plan-route-loop-start-choice.md R2): the
+        /// recording ids of the vessel that arrives at the route's last cargo window,
+        /// walked back from <paramref name="lastWindowSource"/> the way
+        /// <see cref="CollectTransportLineage"/> walks the transport the untrimmed harvest
+        /// check credits (parent branch point, chain parent, chain predecessor; a branch
+        /// point found by its child list when the recording names none; a merge with
+        /// several parents takes the one whose run-manifest pids overlap
+        /// <paramref name="windowScope"/>). Only harvest windows on this line are the
+        /// transport's own mining: a separated stage, a depot's own leg after an undock
+        /// and an in-tree station that docked are other vessels. Where a parent cannot
+        /// be resolved (an ambiguous merge, a parent outside the tree, a cycle) the walk
+        /// stops and keeps what it reached, so nothing past the break is credited (fails
+        /// closed); <paramref name="stopReason"/> names the break, null when the walk
+        /// reached the line's first leg. Pure.
+        /// </summary>
+        internal static HashSet<string> CollectCarrierLineIds(
+            RecordingTree tree,
+            Recording lastWindowSource,
+            HashSet<uint> windowScope,
+            out string stopReason)
+        {
+            stopReason = null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (tree?.Recordings == null || lastWindowSource == null)
+            {
+                stopReason = "no-source";
+                return ids;
+            }
+
+            var bpById = new Dictionary<string, BranchPoint>(StringComparer.Ordinal);
+            if (tree.BranchPoints != null)
+            {
+                for (int i = 0; i < tree.BranchPoints.Count; i++)
+                {
+                    BranchPoint bp = tree.BranchPoints[i];
+                    if (bp != null && !string.IsNullOrEmpty(bp.Id))
+                        bpById[bp.Id] = bp;
+                }
+            }
+
+            Recording current = lastWindowSource;
+            while (current != null)
+            {
+                if (string.IsNullOrEmpty(current.RecordingId))
+                {
+                    stopReason = "leg-without-id";
+                    break;
+                }
+                if (!ids.Add(current.RecordingId))
+                {
+                    stopReason = $"lineage-cycle leg={current.RecordingId}";
+                    break;
+                }
+
+                BranchPoint parentBp = null;
+                if (!string.IsNullOrEmpty(current.ParentBranchPointId))
+                {
+                    if (!bpById.TryGetValue(current.ParentBranchPointId, out parentBp) || parentBp == null)
+                    {
+                        stopReason = $"parent-bp-unresolvable leg={current.RecordingId}";
+                        break;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(current.ParentRecordingId))
+                {
+                    if (!tree.Recordings.TryGetValue(current.ParentRecordingId, out Recording chainParent)
+                        || chainParent == null)
+                    {
+                        stopReason = $"chain-parent-unresolvable leg={current.RecordingId}";
+                        break;
+                    }
+                    current = chainParent;
+                    continue;
+                }
+                else
+                {
+                    Recording predecessor = FindChainPredecessor(tree, current);
+                    if (predecessor != null)
+                    {
+                        current = predecessor;
+                        continue;
+                    }
+                    parentBp = FindBranchPointByChild(tree, current.RecordingId);
+                    if (parentBp == null)
+                        break; // the line's first leg
+                }
+
+                Recording parent = ResolveTransportParent(tree, parentBp, windowScope, out string parentFallback);
+                if (parent == null)
+                {
+                    stopReason = parentFallback;
+                    break;
+                }
+                current = parent;
+            }
+            return ids;
+        }
+
+        // The first branch point that lists recordingId as a child; null when none.
+        private static BranchPoint FindBranchPointByChild(RecordingTree tree, string recordingId)
+        {
+            if (tree?.BranchPoints == null || string.IsNullOrEmpty(recordingId))
+                return null;
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp?.ChildRecordingIds != null && bp.ChildRecordingIds.Contains(recordingId))
+                    return bp;
+            }
+            return null;
+        }
+
         // The single recording in the tree that precedes this one in its split chain
         // (same ChainId and ChainBranch, the previous chain index); null when none or ambiguous.
         private static Recording FindChainPredecessor(RecordingTree tree, Recording rec)
@@ -1185,6 +1298,87 @@ namespace Parsek.Logistics
             }
 
             return harvested;
+        }
+
+        /// <summary>One D5 bridged boundary gain (plan D5) found for a mining-site start.</summary>
+        internal sealed class BridgedHarvestGain
+        {
+            /// <summary>Where the gain lands: the later leg's StartUT.</summary>
+            public double BoundaryUT;
+            public Dictionary<string, double> Witnessed;
+            public Dictionary<string, double> Plausible;
+        }
+
+        /// <summary>
+        /// The D5 bridged boundary gains of a mining-site start
+        /// (plan-route-loop-start-choice.md 2.4): every chain seam leg N -> N+1
+        /// where both legs are on <paramref name="carrierLine"/> (the transport's own
+        /// line, <see cref="CollectCarrierLineIds"/>, so a seam of another vessel never
+        /// credits the transport), the seam lies
+        /// at or after <paramref name="fromUT"/> (leg N ended at or after it, so
+        /// both legs' sides of the seam are inside the loop), both legs carry a
+        /// run manifest of the same pid scope, a converter was open at the
+        /// boundary and its window was not under the free-inputs cheat. The same
+        /// gates as <see cref="ComputeHarvestedTotals"/>; an optimizer-cut piece
+        /// carries no run manifest, so a cut seam never bridges (the split keeps
+        /// a straddling window whole on the first half instead). Pure.
+        /// </summary>
+        internal static List<BridgedHarvestGain> CollectBridgedHarvestGains(
+            RecordingTree tree, HashSet<string> carrierLine, double fromUT)
+        {
+            var gains = new List<BridgedHarvestGain>();
+            if (tree?.Recordings == null || carrierLine == null || carrierLine.Count == 0)
+                return gains;
+
+            var ids = new List<string>(tree.Recordings.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            for (int r = 0; r < ids.Count; r++)
+            {
+                Recording legN1 = tree.Recordings[ids[r]];
+                Recording legN = FindChainPredecessor(tree, legN1);
+                if (legN == null || legN.RecordingId == null || legN1?.RecordingId == null
+                    || !carrierLine.Contains(legN.RecordingId) || !carrierLine.Contains(legN1.RecordingId))
+                    continue;
+                if (legN.EndUT < fromUT)
+                    continue;
+                BridgedHarvestGain gain = TryBridge(legN, legN1);
+                if (gain != null)
+                    gains.Add(gain);
+            }
+            return gains;
+        }
+
+        private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1)
+        {
+            RouteRunCargoManifest mN = legN.RouteRunManifest;
+            RouteRunCargoManifest mN1 = legN1.RouteRunManifest;
+            if (mN == null || mN1 == null || mN1.StartTransportResources == null)
+                return null;
+            if (!ScopeEquals(ToScopeSet(mN.TransportPartPersistentIds), ToScopeSet(mN1.TransportPartPersistentIds)))
+                return null;
+            if (!WindowOpenAtBoundary(legN, legN1) || BoundaryWindowFreeInputsCheat(legN, legN1))
+                return null;
+
+            var gain = new BridgedHarvestGain
+            {
+                BoundaryUT = legN1.StartUT,
+                Witnessed = new Dictionary<string, double>(StringComparer.Ordinal),
+                Plausible = new Dictionary<string, double>(StringComparer.Ordinal)
+            };
+            Dictionary<string, double> rates = BoundaryPlausibleRates(legN, legN1);
+            double gapSeconds = legN1.StartUT - legN.EndUT;
+            foreach (KeyValuePair<string, ResourceAmount> kvp in mN1.StartTransportResources)
+            {
+                if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
+                    continue;
+                double delta = kvp.Value.amount - GetAmount(mN.EndTransportResources, kvp.Key);
+                if (delta <= 0.0)
+                    continue;
+                AddTo(gain.Witnessed, kvp.Key, delta);
+                AddTo(gain.Plausible, kvp.Key,
+                    Math.Min(delta, RouteHarvestCapture.ComputePlausibleLimit(rates, kvp.Key, gapSeconds)));
+            }
+            return gain.Witnessed.Count > 0 ? gain : null;
         }
 
         // D5 bridge condition (c): leg N's LAST window closed at the recording
