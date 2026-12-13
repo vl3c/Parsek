@@ -146,7 +146,7 @@ namespace Parsek.Tests
         {
             string source = ReadGhostMapPresenceSource();
             // Bound the body region between this method's signature and the next method declaration
-            // (PruneTerminalMapRetentionLogKeys is the next member after the relocated body). This
+            // (the ContinuationRetentionLogKeyPrefix const is the next member after the relocated body). This
             // avoids brace counting, which the body's string-literal {0}/{idx} placeholders would
             // otherwise unbalance.
             string body = ExtractMethodRegion(
