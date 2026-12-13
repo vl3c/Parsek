@@ -127,8 +127,8 @@ namespace Parsek
             /// terrain when it was recorded). Something that stood on the ground is drawn
             /// where it stood: inside the physics bubble the floor never lifts the ghost
             /// above its own recorded clearance (an EVA kerbal's origin is about 0.25 m
-            /// above its feet, a deployed ground experiment's about 0), and never below
-            /// the terrain. A NaN clearance (a flight sample, an orbit) and the larger
+            /// above its feet, a deployed ground experiment's about 0; below the smooth PQS
+            /// height on convex ground, see <see cref="GroundedGhostMinClearanceMeters"/>). A NaN clearance (a flight sample, an orbit) and the larger
             /// far floor (low-LOD terrain overshoot past the bubble) are returned as given.
             /// </summary>
             internal static double ResolveGroundedGhostClearance(
@@ -137,17 +137,26 @@ namespace Parsek
                 if (double.IsNaN(recordedGroundClearanceMeters)
                     || double.IsInfinity(recordedGroundClearanceMeters))
                     return floorClearanceMeters;
-                if (floorClearanceMeters > InBubbleTerrainClearanceMeters)
+                if (floorClearanceMeters > InBubbleTerrainClearanceMeters
+                    || recordedGroundClearanceMeters < GroundedGhostMinClearanceMeters)
                     return floorClearanceMeters;
-                return System.Math.Min(
-                    floorClearanceMeters,
-                    System.Math.Max(0.0, recordedGroundClearanceMeters));
+                return System.Math.Min(floorClearanceMeters, recordedGroundClearanceMeters);
             }
+
+            /// <summary>
+            /// The lowest recorded clearance still read as standing on the ground. The PQS
+            /// height is the smooth surface; the terrain mesh a vessel stands on (and the
+            /// one drawn) is its triangles, which lie below the smooth surface on convex
+            /// ground and above it on concave ground by up to about a metre, so a part on
+            /// the ground can record a negative clearance and is drawn there. Below this
+            /// the sample is not trusted and the ordinary floor applies.
+            /// </summary>
+            internal const double GroundedGhostMinClearanceMeters = -1.0;
 
             /// <summary>
             /// The altitude a grounded ghost (one placed from samples recorded on the ground)
             /// is drawn at inside the physics bubble: the live PQS terrain under it plus its
-            /// recorded clearance (never below the terrain). The render-time terrain
+            /// recorded clearance. The render-time terrain
             /// correction reads a terrain cache keyed by 0.001 degree buckets (about 10 m on
             /// Kerbin) that keeps the first height read in a bucket, so on a slope a ghost
             /// standing a few metres from that first read is drawn off the ground by the
@@ -168,9 +177,10 @@ namespace Parsek
                     || double.IsInfinity(terrainHeightMeters))
                     return double.NaN;
                 if (floorClearanceMeters > InBubbleTerrainClearanceMeters
-                    || recordedGroundClearanceMeters > InBubbleTerrainClearanceMeters)
+                    || recordedGroundClearanceMeters > InBubbleTerrainClearanceMeters
+                    || recordedGroundClearanceMeters < GroundedGhostMinClearanceMeters)
                     return double.NaN;
-                return terrainHeightMeters + System.Math.Max(0.0, recordedGroundClearanceMeters);
+                return terrainHeightMeters + recordedGroundClearanceMeters;
             }
 
             /// <summary>A grounded ghost within this height of its snap altitude is left

@@ -32,12 +32,12 @@ namespace Parsek.InGameTests
 
         /// <summary>
         /// The height the ghost's origin should be drawn at above the PQS terrain: the
-        /// recorded clearance, never below the terrain (the floor lifts a slightly buried
-        /// recorded origin to the surface, as the playback floor does).
+        /// recorded clearance (negative on convex ground, where the terrain mesh lies
+        /// below the smooth PQS height; down to the playback's trusted minimum).
         /// </summary>
         internal static double ExpectedClearance(double recordedClearance)
         {
-            return recordedClearance < 0.0 ? 0.0 : recordedClearance;
+            return recordedClearance;
         }
 
         /// <summary>True when the rendered clearance is within tolerance (plus the scene's

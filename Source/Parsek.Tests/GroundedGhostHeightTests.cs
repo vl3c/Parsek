@@ -18,11 +18,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void GroundPartRecordedSlightlyBelowTheTerrain_ExpectedAtTheSurface()
+        public void GroundPartRecordedBelowThePqsHeight_ExpectedWhereItStood()
         {
-            Assert.Equal(0.0, GroundedGhostHeight.ExpectedClearance(-0.008));
-            Assert.True(GroundedGhostHeight.IsOnTheGround(0.0, -0.008, 0.0));
+            Assert.Equal(-0.19, GroundedGhostHeight.ExpectedClearance(-0.19));
+            Assert.True(GroundedGhostHeight.IsOnTheGround(-0.19, -0.19, 0.0));
             Assert.True(GroundedGhostHeight.IsOnTheGround(-0.008, -0.008, 0.0));
+            Assert.False(GroundedGhostHeight.IsOnTheGround(0.0, -0.19, 0.0));
             Assert.False(GroundedGhostHeight.IsOnTheGround(0.5, -0.008, 0.0));
         }
 

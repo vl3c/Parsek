@@ -671,7 +671,7 @@ namespace Parsek
                     : double.NaN;
                 bool grounded = !double.IsNaN(snapAlt);
                 double clearance = grounded
-                    ? System.Math.Max(0.0, e.recordedGroundClearance)
+                    ? e.recordedGroundClearance
                     : floorClearance;
                 double clamped;
                 bool move;

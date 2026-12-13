@@ -214,18 +214,18 @@ The host is the leaf of `fixture.saveTemplate`. 165 hosts serve 832 lanes.
 | gs2-orbital-stack | 14 | RF 3, GS 2, H 2, QL 2, SURV 2, LGT 1, PAD 1, ST 1 |
 | fresh-sandbox | 11 | RLH 5, M 2, GUI 1, L 1, LT 1, S 1 |
 | bdock-forge-base | 10 | FORGE 9, LABX 1 |
-| eva-construct-pad | 10 | EVA 7, GGH 1, RC 1, SR 1 |
 | pad-runway-pair | 10 | SLM 3, LF 2, LS 2, EX 1, OC 1, RL 1 |
+| eva-construct-pad | 9 | EVA 7, RC 1, SR 1 |
 | lab-lko-science | 9 | LAB 7, QL 1, SDM 1 |
 | career-earned-pad | 8 | L 4, CLK 1, H 1, LT 1, ST 1 |
 | interbody-route-recorded | 8 | GUI 2, IR 1, MF 1, QL 1, TP 1, V 1, VN 1 |
 | jool-orbit-recorded | 8 | B 6, V 2 |
+| mun-landing-recorded | 8 | V 2, EVA 1, FW 1, GGH 1, RCS 1, TP 1, WL 1 |
 | mun-orbit-recorded | 8 | FW 2, TP 2, V 2, GUI 1, H 1 |
 | mun-park-kerbalx | 8 | MC 2, SOI 2, B 1, SPW 1, TSS 1, VB 1 |
 | duna-direct-recorded | 7 | V 5, B 1, GUI 1 |
 | duna-park-recorded | 7 | TP 2, AT 1, FAR 1, LH 1, V 1, WL 1 |
 | miner-rover-watched | 7 | MINE 7 |
-| mun-landing-recorded | 7 | V 2, EVA 1, FW 1, RCS 1, TP 1, WL 1 |
 | career-earned-ksc | 6 | GUI 2, H 1, KB 1, QL 1, ST 1 |
 | career-gs1-two-stage-pad | 6 | RF 2, L 1, MV 1, QL 1, STR 1 |
 | jool-park-nerv | 6 | B 5, S 1 |
@@ -407,7 +407,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
 | Kerbin | 554 | 143 | 483 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +119 |
-| Mun | 87 | 15 | 77 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +22 |
+| Mun | 88 | 15 | 77 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +23 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -451,7 +451,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Kerbin | 554 | 131 | 61 | 19 | 187 | 288 | 330 | 23 | 60 | 223 | 33 | - |
-| Mun | 87 | 37 | 12 | 7 | 24 | 55 | 66 | - | 20 | 57 | 1 | 1 |
+| Mun | 88 | 38 | 12 | 7 | 25 | 56 | 67 | - | 20 | 57 | 1 | 1 |
 | Minmus | 15 | - | - | - | 2 | 3 | 7 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
 | Eve | 12 | - | - | - | 4 | 3 | - | - | 6 | 4 | 1 | - |
@@ -1429,7 +1429,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| GGH-1-grounded-ghosts-stand-on-ground | nightly | eva-construct-pad | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | stock-minimal; re-hosted, not yet flown o... |
+| GGH-1-grounded-ghosts-stand-on-ground | nightly | mun-landing-recorded | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp | GroundedGhostHeight | stock-minimal; re-hosted twice, not yet f... |
 | GGH-2-grounded-ghosts-steam-mods | operator | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | LIVE-PROVEN 2026-12-13 |
 
 ### GM (1)

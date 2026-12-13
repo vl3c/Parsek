@@ -418,10 +418,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void GroundedClearance_GroundPartSlightlyBelowPqs_FloorsAtTheTerrainNotBelow()
+        public void GroundedClearance_GroundPartBelowPqs_KeepsItsRecordedClearance()
         {
-            Assert.Equal(0.0, ParsekFlight.ResolveGroundedGhostClearance(0.5, -0.008), 9);
+            // On convex ground the terrain mesh lies below the smooth PQS height, so a part
+            // standing on it records a negative clearance and is drawn there.
+            Assert.Equal(-0.008, ParsekFlight.ResolveGroundedGhostClearance(0.5, -0.008), 9);
+            Assert.Equal(-0.19, ParsekFlight.ResolveGroundedGhostClearance(0.5, -0.19), 9);
             Assert.Equal(0.006, ParsekFlight.ResolveGroundedGhostClearance(0.5, 0.006), 9);
+        }
+
+        [Fact]
+        public void GroundedClearance_BelowTheTrustedMinimum_KeepsTheFloor()
+        {
+            Assert.Equal(0.5, ParsekFlight.ResolveGroundedGhostClearance(0.5, -1.5), 9);
+            Assert.Equal(-1.0, ParsekFlight.ResolveGroundedGhostClearance(0.5, -1.0), 9);
         }
 
         [Fact]
@@ -479,9 +489,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void GroundedSnap_PartRecordedBelowTerrain_SitsOnTheTerrain()
+        public void GroundedSnap_PartRecordedBelowPqs_SitsWhereItStood()
         {
-            Assert.Equal(12.0, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -0.011), 9);
+            Assert.Equal(11.989, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -0.011), 9);
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -1.5)));
         }
 
         [Fact]
