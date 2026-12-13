@@ -42,9 +42,10 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = true;
         }
 
-        internal static RecordingTree BuildPeeledTransportTree()
+        internal static RecordingTree BuildPeeledTransportTree(bool thirdStop = false)
         {
-            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(kscRoot: false, withStages: false);
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(
+                kscRoot: false, withStages: false, thirdStop: thirdStop);
             SetChain(tree, "depotB", "C0", 2);
             SetChain(tree, "transit", "CT", 0);
             SetChain(tree, "dockedA", "CT", 1);
@@ -52,6 +53,36 @@ namespace Parsek.Tests.Logistics
             BranchPoint undock = tree.BranchPoints.Single(b => b.Id == "undockB-bp");
             undock.ChildRecordingIds = new List<string> { "depotB", "transit" };
             return tree;
+        }
+
+        // Three stops, peeled at the origin B AND at the middle stop A: depot A also keeps
+        // the docked recording's identity (it continues chain CT), and the transport flies
+        // on as the peeled child survivor (chain CS) to its last dock at C (3500).
+        internal static RecordingTree BuildTwoPeelThreeStopTree()
+        {
+            RecordingTree tree = BuildPeeledTransportTree(thirdStop: true);
+            SetChain(tree, "depotA", "CT", 2);
+            SetChain(tree, "survivor", "CS", 0);
+            SetChain(tree, "dockedC", "CS", 1);
+            SetChain(tree, "final", "CS", 2);
+            BranchPoint undock = tree.BranchPoints.Single(b => b.Id == "undockA-bp");
+            undock.ChildRecordingIds = new List<string> { "depotA", "survivor" };
+            return tree;
+        }
+
+        // The set a Default route on that tree was built with under the plain rule (before
+        // the peeled rule): the end trim at the last dock plus the plain start trim.
+        private static HashSet<string> PlainRuleBuiltSet(RecordingTree tree)
+        {
+            var keys = new HashSet<string>(
+                RouteBackingMission.ComputeExcludedIntervalKeys(tree, RouteTrimTests.ThirdDockUT, 0.0));
+            keys.UnionWith(RouteBackingMission.ComputeStartExcludedIntervalKeys(tree, StartUndockUT));
+            return keys;
+        }
+
+        private static string Keys(IEnumerable<string> keys)
+        {
+            return string.Join(",", keys.OrderBy(k => k, StringComparer.Ordinal));
         }
 
         private static void SetChain(RecordingTree tree, string id, string chainId, int chainIndex)
@@ -137,8 +168,12 @@ namespace Parsek.Tests.Logistics
             Route route = BuildDefault(tree).Route;
             Assert.NotNull(route);
 
+            logLines.Clear();
             HashSet<string> auto = RouteBackingMission.ComputeAutoExcludedNewIntervalKeys(tree, route);
             Assert.DoesNotContain("transit", auto);
+            // Built under the peeled rule, the route keeps it on re-derivation.
+            Assert.Contains(logLines, l => l.Contains("ComputeOriginStartExcludedIntervalKeys:")
+                && l.Contains("savedRule=peeled -> stop-start rule"));
             var effective = new HashSet<string>(route.ExcludedIntervalKeys);
             effective.UnionWith(auto);
             Assert.True(RouteBackingMission.TryComputeSelectionSpan(tree, effective, out double start, out double end));
@@ -186,6 +221,79 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain("peeledTransport", line);
             Assert.Contains("originUndockChildren=2", line);
             Assert.DoesNotContain(logLines, l => l.Contains("ComputeStopStartExcludedIntervalKeys:"));
+        }
+
+        // catches: the auto-exclude re-deriving the peeled rule for a SAVED multi-stop
+        // Default route that built under the plain rule (the depot at the middle stop also
+        // kept its identity, so the leg peeled there supplied the span end): it would add
+        // the depot's own leg root/seg1 to a set that still cuts the transport's leg, and
+        // the loop span would shrink from 1500..3500 to 3000..3500 against a 2000 s
+        // TransitDuration. A saved route keeps the rule it was built under.
+        [Fact]
+        public void AutoExclude_TwoPeelThreeStops_SavedUnderThePlainRule_KeepsThePlainRule()
+        {
+            RecordingTree tree = BuildTwoPeelThreeStopTree();
+            HashSet<string> saved = PlainRuleBuiltSet(tree);
+            Assert.Contains("transit", saved);
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(tree, saved, out double savedStart, out double savedEnd));
+            Assert.Equal(StartUndockUT, savedStart, 6);
+            Assert.Equal(RouteTrimTests.ThirdDockUT, savedEnd, 6);
+
+            var route = new Route
+            {
+                Id = "saved-plain",
+                StartKind = RouteStartKind.Default,
+                RecordedOriginUndockUT = StartUndockUT,
+                RecordedDockUT = RouteTrimTests.ThirdDockUT,
+                TransitDuration = RouteTrimTests.ThirdDockUT - StartUndockUT,
+                SourceRefs = tree.Recordings.Keys
+                    .Select(id => new RouteSourceRef { RecordingId = id }).ToList(),
+                ExcludedIntervalKeys = new HashSet<string>(saved)
+            };
+
+            logLines.Clear();
+            HashSet<string> auto = RouteBackingMission.ComputeAutoExcludedNewIntervalKeys(tree, route);
+            Assert.True(auto.Count == 0, "auto-excluded " + Keys(auto));
+            var effective = new HashSet<string>(route.ExcludedIntervalKeys);
+            effective.UnionWith(auto);
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(tree, effective, out double start, out double end));
+            Assert.Equal(StartUndockUT, start, 6);
+            Assert.Equal(RouteTrimTests.ThirdDockUT, end, 6);
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("ComputeOriginStartExcludedIntervalKeys:")
+                && l.Contains("peeledTransport=1")
+                && l.Contains("savedRule=plain -> plain rule"));
+            Assert.Contains(logLines, l => l.Contains("ComputeAutoExcludedNewIntervalKeys:")
+                && l.Contains("startTrimAdded=0"));
+        }
+
+        // catches: a NEW Create of the same two-peel three-stop route not taking the peeled
+        // rule (the transport's leg out of the origin undock cut, the depot's leg drawn).
+        [Fact]
+        public void Build_TwoPeelThreeStops_NewCreate_TakesThePeeledRule()
+        {
+            RecordingTree tree = BuildTwoPeelThreeStopTree();
+
+            RouteBuilder.RouteBuildOutcome outcome = BuildDefault(tree);
+
+            Assert.True(outcome.RejectReason == null, "reject " + outcome.RejectReason);
+            Route route = outcome.Route;
+            Assert.Equal(RouteTrimTests.ThirdDockUT, route.RecordedDockUT);
+            Assert.Equal(RouteTrimTests.ThirdDockUT - StartUndockUT, route.TransitDuration);
+            HashSet<string> excluded = route.ExcludedIntervalKeys;
+            Assert.DoesNotContain("transit", excluded);
+            Assert.Contains("root/seg1", excluded);
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(tree, excluded, out double start, out double end));
+            Assert.Equal(StartUndockUT, start, 6);
+            Assert.Equal(RouteTrimTests.ThirdDockUT, end, 6);
+            Assert.Contains(logLines, l => l.Contains("peeledTransport=1 -> stop-start rule"));
+
+            // Re-derived from its own saved set, it keeps the peeled rule and adds nothing.
+            logLines.Clear();
+            HashSet<string> auto = RouteBackingMission.ComputeAutoExcludedNewIntervalKeys(tree, route);
+            Assert.True(auto.Count == 0, "auto-excluded " + Keys(auto));
+            Assert.Contains(logLines, l => l.Contains("ComputeOriginStartExcludedIntervalKeys:")
+                && l.Contains("savedRule=peeled -> stop-start rule"));
         }
     }
 }
