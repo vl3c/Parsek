@@ -7,9 +7,9 @@ id = "B7-duna-flyby"
 # executor resumed), machine-CREATED Duna encounter (no-encounter trigger +
 # heliocentric course-correct), 546 km flyby, Sun-exit free return. Budgets below
 # are MEASURED by flights 1-7 (ascent 2400 / circularize 6000 / rough park
-# windows); courseCorrectPeriapsisMeters (10,000 km since 2026-12-13, Ike-clear; was 300 km,
-# the finding-16d margin) applied
-# AFTER the passing flight (which flew 50 km and landed safe-high at 546 km).
+# windows); courseCorrectPeriapsisMeters 300 km was the finding-16d margin applied
+# AFTER the passing flight (which flew 50 km and landed safe-high at 546 km), and
+# since 2026-12-13 it is 10,000 km, above Ike's shell (see the key's comment).
 #
 # CENTRAL SIZING FACT (design doc "Ejection-window wait"): an 80 km parking orbit
 # caps rails warp at 50x (Kerbin altitude-limit table), so the ~200-day
