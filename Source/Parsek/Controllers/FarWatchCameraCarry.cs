@@ -153,10 +153,10 @@ namespace Parsek
         internal const float ToggleDefaultElevationDeg = 35f;
 
         /// <summary>
-        /// The camera angles (stock's camPitch / camHdg in the drone's held surface-north frame,
-        /// so elevation above the ghost's horizon and bearing from north) a V press in a far
-        /// watch gives the mode it switches to: the angles the player last had in that mode,
-        /// else the current bearing at <see cref="ToggleDefaultElevationDeg"/> above the horizon,
+        /// The camera angles (stock's camPitch / camHdg in the held frame of the mode switched to:
+        /// surface north for HorizonLocked, the stars for Free) a V press in a far watch gives
+        /// that mode: the angles the player last had in it, else the given bearing at
+        /// <see cref="ToggleDefaultElevationDeg"/> (the caller keeps the on-screen pitch for Free),
         /// so the ghost is seen from above with the body it orbits below it.
         /// </summary>
         internal static void ToggleTargetAngles(bool hasRemembered, float rememberedPitchRad, float rememberedHdgRad,

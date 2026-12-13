@@ -673,8 +673,11 @@ namespace Parsek
         {
             FlightCamera cam = FlightCamera.fetch;
             float bearing;
+            // During the SOI turn the bearing is not followed: it writes the heading itself, and
+            // the bearings either side of the body change are read against two bodies' horizons.
             if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost
                 || host.WatchCameraModeForFarWatch != WatchCameraMode.HorizonLocked
+                || soiSwingActive
                 || !TryReadTravelBearing(cam, out bearing))
             {
                 travelBearingValid = false;

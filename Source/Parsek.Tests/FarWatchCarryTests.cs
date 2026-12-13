@@ -533,6 +533,9 @@ namespace Parsek.Tests
             string tick = FarWatchSource.Body(ctl, "private void TickTravelHeading()");
             Assert.Contains("host.WatchCameraModeForFarWatch != WatchCameraMode.HorizonLocked", tick);
             Assert.Contains("cam.Target == travelBearingTarget", tick);
+            // Fable review: the SOI turn writes the heading, and a bearing delta across two
+            // bodies' horizons would flick it.
+            Assert.Contains("|| soiSwingActive", tick);
             Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(before, travelBearingDeg, bearing)", tick);
             string read = FarWatchSource.Body(ctl, "private bool TryReadTravelBearing(");
             Assert.Contains("target.name != \"horizonProxy\"", read);
