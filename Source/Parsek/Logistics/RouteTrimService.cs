@@ -784,30 +784,33 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The time docked INSIDE a ticked run: the docked rows strictly between the first
-        /// ticked row and the last ticked leg (a stop start's own depot and the docks after
-        /// the end are outside). <paramref name="dockedRows"/> gets their indices. 0 when
-        /// nothing is ticked. Pure. The route still replays this time until the follow-up
-        /// todo ROUTE-DOCKED-TIME-IN-RUN.
+        /// The time docked INSIDE the route's real span: the docked rows that lie wholly
+        /// inside [<see cref="RouteTrimPreview.SpanStartUT"/>, <see cref="RouteTrimPreview.SpanEndUT"/>]
+        /// of an eligible <paramref name="preview"/>. The span, not the ticks, bounds it,
+        /// because the provenance clamp can end a run before the last ticked leg
+        /// (<see cref="RouteAnalysisResult.EndWindowDerived"/>). A stop start's own depot
+        /// ends at the span's start and starts before it, so it is outside, as are the
+        /// docks after the end. <paramref name="dockedRows"/> gets their indices. 0 for a
+        /// null or refused preview. Pure. The route still replays this time until the
+        /// follow-up todo ROUTE-DOCKED-TIME-IN-RUN.
         /// </summary>
-        internal static double DockedSecondsInsideRun(List<RouteTrimSection> sections, bool[] ticked,
-            List<int> dockedRows)
+        internal static double DockedSecondsInsideSpan(List<RouteTrimSection> sections,
+            RouteTrimPreview preview, List<int> dockedRows)
         {
-            int n = sections != null ? sections.Count : 0;
-            int first = -1, last = -1;
-            for (int i = 0; i < n; i++)
-            {
-                if (ticked == null || i >= ticked.Length || !ticked[i] || !IsChoosable(sections[i]))
-                    continue;
-                if (first < 0) first = i;
-                last = i;
-            }
+            if (sections == null || preview == null || !preview.Eligible)
+                return 0.0;
+            const double eps = 1e-6;
             double total = 0.0;
-            for (int i = first + 1; first >= 0 && i < last; i++)
+            for (int i = 0; i < sections.Count; i++)
             {
-                if (sections[i].Kind != RouteTrimSectionKind.DockedStop)
+                RouteTrimSection row = sections[i];
+                if (row == null || row.Kind != RouteTrimSectionKind.DockedStop)
                     continue;
-                total += Math.Max(0.0, sections[i].DurationSeconds);
+                double duration = Math.Max(0.0, row.DurationSeconds);
+                if (row.StartUT < preview.SpanStartUT - eps
+                    || row.StartUT + duration > preview.SpanEndUT + eps)
+                    continue;
+                total += duration;
                 dockedRows?.Add(i);
             }
             return total;

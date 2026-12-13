@@ -196,10 +196,9 @@ namespace Parsek
             SetSections(built);
             RouteTrimPreview now = RouteTrimService.Preview(tree, currentChoice, cadence, EndpointName,
                 RouteAnalysisLogMode.Quiet, CurrentMode());
-            // The ticks are still the current trim's here, so the docked clause is the route's own.
             nowLine = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, now,
                 StructureListWindowUI.ResolvePartTitle,
-                RouteTrimPresentation.DockedClause(sections.Rows, ticks, EndpointName));
+                RouteTrimPresentation.DockedClause(sections.Rows, now, EndpointName));
             Recompute();
             MarkOpen();
             ParsekLog.Info("UI", $"Route Trim window opened: mode=trim route={route.Id} name='{name}' " +
@@ -328,7 +327,7 @@ namespace Parsek
                 : null;
             resultLine = RouteTrimPresentation.ResultLine(mode, selection, preview,
                 StructureListWindowUI.ResolvePartTitle, out resultRefused,
-                RouteTrimPresentation.DockedClause(sections.Rows, ticks, EndpointName));
+                RouteTrimPresentation.DockedClause(sections.Rows, preview, EndpointName));
             warningLine = resultRefused ? null : RouteTrimPresentation.WarningLine(selection.Choice, preview,
                 MiningBodyName(), StructureListWindowUI.ResolvePartTitle);
             confirmReason = RouteTrimPresentation.ConfirmDisabledReason(mode, selection, preview, currentChoice);

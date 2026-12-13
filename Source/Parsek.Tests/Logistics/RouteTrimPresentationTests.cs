@@ -266,6 +266,19 @@ namespace Parsek.Tests.Logistics
             Assert.False(RouteTrimPresentation.IsStartDepotRow(rows, new[] { true, false, true, false }, 1));
             Assert.False(RouteTrimPresentation.IsStartDepotRow(rows, new bool[4], 1));
 
+            // A first-ticked flight that cannot start a route (nothing loaded at A): the
+            // docked row stays plain, so it never reads "Start depot" over a refusal.
+            List<RouteTrimSection> noStart = FourRows();
+            noStart[2].CanStartHere = false;
+            noStart[2].StartRefusal = RouteAnalysisEngine.TrimRefusal.StartWindowNoLoad;
+            Assert.False(RouteTrimPresentation.IsStartDepotRow(noStart, stopStart, 1));
+            views = RouteTrimPresentation.BuildRows(noStart, stopStart, Names, null, null, preview);
+            Assert.Equal("Docked at Depot A", views[1].Label);
+            Assert.DoesNotContain(views, v => v.Label.StartsWith("Start depot", StringComparison.Ordinal));
+            // A mid-tree Default origin's flight starts a route though CanStartHere is false.
+            noStart[2].IsDefaultOrigin = true;
+            Assert.True(RouteTrimPresentation.IsStartDepotRow(noStart, stopStart, 1));
+
             // A mining start: the row below the Mining row is no docked row.
             var mined = new List<RouteTrimSection>
             {
@@ -289,31 +302,80 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("A route cannot start here: a route that mines starts at the mining site", views[2].Hover);
         }
 
+        private static RouteTrimPreview Span(double start, double end, bool eligible = true) =>
+            new RouteTrimPreview
+            {
+                Eligible = eligible, SpanStartUT = start, SpanEndUT = end, TransitSeconds = end - start,
+            };
+
         // catches (R15): the docked time inside a run said wrong: counted with nothing
-        // docked inside, a stop start counting its own depot, the name or the plural.
+        // docked inside, a stop start counting its own depot, the name or the plural, or
+        // the ticks read instead of the previewed route's real span.
         [Fact]
-        public void DockedClause_NamesTheDockedTimeInsideTheRun()
+        public void DockedClause_NamesTheDockedTimeInsideTheRealSpan()
         {
             List<RouteTrimSection> rows = FourRows();
+            // Launch start to B's dock: A's docked row is inside.
             Assert.Equal(", 10m 0s of it docked at Depot A",
-                RouteTrimPresentation.DockedClause(rows, new[] { true, false, true, false }, Names));
-            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, new[] { false, false, true, false }, Names));
-            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, new[] { true, false, false, false }, Names));
-            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, new bool[4], Names));
+                RouteTrimPresentation.DockedClause(rows, Span(100, 11500), Names));
+            // Stop start at A: the span starts at A's undock, its own depot is outside.
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, Span(4300, 11500), Names));
+            // An end at A's dock: the dock after the end is outside.
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, Span(100, 3700), Names));
+            // No preview, or a refused one: no clause.
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, null, Names));
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, Span(100, 11500, eligible: false), Names));
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(null, Span(100, 11500), Names));
 
             var three = new List<RouteTrimSection>
             {
                 rows[0], rows[1], rows[2],
-                new RouteTrimSection { Kind = RouteTrimSectionKind.DockedStop, DurationSeconds = 3300, ToEndpoint = Ep(2) },
-                new RouteTrimSection { Kind = RouteTrimSectionKind.Flight, WindowId = "w-c", ToEndpoint = Ep(3) },
-                rows[3],
+                new RouteTrimSection
+                {
+                    Kind = RouteTrimSectionKind.DockedStop, StartUT = 11500, DurationSeconds = 3300, ToEndpoint = Ep(2),
+                },
+                new RouteTrimSection
+                {
+                    Kind = RouteTrimSectionKind.Flight, StartUT = 14800, DurationSeconds = 1000,
+                    WindowId = "w-c", ToEndpoint = Ep(3),
+                },
+                new RouteTrimSection { Kind = RouteTrimSectionKind.Tail, StartUT = 15800, AlwaysExcluded = true },
             };
             Assert.Equal(", 1h 5m of it docked at stops",
-                RouteTrimPresentation.DockedClause(three, new[] { true, false, true, false, true, false }, Names));
+                RouteTrimPresentation.DockedClause(three, Span(100, 15800), Names));
             Assert.Equal(", 55m 0s of it docked at Depot B",
-                RouteTrimPresentation.DockedClause(three, new[] { false, false, true, false, true, false }, Names));
+                RouteTrimPresentation.DockedClause(three, Span(4300, 15800), Names));
             Assert.Equal(", 10m 0s of it docked at Depot A",
-                RouteTrimPresentation.DockedClause(three, new[] { true, false, true, false, false, false }, Names));
+                RouteTrimPresentation.DockedClause(three, Span(100, 11500), Names));
+        }
+
+        // catches (review of R15): the provenance clamp drops the last stop and the run
+        // ends at an earlier dock than the last ticked leg; the clause claimed the dock
+        // past that end, more docked time than the run (and its TransitSeconds) holds.
+        [Fact]
+        public void DockedClause_ClampDerivedEarlierEnd_LeavesLaterDocksOut()
+        {
+            List<RouteTrimSection> rows = FourRows();
+            var three = new List<RouteTrimSection>
+            {
+                rows[0], rows[1], rows[2],
+                new RouteTrimSection
+                {
+                    Kind = RouteTrimSectionKind.DockedStop, StartUT = 11500, DurationSeconds = 3300, ToEndpoint = Ep(2),
+                },
+                new RouteTrimSection
+                {
+                    Kind = RouteTrimSectionKind.Flight, StartUT = 14800, DurationSeconds = 1000,
+                    WindowId = "w-c", ToEndpoint = Ep(3),
+                },
+                new RouteTrimSection { Kind = RouteTrimSectionKind.Tail, StartUT = 15800, AlwaysExcluded = true },
+            };
+            // Every leg from A's undock ticked, but the clamp ends the run at B's dock.
+            RouteTrimPreview clamped = Span(4300, 11500);
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(three, clamped, Names));
+            Assert.True(RouteTrimService.DockedSecondsInsideSpan(three, clamped, null) <= clamped.TransitSeconds);
+            RouteTrimPreview whole = Span(100, 15800);
+            Assert.True(RouteTrimService.DockedSecondsInsideSpan(three, whole, null) <= whole.TransitSeconds);
         }
 
         // ------------------------------------------------------------------ result lines

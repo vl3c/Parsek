@@ -485,26 +485,67 @@ namespace Parsek.Tests.Logistics
             Assert.True(RouteTrimChoice.IsDefaultChoice(restored.Choice));
         }
 
-        // catches (R15): the time docked inside a ticked run counted wrong: a stop
-        // start's own depot or a dock after the end counted, a middle dock missed.
+        // catches (R15): the time docked inside a run counted wrong: a stop start's own
+        // depot or a dock after the end counted, a middle dock missed, or the ticks read
+        // instead of the route's real span (an end the clamp derives earlier).
         [Fact]
-        public void DockedSecondsInsideRun_CountsOnlyTheDocksBetweenTickedLegs()
+        public void DockedSecondsInsideSpan_CountsOnlyTheDocksInsideTheRealSpan()
         {
-            List<RouteTrimSection> two = Sections(F.BuildKscShuttleTree()).Rows;
+            RecordingTree twoTree = F.BuildKscShuttleTree();
+            List<RouteTrimSection> two = Sections(twoTree).Rows;
             var docked = new List<int>();
-            Assert.Equal(500.0, RouteTrimService.DockedSecondsInsideRun(two, new[] { true, false, true, false }, docked));
+            RouteTrimPreview whole = RouteTrimService.Preview(twoTree, Default());
+            Assert.True(whole.Eligible, whole.Refusal + " " + whole.RefusalDetail);
+            Assert.Equal(500.0, RouteTrimService.DockedSecondsInsideSpan(two, whole, docked));
             Assert.Equal(new[] { 1 }, docked);
-            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideRun(two, new[] { false, false, true, false }, null));
-            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideRun(two, new[] { true, false, false, false }, null));
-            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideRun(two, new bool[4], null));
+            Assert.True(500.0 <= whole.TransitSeconds);
+            // A stop start: its own depot ends at the span's start, outside.
+            RouteTrimPreview atB = RouteTrimService.Preview(twoTree, F.StopAt("w-b"));
+            Assert.True(atB.Eligible, atB.Refusal + " " + atB.RefusalDetail);
+            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideSpan(two, atB, null));
+            // No preview, or a refused one: nothing.
+            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideSpan(two, null, null));
+            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideSpan(two,
+                RouteTrimService.Preview(null, Default()), null));
+            Assert.Equal(0.0, RouteTrimService.DockedSecondsInsideSpan(null, whole, null));
 
-            List<RouteTrimSection> three = Sections(F.BuildKscShuttleTree(thirdStop: true)).Rows;
+            RecordingTree threeTree = F.BuildKscShuttleTree(thirdStop: true);
+            List<RouteTrimSection> three = Sections(threeTree).Rows;
+            RouteTrimPreview threeWhole = RouteTrimService.Preview(threeTree, Default());
+            Assert.True(threeWhole.Eligible, threeWhole.Refusal + " " + threeWhole.RefusalDetail);
             docked.Clear();
-            Assert.Equal(1000.0, RouteTrimService.DockedSecondsInsideRun(three,
-                new[] { true, false, true, false, true, false }, docked));
+            Assert.Equal(1000.0, RouteTrimService.DockedSecondsInsideSpan(three, threeWhole, docked));
             Assert.Equal(new[] { 1, 3 }, docked);
-            Assert.Equal(500.0, RouteTrimService.DockedSecondsInsideRun(three,
-                new[] { false, false, true, false, true, false }, null));
+            Assert.True(1000.0 <= threeWhole.TransitSeconds);
+            RouteTrimPreview threeAtB = RouteTrimService.Preview(threeTree, F.StopAt("w-b"));
+            Assert.True(threeAtB.Eligible, threeAtB.Refusal + " " + threeAtB.RefusalDetail);
+            Assert.Equal(500.0, RouteTrimService.DockedSecondsInsideSpan(three, threeAtB, null));
+            Assert.True(500.0 <= threeAtB.TransitSeconds);
+            // An end at the second stop: its own dock and later are outside.
+            RouteTrimPreview threeEndA = RouteTrimService.Preview(threeTree, F.EndAt("w-a"));
+            Assert.True(threeEndA.Eligible, threeEndA.Refusal + " " + threeEndA.RefusalDetail);
+            docked.Clear();
+            Assert.Equal(500.0, RouteTrimService.DockedSecondsInsideSpan(three, threeEndA, docked));
+            Assert.Equal(new[] { 1 }, docked);
+            Assert.True(500.0 <= threeEndA.TransitSeconds);
+        }
+
+        // catches (review of R15): the clamp drops the last stop, the analysis derives an
+        // earlier end, and the docked clause still counted the dock past it (more docked
+        // time than the run holds) because the third leg was ticked.
+        [Fact]
+        public void DockedSecondsInsideSpan_ClampDerivedEarlierEnd_ExcludesLaterDocks()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true, thirdWindow: F.KerbinFuelOnlyAtC());
+            List<RouteTrimSection> rows = Sections(tree).Rows;
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, F.StopAt("w-b"));
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+            Assert.Equal(F.DeliveryDockUT, preview.SpanEndUT);
+            var docked = new List<int>();
+            double seconds = RouteTrimService.DockedSecondsInsideSpan(rows, preview, docked);
+            Assert.Equal(0.0, seconds);
+            Assert.Empty(docked);
+            Assert.True(seconds <= preview.TransitSeconds);
         }
 
         // catches: a Mining row not read as the Harvest start, or a run ending on it.

@@ -294,10 +294,13 @@ replaced R11 and renamed the rows).
   <depot>, ...` / `Mining, then ...` for a depot or harvest Default origin, `Fly to the mining site`
   for the part before a mining stretch, `Load by mining on <body>` (`makes ...`); a leg's Cargo cell
   is what it loads and delivers there. Grey lines with no box: `Docked at <depot>` (`waiting time`;
-  `Start depot: <depot>` / `gives <cargo> each run` above the first ticked leg of a stop start) and
+  `Start depot: <depot>` / `gives <cargo> each run` above the first ticked leg of a stop start, when
+  that leg can start a route) and
   `After docking at <depot>` (`always left out: a route ends at its last dock`).
 - Under the rows: `Now: <from> -> <to>. Delivers ... One run takes ...` (with `, <time> of it docked
-  at <depot>` / `at stops` while a run still waits at a middle stop, R15), `After trim: ...` (the
+  at <depot>` / `at stops` while a run still waits at a middle stop, R15; counted over the docked
+  rows inside the previewed route's real span, `SpanStartUT` to `SpanEndUT`, so an end the
+  provenance clamp derives before the last ticked leg leaves the later docks out), `After trim: ...` (the
   preview, green label), and one amber line naming cargo that is no longer delivered or, for a
   mining start, that the ghost shows the miner working. An invalid selection replaces `After
   trim:` with the refusal sentence and greys `Apply`.

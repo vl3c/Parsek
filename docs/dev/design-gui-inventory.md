@@ -1586,11 +1586,11 @@ they arrive (owner ruling R15, 2026-12-13): the launch leg (`Launch from KSC, lo
 <stop>`, `... by grappling <vessel>` for a claw), a mining stretch (`Load by mining on <body>`),
 each with a tick box; and grey lines with no box (an empty Use cell): the docked time at a stop a
 leg leaves again (`Docked at <stop>`, Cargo `waiting time`; `Start depot: <stop>` / `gives <cargo>
-each run` above the first ticked leg of a stop start) and the time from the last dock on (`After
+each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`After
 docking at <stop>`). A create form starts with every leg ticked; a trim form with the route's
 current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
-delivers where, one run's time and the docked time inside it) or the selection's refusal, then at most one amber warning (a
+delivers where, one run's time and the docked time inside its real span) or the selection's refusal, then at most one amber warning (a
 delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
 confirm buttons with the reason as their hover. The window closes itself when a trim form's

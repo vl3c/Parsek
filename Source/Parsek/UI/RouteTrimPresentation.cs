@@ -83,7 +83,7 @@ namespace Parsek
             "Choose which part of the recorded flight this route repeats.";
 
         internal const string TailCargo = "always left out: a route ends at its last dock";
-        internal const string TailReason = "The flight after the last undock is never part of a route.";
+        internal const string TailReason = "The time after the last dock is never part of a route.";
         internal const string DockedReason = "Time docked is waiting time: it cannot be chosen.";
         internal const string DockedCargo = "waiting time";
         internal const string DockedHoverRule = "Time docked is waiting time: it cannot start or end a route.";
@@ -252,8 +252,9 @@ namespace Parsek
 
         /// <summary>
         /// True when docked row <paramref name="index"/> is the start depot of the ticked
-        /// run: the row directly below it is the first ticked row and is a Flight (a stop
-        /// start, or the flight leaving a mid-tree Default origin). Pure.
+        /// run: the row directly below it is the first ticked row and is a Flight that can
+        /// start a route (a stop start, or the flight leaving a mid-tree Default origin).
+        /// A first-ticked Flight that cannot start one leaves the docked row plain. Pure.
         /// </summary>
         internal static bool IsStartDepotRow(List<RouteTrimSection> rows, bool[] ticks, int index)
         {
@@ -261,6 +262,8 @@ namespace Parsek
                 return false;
             if (rows[index].Kind != RouteTrimSectionKind.DockedStop
                 || rows[index + 1].Kind != RouteTrimSectionKind.Flight)
+                return false;
+            if (!rows[index + 1].CanStartHere && !rows[index + 1].IsDefaultOrigin)
                 return false;
             if (ticks == null || index + 1 >= ticks.Length || !ticks[index + 1])
                 return false;
@@ -371,16 +374,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The docked-time clause of a result sentence (R15): the time docked strictly
-        /// inside the ticked run (<see cref="RouteTrimService.DockedSecondsInsideRun"/>),
-        /// <c>", 35s of it docked at Depot A"</c> for one stop, <c>", 1h 5m of it docked at
-        /// stops"</c> for several, empty when none. Pure.
+        /// The docked-time clause of a result sentence (R15): the time docked inside the
+        /// real span of <paramref name="preview"/>, the route the sentence describes
+        /// (<see cref="RouteTrimService.DockedSecondsInsideSpan"/>), <c>", 35s of it docked
+        /// at Depot A"</c> for one stop, <c>", 1h 5m of it docked at stops"</c> for several,
+        /// empty when none or for a null or refused preview. Pure.
         /// </summary>
-        internal static string DockedClause(List<RouteTrimSection> rows, bool[] ticks,
+        internal static string DockedClause(List<RouteTrimSection> rows, RouteTrimPreview preview,
             Func<RouteEndpoint, string> endpointName)
         {
             var docked = new List<int>();
-            double seconds = RouteTrimService.DockedSecondsInsideRun(rows, ticks, docked);
+            double seconds = RouteTrimService.DockedSecondsInsideSpan(rows, preview, docked);
             if (docked.Count == 0 || !(seconds > 0.0))
                 return string.Empty;
             string where = docked.Count == 1 ? Name(rows[docked[0]].ToEndpoint, endpointName) : "stops";
