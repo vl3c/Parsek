@@ -166,6 +166,22 @@ namespace Parsek
             float rl = Length(remembered);
             if (hasRemembered && rl > 1e-6f && !float.IsInfinity(rl))
                 return new Vector3(remembered.x / rl, remembered.y / rl, remembered.z / rl);
+            return RaiseToElevation(current, ToggleDefaultElevationDeg);
+        }
+
+        /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>
+        internal const float SoiSwingElevationDeg = 70f;
+
+        /// <summary>Real seconds the SOI turn takes.</summary>
+        internal const float SoiSwingSeconds = 2f;
+
+        /// <summary>
+        /// A unit horizon direction (x = east, y = up, z = north) on the bearing of
+        /// <paramref name="current"/> at <paramref name="elevationDeg"/> above the horizon; a
+        /// camera straight above or below the ghost takes the south bearing.
+        /// </summary>
+        internal static Vector3 RaiseToElevation(Vector3 current, float elevationDeg)
+        {
             float hx = current.x, hz = current.z;
             float hl = (float)Math.Sqrt(hx * hx + hz * hz);
             if (!(hl > 1e-4f) || float.IsInfinity(hl))
@@ -174,9 +190,49 @@ namespace Parsek
                 hz = -1f;
                 hl = 1f;
             }
-            double e = ToggleDefaultElevationDeg * Math.PI / 180.0;
+            double e = elevationDeg * Math.PI / 180.0;
             float c = (float)Math.Cos(e), sn = (float)Math.Sin(e);
             return new Vector3(hx / hl * c, sn, hz / hl * c);
+        }
+
+        /// <summary>
+        /// The view during the SOI turn at <paramref name="t"/> (0 = start, 1 = done), eased in
+        /// and out: a unit direction on the great circle from <paramref name="from"/> to
+        /// <paramref name="to"/>.
+        /// </summary>
+        internal static Vector3 SoiSwingDir(Vector3 from, Vector3 to, float t)
+        {
+            if (float.IsNaN(t) || t < 0f) t = 0f;
+            if (t > 1f) t = 1f;
+            float eased = t * t * (3f - 2f * t);
+            return SlerpUnit(from, to, eased);
+        }
+
+        /// <summary>Spherical interpolation between two directions, normalized (no Unity call).</summary>
+        internal static Vector3 SlerpUnit(Vector3 a, Vector3 b, float t)
+        {
+            float la = Length(a), lb = Length(b);
+            if (!(la > 1e-6f) || !(lb > 1e-6f))
+                return lb > 1e-6f ? new Vector3(b.x / lb, b.y / lb, b.z / lb) : new Vector3(0f, 1f, 0f);
+            Vector3 ua = new Vector3(a.x / la, a.y / la, a.z / la);
+            Vector3 ub = new Vector3(b.x / lb, b.y / lb, b.z / lb);
+            double dot = Math.Max(-1.0, Math.Min(1.0, Vector3.Dot(ua, ub)));
+            double omega = Math.Acos(dot);
+            double so = Math.Sin(omega);
+            Vector3 r;
+            if (so < 1e-5)
+            {
+                r = new Vector3(ua.x + (ub.x - ua.x) * t, ua.y + (ub.y - ua.y) * t, ua.z + (ub.z - ua.z) * t);
+                if (Length(r) < 1e-6f)
+                    return ub;
+            }
+            else
+            {
+                float wa = (float)(Math.Sin((1.0 - t) * omega) / so), wb = (float)(Math.Sin(t * omega) / so);
+                r = new Vector3(ua.x * wa + ub.x * wb, ua.y * wa + ub.y * wb, ua.z * wa + ub.z * wb);
+            }
+            float lr = Length(r);
+            return new Vector3(r.x / lr, r.y / lr, r.z / lr);
         }
 
         /// <summary>The angle between two directions in degrees (0 for a zero vector).</summary>

@@ -581,6 +581,64 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SoiTurn_EndsOnTheBearingRaisedAboveTheNewHorizon()
+        {
+            Vector3 from = new Vector3(0f, 0.2f, -1f);
+            Vector3 to = FarWatchCameraCarry.RaiseToElevation(from, FarWatchCameraCarry.SoiSwingElevationDeg);
+            FarWatchCameraCarry.HorizonAngles(to, out float p, out float hdg);
+            Close(FarWatchCameraCarry.SoiSwingElevationDeg, p, 3);
+            Close(180f, System.Math.Abs(hdg), 3);
+
+            FarWatchCameraCarry.HorizonAngles(FarWatchCameraCarry.SoiSwingDir(from, to, 0f), out float p0, out _);
+            FarWatchCameraCarry.HorizonAngles(from, out float pf, out _);
+            Close(pf, p0, 3);
+            Near(FarWatchCameraCarry.SoiSwingDir(from, to, 1f), to);
+            Near(FarWatchCameraCarry.SoiSwingDir(from, to, 5f), to);
+            Near(FarWatchCameraCarry.SoiSwingDir(from, to, float.NaN), FarWatchCameraCarry.SoiSwingDir(from, to, 0f));
+        }
+
+        [Fact]
+        public void SoiTurn_RisesSteadily_AndStaysUnit()
+        {
+            Vector3 from = new Vector3(1f, -0.3f, 0f);
+            Vector3 to = FarWatchCameraCarry.RaiseToElevation(from, FarWatchCameraCarry.SoiSwingElevationDeg);
+            float last = -90f;
+            for (int i = 0; i <= 20; i++)
+            {
+                Vector3 h = FarWatchCameraCarry.SoiSwingDir(from, to, i / 20f);
+                Close(1f, h.magnitude, 4);
+                FarWatchCameraCarry.HorizonAngles(h, out float p, out _);
+                Assert.True(p >= last - 1e-3f);
+                last = p;
+            }
+        }
+
+        [Fact]
+        public void SlerpUnit_OppositeAndEqualDirections_StayFinite()
+        {
+            Vector3 a = new Vector3(0f, 1f, 0f);
+            Near(FarWatchCameraCarry.SlerpUnit(a, a, 0.5f), a);
+            Vector3 m = FarWatchCameraCarry.SlerpUnit(a, new Vector3(0f, -1f, 0f), 0.5f);
+            Assert.False(float.IsNaN(m.x) || float.IsNaN(m.y) || float.IsNaN(m.z));
+        }
+
+        [Fact]
+        public void SoiTurn_IsTickedAfterTheWatchCamera_AndOnlyInAHeldFarWatch()
+        {
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string sample = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
+            Assert.StartsWith("{", sample);
+            Assert.Contains("TickSoiCameraSwing();", sample);
+            string tick = FarWatchSource.Body(ctl, "private void TickSoiCameraSwing()");
+            Assert.Contains("if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost)", tick);
+            Assert.Contains("FlightGlobals.getMainBody((Vector3d)pivot.position)", tick);
+            Assert.Contains("FarWatchCameraCarry.SoiSwingDir(soiSwingFrom, soiSwingTo, t)", tick);
+            Assert.Contains("CameraDrone.Is(active)", tick);
+            string toggle = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
+            Assert.Contains("soiSwingActive = false;", toggle);
+        }
+
+        [Fact]
         public void HorizonBasis_IsOrthonormal_AndAnglesReadNorthAndEast()
         {
             Vector3 body = new Vector3(100f, -50f, 20f);

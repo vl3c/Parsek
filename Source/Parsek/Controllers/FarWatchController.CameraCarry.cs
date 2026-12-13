@@ -105,6 +105,12 @@ namespace Parsek
         private Vector3 toggleViewFreeDir, toggleViewLockedDir;
         private float toggleViewFreeDist, toggleViewLockedDist;
 
+        // The SOI turn (7.7): the body under the watched ghost last frame, and a turn under way.
+        private string soiSwingLastBody;
+        private bool soiSwingActive;
+        private float soiSwingStartReal, soiSwingDist;
+        private Vector3 soiSwingFrom, soiSwingTo;
+
         /// <summary>
         /// The drone's AUTO camera mode for <c>FlightCamera.GetAutoModeForVessel</c> (7.7, the
         /// frame hold): while a far watch watches a ghost, the frame stock picked when the hold
@@ -188,6 +194,11 @@ namespace Parsek
             {
                 ParsekLog.Info(CameraTag, "far watch camera mode toggle: no horizon at the pivot; stock's angles kept to=" + to);
                 return false;
+            }
+            if (soiSwingActive)
+            {
+                soiSwingActive = false;
+                ParsekLog.Info(CameraTag, "far watch camera SOI turn stopped: V pressed");
             }
             if (from == WatchCameraMode.HorizonLocked)
             {
@@ -441,8 +452,85 @@ namespace Parsek
         /// LateUpdate: a few frames after a carry, the view the camera shows relative to the ghost
         /// against the carried one (<c>deltaDeg</c>), measured from the camera stock placed.
         /// </summary>
+        /// <summary>
+        /// Once per frame after the watch camera (7.7, owner 2026-12-13): when the watched ghost
+        /// enters another body's SOI during a held far watch, the camera turns over
+        /// <see cref="FarWatchCameraCarry.SoiSwingSeconds"/> from the view on screen to the same
+        /// bearing at <see cref="FarWatchCameraCarry.SoiSwingElevationDeg"/> above the ghost's
+        /// new horizon, so the new body is in view behind and below the ghost. The distance is
+        /// kept. Off outside a held far watch.
+        /// </summary>
+        private void TickSoiCameraSwing()
+        {
+            if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost)
+            {
+                if (soiSwingActive)
+                    ParsekLog.Info(CameraTag, "far watch camera SOI turn stopped: the hold ended");
+                soiSwingLastBody = null;
+                soiSwingActive = false;
+                return;
+            }
+            FlightCamera cam = FlightCamera.fetch;
+            Transform pivot = cam != null ? cam.GetPivot() : null;
+            if (pivot == null)
+                return;
+            CelestialBody body = FlightGlobals.getMainBody((Vector3d)pivot.position);
+            if (body == null)
+                return;
+            string bodyName = body.bodyName;
+            if (soiSwingLastBody == null)
+            {
+                soiSwingLastBody = bodyName;
+                return;
+            }
+            if (!string.Equals(bodyName, soiSwingLastBody, StringComparison.Ordinal))
+            {
+                string fromBody = soiSwingLastBody;
+                soiSwingLastBody = bodyName;
+                Vector3 dir;
+                float dist;
+                if (!TryReadCameraHorizon(cam, out dir, out dist))
+                {
+                    ParsekLog.Info(CameraTag, "far watch camera SOI turn skipped: no horizon at the pivot from="
+                        + fromBody + " to=" + bodyName);
+                    return;
+                }
+                soiSwingActive = true;
+                soiSwingStartReal = ReadRealtimeCore();
+                soiSwingDist = dist;
+                soiSwingFrom = dir;
+                soiSwingTo = FarWatchCameraCarry.RaiseToElevation(dir, FarWatchCameraCarry.SoiSwingElevationDeg);
+                float fp, fh, tp, th;
+                FarWatchCameraCarry.HorizonAngles(soiSwingFrom, out fp, out fh);
+                FarWatchCameraCarry.HorizonAngles(soiSwingTo, out tp, out th);
+                ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
+                    "far watch camera SOI turn: from={0} to={1} fromHorizonPitch={2:F1} fromHorizonHdg={3:F1} toHorizonPitch={4:F1} toHorizonHdg={5:F1} dist={6:F1} seconds={7:F1} ghost={8}",
+                    fromBody, bodyName, fp, fh, tp, th, dist, FarWatchCameraCarry.SoiSwingSeconds, host.WatchedRecordingIndex));
+            }
+            if (!soiSwingActive)
+                return;
+            float t = (ReadRealtimeCore() - soiSwingStartReal) / FarWatchCameraCarry.SoiSwingSeconds;
+            Vector3 h = FarWatchCameraCarry.SoiSwingDir(soiSwingFrom, soiSwingTo, t);
+            Vector3 up, north, east;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (active == null || !CameraDrone.Is(active) || !TryHorizonAt(pivot.position, out up, out north, out east))
+                return;
+            Vector3 world = FarWatchCameraCarry.FromHorizon(h, up, north, east) * soiSwingDist;
+            FarWatchCameraFrame frame;
+            string autoMode;
+            float p, hd, d;
+            bool applied = TryWriteCarriedView(cam, active, world, out frame, out autoMode, out p, out hd, out d);
+            if (t >= 1f || !applied)
+            {
+                soiSwingActive = false;
+                ParsekLog.Info(CameraTag, "far watch camera SOI turn done: body=" + bodyName + " applied=" + applied
+                    + " frame=" + FarWatchCameraCarry.FrameToken(frame) + " autoMode=" + autoMode);
+            }
+        }
+
         internal void SampleCameraCarry()
         {
+            TickSoiCameraSwing();
             if (!cameraCheckPending)
                 return;
             int frames = ReadFrameCountCore() - cameraCheckArmedFrame;
