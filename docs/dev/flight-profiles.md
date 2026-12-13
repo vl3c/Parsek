@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 175 |
 | seam-only lanes | 662 |
-| LIVE-PROVEN date in status row | 715 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 716 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -145,7 +145,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RL | 1 | - | 1 | - | - | - | 1 |
 | RLH | 9 | - | 8 | 1 | - | - | 9 |
 | RR | 1 | - | 1 | - | - | - | 1 |
-| RS | 2 | - | 2 | - | - | - | 1 |
+| RS | 2 | - | 2 | - | - | - | 2 |
 | RSC | 3 | - | 3 | - | - | - | 3 |
 | RSF | 1 | - | 1 | - | - | - | 1 |
 | RSQ | 5 | - | - | 5 | - | - | 5 |
@@ -409,7 +409,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 557 | 143 | 486 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +120 |
+| Kerbin | 557 | 143 | 487 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +120 |
 | Mun | 88 | 15 | 78 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +23 |
 | Minmus | 15 | 5 | 11 | V 6, B 5, AP 1, GA 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2147,7 +2147,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | RS-1-relay-route-endpoint-lost-rescan | nightly | rover-relay-c-recorded +inj res... | seam | Kerbin | save, warp, time-jump, scene-change | - | LIVE-PROVEN 2026-10-25 |
-| RS-2-route-rewind-respawned-depot-runway-rover | nightly | miner-rover-relay | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | AUTHORED 2026-12-13, NEVER FLOWN |
+| RS-2-route-rewind-respawned-depot-runway-rover | nightly | miner-rover-relay | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-13 |
 
 ### RSC (3)
 
