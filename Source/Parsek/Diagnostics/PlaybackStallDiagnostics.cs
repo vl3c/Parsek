@@ -234,7 +234,7 @@ namespace Parsek
                 if (IsFrameGap(gapSeconds))
                 {
                     bool passInGap = PassBelongsToGap(lastPass, lastFrame);
-                    ParsekLog.WarnRateLimited("Diagnostics", GapRateLimitKey,
+                    ParsekLog.InfoRateLimited("Diagnostics", GapRateLimitKey,
                         FormatFrameGap(gapSeconds, lastFrame, frame,
                             gc0 - lastGc0, gc1 - lastGc1, gc2 - lastGc2,
                             GC.GetTotalMemory(false), passInGap, lastPass),

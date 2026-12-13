@@ -203,7 +203,7 @@ namespace Parsek.Tests
             };
             Assert.True(dog.TickAt(33673, 101, 52, 10, 4, pass));
 
-            Assert.Contains(logLines, l => l.Contains("[WARN][Diagnostics]")
+            Assert.Contains(logLines, l => l.Contains("[INFO][Diagnostics]")
                 && l.Contains("Frame gap: 23.67s between flight Updates (frame 100 -> 101) gc0=+2 gc1=+0 gc2=+1 managedHeap=")
                 && l.Contains("; playbackFlagsPass total=23673.0ms slowest=23670.5ms index=57 rec=7675375c ")
                 && l.Contains("spawn=23670.0ms")

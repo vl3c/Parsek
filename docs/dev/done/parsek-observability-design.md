@@ -247,9 +247,9 @@ The Stopwatch overhead is ~50ns per Start/Stop call. With 6 measurement pairs pe
 
 `[Parsek][WARN][Diagnostics] Playback flags pass slow: total={ms}ms setup={ms}ms recordings={n} slowest={ms}ms index={i} rec={id} (pre={ms}ms spawn={ms}ms commnet={ms}ms flags={ms}ms) gc0=+{n} gc1=+{n} gc2=+{n} frame={frame}`
 
-`FrameGapWatchdog` (same file) ticks at the top of `ParsekFlight.Update` (after the scene-change early-out; one instance per flight scene, whose first tick only sets the baseline) and warns when the real time since the previous tick exceeds 2 s (`WarnRateLimited`, key `frame-gap`, 5 s), with the GC deltas across the gap, `GC.GetTotalMemory(false)` and, when the previous tick's frame ran the flags pass (the pass runs later in the same Update, so it lies inside the gap), that pass's numbers:
+`FrameGapWatchdog` (same file) ticks at the top of `ParsekFlight.Update` (after the scene-change early-out; one instance per flight scene, whose first tick only sets the baseline) and logs (Info, not Warn: an alt-tab or a long save also leaves a gap) when the real time since the previous tick exceeds 2 s (`WarnRateLimited`, key `frame-gap`, 5 s), with the GC deltas across the gap, `GC.GetTotalMemory(false)` and, when the previous tick's frame ran the flags pass (the pass runs later in the same Update, so it lies inside the gap), that pass's numbers:
 
-`[Parsek][WARN][Diagnostics] Frame gap: {s}s between flight Updates (frame {a} -> {b}) gc0=+{n} gc1=+{n} gc2=+{n} managedHeap={MiB}MiB; playbackFlagsPass total={ms}ms slowest={ms}ms index={i} rec={id} (pre=... spawn=... commnet=... flags=...) recordings={n} passGc0=+{n} passGc1=+{n} passGc2=+{n}` (or `; playbackFlagsPass=none-in-gap`).
+`[Parsek][INFO][Diagnostics] Frame gap: {s}s between flight Updates (frame {a} -> {b}) gc0=+{n} gc1=+{n} gc2=+{n} managedHeap={MiB}MiB; playbackFlagsPass total={ms}ms slowest={ms}ms index={i} rec={id} (pre=... spawn=... commnet=... flags=...) recordings={n} passGc0=+{n} passGc1=+{n} passGc2=+{n}` (or `; playbackFlagsPass=none-in-gap`).
 
 A gap with the pass total near the gap names a Parsek stall and its recording; a gap with `gc2=+1` and a small pass total names a full collection; a gap with neither is a stall elsewhere (stock, another mod, a synchronous save, or a window that stopped updating).
 
