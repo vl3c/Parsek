@@ -281,5 +281,18 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(RouteBackingMission.CollectDroppedStopDockUTs(tree, keptA, RouteTrimTests.StartUndockUT));
             Assert.Empty(RouteBackingMission.CollectDroppedStopDockUTs(tree, lastOnly, double.NaN));
         }
+
+        // catches: a claw grab between the start and the last stop read as a dropped stop,
+        // hiding the grabbed object (an asteroid being drilled) on a trimmed route's ghost
+        // while the Default route on the same tree still draws it.
+        [Fact]
+        public void CollectDroppedStopDockUTs_SkipsAClawGrab()
+        {
+            RecordingTree tree = DroppedMiddleStopTree();
+            tree.Recordings["dockedA"].RouteConnectionWindows[0].TransferKind = RouteConnectionKind.Grapple;
+            var lastOnly = new List<RouteStop> { new RouteStop { RecordedDockUT = RouteTrimTests.ThirdDockUT } };
+
+            Assert.Empty(RouteBackingMission.CollectDroppedStopDockUTs(tree, lastOnly, RouteTrimTests.StartUndockUT));
+        }
     }
 }

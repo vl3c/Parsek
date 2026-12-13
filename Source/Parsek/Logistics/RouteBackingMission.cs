@@ -1740,7 +1740,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// The docks of a trimmed route's dropped stops, read from the tree: the dock UT of
         /// every complete route connection window on the transporter's line (the ancestry of
-        /// the Dock branch point at the last kept stop) that the transport docked after
+        /// the Dock branch point at the last kept stop; docking-port windows only, a claw grab
+        /// is never a dropped stop) that the transport docked after
         /// <paramref name="loopStartUT"/> and before the last kept stop, and that is not a
         /// kept stop's dock. These are the stops the provenance clamp dropped (nothing left
         /// to load or deliver there); the transport still docks there in the recording, so
@@ -1768,7 +1769,10 @@ namespace Parsek.Logistics
                 for (int w = 0; w < windows.Count; w++)
                 {
                     RouteConnectionWindow win = windows[w];
-                    if (win == null || !win.IsComplete)
+                    // A claw grab is never read as a dropped stop: an empty grab (an asteroid
+                    // capture, a derelict tug) was never a stop at all (the analysis drops it
+                    // before the clamp), and its grabbed object stays drawn on the ghost.
+                    if (win == null || !win.IsComplete || win.TransferKind == RouteConnectionKind.Grapple)
                         continue;
                     double ut = win.DockUT;
                     if (double.IsNaN(ut) || double.IsInfinity(ut) || !(ut > loopStartUT) || !(ut < before))
