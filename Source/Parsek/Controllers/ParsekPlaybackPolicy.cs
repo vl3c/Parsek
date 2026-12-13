@@ -221,6 +221,7 @@ namespace Parsek
             int terminated = 0;
             int stockDeleted = 0;
             int debrisGone = 0;
+            int handedOn = 0;
             int skippedTimelineInactive = 0;
             int staleStampOtherLaunch = 0;
             List<RecordingTree> pickUpSearchTrees = null;
@@ -349,6 +350,22 @@ namespace Parsek
                     continue;
                 }
 
+                // A later recording continues this vessel and owns its ending (the terminal
+                // spawn is superseded): the vessel left with that flight, which records what
+                // became of it (a recovery, a crash). This recording never spawns again, so the
+                // gone vessel is no death of it. Clear the claim without counting one (todo
+                // SPAWN-DEATH-ON-SUPERSEDED-CLAIM: since #3142 a version 1 to 3 row continues
+                // in a new segment, so its claim outlived the segment's recovery).
+                if (TryClearSupersededSpawnClaim(rec, out uint supersededOldPid))
+                {
+                    handedOn++;
+                    ParsekLog.Info("Policy",
+                        $"Spawned vessel continued by a later recording: #{i} \"{rec.VesselName}\" " +
+                        $"pid={supersededOldPid} supersededBy={rec.TerminalSpawnSupersededByRecordingId} " +
+                        "- spawn claim cleared, no spawn death counted, no respawn");
+                    continue;
+                }
+
                 // The persisted death count already reached the cap (an abandon from an
                 // earlier scene, restored with the count): keep it abandoned without
                 // counting the same loss again.
@@ -421,12 +438,13 @@ namespace Parsek
             }
 
             if (detected > 0 || recovered > 0 || terminated > 0 || abandoned > 0 || stockDeleted > 0
-                || debrisGone > 0)
+                || debrisGone > 0 || handedOn > 0)
                 ParsekLog.Info("Policy",
                     $"RunSpawnDeathChecks: {detected} death(s) detected, {abandoned} abandoned, " +
                     $"{recovered} recovered, {terminated} terminated by the player, " +
                     $"{stockDeleted} deleted by stock (predicted touchdown), " +
                     $"{debrisGone} spawned debris gone, " +
+                    $"{handedOn} continued by a later recording, " +
                     $"{staleStampOtherLaunch} adoption stamp(s) held by another launch");
             if (skippedTimelineInactive > 0)
                 ParsekLog.VerboseRateLimited("Policy", "spawn-death-skip-timeline-inactive",
@@ -626,6 +644,24 @@ namespace Parsek
             if (rec == null || !rec.IsDebris)
                 return false;
             rec.MarkSpawnedDebrisGone();
+            return true;
+        }
+
+        /// <summary>
+        /// The superseded half of <see cref="RunSpawnDeathChecks"/>: a recording whose terminal
+        /// spawn a later recording of the same vessel superseded
+        /// (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>) never spawns again,
+        /// so its gone vessel is handed on, not dead. Clears the spawn claim and leaves the
+        /// death count, <see cref="Recording.SpawnAttempts"/> and the abandon flag alone.
+        /// Returns false (nothing touched) when the spawn is not superseded. Pure.
+        /// </summary>
+        internal static bool TryClearSupersededSpawnClaim(Recording rec, out uint priorSpawnedPid)
+        {
+            priorSpawnedPid = rec != null ? rec.SpawnedVesselPersistentId : 0u;
+            if (rec == null || string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
+                return false;
+            rec.VesselSpawned = false;
+            rec.SpawnedVesselPersistentId = 0;
             return true;
         }
 

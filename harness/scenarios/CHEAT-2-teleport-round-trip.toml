@@ -93,8 +93,13 @@ D14 = ["sandbox", "scene-flight", "scene-ksc", "ike"]
 [expectations]
 allowedAnomalies = []
 
+# 2 since #3142 (todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 1): the probe's committed row was
+# committed under split rules v1, so the flight restore on the return load continues in a
+# new segment of the active tree, whose sidecar the quit save writes; the committed
+# recordings stay 1 (the round-trip equality line still pins them). Re-pinned 2026-12-13
+# off the nightly `2026-12-13_0313`.
 [expectations.recordings]
-count = { min = 1, max = 1 }
+count = { min = 2, max = 2 }
 
 [expectations.logContracts]
 required = [

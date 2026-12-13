@@ -75,8 +75,11 @@ D14 = ["ike", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The three committed recordings (two chain pieces and one debris); nothing records.
-count = { min = 3, max = 3 }
+# The three committed recordings (two chain pieces and one debris), plus since #3142 the
+# resumed-spawn segment the restore of the version-1 chain tip starts on the F9 reload (todo
+# COMMITTED-ROW-IMMUTABILITY-GAPS gap 1; re-pinned 2026-12-13 off the nightly
+# `2026-12-13_0325`).
+count = { min = 4, max = 4 }
 
 [expectations.recordings.structure]
 # REPORT-ONLY until a reading run matches the windows; arming is the operator's call.
