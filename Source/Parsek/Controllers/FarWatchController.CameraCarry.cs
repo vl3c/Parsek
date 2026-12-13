@@ -103,12 +103,20 @@ namespace Parsek
         // unit direction from the ghost to the camera in the ghost's horizon basis, and the distance.
         private bool toggleViewFreeValid, toggleViewLockedValid;
         private Vector3 toggleViewFreeDir, toggleViewLockedDir;
-        private float toggleViewFreeDist, toggleViewLockedDist;
+
+        // The view hold's last write: the mode, stock's angles, the frame and horizon they were
+        // written against, and the camera target, so the next frame can read the player's turn.
+        private bool viewHoldWritten;
+        private WatchCameraMode viewHoldMode;
+        private float viewHoldWrotePitch, viewHoldWroteHdg;
+        private Quaternion viewHoldWroteFrame;
+        private Vector3 viewHoldUp, viewHoldNorth, viewHoldEast;
+        private Transform viewHoldTarget;
 
         // The SOI turn (7.7): the body under the watched ghost last frame, and a turn under way.
         private string soiSwingLastBody;
         private bool soiSwingActive;
-        private float soiSwingStartReal, soiSwingDist;
+        private float soiSwingStartReal;
         private Vector3 soiSwingFrom, soiSwingTo;
 
         /// <summary>
@@ -125,8 +133,134 @@ namespace Parsek
             lastHeldDroneFrameKey = null;
             lastStockDroneFrameKey = null;
             toggleViewFreeValid = toggleViewLockedValid = false;
+            viewHoldWritten = false;
+            viewHoldTarget = null;
             soiSwingLastBody = null;
             soiSwingActive = false;
+        }
+
+        private bool HasModeView(WatchCameraMode mode)
+        {
+            return mode == WatchCameraMode.HorizonLocked ? toggleViewLockedValid : toggleViewFreeValid;
+        }
+
+        private Vector3 ModeView(WatchCameraMode mode)
+        {
+            return mode == WatchCameraMode.HorizonLocked ? toggleViewLockedDir : toggleViewFreeDir;
+        }
+
+        private void SetModeView(WatchCameraMode mode, Vector3 horizonDir)
+        {
+            if (mode == WatchCameraMode.HorizonLocked)
+            {
+                toggleViewLockedValid = true;
+                toggleViewLockedDir = horizonDir;
+            }
+            else
+            {
+                toggleViewFreeValid = true;
+                toggleViewFreeDir = horizonDir;
+            }
+        }
+
+        /// <summary>
+        /// The view hold (7.7, owner 2026-12-13: keep the same camera angle relative to the
+        /// planet). Stock keeps its angles fixed in its frame, the stars in ORBITAL, so the ground
+        /// turned under a still camera as the ghost orbited, fastest under warp. While a far watch
+        /// holds the drone's frame, each watch camera mode keeps one view relative to the ghost's
+        /// horizon (east, up, north). Every Update, before stock's LateUpdate applies the mouse,
+        /// the hold reads what the player turned since its last write (stock's angles against the
+        /// frame and horizon they were written in; not across a camera re-target, which writes
+        /// compensated angles of its own) and writes that view again in the drone's current
+        /// frame. The zoom stays stock's.
+        /// </summary>
+        internal void TickCameraViewHold()
+        {
+            if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost)
+            {
+                viewHoldWritten = false;
+                return;
+            }
+            FlightCamera cam = FlightCamera.fetch;
+            Transform pivot = cam != null ? cam.GetPivot() : null;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (pivot == null || active == null || !CameraDrone.Is(active))
+            {
+                viewHoldWritten = false;
+                return;
+            }
+            WatchCameraMode mode = host.WatchCameraModeForFarWatch;
+            if (viewHoldWritten && mode == viewHoldMode && cam.Target == viewHoldTarget)
+            {
+                if (FarWatchCameraCarry.CameraAnglesMoved(viewHoldWrotePitch, viewHoldWroteHdg, cam.camPitch, cam.camHdg))
+                {
+                    Vector3 turned = FarWatchCameraCarry.ToHorizon(
+                        FarWatchCameraCarry.ComposeOffsetDir(viewHoldWroteFrame, cam.camPitch, cam.camHdg),
+                        viewHoldUp, viewHoldNorth, viewHoldEast);
+                    SetModeView(mode, turned);
+                    float tp, th;
+                    FarWatchCameraCarry.HorizonAngles(turned, out tp, out th);
+                    ParsekLog.VerboseRateLimited(CameraTag, "view-hold-turned", string.Format(CultureInfo.InvariantCulture,
+                        "far watch camera view turned by the player: mode={0} horizonPitch={1:F1} horizonHdg={2:F1}",
+                        mode, tp, th), 1.0);
+                }
+            }
+            else if (viewHoldWritten && mode == viewHoldMode)
+            {
+                ParsekLog.Verbose(CameraTag, "far watch camera view kept across a camera re-target: mode=" + mode);
+            }
+            if (!HasModeView(mode))
+            {
+                Vector3 dir;
+                float dist;
+                if (!TryReadCameraHorizon(cam, out dir, out dist))
+                {
+                    viewHoldWritten = false;
+                    return;
+                }
+                SetModeView(mode, dir);
+                float sp, sh;
+                FarWatchCameraCarry.HorizonAngles(dir, out sp, out sh);
+                ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
+                    "far watch camera view hold started: mode={0} horizonPitch={1:F1} horizonHdg={2:F1} ghost={3}",
+                    mode, sp, sh, host.WatchedRecordingIndex));
+            }
+            WriteHeldView(cam, active, pivot, mode);
+        }
+
+        /// <summary>
+        /// Writes mode <paramref name="mode"/>'s view in the drone's frame at the current horizon
+        /// and records the write for the next frame's read. False (nothing recorded) when the
+        /// pivot has no horizon or the camera mode has no modelled frame.
+        /// </summary>
+        private bool WriteHeldView(FlightCamera cam, Vessel active, Transform pivot, WatchCameraMode mode)
+        {
+            Vector3 up, north, east;
+            if (!TryHorizonAt(pivot.position, out up, out north, out east))
+            {
+                viewHoldWritten = false;
+                return false;
+            }
+            Vector3 world = FarWatchCameraCarry.FromHorizon(ModeView(mode), up, north, east);
+            FarWatchCameraFrame frame;
+            string autoMode;
+            float p, h, d;
+            Quaternion f;
+            if (!TryWriteView(cam, active, world, false, out frame, out autoMode, out p, out h, out d, out f))
+            {
+                viewHoldWritten = false;
+                return false;
+            }
+            viewHoldWritten = true;
+            viewHoldMode = mode;
+            viewHoldWrotePitch = cam.camPitch;
+            viewHoldWroteHdg = cam.camHdg;
+            viewHoldWroteFrame = f;
+            viewHoldUp = up;
+            viewHoldNorth = north;
+            viewHoldEast = east;
+            viewHoldTarget = cam.Target;
+            return true;
         }
 
         /// <summary>
@@ -207,51 +341,37 @@ namespace Parsek
             Transform pivot = cam != null ? cam.GetPivot() : null;
             if (pivot == null || active == null || !CameraDrone.Is(active))
                 return false;
-            Vector3 currentDir;
-            float currentDist;
-            if (!TryReadCameraHorizon(cam, out currentDir, out currentDist))
-            {
-                ParsekLog.Info(CameraTag, "far watch camera mode toggle: no horizon at the pivot; stock's angles kept to=" + to);
-                return false;
-            }
             if (soiSwingActive)
             {
                 soiSwingActive = false;
                 ParsekLog.Info(CameraTag, "far watch camera SOI turn stopped: V pressed");
             }
-            if (from == WatchCameraMode.HorizonLocked)
+            // The view hold kept the view of the mode being left up to the last frame; the camera
+            // already carries the near watch's toggle restore here, so it is read only when the
+            // hold has not started.
+            if (!HasModeView(from))
             {
-                toggleViewLockedValid = true;
-                toggleViewLockedDir = currentDir;
-                toggleViewLockedDist = currentDist;
+                Vector3 seen;
+                float seenDist;
+                if (!TryReadCameraHorizon(cam, out seen, out seenDist))
+                {
+                    ParsekLog.Info(CameraTag, "far watch camera mode toggle: no horizon at the pivot; stock's angles kept to=" + to);
+                    return false;
+                }
+                SetModeView(from, seen);
             }
-            else
-            {
-                toggleViewFreeValid = true;
-                toggleViewFreeDir = currentDir;
-                toggleViewFreeDist = currentDist;
-            }
-            bool remembered = to == WatchCameraMode.HorizonLocked ? toggleViewLockedValid : toggleViewFreeValid;
-            Vector3 rememberedDir = to == WatchCameraMode.HorizonLocked ? toggleViewLockedDir : toggleViewFreeDir;
-            float dist = remembered
-                ? (to == WatchCameraMode.HorizonLocked ? toggleViewLockedDist : toggleViewFreeDist)
-                : currentDist;
+            Vector3 currentDir = ModeView(from);
+            bool remembered = HasModeView(to);
+            Vector3 rememberedDir = ModeView(to);
             Vector3 h = FarWatchCameraCarry.ToggleTargetHorizonDir(remembered, rememberedDir, currentDir);
-            Vector3 up, north, east;
-            if (!TryHorizonAt(pivot.position, out up, out north, out east))
-                return false;
-            Vector3 world = FarWatchCameraCarry.FromHorizon(h, up, north, east) * dist;
-            FarWatchCameraFrame frame;
-            string autoMode;
-            float p, hd, d;
-            bool applied = TryWriteCarriedView(cam, active, world, out frame, out autoMode, out p, out hd, out d);
+            SetModeView(to, h);
+            bool applied = WriteHeldView(cam, active, pivot, to);
             float fromPitch, fromHdg, toPitch, toHdg;
             FarWatchCameraCarry.HorizonAngles(currentDir, out fromPitch, out fromHdg);
             FarWatchCameraCarry.HorizonAngles(h, out toPitch, out toHdg);
             ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
-                "far watch camera mode toggle: from={0} to={1} view={2} autoMode={3} frame={4} fromHorizonPitch={5:F1} fromHorizonHdg={6:F1} toHorizonPitch={7:F1} toHorizonHdg={8:F1} dist={9:F1} applied={10}",
-                from, to, remembered ? "remembered" : "default", autoMode, FarWatchCameraCarry.FrameToken(frame),
-                fromPitch, fromHdg, toPitch, toHdg, dist, applied));
+                "far watch camera mode toggle: from={0} to={1} view={2} fromHorizonPitch={3:F1} fromHorizonHdg={4:F1} toHorizonPitch={5:F1} toHorizonHdg={6:F1} applied={7}",
+                from, to, remembered ? "remembered" : "default", fromPitch, fromHdg, toPitch, toHdg, applied));
             return applied;
         }
 
@@ -263,7 +383,16 @@ namespace Parsek
         private bool TryWriteCarriedView(FlightCamera cam, Vessel active, Vector3 worldOffset,
             out FarWatchCameraFrame frame, out string autoMode, out float pitchRad, out float hdgRad, out float dist)
         {
+            Quaternion f;
+            return TryWriteView(cam, active, worldOffset, true, out frame, out autoMode, out pitchRad, out hdgRad, out dist, out f);
+        }
+
+        private bool TryWriteView(FlightCamera cam, Vessel active, Vector3 worldOffset, bool setDistance,
+            out FarWatchCameraFrame frame, out string autoMode, out float pitchRad, out float hdgRad, out float dist,
+            out Quaternion f)
+        {
             pitchRad = hdgRad = dist = 0f;
+            f = Quaternion.identity;
             FlightCamera.Modes autoFor = FlightCamera.GetAutoModeForVessel(active);
             autoMode = autoFor.ToString();
             frame = FarWatchCameraCarry.ResolveFrame(cam.mode, autoFor);
@@ -276,12 +405,13 @@ namespace Parsek
             if (cam.mode == FlightCamera.Modes.AUTO && cam.autoMode != autoFor)
                 cam.autoMode = autoFor;
             SetFrameBlendDone(cam);
-            Quaternion f = FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS);
+            f = FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS);
             if (!FarWatchCameraCarry.TryDecomposeOffset(f, worldOffset, out pitchRad, out hdgRad, out dist))
                 return false;
             cam.camPitch = pitchRad;
             cam.camHdg = hdgRad;
-            cam.SetDistance(dist);
+            if (setDistance)
+                cam.SetDistance(dist);
             return true;
         }
 
@@ -506,6 +636,7 @@ namespace Parsek
             {
                 string fromBody = soiSwingLastBody;
                 soiSwingLastBody = bodyName;
+                WatchCameraMode swingMode = host.WatchCameraModeForFarWatch;
                 Vector3 dir;
                 float dist;
                 if (!TryReadCameraHorizon(cam, out dir, out dist))
@@ -514,9 +645,10 @@ namespace Parsek
                         + fromBody + " to=" + bodyName);
                     return;
                 }
+                if (HasModeView(swingMode))
+                    dir = ModeView(swingMode);
                 soiSwingActive = true;
                 soiSwingStartReal = ReadRealtimeCore();
-                soiSwingDist = dist;
                 soiSwingFrom = dir;
                 soiSwingTo = FarWatchCameraCarry.RaiseToElevation(dir, FarWatchCameraCarry.SoiSwingElevationDeg);
                 float fp, fh, tp, th;
@@ -529,21 +661,13 @@ namespace Parsek
             if (!soiSwingActive)
                 return;
             float t = (ReadRealtimeCore() - soiSwingStartReal) / FarWatchCameraCarry.SoiSwingSeconds;
-            Vector3 h = FarWatchCameraCarry.SoiSwingDir(soiSwingFrom, soiSwingTo, t);
-            Vector3 up, north, east;
-            Vessel active = FlightGlobals.ActiveVessel;
-            if (active == null || !CameraDrone.Is(active) || !TryHorizonAt(pivot.position, out up, out north, out east))
-                return;
-            Vector3 world = FarWatchCameraCarry.FromHorizon(h, up, north, east) * soiSwingDist;
-            FarWatchCameraFrame frame;
-            string autoMode;
-            float p, hd, d;
-            bool applied = TryWriteCarriedView(cam, active, world, out frame, out autoMode, out p, out hd, out d);
-            if (t >= 1f || !applied)
+            WatchCameraMode mode = host.WatchCameraModeForFarWatch;
+            // The view hold writes the turned view in the drone's frame from the next Update.
+            SetModeView(mode, FarWatchCameraCarry.SoiSwingDir(soiSwingFrom, soiSwingTo, t));
+            if (t >= 1f)
             {
                 soiSwingActive = false;
-                ParsekLog.Info(CameraTag, "far watch camera SOI turn done: body=" + bodyName + " applied=" + applied
-                    + " frame=" + FarWatchCameraCarry.FrameToken(frame) + " autoMode=" + autoMode);
+                ParsekLog.Info(CameraTag, "far watch camera SOI turn done: body=" + bodyName + " mode=" + mode);
             }
         }
 

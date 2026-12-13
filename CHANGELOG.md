@@ -16,8 +16,8 @@ Not released yet.
   (WATCH-CAMERA-SOI-TURN)
 - **A watched ship in orbit no longer freezes over the ground** between two recordings of its
   flight. (FAR-WATCH-UNFINISHED-END-HOLD-FREEZES)
-- **A rewatch or far watch keeps its camera frame across mission segments;** V switches frame and
-  returns to the angle you last had in it. (REWATCH-CAMERA-FRAME-SWINGS)
+- **A rewatch or far watch keeps your camera angle to the planet below;** Free and Horizon each
+  keep the view you set, and V returns to it. (REWATCH-CAMERA-FRAME-SWINGS)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
   installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
 - **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down

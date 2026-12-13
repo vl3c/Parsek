@@ -53,6 +53,34 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The unit direction from the pivot to the camera that stock's angles place in
+        /// <paramref name="frame"/>: the inverse of <see cref="TryDecomposeOffset"/>.
+        /// </summary>
+        internal static Vector3 ComposeOffsetDir(Quaternion frame, float pitchRad, float hdgRad)
+        {
+            double a = hdgRad + Math.PI / 2.0;
+            double cp = Math.Cos(pitchRad);
+            Vector3 v = new Vector3((float)(cp * Math.Cos(a)), (float)Math.Sin(pitchRad), (float)(-cp * Math.Sin(a)));
+            return Rotate(frame, v);
+        }
+
+        /// <summary>Radians of stock's camera angles below which the view hold reads no player move.</summary>
+        internal const float ViewMovedEpsilonRad = 1e-5f;
+
+        /// <summary>
+        /// True when stock's angles differ from the ones the view hold wrote: the player turned
+        /// the camera (or stock clamped it) since. The heading compares modulo a full turn.
+        /// </summary>
+        internal static bool CameraAnglesMoved(float wrotePitchRad, float wroteHdgRad, float pitchRad, float hdgRad)
+        {
+            if (float.IsNaN(pitchRad) || float.IsNaN(hdgRad))
+                return false;
+            double dh = hdgRad - wroteHdgRad;
+            dh = dh - 2.0 * Math.PI * Math.Round(dh / (2.0 * Math.PI));
+            return Math.Abs(pitchRad - wrotePitchRad) > ViewMovedEpsilonRad || Math.Abs(dh) > ViewMovedEpsilonRad;
+        }
+
+        /// <summary>
         /// The frame stock reads next for camera mode <paramref name="mode"/> on an active vessel
         /// whose AUTO mode is <paramref name="autoModeForActive"/> (decompiled 1.12.5
         /// <c>FlightCamera.LateUpdate</c>: FREE and AUTO-FREE read <c>SRF_NORTH</c>, ORBITAL and

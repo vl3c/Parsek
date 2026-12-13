@@ -1468,6 +1468,8 @@ namespace Parsek
 
             // Far watch per-frame waits and the camera net (design-far-watch.md 7.5).
             farWatch?.Update();
+            // Before stock's FlightCamera.LateUpdate applies the mouse: the far watch view hold (7.7).
+            farWatch?.TickCameraViewHold();
 
             // Frame F+1 of a Real Spawn Control placement jump: FixedUpdate has run since the
             // clock set, so body rotation and Zup are the new clock's.
