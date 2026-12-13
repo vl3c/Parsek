@@ -133,7 +133,8 @@ namespace Parsek
             }
 
             CelestialBody resolved = FlightGlobals.GetBodyByName(carry.Resolution.BodyName);
-            ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+            ParsekLog.InfoRateLimited("Spawner", ClosedCarryOutcomeKey("body", rec, carry.Resolution),
+                string.Format(CultureInfo.InvariantCulture,
                 "Closed orbit spawn body resolved through patched conics: rec={0} vessel=\"{1}\" " +
                 "terminalBody={2} spawnBody={3} defaultBody={4} ut={5:F2} soiTransitions={6}",
                 rec.RecordingId ?? "(null)",
@@ -142,7 +143,7 @@ namespace Parsek
                 carry.Resolution.BodyName,
                 defaultBody.name,
                 ut,
-                carry.Resolution.SoiTransitions));
+                carry.Resolution.SoiTransitions), ClosedCarryLogIntervalSeconds);
             return resolved ?? defaultBody;
         }
 
@@ -1035,7 +1036,15 @@ namespace Parsek
                 return false;
             }
 
-            decision = ClosedTerminalOrbitCarry.Decide(seed, bodies, ut, rec.EndUT);
+            // A blocked chain tip retries every second for the whole scene and each retry runs
+            // the carry twice (body, then orbit): the extrapolator's own Info lines print at most
+            // once per recording per ClosedCarryLogIntervalSeconds, the outcome lines below on a
+            // changed outcome at once (design "Chain tips": the retry path stays quiet).
+            bool verboseCarry = ParsekLog.TryClaimRateLimitSlot(
+                "carry|Spawner|closed-carry-" + (rec.RecordingId ?? "(null)"),
+                ClosedCarryLogIntervalSeconds, out _);
+            using (verboseCarry ? null : ParsekLog.SuppressScope())
+                decision = ClosedTerminalOrbitCarry.Decide(seed, bodies, ut, rec.EndUT);
             if (!decision.Carry)
             {
                 ParsekLog.Verbose("Spawner", string.Format(CultureInfo.InvariantCulture,
@@ -1046,7 +1055,8 @@ namespace Parsek
                 return false;
             }
 
-            ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+            ParsekLog.InfoRateLimited("Spawner", ClosedCarryOutcomeKey("carried", rec, decision.Resolution),
+                string.Format(CultureInfo.InvariantCulture,
                 "Closed terminal orbit carried through patched conics: rec={0} vessel=\"{1}\" " +
                 "terminalBody={2} epoch={3:F2} sma={4:F1} ecc={5:F5} {6}",
                 rec.RecordingId ?? "(null)",
@@ -1055,8 +1065,17 @@ namespace Parsek
                 seed.epoch,
                 seed.semiMajorAxis,
                 seed.eccentricity,
-                ClosedTerminalOrbitCarry.Describe(decision, ut)));
+                ClosedTerminalOrbitCarry.Describe(decision, ut)), ClosedCarryLogIntervalSeconds);
             return true;
+        }
+
+        private const double ClosedCarryLogIntervalSeconds = 30.0;
+
+        private static string ClosedCarryOutcomeKey(string what, Recording rec, EscapeSpawnConicResolution resolution)
+        {
+            return "closed-carry-" + what + "-" + (rec?.RecordingId ?? "(null)") + "-"
+                + (resolution.Resolved ? "ok" : "refused") + "-" + (resolution.BodyName ?? "")
+                + "-" + (resolution.RefusalReason ?? "");
         }
 
         /// <summary>
@@ -1115,21 +1134,23 @@ namespace Parsek
             carriedSource = null;
             if (!resolution.Resolved)
             {
-                ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                ParsekLog.InfoRateLimited("Spawner", ClosedCarryOutcomeKey("refused", rec, resolution),
+                    string.Format(CultureInfo.InvariantCulture,
                     "TryBuildRecordedTerminalOrbitForSpawn: closed terminal orbit refused for rec={0} " +
                     "vessel=\"{1}\" terminalBody={2} {3}",
                     rec?.RecordingId ?? "(null)",
                     rec?.VesselName ?? "(null)",
                     seed.bodyName ?? "(null)",
-                    EscapeTrajectoryTerminal.Describe(resolution, ut)));
+                    EscapeTrajectoryTerminal.Describe(resolution, ut)), ClosedCarryLogIntervalSeconds);
                 return false;
             }
 
             if (!string.Equals(body.name, resolution.BodyName, StringComparison.Ordinal))
             {
-                ParsekLog.Warn("Spawner",
+                ParsekLog.WarnRateLimited("Spawner", ClosedCarryOutcomeKey("mismatch-" + body.name, rec, resolution),
                     $"TryBuildRecordedTerminalOrbitForSpawn: body mismatch " +
-                    $"(body={body.name}, carriedSpawnBody={resolution.BodyName}, source={TerminalOrbitSeedPatchedConicCarry})");
+                    $"(body={body.name}, carriedSpawnBody={resolution.BodyName}, source={TerminalOrbitSeedPatchedConicCarry})",
+                    ClosedCarryLogIntervalSeconds);
                 return false;
             }
 
@@ -1140,12 +1161,13 @@ namespace Parsek
             {
                 orbit = BuildSpawnOrbitFromSegment(seg, body, ut);
                 carriedSource = stayedOnSeed ? seedSource : TerminalOrbitSeedPatchedConicCarry;
-                ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                ParsekLog.InfoRateLimited("Spawner", ClosedCarryOutcomeKey("orbit", rec, resolution),
+                    string.Format(CultureInfo.InvariantCulture,
                     "TryBuildRecordedTerminalOrbitForSpawn: carried closed terminal orbit for rec={0} " +
                     "source={1} {2}",
                     rec?.RecordingId ?? "(null)",
                     carriedSource,
-                    EscapeTrajectoryTerminal.Describe(resolution, ut)));
+                    EscapeTrajectoryTerminal.Describe(resolution, ut)), ClosedCarryLogIntervalSeconds);
                 return true;
             }
             catch (Exception ex)
