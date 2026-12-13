@@ -305,6 +305,7 @@ namespace Parsek.Tests
                     { "mission-log", StructureListWindowUI.WindowIdKey.GetHashCode() },
                     { "route-history", StructureListWindowUI.RouteHistoryWindowIdKey.GetHashCode() },
                     { "profile", MissionProfileWindowUI.WindowIdKey.GetHashCode() },
+                    { "route-trim", RouteTrimWindowUI.WindowIdKey.GetHashCode() },
                     { "settings", SettingsWindowUI.WindowIdKey.GetHashCode() },
                     { "spawn-control", SpawnControlUI.WindowIdKey.GetHashCode() },
                     { "test-runner", TestRunnerUI.WindowIdKey.GetHashCode() },
@@ -368,7 +369,7 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "KerbalsWindowUI.cs",             // kerbals
-                "LogTableWindowFrame.cs",         // mission-log, route-history, profile
+                "LogTableWindowFrame.cs",         // mission-log, route-history, profile, route-trim
                 "LogisticsWindowUI.LinkPicker.cs", // link-picker
                 "LogisticsWindowUI.cs",           // logistics
                 "RecordingsTableUI.cs",           // recordings

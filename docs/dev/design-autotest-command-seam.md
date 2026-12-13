@@ -2665,9 +2665,10 @@ to apply a mode the save does not carry.
 payload reads down the same list a reviewer sees on screen): `main`, `missions`,
 `timeline`, `kerbals`, `logistics`, `structure`, `routehistory` (the Route History, the
 second instance of the log-table window `StructureListWindowUI`), `profile` (the Mission
-Profile, `MissionProfileWindowUI`, since 2026-11-23), `settings`,
-`spawncontrol`, `testrunner`, and LAST `testrunnerglobal` - twelve rows, so every
-`describe` reads `windows=12`. `testrunnerglobal` is last because it is the one window the
+Profile, `MissionProfileWindowUI`, since 2026-11-23), `routetrim` (the Route Trim window,
+`RouteTrimWindowUI`, since 2026-12-12), `settings`,
+`spawncontrol`, `testrunner`, and LAST `testrunnerglobal` - thirteen rows, so every
+`describe` reads `windows=13`. `testrunnerglobal` is last because it is the one window the
 main window has no button for at all. `main` is in it because every sub-window draw in both hosts sits
 inside the host's `showUI` gate, so a sub-window with `IsOpen = true` and the main window
 hidden is invisible - `op=open window=main` is the first step of any census, and the only
@@ -2989,7 +2990,13 @@ rather than ignored, since an ignored selector would photograph something else u
 caller's label. `window=profile` (since 2026-11-23) takes the same `mission=` on the same rungs and opens
 the Mission Profile through `MissionProfileWindowUI.OpenForMission`, the Profile button's opener;
 its `steps=` is the profile's row count (the Summary block included), and `route=` there is
-refused the same way.
+refused the same way. `window=routetrim` (since 2026-12-12) takes exactly one of `route=` (a
+stored route by id or name: the Trim form, through `RouteTrimWindowUI.OpenForRoute`, the
+detail Trim... button's opener) or `mission=<tree id>` (the Create form, through
+`RouteTrimWindowUI.OpenForCandidate`, for a candidate out of the Logistics window's OWN drawn cache,
+the Create route button's opener); both is `target-route-and-mission`, a tree with no drawn
+candidate `target-not-a-candidate`, an opener refusal `target-open-refused`. Two-phase like the
+others; the completion line names `mode=trim|create`.
 
 **`op=picker` opens a popup a ROW arms.** The three windows the original table named as
 deliberate exclusions were excluded because they are popups over a SELECTION, and raising
@@ -3726,7 +3733,8 @@ moving the start rather than by skipping the timeout check, so the moment the re
 clears the ordinary budget resumes from now instead of from a start already minutes old.
 
 **THREE LOGISTICS MODALS JOINED `op=raise`**: `deleteroute`, `deletedormantroute` and
-`createroute`. Each needs a live object, which is why they were filed as unreachable until
+`createroute` (`createroute` left on 2026-12-12 with the confirm itself; the Route Trim window's
+Create form replaced it, reached by `op=target window=routetrim mission=`). Each needs a live object, which is why they were filed as unreachable until
 the resolvers landed: the first committed route (`RouteStore.CommittedRoutes`), the first
 dormant one (`RouteStore.DormantRoutes`) and the first candidate out of the window's OWN
 drawn cache rather than a fresh `RouteCandidateFinder.DeriveCandidates()` - deriving off the
@@ -3980,6 +3988,23 @@ holds the NEXT step at the safe point. The OK payload echoes the date, `targetUT
 never presses; this op exists to press it. Mirrors: `hlib.UIWARP_DATE_KEYS` / `UIWARP_CONFIRM_*`
 (`GuiCensusSeamVerbTests`). First consumers: `WTT-1-timeline-warp-across-committed-rows`,
 `WTT-2-timeline-warp-to-career-start`.
+
+**`op=trim` - the Route Trim window (2026-12-12, todo ROUTE-LOOP-TRIM).** `UiAction op=trim
+window=routetrim` is one-phase and has three forms. No argument READS the open window: `mode`,
+`target`, `rows`, the `ticks` token (one `1` / `0` per row), the `tickable` token, whether the
+confirm button is enabled (`confirm=`), `open=`, the choice it would apply (`choice=[...]`), the
+title and the summary, result and warning lines. `trimRow=N trimTick=true|false` ticks or clears
+one section through the row's own click body (`RouteTrimWindowUI.ClickRow`, which normalizes the
+ticks the way a click does; a malformed row is `trim-row-invalid`, a row past the table
+`row-out-of-range`, a greyed one `row-not-tickable`). `trimPress=apply|
+createpaused|createactivate|cancel` presses one button through `RouteTrimWindowUI.Press`, the
+drawn buttons' body: a greyed confirm is `press-greyed`, a button of the other mode
+`press-wrong-mode`. `trimRow` without `trimTick` is `trim-tick-arg-missing`, a tick together with
+a press `trim-arg-conflict`, and every form needs an open window (`routetrim-not-open`). The
+payload is read before a press closes the window, so it names the form pressed. Mirrors:
+`hlib.UIROUTETRIM_*` (`GuiCensusSeamVerbTests`). The `Create Supply Route?` confirm and its
+`op=raise popup=createroute` row left in the same change: the Create form replaced it. First
+consumer: `GUI-26-census-createroute-and-running-batch` (read, photograph, cancel).
 
 **First consumers.** `GUI-1-census-ksc` (nine KSC windows, 22 captures across Advanced and
 Basic) and `GUI-2-census-flight` (the flight-only windows plus the flight form of the main

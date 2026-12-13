@@ -3492,7 +3492,12 @@ UIACTION_OP_VALUES: Tuple[str, ...] = (
     # button's own click body (SpawnControlUI.ExecuteRowWarp), and refuses when the table
     # has no row or the button is drawn disabled. Takes `window=` (only `spawncontrol`,
     # UIACTION_WARP_WINDOWS) and no other arg; `op=sort` picks which row is first.
-    "warp")
+    "warp",
+    # `trim` drives the Route Trim window (window=routetrim only) through its own bodies:
+    # no arg reads the open form back, `trimRow= trimTick=` sets one row's Use box, and
+    # `trimPress=` presses Apply / Create Paused / Create and Activate / Cancel. The form
+    # is opened by `op=target window=routetrim` (route= or mission=).
+    "trim")
 UIACTION_WINDOW_KEY = "window"
 UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     "main", "missions", "timeline", "kerbals", "logistics", "structure",
@@ -3503,6 +3508,10 @@ UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     # The Mission Profile: one mission's flight as a row of phase blocks, opened from the
     # Missions tab's Profile button; populated by op=target mission=.
     "profile",
+    # The Route Trim window: a supply route's Trim... button (trim form) or a candidate's
+    # Create Route button (create form); opened by op=target route= / mission= and driven
+    # by op=trim.
+    "routetrim",
     "settings", "spawncontrol", "testrunner",
     # LAST, because it is the one window the main window has no button for: the global
     # Ctrl+Shift+T runner (TestRunnerShortcut), a separate MonoBehaviour that carries the
@@ -3839,7 +3848,7 @@ ANSWERMERGE_EXIT_INVALID_REASON = "answermergedialog-exit-arg-invalid"
 # `dialog=` is already AnswerMergeDialog's - so a `dialog=` here would be rejected
 # pre-launch as "only the AnswerMergeDialog verb reads it".
 #
-# THE SET IS EIGHT OF THE 19, and the absences are the design rather than a backlog: a
+# THE SET IS SEVEN OF THE 19, and the absences are the design rather than a backlog: a
 # row is here only when its spawn is reachable by a pure in-process call with data the
 # host already carries. The tree merge dialog needs a RecordingTree whose commit would
 # write invented history; the pre-switch dialog needs a live Vessel and RE-SPAWNS ITSELF
@@ -3847,10 +3856,11 @@ ANSWERMERGE_EXIT_INVALID_REASON = "answermergedialog-exit-arg-invalid"
 # live ghost in map view; the Tracking Station popup's host scene runs no ParsekUI at
 # all; Re-Fly invoke / revert need a RewindPoint and a live session marker. All of those
 # stay FILED with their reason (Disband Group was one until it went with the manual
-# folders, 2026-12-09). The three
-# Logistics confirms LEFT that list in wave 6: each needs a live Route / RouteCandidate,
-# and each of those is resolvable from the store the window already draws, which is the
-# same standard the recording-backed rows meet.
+# folders, 2026-12-09). The two
+# Logistics delete confirms LEFT that list in wave 6: each needs a live Route, resolvable
+# from the store the window already draws, which is the same standard the
+# recording-backed rows meet. (The Create Route confirm became the Route Trim window's
+# create form on 2026-12-12: `op=target window=routetrim mission=` opens it.)
 UIACTION_POPUP_KEY = "popup"
 UIACTION_POPUP_VALUES: Tuple[str, ...] = (
     # The two that need nothing at all from the host, and the only two with no mutating
@@ -3863,12 +3873,12 @@ UIACTION_POPUP_VALUES: Tuple[str, ...] = (
     # additionally needs one whose rewind OWNER resolves, which its spawn site silently
     # returns on - the seam answers REJECTED dialog-target-unavailable instead.
     "rewind", "fastforward", "seal",
-    # Wave 6: the three Logistics confirms, each needing a live Route / Route /
-    # RouteCandidate the seam resolves as "the first one" from the store the window
-    # itself draws. `deletedormantroute` is the one most likely to answer
-    # dialog-target-unavailable on a committed fixture - a save with routes but none
-    # dormant is the normal shape, and only a rewound one grows that bubble.
-    "deleteroute", "deletedormantroute", "createroute")
+    # Wave 6: the two Logistics delete confirms, each needing a live Route the seam
+    # resolves as "the first one" from the store the window itself draws.
+    # `deletedormantroute` is the one most likely to answer dialog-target-unavailable on
+    # a committed fixture - a save with routes but none dormant is the normal shape, and
+    # only a rewound one grows that bubble.
+    "deleteroute", "deletedormantroute")
 
 # `op=dismiss press=`: press one button instead of dismissing the popup outright.
 #
@@ -3911,7 +3921,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
 # three take `popup=` instead (UIACTION_POPUP_KEY).
 UIACTION_OPS_NEEDING_WINDOW: Tuple[str, ...] = (
     "open", "close", "tab", "rect", "find", "expand", "target", "picker", "run",
-    "state", "sort", "select", "edit", "warp")
+    "state", "sort", "select", "edit", "warp", "trim")
 
 # The windows `op=warp` is defined for, mirroring TestCommandUiAction.WindowHasWarpButton:
 # the Real Spawn Control table (its first row's warp button) and the Timeline ("Warp to
@@ -3925,6 +3935,16 @@ UIACTION_WARP_WINDOWS: Tuple[str, ...] = ("spawncontrol", "timeline")
 UIWARP_DATE_KEYS: Tuple[str, ...] = ("year", "day", "hour", "minute")
 UIWARP_CONFIRM_KEY = "confirm"
 UIWARP_CONFIRM_VALUES: Tuple[str, ...] = ("warp", "cancel")
+
+# `op=trim`'s args, mirroring TestCommandUiRouteTrim: a row index and its tick state (both
+# or neither), or one press token. A press excludes a tick; no arg reads the form back.
+UIROUTETRIM_WINDOWS: Tuple[str, ...] = ("routetrim",)
+UIROUTETRIM_ROW_KEY = "trimRow"
+UIROUTETRIM_TICK_KEY = "trimTick"
+UIROUTETRIM_TICK_VALUES: Tuple[str, ...] = ("true", "false")
+UIROUTETRIM_PRESS_KEY = "trimPress"
+UIROUTETRIM_PRESS_VALUES: Tuple[str, ...] = (
+    "apply", "createpaused", "createactivate", "cancel")
 
 # The four rect args, all REQUIRED together on `op=rect`: a partial rect mixes a
 # commanded position with a stale size, so the capture it produces is not reproducible.
@@ -7323,6 +7343,42 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
                     "this step is op=%s -- the arg would be silently ignored"
                     % (index, key, op))
 
+    trim_keys = (UIROUTETRIM_ROW_KEY, UIROUTETRIM_TICK_KEY, UIROUTETRIM_PRESS_KEY)
+    if op == "trim":
+        window_name = str(window) if window is not None else None
+        if (window_name in UIACTION_WINDOW_VALUES
+                and window_name not in UIROUTETRIM_WINDOWS):
+            errors.append(
+                "driver.steps[%d].args.%s: op=trim drives only the Route Trim window "
+                "(window=routetrim); the seam answers REJECTED trim-unsupported-window"
+                % (index, UIACTION_WINDOW_KEY))
+        has_row = step_args.get(UIROUTETRIM_ROW_KEY) is not None
+        has_tick = step_args.get(UIROUTETRIM_TICK_KEY) is not None
+        has_press = step_args.get(UIROUTETRIM_PRESS_KEY) is not None
+        if has_press and (has_row or has_tick):
+            errors.append(
+                "driver.steps[%d].args: op=trim takes %s= OR %s= %s=, not both; the seam "
+                "answers REJECTED trim-arg-conflict"
+                % (index, UIROUTETRIM_PRESS_KEY, UIROUTETRIM_ROW_KEY, UIROUTETRIM_TICK_KEY))
+        elif has_row != has_tick:
+            errors.append(
+                "driver.steps[%d].args: op=trim needs %s= and %s= together; the seam "
+                "answers REJECTED trim-tick-arg-missing"
+                % (index, UIROUTETRIM_ROW_KEY, UIROUTETRIM_TICK_KEY))
+        if has_row:
+            raw = step_args.get(UIROUTETRIM_ROW_KEY)
+            if (not value_is_handle_templated(raw)
+                    and not re.match(r"^[0-9]+$", str(raw).strip())):
+                errors.append(
+                    "driver.steps[%d].args.%s: %r is not a non-negative integer; the seam "
+                    "answers REJECTED trim-row-invalid" % (index, UIROUTETRIM_ROW_KEY, raw))
+    else:
+        for key in trim_keys:
+            if key in step_args:
+                errors.append(
+                    "driver.steps[%d].args.%s: only op=trim reads it, but this step is "
+                    "op=%s -- the arg would be silently ignored" % (index, key, op))
+
     if op not in ("expand", "playback", "state") and UIACTION_STATE_KEY in step_args:
         errors.append(
             "driver.steps[%d].args.%s: only op=expand, op=playback and op=state read it, "
@@ -7650,14 +7706,29 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
     if op == "target":
         window_name = str(window) if window is not None else None
         if (window_name is not None
-                and window_name not in ("structure", "routehistory", "profile")):
+                and window_name not in ("structure", "routehistory", "profile",
+                                        "routetrim")):
             errors.append(
                 "driver.steps[%d].args.%s: only the 'structure' (Mission Log), "
-                "'routehistory' (Route History) and 'profile' (Mission Profile) windows "
-                "have a targeted opener, so op=target against %r answers REJECTED "
-                "target-unsupported-window"
+                "'routehistory' (Route History), 'profile' (Mission Profile) and "
+                "'routetrim' (Route Trim) windows have a targeted opener, so op=target "
+                "against %r answers REJECTED target-unsupported-window"
                 % (index, UIACTION_WINDOW_KEY, window_name))
-        if window_name == "routehistory":
+        if window_name == "routetrim":
+            # Trim mode opens on a stored route (route=), Create mode on a drawn
+            # candidate (mission=, its tree): exactly one of the two.
+            named = [k for k in ("route", "mission") if step_args.get(k) is not None]
+            if not named:
+                errors.append(
+                    "driver.steps[%d].args: op=target window=routetrim REQUIRES route= "
+                    "(trim a stored route) or mission= (create from a candidate); the "
+                    "seam answers REJECTED target-arg-missing" % index)
+            elif len(named) > 1:
+                errors.append(
+                    "driver.steps[%d].args: op=target window=routetrim takes route= OR "
+                    "mission=, not both; the seam answers REJECTED "
+                    "target-route-and-mission" % index)
+        elif window_name == "routehistory":
             if step_args.get("route") is None:
                 errors.append(
                     "driver.steps[%d].args: op=target window=routehistory REQUIRES "
@@ -7862,6 +7933,8 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     UIACTION_AWAIT_KEY: ("UiAction", UIACTION_AWAIT_VALUES),
     UIACTION_COMMIT_KEY: ("UiAction", UIACTION_COMMIT_VALUES),
     UIACTION_DESCRIBE_KEY: ("UiAction", UIACTION_DESCRIBE_VALUES),
+    UIROUTETRIM_TICK_KEY: ("UiAction", UIROUTETRIM_TICK_VALUES),
+    UIROUTETRIM_PRESS_KEY: ("UiAction", UIROUTETRIM_PRESS_VALUES),
     ANSWERMERGE_DIALOG_KEY: ("AnswerMergeDialog", ANSWERMERGE_DIALOG_VALUES),
     ANSWERMERGE_EXIT_KEY: ("AnswerMergeDialog", ANSWERMERGE_EXIT_VALUES),
     STOCKSCREEN_SCREEN_KEY: (STOCKSCREEN_VERB, STOCKSCREEN_SCREEN_VALUES),

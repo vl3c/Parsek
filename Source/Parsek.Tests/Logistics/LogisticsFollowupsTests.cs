@@ -65,7 +65,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(3, groups.Count);
             Assert.Equal("MissingRouteProof", groups[0].Key);
             Assert.Equal(3, groups[0].Members.Count);
-            Assert.Equal("No dock was recorded (3): Kerbal X, Kerbal X [2], Duna Supply 1",
+            Assert.Equal("Did not end with an undocking (3): Kerbal X, Kerbal X [2], Duna Supply 1",
                 groups[0].HeaderText);
             // Equal sizes keep input order: NoDeliveryManifest came before NotSealed.
             Assert.Equal("NoDeliveryManifest", groups[1].Key);
@@ -98,8 +98,8 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void Group_SharedReasonOnlyWhenItSaysMoreThanTheShortReason()
         {
-            // "No dock was recorded on this flight, so there is nothing to repeat." only
-            // restates "No dock was recorded": the opened group lists the missions alone.
+            // "The route is not valid because the flight did not end with an undocking." only
+            // restates "Did not end with an undocking": the opened group lists the missions alone.
             NearMissGroup restates = Assert.Single(LogisticsNearMissPresentation.Group(
                 new List<NearMissInput> { Miss("a", "A"), Miss("b", "B") }, StripBudget));
             Assert.Null(restates.SharedReason);

@@ -180,8 +180,8 @@ namespace Parsek
             ParsekLog.Verbose("UI", "Logistics: link picker closed for the switch to Basic");
         }
 
-        // The three route confirms the GUI census raises (UiAction op=raise popup=
-        // deleteroute | deletedormantroute | createroute). Wrappers over the SAME private
+        // The two route confirms the GUI census raises (UiAction op=raise popup=
+        // deleteroute | deletedormantroute). Wrappers over the SAME private
         // spawn methods the row buttons reach through ApplyPendingActions, so each dialog
         // is spawned by its own production path (body text, button labels and callbacks
         // included) and the seam adds no second spawn site. Each returns false when its own
@@ -199,13 +199,6 @@ namespace Parsek
         {
             if (route == null) return false;
             SpawnDeleteDormantRouteConfirmation(route);
-            return true;
-        }
-
-        internal bool SpawnCreateRouteConfirmationForTesting(RouteCandidate candidate)
-        {
-            if (candidate?.Tree == null || candidate.Analysis == null) return false;
-            SpawnCreateRouteConfirmation(candidate);
             return true;
         }
 
@@ -478,6 +471,10 @@ namespace Parsek
             // The detail block's Update parts hover, dated with the route's last endpoint
             // part adoption when it has one.
             public string UpdatePartsTooltip;
+
+            // Why the detail block's Trim... is greyed (a RouteTrimService.LiveApplyGate
+            // sentence without its full stop), or null when the route can be trimmed now.
+            public string TrimDisabledReason;
 
             // Go to: a recording of the route's source mission still in the effective set
             // (what the Missions cross-link resolves from), or null when the mission is
@@ -1073,13 +1070,14 @@ namespace Parsek
         private Route detailSlotRoute;
         private int detailSlotNext;
 
-        /// <summary>What a detail slot holds (owner layout 2026-12-12): Rename and Delete side
-        /// by side, Log under them, then Update parts, then Link round-trip... in
-        /// Advanced.</summary>
+        /// <summary>What a detail slot holds (owner layouts 2026-12-12): Rename and Delete side
+        /// by side, Log under them, Trim... under Log, then Update parts, then Link
+        /// round-trip... in Advanced.</summary>
         internal enum RouteDetailSlot
         {
             RenameDelete,
             Log,
+            Trim,
             UpdateParts,
             Link,
             None,

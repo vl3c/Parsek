@@ -83,6 +83,52 @@ namespace Parsek.Tests
             Assert.Equal("Ay\nAy", TooltipEchoBox.ProbeText(0));
         }
 
+        // catches: an opted-in strip painting its empty box (the Route Trim window's stray
+        // box above its buttons), or the opt-in hiding a strip that holds text, or the
+        // default strip losing its permanent frame.
+        [Theory]
+        [InlineData(false, "", true)]
+        [InlineData(false, null, true)]
+        [InlineData(false, "help", true)]
+        [InlineData(true, "", false)]
+        [InlineData(true, null, false)]
+        [InlineData(true, "help", true)]
+        public void ShouldDrawFrame_HidesOnlyAnEmptyOptedInStrip(bool hide, string text, bool expected)
+        {
+            Assert.Equal(expected, TooltipEchoBox.ShouldDrawFrame(hide, text));
+        }
+
+        // catches: the hidden frame changing the strip's control shape. The empty-frame
+        // style must be swapped into the same wrapped label call (same height and width
+        // options), never drawn as a separate or skipped control.
+        [Fact]
+        public void EmptyFrame_IsAStyleSwapInsideTheOneWrappedLabel()
+        {
+            string draw = ReadDrawBody();
+            int swap = draw.IndexOf("ShouldDrawFrame(HideEmptyFrame, text) ? wrappedTooltipStyle : emptyFrameStyle",
+                StringComparison.Ordinal);
+            Assert.True(swap >= 0, "the wrapped label does not swap in emptyFrameStyle");
+            int close = draw.IndexOf(");", swap, StringComparison.Ordinal);
+            string call = draw.Substring(swap, close - swap);
+            Assert.Contains("GUILayout.Height(fixedStripHeight)", call);
+            Assert.Contains("GUILayout.ExpandWidth(true)", call);
+            Assert.Equal(2, Regex.Matches(draw, @"GUILayout\.Label\(").Count);
+        }
+
+        private static string ReadDrawBody()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = File.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "UI", "TooltipEchoBox.cs"));
+            src = Regex.Replace(src, @"//[^\n]*", "");
+            int start = src.IndexOf("internal void Draw(", StringComparison.Ordinal);
+            Assert.True(start >= 0, "TooltipEchoBox.Draw not found");
+            int end = src.IndexOf("private float AdvanceScroll(", start, StringComparison.Ordinal);
+            Assert.True(end > start, "TooltipEchoBox.AdvanceScroll not found after Draw");
+            return src.Substring(start, end - start);
+        }
+
         // catches: the marquee label pinning GUILayout.Width to the measured strip width.
         // A vertical layout group adds a fixed-width child's margins on top of its own
         // padding, so the pinned width asked for 8 px (the stock box margins) more than the
