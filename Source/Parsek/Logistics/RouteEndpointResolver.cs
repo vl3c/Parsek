@@ -710,29 +710,8 @@ namespace Parsek.Logistics
         {
             return TrySurfaceFallbackPure(
                 endpointWorldPos, bodyName, liveSnapshots, excludePids,
-                null, radiusMeters,
-                out vessel, out pickedPid, out _, out _, out reason);
-        }
-
-        /// <summary>The transport-exclusion overload, with no one-vessel guard.</summary>
-        internal static bool TrySurfaceFallbackPure(
-            Vector3d endpointWorldPos,
-            string bodyName,
-            IReadOnlyList<SurfaceVesselSnapshot> liveSnapshots,
-            HashSet<uint> excludePids,
-            IReadOnlyList<RouteEndpointTransfer.VesselIdentity> excludeTransports,
-            double radiusMeters,
-            out Vessel vessel,
-            out uint pickedPid,
-            out double pickedDistanceMeters,
-            out int transportCandidatesSkipped,
-            out string reason)
-        {
-            return TrySurfaceFallbackPure(
-                endpointWorldPos, bodyName, liveSnapshots, excludePids,
-                excludeTransports, null, radiusMeters,
-                out vessel, out pickedPid, out pickedDistanceMeters,
-                out transportCandidatesSkipped, out _, out _, out reason);
+                null, null, radiusMeters,
+                out vessel, out pickedPid, out _, out _, out _, out _, out reason);
         }
 
         /// <summary>

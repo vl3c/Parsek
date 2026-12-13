@@ -280,11 +280,14 @@ namespace Parsek.Tests.Logistics
                 new Vector3d(0, 0, 0), Body, snapshots,
                 excludePids: null,
                 excludeTransports: transports,
+                otherEndpoints: null,
                 radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
                 vessel: out Vessel _,
                 pickedPid: out uint pickedPid,
                 pickedDistanceMeters: out double distance,
                 transportCandidatesSkipped: out int skipped,
+                otherEndpointCandidatesSkipped: out int _,
+                firstOtherEndpointSkippedPid: out uint _,
                 reason: out string reason);
 
             Assert.True(ok, reason);
@@ -317,11 +320,14 @@ namespace Parsek.Tests.Logistics
                 new Vector3d(0, 0, 0), Body, snapshots,
                 excludePids: null,
                 excludeTransports: transports,
+                otherEndpoints: null,
                 radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
                 vessel: out Vessel _,
                 pickedPid: out uint pickedPid,
                 pickedDistanceMeters: out double distance,
                 transportCandidatesSkipped: out int skipped,
+                otherEndpointCandidatesSkipped: out int _,
+                firstOtherEndpointSkippedPid: out uint _,
                 reason: out string reason);
 
             Assert.True(ok, reason);
@@ -354,11 +360,14 @@ namespace Parsek.Tests.Logistics
                 new Vector3d(0, 0, 0), Body, snapshots,
                 excludePids: null,
                 excludeTransports: transports,
+                otherEndpoints: null,
                 radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
                 vessel: out Vessel _,
                 pickedPid: out uint pickedPid,
                 pickedDistanceMeters: out double distance,
                 transportCandidatesSkipped: out int skipped,
+                otherEndpointCandidatesSkipped: out int _,
+                firstOtherEndpointSkippedPid: out uint _,
                 reason: out string reason);
 
             Assert.False(ok);
@@ -501,7 +510,8 @@ namespace Parsek.Tests.Logistics
             List<RouteEndpointTransfer.VesselIdentity> transports =
                 RouteEndpointTransfer.CollectTransportIdentities(
                     route,
-                    id => recordings.TryGetValue(id, out Recording rec) ? rec : null);
+                    id => recordings.TryGetValue(id, out Recording rec) ? rec : null,
+                    out _);
 
             Assert.Single(transports);
             Assert.Equal(TransportPid, transports[0].Pid);

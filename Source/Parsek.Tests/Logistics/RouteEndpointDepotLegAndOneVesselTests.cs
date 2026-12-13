@@ -412,7 +412,7 @@ namespace Parsek.Tests.Logistics
             Assert.True(VesselNameStore.AddLink(transportRespawnGuid, TransportGuid, VesselIdentityLinkKind.Spawn, "test"));
 
             List<RouteEndpointTransfer.VesselIdentity> transports =
-                RouteEndpointTransfer.CollectTransportIdentities(route, Lookup(recordings));
+                RouteEndpointTransfer.CollectTransportIdentities(route, Lookup(recordings), out _);
             var snapshots = new List<RouteEndpointResolver.SurfaceVesselSnapshot>
             {
                 Snap(4000000001u, transportRespawnGuid, 11u, 0.5),
@@ -423,17 +423,164 @@ namespace Parsek.Tests.Logistics
                 new Vector3d(0, 0, 0), Body, snapshots,
                 excludePids: null,
                 excludeTransports: transports,
+                otherEndpoints: null,
                 radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
                 vessel: out Vessel _,
                 pickedPid: out uint pickedPid,
                 pickedDistanceMeters: out double distance,
                 transportCandidatesSkipped: out int skipped,
+                otherEndpointCandidatesSkipped: out int _,
+                firstOtherEndpointSkippedPid: out uint _,
                 reason: out string reason);
 
             Assert.True(ok, reason);
             Assert.Equal(DepotRespawnPid, pickedPid);
             Assert.Equal(1.28, distance, 3);
             Assert.Equal(1, skipped);
+        }
+
+        // A respawned origin depot's root part flightID and guid, and a second respawn's.
+        private const uint DepotRespawnRootPartUId = 111u;
+        private const uint DepotSecondRespawnPid = 364730999u;
+        private const string DepotSecondRespawnGuid = "2f0a3e7f00000000000000000000bbbb";
+
+        /// <summary>
+        /// A START-DOCKED route: the transport starts docked at the depot (no cargo window at
+        /// the origin), so the only depot evidence is the persisted origin and the transport
+        /// recording's start-docked proof. Sources: the transport's start leg (proof naming
+        /// the depot), the depot's own leg after the undock, and the transport docked at the
+        /// destination.
+        /// </summary>
+        private static Route StartDockedRoute(out Dictionary<string, Recording> recordings)
+        {
+            Route route = new RouteFixtureBuilder()
+                .WithId("route-start-docked")
+                .WithOrigin(Endpoint(DepotLegPid, DepotRootPartUId, DepotLegGuid, -0.0106, -74.7253))
+                .WithStop(Stop(DestinationEndpoint(), pickup: false))
+                .WithSourceRef(new RouteSourceRef { RecordingId = "t-start" })
+                .WithSourceRef(new RouteSourceRef { RecordingId = "depot-leg" })
+                .WithSourceRef(new RouteSourceRef { RecordingId = "t-dest" })
+                .Build();
+            recordings = new Dictionary<string, Recording>
+            {
+                {
+                    "t-start",
+                    new Recording
+                    {
+                        RecordingId = "t-start",
+                        VesselPersistentId = TransportPid,
+                        RecordedVesselGuid = TransportGuid,
+                        RouteOriginProof = new RouteOriginProof
+                        {
+                            StartDockedOriginVesselPid = DepotLegPid,
+                            StartDockedOriginVesselGuid = DepotLegGuid,
+                            StartDockedOriginRootPartUId = DepotRootPartUId,
+                        },
+                    }
+                },
+                {
+                    "depot-leg",
+                    new Recording { RecordingId = "depot-leg", VesselPersistentId = DepotLegPid, RecordedVesselGuid = DepotLegGuid }
+                },
+                {
+                    "t-dest",
+                    new Recording
+                    {
+                        RecordingId = "t-dest",
+                        VesselPersistentId = TransportPid,
+                        RecordedVesselGuid = TransportGuid,
+                        RouteConnectionWindows = new List<RouteConnectionWindow> { Window(DestinationEndpoint()) },
+                    }
+                },
+            };
+            return route;
+        }
+
+        /// <summary>The first proximity transfer: the origin rebound to the depot's respawn.</summary>
+        private static void RebindOriginToFirstRespawn(Route route)
+        {
+            Assert.True(VesselNameStore.AddLink(
+                DepotRespawnGuid, DepotLegGuid, VesselIdentityLinkKind.Spawn, "test"));
+            route.Origin = Endpoint(DepotRespawnPid, DepotRespawnRootPartUId, DepotRespawnGuid, -0.0106, -74.7253);
+        }
+
+        // catches: the start-docked depot evidence read only from the mutable origin. After the
+        // first proximity transfer rebinds the origin to the depot's respawn (new pid, root
+        // part and guid), the depot's own leg must stay out of the transport set, or the NEXT
+        // rewind's respawn of the depot (its link row points at that leg) is refused as
+        // route-own-transport: the original defect one rewind later.
+        [Fact]
+        public void TransportSet_OriginReboundToRespawn_ThenSecondRespawn_IsNotTheTransport()
+        {
+            Route route = StartDockedRoute(out var recordings);
+            List<RouteEndpointTransfer.VesselIdentity> before =
+                RouteEndpointTransfer.CollectTransportIdentities(route, Lookup(recordings), out int skippedBefore);
+            Assert.Single(before);
+            Assert.Equal(TransportPid, before[0].Pid);
+            Assert.Equal(1, skippedBefore);
+
+            RebindOriginToFirstRespawn(route);
+
+            List<RouteEndpointTransfer.VesselIdentity> after =
+                RouteEndpointTransfer.CollectTransportIdentities(route, Lookup(recordings), out int skippedAfter);
+            Assert.Single(after);
+            Assert.Equal(TransportPid, after[0].Pid);
+            Assert.Equal(1, skippedAfter);
+
+            // The next rewind respawns the depot again; its link row points at the depot leg.
+            Assert.True(VesselNameStore.AddLink(
+                DepotSecondRespawnGuid, DepotLegGuid, VesselIdentityLinkKind.Spawn, "test"));
+            Assert.False(RouteEndpointTransfer.IsRouteTransport(
+                DepotSecondRespawnPid, DepotSecondRespawnGuid, after, out string reason));
+            Assert.Equal(string.Empty, reason);
+        }
+
+        // catches: the start-docked proof dropped once the origin's root part changed. The
+        // proof's guid is joined to the rebound origin's guid through the spawn link, so the
+        // proof still names the depot and its identity stays endpoint evidence.
+        [Fact]
+        public void EndpointIdentities_OriginReboundToRespawn_KeepTheStartDockedProof()
+        {
+            Route route = StartDockedRoute(out var recordings);
+            RebindOriginToFirstRespawn(route);
+
+            List<RouteEndpointTransfer.EndpointIdentity> endpoints =
+                RouteEndpointTransfer.CollectRecordedEndpointIdentities(route, Lookup(recordings));
+
+            Assert.Contains(endpoints, e => e.Pid == DepotLegPid
+                && e.RootPartUId == DepotRootPartUId && e.LaunchGuid == DepotLegGuid);
+            Assert.DoesNotContain(endpoints, e => e.Pid == TransportPid);
+        }
+
+        // catches: the mirror direction - a rule loosened enough to drop the CARRIER after an
+        // origin rebind. The transport's legs stay in the set, so the transport's own respawn
+        // is still route-own-transport; a source leg with an unknown guid stays a transport.
+        [Fact]
+        public void TransportSet_OriginReboundToRespawn_TransportRespawnStillExcluded()
+        {
+            Route route = StartDockedRoute(out var recordings);
+            route.SourceRefs.Add(new RouteSourceRef { RecordingId = "no-guid" });
+            recordings["no-guid"] = new Recording
+            {
+                RecordingId = "no-guid", VesselPersistentId = DepotLegPid, RecordedVesselGuid = null,
+            };
+            RebindOriginToFirstRespawn(route);
+            const uint transportRespawnPid = 4000000001u;
+            const string transportRespawnGuid = "9999999999999999999999999999aaaa";
+            Assert.True(VesselNameStore.AddLink(
+                transportRespawnGuid, TransportGuid, VesselIdentityLinkKind.Spawn, "test"));
+
+            List<RouteEndpointTransfer.VesselIdentity> transports =
+                RouteEndpointTransfer.CollectTransportIdentities(route, Lookup(recordings), out int skipped);
+
+            Assert.Equal(2, transports.Count);
+            Assert.Equal(TransportPid, transports[0].Pid);
+            Assert.Equal(DepotLegPid, transports[1].Pid);
+            Assert.Null(transports[1].LaunchGuid);
+            Assert.Equal(1, skipped);
+            Assert.True(RouteEndpointTransfer.IsRouteTransport(
+                transportRespawnPid, transportRespawnGuid, transports, out string reason));
+            Assert.Equal("route-own-transport", reason);
         }
 
         // -----------------------------------------------------------------

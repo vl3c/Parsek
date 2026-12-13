@@ -331,10 +331,14 @@ namespace Parsek.Logistics
         /// Pure: every vessel identity the route RECORDED as an endpoint (never a transport).
         /// Read from the route's own persisted endpoints (origin and stops) and from the
         /// facts its source recordings carry about the vessels they docked with: each
-        /// recording's start-docked origin proof, only when its root part is a known
-        /// endpoint's root (the depot half the transport undocked from), and each cargo
-        /// window's endpoint at the dock (<c>EndpointAtDock</c>, else
-        /// <c>TransferTargetVesselPid</c> + <c>EndpointRootPartUId</c>).
+        /// recording's start-docked origin proof, only when it names a known endpoint (its
+        /// root part is an endpoint's root, or its guid is an endpoint's guid or joined to one
+        /// through the identity link rows: the depot half the transport undocked from), and
+        /// each cargo window's endpoint at the dock (<c>EndpointAtDock</c>, else
+        /// <c>TransferTargetVesselPid</c> + <c>EndpointRootPartUId</c>). The persisted
+        /// endpoints are mutable (a proximity transfer rebinds one to a respawn with a fresh
+        /// pid, root part and guid), so the guid arm keeps a start-docked proof, the only
+        /// recorded depot evidence of a start-docked origin, after such a rebind.
         /// </summary>
         internal static List<EndpointIdentity> CollectRecordedEndpointIdentities(
             Route route, Func<string, Recording> recordingById)
@@ -395,23 +399,50 @@ namespace Parsek.Logistics
             // Pass 2: the start-docked origin proofs. A proof names the vessel on the OTHER
             // side of the recording's opening dock, which is the depot when the recording is
             // the transport's and the TRANSPORT when the recording is the depot's (a relay's
-            // dock-merged leg). So a proof counts as an endpoint only when its root part
-            // flightID (launch-unique, kept across the undock) is the root of an endpoint
-            // already known; otherwise it could name the carrier and drop it.
-            for (int p = 0; p < proofs.Count; p++)
+            // dock-merged leg). So a proof counts as an endpoint only when it names an endpoint
+            // already known: its root part flightID (launch-unique, kept across the undock) is
+            // an endpoint's root, or its guid positively names an endpoint's vessel (equal, or
+            // joined through a link row; a respawn's Spawn row points at the depot it
+            // continues). Otherwise it could name the carrier and drop it. Repeated until no
+            // proof is added, so an accepted proof's root and guid serve the next one.
+            var accepted = new bool[proofs.Count];
+            bool added = true;
+            while (added)
             {
-                RouteOriginProof proof = proofs[p];
-                if (proof.StartDockedOriginRootPartUId == 0u) continue;
-                if (!HasEndpointRoot(endpoints, proof.StartDockedOriginRootPartUId)) continue;
-                AddIdentity(endpoints, new EndpointIdentity
+                added = false;
+                for (int p = 0; p < proofs.Count; p++)
                 {
-                    Pid = proof.StartDockedOriginVesselPid,
-                    RootPartUId = proof.StartDockedOriginRootPartUId,
-                    LaunchGuid = VesselLaunchIdentity.NormalizeGuid(proof.StartDockedOriginVesselGuid),
-                });
+                    if (accepted[p]) continue;
+                    RouteOriginProof proof = proofs[p];
+                    var identity = new EndpointIdentity
+                    {
+                        Pid = proof.StartDockedOriginVesselPid,
+                        RootPartUId = proof.StartDockedOriginRootPartUId,
+                        LaunchGuid = VesselLaunchIdentity.NormalizeGuid(proof.StartDockedOriginVesselGuid),
+                    };
+                    if (!identity.IsKnown) continue;
+                    bool namesEndpoint =
+                        (identity.RootPartUId != 0u && HasEndpointRoot(endpoints, identity.RootPartUId))
+                        || HasEndpointGuidIdentity(endpoints, identity.LaunchGuid);
+                    if (!namesEndpoint) continue;
+                    accepted[p] = true;
+                    AddIdentity(endpoints, identity);
+                    added = true;
+                }
             }
 
             return endpoints;
+        }
+
+        private static bool HasEndpointGuidIdentity(List<EndpointIdentity> list, string guid)
+        {
+            if (VesselLaunchIdentity.KnownGuidOrNull(guid) == null) return false;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (VesselLaunchIdentity.GuidsPositivelySameIdentity(list[i].LaunchGuid, guid))
+                    return true;
+            }
+            return false;
         }
 
         private static bool HasEndpointRoot(List<EndpointIdentity> list, uint rootPartUId)
@@ -463,8 +494,11 @@ namespace Parsek.Logistics
         /// the depot's own continuation after the transport undocks from it, and the
         /// dock-merged child at a stop when the stop's vessel dominated the merge. Their
         /// vessel is a depot, not the carrier. The match needs POSITIVE launch evidence: the
-        /// same pid with both guids known and equal, or the recording's guid continuing an
-        /// endpoint guid through the identity link rows (an undock re-keys the depot half).
+        /// same pid with both guids known and equal, or the recording's guid and an endpoint
+        /// guid joined through the identity link rows in either direction (an undock re-keys
+        /// the depot half, pointing from the leg to the endpoint; a respawn the endpoint was
+        /// rebound to points from the endpoint back to the leg). Two guids that only share an
+        /// ancestor (two respawns of one leg) are not joined.
         /// A recording that is its own window's dock target (<see cref="IsOwnDockTarget"/>) is
         /// an endpoint leg with no guid needed, and its identity becomes endpoint evidence for
         /// the other legs. Otherwise an unknown guid on either side keeps the recording a
@@ -495,7 +529,11 @@ namespace Parsek.Logistics
                     reason = "endpoint-identity";
                     return true;
                 }
-                if (VesselLaunchIdentity.GuidContinuesThroughLinkRows(recGuid, ep.LaunchGuid))
+                // Either direction: an undock row points from the depot leg to the endpoint
+                // at the dock, while a respawn's Spawn row points from the endpoint a
+                // proximity transfer rebound (the respawn) back to the depot leg.
+                if (VesselLaunchIdentity.GuidContinuesThroughLinkRows(recGuid, ep.LaunchGuid)
+                    || VesselLaunchIdentity.GuidContinuesThroughLinkRows(ep.LaunchGuid, recGuid))
                 {
                     reason = "endpoint-link";
                     return true;
@@ -510,14 +548,9 @@ namespace Parsek.Logistics
         /// (<see cref="IsEndpointLeg"/>; todo ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT).
         /// <paramref name="recordingById"/> is the ERS lookup on the live side and a
         /// dictionary in tests. Deduped by pid; a recording with no pid contributes nothing
-        /// (there is no identity to exclude on).
+        /// (there is no identity to exclude on). <paramref name="endpointLegsSkipped"/> counts
+        /// the endpoint legs left out.
         /// </summary>
-        internal static List<VesselIdentity> CollectTransportIdentities(
-            Route route, Func<string, Recording> recordingById)
-        {
-            return CollectTransportIdentities(route, recordingById, out _);
-        }
-
         internal static List<VesselIdentity> CollectTransportIdentities(
             Route route, Func<string, Recording> recordingById, out int endpointLegsSkipped)
         {
