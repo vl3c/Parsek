@@ -466,6 +466,13 @@ namespace Parsek
                     StationLockMemo.Remember(StationOriginLock.MemoKey(mission.Id), originLock);
                     StationLoopCancel.ObserveRouteBackingOrigin(mission, originLock, committed);
                 }
+                else
+                {
+                    // A route backing mission whose route no longer starts at an orbital station
+                    // (re-trimmed to another start) drops its last origin reading, so no stale
+                    // reading outlives the origin until the next load.
+                    StationLoopCancel.ForgetRouteBackingOrigin(mission);
+                }
                 // Looped station dock step 6 (StationLoopCancel): the one station outside the
                 // mission no longer passes the recorded meeting point (Gone / NotAnOrbit /
                 // OtherBody / Moved), so the mission's loop is cancelled: no unit, no ghost,

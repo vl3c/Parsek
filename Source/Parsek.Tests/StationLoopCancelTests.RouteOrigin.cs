@@ -517,5 +517,88 @@ namespace Parsek.Tests
             Assert.Empty(RowsOf(route, RouteEventType.RouteEndpointLost));
             Assert.Equal(RouteStatus.Active, route.Status);
         }
+
+        // catches: an origin-station route held for its DESTINATION posting "resumed" when the
+        // backing flight stops meeting the destination (the destination reading is dropped): the
+        // origin reading is always there once built, so the old "both readings gone" test never
+        // forgot such a hold (review of the origin hold, 2026-12-13). The contract of
+        // RouteHold_ReadingDropped_ForgetsWithoutAResumedMessage holds for this route too.
+        [Fact]
+        public void OriginRoute_HeldForDestination_DestinationReadingDropped_ForgetsWithoutAResumedMessage()
+        {
+            Route route = OriginRoute("route-dest-dropped");
+            RouteStore.AddRoute(route);
+            string mid = RouteBackingMission.MissionIdFor(route);
+            BuildOrigin(OriginTree(OriginMatch(), MovedStation()), route);
+            Assert.True(StationLoopCancel.TryGetRouteBackingReading(mid, out StationLoopReading dest));
+            Assert.True(dest.NotMatched);
+            RouteStationOrbitGate.ObserveHold(route, mid);
+            Assert.Contains(logLines, l => l.Contains("Station route hold seeded") && l.Contains("held=true"));
+            Assert.True(StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin));
+            Assert.False(heldForOrigin);
+
+            OriginFixture f = OriginTree(OriginMatch(), MovedStation());
+            f.Tree.BranchPoints.RemoveAll(bp => bp.Id == "bp1");
+            BuildOrigin(f, route);
+            Assert.False(StationLoopCancel.TryGetRouteBackingReading(mid, out _));
+            Assert.True(StationLoopCancel.TryGetRouteBackingOriginReading(mid, out _));
+
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            RouteStationOrbitGate.ObserveHold(route, mid);
+            Assert.Empty(RouteHoldMessages());
+            Assert.Contains(logLines, l => l.Contains("Station route hold memory dropped") && l.Contains(route.Id));
+        }
+
+        // catches: a route held for its start depot and then re-trimmed to the Default start (no
+        // recorded origin undock) posting "resumed: <depot> is back" from the stale origin
+        // reading, and that reading outliving the origin until the next load.
+        [Fact]
+        public void OriginHeld_RouteNoLongerStartsAtTheStation_ForgetsWithoutAResumedMessage()
+        {
+            Route route = OriginRoute("route-retrimmed");
+            RouteStore.AddRoute(route);
+            string mid = RouteBackingMission.MissionIdFor(route);
+            BuildOrigin(OriginTree(OriginMoved(), MatchStation()), route);
+            RouteStationOrbitGate.ObserveHold(route, mid);
+            Assert.True(StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin));
+            Assert.True(heldForOrigin);
+
+            // RouteTrimService.CopyDefinition carries the Default start's -1.
+            route.RecordedOriginUndockUT = -1.0;
+            Assert.False(RouteBackingMission.HasOrbitalOriginStation(route));
+            OriginFixture f = OriginTree(OriginMoved(), MatchStation());
+            MissionLoopUnitBuilder.Build(new List<Mission> { RouteBackingMission.BuildMission(route, 1000.0) },
+                new[] { f.Tree }, f.Committed, 30.0, f.Source);
+            Assert.False(StationLoopCancel.TryGetRouteBackingOriginReading(mid, out _));
+            Assert.Contains(logLines, l => l.Contains("Station route origin reading")
+                && l.Contains("no longer starts at an orbital station; reading dropped"));
+
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            RouteStationOrbitGate.ObserveHold(route, mid);
+            Assert.Empty(RouteHoldMessages());
+            Assert.Contains(logLines, l => l.Contains("Station route hold memory dropped") && l.Contains(route.Id));
+        }
+
+        // catches: the silent forget swallowing a real release: a route held for its depot whose
+        // depot comes back still says "resumed", even when its destination reading is gone.
+        [Fact]
+        public void OriginHeld_DepotBack_DestinationReadingGone_StillResumes()
+        {
+            Route route = OriginRoute("route-depot-back");
+            RouteStore.AddRoute(route);
+            string mid = RouteBackingMission.MissionIdFor(route);
+            BuildOrigin(OriginTree(OriginMoved(), MatchStation()), route);
+            RouteStationOrbitGate.ObserveHold(route, mid);
+
+            OriginFixture f = OriginTree(OriginMatch(), MatchStation());
+            f.Tree.BranchPoints.RemoveAll(bp => bp.Id == "bp1");
+            BuildOrigin(f, route);
+            Assert.False(StationLoopCancel.TryGetRouteBackingReading(mid, out _));
+
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            RouteStationOrbitGate.ObserveHold(route, mid);
+            Assert.Equal(new[] { "Supply route Depot Run resumed: Depot Beta is back on its recorded orbit." },
+                RouteHoldMessages());
+        }
     }
 }

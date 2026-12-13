@@ -92,6 +92,10 @@ namespace Parsek
             // message names the station that held it (a route can be held for its origin
             // station or a stop's).
             public string HeldStationName;
+            // A route hold only: true when the route is held for its origin station, false for a
+            // stop's. The hold ends silently (no resumed message) when the reading of THIS kind
+            // is gone (RouteStationOrbitGate.ObserveHold).
+            public bool HeldForOrigin;
         }
 
         private static readonly Dictionary<string, Entry> byMission =
@@ -517,6 +521,22 @@ namespace Parsek
                 mission, result, committed);
         }
 
+        /// <summary>
+        /// Drops the ORIGIN station reading of a route backing mission whose route no longer
+        /// starts at an orbital station (<see cref="StationOriginLock.HasOriginStation"/> false at
+        /// a build, e.g. the route was re-trimmed to another start), so a stale reading does not
+        /// outlive the origin until the next load. A mission that is not a route's backing
+        /// mission, or has no origin reading, changes nothing and logs nothing.
+        /// </summary>
+        internal static void ForgetRouteBackingOrigin(Mission mission)
+        {
+            if (mission == null || string.IsNullOrEmpty(mission.Id) || !IsRouteBackingMissionId(mission.Id))
+                return;
+            if (byRouteBackingOrigin.Remove(mission.Id))
+                ParsekLog.Verbose(Tag,
+                    $"Station route origin reading: mission='{mission.Name}' no longer starts at an orbital station; reading dropped");
+        }
+
         private static void ObserveRouteReading(
             Dictionary<string, StationLoopReading> map, string label, string rateKeyPrefix,
             Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
@@ -584,7 +604,8 @@ namespace Parsek
         /// change of the reading while held is noted without a message. An unchanged state
         /// allocates nothing. A route that is never held never posts.
         /// </summary>
-        internal static void ObserveRouteHold(string routeId, string routeName, bool held, in StationLoopReading reading)
+        internal static void ObserveRouteHold(
+            string routeId, string routeName, bool held, in StationLoopReading reading, bool heldForOrigin = false)
         {
             if (string.IsNullOrEmpty(routeId))
                 return;
@@ -596,6 +617,7 @@ namespace Parsek
                 {
                     Cancelled = held, Class = cls, MovedBySpeed = movedBySpeed,
                     HeldStationName = held ? reading.StationName : null,
+                    HeldForOrigin = held && heldForOrigin,
                 };
                 string seededLine =
                     $"Station route hold seeded: route='{routeName ?? "?"}' id={routeId} held={(held ? "true" : "false")}" +
@@ -613,6 +635,8 @@ namespace Parsek
             bool stateChanged = e.Cancelled != held;
             if (!stateChanged)
             {
+                if (held)
+                    e.HeldForOrigin = heldForOrigin;
                 if (held && (e.Class != cls || e.MovedBySpeed != movedBySpeed
                     || !string.Equals(e.HeldStationName, reading.StationName, StringComparison.Ordinal)))
                 {
@@ -632,6 +656,7 @@ namespace Parsek
             e.Class = cls;
             e.MovedBySpeed = movedBySpeed;
             e.HeldStationName = held ? reading.StationName : null;
+            e.HeldForOrigin = held && heldForOrigin;
             string stateWord = held ? "held" : "released";
             double clock = ParsekLog.LogClockSeconds();
             if (clock - e.LastMessageClock >= MinMessageSpacingSeconds)
@@ -652,6 +677,19 @@ namespace Parsek
                     $" spacing {MinMessageSpacingSeconds.ToString("F0", CultureInfo.InvariantCulture)}s; not posted later)",
                     MinMessageSpacingSeconds);
             }
+        }
+
+        /// <summary>True when the route's station hold memory says it is held;
+        /// <paramref name="heldForOrigin"/> is true when it is held for its origin station, false
+        /// for a stop's. False (and false) when the route is not held or was not observed since
+        /// the last load or <see cref="ForgetRouteHold"/>.</summary>
+        internal static bool TryGetRouteHoldKind(string routeId, out bool heldForOrigin)
+        {
+            heldForOrigin = false;
+            if (string.IsNullOrEmpty(routeId) || !byRoute.TryGetValue(routeId, out Entry e) || !e.Cancelled)
+                return false;
+            heldForOrigin = e.HeldForOrigin;
+            return true;
         }
 
         /// <summary>Forgets a route's station hold memory (the route stopped running: paused,

@@ -273,17 +273,34 @@ namespace Parsek.Logistics
         {
             if (route == null || string.IsNullOrEmpty(route.Id))
                 return;
-            bool held = TryGetHold(route, backingMissionId, out _, out _, out StationLoopReading reading);
-            // A route whose backing flight no longer meets a station (its readings were dropped)
-            // was not released by the station coming back: forget the hold without a message,
-            // so no "resumed" line is posted for something that did not happen.
-            if (!held && !StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _)
-                && !StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out _))
+            bool held = TryGetHold(route, backingMissionId, out _, out int stopIndex, out StationLoopReading reading);
+            if (!held && ShouldForgetHoldSilently(route, backingMissionId))
             {
                 StationLoopCancel.ForgetRouteHold(route.Id);
                 return;
             }
-            StationLoopCancel.ObserveRouteHold(route.Id, route.Name, held, reading);
+            StationLoopCancel.ObserveRouteHold(route.Id, route.Name, held, reading, held && stopIndex < 0);
+        }
+
+        /// <summary>
+        /// True when a route that is not held now must forget its hold memory without a resumed
+        /// message: the reading that held it is gone, so the station coming back is not what ended
+        /// the hold. A route held for its origin station checks the origin reading, read only while
+        /// the route still starts at an orbital station
+        /// (<see cref="RouteBackingMission.HasOrbitalOriginStation"/>; a route re-trimmed to
+        /// another start keeps no origin); a route held for a stop checks the stop reading (its
+        /// backing flight no longer meets a station). A route not held either way forgets when
+        /// neither reading exists. A route whose reading of the held kind is still there and now
+        /// matches is released with the resumed message.
+        /// </summary>
+        internal static bool ShouldForgetHoldSilently(Route route, string backingMissionId)
+        {
+            bool haveOrigin = RouteBackingMission.HasOrbitalOriginStation(route)
+                && StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out _);
+            bool haveStop = StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _);
+            if (StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin))
+                return heldForOrigin ? !haveOrigin : !haveStop;
+            return !haveOrigin && !haveStop;
         }
 
         /// <summary>True when an EndpointLost detail carries <see cref="HoldReason"/>. Pure.</summary>
