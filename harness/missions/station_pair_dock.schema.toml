@@ -1,0 +1,90 @@
+# Declared param schema for mission station_pair_dock (lane LSD-5: a tug docks with one
+# parked station, takes its cargo, undocks and docks with a second parked station). run.py
+# parses this with tomllib and injects it as validate_spec's `mission_schemas` argument.
+# Only DECLARED params are checked. The dock keys are bdock_dock_transfer's own (both DOCK
+# legs delegate to mlib.bdock_decide). Every budget is GAME seconds at 1x.
+
+# The tug: the vessel the mission switches back to after the first undock.
+[params.tugName]
+required = true
+type = "string"
+
+# The first station (the nearest loaded vessel of this name) and the second.
+[params.firstTargetName]
+required = true
+type = "string"
+
+[params.secondTargetName]
+required = true
+type = "string"
+
+[params.startSettleSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.targetTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.settleSeconds]
+required = false
+type = "number"
+min = 0.0
+
+# SP-SEAM: "" or absent = no transfer; else a PartAction transfer filling this part
+# (persistentId transferPartPid) with transferResource.
+[params.transferPart]
+required = false
+type = "string"
+
+[params.transferPartPid]
+required = false
+type = "string"
+
+[params.transferResource]
+required = false
+type = "string"
+
+[params.seamTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.switchTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+# SP-BACKOFF / SP-COAST.
+[params.backoffSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.backoffTranslation]
+required = false
+type = "number"
+min = 0.0
+
+[params.coastSeconds]
+required = false
+type = "number"
+min = 0.0
+
+# bdock_dock_transfer's DOCK keys.
+[params.dockSpeedMetersPerSec]
+required = false
+type = "number"
+min = 0.0
+
+[params.dockTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.dockNoProgressSeconds]
+required = false
+type = "number"
+min = 0.0

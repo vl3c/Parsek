@@ -1569,7 +1569,7 @@ the visit it draws even with the main window closed (`ParsekUI.DrawMissionProfil
 
 `UI/RouteTrimWindowUI.cs`, one instance owned by `ParsekUI` (`IRouteTrimWindow`), in the Log's
 frame (`LogTableWindowFrame`: position log `RouteTrim`, input lock `Parsek_RouteTrimWindow`;
-first opens 120 px right of and below the Mission Log, 980 x 400, floor 620 x 240), drawn by
+first opens 120 px right of and below the Mission Log, 980 x 400, floor 684 x 240), drawn by
 `ParsekUI.DrawStructureWindowIfOpen` after the Profile, released in `ParsekUI.Cleanup`, not in
 the Basic close set (both modes), closed by Esc (row `route-trim`). Owner rulings 2026-12-12,
 plan `docs/dev/plans/plan-route-loop-start-choice.md` 2.7. Two forms:
@@ -1578,6 +1578,12 @@ plan `docs/dev/plans/plan-route-loop-start-choice.md` 2.7. Two forms:
 |---|---|---|---|
 | trim | `Parsek - Trim Route: <route>` | a route's `Trim...` (3.6) | `Apply` (`RouteTrimService.Apply`; closes, no screen message; a refusal shows in the window), `Cancel` |
 | create | `Parsek - Create Route: <default name>` | a candidate's `Create Route` (replaced the `Create Supply Route?` confirm) | `Create Paused`, `Create and Activate`, `Cancel` |
+
+Buttons: the create form's three are 160 wide (`RouteTrimWindowUI.ButtonWidth`); the trim form's
+`Apply` and `Cancel` are each as wide as `Create Paused` and `Create and Activate` together with
+the gap between them (`TrimFormButtonWidth`: 2 x 160 plus the button skin's facing margin). The width floor is that
+row: 14 px window inset per side + two 324 px buttons + the two 4 px margins the flexible space
+keeps between them = 684 (`RouteTrimWindowUI.MinWindowWidth`), so a narrow drag never clips Cancel.
 
 Columns: `Use` 44 (a tick box), `Section` expand, `Starts` 150 (the section's date), `Takes` 90,
 `Cargo` 320. One row per section of the recorded flight, the legs named by what they do where
@@ -1591,7 +1597,8 @@ docking at <stop>`). A create form starts with every leg ticked; a trim form wit
 current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
 delivers where, one run's time and the docked time inside its real span) or the selection's refusal, then at most one amber warning (a
-delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip and
+delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip
+(the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
 confirm buttons with the reason as their hover. The window closes itself when a trim form's
 route is deleted, goes dormant, leaves Paused or starts a run, when a create form's tree is

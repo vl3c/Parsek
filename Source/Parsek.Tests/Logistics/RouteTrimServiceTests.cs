@@ -588,6 +588,27 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(30.0, preview.Stops[0].Delivery["Ore"], 6);
         }
 
+        // catches: the summary line reading "Route: KSC -> -. Delivers ... to -." when no
+        // live vessel answers for a stop, while the table rows name its place.
+        [Fact]
+        public void Preview_UnresolvedStopName_FallsBackToThePlace()
+        {
+            RouteTrimPreview preview = RouteTrimService.Preview(F.BuildKscShuttleTree(), F.StopAt("w-b"),
+                endpointName: _ => null);
+
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+            Assert.Single(preview.Stops);
+            string place = RouteCreationFormatters.FormatEndpointPlace(preview.Stops[0].Endpoint);
+            Assert.NotEqual("-", place);
+            Assert.Equal(place, preview.Stops[0].Name);
+            Assert.Equal(place, preview.DestinationName);
+            Assert.Equal("Depot", RouteTrimService.NameOrPlace(_ => "Depot", preview.Stops[0].Endpoint));
+            Assert.Equal(place, RouteTrimService.NameOrPlace(_ => "", preview.Stops[0].Endpoint));
+            string line = RouteTrimPresentation.SummaryLine("Route", preview, null);
+            Assert.DoesNotContain("-> -", line);
+            Assert.Contains("-> " + place, line);
+        }
+
         // catches: a preview with no tree or an ineligible choice reading as eligible.
         [Fact]
         public void Preview_Refusals_CarryTokenAndDetail()
