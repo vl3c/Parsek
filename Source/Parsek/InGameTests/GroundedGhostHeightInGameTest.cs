@@ -99,9 +99,11 @@ namespace Parsek.InGameTests
                         System.Math.Max(System.Math.Abs(world.y), System.Math.Abs(world.z)));
                     double grid = InGameFixtureMath.SceneFloatGridToleranceMeters(maxAxis);
                     bool sampleOk = GroundedGhostHeight.IsOnTheGround(rendered, sample.Clearance, grid);
-                    GroundedGhostHeight.GhostKind ghostKind = string.IsNullOrEmpty(rec.EvaCrewName)
-                        ? GroundedGhostHeight.GhostKind.Vessel
-                        : GroundedGhostHeight.GhostKind.Eva;
+                    // A recording started on EVA carries no EvaCrewName; its snapshot type says EVA.
+                    GroundedGhostHeight.GhostKind ghostKind =
+                        VesselSpawner.IsEvaKerbalRecordingForRetirement(rec)
+                            ? GroundedGhostHeight.GhostKind.Eva
+                            : GroundedGhostHeight.GhostKind.Vessel;
 
                     compared++;
                     if (ghostKind == GroundedGhostHeight.GhostKind.Eva) eva++; else vessel++;

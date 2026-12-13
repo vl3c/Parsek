@@ -143,6 +143,39 @@ namespace Parsek
                     floorClearanceMeters,
                     System.Math.Max(0.0, recordedGroundClearanceMeters));
             }
+
+            /// <summary>
+            /// The altitude a grounded ghost (one placed from samples recorded on the ground)
+            /// is drawn at inside the physics bubble: the live PQS terrain under it plus its
+            /// recorded clearance (never below the terrain). The render-time terrain
+            /// correction reads a terrain cache keyed by 0.001 degree buckets (about 10 m on
+            /// Kerbin) that keeps the first height read in a bucket, so on a slope a ghost
+            /// standing a few metres from that first read is drawn off the ground by the
+            /// slope times the offset; the floor pass reads the terrain at the ghost itself
+            /// and sets the height both ways. Only for the clearances the floor reaches (at
+            /// most <see cref="InBubbleTerrainClearanceMeters"/>: a standing kerbal, a part on
+            /// the ground); a rover, a boat or a submarine keeps the render-time correction.
+            /// NaN when the ghost is not grounded (a NaN or infinite clearance), stands
+            /// higher, or is past the bubble, where the floor only lifts.
+            /// </summary>
+            internal static double ResolveGroundedGhostSnapAltitude(
+                double terrainHeightMeters, double floorClearanceMeters,
+                double recordedGroundClearanceMeters)
+            {
+                if (double.IsNaN(recordedGroundClearanceMeters)
+                    || double.IsInfinity(recordedGroundClearanceMeters)
+                    || double.IsNaN(terrainHeightMeters)
+                    || double.IsInfinity(terrainHeightMeters))
+                    return double.NaN;
+                if (floorClearanceMeters > InBubbleTerrainClearanceMeters
+                    || recordedGroundClearanceMeters > InBubbleTerrainClearanceMeters)
+                    return double.NaN;
+                return terrainHeightMeters + System.Math.Max(0.0, recordedGroundClearanceMeters);
+            }
+
+            /// <summary>A grounded ghost within this height of its snap altitude is left
+            /// where the playback put it (no transform write for sub-centimetre noise).</summary>
+            internal const double GroundedGhostSnapToleranceMeters = 0.005;
         }
 
         internal static class GhostAudio

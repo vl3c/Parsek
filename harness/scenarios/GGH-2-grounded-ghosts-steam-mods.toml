@@ -48,8 +48,9 @@ steps = [
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
   { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "9", bearing = "60" }, expect = "OK", budget = 120 },
-  # 1x FLIGHT time: both stand still to ex+50, so ex+25 (the check) is deep inside both
-  # recordings, after the placement and the step.
+  # 1x FLIGHT time: Jeb stands still to ex+50. The seismometer's own recording ends when it
+  # has settled (measured 2026-12-13 `_1127`: placed at ex+1.2, ended ex+14.4, then spawned
+  # real), so the check runs at ex+8, after the placement and the step, inside both.
   { cmd = "WarpToUT",   args = { ut = "${ex.ut+50}", maxRate = "1" },        expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
@@ -63,12 +64,15 @@ steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "ggh2-rewound" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
-  # ACT 3: 1x to the middle of the idle stretch, where the kerbal's ghost and the
-  # seismometer's ghost both play from samples recorded standing on the ground.
-  { cmd = "WarpToUT",   args = { ut = "${ex.ut+25}", maxRate = "1" },        expect = "OK", budget = 120 },
-  { cmd = "CaptureScreenshot", args = { label = "ggh2-grounded-ghosts" },    expect = "OK" },
+  # ACT 3: 1x to ex+8, where the kerbal's ghost and the seismometer's ghost both play
+  # from samples recorded standing on the ground.
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+8}", maxRate = "1" },         expect = "OK", budget = 120 },
   { cmd = "RunTests",   args = { category = "GroundedGhostHeight" },         expect = "OK", budget = 300 },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
+  # For a look: watch Jeb's ghost (row 9, after the fixture's nine) from 6 m, the
+  # seismometer 4 m behind him, and photograph them.
+  { cmd = "EnterWatchMode", args = { index = "9", distance = "6", pitch = "-5" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "ggh2-grounded-ghosts" },    expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 

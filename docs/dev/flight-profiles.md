@@ -730,9 +730,9 @@ Lanes per family (rows) per timeline operation (columns).
 | AnswerMergeDialog | 59 | RF 18, S 5, CI 4, QL 4, RW 4, RB 2, RFK 2, RFN 2, RFQ 2, AJ 1 +15 |
 | Recover | 46 | RW 12, CS 10, L 4, PADX 3, QL 3, CX 2, CI 1, CPR 1, CRP 1, FFC 1 +8 |
 | SealSlot | 45 | RVR 17, IR 7, H 5, GUI 3, RF 3, MINE 2, AST 1, QL 1, RB 1, RCN 1 +4 |
+| EnterWatchMode | 42 | V 11, FW 10, GA 2, GGH 2, WL 2, AP 1, FAR 1, GUI 1, LDL 1, LH 1 +10 |
 | ExportRenderManifest | 42 | V 39, B 1, FAR 1, H 1 |
 | RouteCommand | 42 | RVR 17, IR 8, H 5, GUI 4, MINE 2, AST 1, RCN 1, RS 1, RSF 1, SSC 1 +1 |
-| EnterWatchMode | 40 | V 11, FW 10, GA 2, WL 2, AP 1, FAR 1, GUI 1, LDL 1, LH 1, LX 1 +9 |
 | KscMarkerRecover | 38 | RW 18, RLH 5, RSQ 4, CT 2, WTT 2, CI 1, CPR 1, CRP 1, EVA 1, RS 1 +2 |
 | EnterMapView | 31 | TP 7, FW 6, V 3, GUI 2, RF 2, SLM 2, GS 1, H 1, LF 1, MAPBR 1 +5 |
 | FarWatch | 31 | FW 31 |
@@ -1429,8 +1429,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| GGH-1-grounded-ghosts-stand-on-ground | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | AUTHORED 2026-12-13, NEVER FLOWN |
-| GGH-2-grounded-ghosts-steam-mods | operator | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | AUTHORED 2026-12-13, NEVER FLOWN |
+| GGH-1-grounded-ghosts-stand-on-ground | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | FIRST FLIGHT 2026-12-13 2026-12-13_1127 P... |
+| GGH-2-grounded-ghosts-steam-mods | operator | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, reload, save, warp | GroundedGhostHeight | FIRST FLIGHT 2026-12-13 2026-12-13_1132 P... |
 
 ### GM (1)
 

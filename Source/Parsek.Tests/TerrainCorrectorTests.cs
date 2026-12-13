@@ -471,6 +471,38 @@ namespace Parsek.Tests
                 ParsekFlight.ResolveLandedGhostRecordedClearance(10.0, double.NaN, double.NaN)));
         }
 
+        [Fact]
+        public void GroundedSnap_KerbalInsideBubble_SitsAtLiveTerrainPlusRecordedClearance()
+        {
+            // The cache can put the ghost above or below; the snap reads the live terrain.
+            Assert.Equal(12.248, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 0.248), 9);
+        }
+
+        [Fact]
+        public void GroundedSnap_PartRecordedBelowTerrain_SitsOnTheTerrain()
+        {
+            Assert.Equal(12.0, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -0.011), 9);
+        }
+
+        [Fact]
+        public void GroundedSnap_ClearanceAboveTheFloor_NotSnapped()
+        {
+            // A lander root (4.7 m), a rover, or a submarine over the sea floor keep the
+            // render-time correction; only what the floor reached is set both ways.
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 4.7)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(-100.0, 0.5, 70.0)));
+            Assert.Equal(12.5, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 0.5), 9);
+        }
+
+        [Fact]
+        public void GroundedSnap_BeyondBubbleOrNoClearance_NotSnapped()
+        {
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 2.0, 0.248)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, double.NaN)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, double.PositiveInfinity)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(double.NaN, 0.5, 0.248)));
+        }
+
         #endregion
     }
 }

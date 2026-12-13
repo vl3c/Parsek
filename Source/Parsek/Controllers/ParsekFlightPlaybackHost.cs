@@ -632,6 +632,7 @@ namespace Parsek
 
             int skippedNonReFlyPreCull = 0;
             int groundedHeld = 0;
+            double groundedMaxDelta = 0.0;
             for (int i = 0; i < host.ghostPosEntries.Count; i++)
             {
                 var e = host.ghostPosEntries[i];
@@ -660,17 +661,34 @@ namespace Parsek
                 double distToVessel = Vector3d.Distance(pos, activeVesselPos);
                 double floorClearance = ParsekFlight.ComputeTerrainClearance(distToVessel);
                 // A ghost placed from a sample recorded on the ground is drawn where it
-                // stood: inside the bubble the floor stops at its recorded clearance (an
-                // EVA kerbal's origin sits about 0.25 m above its feet, a deployed ground
-                // experiment's about 0), so it is not lifted off the ground.
-                double clearance = e.hasRecordedGroundClearance
-                    ? ParsekFlight.ResolveGroundedGhostClearance(floorClearance, e.recordedGroundClearance)
+                // stood: inside the bubble it sits at the live terrain under it plus its
+                // recorded clearance (an EVA kerbal's origin is about 0.25 m above its
+                // feet, a deployed ground experiment's about 0), set both ways, so neither
+                // the floor nor the bucketed terrain cache leaves it off the ground.
+                double snapAlt = e.hasRecordedGroundClearance
+                    ? ParsekFlight.ResolveGroundedGhostSnapAltitude(
+                        terrainHeight, floorClearance, e.recordedGroundClearance)
+                    : double.NaN;
+                bool grounded = !double.IsNaN(snapAlt);
+                double clearance = grounded
+                    ? System.Math.Max(0.0, e.recordedGroundClearance)
                     : floorClearance;
-                if (clearance < floorClearance && alt < terrainHeight + floorClearance)
+                double clamped;
+                bool move;
+                if (grounded)
+                {
                     groundedHeld++;
-
-                double clamped = TerrainCorrector.ClampAltitude(alt, terrainHeight, clearance);
-                if (clamped > alt)
+                    double delta = System.Math.Abs(snapAlt - alt);
+                    if (delta > groundedMaxDelta) groundedMaxDelta = delta;
+                    clamped = snapAlt;
+                    move = delta > DistanceThresholds.GhostFlight.GroundedGhostSnapToleranceMeters;
+                }
+                else
+                {
+                    clamped = TerrainCorrector.ClampAltitude(alt, terrainHeight, clearance);
+                    move = clamped > alt;
+                }
+                if (move)
                 {
                     Vector3d beforeClamp = e.ghost.transform.position;
                     Vector3d afterClamp = body.GetWorldSurfacePosition(lat, lon, clamped);
@@ -707,8 +725,8 @@ namespace Parsek
             {
                 ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost-grounded",
                     string.Format(CultureInfo.InvariantCulture,
-                        "Ghost terrain clamp held {0} grounded ghost(s) at their recorded ground clearance (phase={1})",
-                        groundedHeld, phase));
+                        "Ghost terrain clamp set {0} grounded ghost(s) at the live terrain plus their recorded ground clearance (maxDelta={1:F3}m phase={2})",
+                        groundedHeld, groundedMaxDelta, phase));
             }
 
             LogSkippedNonReFlyCameraPreCull("terrain-clamp", skippedNonReFlyPreCull);
