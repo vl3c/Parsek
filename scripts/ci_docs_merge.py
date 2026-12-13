@@ -147,6 +147,20 @@ def heading_problems(base_text, ours_text, theirs_text, merged_text):
     return problems
 
 
+_TODO_HEAD = re.compile(r"^## (~~)?([A-Z0-9][A-Z0-9_-]*)(~~)?:", re.MULTILINE)
+
+
+def open_and_struck_ids(text):
+    """Todo ids that head both an open and a struck entry in one file: a merge of
+    a strike on one side with an edit of the same heading on the other keeps both
+    lines under the three-way rule, and an xUnit test that wants the id closed
+    (or open) then reads the wrong one."""
+    open_ids, struck_ids = set(), set()
+    for match in _TODO_HEAD.finditer((text or "").replace("\r\n", "\n")):
+        (struck_ids if match.group(1) else open_ids).add(match.group(2))
+    return sorted(open_ids & struck_ids)
+
+
 def doc_file_problem(path, base_text, ours_text, theirs_text, merged_text):
     """None when a resolved doc file is safe to leave to the skipped xUnit run."""
     if merged_text is None:
@@ -156,6 +170,12 @@ def doc_file_problem(path, base_text, ours_text, theirs_text, merged_text):
     headings = heading_problems(base_text, ours_text, theirs_text, merged_text)
     if headings:
         return "%s: the resolution changed `## ` headings: %s" % (path, "; ".join(headings[:3]))
+    # Only a pairing the resolution made: archive volumes keep some on purpose.
+    both = sorted(set(open_and_struck_ids(merged_text))
+                  - set(open_and_struck_ids(base_text)) - set(open_and_struck_ids(ours_text))
+                  - set(open_and_struck_ids(theirs_text)))
+    if both:
+        return "%s heads an entry both open and struck: %s" % (path, ", ".join(both[:5]))
     if path == "CHANGELOG.md":
         problems = changelog_problems(merged_text)
         if problems:
@@ -270,10 +290,11 @@ class GitOps:
         ours = [r for r in runs if (r.get("app") or {}).get("slug") == CHECK_APP]
         if not ours:
             return False
-        # The newest run decides, as for branch protection: a later red run of the
-        # same commit (a reopen, a re-run) outweighs an older green one.
-        newest = max(ours, key=lambda r: (r.get("started_at") or "", r.get("id") or 0))
-        return newest.get("conclusion") == "success"
+        # The newest run (check run ids only grow) decides, as for branch
+        # protection: a later red or still running run of the same commit (a
+        # reopen, a re-run) outweighs an older green one.
+        newest = max(ours, key=lambda r: r.get("id") or 0)
+        return newest.get("status") == "completed" and newest.get("conclusion") == "success"
 
 
 def write_output(decision, reason):

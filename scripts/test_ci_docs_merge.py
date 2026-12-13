@@ -182,6 +182,27 @@ class DecideTests(unittest.TestCase):
         path = "docs/dev/todo-and-known-bugs.md"
         self.assertEqual(dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, merged))[0], "run")
 
+    def test_an_entry_kept_both_open_and_struck_runs(self):
+        # One side struck X, the other edited its heading: the three-way rule keeps
+        # both lines, which leaves the id open for a test that wants it closed.
+        base = "## X-1: foo\n"
+        ours = "## X-1: foo (more)\n"
+        theirs = "## ~~X-1~~: foo\n"
+        merged = "## X-1: foo (more)\n## ~~X-1~~: foo\n"
+        path = "docs/dev/todo-and-known-bugs.md"
+        decision, reason = dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, merged))
+        self.assertEqual(decision, "run")
+        self.assertIn("both open and struck: X-1", reason)
+
+    def test_a_pairing_a_side_already_had_is_not_new(self):
+        # The archive volumes keep some ids both open and struck; keeping that skips.
+        base = "## OLD: a\n## ~~OLD~~: b\n"
+        ours = "## MINE: n\n## OLD: a\n## ~~OLD~~: b\n"
+        theirs = "## THEIRS: n\n## OLD: a\n## ~~OLD~~: b\n"
+        merged = "## MINE: n\n## THEIRS: n\n## OLD: a\n## ~~OLD~~: b\n"
+        path = "docs/dev/done/todo-and-known-bugs-v11.md"
+        self.assertEqual(dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, merged))[0], "skip")
+
     def test_an_overlong_changelog_entry_runs(self):
         base = changelog("- **Old.** a")
         ours = changelog("- **Mine.** a", "- **Old.** a")
@@ -324,7 +345,10 @@ class CSharpSyncTests(unittest.TestCase):
         self.assertEqual(sum("6 lines" in p for p in problems), 3, problems)
 
     def test_every_xunit_reader_of_a_doc_path_is_accounted_for(self):
-        literal = re.compile(r'"(?:CHANGELOG\.md|docs|docs/[^"\s]*)"')
+        # "docs" as a Path.Combine part, or a literal that holds a docs/ path or
+        # CHANGELOG.md anywhere (an interpolated or relative path); a plain
+        # sentence naming a doc in an assertion message is not a read.
+        literal = re.compile(r'"docs"|"[^"\s]*(?:docs/|CHANGELOG\.md)[^"\s]*"')
         readers = set()
         for root, _dirs, files in os.walk(TESTS_DIR):
             if os.sep + "bin" in root or os.sep + "obj" in root:
