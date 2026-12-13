@@ -179,12 +179,16 @@ Not released yet.
 
 ### Fixed
 
+- **A ship whose orbit reaches a moon no longer spawns in the moon's pull and crashes** after a long
+  warp: it follows its path, or does not spawn if it hits it. (TERMINAL-ORBIT-SPAWN-IGNORES-MOON)
 - **Kerbal and ground-part ghosts stand on the ground** instead of floating a little above it.
   (GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR)
 - **A Parsek window closed under the mouse no longer keeps time warp locked** in a flight loaded
   without a Space Center visit. (CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW)
 - **A compressed launch save or Re-Fly point packed again by a gzip tool now loads** instead of
   reading as damaged. (EVE2-LAUNCH-SAVE-GZIP-FNAME)
+- **A science part or ground part a kerbal placed now spawns on the ground** instead of hanging
+  about two metres in the air. (PLACED-PART-SPAWN-FLOATS)
 - **A part placed on the ground no longer shows up late in a replay** when the game was saved and
   loaded soon after, also in flights recorded before. (MERGE-DROPS-FLAT-HEAD-BEFORE-FIRST-SECTION)
 - **A save keeps the recent path of every nearby ship it records,** so a reload loses none of it,
