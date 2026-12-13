@@ -14,7 +14,11 @@ namespace Parsek
         PartAdded         = 7,  // part added (e.g. inventory placement) without merge
         TimeJump          = 8,  // discrete UT skip preserving physics bubble geometry
         FlagPickedUp      = 9,  // the recorded EVA kerbal took a planted flag down (details: FlagPickUp.FormatDetails)
-        CrossBodyTeleport = 10  // the recorded vessel was teleported to another body (details: CrossBodyTeleportMarker.FormatDetails)
+        CrossBodyTeleport = 10, // the recorded vessel was teleported to another body (details: CrossBodyTeleportMarker.FormatDetails)
+        // Additive members (no format bump: an older build carries the raw int through the binary
+        // sidecar; its ghosting-trigger and switch-segment gates read an unknown type as a change).
+        HeldPartPose      = 11, // the EVA kerbal holds a part it is placing, at this pose (details: HeldPartTrack.FormatPose)
+        HeldPartReleased  = 12  // the EVA kerbal let go of the held part (details: HeldPartTrack.FormatRelease)
     }
 
     public struct SegmentEvent

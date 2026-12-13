@@ -2136,6 +2136,9 @@ namespace Parsek
         {
             if (!IsRecording) return;
 
+            // The background recorder samples no held part: close an open hold here.
+            CloseHeldPartAtStop("to-background");
+
             Vessel v = FindVesselByPid(RecordingVesselId);
             if (v == null)
             {

@@ -175,7 +175,7 @@ B7_PARAMS = {
     "interplanetaryTransfer": True,
     "viaBodyNames": ["Sun"],
     "returnBodyName": "Sun",
-    "courseCorrectPeriapsisMeters": 300000,
+    "courseCorrectPeriapsisMeters": 10000000,
     "maxCorrectionDvMps": 200,
     "correctionTriggerAltsMeters": [],
     "correctionTriggerTimeToSoiSeconds": [20000000, 500000],

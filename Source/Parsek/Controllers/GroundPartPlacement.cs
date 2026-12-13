@@ -170,6 +170,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A committed recording is a placed-part member of its committed tree. The playback
+        /// engine's placed-part hold asks this (only for a slot whose clock is between the
+        /// placement and its first sample).
+        /// </summary>
+        internal static bool IsCommittedPlacedPartMember(IPlaybackTrajectory traj)
+        {
+            Recording rec = traj as Recording;
+            if (rec == null || string.IsNullOrEmpty(rec.TreeId)
+                || string.IsNullOrEmpty(rec.ParentBranchPointId))
+                return false;
+            return IsPlacedPartMember(RecordingStore.FindCommittedTreeById(rec.TreeId), rec);
+        }
+
+        /// <summary>
         /// True when <paramref name="rec"/> was created by a
         /// <see cref="BranchPointType.GroundPartPlaced"/> branch point of
         /// <paramref name="tree"/>.

@@ -212,6 +212,8 @@ RP_SIDECAR_BY_PRESET = {
     "profile-sections-map": None,
     # FRM-4's Kerbin parking orbit flown as physics points only: one committed tree, no RP.
     "measured-stay-map": None,
+    # PLH-1's placed part whose recording starts before its first sample: one committed tree, no RP.
+    "placed-part-hold": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 

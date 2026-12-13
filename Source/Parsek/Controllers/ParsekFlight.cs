@@ -1403,6 +1403,9 @@ namespace Parsek
             // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
             // drawn standing at its first point before its start.
             engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);
+            // A part a kerbal placed whose recording starts before its first sample stands at
+            // that sample from its placement on (todo PLACED-PART-GHOST-LATE-START).
+            engine.IsPlacedGroundPart = GroundPartPlacement.IsCommittedPlacedPartMember;
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.

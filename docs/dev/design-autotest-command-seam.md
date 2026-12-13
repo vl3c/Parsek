@@ -4271,7 +4271,8 @@ kRPC 0.5.4 has no inventory or construction API, so nothing unattended could rea
 The verb drives the stock player actions that make stock fire those events. It fires no
 GameEvent itself.
 
-**Grammar.** `cmd=EvaGroundScience action=<place|pickup|take> part=<name> [faceAway=true]`, or
+**Grammar.** `cmd=EvaGroundScience action=<place|pickup|take> part=<name> [faceAway=true]` (place also
+takes `[holdSeconds=<0..20>]`), or
 `cmd=EvaGroundScience action=step anchor=<vessel pid> distance=<metres> [bearing=<degrees>]` (no `part`).
 `cmd=EvaGroundScience action=attach part=<name> target=<part name> node=<attach node id> [heldNode=<attach node id>]`, or
 `cmd=EvaGroundScience action=detach target=<part name> [then=<stow|drop>]` (no `part`), or
@@ -4294,7 +4295,9 @@ about a second after the placement with no null check; (4) calls `DeployInventor
 through a Harmony prefix on `KeyBinding.GetKeyDown` scoped to the `EVA_Jump` instance,
 which honours the binding's input lock and is installed only for the press (never a
 `[HarmonyPatch]` class, so it is absent from every other run); up to five presses 10 frames
-apart. Stock then runs `DeployGroundPart` -> `HighLogic.CurrentGame.AddVessel`, and the new
+apart. With `holdSeconds=<s>` (place only; invariant seconds, 0 to 20, else refused
+`hold-seconds-invalid`) the first press waits until the preview has been up that long in
+real time, so the kerbal visibly holds the part (the held-part lane check, EVA-5). Stock then runs `DeployGroundPart` -> `HighLogic.CurrentGame.AddVessel`, and the new
 vessel's `ModuleGroundSciencePart.OnStart` fires `onGroundSciencePartDeployed` (not for a
 Central Station). OK once the preview is gone, the slot is empty and the new vessel is
 loaded, held 30 frames; payload `action part partPid vesselPid slot presses distance`.
