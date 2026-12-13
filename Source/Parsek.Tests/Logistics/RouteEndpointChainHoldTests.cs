@@ -10,7 +10,7 @@ namespace Parsek.Tests.Logistics
     /// ROUTE-ENDPOINT-CHAIN-GHOST-PROXIMITY-REBIND: after a rewind the Ghost Chain Rule
     /// despawns a base a committed dock claims, the resolver misses its root-part and pid
     /// steps, and the surface-proximity step used to REBIND the route (persisted) to a craft
-    /// parked within 500 m - permanently, because the respawned base then loses to the
+    /// parked within the proximity radius - permanently, because the respawned base then loses to the
     /// neighbour's root part at the first resolver step. <see cref="RouteEndpointChainHold"/>
     /// holds the endpoint instead while it is chain-ghosted.
     ///

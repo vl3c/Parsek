@@ -11707,7 +11707,10 @@ namespace Parsek.Tests
                 RescanSubstituteLat, RescanSubstituteLon,
                 RescanSubstituteRoverCLat, RescanSubstituteRoverCLon, kerbinRadius);
             Assert.InRange(toA, 30.0, 60.0);
-            Assert.True(toA < Parsek.Logistics.RouteOrchestrator.SurfaceProximityRadiusMeters - 400.0);
+            // The 100 m radius (owner ruling 2026-12-13) still reaches the substitute at about
+            // 44 m, with at least 40 m to spare.
+            Assert.True(toA < Parsek.Logistics.RouteOrchestrator.SurfaceProximityRadiusMeters - 40.0,
+                "toA=" + toA.ToString("F1", CultureInfo.InvariantCulture));
             // C (the route's transport, excluded by the resolver anyway) stays far behind.
             Assert.True(toC > toA + 200.0, "toC=" + toC.ToString("F1", CultureInfo.InvariantCulture));
             // Clear of the KSC pad / runway retirement circles.

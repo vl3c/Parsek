@@ -150,6 +150,12 @@ namespace Parsek.Logistics
             /// <see cref="VesselLaunchIdentity"/> contract).
             /// </summary>
             public string LaunchGuid;
+            /// <summary>
+            /// The vessel's root part <c>flightID</c> (launch-unique), 0 when unknown. Read
+            /// only by the one-vessel guard, which compares it with the root ids another
+            /// endpoint of the same route was bound to.
+            /// </summary>
+            public uint RootPartFlightId;
             public string BodyName;
             public Vessel.Situations Situation;
             /// <summary>World-space position used for distance comparison.</summary>
@@ -309,14 +315,22 @@ namespace Parsek.Logistics
                                 + " route resolves it by part identity and is NOT rebound",
                                 30.0);
                         }
-                        ParsekLog.Verbose("Logistics",
+                        ParsekLog.VerboseRateLimited("Logistics",
+                            "endpoint-resolved-root-"
+                            + endpoint.RootPartUId.ToString(CultureInfo.InvariantCulture)
+                            + "-" + rootPickedPid.ToString(CultureInfo.InvariantCulture)
+                            + "-" + (string.IsNullOrEmpty(rootReason) ? "-" : rootReason),
                             "Endpoint resolved: step=root-part rootPartUId="
                             + endpoint.RootPartUId.ToString(CultureInfo.InvariantCulture)
                             + " pid=" + rootPickedPid.ToString(CultureInfo.InvariantCulture)
                             + " reason=" + (string.IsNullOrEmpty(rootReason) ? "-" : rootReason));
                         return true;
                     }
-                    ParsekLog.Verbose("Logistics",
+                    ParsekLog.VerboseRateLimited("Logistics",
+                        "endpoint-root-missed-"
+                        + endpoint.RootPartUId.ToString(CultureInfo.InvariantCulture)
+                        + "-" + rootReason
+                        + "-" + rootSnapshots.Count.ToString(CultureInfo.InvariantCulture),
                         "Endpoint root-part step missed: rootPartUId="
                         + endpoint.RootPartUId.ToString(CultureInfo.InvariantCulture)
                         + " reason=" + rootReason
@@ -362,7 +376,10 @@ namespace Parsek.Logistics
                     if (pidOutcome == PidStepOutcome.Accept)
                     {
                         vessel = byPid;
-                        ParsekLog.Verbose("Logistics",
+                        ParsekLog.VerboseRateLimited("Logistics",
+                            "endpoint-resolved-pid-"
+                            + endpoint.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
+                            + "-" + ClassifyPidGuidGate(endpoint.LaunchGuid, liveGuid),
                             "Endpoint resolved: step=pid pid="
                             + endpoint.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
                             + " guidGate=" + ClassifyPidGuidGate(endpoint.LaunchGuid, liveGuid));
@@ -370,7 +387,10 @@ namespace Parsek.Logistics
                     }
                     if (pidOutcome == PidStepOutcome.RefuseDifferentLaunch)
                     {
-                        ParsekLog.Verbose("Logistics",
+                        ParsekLog.VerboseRateLimited("Logistics",
+                            "endpoint-pid-refused-"
+                            + endpoint.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
+                            + "-" + GuidToken(endpoint.LaunchGuid) + "-" + GuidToken(liveGuid),
                             "Endpoint pid step refused: pid="
                             + endpoint.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
                             + " reason=" + PidGuidGateDifferentLaunch
@@ -426,6 +446,11 @@ namespace Parsek.Logistics
                     RouteEndpointTransfer.FindOwnersLive(endpoint);
                 List<RouteEndpointTransfer.VesselIdentity> transports =
                     RouteEndpointTransfer.CollectTransportIdentitiesLive(owners);
+                // THE ONE-VESSEL GUARD (ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-
+                // VESSEL): a vessel another endpoint of the same route is bound to is never a
+                // substitute, or the route would load from and deliver into one craft.
+                List<RouteEndpointTransfer.EndpointIdentity> otherEndpoints =
+                    RouteEndpointTransfer.CollectOtherEndpointIdentities(owners, endpoint);
 
                 bool resolved = TrySurfaceFallbackPure(
                     endpointWorldPos,
@@ -433,21 +458,42 @@ namespace Parsek.Logistics
                     snapshots,
                     GhostMapPresence.GhostOrDronePidSet(),
                     transports,
+                    otherEndpoints,
                     RouteOrchestrator.SurfaceProximityRadiusMeters,
                     out vessel,
                     out uint proximityPid,
                     out double proximityDistance,
                     out int transportsSkipped,
+                    out int otherEndpointsSkipped,
+                    out uint otherEndpointSkippedPid,
                     out reason);
+                // The proximity step runs every second the Logistics window draws a lost
+                // endpoint, so its lines are rate limited; the endpoint and the outcome are
+                // in the key, so a CHANGED outcome prints at once.
+                string proximityKey = EndpointLogKey(endpoint);
                 if (transportsSkipped > 0)
                 {
-                    ParsekLog.Verbose("Logistics",
+                    ParsekLog.VerboseRateLimited("Logistics",
+                        "endpoint-proximity-transport-" + proximityKey + "-"
+                        + transportsSkipped.ToString(CultureInfo.InvariantCulture),
                         "Endpoint proximity transport excluded: skipped="
                         + transportsSkipped.ToString(CultureInfo.InvariantCulture)
                         + " reason=route-own-transport"
                         + " body=" + endpoint.BodyName);
                 }
-                ParsekLog.Verbose("Logistics",
+                if (otherEndpointsSkipped > 0)
+                {
+                    ParsekLog.InfoRateLimited("Logistics",
+                        "endpoint-proximity-other-endpoint-" + proximityKey + "-"
+                        + otherEndpointSkippedPid.ToString(CultureInfo.InvariantCulture),
+                        FormatOtherEndpointRefusal(endpoint, otherEndpointsSkipped,
+                            otherEndpointSkippedPid, resolved, proximityPid),
+                        30.0);
+                }
+                ParsekLog.VerboseRateLimited("Logistics",
+                    "endpoint-proximity-step-" + proximityKey + "-" + (resolved ? "1" : "0")
+                    + "-" + proximityPid.ToString(CultureInfo.InvariantCulture)
+                    + "-" + (string.IsNullOrEmpty(reason) ? "-" : reason),
                     "Endpoint proximity step: resolved=" + (resolved ? "1" : "0")
                     + " pid=" + proximityPid.ToString(CultureInfo.InvariantCulture)
                     + " reason=" + (string.IsNullOrEmpty(reason) ? "-" : reason)
@@ -611,6 +657,35 @@ namespace Parsek.Logistics
             return string.IsNullOrEmpty(normalized) ? "<unknown>" : normalized;
         }
 
+        /// <summary>A rate-limit key part naming one endpoint: its identity and anchor.</summary>
+        internal static string EndpointLogKey(RouteEndpoint endpoint)
+        {
+            return endpoint.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
+                + "/" + endpoint.RootPartUId.ToString(CultureInfo.InvariantCulture)
+                + "@" + endpoint.Latitude.ToString("R", CultureInfo.InvariantCulture)
+                + "," + endpoint.Longitude.ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// The one-vessel guard's refusal line, pure so a test pins it. Info: a lost endpoint
+        /// the guard keeps lost is something the player will ask about.
+        /// </summary>
+        internal static string FormatOtherEndpointRefusal(
+            RouteEndpoint endpoint, int skipped, uint firstSkippedPid,
+            bool resolvedElsewhere, uint resolvedPid)
+        {
+            return "Endpoint proximity other-endpoint excluded: skipped="
+                + skipped.ToString(CultureInfo.InvariantCulture)
+                + " pid=" + firstSkippedPid.ToString(CultureInfo.InvariantCulture)
+                + " reason=route-other-endpoint"
+                + " endpointPid=" + endpoint.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
+                + " body=" + (string.IsNullOrEmpty(endpoint.BodyName) ? "<none>" : endpoint.BodyName)
+                + (resolvedElsewhere
+                    ? " resolvedPid=" + resolvedPid.ToString(CultureInfo.InvariantCulture)
+                    : " - a vessel another endpoint of this route is bound to is never a"
+                      + " substitute; the endpoint stays lost");
+        }
+
         /// <summary>
         /// Pure surface-fallback search. Takes the endpoint's world position +
         /// body name and a flat list of candidate vessel snapshots; picks the
@@ -639,6 +714,27 @@ namespace Parsek.Logistics
                 out vessel, out pickedPid, out _, out _, out reason);
         }
 
+        /// <summary>The transport-exclusion overload, with no one-vessel guard.</summary>
+        internal static bool TrySurfaceFallbackPure(
+            Vector3d endpointWorldPos,
+            string bodyName,
+            IReadOnlyList<SurfaceVesselSnapshot> liveSnapshots,
+            HashSet<uint> excludePids,
+            IReadOnlyList<RouteEndpointTransfer.VesselIdentity> excludeTransports,
+            double radiusMeters,
+            out Vessel vessel,
+            out uint pickedPid,
+            out double pickedDistanceMeters,
+            out int transportCandidatesSkipped,
+            out string reason)
+        {
+            return TrySurfaceFallbackPure(
+                endpointWorldPos, bodyName, liveSnapshots, excludePids,
+                excludeTransports, null, radiusMeters,
+                out vessel, out pickedPid, out pickedDistanceMeters,
+                out transportCandidatesSkipped, out _, out _, out reason);
+        }
+
         /// <summary>
         /// The full surface-fallback search: the overload above plus the ROUTE-OWN-TRANSPORT
         /// exclusion and the two diagnostics the transfer path needs.
@@ -656,6 +752,15 @@ namespace Parsek.Logistics
         /// <para><paramref name="pickedDistanceMeters"/> is the winning candidate's distance
         /// (0 on every miss path), reported so the transfer log names how far the substitute
         /// stood from the recorded dock point.</para>
+        ///
+        /// <para><paramref name="otherEndpoints"/> carries the identities the OTHER endpoints
+        /// of the owning routes are bound to (<see cref="RouteEndpointTransfer.CollectOtherEndpointIdentities"/>):
+        /// a candidate that is one of them is skipped and counted in
+        /// <paramref name="otherEndpointCandidatesSkipped"/> (the first such pid in
+        /// <paramref name="firstOtherEndpointSkippedPid"/>), so a route never loads from and
+        /// delivers into one craft. When that exclusion alone explains the miss, the miss
+        /// carries <c>no-candidate-after-other-endpoint-exclusion</c>; when a transport was
+        /// also skipped the transport token wins, as it did before the guard.</para>
         /// </summary>
         internal static bool TrySurfaceFallbackPure(
             Vector3d endpointWorldPos,
@@ -663,17 +768,22 @@ namespace Parsek.Logistics
             IReadOnlyList<SurfaceVesselSnapshot> liveSnapshots,
             HashSet<uint> excludePids,
             IReadOnlyList<RouteEndpointTransfer.VesselIdentity> excludeTransports,
+            IReadOnlyList<RouteEndpointTransfer.EndpointIdentity> otherEndpoints,
             double radiusMeters,
             out Vessel vessel,
             out uint pickedPid,
             out double pickedDistanceMeters,
             out int transportCandidatesSkipped,
+            out int otherEndpointCandidatesSkipped,
+            out uint firstOtherEndpointSkippedPid,
             out string reason)
         {
             vessel = null;
             pickedPid = 0u;
             pickedDistanceMeters = 0.0;
             transportCandidatesSkipped = 0;
+            otherEndpointCandidatesSkipped = 0;
+            firstOtherEndpointSkippedPid = 0u;
             reason = string.Empty;
 
             if (liveSnapshots == null || liveSnapshots.Count == 0)
@@ -708,6 +818,17 @@ namespace Parsek.Logistics
                     continue;
                 }
 
+                // Exclude a vessel another endpoint of the same route is bound to.
+                if (RouteEndpointTransfer.IsOtherRouteEndpoint(
+                        snap.PersistentId, snap.LaunchGuid, snap.RootPartFlightId,
+                        otherEndpoints, out _))
+                {
+                    if (otherEndpointCandidatesSkipped == 0)
+                        firstOtherEndpointSkippedPid = snap.PersistentId;
+                    otherEndpointCandidatesSkipped++;
+                    continue;
+                }
+
                 double dist = (snap.WorldPosition - endpointWorldPos).magnitude;
                 if (dist < bestDist)
                 {
@@ -720,7 +841,9 @@ namespace Parsek.Logistics
             {
                 reason = transportCandidatesSkipped > 0
                     ? "no-candidate-after-transport-exclusion"
-                    : "no-surface-candidate";
+                    : otherEndpointCandidatesSkipped > 0
+                        ? "no-candidate-after-other-endpoint-exclusion"
+                        : "no-surface-candidate";
                 return false;
             }
             if (bestDist > radiusMeters)
@@ -984,6 +1107,7 @@ namespace Parsek.Logistics
                 {
                     PersistentId = v.persistentId,
                     LaunchGuid = RouteEndpointTransfer.TryReadLaunchGuid(v),
+                    RootPartFlightId = ResolveRootPartFlightId(v),
                     BodyName = v.mainBody.bodyName,
                     Situation = v.situation,
                     WorldPosition = v.GetWorldPos3D(),

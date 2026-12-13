@@ -7,7 +7,9 @@ namespace Parsek.Logistics
     /// <summary>
     /// ENDPOINT TRANSFER (operator ruling 2026-09-04): "if the destination vessel is no
     /// longer there, but there is another vessel within 500 m, transfer the route to that
-    /// endpoint."
+    /// endpoint." The owner lowered the radius to 100 m on 2026-12-13
+    /// (<see cref="RouteOrchestrator.SurfaceProximityRadiusMeters"/>): a missing depot is
+    /// replaced only by a vessel within 100 m of where it was.
     ///
     /// <para>Before this, <see cref="RouteEndpointResolver"/>'s SurfaceProximity step already
     /// DELIVERED into the nearby craft, but the substitution lived only in the log: the
@@ -32,7 +34,7 @@ namespace Parsek.Logistics
     /// so the NEXT resolution wins at the launch-unique root-part step, and so that if it
     /// falls to the pid step that step is gated rather than bare). The POSITION fields (body /
     /// lat / lon / altitude / isSurface) stay as the historical dock anchor: they are what the
-    /// 500 m radius is measured from, and moving the anchor onto each successive substitute
+    /// 100 m radius is measured from, and moving the anchor onto each successive substitute
     /// would let a route walk across the landscape one transfer at a time. All three identity
     /// fields round-trip sparsely through <see cref="RouteNodeCodec.SerializeEndpoint"/>, so
     /// no schema generation moves.</para>
@@ -303,17 +305,228 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// A route endpoint's vessel identity: the craft-baked pid, the launch-unique root
+        /// part flightID and the per-launch guid, each 0 / null when unknown.
+        /// </summary>
+        internal struct EndpointIdentity
+        {
+            public uint Pid;
+            public uint RootPartUId;
+            public string LaunchGuid;
+
+            internal bool IsKnown => Pid != 0u || RootPartUId != 0u;
+        }
+
+        internal static EndpointIdentity IdentityOf(RouteEndpoint endpoint)
+        {
+            return new EndpointIdentity
+            {
+                Pid = endpoint.VesselPersistentId,
+                RootPartUId = endpoint.RootPartUId,
+                LaunchGuid = VesselLaunchIdentity.NormalizeGuid(endpoint.LaunchGuid),
+            };
+        }
+
+        /// <summary>
+        /// Pure: every vessel identity the route RECORDED as an endpoint (never a transport).
+        /// Read from the route's own persisted endpoints (origin and stops) and from the
+        /// facts its source recordings carry about the vessels they docked with: each
+        /// recording's start-docked origin proof, only when its root part is a known
+        /// endpoint's root (the depot half the transport undocked from), and each cargo
+        /// window's endpoint at the dock (<c>EndpointAtDock</c>, else
+        /// <c>TransferTargetVesselPid</c> + <c>EndpointRootPartUId</c>).
+        /// </summary>
+        internal static List<EndpointIdentity> CollectRecordedEndpointIdentities(
+            Route route, Func<string, Recording> recordingById)
+        {
+            var endpoints = new List<EndpointIdentity>();
+            if (route == null) return endpoints;
+
+            AddIdentity(endpoints, IdentityOf(route.Origin));
+            if (route.Stops != null)
+            {
+                for (int s = 0; s < route.Stops.Count; s++)
+                {
+                    if (route.Stops[s] != null)
+                        AddIdentity(endpoints, IdentityOf(route.Stops[s].Endpoint));
+                }
+            }
+
+            if (route.SourceRefs == null || recordingById == null) return endpoints;
+
+            // Pass 1: the cargo windows. A window's endpoint is by definition the vessel on
+            // the other side of the dock from the transport.
+            var proofs = new List<RouteOriginProof>();
+            for (int i = 0; i < route.SourceRefs.Count; i++)
+            {
+                RouteSourceRef sref = route.SourceRefs[i];
+                if (sref == null || string.IsNullOrEmpty(sref.RecordingId)) continue;
+                Recording rec = recordingById(sref.RecordingId);
+                if (rec == null) continue;
+                if (rec.RouteOriginProof != null) proofs.Add(rec.RouteOriginProof);
+                if (IsOwnDockTarget(rec))
+                {
+                    AddIdentity(endpoints, new EndpointIdentity
+                    {
+                        Pid = rec.VesselPersistentId,
+                        LaunchGuid = VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid),
+                    });
+                }
+                if (rec.RouteConnectionWindows == null) continue;
+                for (int w = 0; w < rec.RouteConnectionWindows.Count; w++)
+                {
+                    RouteConnectionWindow window = rec.RouteConnectionWindows[w];
+                    if (window == null) continue;
+                    if (window.EndpointAtDock.HasValue)
+                    {
+                        AddIdentity(endpoints, IdentityOf(window.EndpointAtDock.Value));
+                    }
+                    else
+                    {
+                        AddIdentity(endpoints, new EndpointIdentity
+                        {
+                            Pid = window.TransferTargetVesselPid,
+                            RootPartUId = window.EndpointRootPartUId,
+                        });
+                    }
+                }
+            }
+
+            // Pass 2: the start-docked origin proofs. A proof names the vessel on the OTHER
+            // side of the recording's opening dock, which is the depot when the recording is
+            // the transport's and the TRANSPORT when the recording is the depot's (a relay's
+            // dock-merged leg). So a proof counts as an endpoint only when its root part
+            // flightID (launch-unique, kept across the undock) is the root of an endpoint
+            // already known; otherwise it could name the carrier and drop it.
+            for (int p = 0; p < proofs.Count; p++)
+            {
+                RouteOriginProof proof = proofs[p];
+                if (proof.StartDockedOriginRootPartUId == 0u) continue;
+                if (!HasEndpointRoot(endpoints, proof.StartDockedOriginRootPartUId)) continue;
+                AddIdentity(endpoints, new EndpointIdentity
+                {
+                    Pid = proof.StartDockedOriginVesselPid,
+                    RootPartUId = proof.StartDockedOriginRootPartUId,
+                    LaunchGuid = VesselLaunchIdentity.NormalizeGuid(proof.StartDockedOriginVesselGuid),
+                });
+            }
+
+            return endpoints;
+        }
+
+        private static bool HasEndpointRoot(List<EndpointIdentity> list, uint rootPartUId)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].RootPartUId == rootPartUId) return true;
+            }
+            return false;
+        }
+
+        private static void AddIdentity(List<EndpointIdentity> list, EndpointIdentity identity)
+        {
+            if (!identity.IsKnown) return;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Pid == identity.Pid
+                    && list[i].RootPartUId == identity.RootPartUId
+                    && string.Equals(list[i].LaunchGuid, identity.LaunchGuid, StringComparison.Ordinal))
+                    return;
+            }
+            list.Add(identity);
+        }
+
+        /// <summary>
+        /// Pure: is this recording the dock-merged vessel that kept the DOCK TARGET's
+        /// identity? One of its own cargo windows names its own pid as the vessel docked
+        /// with. A transport can never do that: at the dock both vessels are live, and KSP
+        /// never lets two live vessels share a pid, so the transport's window always names
+        /// another pid. No guid is needed, which covers windows recorded before the endpoint
+        /// carried one.
+        /// </summary>
+        internal static bool IsOwnDockTarget(Recording rec)
+        {
+            if (rec == null || rec.VesselPersistentId == 0u || rec.RouteConnectionWindows == null)
+                return false;
+            for (int w = 0; w < rec.RouteConnectionWindows.Count; w++)
+            {
+                RouteConnectionWindow window = rec.RouteConnectionWindows[w];
+                if (window != null && window.TransferTargetVesselPid == rec.VesselPersistentId)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: is this source recording an ENDPOINT's own leg rather than the transport?
+        /// A route's source refs are the composition walk's kept members, and that walk keeps
+        /// the depot's own continuation after the transport undocks from it, and the
+        /// dock-merged child at a stop when the stop's vessel dominated the merge. Their
+        /// vessel is a depot, not the carrier. The match needs POSITIVE launch evidence: the
+        /// same pid with both guids known and equal, or the recording's guid continuing an
+        /// endpoint guid through the identity link rows (an undock re-keys the depot half).
+        /// A recording that is its own window's dock target (<see cref="IsOwnDockTarget"/>) is
+        /// an endpoint leg with no guid needed, and its identity becomes endpoint evidence for
+        /// the other legs. Otherwise an unknown guid on either side keeps the recording a
+        /// transport, the behaviour every route had before this rule, so the carrier is never
+        /// dropped on missing evidence.
+        /// </summary>
+        internal static bool IsEndpointLeg(
+            Recording rec, IReadOnlyList<EndpointIdentity> endpoints, out string reason)
+        {
+            reason = string.Empty;
+            if (rec == null) return false;
+            if (IsOwnDockTarget(rec))
+            {
+                reason = "endpoint-dock-target";
+                return true;
+            }
+            if (endpoints == null || endpoints.Count == 0) return false;
+            string recGuid = VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid);
+            if (string.IsNullOrEmpty(recGuid)) return false;
+
+            for (int i = 0; i < endpoints.Count; i++)
+            {
+                EndpointIdentity ep = endpoints[i];
+                if (string.IsNullOrEmpty(ep.LaunchGuid)) continue;
+                if (ep.Pid != 0u && ep.Pid == rec.VesselPersistentId
+                    && string.Equals(ep.LaunchGuid, recGuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    reason = "endpoint-identity";
+                    return true;
+                }
+                if (VesselLaunchIdentity.GuidContinuesThroughLinkRows(recGuid, ep.LaunchGuid))
+                {
+                    reason = "endpoint-link";
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Pure transport collection: the vessel identity of each of the route's source
-        /// recordings. <paramref name="recordingById"/> is the ERS lookup on the live side and
-        /// a dictionary in tests. Deduped by pid; a recording with no pid contributes nothing
+        /// recordings, EXCEPT a recording whose vessel is one of the route's endpoints
+        /// (<see cref="IsEndpointLeg"/>; todo ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT).
+        /// <paramref name="recordingById"/> is the ERS lookup on the live side and a
+        /// dictionary in tests. Deduped by pid; a recording with no pid contributes nothing
         /// (there is no identity to exclude on).
         /// </summary>
         internal static List<VesselIdentity> CollectTransportIdentities(
             Route route, Func<string, Recording> recordingById)
         {
+            return CollectTransportIdentities(route, recordingById, out _);
+        }
+
+        internal static List<VesselIdentity> CollectTransportIdentities(
+            Route route, Func<string, Recording> recordingById, out int endpointLegsSkipped)
+        {
+            endpointLegsSkipped = 0;
             var transports = new List<VesselIdentity>();
             if (route == null || route.SourceRefs == null || recordingById == null)
                 return transports;
+
+            List<EndpointIdentity> endpoints = CollectRecordedEndpointIdentities(route, recordingById);
 
             for (int i = 0; i < route.SourceRefs.Count; i++)
             {
@@ -321,6 +534,11 @@ namespace Parsek.Logistics
                 if (sref == null || string.IsNullOrEmpty(sref.RecordingId)) continue;
                 Recording rec = recordingById(sref.RecordingId);
                 if (rec == null || rec.VesselPersistentId == 0u) continue;
+                if (IsEndpointLeg(rec, endpoints, out _))
+                {
+                    endpointLegsSkipped++;
+                    continue;
+                }
 
                 bool known = false;
                 for (int t = 0; t < transports.Count; t++)
@@ -342,6 +560,90 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// Pure: the identities of every OTHER endpoint of the routes that own the endpoint
+        /// being resolved (their origin and stops, as persisted now), for the one-vessel guard
+        /// (todo ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL): a proximity
+        /// substitute must never be a vessel another endpoint of the same route is bound to,
+        /// or the route would load from and deliver into one craft. Skipped: the owners
+        /// themselves (they are being resolved), an endpoint with no identity (a KSC or
+        /// harvest origin), and an endpoint that names the SAME recorded vessel as the one
+        /// being resolved (a route that visits one vessel twice was recorded that way).
+        /// </summary>
+        internal static List<EndpointIdentity> CollectOtherEndpointIdentities(
+            IReadOnlyList<EndpointOwner> owners, RouteEndpoint resolving)
+        {
+            var others = new List<EndpointIdentity>();
+            if (owners == null) return others;
+            EndpointIdentity self = IdentityOf(resolving);
+
+            var seenRoutes = new HashSet<Route>();
+            for (int i = 0; i < owners.Count; i++)
+            {
+                Route route = owners[i].Route;
+                if (route == null || !seenRoutes.Add(route)) continue;
+
+                if (!route.IsKscOrigin && !route.IsHarvestOrigin)
+                    AddOtherEndpoint(others, route.Origin, resolving, self);
+                if (route.Stops == null) continue;
+                for (int s = 0; s < route.Stops.Count; s++)
+                {
+                    if (route.Stops[s] != null)
+                        AddOtherEndpoint(others, route.Stops[s].Endpoint, resolving, self);
+                }
+            }
+            return others;
+        }
+
+        private static void AddOtherEndpoint(
+            List<EndpointIdentity> others, RouteEndpoint candidate,
+            RouteEndpoint resolving, EndpointIdentity self)
+        {
+            if (SameEndpoint(candidate, resolving)) return;
+            EndpointIdentity id = IdentityOf(candidate);
+            if (!id.IsKnown) return;
+            if (IdentitiesNameOneVessel(id, self)) return;
+            AddIdentity(others, id);
+        }
+
+        /// <summary>
+        /// Pure: do two endpoint identities name one vessel? A shared non-zero root part
+        /// flightID (launch-unique) says yes; otherwise the same non-zero pid with launch
+        /// guids that do not conclusively differ (the <see cref="VesselLaunchIdentity"/> rule).
+        /// </summary>
+        internal static bool IdentitiesNameOneVessel(EndpointIdentity a, EndpointIdentity b)
+        {
+            if (a.RootPartUId != 0u && a.RootPartUId == b.RootPartUId) return true;
+            return a.Pid != 0u && a.Pid == b.Pid
+                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(a.LaunchGuid, b.LaunchGuid);
+        }
+
+        /// <summary>
+        /// Pure: is this proximity candidate a vessel another endpoint of the same route is
+        /// bound to? <paramref name="reason"/> is <c>route-other-endpoint</c> on a hit.
+        /// </summary>
+        internal static bool IsOtherRouteEndpoint(
+            uint candidatePid, string candidateLaunchGuid, uint candidateRootPartUId,
+            IReadOnlyList<EndpointIdentity> otherEndpoints, out string reason)
+        {
+            reason = string.Empty;
+            if (otherEndpoints == null || otherEndpoints.Count == 0) return false;
+            var candidate = new EndpointIdentity
+            {
+                Pid = candidatePid,
+                RootPartUId = candidateRootPartUId,
+                LaunchGuid = VesselLaunchIdentity.NormalizeGuid(candidateLaunchGuid),
+            };
+            if (!candidate.IsKnown) return false;
+            for (int i = 0; i < otherEndpoints.Count; i++)
+            {
+                if (!IdentitiesNameOneVessel(otherEndpoints[i], candidate)) continue;
+                reason = "route-other-endpoint";
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// The transfer log line, built purely so a test can pin the exact grep-stable text
         /// the harness lanes read. Every number is InvariantCulture; the distance is F2 metres
         /// and reads <c>-</c> when the step that resolved carries no distance (the pid arm).
@@ -358,8 +660,12 @@ namespace Parsek.Logistics
             double distanceMeters,
             bool distanceKnown,
             string bodyName,
-            double ut)
+            double ut,
+            string oldLaunchGuid = null,
+            string newLaunchGuid = null)
         {
+            // The launch guids close the line: a craft-baked pid is reused by every launch of
+            // one .craft, so a same-pid transfer would otherwise read `from=X to=X`.
             return "Route endpoint transferred: route=" + ShortId(routeId)
                 + " stop=" + stopIndex.ToString(IC)
                 + " role=" + RoleToken(role)
@@ -368,7 +674,15 @@ namespace Parsek.Logistics
                 + " step=" + StepToken(step)
                 + " distance=" + (distanceKnown ? distanceMeters.ToString("F2", IC) : "-")
                 + " body=" + (string.IsNullOrEmpty(bodyName) ? "<none>" : bodyName)
-                + " at ut=" + ut.ToString("R", IC);
+                + " at ut=" + ut.ToString("R", IC)
+                + " fromGuid=" + GuidTokenOrUnknown(oldLaunchGuid)
+                + " toGuid=" + GuidTokenOrUnknown(newLaunchGuid);
+        }
+
+        private static string GuidTokenOrUnknown(string guid)
+        {
+            string normalized = VesselLaunchIdentity.NormalizeGuid(guid);
+            return string.IsNullOrEmpty(normalized) ? "<unknown>" : normalized;
         }
 
         /// <summary>
@@ -461,7 +775,20 @@ namespace Parsek.Logistics
             for (int i = 0; i < owners.Count; i++)
             {
                 List<VesselIdentity> routeTransports =
-                    CollectTransportIdentities(owners[i].Route, lookup);
+                    CollectTransportIdentities(owners[i].Route, lookup, out int endpointLegs);
+                if (endpointLegs > 0 && owners[i].Route != null)
+                {
+                    // Polled with the proximity step (every second a lost endpoint is drawn),
+                    // so rate limited on the route and the counts.
+                    ParsekLog.VerboseRateLimited("Logistics",
+                        "route-transport-set-" + owners[i].Route.Id + "-"
+                        + routeTransports.Count.ToString(IC) + "-" + endpointLegs.ToString(IC),
+                        "Route transport set: route=" + ShortId(owners[i].Route.Id)
+                        + " transports=" + routeTransports.Count.ToString(IC)
+                        + " endpointLegsSkipped=" + endpointLegs.ToString(IC)
+                        + " - source recordings whose vessel is one of the route's endpoints"
+                        + " are not its transport");
+                }
                 for (int t = 0; t < routeTransports.Count; t++)
                 {
                     bool known = false;
@@ -609,7 +936,8 @@ namespace Parsek.Logistics
                     recorded.VesselPersistentId, oldName,
                     resolvedPid, resolvedName,
                     step, distanceMeters, distanceKnown,
-                    recorded.BodyName, ut));
+                    recorded.BodyName, ut,
+                    recorded.LaunchGuid, resolvedLaunchGuid));
                 ParsekLog.ScreenMessage(
                     FormatTransferScreenMessage(owner.Route.Name, owner.Role, oldName, resolvedName),
                     6f);
