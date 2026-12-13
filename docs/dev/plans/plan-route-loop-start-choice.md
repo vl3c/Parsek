@@ -1,6 +1,7 @@
 # Plan: trimming a supply route's loop (depot start, mining-site start, Trim window)
 
 Status: PLAN rev 3, 2026-12-12, on main d7d79fd. Owner rulings of 2026-12-12 are binding (section 1).
+Progress (2026-12-13): Steps A to D BUILT and merged (#3179, #3184, #3193, #3204), the start-station pause (R14) merged (#3202), the dropped-stop render follow-up open (#3211); Step E (lanes) OPEN; Step F (docs) BUILT on branch `claude/route-trim-docs`, the PDF rebuild and the final review still owed (section 4).
 Analysis for the owner: https://claude.ai/artifact/HHP4D7sHptsDWPVVtrzr9M
 
 ## 0. Problem
@@ -62,6 +63,15 @@ What exists (verified in code):
 - R11 (15:26Z). "the docked segments - this is dead time, should be grayed out and enabled only if
   previous section is selected; otherwise it makes no sense to start a route with a docked
   segment". A docked row is never the first ticked row.
+- R12 (2026-12-12). Create flow: "Trim window only". The Create Route window (the Trim window in
+  create mode) is the only way to create a route; the `Create Supply Route?` confirm is gone (built,
+  #3204).
+- R13 (2026-12-12). A refinery that ran dry while the player was away: "Keep the stock rule". Stock
+  converters run only while their vessel is loaded and catch up the time away when it next loads
+  (C13); Parsek adds no production, so a route started at a refinery depot waits on its source until
+  the refinery has the fuel. No new system.
+- R14 (2026-12-12). Start station moved off its recorded orbit: "Pause it too". The route pauses like
+  a route whose destination station moved, and resumes by itself (built, #3202; design 7.2).
 - R8. Opus agents implement, a clean-context Opus agent reviews every PR, Fable supervises and
   reviews the finished work.
 - Standing: logistics has no money; committed recordings are immutable; no time paradoxes; the Trim
@@ -320,8 +330,10 @@ Cargo
   `lastUpdateTime` by it, default cap `ResourceGameSettings.defaultMaxDeltaTime = 21600` s, so a
   refinery left switched on catches up when the player next loads it and does nothing while
   unloaded. The fuel route's all-or-nothing source gate holds it until the refinery has the fuel.
-  Parsek does not simulate the refinery (design 19.4 M2 non-goal). Open question for the owner,
-  not in this build.
+  Parsek does not simulate the refinery (design 19.4 M2 non-goal). Resolved by R13: keep the stock
+  rule. Note the cap is per step: each physics frame advances `lastUpdateTime` by at most 6 hours,
+  so a loaded refinery works through a longer absence in 6-hour steps as far as inputs and storage
+  allow (decompiled `BaseConverter.GetDeltaTime`); the player wording is design 5.6.
 
 Timing
 
@@ -374,7 +386,7 @@ Lifecycle
   window opens (and on the seam call); a preview runs once per checkbox change, in Quiet log mode.
 - L9 Logging: one Diag line per option verdict; build logs the start kind and span start.
 
-Later: waiting cuts; a candidate that is eligible only when trimmed; trimming at creation.
+Later: waiting cuts; a candidate that is eligible only when trimmed. (Trimming at creation was built in Step D, R10 / R12.)
 
 ## 4. Build steps
 
@@ -400,7 +412,15 @@ todo and design docs move with each commit (`.claude/CLAUDE.md`).
   amounts); a runway-launched miner rover lane for the mining start (live-recorded host, modelled
   on MINE-5b). Dry-check every log pattern against a sample line before the first flight.
 - Step F, design docs (`docs/parsek-logistics-supply-routes-design.md` 0.3, 0.8, 5, 19.2 to 19.4;
-  missions design for the span floor), PDFs, final Fable review of all PRs.
+  missions design for the span floor), PDFs, final Fable review of all PRs. Docs BUILT 2026-12-13
+  (branch `claude/route-trim-docs`): logistics 0.3 (the segment is the player's choice), 0.8 (the
+  launch -> dock limit lifted), 5.1 / 5.4 (the Create Route window is the create flow, R12), new 5.6
+  (the player story: starts, ends, what cargo counts, what the ghost draws, the pauses, the
+  refinery rule R13), 19.2.1 / 19.2.2 / 19.2.4 (trimmed starts in the provenance model, clamp not
+  reject), 19.3 row 9, 19.4 (M2 non-goal reaffirmed, the post-M6 loop trim entry); missions 6.1
+  (route-owned runtime fields, the span floor), 7.3 (member clip, signature), edge case 17, status
+  row; user guide (mining start, cargo rule, start-station pause, refinery rule). Owed: the PDF
+  rebuild on the PC (`scripts/build-design-pdfs.py parsek-logistics-supply-routes-design parsek-missions-design`) and the final review.
 
 ## 5. Test plan (xUnit, by step)
 

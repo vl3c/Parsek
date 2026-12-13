@@ -225,6 +225,16 @@ Collapsed: bool                             - Missions tab view state: only the 
 
 Ctors: default + `Mission(id, treeId, name)` (`:50`). `Clone(newId)` duplicates the definition only, for transient probes that never enter the store.
 
+Route-owned backing missions only (fields set by `RouteBackingMission.BuildMission` on the Mission a supply route builds for its loop; never saved, never in `MissionStore`, and a player mission never sets them; logistics design 0.4):
+
+```
+SpanStartFloorUT: double = -1               - the route's span floor: the UT a mining-site route's loop starts at, inside a recording
+RouteHiddenPartPidsByRecordingId            - parts the loop ghost of a recording hides (a middle stop draws the transporter alone)
+RouteOriginStationPid / Guid / RouteOriginUndockUT - the orbital station a route starts docked at, read by StationOriginLock
+```
+
+**The span floor (`SpanStartFloorUT`, 2026-12-12, logistics todo ROUTE-LOOP-TRIM).** A supply route the player starts at its mining site (logistics design 5.6) begins its loop at the first contributing harvest window's start, T, which is usually in the middle of a recording: not a separation, dock or board, so no interval key can express it. The route stores T (`Route.SpanStartFloorUT`, sparse key `spanStartFloorUT`) and copies it onto its backing Mission. Every member window is then clipped to start at or after the floor, and a member that ends at or before it is dropped (7.3 step 3), so the span clock starts at T and the ghost appears mid-recording in its recorded state; the exclusions logistics computes beside it remove the intervals that end by T and the vessels that are not on the transport's line. The floor is not a selection: it changes no interval key and no included set, the Missions tab never shows it, and every player-mission read (period cell, periodicity view, span, mission Watch) passes no floor. Only the route's own reads pass it: its loop unit build and the route Watch (`MissionsWindowUI.ComputeRouteWatchMemberWindows`); the render-composition manifest records it beside the route.
+
 ### 6.2 `MissionStore` (`MissionStore.cs:10`)
 
 Static, survives scene changes. Holds `List<Mission> missions` and `SuppressLogging`.
@@ -345,7 +355,7 @@ The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Bu
 
 1. Resolve the tree by `TreeId`.
 2. Build read models: `MissionStructureBuilder.Build` -> `MissionThroughLineBuilder.Build` -> `MissionCompositionBuilder.Build`.
-3. Compute trimmed member windows: `ComputeTrimmedMemberWindows` (`:650`) calls `MissionIntervalSelection.ComputeRenderWindows(compRoots, excludedIntervalKeys)` (`MissionIntervalSelection.cs:35`) for per-vessel `[StartUT, EndUT]`, intersects each member's recorded window, drops members entirely outside. This is the single source of truth shared by the span clock, the periodicity extractor, and the UI.
+3. Compute trimmed member windows: `ComputeTrimmedMemberWindows` (`:650`) calls `MissionIntervalSelection.ComputeRenderWindows(compRoots, excludedIntervalKeys)` (`MissionIntervalSelection.cs:35`) for per-vessel `[StartUT, EndUT]`, intersects each member's recorded window, drops members entirely outside. On a route backing mission with a span floor (6.1) each window's start is also raised to the floor (`rStart = max(winStart, rec.StartUT, SpanStartFloorUT)`), and a member whose clipped window is empty is dropped, so a mining-site route's span starts at its floor. This is the single source of truth shared by the span clock, the periodicity extractor, and the UI.
 4. Sort members by trimmed start; timing span = `[min start, max recorded end]` (`ComputeTimingSpanEndUT`), drawn span end = `max end`.
 5. Derive the two cadences (Section 4.2).
 6. Owner = earliest-start member.
@@ -353,7 +363,7 @@ The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Bu
 8. Periodicity / re-aim when `bodyInfo != null` (Section 7.4 / 7.5). Strict superset: no body-info or unsupported config keeps the raw cadences byte-identical.
 9. Construct the `LoopUnit`.
 
-A cheap `BuildSignature` (`:717`) gates the allocating `Build` so it only runs on input change.
+A cheap `BuildSignature` (`:717`) gates the allocating `Build` so it only runs on input change; it folds a route backing mission's span floor (`SF:<UT>`), so a trim that moves the floor rebuilds the unit.
 
 ### 7.4 Phase-locking to a launch window (same-parent periodicity)
 
@@ -516,6 +526,7 @@ flags).
 14. **A save holding a legacy clone (a second Mission on one tree).** `MissionStore.Load` keeps the tree's first Mission and drops the rest, one `[Mission]` Info line naming them; a loop or selection set only on the clone goes with it.
 15. **Rename collides with an existing folder name.** The mission takes the exact typed name and the root folder is numbered `Name #2` (rule B, section 8); the rename is never refused for a collision, and no folder is renumbered later.
 16. **Cold load with UT not yet ready.** Periodicity display and loop scheduling read `Planetarium.GetUniversalTime()` only from live scenes; the store load itself does no UT-dependent pruning.
+17. **A loop that starts inside a recording (a supply route's span floor, 6.1).** The ghost of the member that holds the floor is spawned at the floor UT, not at its recording start: its part events before the floor are applied silently (`PrimeLoadedGhostForPlaybackUT`, no transient FX), so it appears landed with its drills out and converters running and nothing puffs or explodes at the spawn.
 
 ---
 
@@ -625,6 +636,7 @@ Re-aim carries its own non-`Mission*` test files (Lambert, window planner, loite
 | Inclined / eccentric targets | Non-equatorial / eccentric destination arrival alignment | Done (M-MIS-3, code-complete) |
 | Destination-SOI 2+-moon alignment | Joint config-hold for a resonant "mini star system" (Jool) | Done (14.4, M-MIS-6) |
 | Destination-SOI multi-hop / moons-of-planets | Arrival alignment for deep / multi-hop chains | Deferred (M-MIS-7) |
+| Route span floor | A supply route's backing mission may start its span inside a recording (`SpanStartFloorUT`, the mining-site start; 6.1, 7.3); player missions unchanged | Done (PR #3193, 2026-12-12) |
 
 New source files: `Mission.cs`, `MissionStore.cs`, `MissionStructure.cs`, `MissionThroughLine.cs`, `MissionComposition.cs`, `MissionIntervalSelection.cs`, `MissionLoopUnitBuilder.cs`, `MissionPeriodicity.cs`, `MissionGroupLink.cs`, `MissionCrossTreeDock.cs`, `UI/MissionsWindowUI.cs`, `Reaim/*`, plus the new span-clock partial `GhostPlaybackLogic.SpanClock.cs` (loop-unit types + `TryComputeSpanLoopUT`) and the loop-unit consumption additions to `GhostPlaybackEngine.cs`.
 
