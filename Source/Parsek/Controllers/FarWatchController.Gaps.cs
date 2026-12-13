@@ -450,7 +450,10 @@ namespace Parsek
                     world = drawnPos;
                     return true;
                 default:
-                    return host.Positioner.TryResolvePlaybackWorldPosition(index, rec, null, playbackUT, out world);
+                    // The watched copy's state carries the engine's loop turn-back stamp: without
+                    // it a looping ghost's body-fixed stretch on an orbit-only body resolves
+                    // unturned, a body rotation away from where the engine draws it (FW-5).
+                    return host.Positioner.TryResolvePlaybackWorldPosition(index, rec, host.WatchedGhostStateForFarWatch(index), playbackUT, out world);
             }
         }
 
