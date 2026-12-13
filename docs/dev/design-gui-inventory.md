@@ -1579,6 +1579,10 @@ plan `docs/dev/plans/plan-route-loop-start-choice.md` 2.7. Two forms:
 | trim | `Parsek - Trim Route: <route>` | a route's `Trim...` (3.6) | `Apply` (`RouteTrimService.Apply`; closes, no screen message; a refusal shows in the window), `Cancel` |
 | create | `Parsek - Create Route: <default name>` | a candidate's `Create Route` (replaced the `Create Supply Route?` confirm) | `Create Paused`, `Create and Activate`, `Cancel` |
 
+Buttons: the create form's three are 160 wide (`RouteTrimWindowUI.ButtonWidth`); the trim form's
+`Apply` and `Cancel` are each as wide as `Create Paused` and `Create and Activate` together with
+the gap between them (`TrimFormButtonWidth`: 2 x 160 plus the button skin's facing margin).
+
 Columns: `Use` 44 (a tick box), `Section` expand, `Starts` 150 (the section's date), `Takes` 90,
 `Cargo` 320. One row per section of the recorded flight: the launch leg (`Launch from KSC, flight
 to <stop>`), each stop's docked time (`Docked at <stop>`, greyed, tickable only when the row

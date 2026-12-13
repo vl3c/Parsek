@@ -380,5 +380,35 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("mutedCargoCellLabel = new GUIStyle(mutedCellLabel) { wordWrap = true };", src);
             Assert.Contains("row.Greyed ? mutedCargoCellLabel : cargoCellLabel, GUILayout.Width(ColW_Cargo)", src);
         }
+
+        // catches: the trim form's Apply and Cancel shrinking back to one button width, or
+        // the create form's Create Paused / Create and Activate / Cancel widening with them.
+        // Apply and Cancel each span the create form's two confirm buttons and the gap
+        // GUILayout puts between them (the larger of the facing margins).
+        [Fact]
+        public void WindowButtons_TrimFormSpansTheCreatePair_CreateFormKeepsItsWidths()
+        {
+            Assert.Equal(2f * RouteTrimWindowUI.ButtonWidth + 4f, RouteTrimWindowUI.TrimFormButtonWidth(4, 4));
+            Assert.Equal(2f * RouteTrimWindowUI.ButtonWidth + 6f, RouteTrimWindowUI.TrimFormButtonWidth(2, 6));
+            Assert.Equal(2f * RouteTrimWindowUI.ButtonWidth + 5f, RouteTrimWindowUI.TrimFormButtonWidth(5, 0));
+
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs"));
+            src = System.Text.RegularExpressions.Regex.Replace(src, @"//[^\n]*", "");
+            int body = src.IndexOf("private void DrawButtons()", StringComparison.Ordinal);
+            Assert.True(body >= 0, "DrawButtons not found");
+            int end = src.IndexOf("private void DrawConfirmButton(", body, StringComparison.Ordinal);
+            string buttons = src.Substring(body, end - body);
+            Assert.Contains("RectOffset margin = GUI.skin.button.margin;", buttons);
+            Assert.Contains("float cancelWidth = ButtonWidth;", buttons);
+            Assert.Contains("cancelWidth = TrimFormButtonWidth(margin.right, margin.left);", buttons);
+            Assert.Contains("RouteTrimPresentation.ApplyTooltip, cancelWidth);", buttons);
+            Assert.Contains("RouteTrimPresentation.CreatePausedTooltip, ButtonWidth);", buttons);
+            Assert.Contains("RouteTrimPresentation.CreateActivateTooltip, ButtonWidth);", buttons);
+            Assert.Contains("RouteTrimPresentation.CancelTooltip), GUILayout.Width(cancelWidth))", buttons);
+            Assert.Contains("GUILayout.Width(width));", src.Substring(end));
+        }
     }
 }
