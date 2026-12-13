@@ -60,8 +60,10 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(3774.15, 3774.0, 0.15)]
         [InlineData(63.45, 63.3, 0.15)]
-        [InlineData(60.0, 63.3, 0.0)]      // recorded below its own terrain height: no clearance
-        [InlineData(80.0, 63.3, 0.5)]      // odd large clearance cut to the max
+        [InlineData(63.8, 63.3, 0.5)]      // at the max: kept
+        [InlineData(60.0, 63.3, 0.15)]     // below its own terrain height: untrusted, the default
+        [InlineData(80.0, 63.3, 0.15)]     // a PQS height or a height above ground stored: the default
+        [InlineData(3774.15, 0.1, 0.15)]   // heightFromTerrain stored in place of an altitude
         [InlineData(70.0, double.NaN, 0.15)] // no stored terrain height: the default
         public void ResolvePlacedGroundPartClearance_FromTheRecording(double alt, double terrain, double expected)
         {
@@ -121,6 +123,44 @@ namespace Parsek.Tests
             double clearance = VesselSpawner.ResolvePlacedGroundPartClearance(500.0, 63.3);
             double result = VesselSpawner.ResolvePlacedGroundPartAltitude(500.0, clearance, 63.0, 63.3, 8, "p", "test");
             Assert.True(result - 63.0 <= VesselSpawner.PlacedGroundPartMaxClearanceMeters + 1e-9);
+        }
+
+        [Fact]
+        public void ColliderInfo_IsAppendedToTheSeatedLine()
+        {
+            VesselSpawner.ResolvePlacedGroundPartAltitude(63.45, 0.15, 63.3, 63.3, 9, "Sensor", "test",
+                "hit=Mun_Terrain dist=3.15");
+            Assert.Contains(logLines, l => l.Contains("seated on the ground collider")
+                && l.Contains("site=test hit=Mun_Terrain dist=3.15"));
+        }
+
+        [Fact]
+        public void ClearanceSource_IsTheRecordedRestingAltitude_SoASecondSeatMeasuresTheSame()
+        {
+            // A de-overlap nudge seats again from the already seated altitude; the clearance
+            // must still come from where the part rested when recorded.
+            var rec = new Recording
+            {
+                TerminalPosition = new SurfacePosition { body = "Mun", latitude = 1, longitude = 2, altitude = 3774.15 },
+                TerrainHeightAtEnd = 3774.0,
+            };
+            double fromSeated = VesselSpawner.PlacedGroundPartClearanceSourceAltitude(rec, 3774.85);
+            Assert.Equal(3774.15, fromSeated);
+            Assert.Equal(0.15, VesselSpawner.ResolvePlacedGroundPartClearance(fromSeated, rec.TerrainHeightAtEnd), 6);
+        }
+
+        [Fact]
+        public void ClearanceSource_NoTerminalPosition_UsesTheCandidate()
+        {
+            Assert.Equal(70.0, VesselSpawner.PlacedGroundPartClearanceSourceAltitude(new Recording(), 70.0));
+            Assert.Equal(70.0, VesselSpawner.PlacedGroundPartClearanceSourceAltitude(null, 70.0));
+        }
+
+        [Fact]
+        public void RayStart_IsCloseAboveTheCandidate_SoARoofIsNotTakenForTheGround()
+        {
+            Assert.True(VesselSpawner.PlacedGroundPartRayStartAboveMeters > 0.5
+                && VesselSpawner.PlacedGroundPartRayStartAboveMeters <= 5.0);
         }
 
         [Fact]
