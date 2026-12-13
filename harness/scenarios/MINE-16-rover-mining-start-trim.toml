@@ -1,0 +1,160 @@
+schema = 1
+id = "MINE-16-rover-mining-start-trim"
+tier = "nightly"
+# =====================================================================================
+# MINE-16: A HARVEST ROUTE TRIMMED TO START AT THE MINING SITE (todo ROUTE-LOOP-TRIM, plan
+# `docs/dev/plans/plan-route-loop-start-choice.md` 2.4 / Step C, owner ruling R3: "the
+# start is the FIRST mining start ... that began adding resources to the tanks that get
+# delivered"; R4: the mining stretch stays in every loop).
+#
+# NEVER FLOWN (authored 2026-12-13 on branch `claude/route-trim-lanes-2`). The trim
+# patterns were dry-checked against lines built from their C# format strings; none is a
+# measured line yet.
+#
+# REUSES MINE-5b's FLIGHT (fast-lane checklist 1): its host `miner-rover-depot`, its drill,
+# dock, transfer, undock and commit, shifted by one idle stretch. Before the drills deploy
+# the rover sits on the ground until UT 600 on rails, so the recording starts about 600 s
+# before the first harvest window. MINE-5b's own times (60 / 75 / 1800 / 1815 / 1840 /
+# 1850) are all +570 here; its header is the authority for every reading the flight shares.
+#
+# THE TRIM. The Default route is MINE-5b's harvest-origin route: its span starts at the
+# recording's start (UT about 30). `RouteCommand action=trim start=mining` moves the span
+# start to the opening of the first contributing harvest window (the `startconverter` at
+# UT about 630; `needed` = Ore, the one delivered resource), keeps the one stop, and the
+# send-once cycle still delivers the whole witnessed harvest (every unit was mined after the
+# start, R2). The transit shrinks by the idle stretch: about 1780 s against MINE-5b's 1810.
+#
+# FIRST FLIGHT MUST READ: `RouteAnalysis trim eligible harvestStart ... spanStartUT=` (T,
+# expected 630.x), `Trim applied: ... newSpan=<T>..<dock>` and the trimmed transit, the
+# `Trim sections:` rows (a mining row is expected only when T falls inside a moving row),
+# the delivery (requested = written = the witnessed harvest, no cap), then pin the numbers.
+#
+# FAST-LANE CHECKLIST: (1) MINE-5b's flight reused; (2) explicit-UT waits only; (3) the idle
+# stretch is rails (about 6 s wall at 100x); (4-5) no burns; (6) every refusal is a driver
+# INVALID as in MINE-5b; (7-9) pin counts, tier and flight_efficiency after the first green
+# flight. Expected wall about 4 min.
+# =====================================================================================
+description = "MINE-16: MINE-5b's mining rover idles 570 s, mines for half an hour, docks with the Ore depot, transfers and undocks; the harvest route created from the recording is trimmed to start at the mining site (RouteCommand action=trim start=mining): its span starts at the first harvest window instead of the recording's start, and its one cycle still delivers the whole witnessed harvest into the depot. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["mining", "logistics", "harvest", "route", "trim", "dock", "MINE-16"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-depot"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Miner (110406740) and depot (3950359723) start with no Ore.
+  { cmd = "ReadVesselResources", args = { pid = "110406740,3950359723", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  # Idle on the ground until UT 600 (rails) before the drills deploy: the Default route
+  # starts at the recording's start (about UT 30), a mining start at the first harvest
+  # window (about UT 630), so the trim moves the span start by about 600 s.
+  { cmd = "WarpToUT",            args = { ut = "600", maxRate = "100" },                  expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "deploy", part = "MiniDrill", all = "true" },   expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "630", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "startconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "645", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # Half an hour of mining on rails.
+  { cmd = "WarpToUT",            args = { ut = "2370", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "PartAction",          args = { button = "stopconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,ElectricCharge" }, label = "rm", expect = "OK" },
+  { cmd = "PartAction",          args = { button = "retract", part = "MiniDrill", all = "true" },  expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "2385", maxRate = "1" },                   expect = "OK", budget = 120 },
+  # Drive into the depot until the ports couple.
+  { cmd = "MissionMark",         args = { label = "mine16-dock" },                        expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dk", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "2410", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, label = "rd", expect = "OK" },
+  # The depot's first ore tank (build_miner_rover_depot.py prints it).
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "864846284", resource = "Ore" }, label = "tr", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine16-undock" },                      expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "2420", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740,${und.newPid}", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:${tr.destAfter}", tolerance = "0.01" }, label = "rdep", expect = "OK" },
+  # Commit; CommitTree on the still-active miner re-takes the committed tree (a
+  # copy-on-write clone); stop and discard the clone, the committed original stays.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine16-committed-${c0.count}" },       expect = "OK" },
+  # The route: harvest origin, one cycle.
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "MINE16 Ore Run" }, expect = "OK", budget = 120 },
+  # The mining start: the Trim window's rows, then the trim to the first harvest window.
+  { cmd = "RouteCommand",        args = { action = "sections", route = "MINE16 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "trim", route = "MINE16 Ore Run", start = "mining" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "send-once", route = "MINE16 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",            args = { ut = "9000" },                                  expect = "OK", budget = 300 },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine16-delivered" },                   expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:${rdep.Ore}", tolerance = "0.01" }, label = "rdel", expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=startconverter pid=110406740 part='MiniDrill' [^\\r\\n]*count=4",
+  "Harvest window opened: window=[^ \\r\\n]+ ut=6[0-9]{2}\\.[0-9]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=toggle",
+  "drivevessel dock end: outcome=docked vessel=Mining Rover RC pid=110406740 [^\\r\\n]*activePid=110406740 activeName='Mining Rover RC'",
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  "routecommand create gate tree=[0-9a-f]{32} treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "RouteAnalysis eligible: source=[0-9a-f]{32} window=[^ \\r\\n]+ stops=1 resources=1 [^\\r\\n]*harvestData=1 harvestOrigin=1 midTreeOrigin=0",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='MINE16 Ore Run' status=Paused ",
+  # The mining start: T is the first harvest window's opening, about UT 630.
+  "RouteAnalysis trim eligible harvestStart window=[^ \\r\\n]+ spanStartUT=6[0-9]{2}\\.[0-9]+ body=Kerbin contributing=[1-9][0-9]* needed=\\[[^\\]\\r\\n]*Ore[^\\]\\r\\n]*\\] ",
+  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Harvest\\] oldSpan=[0-9.E+-]+\\.\\.[0-9.E+-]+ newSpan=6[0-9]{2}\\.[0-9]+\\.\\.[0-9.E+-]+ transit=1[5-9][0-9]{2}\\.[0-9]+ interval=[0-9.E+-]+ cadence=1 stops=1->1 adoptionsKept=0 adoptionsDropped=0 status=Paused",
+  "Added event: type=RouteTrimmed route=[0-9a-f]{8} cycle=\\(none\\) ut=[0-9.E+-]+ total=[0-9]+",
+  "routecommand complete action=trim route=[^ \\r\\n]+ name='MINE16 Ore Run' match=name start=mining end=[0-9]+ spanStartUT=6[0-9]{2}\\.[0-9]+ spanEndUT=[0-9.E+-]+ stops=1 transit=1[5-9][0-9]{2}\\.[0-9]+",
+  # The whole witnessed harvest is delivered (mined after the start, R2), uncapped.
+  "Delivery write: route=[^ \\r\\n]+ dest=[^\\r\\n]+ pid=[0-9]+ resource=Ore requested=[0-9][0-9.E+-]* written=[0-9][0-9.E+-]* [^\\r\\n]*path=loaded",
+  "(?s)MISSIONMARK label=mine16-delivered (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources expect resource=Ore expected=[0-9]+\\.[0-9]{4} actual=[0-9]+\\.[0-9]{4} diff=(?:0\\.(?:0[1-9]|[1-9][0-9])[0-9]{2}|[1-9][0-9]{0,2}\\.[0-9]{4}) tolerance=0\\.0100 match=false",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "routecommand rejected",
+  "BLOCKED kind=",
+  "Built route .* mode=CAREER",
+  "Trimmed event SKIPPED",
+  "start-trim-unresolved",
+  "harvest-origin delivery capped to plausible harvest",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count           = { min = 1, max = 1 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+# MINE-5b's budget plus two route verbs.
+budgetSeconds = 2100
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

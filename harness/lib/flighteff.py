@@ -1187,6 +1187,7 @@ MISSION_MACHINES = {
     "air3_drone_intercept": "ax_decide",
     "ast_klaw_grab": "klaw_decide",
     "ci9_tip_dock": "tdock_decide",
+    "station_pair_dock": "spair_decide",
     "ci11_krpc_recover": "krec_decide",
     "eva4_atmo_chute": "eva4_decide", "forge_lko": "forge_lko_decide",
     "forge_station": "forge_decide", "gs1_auto_chute_booster": "gs1_decide",

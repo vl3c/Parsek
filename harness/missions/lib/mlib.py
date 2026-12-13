@@ -21369,6 +21369,342 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
 
 
 # ---------------------------------------------------------------------------
+# STATION-PAIR DOCK phase state machine (mission station_pair_dock: LSD-5, a tug
+# docks with one parked station, takes cargo, undocks and docks with a second
+# parked station). Pure. The fixture parks the tug and both stations on one orbit
+# a few tens of metres apart (harness/tools/build_station_pair_lko.py), so every
+# dock starts from rest relative to its target:
+#
+#   SP-START    -> dwell start_settle_seconds (the recorder the spec started
+#                  settles); SAS, RCS, control from the tug's docking port, target
+#                  the nearest vessel named first_target_name
+#   SP-TARGET1  -> a finite target distance hands the pair to B-DOCK's DOCK phase
+#                  (MechJeb's docking autopilot), exactly as REDOCK / KG-DOCK-TGT do
+#   DOCK        -> B-DOCK's DOCK, delegated verbatim (leg 1)
+#   SP-SETTLE1  -> dwell settle_seconds on the docked pair
+#   SP-SEAM     -> (transfer_part) a mid-mission seam PartAction transfer filling
+#                  the tug's tank from the station, then a seam PartAction undock,
+#                  each gated on its own tagged OK reply
+#   SP-SWITCH   -> a station that is DOMINANT after the dock keeps the stock active
+#                  vessel at the undock (LAB-13b, AST-3), so switch to the nearest
+#                  vessel named craft_name unless the active vessel already is one;
+#                  the active vessel's name reading craft_name for
+#                  SPAIR_SWITCH_DEBOUNCE frames is the switch
+#   SP-BACKOFF  -> control from the docking port, translate backward (away from the
+#                  station the port faced) for backoff_seconds
+#   SP-COAST    -> zero translation, dwell coast_seconds; then target the nearest
+#                  vessel named second_target_name
+#   SP-TARGET2  -> DOCK (leg 2, a fresh B-DOCK state) -> SP-SETTLE2 -> SP-TERMINAL
+#
+# The machine never reads what Parsek recorded; the spec's log contract and save
+# facets do. Every wait has its own give-up (fail fast: a missed dock is a FLAKE the
+# retry policy flies again, never a long hang).
+# ---------------------------------------------------------------------------
+
+SPAIR_START = "SP-START"
+SPAIR_TARGET1 = "SP-TARGET1"
+SPAIR_SETTLE1 = "SP-SETTLE1"
+SPAIR_SEAM = "SP-SEAM"
+SPAIR_SWITCH = "SP-SWITCH"
+SPAIR_BACKOFF = "SP-BACKOFF"
+SPAIR_COAST = "SP-COAST"
+SPAIR_TARGET2 = "SP-TARGET2"
+SPAIR_SETTLE2 = "SP-SETTLE2"
+SPAIR_TERMINAL = "SP-TERMINAL"
+# Both legs run B-DOCK's own DOCK phase under its own name, so its flake reasons
+# read the same; ``SPairState.leg`` says which.
+SPAIR_PHASES: Tuple[str, ...] = (
+    SPAIR_START, SPAIR_TARGET1, BDOCK_DOCK, SPAIR_SETTLE1, SPAIR_SEAM, SPAIR_SWITCH,
+    SPAIR_BACKOFF, SPAIR_COAST, SPAIR_TARGET2, SPAIR_SETTLE2, SPAIR_TERMINAL)
+# The SP-SEAM tags, one wire id per command (the seam skips a repeated id).
+SPAIR_TAG_TRANSFER = "sp-transfer"
+SPAIR_TAG_UNDOCK = "sp-undock"
+# Consecutive frames the active vessel's name must read craft_name in SP-SWITCH: one
+# frame after the undock can still read the docked stack's name, and a kRPC switch
+# lands over a frame or two.
+SPAIR_SWITCH_DEBOUNCE = 3
+
+
+@dataclass(frozen=True)
+class SPairParams:
+    """STATION-PAIR DOCK tuning (spec [driver.missionParams] for station_pair_dock).
+    Budgets are GAME seconds at 1x (the mission never warps). The DOCK keys are
+    B-DOCK's own (``bdock_params_from_dict``)."""
+    bdock: BDockParams = field(default_factory=BDockParams)
+    craft_name: str = "LSD5 Tug"
+    first_target_name: str = "Station A"
+    second_target_name: str = "Station B"
+    start_settle_seconds: float = 5.0
+    target_timeout: float = 60.0
+    settle_seconds: float = 5.0
+    # SP-SEAM: "" = no transfer, only the undock. Else a PartAction transfer filling
+    # the part named transfer_part (part persistentId transfer_part_pid, "" = by name
+    # alone) with transfer_resource from every other part of the docked vessel.
+    transfer_part: str = ""
+    transfer_part_pid: str = ""
+    transfer_resource: str = ""
+    seam_timeout: float = 60.0
+    switch_timeout: float = 60.0
+    backoff_seconds: float = 10.0
+    backoff_translation: float = 0.3
+    coast_seconds: float = 10.0
+
+
+def spair_params_from_dict(params: Dict) -> SPairParams:
+    params = params or {}
+    return SPairParams(
+        bdock=bdock_params_from_dict(params),
+        craft_name=str(params.get("tugName", "LSD5 Tug")),
+        first_target_name=str(params.get("firstTargetName", "Station A")),
+        second_target_name=str(params.get("secondTargetName", "Station B")),
+        start_settle_seconds=float(params.get("startSettleSeconds", 5)),
+        target_timeout=float(params.get("targetTimeoutSeconds", 60)),
+        settle_seconds=float(params.get("settleSeconds", 5)),
+        transfer_part=str(params.get("transferPart", "")),
+        transfer_part_pid=str(params.get("transferPartPid", "")),
+        transfer_resource=str(params.get("transferResource", "")),
+        seam_timeout=float(params.get("seamTimeoutSeconds", 60)),
+        switch_timeout=float(params.get("switchTimeoutSeconds", 60)),
+        backoff_seconds=float(params.get("backoffSeconds", 10)),
+        backoff_translation=float(params.get("backoffTranslation", 0.3)),
+        coast_seconds=float(params.get("coastSeconds", 10)),
+    )
+
+
+@dataclass(frozen=True)
+class SPairState:
+    """STATION-PAIR DOCK machine state. ``inner`` is the delegated B-DOCK state, live
+    only in DOCK; ``leg`` is 1 for the first station, 2 for the second."""
+    params: SPairParams
+    inner: BDockState
+    phase: str = SPAIR_START
+    phase_entry_ut: float = float("nan")
+    phases_reached: Tuple[str, ...] = (SPAIR_START,)
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    done: bool = False
+    leg: int = 1
+    # SP-SEAM: the tag of the command in flight ("" = none).
+    seam_tag: str = ""
+    switch_streak: int = 0
+    # Evidence for the assertions.
+    first_docked: bool = False
+    transferred: bool = False
+    undocked: bool = False
+    switched: bool = False
+    second_docked: bool = False
+
+
+def spair_initial_state(params: SPairParams) -> SPairState:
+    return SPairState(params=params, inner=bdock_initial_state(params.bdock))
+
+
+def _spair_enter(state: SPairState, new_phase: str, ut: float, **fields_) -> SPairState:
+    entry = ut if _is_finite(ut) else state.phase_entry_ut
+    return replace(state, phase=new_phase, phase_entry_ut=entry,
+                   phases_reached=state.phases_reached + (new_phase,),
+                   done=(new_phase == SPAIR_TERMINAL), **fields_)
+
+
+def _spair_elapsed(state: SPairState, snapshot: TelemetrySnapshot) -> float:
+    if not _is_finite(snapshot.ut) or not _is_finite(state.phase_entry_ut):
+        return 0.0
+    return snapshot.ut - state.phase_entry_ut
+
+
+def _spair_flake(state: SPairState, reason: str) -> SPairState:
+    return replace(state, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s (leg %d): %s" % (state.phase, state.leg, reason),
+                   done=True)
+
+
+def spair_transfer_action(params: SPairParams) -> Action:
+    """The SP-SEAM transfer: PartAction button=transfer into the tug's tank."""
+    args = [("button", "transfer"), ("part", params.transfer_part)]
+    if params.transfer_part_pid:
+        args.append(("partPid", params.transfer_part_pid))
+    args.append(("resource", params.transfer_resource))
+    return Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="PartAction",
+                  seam_args=tuple(args), seam_tag=SPAIR_TAG_TRANSFER)
+
+
+def spair_undock_action() -> Action:
+    """The SP-SEAM undock: PartAction button=undock on the active (docked) vessel's one
+    docked port pair."""
+    return Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="PartAction",
+                  seam_args=(("button", "undock"),), seam_tag=SPAIR_TAG_UNDOCK)
+
+
+def _spair_target(name: str) -> List[Action]:
+    return [Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0),
+            Action(ACTION_CONTROL_FROM_DOCKING_PORT),
+            Action(ACTION_TARGET_NEAREST_NAMED_VESSEL, text=name)]
+
+
+def _spair_dock_handoff(state: SPairState, snapshot: TelemetrySnapshot,
+                        name: str) -> Tuple[SPairState, List[Action]]:
+    """SP-TARGET1 / SP-TARGET2: REDOCK's hand-off verbatim (port target now, the AP
+    enable deferred a poll), from a FRESH B-DOCK state so leg 2 carries nothing of
+    leg 1's DOCK."""
+    p = state.params
+    if snapshot.target_set and _is_finite(snapshot.target_distance):
+        inner = _bdock_enter(
+            replace(bdock_initial_state(p.bdock), dock_enable_pending=True), BDOCK_DOCK,
+            snapshot.ut, dock_last_progress_ut=snapshot.ut,
+            dock_entry_docked=(snapshot.docking_state == DOCKING_STATE_DOCKED))
+        st = _spair_enter(state, BDOCK_DOCK, snapshot.ut, inner=inner)
+        return st, [Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0),
+                    Action(ACTION_SET_TARGET_DOCKING_PORT)]
+    if _spair_elapsed(state, snapshot) > p.target_timeout:
+        return _spair_flake(state, (
+            "no dock target %r acquired (target_set=%s target_distance=%s)"
+            % (name, snapshot.target_set, _obs_fmt(snapshot.target_distance)))), []
+    return state, []
+
+
+def _spair_seam_start(state: SPairState, ut: float) -> Tuple[SPairState, List[Action]]:
+    p = state.params
+    if p.transfer_part:
+        return (_spair_enter(state, SPAIR_SEAM, ut, seam_tag=SPAIR_TAG_TRANSFER),
+                [spair_transfer_action(p)])
+    return (_spair_enter(state, SPAIR_SEAM, ut, seam_tag=SPAIR_TAG_UNDOCK),
+            [spair_undock_action()])
+
+
+def spair_decide(state: SPairState,
+                 snapshot: TelemetrySnapshot) -> Tuple[SPairState, List[Action]]:
+    """Advance the STATION-PAIR DOCK machine one frame; return (new_state, actions)."""
+    if state.done:
+        return state, []
+    p = state.params
+
+    if state.phase == SPAIR_START:
+        if not _is_finite(state.phase_entry_ut) and _is_finite(snapshot.ut):
+            state = replace(state, phase_entry_ut=snapshot.ut)
+        if _spair_elapsed(state, snapshot) < p.start_settle_seconds:
+            return state, []
+        return (_spair_enter(state, SPAIR_TARGET1, snapshot.ut),
+                _spair_target(p.first_target_name))
+
+    if state.phase == SPAIR_TARGET1:
+        return _spair_dock_handoff(state, snapshot, p.first_target_name)
+
+    if state.phase == SPAIR_TARGET2:
+        return _spair_dock_handoff(state, snapshot, p.second_target_name)
+
+    if state.phase == BDOCK_DOCK:
+        inner, actions = bdock_decide(state.inner, snapshot)
+        if inner.phase == BDOCK_TRANSFER and inner.docked_confirmed:
+            # B-DOCK completed DOCK on a corroborated read; drop its transfer.
+            st = replace(state, inner=inner)
+            if state.leg == 1:
+                return (_spair_enter(st, SPAIR_SETTLE1, snapshot.ut, first_docked=True),
+                        [Action(ACTION_MJ_DISABLE_DOCKING)])
+            return (_spair_enter(st, SPAIR_SETTLE2, snapshot.ut, second_docked=True),
+                    [Action(ACTION_MJ_DISABLE_DOCKING)])
+        if inner.done:
+            return replace(state, inner=inner, verdict=inner.verdict,
+                           flake_phase=inner.flake_phase,
+                           flake_reason=inner.flake_reason,
+                           loss_reason=inner.loss_reason, done=True), actions
+        return replace(state, inner=inner), actions
+
+    if state.phase == SPAIR_SETTLE1:
+        if _spair_elapsed(state, snapshot) < p.settle_seconds:
+            return state, []
+        return _spair_seam_start(state, snapshot.ut)
+
+    if state.phase == SPAIR_SEAM:
+        tag = state.seam_tag
+        result = _seam_result(snapshot, tag)
+        if result in ("ERROR", "TIMEOUT"):
+            return _spair_flake(state, "seam command %s returned %s" % (tag, result)), []
+        if result != "OK":
+            if _spair_elapsed(state, snapshot) > p.seam_timeout:
+                return _spair_flake(state, "seam command %s never answered" % tag), []
+            return state, []
+        if tag == SPAIR_TAG_TRANSFER:
+            return (_spair_enter(state, SPAIR_SEAM, snapshot.ut, transferred=True,
+                                 seam_tag=SPAIR_TAG_UNDOCK),
+                    [spair_undock_action()])
+        # The undock answered OK: stock split the pair inside the call.
+        st = _spair_enter(state, SPAIR_SWITCH, snapshot.ut, undocked=True, seam_tag="",
+                          switch_streak=0)
+        if str(snapshot.vessel_name or "") == p.craft_name:
+            return st, []
+        return st, [Action(ACTION_SWITCH_TO_NEAREST_NAMED_VESSEL, text=p.craft_name)]
+
+    if state.phase == SPAIR_SWITCH:
+        on_it = str(snapshot.vessel_name or "") == p.craft_name
+        streak = state.switch_streak + 1 if on_it else 0
+        if streak >= SPAIR_SWITCH_DEBOUNCE:
+            return (_spair_enter(state, SPAIR_BACKOFF, snapshot.ut, switched=True,
+                                 switch_streak=streak),
+                    [Action(ACTION_CONTROL_FROM_DOCKING_PORT), Action(ACTION_SET_RCS, value=1.0),
+                     Action(ACTION_SET_TRANSLATION,
+                            translation=(0.0, -abs(p.backoff_translation), 0.0))])
+        if _spair_elapsed(state, snapshot) > p.switch_timeout:
+            return _spair_flake(state, (
+                "the active vessel never read %r after the undock (vessel_name=%r); "
+                "the switch did not take" % (p.craft_name, snapshot.vessel_name))), []
+        return replace(state, switch_streak=streak), []
+
+    if state.phase == SPAIR_BACKOFF:
+        if _spair_elapsed(state, snapshot) < p.backoff_seconds:
+            return state, []
+        return (_spair_enter(state, SPAIR_COAST, snapshot.ut),
+                [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)])
+
+    if state.phase == SPAIR_COAST:
+        if _spair_elapsed(state, snapshot) < p.coast_seconds:
+            return state, []
+        return (_spair_enter(state, SPAIR_TARGET2, snapshot.ut, leg=2),
+                _spair_target(p.second_target_name))
+
+    if state.phase == SPAIR_SETTLE2:
+        if _spair_elapsed(state, snapshot) < p.settle_seconds:
+            return state, []
+        return (_spair_enter(state, SPAIR_TERMINAL, snapshot.ut),
+                [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)])
+
+    return _spair_flake(state, "unknown phase"), []
+
+
+def evaluate_spair_assertions(frames, params: SPairParams, phases_reached=(),
+                              state=None) -> List[AssertionOutcome]:
+    """STATION-PAIR DOCK driver-validity assertions:
+
+    - ``firstDocked``   leg 1's DOCK completed on B-DOCK's corroborated Docked read.
+    - ``transferred``   (transfer_part set) the seam transfer answered OK.
+    - ``undocked``      the seam undock answered OK.
+    - ``switched``      the active vessel read craft_name after the undock.
+    - ``secondDocked``  leg 2's DOCK completed on a corroborated Docked read.
+    """
+    del frames
+    phases = tuple(phases_reached or ())
+    first = bool(getattr(state, "first_docked", False))
+    out = [AssertionOutcome("firstDocked", (SPAIR_SETTLE1 in phases) and first, first,
+                            {"required": SPAIR_SETTLE1})]
+    if params is not None and params.transfer_part:
+        moved = bool(getattr(state, "transferred", False))
+        out.append(AssertionOutcome("transferred", moved, moved, {"required": SPAIR_SEAM}))
+    undocked = bool(getattr(state, "undocked", False))
+    switched = bool(getattr(state, "switched", False))
+    second = bool(getattr(state, "second_docked", False))
+    out += [
+        AssertionOutcome("undocked", (SPAIR_SWITCH in phases) and undocked, undocked,
+                         {"required": SPAIR_SWITCH}),
+        AssertionOutcome("switched", (SPAIR_BACKOFF in phases) and switched, switched,
+                         {"required": SPAIR_BACKOFF}),
+        AssertionOutcome("secondDocked", (SPAIR_SETTLE2 in phases) and second, second,
+                         {"required": SPAIR_SETTLE2}),
+    ]
+    return out
+
+
+# ---------------------------------------------------------------------------
 # kRPC NAMED-RECOVER phase state machine (mission ci11_krpc_recover: CI-11, the
 # player recovers a Real-Spawned chain tip they are NOT flying, through kRPC's
 # Vessel.Recover). Pure. The seam's RealSpawn step has already turned the chain
