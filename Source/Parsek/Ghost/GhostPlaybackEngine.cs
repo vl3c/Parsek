@@ -303,6 +303,15 @@ namespace Parsek
         /// </summary>
         internal System.Func<int, bool> IsPreStartHeld;
 
+        /// <summary>
+        /// Delegate set by the flight host: the trajectory is a part a kerbal placed on the
+        /// ground (a GroundPartPlaced tree member). Such a slot whose recording starts before its
+        /// first playable sample is drawn standing at that sample from its start on
+        /// (<see cref="GhostPlaybackLogic.IsInPlacedPartHoldWindow"/>). Asked only for a slot
+        /// whose clock is inside that gap. Null holds nothing.
+        /// </summary>
+        internal System.Func<IPlaybackTrajectory, bool> IsPlacedGroundPart;
+
         // Slots drawn by the pre-start hold, for the one Info line per hold start.
         private readonly HashSet<int> preStartHeldLogged = new HashSet<int>();
 
