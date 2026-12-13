@@ -898,7 +898,7 @@ namespace Parsek
         internal static void LogFlightContinuationMapRetention(Recording rec, int idx, double effUT,
             double takeoverUT, string carrierId)
         {
-            string key = "continuation|" + (rec.RecordingId ?? idx.ToString(CultureInfo.InvariantCulture));
+            string key = ContinuationRetentionLogKeyPrefix + (rec.RecordingId ?? idx.ToString(CultureInfo.InvariantCulture));
             // Runs per retained ghost on every reseed: past the first Info, nothing is formatted
             // with verbose off.
             bool firstForRecording = flightTerminalMapRetentionLoggedIds.Add(key);
@@ -1204,7 +1204,19 @@ namespace Parsek
             GhostMapPresence.EmitLifecycleSummary("flight-map-presence", currentUT);
         }
 
-        private static void PruneTerminalMapRetentionLogKeys(IReadOnlyList<Recording> committed)
+        internal const string ContinuationRetentionLogKeyPrefix = "continuation|";
+
+        // A retention log key names its recording by id (or by index for a null id); the
+        // continuation-gap line prefixes it, so the prune must strip the prefix before it compares,
+        // or every reseed pass drops that key and the once-per-recording Info prints again.
+        internal static string RetentionLogKeyRecordingPart(string key)
+        {
+            if (key != null && key.StartsWith(ContinuationRetentionLogKeyPrefix, StringComparison.Ordinal))
+                return key.Substring(ContinuationRetentionLogKeyPrefix.Length);
+            return key;
+        }
+
+        internal static void PruneTerminalMapRetentionLogKeys(IReadOnlyList<Recording> committed)
         {
             if (flightTerminalMapRetentionLoggedIds.Count == 0)
                 return;
@@ -1218,6 +1230,7 @@ namespace Parsek
             List<string> staleKeys = null;
             foreach (string key in flightTerminalMapRetentionLoggedIds)
             {
+                string recordingPart = RetentionLogKeyRecordingPart(key);
                 bool found = false;
                 for (int i = 0; i < committed.Count; i++)
                 {
@@ -1225,9 +1238,9 @@ namespace Parsek
                     if (rec == null)
                         continue;
 
-                    if (string.Equals(rec.RecordingId, key, StringComparison.Ordinal)
+                    if (string.Equals(rec.RecordingId, recordingPart, StringComparison.Ordinal)
                         || (string.IsNullOrEmpty(rec.RecordingId)
-                            && key == i.ToString(CultureInfo.InvariantCulture)))
+                            && recordingPart == i.ToString(CultureInfo.InvariantCulture)))
                     {
                         found = true;
                         break;
@@ -1746,6 +1759,8 @@ namespace Parsek
                 && !string.IsNullOrEmpty(committed[index].RecordingId))
             {
                 flightTerminalMapRetentionLoggedIds.Remove(committed[index].RecordingId);
+                flightTerminalMapRetentionLoggedIds.Remove(
+                    ContinuationRetentionLogKeyPrefix + committed[index].RecordingId);
             }
 
             RemoveAllGhostPresenceForIndex(index, vesselPid, reason);

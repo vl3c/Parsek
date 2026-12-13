@@ -152,7 +152,7 @@ namespace Parsek.Tests
             string body = ExtractMethodRegion(
                 source,
                 "internal static void UpdateFlightMapGhostLifecycle(",
-                "private static void PruneTerminalMapRetentionLogKeys(");
+                "internal const string ContinuationRetentionLogKeyPrefix");
 
             // Presence is behavior-identical across the map-render cutover; the relocated body must
             // never branch on the Director TracedPath / drive decision predicates. (The legacy
