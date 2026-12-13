@@ -3,6 +3,15 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+STRUCTURAL CHANGE 2026-12-12, the supply route Trim window (owner rulings 2026-12-12, plan
+`docs/dev/plans/plan-route-loop-start-choice.md` 2.7; owner ruling 2026-12-12 23:05Z: it ships in
+1.0.5): a route's `Trim...` button (3.6, directly under Log) opens `Parsek - Trim Route: <route>`,
+and a candidate's `Create route` opens the same window as `Parsek - Create Route: <name>` (3.7c,
+row 8d), which replaced the `Create Supply Route?` confirm (owner card 2026-12-12 "Trim window
+only"). So the window population is **14** (was 13; section 2) and the dialog population is
+**22** (was 23; 3.12), from 20 production spawn sites for 21 production dialogs. It is the owner's explicit exception to
+the no-new-UI-surfaces rule, not a precedent.
+
 STRUCTURAL CHANGE 2026-12-12, the depot configuration confirm (owner request V 2026-12-12 13:52Z:
 "list ... what a press would add ... in the confirmation window ... after pressing the update
 button"): a route's `Add docked modules` no longer applies on the click. It opens
@@ -1759,7 +1768,7 @@ Pictures: `ksc-testrunner-advanced` (GUI-1); `cek-testrunner-idle-advanced`,
 ### 3.12 Dialogs (22)
 
 All are stock `PopupDialog` / `MultiOptionDialog` on `HighLogic.UISkin`, so all are invisible
-to `DumpGuiTree` (PNG only). The population is the 22 production dialogs below, raised from 21
+to `DumpGuiTree` (PNG only). The population is the 21 production dialogs below, raised from 20
 spawn sites (`PopupDialog.SpawnPopupDialog(` outside `InGameTests/` and `TestCommands/`; the
 Tracking Station ghost popup and the flight map ghost marker menu share the one in
 `Controllers/GhostMarkerPopup.cs`, each passing its own `MultiOptionDialog`), plus the in-game
