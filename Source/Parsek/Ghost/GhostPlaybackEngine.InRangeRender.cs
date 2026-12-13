@@ -10,6 +10,9 @@ namespace Parsek
     // In-range primary ghost rendering: first spawn, positioning, frame visuals and the hidden-ghost prewarm predicates.
     internal partial class GhostPlaybackEngine
     {
+        private static readonly GhostHeldPart.VisualBuilder HeldPartVisualBuilder =
+            GhostVisualBuilder.BuildHeldPartVisual;
+
         internal static bool HasRenderableGhostData(IPlaybackTrajectory traj)
         {
             return traj != null
@@ -647,6 +650,11 @@ namespace Parsek
 
             // A nozzle keeps heating or cooling between events, and cools in a recording with none.
             GhostPlaybackLogic.UpdateNozzleGlows(state, ut);
+
+            // The part an EVA kerbal holds while placing it: recorded as segment events, not part
+            // events, so it runs here on every visible frame like the drivers above. The builder
+            // is a cached delegate (no per-frame allocation).
+            GhostHeldPart.Apply(state, traj, ut, HeldPartVisualBuilder);
         }
 
         /// <summary>The FX teardown of a suppressed frame in <see cref="ApplyFrameVisuals"/>:

@@ -737,5 +737,38 @@ namespace Parsek.Tests
             Assert.Equal("no-info-for-part",
                 GhostPartEventApplyLog.OutcomeToken(GhostPlaybackLogic.InventoryApplyOutcome(false)));
         }
+
+        [Fact]
+        public void TryParseHoldSeconds_OptionalInvariantSecondsUpToTheCap()
+        {
+            foreach (string absent in new[] { null, "" })
+            {
+                Assert.True(TestCommandEvaGroundScience.TryParseHoldSeconds(absent, out double h0, out string e0));
+                Assert.Equal(0.0, h0);
+                Assert.Null(e0);
+            }
+            Assert.True(TestCommandEvaGroundScience.TryParseHoldSeconds("2.5", out double h, out string e));
+            Assert.Equal(2.5, h);
+            Assert.Null(e);
+            Assert.True(TestCommandEvaGroundScience.TryParseHoldSeconds("20", out h, out e));
+            Assert.Equal(20.0, h);
+            foreach (string bad in new[] { "-1", "20.5", "abc", "2,5", "NaN", "1e3" })
+            {
+                Assert.False(TestCommandEvaGroundScience.TryParseHoldSeconds(bad, out h, out e));
+                Assert.Equal("hold-seconds-invalid", e);
+                Assert.Equal(0.0, h);
+            }
+        }
+
+        [Fact]
+        public void ShouldHoldPreview_HoldsOnlyBeforeTheFirstPressUntilTheTimeIsUp()
+        {
+            Assert.False(TestCommandEvaGroundScience.ShouldHoldPreview(0, 0, 0));
+            Assert.True(TestCommandEvaGroundScience.ShouldHoldPreview(2, 0, 0));
+            Assert.True(TestCommandEvaGroundScience.ShouldHoldPreview(2, 0, 1.99));
+            Assert.False(TestCommandEvaGroundScience.ShouldHoldPreview(2, 0, 2));
+            Assert.False(TestCommandEvaGroundScience.ShouldHoldPreview(2, 1, 0));
+            Assert.False(TestCommandEvaGroundScience.ShouldHoldPreview(2, 0, double.NaN));
+        }
     }
 }

@@ -172,6 +172,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SplitAtUT_HoldOpenAtTheCut_IsRestatedOnTheTip()
+        {
+            // A kerbal holding a part he is placing across the cut (HeldPartTrack, design 4.14):
+            // the tip's ghost must draw the part from its first frame.
+            var rec = MakeSimpleRecording(8.0, 53.0, "rec-held", midUT: 34.0);
+            rec.SegmentEvents.Add(HeldPartTrack.BuildPoseEvent(
+                20.0, "DeployedSeismicSensor", null, HeldPartTrack.SourceInventory,
+                new Vector3(0f, -0.4f, 1.2f), Quaternion.identity));
+            rec.SegmentEvents.Add(HeldPartTrack.BuildReleaseEvent(40.0, "DeployedSeismicSensor"));
+
+            var tip = RecordingOptimizer.SplitAtUT(rec, 34.0);
+
+            Assert.NotNull(tip);
+            Assert.Single(rec.SegmentEvents);
+            Assert.Equal(2, tip.SegmentEvents.Count);
+            Assert.Equal(34.0, tip.SegmentEvents[0].ut);
+            Assert.Equal(SegmentEventType.HeldPartPose, tip.SegmentEvents[0].type);
+            Assert.Equal(rec.SegmentEvents[0].details, tip.SegmentEvents[0].details);
+            HeldPartAtUT at = HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(tip.SegmentEvents, out _), 34.0);
+            Assert.True(at.held);
+            Assert.Equal("DeployedSeismicSensor", at.part);
+        }
+
+        [Fact]
         public void SplitAtUT_CrashedFlight_VesselDestroyedMovesWithTheTerminal()
         {
             // M9: the HEAD used to keep VesselDestroyed with no terminal.

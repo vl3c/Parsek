@@ -1851,8 +1851,10 @@ namespace Parsek
             InsertTransientStateSeeds(transientStateSeeds, second.PartEvents, splitUT);
             ForwardPermanentStateEvents(original.PartEvents, second.PartEvents, splitUT);
 
-            // 4. Partition SegmentEvents by UT
+            // 4. Partition SegmentEvents by UT. A part the kerbal still holds at the cut is
+            // re-stated at the cut on the second piece (HeldPartTrack, design section 4.14).
             PartitionSegmentEvents(original.SegmentEvents, second.SegmentEvents, splitUT);
+            HeldPartTrack.SeedSecondPieceAtSplit(original.SegmentEvents, second.SegmentEvents, splitUT);
 
             // 5. Partition FlagEvents by UT
             if (original.FlagEvents != null)
