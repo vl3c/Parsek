@@ -770,8 +770,15 @@ held posts nothing. Logs: `Station route hold seeded:`, `Station route hold scre
 resolves its unit, and so re-reads the station, before it checks a crossing, so the check reads
 a current verdict; the selector reads the last build's verdict, so right after a load the ghost
 can show for the one frame before the first build. Timing is unchanged by step 7: the lock of
-5.5 already applies to a backing mission. Not covered: a route whose origin is the station, and
-the route candidate list (a candidate has no backing mission, so no reading).
+5.5 already applies to a backing mission. A route that STARTS docked at an orbital station (a
+Stop start, or an older mid-tree docked origin; owner ruling 2026-12-12) is held the same way for
+that start station: the backing mission's build also reads it at the route's recorded undock
+(`StationOriginLock`: the tree's Undock branch point within 1 s of `RecordedOriginUndockUT`,
+position from the docked stack, velocity from the station piece after the undock, else the
+stack), kept apart from the destination reading, and the gate answers detail
+`origin-endpoint-station-off-orbit:<Class>` (checked before the stops'), with the same text and
+messages naming the start station. Not covered: the route candidate list (a candidate has no
+backing mission, so no reading).
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 

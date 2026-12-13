@@ -12,6 +12,13 @@ namespace Parsek.Logistics
     /// reads the last reading <c>StationLoopCancel</c> kept for the backing mission and matches its
     /// station to one of the route's orbital stops. No orbit math here.
     ///
+    /// <para>The origin half (owner ruling 2026-12-12): a route that starts docked at an orbital
+    /// station (a Stop start or a mid-tree docked origin) holds the same way while that station is
+    /// off the orbit it was on at the recorded undock. Missions reads it in the same build
+    /// (<c>StationOriginLock</c>, kept by <c>StationLoopCancel.TryGetRouteBackingOriginReading</c>);
+    /// the detail is <c>origin-endpoint-station-off-orbit:&lt;class&gt;</c>, the screen messages
+    /// are the stop hold's, and the origin is checked first (<see cref="TryGetHold(Route, string, out string, out int, out StationLoopReading)"/>).</para>
+    ///
     /// <para>Consumers: <see cref="RouteDispatchEvaluator.CheckEligibility"/> maps a non-match to
     /// the existing EndpointLost failure (the loop path holds the run: no dispatch, no debit, no
     /// delivery, one RouteHeld row per hold episode and reason, no status change), the ghost
@@ -41,6 +48,14 @@ namespace Parsek.Logistics
 
         /// <summary>The suffix of a detail whose station was moved by the speed check alone.</summary>
         internal const string SpeedSuffix = "speed";
+
+        /// <summary>The prefix of the ORIGIN station hold's detail
+        /// (<c>origin-endpoint-station-off-orbit:&lt;class&gt;[:speed]</c>, see
+        /// <see cref="FormatOriginDetail(StationOrbitClass, bool)"/>): the <c>origin-</c> spelling
+        /// every origin EndpointLost detail carries, around the same <see cref="HoldReason"/>, so
+        /// <see cref="IsStationOffOrbitHold"/> and <see cref="TryParseStationCause"/> read it
+        /// unchanged.</summary>
+        internal const string OriginPrefix = "origin-";
 
         /// <summary>
         /// True when the route's backing mission met a station outside its tree that does not
@@ -73,6 +88,100 @@ namespace Parsek.Logistics
                 return false;
             stopIndex = FindStationStop(route.Stops, reading.StationPid, reading.StationGuid);
             return stopIndex >= 0;
+        }
+
+        /// <summary>
+        /// True when <paramref name="route"/> starts docked at an orbital station
+        /// (<see cref="RouteBackingMission.HasOrbitalOriginStation"/>: a Stop start or a mid-tree
+        /// docked origin), it is a loop route, and the last reading of that station
+        /// (<c>StationOriginLock</c>, kept by <see cref="StationLoopCancel.TryGetRouteBackingOriginReading"/>)
+        /// says it is off the orbit it was on at the recorded undock, and the reading's station is
+        /// the route's origin (the stop rule: same pid with a guid that does not conclusively
+        /// differ, links allowed, or the same identity by guid). A route with a Space Center,
+        /// harvest, surface or launch-rooted origin, a missing reading and a matched reading are
+        /// never held this way.
+        /// </summary>
+        internal static bool TryGetOriginBlock(Route route, string backingMissionId, out StationLoopReading reading)
+        {
+            reading = default(StationLoopReading);
+            if (route == null || !route.IsLoopRoute || !RouteBackingMission.HasOrbitalOriginStation(route))
+                return false;
+            if (!StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out reading)
+                || !reading.NotMatched || reading.StationPid == 0)
+                return false;
+            return IsStation(route.Origin, reading.StationPid, reading.StationGuid);
+        }
+
+        /// <summary>
+        /// The route's station hold, origin first (owner ruling 2026-12-12: a route whose start
+        /// station moved pauses too): the origin station off its recorded orbit
+        /// (<see cref="TryGetOriginBlock"/>), else a stop station off its recorded orbit
+        /// (<see cref="TryGetBlock(Route, string, out int, out StationLoopReading)"/>).
+        /// <paramref name="detail"/> is the EndpointLost detail
+        /// (<see cref="FormatOriginDetail(in StationLoopReading)"/> or
+        /// <see cref="FormatDetail(int, in StationLoopReading)"/>); <paramref name="stopIndex"/>
+        /// is -1 for the origin. False (nulls) when neither holds.
+        /// </summary>
+        internal static bool TryGetHold(
+            Route route, string backingMissionId, out string detail, out int stopIndex, out StationLoopReading reading)
+        {
+            detail = null;
+            stopIndex = -1;
+            if (TryGetOriginBlock(route, backingMissionId, out reading))
+            {
+                detail = FormatOriginDetail(reading);
+                return true;
+            }
+            if (TryGetBlock(route, backingMissionId, out stopIndex, out reading))
+            {
+                detail = FormatDetail(stopIndex, reading);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>As <see cref="TryGetHold(Route, string, out string, out int, out StationLoopReading)"/>
+        /// for the route's own backing mission id.</summary>
+        internal static bool TryGetHold(Route route, out string detail, out int stopIndex, out StationLoopReading reading)
+        {
+            detail = null;
+            stopIndex = -1;
+            reading = default(StationLoopReading);
+            if (route == null || !route.IsLoopRoute)
+                return false;
+            if (TryGetOriginBlock(route, RouteBackingMission.MissionIdFor(route), out reading))
+            {
+                detail = FormatOriginDetail(reading);
+                return true;
+            }
+            if (TryGetBlock(route, out stopIndex, out reading))
+            {
+                detail = FormatDetail(stopIndex, reading);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>The origin station hold's detail:
+        /// <c>origin-endpoint-station-off-orbit:&lt;class&gt;</c>, plus <c>:speed</c> when
+        /// <paramref name="movedBySpeed"/> (a Moved by the speed check alone). Pure.</summary>
+        internal static string FormatOriginDetail(StationOrbitClass cls, bool movedBySpeed = false)
+        {
+            return OriginPrefix + HoldReason + ":" + cls.ToString()
+                + (movedBySpeed && cls == StationOrbitClass.Moved ? ":" + SpeedSuffix : "");
+        }
+
+        /// <summary>The origin hold detail for <paramref name="reading"/>. Pure.</summary>
+        internal static string FormatOriginDetail(in StationLoopReading reading)
+        {
+            return FormatOriginDetail(reading.Class, reading.MovedBySpeed);
+        }
+
+        /// <summary>True when a station hold detail names the route's origin station
+        /// (<see cref="FormatOriginDetail(StationOrbitClass, bool)"/>). Pure.</summary>
+        internal static bool IsOriginStationHold(string detail)
+        {
+            return detail != null && detail.StartsWith(OriginPrefix + HoldReason, StringComparison.Ordinal);
         }
 
         /// <summary>The index of the first orbital stop whose endpoint is the station, or -1.
@@ -151,12 +260,12 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The route tick's station hold observation (looped station dock, owner request
-        /// 2026-12-12: say why a route stopped delivering): reads <see cref="TryGetBlock(Route, out int, out StationLoopReading)"/>
-        /// for a running loop route right after its unit resolved (the build that refreshes the
+        /// 2026-12-12: say why a route stopped delivering): reads <see cref="TryGetHold(Route, string, out string, out int, out StationLoopReading)"/>
+        /// (origin station first, then a stop station) for a running loop route right after its unit resolved (the build that refreshes the
         /// reading) and hands the verdict to <c>StationLoopCancel.ObserveRouteHold</c>, which
         /// posts one screen message at the transition into and out of the hold, never on the
-        /// first reading after a load. A route whose station is not one of its stops is never
-        /// held, so never announced.
+        /// first reading after a load. A route whose station is neither its origin nor one of its
+        /// stops is never held, so never announced.
         /// </summary>
         /// <remarks><paramref name="backingMissionId"/> is <c>RouteBackingMission.MissionIdFor(route)</c>,
         /// which the route tick keeps per route so a tick allocates no id string.</remarks>
@@ -164,16 +273,34 @@ namespace Parsek.Logistics
         {
             if (route == null || string.IsNullOrEmpty(route.Id))
                 return;
-            bool held = TryGetBlock(route, backingMissionId, out _, out StationLoopReading reading);
-            // A route whose backing flight no longer meets a station (its reading was dropped)
-            // was not released by the station coming back: forget the hold without a message,
-            // so no "resumed" line is posted for something that did not happen.
-            if (!held && !StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _))
+            bool held = TryGetHold(route, backingMissionId, out _, out int stopIndex, out StationLoopReading reading);
+            if (!held && ShouldForgetHoldSilently(route, backingMissionId))
             {
                 StationLoopCancel.ForgetRouteHold(route.Id);
                 return;
             }
-            StationLoopCancel.ObserveRouteHold(route.Id, route.Name, held, reading);
+            StationLoopCancel.ObserveRouteHold(route.Id, route.Name, held, reading, held && stopIndex < 0);
+        }
+
+        /// <summary>
+        /// True when a route that is not held now must forget its hold memory without a resumed
+        /// message: the reading that held it is gone, so the station coming back is not what ended
+        /// the hold. A route held for its origin station checks the origin reading, read only while
+        /// the route still starts at an orbital station
+        /// (<see cref="RouteBackingMission.HasOrbitalOriginStation"/>; a route re-trimmed to
+        /// another start keeps no origin); a route held for a stop checks the stop reading (its
+        /// backing flight no longer meets a station). A route not held either way forgets when
+        /// neither reading exists. A route whose reading of the held kind is still there and now
+        /// matches is released with the resumed message.
+        /// </summary>
+        internal static bool ShouldForgetHoldSilently(Route route, string backingMissionId)
+        {
+            bool haveOrigin = RouteBackingMission.HasOrbitalOriginStation(route)
+                && StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out _);
+            bool haveStop = StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _);
+            if (StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin))
+                return heldForOrigin ? !haveOrigin : !haveStop;
+            return !haveOrigin && !haveStop;
         }
 
         /// <summary>True when an EndpointLost detail carries <see cref="HoldReason"/>. Pure.</summary>

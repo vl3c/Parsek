@@ -88,13 +88,21 @@ namespace Parsek
             public bool MovedBySpeed;
             public double LastMessageClock = double.NegativeInfinity;
             public string StandingReason;
+            // A route hold only: the name of the station the route is held for, so the resumed
+            // message names the station that held it (a route can be held for its origin
+            // station or a stop's).
+            public string HeldStationName;
+            // A route hold only: true when the route is held for its origin station, false for a
+            // stop's. The hold ends silently (no resumed message) when the reading of THIS kind
+            // is gone (RouteStationOrbitGate.ObserveHold).
+            public bool HeldForOrigin;
         }
 
         private static readonly Dictionary<string, Entry> byMission =
             new Dictionary<string, Entry>(StringComparer.Ordinal);
 
         // A supply route's station hold memory (ObserveRouteHold), keyed by route id: Cancelled =
-        // held for its station. Same rules as a mission's: seeded without a message, one message
+        // held for its origin or stop station. Same rules as a mission's: seeded without a message, one message
         // per transition, the spacing per route.
         private static readonly Dictionary<string, Entry> byRoute =
             new Dictionary<string, Entry>(StringComparer.Ordinal);
@@ -102,6 +110,12 @@ namespace Parsek
         // The route backing missions' readings (step 7), keyed by backing mission id. Never
         // cancels a unit and never posts a message: the Logistics read side owns the route.
         private static readonly Dictionary<string, StationLoopReading> byRouteBacking =
+            new Dictionary<string, StationLoopReading>(StringComparer.Ordinal);
+
+        // The route backing missions' ORIGIN station readings (StationOriginLock: a route that
+        // starts docked at an orbital station), keyed by backing mission id. Same rules as
+        // byRouteBacking.
+        private static readonly Dictionary<string, StationLoopReading> byRouteBackingOrigin =
             new Dictionary<string, StationLoopReading>(StringComparer.Ordinal);
 
         // Bumped every time the readings are cleared. A route keeps its cached loop unit across
@@ -484,11 +498,54 @@ namespace Parsek
         /// </summary>
         private static void ObserveRouteBacking(Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
         {
+            ObserveRouteReading(byRouteBacking, "Station route reading", "station-route|",
+                mission, result, committed);
+        }
+
+        /// <summary>
+        /// Notes one build's ORIGIN station reading for a route's backing mission
+        /// (<see cref="StationOriginLock.Read"/>): the same verdict and the same rules as the
+        /// destination reading (<see cref="ObserveRouteBacking"/>), kept for
+        /// <see cref="TryGetRouteBackingOriginReading"/>; no unit is cancelled and no screen
+        /// message is posted here. A build that read nothing (NotEvaluated) or a mission that is
+        /// not a route's backing mission changes nothing; a result with no candidate forgets the
+        /// reading.
+        /// </summary>
+        internal static void ObserveRouteBackingOrigin(Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
+        {
+            if (mission == null || string.IsNullOrEmpty(mission.Id)
+                || result.State == StationLockState.NotEvaluated
+                || !IsRouteBackingMissionId(mission.Id))
+                return;
+            ObserveRouteReading(byRouteBackingOrigin, "Station route origin reading", "station-route-origin|",
+                mission, result, committed);
+        }
+
+        /// <summary>
+        /// Drops the ORIGIN station reading of a route backing mission whose route no longer
+        /// starts at an orbital station (<see cref="StationOriginLock.HasOriginStation"/> false at
+        /// a build, e.g. the route was re-trimmed to another start), so a stale reading does not
+        /// outlive the origin until the next load. A mission that is not a route's backing
+        /// mission, or has no origin reading, changes nothing and logs nothing.
+        /// </summary>
+        internal static void ForgetRouteBackingOrigin(Mission mission)
+        {
+            if (mission == null || string.IsNullOrEmpty(mission.Id) || !IsRouteBackingMissionId(mission.Id))
+                return;
+            if (byRouteBackingOrigin.Remove(mission.Id))
+                ParsekLog.Verbose(Tag,
+                    $"Station route origin reading: mission='{mission.Name}' no longer starts at an orbital station; reading dropped");
+        }
+
+        private static void ObserveRouteReading(
+            Dictionary<string, StationLoopReading> map, string label, string rateKeyPrefix,
+            Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
+        {
             if (!result.HaveCandidate)
             {
-                if (byRouteBacking.Remove(mission.Id))
+                if (map.Remove(mission.Id))
                     ParsekLog.Verbose(Tag,
-                        $"Station route reading: mission='{mission.Name}' meets no station any more; reading dropped");
+                        $"{label}: mission='{mission.Name}' meets no station any more; reading dropped");
                 return;
             }
             bool groundMeeting = IsGroundMeeting(result.Candidate);
@@ -499,7 +556,7 @@ namespace Parsek
             uint pid = result.Candidate.StationPid;
             string guid = result.Candidate.StationGuid;
 
-            bool seeded = !byRouteBacking.TryGetValue(mission.Id, out StationLoopReading prev);
+            bool seeded = !map.TryGetValue(mission.Id, out StationLoopReading prev);
             if (!seeded
                 && prev.NotMatched == notMatched && prev.Class == cls && prev.Miss100 == miss100
                 && prev.MovedBySpeed == movedBySpeed && prev.StationPid == pid && string.Equals(prev.StationGuid, guid, StringComparison.Ordinal))
@@ -515,7 +572,7 @@ namespace Parsek
                 StationGuid = guid,
                 StationName = ResolveStationName(result, committed),
             };
-            byRouteBacking[mission.Id] = reading;
+            map[mission.Id] = reading;
             string text = $": mission='{mission.Name}' station={pid.ToString(CultureInfo.InvariantCulture)}" +
                 $" name='{reading.StationName ?? "?"}' notMatched={(notMatched ? "true" : "false")}" +
                 (groundMeeting ? " groundMeeting=true" : "") +
@@ -525,19 +582,20 @@ namespace Parsek
                     : " -> the route runs");
             if (seeded)
             {
-                ParsekLog.Info(Tag, "Station route reading seeded" + text);
+                ParsekLog.Info(Tag, label + " seeded" + text);
                 return;
             }
             string stateWord = notMatched ? (prev.NotMatched ? "reading-" + cls.ToString() : "not-matched") : "matched";
-            ParsekLog.InfoRateLimited(Tag, "station-route|" + mission.Id + "|" + stateWord,
-                "Station route reading changed" + text, MinMessageSpacingSeconds);
+            ParsekLog.InfoRateLimited(Tag, rateKeyPrefix + mission.Id + "|" + stateWord,
+                label + " changed" + text, MinMessageSpacingSeconds);
         }
 
         /// <summary>
         /// Notes one route tick's station hold for a loop route (<paramref name="held"/>: the
-        /// route's backing flight docks with a station outside it, that station is one of the
-        /// route's stops, and its last reading <paramref name="reading"/> does not match; the
-        /// Logistics side decides that). The first observation after a load (or after
+        /// route's origin station, or a station its backing flight docks with that is one of the
+        /// route's stops, does not match its last reading <paramref name="reading"/>; the
+        /// Logistics side decides that, origin first). The resumed message names the station the
+        /// route was held for. The first observation after a load (or after
         /// <see cref="ForgetRouteHold"/>) seeds the memory without a message; a change of
         /// <paramref name="held"/> afterwards posts one screen message
         /// (<see cref="FormatRoutePausedMessage"/> / <see cref="FormatRouteResumedMessage"/>) at
@@ -546,7 +604,8 @@ namespace Parsek
         /// change of the reading while held is noted without a message. An unchanged state
         /// allocates nothing. A route that is never held never posts.
         /// </summary>
-        internal static void ObserveRouteHold(string routeId, string routeName, bool held, in StationLoopReading reading)
+        internal static void ObserveRouteHold(
+            string routeId, string routeName, bool held, in StationLoopReading reading, bool heldForOrigin = false)
         {
             if (string.IsNullOrEmpty(routeId))
                 return;
@@ -554,7 +613,12 @@ namespace Parsek
             bool movedBySpeed = held && reading.MovedBySpeed;
             if (!byRoute.TryGetValue(routeId, out Entry e))
             {
-                byRoute[routeId] = new Entry { Cancelled = held, Class = cls, MovedBySpeed = movedBySpeed };
+                byRoute[routeId] = new Entry
+                {
+                    Cancelled = held, Class = cls, MovedBySpeed = movedBySpeed,
+                    HeldStationName = held ? reading.StationName : null,
+                    HeldForOrigin = held && heldForOrigin,
+                };
                 string seededLine =
                     $"Station route hold seeded: route='{routeName ?? "?"}' id={routeId} held={(held ? "true" : "false")}" +
                     (held ? $" class={cls} bySpeed={(movedBySpeed ? "true" : "false")} station='{reading.StationName ?? "?"}'" : "") +
@@ -571,28 +635,35 @@ namespace Parsek
             bool stateChanged = e.Cancelled != held;
             if (!stateChanged)
             {
-                if (held && (e.Class != cls || e.MovedBySpeed != movedBySpeed))
+                if (held)
+                    e.HeldForOrigin = heldForOrigin;
+                if (held && (e.Class != cls || e.MovedBySpeed != movedBySpeed
+                    || !string.Equals(e.HeldStationName, reading.StationName, StringComparison.Ordinal)))
                 {
                     e.Class = cls;
                     e.MovedBySpeed = movedBySpeed;
+                    e.HeldStationName = reading.StationName;
                     ParsekLog.InfoRateLimited(Tag, "station-route-hold|" + routeId + "|reading-" + cls,
                         $"Station route hold reading changed: route='{routeName ?? "?"}' id={routeId} class={cls}" +
-                        $" bySpeed={(movedBySpeed ? "true" : "false")} (still held; no message)",
+                        $" bySpeed={(movedBySpeed ? "true" : "false")} station='{reading.StationName ?? "?"}' (still held; no message)",
                         MinMessageSpacingSeconds);
                 }
                 return;
             }
 
+            string releasedStation = e.HeldStationName ?? reading.StationName;
             e.Cancelled = held;
             e.Class = cls;
             e.MovedBySpeed = movedBySpeed;
+            e.HeldStationName = held ? reading.StationName : null;
+            e.HeldForOrigin = held && heldForOrigin;
             string stateWord = held ? "held" : "released";
             double clock = ParsekLog.LogClockSeconds();
             if (clock - e.LastMessageClock >= MinMessageSpacingSeconds)
             {
                 string message = held
                     ? FormatRoutePausedMessage(routeName, reading.StationName, cls, movedBySpeed)
-                    : FormatRouteResumedMessage(routeName, reading.StationName);
+                    : FormatRouteResumedMessage(routeName, releasedStation);
                 ParsekLog.ScreenMessage(message, MessageDurationSeconds);
                 ParsekLog.Info(Tag, $"Station route hold screen message: route='{routeName ?? "?"}' id={routeId}" +
                     $" {stateWord} text='{message}'");
@@ -606,6 +677,19 @@ namespace Parsek
                     $" spacing {MinMessageSpacingSeconds.ToString("F0", CultureInfo.InvariantCulture)}s; not posted later)",
                     MinMessageSpacingSeconds);
             }
+        }
+
+        /// <summary>True when the route's station hold memory says it is held;
+        /// <paramref name="heldForOrigin"/> is true when it is held for its origin station, false
+        /// for a stop's. False (and false) when the route is not held or was not observed since
+        /// the last load or <see cref="ForgetRouteHold"/>.</summary>
+        internal static bool TryGetRouteHoldKind(string routeId, out bool heldForOrigin)
+        {
+            heldForOrigin = false;
+            if (string.IsNullOrEmpty(routeId) || !byRoute.TryGetValue(routeId, out Entry e) || !e.Cancelled)
+                return false;
+            heldForOrigin = e.HeldForOrigin;
+            return true;
         }
 
         /// <summary>Forgets a route's station hold memory (the route stopped running: paused,
@@ -626,6 +710,16 @@ namespace Parsek
                 && byRouteBacking.TryGetValue(backingMissionId, out reading);
         }
 
+        /// <summary>The last ORIGIN station reading of a route's backing mission
+        /// (<see cref="ObserveRouteBackingOrigin"/>); false when that mission was not read since
+        /// the last load or its route does not start at an orbital station.</summary>
+        internal static bool TryGetRouteBackingOriginReading(string backingMissionId, out StationLoopReading reading)
+        {
+            reading = default(StationLoopReading);
+            return !string.IsNullOrEmpty(backingMissionId)
+                && byRouteBackingOrigin.TryGetValue(backingMissionId, out reading);
+        }
+
         /// <summary>The standing reason of a cancelled mission loop, or null when it is not
         /// cancelled (or was not read since the last load).</summary>
         internal static string StandingReason(string missionId)
@@ -642,10 +736,11 @@ namespace Parsek
         internal static void ResetForLoad()
         {
             int count = byMission.Count;
-            int routes = byRouteBacking.Count;
+            int routes = byRouteBacking.Count + byRouteBackingOrigin.Count;
             int holds = byRoute.Count;
             byMission.Clear();
             byRouteBacking.Clear();
+            byRouteBackingOrigin.Clear();
             byRoute.Clear();
             unchecked { readingsEpoch++; }
             if (count > 0 || routes > 0 || holds > 0)
@@ -658,6 +753,7 @@ namespace Parsek
         {
             byMission.Clear();
             byRouteBacking.Clear();
+            byRouteBackingOrigin.Clear();
             byRoute.Clear();
             unchecked { readingsEpoch++; }
         }
