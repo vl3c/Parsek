@@ -333,15 +333,24 @@ namespace Parsek.Logistics
             // here instead of building a wrong-span route.
             if (isMidTreeOrigin)
             {
+                // A stop start keeps the transport's leg out of the start undock
+                // even when it is the peeled child (the docked recording kept the
+                // depot's identity); a Default mid-tree origin takes the plain rule.
                 excludedIntervalKeys.UnionWith(
-                    RouteBackingMission.ComputeStartExcludedIntervalKeys(committedTree, spanStartUT));
+                    RouteBackingMission.ComputeStartExcludedIntervalKeys(committedTree, spanStartUT,
+                        isStopStart ? recordedDockUT : double.NaN));
                 // A stop start also drops what separated from the carrier before
                 // the start and the depot side of every undock before the last dock,
                 // read from the tree, so a stop the clamp dropped is cut too (plan 2.5).
                 if (isStopStart)
+                {
                     excludedIntervalKeys.UnionWith(
                         RouteBackingMission.ComputeStopStartExcludedIntervalKeys(
-                            committedTree, spanStartUT, recordedDockUT));
+                            committedTree, spanStartUT, recordedDockUT, out string stopUnresolved));
+                    if (stopUnresolved != null)
+                        return RejectStartTrimUnresolved(source, committedTree, "stop", stopUnresolved,
+                            excludedIntervalKeys.Count);
+                }
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
                     committedTree, excludedIntervalKeys,
                     out double selectionStartUT, out double selectionEndUT);
@@ -366,7 +375,13 @@ namespace Parsek.Logistics
                     RouteBackingMission.ComputeHarvestStartExcludedIntervalKeys(
                         committedTree, spanStartUT,
                         new List<string> { (lastAnalysisStop.SourceRecording ?? source).RecordingId },
-                        recordedDockUT));
+                        recordedDockUT, out string harvestUnresolved));
+                // The span check below is one-sided on the start, so a set the trim
+                // cannot vouch for (no carrier, an undock whose depot side cannot be
+                // told apart) would build and draw a depot on top of the live one.
+                if (harvestUnresolved != null)
+                    return RejectStartTrimUnresolved(source, committedTree, "harvest", harvestUnresolved,
+                        excludedIntervalKeys.Count);
                 // The carrier interval that straddles T starts before it (the
                 // floor clips it), so the derived start may only be earlier.
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
@@ -628,6 +643,26 @@ namespace Parsek.Logistics
             }
 
             return new RouteBuildOutcome { Route = route };
+        }
+
+        /// <summary>
+        /// The <c>start-trim-unresolved</c> refusal: a Stop or mining start whose start
+        /// trim cannot vouch for its excluded set (<paramref name="cause"/>:
+        /// <c>no-carrier</c>, <c>ambiguous-undock-before-start</c>,
+        /// <c>ambiguous-undock-in-span</c>). The span checks cannot catch every such set
+        /// (a depot leg that ends inside the span moves neither end; the mining check is
+        /// one-sided on the start), so the build refuses instead of drawing a depot over
+        /// the live one.
+        /// </summary>
+        private static RouteBuildOutcome RejectStartTrimUnresolved(
+            Recording source, RecordingTree tree, string startKind, string cause, int excludedKeys)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info(Tag,
+                $"BuildRoute rejected: start-trim-unresolved source={source?.RecordingId ?? "<none>"} " +
+                $"tree={tree?.Id ?? "<none>"} start={startKind} cause={cause} " +
+                $"excludedKeys={excludedKeys.ToString(ic)}");
+            return new RouteBuildOutcome { RejectReason = "start-trim-unresolved" };
         }
 
         /// <summary>
