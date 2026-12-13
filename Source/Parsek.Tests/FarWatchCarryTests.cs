@@ -491,6 +491,56 @@ namespace Parsek.Tests
             Assert.Contains("return stockMode;", hook);
         }
 
+        // catches: HorizonLocked in a far watch facing a fixed bearing while the ghost turns (V,
+        // 2026-12-13: "free and horizon are the same orientation type now"). A turn of the travel
+        // bearing by d must turn the camera's view by d about the local up, in the same sense:
+        // checked against stock's own heading through TryDecomposeOffset in the surface-north
+        // frame (identity here: north +z, up +y, east +x).
+        [Theory]
+        [InlineData(10f, 30f, 0.3f)]
+        [InlineData(-40f, 170f, -0.2f)]
+        [InlineData(175f, -175f, 0.6f)]
+        public void TravelHeading_TurnsTheViewWithTheDirectionOfTravel(float bearingBefore, float bearingAfter, float pitch)
+        {
+            Assert.True(FarWatchCameraCarry.TryHorizonBearingDeg(YawDir(bearingBefore), out float b0));
+            Assert.True(FarWatchCameraCarry.TryHorizonBearingDeg(YawDir(bearingAfter), out float b1));
+            Close(bearingBefore, b0, 3);
+            // A camera behind-left of the ship, looked through stock's heading.
+            Vector3 offset = new Vector3(-0.6f, (float)System.Math.Sin(pitch), -0.5f);
+            Assert.True(FarWatchCameraCarry.TryDecomposeOffset(Quaternion.identity, offset, out _, out float hdg, out _));
+            float hdgAfter = FarWatchCameraCarry.FollowTravelHeadingRad(hdg, b0, b1);
+            // The same camera offset turned with the travel direction.
+            float turn = (bearingAfter - bearingBefore) * (float)System.Math.PI / 180f;
+            Quaternion yaw = new Quaternion(0f, (float)System.Math.Sin(turn / 2f), 0f, (float)System.Math.Cos(turn / 2f));
+            Assert.True(FarWatchCameraCarry.TryDecomposeOffset(Quaternion.identity, yaw * offset, out _, out float want, out _));
+            Close(0f, (float)System.Math.IEEERemainder(hdgAfter - want, 2.0 * System.Math.PI), 4);
+            Assert.False(FarWatchCameraCarry.TryHorizonBearingDeg(new Vector3(0f, 1f, 0f), out _));
+        }
+
+        private static Vector3 YawDir(float bearingDeg)
+        {
+            double a = bearingDeg * System.Math.PI / 180.0;
+            return new Vector3((float)System.Math.Sin(a), 0.2f, (float)System.Math.Cos(a));
+        }
+
+        [Fact]
+        public void TravelHeading_RunsOnlyInHorizonLocked_AndVKeepsItRelativeToTravel()
+        {
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string tick = FarWatchSource.Body(ctl, "private void TickTravelHeading()");
+            Assert.Contains("host.WatchCameraModeForFarWatch != WatchCameraMode.HorizonLocked", tick);
+            Assert.Contains("cam.Target == travelBearingTarget", tick);
+            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(before, travelBearingDeg, bearing)", tick);
+            string read = FarWatchSource.Body(ctl, "private bool TryReadTravelBearing(");
+            Assert.Contains("target.name != \"horizonProxy\"", read);
+            string sample = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
+            Assert.True(sample.IndexOf("TickTravelHeading();", System.StringComparison.Ordinal)
+                < sample.IndexOf("SampleCameraView();", System.StringComparison.Ordinal));
+            string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
+            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(fromHdg, travelBearingDeg, 0f)", apply);
+            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(toHdg, 0f, bearingNow)", apply);
+        }
+
         // catches: V not bringing back the angles the player set in the other mode.
         [Fact]
         public void ToggleView_RestoresTheRememberedAnglesOfThatMode()

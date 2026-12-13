@@ -100,9 +100,16 @@ namespace Parsek
         private string lastStockDroneFrameKey;
 
         // The angles the player last had in each watch camera mode during this hold (V, 7.7):
-        // stock's camPitch / camHdg in the held surface-north frame, so relative to the ground.
+        // stock's camPitch / camHdg in the held surface-north frame, so relative to the ground;
+        // HorizonLocked's heading is kept relative to the ghost's direction of travel.
         private bool toggleViewFreeValid, toggleViewLockedValid;
         private float toggleViewFreePitch, toggleViewFreeHdg, toggleViewLockedPitch, toggleViewLockedHdg;
+
+        // HorizonLocked's travel bearing (degrees from north) last frame, and the target it was read from.
+        private bool travelBearingValid;
+        private bool toggleViewLockedHdgRelative;
+        private float travelBearingDeg;
+        private Transform travelBearingTarget;
 
         // The camera as the last LateUpdate left it, for a V press: the near watch's own toggle
         // restore moves the camera before the far watch sees the press.
@@ -135,6 +142,8 @@ namespace Parsek
             toggleViewFreeValid = toggleViewLockedValid = false;
             viewSampleValid = false;
             holdStartCarryPending = false;
+            travelBearingValid = false;
+            travelBearingTarget = null;
             soiSwingLastBody = null;
             soiLastOffsetValid = false;
             soiSwingActive = false;
@@ -239,7 +248,12 @@ namespace Parsek
             {
                 toggleViewLockedValid = true;
                 toggleViewLockedPitch = fromPitch;
-                toggleViewLockedHdg = fromHdg;
+                // Kept relative to the direction of travel, so it comes back facing the same way
+                // relative to the ship's motion.
+                toggleViewLockedHdgRelative = travelBearingValid;
+                toggleViewLockedHdg = travelBearingValid
+                    ? FarWatchCameraCarry.FollowTravelHeadingRad(fromHdg, travelBearingDeg, 0f)
+                    : fromHdg;
             }
             else
             {
@@ -253,6 +267,13 @@ namespace Parsek
                 to == WatchCameraMode.HorizonLocked ? toggleViewLockedPitch : toggleViewFreePitch,
                 to == WatchCameraMode.HorizonLocked ? toggleViewLockedHdg : toggleViewFreeHdg,
                 fromHdg, out toPitch, out toHdg);
+            float bearingNow = 0f;
+            bool travelNow = to == WatchCameraMode.HorizonLocked && TryReadTravelBearing(cam, out bearingNow);
+            if (travelNow && remembered && toggleViewLockedHdgRelative)
+                toHdg = FarWatchCameraCarry.FollowTravelHeadingRad(toHdg, 0f, bearingNow);
+            travelBearingValid = travelNow;
+            travelBearingDeg = travelNow ? bearingNow : 0f;
+            travelBearingTarget = travelNow ? cam.Target : null;
             if (cam.mode == FlightCamera.Modes.AUTO && cam.autoMode != autoFor)
                 cam.autoMode = autoFor;
             SetFrameBlendDone(cam);
@@ -602,10 +623,70 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The ghost's direction of travel as a bearing from north at the camera's pivot: the
+        /// forward of the horizon proxy, the HorizonLocked camera target, which the watch camera
+        /// keeps on the ghost's horizontal heading (eased, near and far). False when the camera
+        /// does not target the proxy or the heading has no horizontal part.
+        /// </summary>
+        private bool TryReadTravelBearing(FlightCamera cam, out float bearingDeg)
+        {
+            bearingDeg = 0f;
+            Transform target = cam != null ? cam.Target : null;
+            Transform pivot = cam != null ? cam.GetPivot() : null;
+            if (target == null || pivot == null || target.name != "horizonProxy")
+                return false;
+            Vector3 up, north, east;
+            if (!TryHorizonAt(pivot.position, out up, out north, out east))
+                return false;
+            return FarWatchCameraCarry.TryHorizonBearingDeg(
+                FarWatchCameraCarry.ToHorizon(target.forward, up, north, east), out bearingDeg);
+        }
+
+        /// <summary>
+        /// HorizonLocked in a held far watch (7.7, owner 2026-12-13): the camera turns with the
+        /// ghost's direction of travel; Free stays facing the way the player set it from north.
+        /// The travel bearing's turn since the last frame is added to stock's heading, so the
+        /// player's own turns stay in it. A new target or mode starts from its bearing.
+        /// </summary>
+        private void TickTravelHeading()
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            float bearing;
+            if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost
+                || host.WatchCameraModeForFarWatch != WatchCameraMode.HorizonLocked
+                || !TryReadTravelBearing(cam, out bearing))
+            {
+                travelBearingValid = false;
+                travelBearingTarget = null;
+                return;
+            }
+            if (travelBearingValid && cam.Target == travelBearingTarget)
+            {
+                float before = cam.camHdg;
+                cam.camHdg = FarWatchCameraCarry.FollowTravelHeadingRad(before, travelBearingDeg, bearing);
+                float turnedDeg = (cam.camHdg - before) * Mathf.Rad2Deg;
+                if (Math.Abs(turnedDeg) > 5f)
+                    ParsekLog.VerboseRateLimited(CameraTag, "travel-heading-turn", string.Format(CultureInfo.InvariantCulture,
+                        "far watch camera turned with the direction of travel: turnDeg={0:F1} bearingDeg={1:F1} ghost={2}",
+                        turnedDeg, bearing, host.WatchedRecordingIndex), 2.0);
+            }
+            else
+            {
+                ParsekLog.Verbose(CameraTag, string.Format(CultureInfo.InvariantCulture,
+                    "far watch camera follows the direction of travel: bearingDeg={0:F1} ghost={1}",
+                    bearing, host.WatchedRecordingIndex));
+            }
+            travelBearingValid = true;
+            travelBearingDeg = bearing;
+            travelBearingTarget = cam.Target;
+        }
+
         internal void SampleCameraCarry()
         {
             TickHoldStartCarry();
             TickSoiCameraSwing();
+            TickTravelHeading();
             SampleCameraView();
             if (!cameraCheckPending)
                 return;

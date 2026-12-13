@@ -170,6 +170,36 @@ namespace Parsek
             hdgRad = float.IsNaN(currentHdgRad) || float.IsInfinity(currentHdgRad) ? 0f : currentHdgRad;
         }
 
+        /// <summary>
+        /// The bearing (degrees from north toward east) of <paramref name="horizonDir"/>, a
+        /// direction in the horizon basis of <see cref="ToHorizon"/>; false when it has no
+        /// horizontal part.
+        /// </summary>
+        internal static bool TryHorizonBearingDeg(Vector3 horizonDir, out float bearingDeg)
+        {
+            bearingDeg = 0f;
+            double hl = Math.Sqrt((double)horizonDir.x * horizonDir.x + (double)horizonDir.z * horizonDir.z);
+            if (!(hl > 1e-6) || double.IsInfinity(hl))
+                return false;
+            bearingDeg = (float)(Math.Atan2(horizonDir.x, horizonDir.z) * 180.0 / Math.PI);
+            return true;
+        }
+
+        /// <summary>
+        /// HorizonLocked in a far watch (7.7, owner 2026-12-13): the camera turns with the ghost's
+        /// direction of travel. Stock's camHdg in the held surface-north frame is a bearing from
+        /// north toward east, so the travel bearing's turn since the last frame (wrapped to
+        /// +-180 degrees) is added to it; the player's own turn stays in it.
+        /// </summary>
+        internal static float FollowTravelHeadingRad(float camHdgRad, float lastBearingDeg, float bearingDeg)
+        {
+            double d = bearingDeg - lastBearingDeg;
+            d -= 360.0 * Math.Round(d / 360.0);
+            if (double.IsNaN(d) || double.IsInfinity(d))
+                return camHdgRad;
+            return (float)(camHdgRad + d * Math.PI / 180.0);
+        }
+
         /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>
         internal const float SoiSwingElevationDeg = 70f;
 
