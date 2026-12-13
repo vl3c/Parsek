@@ -1357,6 +1357,10 @@ namespace Parsek
                 }
             }
 
+            // Flag decals: stock paints the vessel's flag on its flight start, which a prefab
+            // never runs, so the cloned flag quad would keep the model's black placeholder.
+            ApplyFlagDecals(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
+
             // Fix up compound part visuals (fuel lines, struts) — CModuleLinkedMesh
             // normally stretches the line mesh at runtime; ghosts need manual fixup.
             compoundPartInfo = TryFixupCompoundPartVisuals(prefab, partNode, partRoot.transform,

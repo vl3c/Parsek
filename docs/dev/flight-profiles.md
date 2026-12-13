@@ -1515,7 +1515,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | H12-switch-segment | nightly | gloops-airshow | seam | - | - | SwitchSegment | LIVE-PROVEN 2026-07-27 |
 | H13-ksp-api-smoke | nightly | gloops-airshow | seam | - | - | KSP | LIVE-PROVEN 2026-07-27 |
 | H14-corpus-data-health | nightly | gloops-airshow +inj all-synthetic | seam | - | - | DataHealth | LIVE-PROVEN 2026-07-27 |
-| H15-corpus-ghost-visuals | nightly | gloops-airshow +inj all-synthetic | seam | - | - | GhostVisuals | LIVE-PROVEN 2026-07-27 |
+| H15-corpus-ghost-visuals | nightly | gloops-airshow +inj all-synthetic | seam | - | - | GhostVisuals | LIVE-PROVEN 2026-12-13 |
 | H16-corpus-spawn-health | nightly | gloops-airshow +inj all-synthetic | seam | - | - | SpawnHealth | LIVE-PROVEN 2026-07-27 |
 | H17-flight-integration | nightly | gloops-airshow +inj all-synthetic | seam | - | - | FlightIntegration | LIVE-PROVEN 2026-07-27 |
 | H18-pipeline-smoothing | daily | gloops-airshow | seam | - | - | Pipeline-Smoothing | LIVE-PROVEN 2026-07-27 |
