@@ -80,19 +80,43 @@ namespace Parsek
         /// frame is held by watch camera mode (owner 2026-12-13: "for horizon the horizon is
         /// horizontal, for free the horizon is vertical"): HorizonLocked holds FREE (the ghost's
         /// local horizon, north along the body's axis), so stock keeps the player's angles
-        /// relative to the ground; Free holds ORBITAL (fixed to the stars). False leaves stock's
-        /// own pick.
+        /// relative to the ground; Free holds ORBITAL (fixed to the stars), except near the ground
+        /// (<paramref name="freeNearGround"/>, <see cref="IsNearGroundForFree"/>), where stock
+        /// itself refuses ORBITAL and Free holds FREE too. False leaves stock's own pick.
         /// </summary>
         internal static bool TryResolveHeldAutoMode(bool farWatchRunning, bool watchingGhost,
-            bool vesselIsDrone, WatchCameraMode watchMode, out FlightCamera.Modes held)
+            bool vesselIsDrone, WatchCameraMode watchMode, bool freeNearGround, out FlightCamera.Modes held)
         {
             held = FlightCamera.Modes.AUTO;
             if (!farWatchRunning || !watchingGhost || !vesselIsDrone)
                 return false;
-            held = watchMode == WatchCameraMode.HorizonLocked
+            held = watchMode == WatchCameraMode.HorizonLocked || freeNearGround
                 ? FlightCamera.Modes.FREE
                 : FlightCamera.Modes.ORBITAL;
             return true;
+        }
+
+        /// <summary>Radar altitude below which stock's FlightCamera refuses ORBITAL (decompiled LateUpdate).</summary>
+        internal const double FreeNearGroundEnterM = 2000.0;
+
+        /// <summary>Radar altitude above which Free goes back to the star-fixed frame (hysteresis).</summary>
+        internal const double FreeNearGroundLeaveM = 2500.0;
+
+        /// <summary>
+        /// Free near the ground (owner pick 2026-12-13, after the Fable review: like stock, the
+        /// star-fixed frame is not used below 2 km, where it would show the ground sideways):
+        /// true below <see cref="FreeNearGroundEnterM"/>, false above
+        /// <see cref="FreeNearGroundLeaveM"/>, else (and for a non-finite altitude) unchanged.
+        /// </summary>
+        internal static bool IsNearGroundForFree(double radarAltitudeM, bool wasNearGround)
+        {
+            if (double.IsNaN(radarAltitudeM) || double.IsInfinity(radarAltitudeM))
+                return wasNearGround;
+            if (radarAltitudeM < FreeNearGroundEnterM)
+                return true;
+            if (radarAltitudeM > FreeNearGroundLeaveM)
+                return false;
+            return wasNearGround;
         }
 
         /// <summary>

@@ -96,6 +96,8 @@ namespace Parsek
         private bool droneFrameHoldActive;
         private FlightCamera.Modes droneFrameHoldStartFrame;
         private bool holdStartCarryPending;
+        // Free near the ground holds the horizon frame, as stock does below 2 km (IsNearGroundForFree).
+        private bool freeNearGround;
         private string lastHeldDroneFrameKey;
         private string lastStockDroneFrameKey;
 
@@ -142,6 +144,7 @@ namespace Parsek
             toggleViewFreeValid = toggleViewLockedValid = false;
             viewSampleValid = false;
             holdStartCarryPending = false;
+            freeNearGround = false;
             travelBearingValid = false;
             travelBearingTarget = null;
             soiSwingLastBody = null;
@@ -169,8 +172,9 @@ namespace Parsek
             {
                 if (state != FarWatchState.Following || followJumpPending)
                     return stockMode;
+                freeNearGround = FarWatchCameraCarry.IsNearGroundForFree(v.radarAltitude, false);
                 FlightCamera.Modes startHeld;
-                FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, out startHeld);
+                FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, freeNearGround, out startHeld);
                 droneFrameHoldActive = true;
                 toggleViewFreeValid = toggleViewLockedValid = false;
                 viewSampleValid = false;
@@ -179,9 +183,23 @@ namespace Parsek
                 // the held frame on the next camera tick, so the hold's start does not swing it.
                 holdStartCarryPending = stockMode != startHeld;
             }
+            if (droneFrameHoldActive)
+            {
+                bool near = FarWatchCameraCarry.IsNearGroundForFree(v.radarAltitude, freeNearGround);
+                if (near != freeNearGround)
+                {
+                    freeNearGround = near;
+                    ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
+                        "far watch camera Free near the ground: nearGround={0} radarAltM={1:F0} watchMode={2}",
+                        near, v.radarAltitude, watchMode));
+                    // In Free the frame changes here: the view on screen is carried into it.
+                    if (watchMode == WatchCameraMode.Free)
+                        holdStartCarryPending = true;
+                }
+            }
             FlightCamera.Modes held;
             if (!droneFrameHoldActive
-                || !FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, out held))
+                || !FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, freeNearGround, out held))
             {
                 if (droneFrameHoldActive)
                 {

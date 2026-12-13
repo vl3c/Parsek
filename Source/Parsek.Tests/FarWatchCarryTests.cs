@@ -454,10 +454,28 @@ namespace Parsek.Tests
         public void HeldAutoMode_IsThePlanetFrameInHorizon_AndTheStarFrameInFree(bool horizon)
         {
             var mode = horizon ? WatchCameraMode.HorizonLocked : WatchCameraMode.Free;
-            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, mode, out var held));
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, mode, false, out var held));
             Assert.Equal(horizon ? FlightCamera.Modes.FREE : FlightCamera.Modes.ORBITAL, held);
             Assert.Equal(horizon ? FarWatchCameraFrame.SurfaceNorth : FarWatchCameraFrame.Absolute,
                 FarWatchCameraCarry.ResolveFrame(FlightCamera.Modes.AUTO, held));
+            // Near the ground both modes hold the horizon frame, as stock refuses ORBITAL there.
+            Assert.True(FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, mode, true, out held));
+            Assert.Equal(FlightCamera.Modes.FREE, held);
+        }
+
+        // catches: Free showing a landing or the pad sideways in the star-fixed frame (Fable
+        // review 2026-12-13: stock refuses ORBITAL below 2 km radar altitude), and a flip at
+        // every metre around the line.
+        [Theory]
+        [InlineData(1999.0, false, true)]
+        [InlineData(2001.0, false, false)]
+        [InlineData(2400.0, true, true)]
+        [InlineData(2501.0, true, false)]
+        [InlineData(double.NaN, true, true)]
+        [InlineData(double.NaN, false, false)]
+        public void FreeNearGround_FollowsStocksTwoKilometreLine_WithHysteresis(double radarAlt, bool was, bool expected)
+        {
+            Assert.Equal(expected, FarWatchCameraCarry.IsNearGroundForFree(radarAlt, was));
         }
 
         // catches: the hold leaking onto the ship (near watch, hand-back), onto a far watch with
@@ -469,8 +487,8 @@ namespace Parsek.Tests
         [InlineData(false, false, false)]
         public void HeldAutoMode_LeavesStockOutsideAWatchedFarWatchDrone(bool running, bool watching, bool isDrone)
         {
-            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, WatchCameraMode.Free, out _));
-            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, WatchCameraMode.HorizonLocked, out _));
+            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, WatchCameraMode.Free, false, out _));
+            Assert.False(FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, WatchCameraMode.HorizonLocked, true, out _));
         }
 
         // catches: the patch or the controller hook dropping a guard or the stock fallback.
@@ -489,7 +507,9 @@ namespace Parsek.Tests
             string hook = FarWatchSource.Body(ctl, "internal FlightCamera.Modes ResolveDroneAutoMode(");
             Assert.Contains("droneFrameHoldStartFrame = stockMode;", hook);
             Assert.Contains("holdStartCarryPending = stockMode != startHeld;", hook);
-            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, out held)", hook);
+            Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, freeNearGround, out held)", hook);
+            Assert.Contains("FarWatchCameraCarry.IsNearGroundForFree(v.radarAltitude, freeNearGround)", hook);
+            Assert.Contains("holdStartCarryPending = true;", hook);
             Assert.Contains("if (!isDrone)\n                return stockMode;", hook.Replace("\r\n", "\n"));
             Assert.Contains("return stockMode;", hook);
         }
