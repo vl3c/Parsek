@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace Parsek
@@ -87,7 +88,7 @@ namespace Parsek
         private GUIStyle bodyCellLabelSource;
         private GUIStyle emptyBodyCellLabel;
         private GUIStyle strongCellLabel;
-        private GUIStyle currentPhaseCellLabel;
+        private GUIStyle currentRowCellLabel;
         private GUIStyle spentCellLabel;
         private GUIStyle caretStyle;
         // The jump cell's button: the skin button at its default height, horizontal margin zeroed.
@@ -358,6 +359,13 @@ namespace Parsek
         {
             string forMission = missionId;
             visibleRows = VisibleRowIndices(rows, key => IsRowCollapsed(forMission, key));
+            visibleRowKeys.Clear();
+            for (int v = 0; v < visibleRows.Count; v++)
+            {
+                string key = rows[visibleRows[v]]?.Key;
+                if (!string.IsNullOrEmpty(key))
+                    visibleRowKeys.Add(key);
+            }
         }
 
         /// <summary>
@@ -484,8 +492,8 @@ namespace Parsek
             bodyCellLabelSource = sharedCell;
             emptyBodyCellLabel = new GUIStyle(bodyCellLabel) { normal = { textColor = ParsekUI.MutedTextColor } };
             strongCellLabel = new GUIStyle(bodyCellLabel) { fontStyle = FontStyle.Bold };
-            // Every main phase is bold, so the phase a rewatch is in needs a mark of its own.
-            currentPhaseCellLabel = new GUIStyle(strongCellLabel)
+            // Every main phase is bold, so the row a rewatch is at needs a mark of its own.
+            currentRowCellLabel = new GUIStyle(strongCellLabel)
             {
                 normal = { textColor = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Green) }
             };
@@ -573,15 +581,44 @@ namespace Parsek
         // The rewatch's jump facts for this draw (design-mission-rewatch.md 13): read once per
         // event, so a Layout and its Repaint see the same cells.
         private RewatchJumpFacts jumpFacts;
-        private string currentPhaseKey;
+        // The row the mission is at now (RewatchJumpRows.FindCurrentRowKey), and the row that
+        // shows it: itself, or its nearest drawn ancestor when a closed caret hides it.
+        private string currentRowKey;
+        private string shownCurrentRowKey;
+        private readonly HashSet<string> visibleRowKeys = new HashSet<string>(StringComparer.Ordinal);
 
         private void ReadJumpFacts()
         {
             jumpFacts = RewatchHooks.CallJumpFacts(treeId);
-            currentPhaseKey = jumpFacts.InVisit
-                ? RewatchJumpRows.FindCurrentPhaseKey(rows,
-                    RewatchJumpRows.ResolveWatchedLineId(profile, jumpFacts.WatchedRecordingId), jumpFacts.NowUT)
-                : null;
+            string lineId = null;
+            string key = null;
+            if (jumpFacts.InVisit)
+            {
+                lineId = RewatchJumpRows.ResolveMarkedLineId(profile, jumpFacts.WatchedRecordingId);
+                key = lineId == null ? null : RewatchJumpRows.FindCurrentRowKey(rows, lineId, jumpFacts.NowUT);
+            }
+            string shown = RewatchJumpRows.ShownRowKey(rows, key, visibleRowKeys.Contains);
+            if (string.Equals(key, currentRowKey, StringComparison.Ordinal)
+                && string.Equals(shown, shownCurrentRowKey, StringComparison.Ordinal))
+                return;
+            currentRowKey = key;
+            shownCurrentRowKey = shown;
+            LogCurrentRowChange(lineId);
+        }
+
+        private void LogCurrentRowChange(string lineId)
+        {
+            MissionProfileRow row = RewatchJumpRows.FindByKey(rows, currentRowKey);
+            ParsekLog.Verbose("UI", string.Format(CultureInfo.InvariantCulture,
+                "Profile window current row: key={0} kind={1} event={2} depth={3} line={4} shown={5} nowUT={6:F1} mission={7}",
+                currentRowKey ?? "<none>",
+                row != null ? row.Kind.ToString() : "<none>",
+                row != null && row.EventKind.HasValue ? row.EventKind.Value.ToString() : "-",
+                row != null ? row.Depth.ToString(CultureInfo.InvariantCulture) : "-",
+                lineId ?? "<none>",
+                shownCurrentRowKey ?? "<none>",
+                jumpFacts.NowUT,
+                missionId ?? "<none>"));
         }
 
         private void DrawProfileTable()
@@ -639,7 +676,7 @@ namespace Parsek
                 bool current = false;
                 if (jumpFacts.InVisit)
                 {
-                    RewatchJumpRowState jump = RewatchJumpRows.DecideRowState(row, jumpFacts, currentPhaseKey);
+                    RewatchJumpRowState jump = RewatchJumpRows.DecideRowState(row, jumpFacts, shownCurrentRowKey);
                     current = jump == RewatchJumpRowState.Current;
                     DrawJumpCell(row, jump, jumpColumnWidth);
                 }
@@ -653,7 +690,7 @@ namespace Parsek
                 GUILayout.Space(Mathf.Max(0, row.Depth) * IndentPerDepth);
                 DrawCaretSlot(row);
                 GUILayout.Label(new GUIContent(row.Element ?? "", hover),
-                    current ? currentPhaseCellLabel : ElementStyleFor(row, cellStyle),
+                    current ? currentRowCellLabel : ElementStyleFor(row, cellStyle),
                     GUILayout.MinWidth(0f));
                 GUILayout.EndHorizontal();
                 GUILayout.Label(new GUIContent(row.Location ?? "", hover), cellStyle, GUILayout.Width(ColW_Location));
