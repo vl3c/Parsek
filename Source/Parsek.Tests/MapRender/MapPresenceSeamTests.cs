@@ -146,13 +146,13 @@ namespace Parsek.Tests
         {
             string source = ReadGhostMapPresenceSource();
             // Bound the body region between this method's signature and the next method declaration
-            // (PruneTerminalMapRetentionLogKeys is the next member after the relocated body). This
+            // (the ContinuationRetentionLogKeyPrefix const is the next member after the relocated body). This
             // avoids brace counting, which the body's string-literal {0}/{idx} placeholders would
             // otherwise unbalance.
             string body = ExtractMethodRegion(
                 source,
                 "internal static void UpdateFlightMapGhostLifecycle(",
-                "private static void PruneTerminalMapRetentionLogKeys(");
+                "internal const string ContinuationRetentionLogKeyPrefix");
 
             // Presence is behavior-identical across the map-render cutover; the relocated body must
             // never branch on the Director TracedPath / drive decision predicates. (The legacy
