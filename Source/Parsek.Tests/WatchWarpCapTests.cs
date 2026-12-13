@@ -130,6 +130,45 @@ namespace Parsek.Tests
         // ---------------------------------------------------------------- the ladder
 
         [Fact]
+        public void NextPiece_ARestRowSeesTheTakeOffOfTheNextRow()
+        {
+            // A lander resting on the Mun is its own row (ends at 1000); the ascent row after it
+            // is in an atmosphere-free low flight from 1000 to 1400. Without the next piece the
+            // rest row has nothing ahead and any rate is allowed up to the hand-over.
+            var own = new List<WatchWarpCapInterval>();
+            Assert.False(WatchWarpCap.WindowAt(own, 200).HasCap);
+            var ahead = new List<WatchWarpCapInterval>
+            {
+                new WatchWarpCapInterval { StartUT = 1000, EndUT = 1400, Reason = WatchWarpCapReason.LowFlight, BodyName = "Mun" },
+            };
+            Assert.Equal(1, WatchWarpCap.AppendNextPieceIntervals(own, ahead, 1000));
+            WatchWarpCapWindow w = WatchWarpCap.WindowAt(own, 200);
+            Assert.True(w.HasCap);
+            Assert.Equal(WatchWarpCapReason.LowFlight, w.Next);
+            Assert.Equal(800.0, w.SecondsToCap, 6);
+            // 800 s before the hand-over 100000x is already too fast; at it, the cap's rung.
+            Assert.True(WatchWarpCap.AllowedRateIndex(w, StockRates, 0.02) < StockRates.Length - 1);
+            Assert.Equal(WatchWarpCap.CapIndex(StockRates),
+                WatchWarpCap.AllowedRateIndex(WatchWarpCap.WindowAt(own, 1000), StockRates, 0.02));
+        }
+
+        [Fact]
+        public void NextPiece_AStretchStartingBeforeTheHandOver_IsClipped_AndAnEarlierOneDropped()
+        {
+            var own = new List<WatchWarpCapInterval>();
+            var ahead = new List<WatchWarpCapInterval>
+            {
+                new WatchWarpCapInterval { StartUT = 500, EndUT = 900, Reason = WatchWarpCapReason.InAtmosphere },
+                new WatchWarpCapInterval { StartUT = 900, EndUT = 1100, Reason = WatchWarpCapReason.Suborbital },
+            };
+            Assert.Equal(1, WatchWarpCap.AppendNextPieceIntervals(own, ahead, 1000));
+            Assert.Equal(1000.0, own[0].StartUT);
+            Assert.Equal(WatchWarpCapReason.None, WatchWarpCap.WindowAt(own, 950).Now);
+            Assert.Equal(0, WatchWarpCap.AppendNextPieceIntervals(own, null, 1000));
+            Assert.Equal(0, WatchWarpCap.AppendNextPieceIntervals(own, ahead, double.NaN));
+        }
+
+        [Fact]
         public void CapIndex_IsTheHighestRungAtOrUnder1000x()
         {
             Assert.Equal(5, WatchWarpCap.CapIndex(StockRates));

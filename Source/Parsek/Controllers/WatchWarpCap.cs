@@ -104,7 +104,6 @@ namespace Parsek
 
         private const double TwoPi = 2.0 * Math.PI;
 
-        /// <summary>The highest rung at or under <see cref="CapRate"/> (0 for a missing ladder).</summary>
         /// <summary>
         /// True when a rate request steps down from a rung the cap no longer allows: that step
         /// must be instant, because stock's eased step spends about 1 s of real time near the
@@ -113,6 +112,31 @@ namespace Parsek
         internal static bool ForceInstantStepDown(int currentIndex, int allowedIndex, int requestedIndex)
         {
             return currentIndex > allowedIndex && requestedIndex < currentIndex;
+        }
+
+        /// <summary>
+        /// Adds the stretches of the piece the watch hands over to (the next chain piece or branch
+        /// child) that start at or after the watched piece's end, so a rest or an orbit that is its
+        /// own row still sees the next row's take-off, descent or moment coming. A stretch of the
+        /// next piece that starts before the hand-over is clipped to it. Returns how many were added.
+        /// </summary>
+        internal static int AppendNextPieceIntervals(List<WatchWarpCapInterval> intervals,
+            IList<WatchWarpCapInterval> nextPiece, double handOverUT)
+        {
+            if (intervals == null || nextPiece == null || double.IsNaN(handOverUT))
+                return 0;
+            int added = 0;
+            for (int i = 0; i < nextPiece.Count; i++)
+            {
+                WatchWarpCapInterval iv = nextPiece[i];
+                if (!(iv.EndUT > handOverUT))
+                    continue;
+                if (iv.StartUT < handOverUT)
+                    iv.StartUT = handOverUT;
+                intervals.Add(iv);
+                added++;
+            }
+            return added;
         }
 
         /// <summary>
@@ -128,6 +152,7 @@ namespace Parsek
             return liveRate > rates[allowedIndex] * 1.001f + 0.001f;
         }
 
+        /// <summary>The highest rung at or under <see cref="CapRate"/> (0 for a missing ladder).</summary>
         internal static int CapIndex(IList<float> rates)
         {
             int cap = 0;

@@ -23,6 +23,8 @@ namespace Parsek
 
         private string cachedKey;
         private List<WatchWarpCapInterval> cachedIntervals;
+        private string nextPieceKey;
+        private int nextPieceIndex = -1;
         private readonly Dictionary<string, WatchWarpCapBody?> bodies = new Dictionary<string, WatchWarpCapBody?>(StringComparer.Ordinal);
         private ScreenMessage lastMessage;
         private string lastMessageText;
@@ -50,9 +52,34 @@ namespace Parsek
             if (committed == null || index < 0 || index >= committed.Count || committed[index] == null)
                 return false;
             rec = committed[index];
+            int nextIndex = NextPieceIndex(rec, committed, watch.WatchedIdentityGuid);
+            Recording next = nextIndex >= 0 && nextIndex < committed.Count ? committed[nextIndex] : null;
             double playbackUT = host.ResolveGhostPlaybackUTForFarWatch(index, rec, Planetarium.GetUniversalTime());
-            window = WatchWarpCap.WindowAt(IntervalsFor(rec), playbackUT);
+            window = WatchWarpCap.WindowAt(IntervalsFor(rec, next), playbackUT);
             return true;
+        }
+
+        /// <summary>
+        /// The piece the watch hands over to when the watched one ends (the same rule as the
+        /// watch's own follow, <see cref="GhostPlaybackLogic.FindNextWatchTarget"/>, whether or not
+        /// its ghost is out yet), so a rest or an orbit that is its own row still sees the
+        /// take-off or the descent of the next row coming. Cached per watched piece and list version.
+        /// </summary>
+        private int NextPieceIndex(Recording rec, IReadOnlyList<Recording> committed, string identityGuid)
+        {
+            string key = rec.RecordingId + "|" + RecordingStore.StateVersion.ToString(ic) + "|" + (identityGuid ?? "");
+            if (key == nextPieceKey)
+                return nextPieceIndex;
+            ParsekScenario scenario = ParsekScenario.Instance;
+            IReadOnlyList<RecordingSupersedeRelation> supersedes =
+                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
+            int found = GhostPlaybackLogic.FindNextWatchTarget(rec, committed, RecordingStore.CommittedTrees,
+                i => true, supersedes, identityGuid);
+            nextPieceIndex = found;
+            nextPieceKey = key;
+            ParsekLog.Verbose(WatchWarpCap.Tag, string.Format(ic, "watch warp cap next piece rec={0} next={1}",
+                rec.RecordingId, found >= 0 && found < committed.Count && committed[found] != null ? committed[found].RecordingId : "none"));
+            return found;
         }
 
         /// <summary>The highest rate index allowed now, or false when no cap applies (no watched ghost).</summary>
@@ -153,22 +180,35 @@ namespace Parsek
             lastStateKey = key;
         }
 
-        private List<WatchWarpCapInterval> IntervalsFor(Recording rec)
+        private List<WatchWarpCapInterval> IntervalsFor(Recording rec, Recording next)
         {
-            string key = rec.RecordingId + "|" + (rec.TrackSections != null ? rec.TrackSections.Count : 0).ToString(ic)
-                + "|" + (rec.OrbitSegments != null ? rec.OrbitSegments.Count : 0).ToString(ic)
-                + "|" + (rec.PartEvents != null ? rec.PartEvents.Count : 0).ToString(ic)
-                + "|" + rec.EndUT.ToString("R", ic);
+            string key = ShapeKey(rec) + "||" + (next != null ? ShapeKey(next) : "none");
             if (key == cachedKey && cachedIntervals != null)
                 return cachedIntervals;
             List<WatchWarpCapMoment> moments = CollectMoments(rec);
             cachedIntervals = WatchWarpCap.BuildIntervals(rec.TrackSections, rec.OrbitSegments, moments, BodyFor);
+            int nextStretches = 0;
+            if (next != null)
+            {
+                List<WatchWarpCapInterval> ahead = WatchWarpCap.BuildIntervals(
+                    next.TrackSections, next.OrbitSegments, CollectMoments(next), BodyFor);
+                nextStretches = WatchWarpCap.AppendNextPieceIntervals(cachedIntervals, ahead, rec.EndUT);
+            }
             cachedKey = key;
             ParsekLog.Info(WatchWarpCap.Tag, string.Format(ic,
-                "watch warp cap stretches built rec={0} vessel=\"{1}\" stretches={2} moments={3} sections={4}",
-                rec.RecordingId, rec.VesselName, cachedIntervals.Count, moments.Count,
-                rec.TrackSections != null ? rec.TrackSections.Count : 0));
+                "watch warp cap stretches built rec={0} vessel=\"{1}\" stretches={2} moments={3} sections={4} next={5} nextStretches={6}",
+                rec.RecordingId, rec.VesselName, cachedIntervals.Count - nextStretches, moments.Count,
+                rec.TrackSections != null ? rec.TrackSections.Count : 0,
+                next != null ? next.RecordingId : "none", nextStretches));
             return cachedIntervals;
+        }
+
+        private static string ShapeKey(Recording rec)
+        {
+            return rec.RecordingId + "|" + (rec.TrackSections != null ? rec.TrackSections.Count : 0).ToString(ic)
+                + "|" + (rec.OrbitSegments != null ? rec.OrbitSegments.Count : 0).ToString(ic)
+                + "|" + (rec.PartEvents != null ? rec.PartEvents.Count : 0).ToString(ic)
+                + "|" + rec.EndUT.ToString("R", ic);
         }
 
         private static List<WatchWarpCapMoment> CollectMoments(Recording rec)
