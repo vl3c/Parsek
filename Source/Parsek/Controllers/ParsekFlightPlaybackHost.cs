@@ -3688,9 +3688,14 @@ namespace Parsek
                 && host.policy.continuationCoasts.ContainsKey(rec.RecordingId);
             bool placedThisFrame = HasGhostPosEntryThisFrame(state.ghost);
             string reason;
+            bool pastEnd = currentUT > rec.EndUT;
+            string ignoredEvidence;
+            bool unfinishedOnClearOrbit = pastEnd && !rec.TerminalStateValue.HasValue
+                && (watchedHoldGhost != null && watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit
+                    || ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out ignoredEvidence));
             WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
-                true, currentUT > rec.EndUT, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
-                placedThisFrame, rec.TerminalStateValue, out reason);
+                true, pastEnd, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
+                placedThisFrame, rec.TerminalStateValue, out reason, unfinishedOnClearOrbit);
             if (placement == WatchedHoldPlacement.None)
             {
                 // A frame something else placed the ghost: its Unity position is current, so
@@ -3711,7 +3716,7 @@ namespace Parsek
                 bool encode;
                 string source;
                 if (ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
-                        out segment, out encode, out source))
+                        out segment, out encode, out source, allowUnfinishedClearOrbit: true))
                 {
                     watchedHoldGhostSerial++;
                     h.Segment = segment;

@@ -14,6 +14,8 @@ Not released yet.
   (WATCH-CAMERA-SPINS-WITH-GHOST)
 - **Entering a new SOI in a rewatch or far watch, the camera turns to show the new body.**
   (WATCH-CAMERA-SOI-TURN)
+- **A watched ship in orbit no longer freezes over the ground** between two recordings of its
+  flight. (FAR-WATCH-UNFINISHED-END-HOLD-FREEZES)
 - **A rewatch or far watch keeps its camera frame across mission segments;** V switches frame and
   returns to the angle you last had in it. (REWATCH-CAMERA-FRAME-SWINGS)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued

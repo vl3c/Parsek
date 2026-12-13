@@ -90,6 +90,47 @@ namespace Parsek.Tests
             Assert.Equal(expected, source);
         }
 
+        // catches: FAR-WATCH-UNFINISHED-END-HOLD-FREEZES, the owner's Minmus and Mun rewatches
+        // (2026-12-13): a chain piece with no ending held its ghost and the drone fixed to the
+        // ground over its orbit while the vessel's next piece started 1475 s later.
+        [Fact]
+        public void ChooseSegment_UnfinishedEnd_UsesItsOrbitOnlyWhenAllowed()
+        {
+            Recording rec = Ended("a", 100, 200);
+            rec.TerminalStateValue = null;
+
+            Assert.False(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(
+                rec, endsOnOrbitSegment: false, out _, out _, out string refused));
+            Assert.Equal("terminal-not-orbiting", refused);
+
+            Assert.True(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(
+                rec, endsOnOrbitSegment: false, out OrbitSegment seg, out _, out string source, allowUnfinished: true));
+            Assert.Equal("terminal-orbit", source);
+            Assert.Equal("Mun", seg.bodyName);
+
+            rec.TerminalStateValue = TerminalState.Landed;
+            Assert.False(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(
+                rec, endsOnOrbitSegment: false, out _, out _, out _, allowUnfinished: true));
+        }
+
+        [Theory]
+        // sma, ecc, radius, atmosphereTop, expected
+        [InlineData(80774.85, 0.0079, 60000.0, 0.0, true)]       // Minmus 9 - CL at 20 km (the playtest)
+        [InlineData(231198.0, 0.001, 200000.0, 0.0, true)]       // Minmus 8 - CL2 at 31 km of the Mun
+        [InlineData(60500.0, 0.0, 60000.0, 0.0, false)]          // 500 m over Minmus: not clear
+        [InlineData(680000.0, 0.0, 600000.0, 70000.0, true)]     // 80 km over Kerbin
+        [InlineData(665000.0, 0.0, 600000.0, 70000.0, false)]    // 65 km: in the atmosphere
+        [InlineData(900000.0, 0.4, 600000.0, 70000.0, false)]    // periapsis 540 km radius: suborbital
+        [InlineData(900000.0, 1.2, 600000.0, 70000.0, false)]    // escape
+        [InlineData(0.0, 0.0, 600000.0, 70000.0, false)]
+        [InlineData(double.NaN, 0.0, 600000.0, 70000.0, false)]
+        public void UnfinishedEnd_ClearOrbit_TruthTable(double sma, double ecc, double radius, double top, bool expected)
+        {
+            Assert.Equal(expected, ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(null, true, sma, ecc, radius, top));
+            Assert.False(ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(TerminalState.Docked, true, sma, ecc, radius, top));
+            Assert.False(ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(null, false, sma, ecc, radius, top));
+        }
+
         // ---- pure: one frame of a coast ----
 
         [Theory]
