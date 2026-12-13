@@ -75,6 +75,8 @@ count = { min = 274, max = 274 }
 # TOKEN: total, passed, failed, skipped, category and scene are all confirmed
 # against a live batch, not just failed=0. The pre-flight derivation recorded
 # below predicted every one of them correctly.
+#  (These bullets are the 4-cell derivation of 2026-07-27; the fifth cell of
+#  2026-12-13 is described below the bullets.)
 #  - total=4 is ATTRIBUTE-EXACT: RuntimeTests declares exactly 4
 #    [InGameTest(Category = "GhostVisuals")] methods.
 #  - skipped=0 is DERIVED: 3 are scene-agnostic and 1 carries
@@ -87,7 +89,17 @@ count = { min = 274, max = 274 }
 #  - failed=0 is the ASSERTION. passed=4 follows.
 #  - scene=FLIGHT is INFERRED from the fixture (Focusable route, MEASURED on it by
 #    H5 and S1.4) and is load-bearing for the one FLIGHT-scoped cell.
-required  = ["BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=GhostVisuals scene=FLIGHT"]
+# 2026-12-13: a FIFTH cell, GhostFlagDecalDrawsTheRecordedFlag (todo GHOST-FLAG-DECAL-BLACK):
+# one-part ghosts of live FlagDecal / FlagDecalBackground parts must draw the recorded flag
+# texture, mirrored / hidden as recorded. It builds its own fixtures, so the corpus does not
+# feed it; it skips only on an install with no stock flag texture or no FlagDecal part whose
+# quad clones (InGameAssert.Skip; skipped=0 is then the guard that stock-minimal has both).
+# total=5 is ATTRIBUTE-EXACT (5 GhostVisuals declarations); passed=5 follows from failed=0
+# and skipped=0.
+required  = [
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=GhostVisuals scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[InGameTest\\] FlagDecalGhost: flag=Squad/Flags/[a-z]+ decalParts=[1-9][0-9]* flagParts=[0-9]+ \\[[^\\]]*\\] failures=0",
+]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]
