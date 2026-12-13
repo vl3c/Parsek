@@ -307,6 +307,63 @@ namespace Parsek.Tests
             Assert.Null(RewatchJumpRows.FindCurrentRowKey(rows, "L1", double.NaN));
         }
 
+        // catches: the mark on another vessel's simultaneous row (owner 2026-12-13: "the
+        // on-screen watched entry, not some other simultaneous entry which does not have the
+        // camera"): the lander's EVA row and the kerbal's own rows overlap in time.
+        [Fact]
+        public void CurrentRow_StaysOnTheCameraVesselsLine_WhenLinesOverlap()
+        {
+            var rows = new List<MissionProfileRow>
+            {
+                Row("lander", MissionProfileRowKind.Line, 1000.0, line: "LANDER"),
+                Row("surface", MissionProfileRowKind.Phase, 1000.0, ProfilePhaseKind.SurfaceStay, line: "LANDER"),
+                Row("eva", MissionProfileRowKind.Event, 1100.0, ev: ProfileEventKind.Eva, line: "LANDER"),
+                Row("kerbal", MissionProfileRowKind.Line, 1100.0, line: "KERBAL"),
+                Row("walk", MissionProfileRowKind.Phase, 1100.0, ProfilePhaseKind.SurfaceStay, line: "KERBAL"),
+                Row("placed", MissionProfileRowKind.Event, 1200.0, ev: ProfileEventKind.PartPlaced, line: "KERBAL"),
+            };
+            // The kerbal's later Part placed row is the latest greyed row overall; the lander's
+            // camera still marks the lander's own EVA row.
+            Assert.Equal("eva", RewatchJumpRows.FindCurrentRowKey(rows, "LANDER", 1300.0));
+            Assert.Equal("placed", RewatchJumpRows.FindCurrentRowKey(rows, "KERBAL", 1300.0));
+        }
+
+        // catches: the mark falling back to the first line (another vessel) when the watched
+        // recording is unknown or its line is not drawn, and a Re-Fly bridge's line marking
+        // nothing although its pieces are drawn on the line it was carried into.
+        [Fact]
+        public void MarkedLine_IsTheCameraVesselsDrawnLine_NeverAFallback()
+        {
+            var profile = new MissionProfile();
+            var lander = new MissionProfileLine { LineId = "LANDER" };
+            lander.Pieces.Add(new Recording { RecordingId = "rec-lander" });
+            var kerbal = new MissionProfileLine { LineId = "KERBAL" };
+            kerbal.Pieces.Add(new Recording { RecordingId = "rec-kerbal" });
+            var hop = new MissionProfileLine { LineId = "HOP", CollapsedToEvent = true };
+            hop.Pieces.Add(new Recording { RecordingId = "rec-hop" });
+            var fork = new MissionProfileLine { LineId = "FORK", MergedIntoLineId = "LANDER" };
+            fork.Pieces.Add(new Recording { RecordingId = "rec-fork" });
+            lander.Children.Add(kerbal);
+            lander.Children.Add(hop);
+            lander.Children.Add(fork);
+            profile.Lines.Add(lander);
+            Assert.Equal("LANDER", RewatchJumpRows.ResolveMarkedLineId(profile, "rec-lander"));
+            Assert.Equal("KERBAL", RewatchJumpRows.ResolveMarkedLineId(profile, "rec-kerbal"));
+            Assert.Equal("LANDER", RewatchJumpRows.ResolveMarkedLineId(profile, "rec-fork"));
+            Assert.Null(RewatchJumpRows.ResolveMarkedLineId(profile, "rec-hop"));
+            Assert.Null(RewatchJumpRows.ResolveMarkedLineId(profile, "nope"));
+            Assert.Null(RewatchJumpRows.ResolveMarkedLineId(profile, null));
+            Assert.Null(RewatchJumpRows.ResolveMarkedLineId(null, "rec-lander"));
+            // A bridge cycle ends instead of spinning.
+            var a = new MissionProfileLine { LineId = "A", MergedIntoLineId = "B" };
+            a.Pieces.Add(new Recording { RecordingId = "rec-a" });
+            var b = new MissionProfileLine { LineId = "B", MergedIntoLineId = "A" };
+            var cyc = new MissionProfile();
+            cyc.Lines.Add(a);
+            cyc.Lines.Add(b);
+            Assert.Null(RewatchJumpRows.ResolveMarkedLineId(cyc, "rec-a"));
+        }
+
         // catches: the mark vanishing when the current row sits inside a closed caret (a burn
         // group starts closed): the nearest drawn row up its parent chain carries it instead.
         [Fact]

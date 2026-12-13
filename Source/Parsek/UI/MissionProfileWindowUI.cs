@@ -594,8 +594,8 @@ namespace Parsek
             string key = null;
             if (jumpFacts.InVisit)
             {
-                lineId = RewatchJumpRows.ResolveWatchedLineId(profile, jumpFacts.WatchedRecordingId);
-                key = RewatchJumpRows.FindCurrentRowKey(rows, lineId, jumpFacts.NowUT);
+                lineId = RewatchJumpRows.ResolveMarkedLineId(profile, jumpFacts.WatchedRecordingId);
+                key = lineId == null ? null : RewatchJumpRows.FindCurrentRowKey(rows, lineId, jumpFacts.NowUT);
             }
             string shown = RewatchJumpRows.ShownRowKey(rows, key, visibleRowKeys.Contains);
             if (string.Equals(key, currentRowKey, StringComparison.Ordinal)

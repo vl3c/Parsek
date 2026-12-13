@@ -194,6 +194,45 @@ namespace Parsek
             return first;
         }
 
+        /// <summary>
+        /// The line whose rows carry the green current mark: the drawn line of the vessel the
+        /// camera watches, and only that one (owner 2026-12-13: "the on-screen watched entry, not
+        /// some other simultaneous entry"). A Re-Fly bridge's line is drawn as the line it was
+        /// carried into, so it marks that one. Unlike <see cref="ResolveWatchedLineId"/> there is
+        /// no first-line fallback: an unknown recording, or a line the Profile does not draw (a
+        /// collapsed EVA, a partner), marks nothing rather than another vessel. Pure.
+        /// </summary>
+        internal static string ResolveMarkedLineId(MissionProfile profile, string watchedRecordingId)
+        {
+            if (profile == null || string.IsNullOrEmpty(watchedRecordingId))
+                return null;
+            var all = new List<MissionProfileLine>();
+            AddDepthFirst(all, profile.Lines);
+            MissionProfileLine holder = null;
+            var byId = new Dictionary<string, MissionProfileLine>(StringComparer.Ordinal);
+            foreach (MissionProfileLine l in all)
+            {
+                if (l == null)
+                    continue;
+                if (!string.IsNullOrEmpty(l.LineId) && !byId.ContainsKey(l.LineId))
+                    byId[l.LineId] = l;
+                if (holder == null && OwnsPiece(l, watchedRecordingId))
+                    holder = l;
+            }
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            while (holder != null && holder.MergedIntoLineId != null && seen.Add(holder.LineId ?? ""))
+                byId.TryGetValue(holder.MergedIntoLineId, out holder);
+            return holder != null && holder.IsDrawn ? holder.LineId : null;
+        }
+
+        private static bool OwnsPiece(MissionProfileLine line, string recordingId)
+        {
+            for (int p = 0; p < line.Pieces.Count; p++)
+                if (line.Pieces[p] != null && string.Equals(line.Pieces[p].RecordingId, recordingId, StringComparison.Ordinal))
+                    return true;
+            return false;
+        }
+
         /// <summary>The <c>why</c> of a line whose last piece ends in an explosion (design 14).</summary>
         internal const string WhyEndsDestroyedAfterExplosion = "ends-destroyed-after-explosion";
 

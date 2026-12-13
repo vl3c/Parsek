@@ -59,7 +59,8 @@ id = "MRW-7-rewatch-eva-past-placed-part"
 # was a phase row only (`FindCurrentPhaseKey`), so it sat on the kerbal's phase and the window
 # logged no such line at all; since the fix it is the deepest moment of the watched line whose
 # warp cell has greyed, so past the placement it moves down to the kerbal's own `Part placed`
-# event row. Required: that line, on the kerbal's line, with `kind=Event event=PartPlaced`.
+# event row. Required: that line, on the kerbal's line, with `kind=Event event=PartPlaced`;
+# forbidden: a current-row line on any other line (the mark follows the camera's vessel only).
 #
 # WHAT IT PROVES:
 #   1. The rewatch starts on the in-run mission (`Rewatch op=start tree=latest`).
@@ -190,6 +191,10 @@ forbidden = [
   # on this host (`End approach: watched=<kerbal> ... endUT=47.2 (ends-landed)`).
   "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] End approach: watched=\\1 [^\\n]*endUT=[0-9]{1,2}\\.[0-9] ",
   "\\[Rewatch\\] Cycle key [^\\n]*: no other vessel of the mission is flying",
+  # The mark stays on the camera's vessel (owner 2026-12-13): once the window is open the watch
+  # is on the kerbal, so no current-row line names another line (the pod's EVA row is earlier,
+  # the placed part's own rows sit on the part's line).
+  "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[UI\\] Profile window current row: [^\\n]* line=(?!\\1 |<none> )[^ \\n]+ ",
   "\\[Rewatch\\] Entry refused",
   "\\[Rewatch\\] Aborted phase=",
   "\\[Rewatch\\] Return restore [^\\n]*verified=False",

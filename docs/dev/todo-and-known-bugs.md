@@ -26,7 +26,7 @@ Seen: the warp column greys each row's `>>>` as the clock passes it, at every de
 
 Cause: `RewatchJumpRows.FindCurrentPhaseKey` considered phase rows only, and only once their own UT had come (the cells grey 12 s before, 32 s before an arrival).
 
-Fix: `FindCurrentRowKey` takes the jump cells' own notion: on the watched line, the moment whose cell is no longer ahead of the clock with the latest UT, a tie to the row later in table order (the deeper one). A row hidden by a closed caret (a burn inside its group) hands the mark to its nearest drawn ancestor (`ShownRowKey`). The cell hover reads `The mission is at this moment now`. Each move of the mark logs `Profile window current row:` (Verbose); MRW-7 opens the Profile after its step and requires the mark on the kerbal's `Part placed` event row.
+Fix: `FindCurrentRowKey` takes the jump cells' own notion: on the line of the vessel the camera watches (`ResolveMarkedLineId`: a bridge line reads as the line it was carried into; an unknown recording or an undrawn line marks nothing, never another vessel's simultaneous row, owner 2026-12-13), the moment whose cell is no longer ahead of the clock with the latest UT, a tie to the row later in table order (the deeper one). A row hidden by a closed caret (a burn inside its group) hands the mark to its nearest drawn ancestor (`ShownRowKey`). The cell hover reads `The mission is at this moment now`. Each move of the mark logs `Profile window current row:` (Verbose); MRW-7 opens the Profile after its step and requires the mark on the kerbal's `Part placed` event row.
 
 ---
 
