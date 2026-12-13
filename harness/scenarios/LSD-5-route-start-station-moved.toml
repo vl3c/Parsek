@@ -6,14 +6,19 @@ tier = "operator"
 # IS OFF ITS RECORDED ORBIT (owner ruling R14, the origin half of the looped station dock:
 # todo LOOPED-DOCK-LIVE-STATION plan step 7, PR #3202, proven there by xUnit only).
 #
-# NEVER FLOWN (authored 2026-12-13 on branch `claude/route-trim-lanes-2`). Every log pattern
-# below was dry-checked against a line built from its C# format string with the values
-# derived here (`re.search` on the sample); none is a measured line yet.
+# NOT YET GREEN (authored 2026-12-13 on branch `claude/route-trim-lanes-2`; four flights
+# INVALID, the fourth stopped at the Sepratron press on an unloaded Station A; the flight
+# record is the row in docs/dev/autotest-status.md). Every log pattern was dry-checked
+# against a line built from its C# format string with the values derived here (`re.search`
+# on the sample); the ones from the Station A load on are not measured lines yet.
 #
 # WHY A NEW HOST AND A SEPRATRON. No seam moves a non-active vessel's orbit, and the route's
 # origin station is never the active vessel after the commit. So the origin station carries
 # its own push: one Sepratron the lane fires through `PartAction button=activate pid=<A>`
-# (the seam presses a loaded, non-active vessel's part).
+# (the seam presses only a LOADED vessel's part: the fourth flight was refused
+# `partaction-vessel-unloaded` with the tug parked by Station B, so the lane first flies
+# Station A through a save and `LoadGame focusPid=` of it, IR-3's and LAB-6's switch shape;
+# `SimulateStockSwitchClick` refuses an unloaded target).
 #
 # THE HOST: `station-pair-lko` (harness/tools/build_station_pair_lko.py; its module comment
 # is the authority), all three vessels on the LABX orbit of `lab-lko-sandbox` (SMA
@@ -40,7 +45,9 @@ tier = "operator"
 #      and every build reads A against its post-undock orbit (`StationOriginLock`).
 #   4. `send-once` + TimeJump to UT 6000: one run, A debited and B credited 75 Ore (the
 #      origin reading seeds matched), the route Paused after it (delivered-then-paused).
-#   5. `activate`, a 1x wait to UT 6005 (the route tick runs at 1 Hz game time, so the
+#   5. A save and `LoadGame focusPid=2710512000` (Station A active and loaded; the StopRecording
+#      + DiscardTree pair after it drops anything the load started, so no live tree touches
+#      the sealed one), `activate`, a 1x wait to UT 6005 (the route tick runs at 1 Hz game time, so the
 #      route's hold memory seeds UNHELD, a Verbose line), the Sepratron fired, a 1x wait to
 #      UT 6020 (the burn lasts about 0.66 s; the next tick rebuilds, reads A Moved, and
 #      posts the paused screen message), TimeJump to UT 10000 across many dock crossings:
@@ -78,7 +85,8 @@ tier = "operator"
 #        the tug), the B dock child, the B undock's two children (B, the tug): 7. Two undock
 #        rewind points (both sides controllable), reaped by the SealSlot step.
 #
-# FIRST-FLIGHT WATCH ITEMS (not verified here): KSP loads Station A's overlapping parts and
+# FIRST-FLIGHT WATCH ITEMS (not verified here): the load focused on Station A starts no
+# recording the StopRecording + DiscardTree pair cannot drop, and keeps the route Paused; KSP loads Station A's overlapping parts and
 # the Sepratron fires with `packed=0` (the press line pins it); the push reads Moved, not
 # NotAnOrbit; the station stays dominant at each dock (the switch step handles either way, and
 # no pattern pins the undock's `newName`); MechJeb docks from 40 m and from about 80 m; the
@@ -157,7 +165,16 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "rs", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore" }, label = "ra", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore" }, label = "rb", expect = "OK" },
-  # 5: activate, let the hold memory seed unheld, push Station A off its orbit.
+  # 5: fly Station A (the press needs it loaded; the tug is parked by Station B), then
+  # activate, let the hold memory seed unheld, push Station A off its orbit.
+  { cmd = "SaveGame",            args = { name = "lsd5-sent" },                           expect = "OK", budget = 120 },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "lsd5-sent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "active" }, label = "fa",                expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "lsd5-station-a-${fa.activePid}" },     expect = "OK" },
   { cmd = "RouteCommand",        args = { action = "activate", route = "LSD5 Ore Run" },  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd5-active" },                        expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "6005", maxRate = "1" },                   expect = "OK", budget = 120 },
@@ -265,6 +282,9 @@ required = [
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
   "Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:75|74\\.9[0-9]*) written=(?:75|74\\.9[0-9]*) ",
   "(?s)MISSIONMARK label=lsd5-sent (?:(?!MISSIONMARK label=lsd5-active ).)*?readvesselresources expect resource=Ore expected=225\\.0000 actual=22[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  # 5. Station A flown (loaded and active) before the activation.
+  "loadgame focus pid=2710512000 idx=[0-9]+ name='Station A' ",
+  "MISSIONMARK label=lsd5-station-a-2710512000 ",
   # 5. THE HOLD: activated, seeded unheld before the burn, the Sepratron fired on the loaded
   # station, the origin reading turns Moved, the paused message, the blocked crossing and its
   # history row, and neither station's Ore moved.
@@ -293,10 +313,10 @@ forbidden = [
 ]
 
 [runtime]
-# One LoadGame (300 s), the mission (up to 2,400 s wall: two MechJeb docks at 1x), a rails
+# Two LoadGames (300 s each), the mission (up to 2,400 s wall: two MechJeb docks at 1x), a rails
 # warp (up to about 1,600 game s at 50x), a commit, a seal, a route create, two TimeJumps,
-# about 20 s at 1x and a save.
-budgetSeconds = 4200
+# about 20 s at 1x and two saves.
+budgetSeconds = 4600
 
 [retry]
 policy = "once"
