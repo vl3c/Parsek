@@ -10694,6 +10694,134 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- placed-part-spawn (PLH-2): a placed part spawns on the ground, not 2 m up -----
+        //
+        // The subject of lane PLH-2 (todo PLACED-PART-SPAWN-FLOATS), on gloops-airshow (pad
+        // vessel, sandbox, save UT 21.16), PLH-1's site. ONE committed tree: an EVA kerbal (Bob)
+        // places a deployed science part (snapshot vessel type DeployedSciencePart) at save +
+        // 15 s, joined by a GroundPartPlaced branch point; the part's recording starts and has
+        // its first sample at the placement and ENDS Landed at save + 75 s, so the lane's warp
+        // crosses its end and the end spawn makes it a real vessel in flight. Its recorded
+        // altitude stands 0.15 m above the PQS terrain PLH-1's flight measured at the site
+        // (`TailLift ... curTerrain=63.3`): inside the old 2 m landed safety floor, which lifted
+        // it to terrain + 2 m (`Clamped altitude for LANDED spawn ... below-pqs-floor`); the fix
+        // seats it on the ground collider at that 0.15 m clearance (the stored
+        // TerrainHeightAtEnd is the same PQS value). The kerbal ends an hour out, so he
+        // never spawns during the lane; both rows are split rule version 4 (organized).
+        //   plh2-kerbal  "Bob Kerman"        EVA, save + 5 s walking to the site, places the part
+        //                                     at save + 15 s, stands beside it to save + 3600 s;
+        //   plh2-part    "PLH Spawn Sensor"  DeployedSeismicSensor, placement to save + 75 s.
+
+        internal const double PlacedPartSpawnSaveUT = PlacedPartHoldSaveUT;
+        internal const string PlacedPartSpawnKerbalRecordingId = "plh2-kerbal";
+        internal const string PlacedPartSpawnPartRecordingId = "plh2-part";
+        internal const string PlacedPartSpawnBranchPointId = "plh2-placed";
+        internal const string PlacedPartSpawnKerbalName = "Bob Kerman";
+        internal const string PlacedPartSpawnPartVesselName = "PLH Spawn Sensor";
+        internal const string PlacedPartSpawnPartName = "DeployedSeismicSensor";
+        internal const string PlacedPartSpawnVesselType = "DeployedSciencePart";
+        internal const uint PlacedPartSpawnKerbalPid = 71000911u;
+        internal const uint PlacedPartSpawnPartVesselPid = 71000912u;
+        /// <summary>The placed part is part index 0 of its snapshot (100000 + 0 * 1111).</summary>
+        internal const uint PlacedPartSpawnPartPid = 100000u;
+        internal const double PlacedPartSpawnKerbalStartOffsetSeconds = 5.0;
+        internal const double PlacedPartSpawnPlacementOffsetSeconds = 15.0;
+        internal const double PlacedPartSpawnPartEndOffsetSeconds = 75.0;
+        internal const double PlacedPartSpawnKerbalEndOffsetSeconds = 3600.0;
+        internal const double PlacedPartSpawnSiteLat = PlacedPartHoldSiteLat;
+        internal const double PlacedPartSpawnSiteLon = PlacedPartHoldSiteLon;
+        /// <summary>The site's PQS terrain altitude, as PLH-1's flight measured it (F1).</summary>
+        internal const double PlacedPartSpawnSitePqsTerrain = 63.3;
+        /// <summary>The part's recorded altitude: 0.15 m above the PQS terrain.</summary>
+        internal const double PlacedPartSpawnSiteAlt = 63.45;
+        /// <summary>The kerbal's walk starts about 30 m south of the site, toward the pad.</summary>
+        internal const double PlacedPartSpawnKerbalWalkStartLat = PlacedPartHoldKerbalWalkStartLat;
+        /// <summary>PLH-2's WarpToUT target (the spec literal): past the part's end.</summary>
+        internal const double PlacedPartSpawnWarpTargetUT = 130.0;
+
+        /// <summary>The kerbal, the placed part and their GroundPartPlaced branch point.</summary>
+        internal static (RecordingBuilder[] builders, BranchPoint[] branchPoints) PlacedPartSpawnPreset(double baseUT)
+        {
+            double kerbalStart = baseUT + PlacedPartSpawnKerbalStartOffsetSeconds;
+            double placed = baseUT + PlacedPartSpawnPlacementOffsetSeconds;
+            double partEnd = baseUT + PlacedPartSpawnPartEndOffsetSeconds;
+            double kerbalEnd = baseUT + PlacedPartSpawnKerbalEndOffsetSeconds;
+            const double besideSiteLat = PlacedPartSpawnSiteLat - 0.0002;
+            const double kerbalAlt = PlacedPartSpawnSiteAlt;
+
+            var kerbal = new RecordingBuilder(PlacedPartSpawnKerbalName)
+                .WithRecordingId(PlacedPartSpawnKerbalRecordingId)
+                .WithVesselPersistentId(PlacedPartSpawnKerbalPid)
+                .WithEvaCrewName(PlacedPartSpawnKerbalName)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW);
+            kerbal.AddPoint(kerbalStart, PlacedPartSpawnKerbalWalkStartLat, PlacedPartSpawnSiteLon, kerbalAlt);
+            kerbal.AddPoint(placed, besideSiteLat, PlacedPartSpawnSiteLon, kerbalAlt);
+            kerbal.AddPoint(kerbalEnd, besideSiteLat, PlacedPartSpawnSiteLon, kerbalAlt);
+            kerbal.WithTerminalState((int)TerminalState.Landed);
+            kerbal.WithTerrainHeightAtEnd(PlacedPartSpawnSitePqsTerrain);
+            kerbal.WithGhostVisualSnapshot(VesselSnapshotBuilder.EvaKerbal(PlacedPartSpawnKerbalName, PlacedPartSpawnKerbalPid)
+                .AsLanded(PlacedPartSpawnKerbalWalkStartLat, PlacedPartSpawnSiteLon, kerbalAlt));
+            kerbal.WithVesselSnapshot(VesselSnapshotBuilder.EvaKerbal(PlacedPartSpawnKerbalName, PlacedPartSpawnKerbalPid)
+                .AsLanded(besideSiteLat, PlacedPartSpawnSiteLon, kerbalAlt));
+
+            var part = new RecordingBuilder(PlacedPartSpawnPartVesselName)
+                .WithRecordingId(PlacedPartSpawnPartRecordingId)
+                .WithVesselPersistentId(PlacedPartSpawnPartVesselPid)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithExplicitStartUT(placed)
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
+                .AsPlacedGroundPart(PlacedPartSpawnPartPid, PlacedPartSpawnPartName, placed);
+            part.AddPoint(placed, PlacedPartSpawnSiteLat, PlacedPartSpawnSiteLon, PlacedPartSpawnSiteAlt);
+            part.AddPoint(partEnd, PlacedPartSpawnSiteLat, PlacedPartSpawnSiteLon, PlacedPartSpawnSiteAlt);
+            part.AddTrackSection(
+                SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute,
+                TrackSectionSource.Background, placed, partEnd, sampleRateHz: 1.0f);
+            part.WithTerminalState((int)TerminalState.Landed);
+            part.WithTerrainHeightAtEnd(PlacedPartSpawnSitePqsTerrain);
+            VesselSnapshotBuilder PartSnapshot() => new VesselSnapshotBuilder()
+                .WithName(PlacedPartSpawnPartVesselName)
+                .WithPersistentId(PlacedPartSpawnPartVesselPid)
+                .WithType(PlacedPartSpawnVesselType)
+                .AddPart(PlacedPartSpawnPartName)
+                .AsLanded(PlacedPartSpawnSiteLat, PlacedPartSpawnSiteLon, PlacedPartSpawnSiteAlt);
+            part.WithGhostVisualSnapshot(PartSnapshot());
+            part.WithVesselSnapshot(PartSnapshot());
+
+            BranchPoint bp = ScenarioWriter.GroundPartPlacedBranch(
+                PlacedPartSpawnBranchPointId, PlacedPartSpawnKerbalRecordingId,
+                PlacedPartSpawnPartRecordingId, placed);
+            return (new[] { kerbal, part }, new[] { bp });
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="PlacedPartSpawnPreset"/> (the <c>placed-part-spawn</c> preset
+        /// behind <c>PLH-2-placed-part-spawns-on-ground</c>): one committed two-recording tree,
+        /// no RewindPoint sidecar. The lane's warp target is a literal against gloops-airshow's
+        /// clock, so any other clock is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("placed-part-spawn-fixture")]
+        public void InjectPlacedPartSpawn()
+        {
+            InjectSingleSubjectPreset("placed-part-spawn-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - PlacedPartSpawnSaveUT) < 1e-3,
+                        "placed-part-spawn is clocked against gloops-airshow at UT "
+                        + PlacedPartSpawnSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "; the target save reads UT=" + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    var preset = PlacedPartSpawnPreset(baseUT);
+                    writer.AddRecordingsAsTree(preset.builders, branchPoints: preset.branchPoints);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + PlacedPartSpawnPartVesselName, content);
+                    Assert.Contains("vesselName = " + PlacedPartSpawnKerbalName, content);
+                    Assert.Contains("type = " + ((int)BranchPointType.GroundPartPlaced).ToString(CultureInfo.InvariantCulture), content);
+                });
+        }
+
         /// <summary>
         /// Injects ONLY <see cref="DrillHarvestRouteTree"/> (the <c>drill-harvest-route</c>
         /// preset behind <c>HV-1-harvest-route-analysis</c>): the M2 synthetic drill-run
