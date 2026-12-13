@@ -199,7 +199,9 @@ required  = [
   # future build that stopped resolving the anchor at all - and therefore also emitted no
   # `PhaseLock APPLIED` - could not pass this lane by doing nothing.
   "TryGetVesselOrbit: skipped landed anchor pid=90564594 situation=LANDED landedOrSplashed=True",
-  "MissionLoopUnit: mission='relay-c' tree=88c012a6eed94bf09ff73397a4a31410 members=4 foreignMembers=0 skipped=0 span=\\[111\\.43.* spanDur=162\\.74.* cadence=162\\.74",
+  # members=3 since PR #3177 (2026-12-12): the middle stop B's own leg after its undock is no
+  # longer a loop member (todo ROUTE-MIDDLE-STOP-STATION-GHOST); measured `2026-12-13_0011`.
+  "MissionLoopUnit: mission='relay-c' tree=88c012a6eed94bf09ff73397a4a31410 members=3 foreignMembers=0 skipped=0 span=\\[111\\.43.* spanDur=162\\.74.* cadence=162\\.74",
   "LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ dispatch fired \\(carrierStopIndex=0\\)",
   "Origin debit: route=.* origin=B pid=90564594 resource=LiquidFuel requested=154\\.39.* tankBefore=200 tankAfter=45\\.6",
   "Delivery write: route=.* dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=200 tankAfter=400",
