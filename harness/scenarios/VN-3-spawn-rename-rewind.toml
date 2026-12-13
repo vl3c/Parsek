@@ -79,6 +79,14 @@ steps = [
   { cmd = "RenameVessel",   args = { pid = "${spawn.pid}", name = "VN3 Relay Stock" }, expect = "OK" },
   # (c) A Parsek rename writes through to the spawned vessel.
   { cmd = "UiAction",       args = { op = "edit", window = "missions", field = "recordingname", key = "rsc-target-0001", draft = "VN3 Relay Parsek", commit = "true" }, expect = "OK" },
+  # Close the windows before the rails warp: ClickThroughBlocker locks TIMEWARP under a
+  # window the OS cursor happens to sit over (the copy runs unfocused, so where the cursor
+  # rests is arbitrary), and the seam refuses a warp above 1x as `warp-locked`
+  # (nightly 2026-12-13_0609, holders=Parsek - Missions). The close also frees that lock
+  # (`clickThroughLockReleased=`, todo CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW): this flight never
+  # visits the Space Center, whose ClickThroughBlocker monitor would otherwise free it.
+  { cmd = "UiAction",       args = { op = "close", window = "missions" },              expect = "OK" },
+  { cmd = "UiAction",       args = { op = "close", window = "main" },                  expect = "OK" },
   # Puts the rewind's landing UT (the pod recording's start - 15 s) past the trimmed spawn
   # EndUT 82.16, so the replay respawns the vessel at once in the Space Center. The clock is
   # near UT 82 here, so this is ~580 s of game time: rails warp up to 50x (no recording is

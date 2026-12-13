@@ -488,8 +488,15 @@ namespace Parsek.TestCommands
                 // run raises a flag the seam just lowered: there is no self-opening window
                 // a settled close read-back could catch, and holding the head for it would
                 // buy a frame of nothing.
+                // A window closed under the pointer leaves ClickThroughBlocker's lock (time
+                // warp included) until the next draw sweep; free it now so the next verb
+                // (a rails WarpToUT) does not read `warp-locked` (nightly VN-3 2026-12-13).
+                bool ctbReleased = false;
+                if (op == UiActionOp.Close && handle.GetWindowId != null)
+                    ctbReleased = ParsekUiScale.ReleaseClickThroughLock(handle.GetWindowId(), "seam-close");
                 ParsekLog.Info(Tag, $"uiaction {TestCommandUiAction.OpToken(op)} "
-                    + $"window={spec.Name} open={Bool(after)} already={Bool(already)}");
+                    + $"window={spec.Name} open={Bool(after)} already={Bool(already)}"
+                    + (op == UiActionOp.Close ? $" clickThroughLockReleased={Bool(ctbReleased)}" : ""));
                 SetExecResult("OK",
                     TestCommandUiAction.BuildTogglePayload(op, spec.Name, after, already),
                     null);
