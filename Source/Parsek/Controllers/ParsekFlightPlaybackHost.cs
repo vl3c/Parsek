@@ -631,6 +631,8 @@ namespace Parsek
                 : Vector3d.zero;
 
             int skippedNonReFlyPreCull = 0;
+            int groundedHeld = 0;
+            double groundedMaxDelta = 0.0;
             for (int i = 0; i < host.ghostPosEntries.Count; i++)
             {
                 var e = host.ghostPosEntries[i];
@@ -657,10 +659,36 @@ namespace Parsek
                 // LOD and can overshoot the PQS height at ridges/transitions. Use a
                 // larger clearance to prevent the ghost from clipping underground.
                 double distToVessel = Vector3d.Distance(pos, activeVesselPos);
-                double clearance = ParsekFlight.ComputeTerrainClearance(distToVessel);
-
-                double clamped = TerrainCorrector.ClampAltitude(alt, terrainHeight, clearance);
-                if (clamped > alt)
+                double floorClearance = ParsekFlight.ComputeTerrainClearance(distToVessel);
+                // A ghost placed from a sample recorded on the ground is drawn where it
+                // stood: inside the bubble it sits at the live terrain under it plus its
+                // recorded clearance (an EVA kerbal's origin is about 0.25 m above its
+                // feet, a deployed ground experiment's about 0), set both ways, so neither
+                // the floor nor the bucketed terrain cache leaves it off the ground.
+                double snapAlt = e.hasRecordedGroundClearance
+                    ? ParsekFlight.ResolveGroundedGhostSnapAltitude(
+                        terrainHeight, floorClearance, e.recordedGroundClearance)
+                    : double.NaN;
+                bool grounded = !double.IsNaN(snapAlt);
+                double clearance = grounded
+                    ? e.recordedGroundClearance
+                    : floorClearance;
+                double clamped;
+                bool move;
+                if (grounded)
+                {
+                    groundedHeld++;
+                    double delta = System.Math.Abs(snapAlt - alt);
+                    if (delta > groundedMaxDelta) groundedMaxDelta = delta;
+                    clamped = snapAlt;
+                    move = delta > DistanceThresholds.GhostFlight.GroundedGhostSnapToleranceMeters;
+                }
+                else
+                {
+                    clamped = TerrainCorrector.ClampAltitude(alt, terrainHeight, clearance);
+                    move = clamped > alt;
+                }
+                if (move)
                 {
                     Vector3d beforeClamp = e.ghost.transform.position;
                     Vector3d afterClamp = body.GetWorldSurfacePosition(lat, lon, clamped);
@@ -685,9 +713,20 @@ namespace Parsek
                         clearance);
                     ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost",
                         string.Format(CultureInfo.InvariantCulture,
-                            "Ghost terrain clamp: alt={0:F1} terrain={1:F1} -> {2:F1} (clearance={3:F1}m)",
-                            alt, terrainHeight, clamped, clearance));
+                            "Ghost terrain clamp: alt={0:F2} terrain={1:F2} -> {2:F2} (clearance={3:F2}m floor={4:F1}m recordedClearance={5})",
+                            alt, terrainHeight, clamped, clearance, floorClearance,
+                            e.hasRecordedGroundClearance
+                                ? e.recordedGroundClearance.ToString("F3", CultureInfo.InvariantCulture)
+                                : "none"));
                 }
+            }
+
+            if (groundedHeld > 0)
+            {
+                ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost-grounded",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Ghost terrain clamp set {0} grounded ghost(s) at the live terrain plus their recorded ground clearance (maxDelta={1:F3}m phase={2})",
+                        groundedHeld, groundedMaxDelta, phase));
             }
 
             LogSkippedNonReFlyCameraPreCull("terrain-clamp", skippedNonReFlyPreCull);

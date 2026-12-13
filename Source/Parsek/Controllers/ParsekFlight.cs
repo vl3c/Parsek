@@ -468,6 +468,12 @@ namespace Parsek
             // Surface fields
             public Quaternion surfaceRot; // body-relative rotation
 
+            // The placement's recorded ground clearance (origin height above the PQS
+            // terrain when recorded) for a sample recorded on the ground; read by the
+            // terrain floor (ResolveGroundedGhostClearance). false = no such sample.
+            public bool hasRecordedGroundClearance;
+            public double recordedGroundClearance;
+
             // Relative fields
             public uint anchorVesselId;           // anchor vessel PID for re-lookup in LateUpdate
             public double relDx, relDy, relDz;    // interpolated offset (meters)

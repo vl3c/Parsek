@@ -283,6 +283,9 @@ namespace Parsek
             // always-stored when (recordingId, sectionIndex) is valid; the gates
             // (settings flag, store presence) are re-checked at LateUpdate.
             bool hasLookupKey = !string.IsNullOrEmpty(recordingId) && sectionIndex >= 0;
+            bool hasInterpClearance = ParsekFlight.TryInterpolateRecordedGroundClearance(
+                before.recordedGroundClearance, after.recordedGroundClearance, t,
+                out double interpClearance);
             host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
             {
                 ghost = ghost,
@@ -300,6 +303,8 @@ namespace Parsek
                 velocityAfter = after.velocity,
                 anchorRecordingId = hasLookupKey ? recordingId : null,
                 anchorSectionIndex = hasLookupKey ? sectionIndex : -1,
+                hasRecordedGroundClearance = hasInterpClearance,
+                recordedGroundClearance = interpClearance,
             });
 
             interpResult = new InterpolationResult(
@@ -531,6 +536,9 @@ namespace Parsek
                 latBefore = point.latitude, lonBefore = lonShifted, altBefore = effectiveAltitude,
                 pointUT = point.ut,
                 interpolatedRot = sanitized,
+                hasRecordedGroundClearance = ParsekFlight.IsFiniteRecordedGroundClearance(
+                    point.recordedGroundClearance),
+                recordedGroundClearance = point.recordedGroundClearance,
             });
         }
 
@@ -539,7 +547,8 @@ namespace Parsek
         /// Used for background vessels that are landed/splashed.
         /// </summary>
         internal void PositionGhostAtSurface(GameObject ghost, SurfacePosition surfPos, bool allowActivation,
-            string recordingId = null, double pointUT = double.NaN)
+            string recordingId = null, double pointUT = double.NaN,
+            double recordedGroundClearance = double.NaN)
         {
             CelestialBody body = FindBodyByName(FlightGlobals.Bodies, surfPos.body);
             if (body == null)
@@ -581,6 +590,9 @@ namespace Parsek
                 bodyBefore = body,
                 latBefore = surfPos.latitude, lonBefore = surfPos.longitude, altBefore = surfPos.altitude,
                 surfaceRot = surfPos.rotation,
+                hasRecordedGroundClearance = ParsekFlight.IsFiniteRecordedGroundClearance(
+                    recordedGroundClearance),
+                recordedGroundClearance = recordedGroundClearance,
             });
 
             ParsekLog.VerboseRateLimited("Flight", "surface-ghost-positioned",
