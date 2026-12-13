@@ -952,7 +952,9 @@ sidecar, and its ghosting-trigger and switch-segment gates read an unknown type 
   sample names the part, so any one sample is enough to draw it.
 - `HELD_PART_RELEASED` (12): `part=<name>`, when the kerbal lets go (placed, attached, dropped, put
   back or cancelled: what became of the part is recorded by its own sections; this only ends the
-  drawing), and when the recording stops while a part is held.
+  drawing), when the recording stops while a part is held, and when the recording leaves the
+  active recorder for the background recorder (a vessel switch or a far watch handover), which
+  samples no held part: an open hold would otherwise show the part to the end of the recording.
 
 `FlightRecorder.CheckHeldPart` reads the holder every physics frame from `CheckEvaState`, and the pure
 `HeldPartTrack.Decide` writes: a sample at once when a hold starts or the part changes (a release of

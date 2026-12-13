@@ -52,19 +52,25 @@ namespace Parsek
                 return;
             }
 
-            string key = at.part + "|" + (at.variant ?? "");
-            if (state.heldPartVisual == null || state.heldPartVisualKey != key)
+            bool samePart = string.Equals(state.heldPartVisualPart, at.part, System.StringComparison.Ordinal)
+                && string.Equals(state.heldPartVisualVariant ?? "", at.variant ?? "", System.StringComparison.Ordinal);
+            if (samePart && state.heldPartBuildFailed)
+                return;
+            if (state.heldPartVisual == null || !samePart)
             {
                 if (state.heldPartVisual != null)
                     Object.Destroy(state.heldPartVisual);
                 state.heldPartVisual = null;
-                state.heldPartVisualKey = key;
+                state.heldPartVisualPart = at.part;
+                state.heldPartVisualVariant = at.variant;
+                state.heldPartBuildFailed = false;
                 state.heldPartVisual = build(state.ghost.transform, at.part, at.variant, out int meshes);
                 if (state.heldPartVisual == null)
                 {
-                    ParsekLog.VerboseRateLimited(Tag, "held-part-build-failed-" + key,
+                    state.heldPartBuildFailed = true;
+                    ParsekLog.Verbose(Tag,
                         $"Held part not drawn: rec={traj?.RecordingId ?? "?"} part='{at.part}' " +
-                        $"variant='{at.variant ?? ""}' (part not in this install or no mesh)", 30.0);
+                        $"variant='{at.variant ?? ""}' (part not in this install or no mesh); not retried for this part");
                     return;
                 }
                 ParsekLog.Verbose(Tag, $"Held part built: rec={traj?.RecordingId ?? "?"} part='{at.part}' " +

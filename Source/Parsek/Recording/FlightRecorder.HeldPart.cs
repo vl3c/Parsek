@@ -138,12 +138,14 @@ namespace Parsek
             heldPartState = default(HeldPartSamplerState);
         }
 
-        /// <summary>A recording that stops while its kerbal holds a part closes the hold at the
-        /// stop, so the ghost never carries the part past the end of what was recorded.</summary>
-        private void CloseHeldPartAtStop()
+        /// <summary>A recording that stops, or leaves this recorder for the background recorder
+        /// (a vessel switch, a far watch handover), while its kerbal holds a part closes the hold
+        /// there: the background recorder samples no held part, so an open hold would show the
+        /// part on the ghost until the recording ends.</summary>
+        private void CloseHeldPartAtStop(string reason = "recording-stop")
         {
             if (!heldPartState.holding) return;
-            WriteHeldPartRelease(ReadUniversalTimeForHeldPart(), "recording-stop");
+            WriteHeldPartRelease(ReadUniversalTimeForHeldPart(), reason);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

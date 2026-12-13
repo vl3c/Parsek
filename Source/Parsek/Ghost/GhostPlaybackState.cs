@@ -281,7 +281,10 @@ namespace Parsek
         public List<SegmentEvent> heldPartSamplesSource;
         public int heldPartSamplesSourceCount = -1;
         public GameObject heldPartVisual;
-        public string heldPartVisualKey;
+        public string heldPartVisualPart;
+        public string heldPartVisualVariant;
+        // The last build of this part and variant drew nothing: not retried until the part changes.
+        public bool heldPartBuildFailed;
         public double heldPartShownSampleUT = double.NaN;
         public bool hadVisibleRenderersLastFrame; // true after the ghost produced visible mesh on the previous frame
         public int appearanceCount;              // increments every time the ghost becomes visibly rendered again

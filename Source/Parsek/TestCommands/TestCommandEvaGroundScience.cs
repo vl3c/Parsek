@@ -423,10 +423,6 @@ namespace Parsek.TestCommands
             return true;
         }
 
-        /// <summary>Parses the step's optional <c>bearing=</c>: absent or empty means no
-        /// bearing (<paramref name="hasBearing"/> false, success). Present, it must be an
-        /// unsigned InvariantCulture decimal in [0, 360); otherwise false with
-        /// <c>step-bearing-invalid</c>.</summary>
         /// <summary>Optional <c>holdSeconds=</c> on place: keep the preview up this long (real
         /// time, from when it first shows) before the first confirm press, so the kerbal visibly
         /// holds the part (design: docs/parsek-flight-recorder-design.md section 4.14).</summary>
@@ -459,6 +455,10 @@ namespace Parsek.TestCommands
                 && secondsSincePreviewUp < holdSeconds;
         }
 
+        /// <summary>Parses the step's optional <c>bearing=</c>: absent or empty means no
+        /// bearing (<paramref name="hasBearing"/> false, success). Present, it must be an
+        /// unsigned InvariantCulture decimal in [0, 360); otherwise false with
+        /// <c>step-bearing-invalid</c>.</summary>
         internal static bool TryParseStepBearing(string raw, out bool hasBearing,
             out double bearingDegrees, out string error)
         {

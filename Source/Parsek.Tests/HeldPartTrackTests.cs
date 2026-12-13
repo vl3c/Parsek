@@ -341,5 +341,24 @@ namespace Parsek.Tests
                 try { Directory.Delete(dir, true); } catch { }
             }
         }
+
+        [Fact]
+        public void RecorderClosesAnOpenHold_AtTheStopAndBeforeHandingTheVesselToTheBackground()
+        {
+            // The background recorder samples no held part, so an open hold left at a vessel
+            // switch or a far watch handover would show the part to the end of the recording.
+            string dir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Recording"));
+            string recorder = File.ReadAllText(Path.Combine(dir, "FlightRecorder.cs")).Replace("\r\n", "\n");
+            int transition = recorder.IndexOf("public void TransitionToBackground(", StringComparison.Ordinal);
+            Assert.True(transition >= 0);
+            int close = recorder.IndexOf("CloseHeldPartAtStop(\"to-background\");", transition, StringComparison.Ordinal);
+            int firstLookup = recorder.IndexOf("FindVesselByPid(RecordingVesselId)", transition, StringComparison.Ordinal);
+            Assert.True(close > transition && close < firstLookup,
+                "TransitionToBackground must close an open hold before anything else can return");
+
+            string stop = File.ReadAllText(Path.Combine(dir, "FlightRecorder.StopAndFinalize.cs"));
+            Assert.Contains("CloseHeldPartAtStop();", stop);
+        }
     }
 }
