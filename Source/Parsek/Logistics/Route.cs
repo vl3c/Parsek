@@ -424,14 +424,16 @@ namespace Parsek.Logistics
         /// (<see cref="RouteBackingMission.ComputeIntermediateStopRender"/>): the interval
         /// keys of each middle stop's station leg after the transporter undocks, and the
         /// station part persistentIds the docked stretch hides, so a multi-stop route's
-        /// ghost draws only the transporter. Re-derived when
+        /// ghost draws only the transporter (a trimmed start's dropped stops included).
+        /// Re-derived when
         /// <see cref="IntermediateStopRenderSignature"/> changes. Null until the first
         /// derivation.
         /// </summary>
         public RouteIntermediateStopRender IntermediateStopRenderCache;
 
         /// <summary>Runtime-only cache key of <see cref="IntermediateStopRenderCache"/>: the
-        /// backing tree's topology signature plus the stops' recorded dock UTs.</summary>
+        /// backing tree's topology signature plus the stops' recorded dock UTs (and a trimmed
+        /// start's loop start).</summary>
         public string IntermediateStopRenderSignature;
 
         /// <summary>
