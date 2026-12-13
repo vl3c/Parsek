@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using HarmonyLib;
 using KSP.UI.Screens;
@@ -308,6 +309,99 @@ namespace Parsek
             return wasTarget;
         }
 
+        /// <summary>What <see cref="RemoveAllGhostVessels"/> does with one collected ghost vessel.</summary>
+        internal enum GhostDieAtRemoval
+        {
+            /// <summary>Call stock <c>Vessel.Die</c>.</summary>
+            CallDie,
+
+            /// <summary>The map entry holds no live vessel: nothing to kill.</summary>
+            SkipNoVessel,
+
+            /// <summary>
+            /// Stock's <c>FlightGlobals</c> is already destroyed (an application quit, or a scene
+            /// teardown whose destroy order ran it first): <c>Vessel.Die</c> reads
+            /// <c>FlightGlobals.fetch.VesselTarget</c> right after firing onVesselWillDestroy
+            /// (decompiled KSP 1.12.5, IL_000b) and throws there, so the call can only half-run.
+            /// The vessel goes with its scene.
+            /// </summary>
+            SkipFlightGlobalsGone,
+        }
+
+        /// <summary>PURE: the per-vessel decision of <see cref="RemoveAllGhostVessels"/>' Die loop.</summary>
+        internal static GhostDieAtRemoval DecideGhostDieAtRemoval(bool vesselPresent, bool flightGlobalsAlive)
+        {
+            if (!vesselPresent)
+                return GhostDieAtRemoval.SkipNoVessel;
+            return flightGlobalsAlive ? GhostDieAtRemoval.CallDie : GhostDieAtRemoval.SkipFlightGlobalsGone;
+        }
+
+        /// <summary>
+        /// Live read for <see cref="DecideGhostDieAtRemoval"/>: is stock's FlightGlobals instance
+        /// still alive? Out of line so a caller's JIT never touches <c>FlightGlobals</c> (headless
+        /// mono runs its static initializer at the JIT of the method that names it).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadFlightGlobalsAliveCore()
+        {
+            return FlightGlobals.fetch != null;
+        }
+
+        /// <summary><see cref="ReadFlightGlobalsAliveCore"/>, a throw (headless host) read as gone.</summary>
+        private static bool TryReadFlightGlobalsAlive()
+        {
+            try { return ReadFlightGlobalsAliveCore(); }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// The Die loop of <see cref="RemoveAllGhostVessels"/>: stock <c>Die</c> per ghost vessel,
+        /// skipped for all of them when stock's FlightGlobals is already gone (todo
+        /// GHOST-MAP-DIE-NRE-AT-QUIT), with one summary line for the skips.
+        /// </summary>
+        private static void DieGhostVesselsForRemoveAll(List<Vessel> vessels, string reason)
+        {
+            bool flightGlobalsAlive = TryReadFlightGlobalsAlive();
+            int died = 0;
+            int skippedNoVessel = 0;
+            int skippedFlightGlobalsGone = 0;
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                Vessel vessel = vessels[i];
+                switch (DecideGhostDieAtRemoval(vessel != null, flightGlobalsAlive))
+                {
+                    case GhostDieAtRemoval.SkipNoVessel:
+                        skippedNoVessel++;
+                        continue;
+                    case GhostDieAtRemoval.SkipFlightGlobalsGone:
+                        skippedFlightGlobalsGone++;
+                        continue;
+                }
+                try
+                {
+                    vessel.Die();
+                    died++;
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(Tag,
+                        string.Format(ic,
+                            "RemoveAllGhostVessels: Die() threw for '{0}': {1}",
+                            vessel.vesselName, ParsekLog.DescribeException(ex)));
+                }
+            }
+
+            if (skippedFlightGlobalsGone > 0 || skippedNoVessel > 0)
+            {
+                ParsekLog.Info(Tag,
+                    string.Format(ic,
+                        "RemoveAllGhostVessels: Die() skipped (reason={0} quitting={1}): "
+                        + "flightGlobalsGone={2} noVessel={3} died={4}; a skipped vessel goes with its scene",
+                        reason ?? "(none)", ParsekProcess.IsApplicationQuitting,
+                        skippedFlightGlobalsGone, skippedNoVessel, died));
+            }
+        }
+
         /// <summary>
         /// Remove all ghost vessels (rewind or scene cleanup). Before the Die loop the
         /// planetarium camera is moved off any ghost it targets
@@ -362,20 +456,7 @@ namespace Parsek
             removeAllGhostVesselsDepth++;
             try
             {
-                foreach (var vessel in vessels)
-                {
-                    try
-                    {
-                        vessel.Die();
-                    }
-                    catch (Exception ex)
-                    {
-                        ParsekLog.Warn(Tag,
-                            string.Format(ic,
-                                "RemoveAllGhostVessels: Die() threw for '{0}': {1}",
-                                vessel.vesselName, ParsekLog.DescribeException(ex)));
-                    }
-                }
+                DieGhostVesselsForRemoveAll(vessels, reason);
             }
             finally
             {

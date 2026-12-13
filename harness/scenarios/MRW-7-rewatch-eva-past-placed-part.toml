@@ -14,10 +14,12 @@ id = "MRW-7-rewatch-eva-past-placed-part"
 # endUT=<the part's end> (ends-landed)`) and the visit went Watching -> Ending
 # (end:MissionEnded). The fix lists every GroundPartPlaced / InventoryTransfer child as a
 # non-continuing child (`MissionStructureBuilder.IsMidRecordingOffshoot`), so the kerbal's line
-# no longer runs into the part: it ends at his board or, as on this host, reads through the
-# board into the capsule's short piece after it (`End approach: watched=<kerbal> line=<kerbal>
-# endUT=185.1 (ends-landed)`, the capsule's own end; the Profile line is `pieces=2
-# ut=[22.9,185.1]`, todo REWATCH-ENDS-AT-PLACED-GROUND-PART notes it).
+# no longer runs into the part. Before todo WATCH-BOARD-FOLLOWS-AT-ONCE's 2026-12-13 follow-up
+# the line read through the board into the capsule's short piece after it (`End approach:
+# watched=<kerbal> line=<kerbal> endUT=185.1 (ends-landed)`, the capsule's own end; the Profile
+# line is `pieces=2 ut=[22.9,185.1]`, todo PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL); since then
+# a watched kerbal who ends Boarded reads no end (`endUT=none (watched-ends-boarded)`) and the
+# watch follows the boarded capsule at once. The pin accepts every one of these readings.
 #
 # FLOWN 2026-12-10 (copy lease on stock-minimal, deployed DLL sha256 prefix a520f98535665b60):
 # `2026-12-09_2320` PARSEK-FAIL on a spec pin only (the first spec required
@@ -154,8 +156,9 @@ required = [
   # THE FIX: the kerbal (the placement's parent recording) is watched on his own line, and
   # that line does not end at the placed part (placed at about UT 34, ended Landed about 13 s
   # later: a two-digit UT). It ends past the board (UT about 183, three digits) at the boarded
-  # capsule's own end (first flight: `endUT=184.9 (ends-landed)`), or at the board itself.
-  "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] End approach: watched=\\1 line=\\1 endUT=(none|[1-9][0-9]{2,}\\.[0-9]) \\((line-ends-boarded|ends-landed)\\)",
+  # capsule's own end (first flight: `endUT=184.9 (ends-landed)`), at the board itself, or, since
+  # the 2026-12-13 board follow-up, nowhere (`endUT=none (watched-ends-boarded)`).
+  "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] End approach: watched=\\1 line=\\1 endUT=(none|[1-9][0-9]{2,}\\.[0-9]) \\((line-ends-boarded|watched-ends-boarded|ends-landed)\\)",
   # Past the placed part's end the visit is still Watching and follows the kerbal.
   "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=\\1 [^\\n]*watching=true",
   "\\[Rewatch\\] Leave reason=Seam",
