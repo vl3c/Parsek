@@ -1392,7 +1392,8 @@ F should open the profile window so the player can choose what to fast forward t
 A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 10 s
 before the row's moment (30 s before a touchdown, splashdown or dock); the running warp's row
 carries `1x` (stop: the warp drops to 1x; owner 2026-12-10, centred in the button); rows behind the clock carry a greyed `>>>` ("Already passed. Time only moves
-forward in a rewatch"); the phase the mission is in now is drawn bold in the house green
+forward in a rewatch"); the row the mission is at now (the deepest moment of the watched line whose cell has greyed:
+a phase, a sub-phase, an event or a single burn, or the closed group holding it; owner 2026-12-13) is drawn bold in the house green
 (`StatusColorKind.Green`; every main phase is bold, so bold alone would not mark it); while the rewatch enters or
 ends, and while it counts down to the next mission ship (design-mission-rewatch.md 14), every cell is greyed
 ("Not available now"). The warp's slowdown into the arrival steps down the warp ladder one rung at a time, each
