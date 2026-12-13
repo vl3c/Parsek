@@ -3365,6 +3365,16 @@
         "2026-11-23T21:20:01Z": 89.0
       }
     },
+    "PLH-1-placed-part-hold-from-placement": {
+      "last": 127.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 127.0,
+      "p95": 127.0,
+      "samples": {
+        "2026-12-13T11:39:55Z": 127.0
+      }
+    },
     "PP-1-part-parity-stock": {
       "last": 641.0,
       "lastVsP50": 1.0,

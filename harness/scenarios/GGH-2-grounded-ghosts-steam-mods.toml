@@ -1,0 +1,130 @@
+schema = 1
+id = "GGH-2-grounded-ghosts-steam-mods"
+# AUTHORED 2026-12-13 (todo GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR, owner request "make sure
+# it's compatible with Parallax Continued"). GGH-1's first (natural-ground) shape on
+# `kerbin-splashdown-recorded`: Jeb places a seismometer 13 m from the landed capsule and
+# stands 4 m from it (both recorded ~0.74-1.04 m above the PQS height there, so this lane
+# checks the drawn height on Parallax's natural ground; GGH-1 is the lane that tells the fix
+# from the old floor). `2026-12-13_1202` PASS (Jeb 1.038 -> 1.063, seismometer 0.732 ->
+# 0.723); `_1132` red on two lane errors, fixed. The same steps on the steam-mirror copy
+# of the owner's Steam install (Kopernicus, Parallax Continued, Scatterer, EVE and the rest),
+# FW-34's precedent for a stock-parts fixture on that install. The kerbal and the seismometer
+# stand on the terrain collider Parallax leaves in place, the recorder stores their height
+# above the PQS terrain, and the ghost must be drawn at that same height with the mods
+# loaded; the screenshot is for a look at the ghosts on Parallax's ground. tier operator:
+# steam-mirror is in no cadence tier.
+tier = "operator"
+description = "GGH-1 on the steam-mirror copy of the owner's Steam install (Parallax Continued, Kopernicus, Scatterer, EVE): a kerbal's ghost and a placed seismometer's ghost are drawn at their recorded height above the terrain, never lifted by the terrain floor."
+instanceProfile = "steam-mirror"
+tags = ["GGH-2", "steam-mirror", "modded", "eva", "ground-science", "breaking-ground", "ghost-placement", "terrain-clearance", "rewind-to-launch", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+# The index-0 asteroid (Ast. MII-526) goes, so the capsule is what a Space Center save
+# focuses (EVA-9's recipe; savepatch keeps the boot focus on the capsule, activeVessel 1 -> 0).
+[[fixture.liveState]]
+pid    = 2815888106
+remove = true
+
+# Jeb's own inventory: no take out of the pod, so the capsule is never adopted into his tree
+# and stays in the rewind's world for the FLIGHT reload (EVA-9's 2026-10-22 note).
+[[fixture.crewInventory]]
+kerbal    = "Jebediah Kerman"
+inventory = "DeployedSeismicSensor"
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: boot hygiene (EVA-6 / EVA-9).
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ggh2-boot" },                    expect = "OK" },
+  # ACT 1: Jeb walks out 13 m from the capsule, the recording starts, he places the
+  # seismometer, steps 4 m back towards the capsule and stands still.
+  { cmd = "EvaExit",    args = { release = "true" }, label = "ex",           expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "60" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "9", bearing = "60" }, expect = "OK", budget = 120 },
+  # 1x FLIGHT time: Jeb stands still to ex+50. The seismometer's own recording ends when it
+  # has settled (measured 2026-12-13 `_1127`: placed at ex+1.2, ended ex+14.4, then spawned
+  # real), so the check runs at ex+8, after the placement and the step, inside both.
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+50}", maxRate = "1" },        expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ggh2-commit-count-${c0.count}" }, expect = "OK" },
+  # ACT 2: Rewind-to-Launch lands at the Space Center 15 s before the kerbal recording;
+  # a Space Center save reloads FLIGHT on vessel 0, the capsule, beside the site.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "ggh2-rewound" },                    expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "ggh2-rewound" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # ACT 3: 1x to ex+8, where the kerbal's ghost and the seismometer's ghost both play
+  # from samples recorded standing on the ground.
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+8}", maxRate = "1" },         expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "GroundedGhostHeight" },         expect = "OK", budget = 300 },
+  { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
+  # For a look: watch Jeb's ghost (row 9, after the fixture's nine) from 6 m, let the watch
+  # camera settle, and photograph him beside the seismometer.
+  { cmd = "EnterWatchMode", args = { index = "9", distance = "6", pitch = "-5" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+20}", maxRate = "1" },        expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "ggh2-grounded-ghosts" },    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's nine, the kerbal and the placed seismometer.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "evaexit complete",
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True",
+  "evagroundscience step ground kerbal=Jebediah Kerman feetClearance=-?[0-9.]+ [^\\r\\n]*groundSource=raycast ok=true",
+  "MISSIONMARK label=ggh2-commit-count-11(?:\\s|$)",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # THE CHECK: the kerbal's ghost and the seismometer's ghost, each compared with its
+  # recorded height above the terrain after the frame drew (todo
+  # GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR: they stood 0.25 m and 0.5 m too high).
+  "\\[GroundedGhostHeight\\] GroundedGhostHeight: kind=eva [^\\r\\n]*vessel='Jebediah Kerman' body=Kerbin [^\\r\\n]*verdict=ok",
+  "\\[GroundedGhostHeight\\] GroundedGhostHeight: kind=vessel [^\\r\\n]*body=Kerbin [^\\r\\n]*verdict=ok",
+  "\\[GroundedGhostHeight\\] GroundedGhostHeight summary: scene=FLIGHT [^\\r\\n]* bad=0 eva=[1-9][0-9]* vessel=[1-9][0-9]* ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GroundedGhostHeight scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "verdict=off-the-ground",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "evagroundscience step ground [^\\r\\n]*ok=false",
+  "Vessel Jebediah Kerman crashed through terrain",
+  "Ground part placement not recorded",
+  "Ground part placement dropped",
+  "invokerewindtolaunch refused",
+]
+
+[runtime]
+# GGH-1's budget widened for the modded boot (Kopernicus, Parallax). Boot 300 + ~60 s of 1x flight + commit 120 + rewind 300 + save 120 + reload 300 + 1x wait
+# + RunTests 300 + save + margin.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"

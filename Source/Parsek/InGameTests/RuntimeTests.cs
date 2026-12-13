@@ -12080,9 +12080,11 @@ namespace Parsek.InGameTests
 
             // #309 new semantics: the safety floor is against CURRENT PQS terrain
             // (not recorded terrain). Place the recorded altitude clearly below
-            // the current floor so the clamp fires.
+            // the current floor so the clamp fires. The ghost stood 0.3 m above the
+            // recorded surface, so the floor is that recorded clearance, not the
+            // 0.5 m floor (a ghost recorded on the ground is drawn where it stood).
             double recordedTerrain = currentTerrain - 5.0; // arbitrary "recorded surface"
-            double recordedAlt = currentTerrain - 5.0;     // 5m below current floor
+            double recordedAlt = recordedTerrain + 0.3;    // 4.7m below current terrain
 
             var point = new Parsek.TrajectoryPoint
             {
@@ -12098,10 +12100,13 @@ namespace Parsek.InGameTests
             var clamped = ParsekFlight.ApplyLandedGhostClearance(
                 point, index: 309, vesselName: "Bug309BelowFloor", recordedTerrainHeight: recordedTerrain);
 
-            double floor = currentTerrain + 0.5;
+            double floor = currentTerrain + 0.3;
             InGameAssert.IsGreaterThan(clamped.altitude, floor - 0.001,
                 $"Recorded altitude below PQS floor must be pushed up to floor: " +
                 $"expected >= {floor:F2} (got {clamped.altitude:F2})");
+            InGameAssert.IsLessThan(clamped.altitude, floor + 0.001,
+                $"The floor of a ghost recorded 0.3 m above the ground is its recorded " +
+                $"clearance, not 0.5 m: expected {floor:F2} (got {clamped.altitude:F2})");
         }
 
         /// <summary>

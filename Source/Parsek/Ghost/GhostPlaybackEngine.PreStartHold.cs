@@ -22,16 +22,29 @@ namespace Parsek
             if (ctx.currentUT >= activationStartUT)
                 return false;
             bool held = IsPreStartHeld != null && IsPreStartHeld(i);
-            if (!GhostPlaybackLogic.IsInPreStartHoldWindow(held, ctx.currentUT, activationStartUT))
+            bool rewatchHeld = GhostPlaybackLogic.IsInPreStartHoldWindow(
+                held, ctx.currentUT, activationStartUT);
+            bool placedPartHeld = !rewatchHeld && IsInPlacedPartHold(traj, ctx.currentUT, activationStartUT);
+            if (!rewatchHeld && !placedPartHeld)
             {
                 preStartHeldLogged.Remove(i);
                 return false;
             }
             if (preStartHeldLogged.Add(i))
-                ParsekLog.Info("Engine", string.Format(CultureInfo.InvariantCulture,
-                    "Pre-start hold: ghost #{0} \"{1}\" drawn at its first point currentUT={2} startUT={3}",
-                    i, traj.VesselName ?? "?", ctx.currentUT.ToString("F2", CultureInfo.InvariantCulture),
-                    activationStartUT.ToString("F2", CultureInfo.InvariantCulture)));
+            {
+                if (rewatchHeld)
+                    ParsekLog.Info("Engine", string.Format(CultureInfo.InvariantCulture,
+                        "Pre-start hold: ghost #{0} \"{1}\" drawn at its first point currentUT={2} startUT={3}",
+                        i, traj.VesselName ?? "?", ctx.currentUT.ToString("F2", CultureInfo.InvariantCulture),
+                        activationStartUT.ToString("F2", CultureInfo.InvariantCulture)));
+                else
+                    ParsekLog.Info("Engine", string.Format(CultureInfo.InvariantCulture,
+                        "Placed part hold: ghost #{0} \"{1}\" drawn at its first recorded pose from its placement currentUT={2} placedUT={3} firstSampleUT={4} rec={5}",
+                        i, traj.VesselName ?? "?", ctx.currentUT.ToString("F2", CultureInfo.InvariantCulture),
+                        traj.StartUT.ToString("F2", CultureInfo.InvariantCulture),
+                        activationStartUT.ToString("F2", CultureInfo.InvariantCulture),
+                        traj.RecordingId ?? "?"));
+            }
             completedEventFired.Remove(i);
             earlyDestroyedDebrisCompleted.Remove(i);
             FrameContext held0 = ctx;
@@ -41,6 +54,24 @@ namespace Parsek
                 allowEarlyDestroyedDebrisCompletion: false,
                 ref state, ref ghostActive);
             return true;
+        }
+
+        /// <summary>
+        /// The placed-part hold for one slot: numeric checks first (the clock inside the gap
+        /// between the recording's start and its first sample, a surface first sample), the
+        /// host's placed-part question last, so a slot outside the gap costs no tree lookup.
+        /// </summary>
+        internal bool IsInPlacedPartHold(IPlaybackTrajectory traj, double currentUT, double activationStartUT)
+        {
+            if (IsPlacedGroundPart == null || traj == null)
+                return false;
+            double holdStartUT = traj.StartUT;
+            if (!GhostPlaybackLogic.IsInPlacedPartHoldWindow(
+                    true, true, currentUT, holdStartUT, activationStartUT))
+                return false;
+            if (!GhostPlaybackLogic.IsFirstSampleOnSurface(traj.TrackSections, activationStartUT))
+                return false;
+            return IsPlacedGroundPart(traj);
         }
     }
 }

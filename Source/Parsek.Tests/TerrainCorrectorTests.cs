@@ -399,5 +399,121 @@ namespace Parsek.Tests
         }
 
         #endregion
+
+        #region Grounded ghost clearance (kerbal / ground part float)
+
+        // Values read from the owner's Minmus save (Steam play 2026-12-13): a standing EVA
+        // kerbal's origin is 0.248 m above the PQS terrain, a deployed ground experiment's
+        // -0.008 to 0.006 m. The old 0.5 m floor drew both 0.25-0.5 m above the ground.
+
+        [Fact]
+        public void GroundedClearance_StandingKerbalInsideBubble_HeldAtRecordedClearance()
+        {
+            double floor = ParsekFlight.ComputeTerrainClearance(50.0);
+            Assert.Equal(0.5, floor);
+            Assert.Equal(0.248, ParsekFlight.ResolveGroundedGhostClearance(floor, 0.248), 9);
+            // The clamp then leaves a kerbal at terrain + 0.248 where it is.
+            Assert.Equal(0.248, TerrainCorrector.ClampAltitude(0.248, 0.0,
+                ParsekFlight.ResolveGroundedGhostClearance(floor, 0.248)), 9);
+        }
+
+        [Fact]
+        public void GroundedClearance_GroundPartBelowPqs_KeepsItsRecordedClearance()
+        {
+            // On convex ground the terrain mesh lies below the smooth PQS height, so a part
+            // standing on it records a negative clearance and is drawn there.
+            Assert.Equal(-0.008, ParsekFlight.ResolveGroundedGhostClearance(0.5, -0.008), 9);
+            Assert.Equal(-0.19, ParsekFlight.ResolveGroundedGhostClearance(0.5, -0.19), 9);
+            Assert.Equal(0.006, ParsekFlight.ResolveGroundedGhostClearance(0.5, 0.006), 9);
+        }
+
+        [Fact]
+        public void GroundedClearance_BelowTheTrustedMinimum_KeepsTheFloor()
+        {
+            Assert.Equal(0.5, ParsekFlight.ResolveGroundedGhostClearance(0.5, -1.5), 9);
+            Assert.Equal(-1.0, ParsekFlight.ResolveGroundedGhostClearance(0.5, -1.0), 9);
+        }
+
+        [Fact]
+        public void GroundedClearance_RecordedAboveTheFloor_KeepsTheFloor()
+        {
+            // A lander root 4.7 m up is never near the floor; the floor stays 0.5.
+            Assert.Equal(0.5, ParsekFlight.ResolveGroundedGhostClearance(0.5, 4.7), 9);
+        }
+
+        [Fact]
+        public void GroundedClearance_NoRecordedClearance_KeepsTheFloor()
+        {
+            Assert.Equal(0.5, ParsekFlight.ResolveGroundedGhostClearance(0.5, double.NaN), 9);
+            Assert.Equal(0.5, ParsekFlight.ResolveGroundedGhostClearance(0.5, double.PositiveInfinity), 9);
+        }
+
+        [Fact]
+        public void GroundedClearance_BeyondTheBubble_KeepsTheFarFloor()
+        {
+            double far = ParsekFlight.ComputeTerrainClearance(5000.0);
+            Assert.True(far > 0.5);
+            Assert.Equal(far, ParsekFlight.ResolveGroundedGhostClearance(far, 0.248), 9);
+        }
+
+        [Fact]
+        public void InterpolateRecordedClearance_BothSurfaceSamples_Lerps()
+        {
+            Assert.True(ParsekFlight.TryInterpolateRecordedGroundClearance(0.2, 0.6, 0.25f, out double c));
+            Assert.Equal(0.3, c, 6);
+        }
+
+        [Fact]
+        public void InterpolateRecordedClearance_EitherSideNaN_NoClearance()
+        {
+            Assert.False(ParsekFlight.TryInterpolateRecordedGroundClearance(double.NaN, 0.2, 0.5f, out double c1));
+            Assert.True(double.IsNaN(c1));
+            Assert.False(ParsekFlight.TryInterpolateRecordedGroundClearance(0.2, double.NaN, 0.5f, out double c2));
+            Assert.True(double.IsNaN(c2));
+        }
+
+        [Fact]
+        public void LandedRecordedClearance_PrefersThePointClearance_ThenTheTerminalTerrain()
+        {
+            Assert.Equal(0.25, ParsekFlight.ResolveLandedGhostRecordedClearance(10.0, 0.25, 3.0), 9);
+            Assert.Equal(7.0, ParsekFlight.ResolveLandedGhostRecordedClearance(10.0, double.NaN, 3.0), 9);
+            Assert.True(double.IsNaN(
+                ParsekFlight.ResolveLandedGhostRecordedClearance(10.0, double.NaN, double.NaN)));
+        }
+
+        [Fact]
+        public void GroundedSnap_KerbalInsideBubble_SitsAtLiveTerrainPlusRecordedClearance()
+        {
+            // The cache can put the ghost above or below; the snap reads the live terrain.
+            Assert.Equal(12.248, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 0.248), 9);
+        }
+
+        [Fact]
+        public void GroundedSnap_PartRecordedBelowPqs_SitsWhereItStood()
+        {
+            Assert.Equal(11.989, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -0.011), 9);
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -1.5)));
+        }
+
+        [Fact]
+        public void GroundedSnap_ClearanceAboveTheFloor_NotSnapped()
+        {
+            // A lander root (4.7 m), a rover, or a submarine over the sea floor keep the
+            // render-time correction; only what the floor reached is set both ways.
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 4.7)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(-100.0, 0.5, 70.0)));
+            Assert.Equal(12.5, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 0.5), 9);
+        }
+
+        [Fact]
+        public void GroundedSnap_BeyondBubbleOrNoClearance_NotSnapped()
+        {
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 2.0, 0.248)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, double.NaN)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, double.PositiveInfinity)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(double.NaN, 0.5, 0.248)));
+        }
+
+        #endregion
     }
 }

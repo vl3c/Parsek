@@ -53,6 +53,8 @@ namespace Parsek.Tests.Generators
         private double terrainHeightAtEnd = double.NaN;
         private OrbitSegment? terminalOrbit;
         private SurfacePosition? terminalPosition;
+        private double explicitStartUTOverride = double.NaN;
+        private int splitRuleVersion;
         private Dictionary<string, ResourceAmount> startResources;
         private Dictionary<string, ResourceAmount> endResources;
         private RouteRunCargoManifest routeRunManifest;
@@ -1228,6 +1230,36 @@ namespace Parsek.Tests.Generators
         public int GetPointCount() => points.Count;
 
         /// <summary>Returns the UT of the first point, or 0 if no points.</summary>
+        /// <summary>
+        /// Sets the recording's <c>ExplicitStartUT</c> to <paramref name="ut"/> instead of its
+        /// first point's UT. A placed ground part keeps its start at the placement while its
+        /// first sample can come later (todo PLACED-PART-GHOST-LATE-START): the recording then
+        /// starts before its first playable sample. Only an EARLIER value widens the start
+        /// (<see cref="Recording.StartUT"/>).
+        /// </summary>
+        public RecordingBuilder WithExplicitStartUT(double ut)
+        {
+            explicitStartUTOverride = ut;
+            return this;
+        }
+
+        /// <summary>The <see cref="WithExplicitStartUT"/> override, NaN when unset.</summary>
+        public double GetExplicitStartUTOverride() => explicitStartUTOverride;
+
+        /// <summary>
+        /// Stamps <see cref="Recording.SplitRuleVersion"/> as a commit does. A version-4 row
+        /// (not split-pending) is organized: the load pass never merges, cuts or trims it.
+        /// 0 (the default) writes no key, so the row loads as version 1.
+        /// </summary>
+        public RecordingBuilder WithSplitRuleVersion(int version)
+        {
+            splitRuleVersion = version;
+            return this;
+        }
+
+        /// <summary>The <see cref="WithSplitRuleVersion"/> stamp, 0 when unset.</summary>
+        public int GetSplitRuleVersion() => splitRuleVersion;
+
         public double GetStartUT()
         {
             if (points.Count == 0) return 0;
