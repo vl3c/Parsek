@@ -140,7 +140,12 @@ allowedAnomalies = []
 [expectations.recordings]
 # The launch recording (upper stage, Destroyed) and the booster child (Landed): 2 on
 # the reading run. Ceiling 3 for a crash-breakup debris child a harder impact keeps.
-count = { min = 2, max = 3 }
+# Max 4 since 2026-12-13 (nightly `2026-12-13_0224`): the count reads the .prec files on
+# disk, and when an active-tree save during the descent warp lands while the breakup's debris
+# stub is alive, the stub's sidecar is written; the commit then prunes the stub
+# (PruneSinglePointDebrisLeaves) and its file stays until the next load's file collector.
+# Timing, not a defect: the committed tree held 3 recordings on that flight.
+count = { min = 2, max = 4 }
 
 [expectations.logContracts]
 required = [

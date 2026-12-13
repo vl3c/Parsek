@@ -157,6 +157,12 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (args.Op == FarWatchOp.IconWatch)
+            {
+                FarWatchPressIconWatch(flight, fw);
+                return;
+            }
+
             if (args.Op == FarWatchOp.PauseMenu)
             {
                 // The pause menu is the player's own: it opens whatever the watch state, and
@@ -174,6 +180,18 @@ namespace Parsek.TestCommands
                 if (!TryResolveFarWatchTargetIndex(flight, args, menuTreeId, out int menuIndex))
                     return;
                 FarWatchOpenMarkerMenu(flight, menuIndex, menuTreeId);
+                return;
+            }
+
+            if (args.Op == FarWatchOp.IconMenu)
+            {
+                // The icon menu is the player's click on the stock icon, so it opens whatever
+                // the watch state; its Watch entry then reads that state.
+                if (!TryResolveTreeHandleArg("farwatch", args.Tree, out string iconTreeId))
+                    return;
+                if (!TryResolveFarWatchTargetIndex(flight, args, iconTreeId, out int iconIndex))
+                    return;
+                FarWatchOpenIconMenu(iconIndex, iconTreeId);
                 return;
             }
 
@@ -877,6 +895,145 @@ namespace Parsek.TestCommands
                 + $"farState={fw.State} menuOpen={(markers.GhostMarkerMenuRecordingIndex >= 0)}");
             List<KeyValuePair<string, string>> payload = TestCommandFarWatch.BuildMarkerMenuPayload(
                 index, recId, ghostName, label, enabled, entryReason);
+            payload.Add(new KeyValuePair<string, string>("watchedBefore", watchedBefore.ToString(CultureInfo.InvariantCulture)));
+            payload.Add(new KeyValuePair<string, string>("watchedAfter", watchedAfter.ToString(CultureInfo.InvariantCulture)));
+            payload.Add(new KeyValuePair<string, string>("state", fw.State.ToString()));
+            SetExecResult("OK", payload, null);
+        }
+
+        // OrbitRendererBase.objectNode_OnClick(MapNode, Mouse.Buttons): the stock map icon's
+        // click. GhostIconClickPatch's Prefix is patched into it, so invoking it runs the
+        // player's left click from the patch's own gates on.
+        private static readonly System.Reflection.MethodInfo OrbitRendererObjectNodeOnClickMethod =
+            AccessTools.Method(typeof(OrbitRendererBase), "objectNode_OnClick");
+
+        /// <summary>
+        /// <c>op=iconmenu</c>: the ghost icon menu (Focus / Set As Target / Watch), opened by a
+        /// left click on the stock map icon of the ghost's map vessel. The click is the icon's
+        /// own handler, <c>OrbitRendererBase.objectNode_OnClick</c> with the left button, so the
+        /// Harmony prefix <c>GhostIconClickPatch</c> takes it as it takes the player's click
+        /// (only the pointer hit test is left out). Single-phase: the menu opens inside the call.
+        /// </summary>
+        private void FarWatchOpenIconMenu(int index, string treeId)
+        {
+            string indexText = index.ToString(CultureInfo.InvariantCulture);
+            if (!MapView.MapIsEnabled)
+            {
+                RejectFarWatch(TestCommandFarWatch.MapClosedReason, "index=" + indexText);
+                return;
+            }
+            if (!GhostMapPresence.TryGetGhostMapVesselForRecording(index, out Vessel ghost) || ghost == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.IconMapVesselMissingReason, "index=" + indexText);
+                return;
+            }
+            OrbitRendererBase renderer = ghost.orbitRenderer;
+            if (renderer == null || OrbitRendererObjectNodeOnClickMethod == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.IconClickMissingReason, "index=" + indexText
+                    + " renderer=" + (renderer != null) + " method=" + (OrbitRendererObjectNodeOnClickMethod != null));
+                return;
+            }
+            // [ERS-exempt] - committed-LIST index, the icon menu's own key.
+            string recId = RecordingStore.CommittedRecordings[index]?.RecordingId;
+            ParsekLog.Info(Tag, $"farwatch icon menu requested index={indexText} recId={recId ?? "(none)"} "
+                + $"tree={treeId ?? string.Empty} pid={ghost.persistentId.ToString(CultureInfo.InvariantCulture)} "
+                + $"ghost='{ghost.vesselName ?? "(none)"}' mapObject={ghost.mapObject != null} "
+                + $"open={Parsek.Patches.GhostIconClickPatch.CurrentGhostMenuRecordingIndex.ToString(CultureInfo.InvariantCulture)}");
+            try
+            {
+                OrbitRendererObjectNodeOnClickMethod.Invoke(renderer, new object[] { null, Mouse.Buttons.Left });
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex.InnerException ?? ex;
+                ParsekLog.Warn(Tag, $"farwatch icon click threw: {inner.GetType().Name}: {inner.Message}");
+                RejectFarWatch(TestCommandFarWatch.IconMenuNotOpenedReason, "index=" + indexText + " threw=" + inner.GetType().Name);
+                return;
+            }
+            int openFor = Parsek.Patches.GhostIconClickPatch.CurrentGhostMenuRecordingIndex;
+            if (openFor != index)
+            {
+                ParsekLog.Warn(Tag, $"farwatch icon menu error reason={TestCommandFarWatch.IconMenuNotOpenedReason} "
+                    + $"index={indexText} open={openFor.ToString(CultureInfo.InvariantCulture)}");
+                RejectFarWatch(TestCommandFarWatch.IconMenuNotOpenedReason, "index=" + indexText);
+                return;
+            }
+            ReadIconMenuWatchEntry(out DialogGUIButton _, out string label, out bool enabled, out string entryReason);
+            ParsekLog.Info(Tag, $"farwatch icon menu opened index={indexText} recId={recId ?? "(none)"} "
+                + $"ghost='{ghost.vesselName ?? "(none)"}' label={label ?? "(none)"} enabled={enabled} "
+                + $"reason={(string.IsNullOrEmpty(entryReason) ? "(none)" : entryReason)}");
+            SetExecResult("OK", TestCommandFarWatch.BuildMarkerMenuPayload(
+                index, recId, ghost.vesselName, label, enabled, entryReason), null);
+        }
+
+        /// <summary>
+        /// The open icon menu's Watch entry as the live button draws it (the marker menu's
+        /// reading: label function, interactable condition, the tooltip the label refreshes).
+        /// </summary>
+        private static bool ReadIconMenuWatchEntry(out DialogGUIButton button, out string label,
+            out bool enabled, out string reason)
+        {
+            button = Parsek.Patches.GhostIconClickPatch.CurrentGhostMenuWatchButton;
+            label = null;
+            enabled = false;
+            reason = null;
+            if (button == null)
+                return false;
+            try
+            {
+                label = button.GetString != null ? button.GetString() : button.OptionText;
+                enabled = button.OptionInteractableCondition == null || button.OptionInteractableCondition();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"farwatch icon entry read threw: {ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
+            reason = button.tooltipText;
+            return true;
+        }
+
+        /// <summary>
+        /// <c>op=iconwatch</c>: the open ghost icon menu's Watch entry, pressed through the live
+        /// button's own callback (the menu's press body, <c>HandleWatchRequest</c> via "icon
+        /// menu", then stock's dismiss on select). Single-phase, like <c>op=markerwatch</c>.
+        /// </summary>
+        private void FarWatchPressIconWatch(ParsekFlight flight, FarWatchController fw)
+        {
+            int index = Parsek.Patches.GhostIconClickPatch.CurrentGhostMenuRecordingIndex;
+            if (index < 0)
+            {
+                RejectFarWatch(TestCommandFarWatch.IconMenuNotOpenReason, "open=-1");
+                return;
+            }
+            string indexText = index.ToString(CultureInfo.InvariantCulture);
+            if (!ReadIconMenuWatchEntry(out DialogGUIButton button, out string label, out bool enabled,
+                    out string entryReason) || DialogGuiButtonOptionSelectedMethod == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.IconEntryMissingReason, "index=" + indexText);
+                return;
+            }
+            ParsekLog.Info(Tag, $"farwatch icon entry index={indexText} label={label ?? "(none)"} "
+                + $"enabled={enabled} reason={(string.IsNullOrEmpty(entryReason) ? "(none)" : entryReason)}");
+            string refusal = TestCommandFarWatch.IconEntryRefusal(enabled, label, entryReason);
+            if (refusal != null)
+            {
+                RejectFarWatch(refusal, "index=" + indexText);
+                return;
+            }
+            int watchedBefore = flight.WatchedRecordingIndex;
+            DialogGuiButtonOptionSelectedMethod.Invoke(button, null);
+            int watchedAfter = flight.WatchedRecordingIndex;
+            int openAfter = Parsek.Patches.GhostIconClickPatch.CurrentGhostMenuRecordingIndex;
+            ParsekLog.Info(Tag, $"farwatch icon watch pressed index={indexText} label={label ?? "(none)"} "
+                + $"watched={watchedBefore.ToString(CultureInfo.InvariantCulture)}->{watchedAfter.ToString(CultureInfo.InvariantCulture)} "
+                + $"farState={fw.State} menuOpen={(openAfter >= 0)}");
+            // [ERS-exempt] - committed-LIST index, the icon menu's own key.
+            string recId = index < RecordingStore.CommittedRecordings.Count
+                ? RecordingStore.CommittedRecordings[index]?.RecordingId : null;
+            List<KeyValuePair<string, string>> payload = TestCommandFarWatch.BuildMarkerMenuPayload(
+                index, recId, null, label, enabled, entryReason);
             payload.Add(new KeyValuePair<string, string>("watchedBefore", watchedBefore.ToString(CultureInfo.InvariantCulture)));
             payload.Add(new KeyValuePair<string, string>("watchedAfter", watchedAfter.ToString(CultureInfo.InvariantCulture)));
             payload.Add(new KeyValuePair<string, string>("state", fw.State.ToString()));

@@ -742,6 +742,22 @@ namespace Parsek
                     "in the coalescing window is not in this save");
             }
 
+            // The background recorder holds its loaded members' sections until an on-rails
+            // transition, a split or the commit; move them into their recordings so the save
+            // does not write those recordings with flat points only (todo
+            // BG-SECTIONS-NOT-SAVED-AT-ONSAVE). After the split flush above, which emits the
+            // background separation windows and their parent trims.
+            try
+            {
+                flight.CheckpointBackgroundSectionsForSave();
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn("Scenario",
+                    $"SaveActiveTreeIfAny: background section checkpoint failed ({ex.Message}) - " +
+                    "background recordings are written with the sections they already hold");
+            }
+
             // Bug #266: the recorder may legitimately be null while activeTree is alive
             // — this is the "outsider" state, where the player switched (in-session or
             // via scene reload) to a vessel that has no recording context in the tree.

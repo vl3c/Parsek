@@ -5309,7 +5309,8 @@ FARWATCH_PRESS_KEY = "press"
 FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt", "button", "press")
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
                                  "markermenu", "markerwatch", "loseship",
-                                 "orbitcontract", "pausemenu", "cleanship")
+                                 "orbitcontract", "pausemenu", "cleanship",
+                                 "iconmenu", "iconwatch")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5319,8 +5320,12 @@ FARWATCH_DT_OPS: Tuple[str, ...] = ("node", "alarm")
 FARWATCH_MAX_DT_SECONDS = 21600.0
 # The flight map ghost marker menu ops: markermenu opens it on one target (index / tree /
 # rec, like start), markerwatch presses its Watch entry; neither reads mode, via or dt, and
-# markerwatch names no target (the seam would refuse marker-arg-unread).
-FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch")
+# markerwatch names no target (the seam would refuse marker-arg-unread). The ghost icon menu
+# ops (the stock map icon's menu of a ghost with a map vessel, lane FW-36) read the same args:
+# iconmenu one target, iconwatch none.
+FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch", "iconmenu", "iconwatch")
+# The ops of FARWATCH_MARKER_OPS that open a menu on one target; the others press its Watch.
+FARWATCH_MENU_OPEN_OPS: Tuple[str, ...] = ("markermenu", "iconmenu")
 FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
 # op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
 # (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
@@ -5342,9 +5347,9 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     its closed set (required); node / alarm need dt (a positive number of seconds, at most
     a quarter day) and read nothing else; mode follow / hold; via seam / map / recordings /
     timeline / missions (every via but seam needs follow, which is the default mode, and
-    missions needs a tree); for op=start and op=markermenu exactly one of index (a
-    non-negative integer or a ${ref}), tree and rec; markermenu / markerwatch read no mode,
-    via or dt, and markerwatch no target; loseship and cleanship read no key but op; no other key."""
+    missions needs a tree); for op=start, op=markermenu and op=iconmenu exactly one of index (a
+    non-negative integer or a ${ref}), tree and rec; markermenu / markerwatch / iconmenu /
+    iconwatch read no mode, via or dt, and markerwatch / iconwatch no target; loseship and cleanship read no key but op; no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(FARWATCH_OP_KEY)
@@ -5405,12 +5410,12 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     if str(op) in FARWATCH_MARKER_OPS:
         # dt is reported once by the dt rule above.
         unread = [k for k in (FARWATCH_MODE_KEY, FARWATCH_VIA_KEY) if k in step_args]
-        if str(op) == "markerwatch":
+        if str(op) not in FARWATCH_MENU_OPEN_OPS:
             unread += [k for k in (FARWATCH_INDEX_KEY, FARWATCH_TREE_KEY, FARWATCH_REC_KEY) if k in step_args]
         if unread:
             errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
                           % (where, op, ", ".join(sorted(unread)), FARWATCH_MARKER_ARG_UNREAD_REASON))
-    if str(op) in ("start", "markermenu"):
+    if str(op) in ("start",) + FARWATCH_MENU_OPEN_OPS:
         has_index = FARWATCH_INDEX_KEY in step_args
         has_tree = FARWATCH_TREE_KEY in step_args
         has_rec = FARWATCH_REC_KEY in step_args

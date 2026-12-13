@@ -108,7 +108,11 @@ namespace Parsek.Tests.SaveRoundTrip
                 {
                     new FieldSpec(typeof(Mission))
                         .NotPersisted("supply route render mask, set only on a route-owned Mission that is never stored",
-                            "RouteHiddenPartPidsByRecordingId"),
+                            "RouteHiddenPartPidsByRecordingId")
+                        .NotPersisted("supply route origin station, set only on a route-owned Mission that is never stored",
+                            "RouteOriginStationPid", "RouteOriginStationGuid", "RouteOriginUndockUT")
+                        .NotPersisted("supply route mining-start floor, set only on a route-owned Mission that is never stored",
+                            "SpanStartFloorUT"),
                 },
             },
             new StoreCase

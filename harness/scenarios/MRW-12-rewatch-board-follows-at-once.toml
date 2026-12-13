@@ -1,0 +1,182 @@
+# MRW-12-rewatch-board-follows-at-once: a Mission Rewatch watching an EVA kerbal who boards a
+# vessel hands the camera to the boarded vessel at once, with no "Next:" countdown, when the
+# kerbal's recording ends more than 1 s past its Board branch point (todo
+# WATCH-BOARD-FOLLOWS-AT-ONCE, PR #3188). The same flight measures, report-only, a ] step onto a
+# placed ground part after its last sample (todo REWATCH-STEP-LANDED-GHOST-CAMERA, PR #3189).
+#
+# AUTHORED 2026-12-12 (branch `owed-lanes-2026-12-13`), moved to branch `rewatch-board-line-end`
+# with the fix its first flight called for. LIVE-PROVEN 2026-12-13: `2026-12-12_2355` PASS
+# attempt 1 on the fix build (deployed DLL bd0fec7c, the `watched-ends-boarded` reason in the log).
+#
+# WHY A NEW LANE. On MRW-7's flight the seam's EvaBoard at 1x leaves the kerbal's recording
+# about 0.94 s past its Board branch point, under the 1 s slack of
+# `GhostPlaybackLogic.RecordingContinuedPastBranchPoint`, so the old guard never refused and the
+# fix's line never prints. In the owner's Steam rewatch the gap was 2.6 s. Here the board comes
+# under a detached physics warp (taken over after the board), and the measured gap was 1.88 s on
+# the first flight and 1.83 s on the second: the Board branch point sits at the kerbal's last
+# sample, up to one 3 s EVA sample interval before the board itself (the detached warp had only
+# reached about 1.4x by then).
+#
+# FIRST FLIGHT (`2026-12-12_2347`, PARSEK-FAIL on main 26b589ce69, build 5ec4dd40): the
+# at-once follow never ran. The boarded capsule's child recording starts at the Board point,
+# inside the kerbal's interval, so the Profile put it last on the kerbal's line; the end approach
+# read the kerbal's line as `ends-landed` and counted `Next: mk1-capsule in 5` before the board
+# (todo WATCH-BOARD-FOLLOWS-AT-ONCE follow-up, PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL). The
+# fix reads no line end for a watched recording that itself ends Boarded or Docked.
+#
+# WHY THIS LANE FAILS WITHOUT THE FIX. With the gap past 1 s the old code refused the boarded
+# capsule (`continued past branch ... type=Board ... not following a different-vessel child`,
+# forbidden), held 3 s on the Boarded ending and then counted "Next: <ship> in 5"
+# (`NextShip countdown`, forbidden). The fix prints `ended Boarded at branch <bp> type=Board ...
+# - following the vessel it merged into` (required, tied to the board merge's branch point and
+# the kerbal's recording) and the far watch re-keys from the kerbal to the boarded capsule's
+# recording (required, same backreferences).
+#
+# THE PLACED-PART STEP (report-only). At placement + 60 in the rewatch, ] from the kerbal steps
+# to the next flying member, then [ steps back. Measured on both flights: the placed seismometer
+# is never a step candidate, because a vessel that never left the launch site is a hidden ghost
+# (`Ghost hidden: vessel 'Grand Slam Passive Seismometer' never left the launch site`), so ]
+# stepped to the capsule. This host cannot show `past-end hold placed the drone at the ghost`
+# (todo REWATCH-STEP-LANDED-GHOST-CAMERA names the flight that would); the probes stay as a
+# reading only.
+#
+# HOST: `gloops-airshow` with EVA-5's crewInventory patch, MRW-7's flight with a rails warp after
+# the placement, a board under physics warp and 60 s more on the pad before the stop.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: MRW-7's host and seam flight.
+#   2 no idle waits: every wait is an explicit-UT WarpToUT keyed on a captured step UT.
+#   3 minimal dwells: 10 s before the placement (1x), 150 s on rails, 60 s at 4x after the board;
+#     the rewatch legs at 1x around the steps and the board (about 40 s) and 10x between.
+#   4/5 not applicable (no burn, no coast).
+#   6 fail fast: retry "none".
+#   7 tight windows: the handoff tied by backreference to the board merge.
+#   8 tier: operator by the calibration discipline until a p50 exists.
+#   9 flight_efficiency.py owed (first green flight 2026-12-12_2355).
+# =====================================================================================
+# Budget arithmetic: MRW-7's 2600 + three WarpToUT 600 + EvaBoard under warp + three probes 180
+# + WarpToUT 240 = about 3700; runtime 4200.
+schema = 1
+id = "MRW-12-rewatch-board-follows-at-once"
+tier = "operator"
+description = "Mission Rewatch hands the watch from an EVA kerbal to the vessel he boarded at once, no Next: countdown, when his recording ends more than 1 s past the Board point (todo WATCH-BOARD-FOLLOWS-AT-ONCE): gloops-airshow with EVA-5's seismometer patch, record on the pad, EVA, place, rails warp 150 s, board under 4x physics warp, 60 s more, commit; the rewatch steps to the kerbal (]), measures a ] / [ step onto the placed part at placement + 60 (report-only), then watches through the board at 1x; op=stop restores (verified), careerCompare clean."
+instanceProfile = "stock-minimal"
+tags = ["MRW-12", "rewatch", "far-watch", "watch-mode", "eva", "board", "ground-science", "kerbin", "save-compare", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.crewInventory]]
+kerbal    = "Jebediah Kerman"
+inventory = "evaChute,DeployedSeismicSensor"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "mrw12 exit" },                            expect = "OK" },
+  { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+10}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaGroundScience",  args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, label = "pl", expect = "OK", budget = 120 },
+  # On rails: the placed part is packed with no samples (the placed-part step's measurement).
+  { cmd = "WarpToUT",          args = { ut = "${pl.ut+150}", maxRate = "100" },            expect = "OK", budget = 300 },
+  # Physics warp at 4x, detached, so the board runs under warp (the gap past the Board point).
+  { cmd = "WarpToUT",          args = { ut = "${pl.ut+2000}", maxRate = "4", ladder = "phys", detach = "true" }, label = "wd", expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mrw12 board" },                           expect = "OK" },
+  { cmd = "EvaBoard",                                                       label = "bd",  expect = "OK", budget = 120 },
+  # Takes the detached warp over: 60 s on the pad after the board, so the rewatch's watch of the
+  # boarded capsule is far from the mission's end.
+  { cmd = "WarpToUT",          args = { ut = "${bd.ut+60}", maxRate = "4", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "mrw12-ref" },                              expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  # MRW-7's step: 4 s after the EVA ] moves the watch from the pod to the kerbal.
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "w",    expect = "OK", budget = 60 },
+  # The placed-part step (report-only): ] to the next flying member, then [ back to the kerbal.
+  { cmd = "WarpToUT",          args = { ut = "${pl.ut+60}", maxRate = "10" },              expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "b1",   expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${pl.ut+63}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "status" },                  label = "bs",    expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "prevkey" }, label = "b2",   expect = "OK", budget = 60 },
+  # Through the board at 1x, watching the kerbal.
+  { cmd = "WarpToUT",          args = { ut = "${bd.ut-20}", maxRate = "10" },              expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${bd.ut+15}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "SaveGame",          args = { name = "mrw12-after" },                            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw12-ref", candidate = "mrw12-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY: the rewatch adds, removes and splits nothing: the EVA flight's one committed tree.
+gating         = false
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Tree branch created: type=EVA",
+  "evagroundscience place start kerbal=Jebediah Kerman part=DeployedSeismicSensor slot=1 inventory=0:evaChute,1:DeployedSeismicSensor",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ ",
+  "warptout detached start id=[0-9]+ ",
+  "evaboard complete kerbal=Jebediah Kerman boardedPid=[0-9]+",
+  "Tree board merge completed",
+  "committree committed=true",
+  "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[TestCommands\\] rewatch probe check=NextKey watchedBefore=([0-9]+) watchedAfter=(?!\\1\\b)[0-9]+ dialog=closed state=Watching",
+  # THE FIX: the kerbal's recording ended Boarded at the board merge's branch point and the
+  # watch follows the vessel he merged into at once.
+  "Tree merge created: type=Board, bp=([0-9a-f]+), parents=\\[([0-9a-f]+),[0-9a-f]+\\], child=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] Adopted drone=[\\s\\S]*: rec 'Jebediah Kerman' \\(\\2\\) ended Boarded at branch \\1 type=Board bpUT=[0-9.]+ recEndUT=[0-9.]+ - following the vessel it merged into",
+  "Tree merge created: type=Board, bp=[0-9a-f]+, parents=\\[([0-9a-f]+),[0-9a-f]+\\], child=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] Adopted drone=[\\s\\S]*follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "evaboard (failed|refused)",
+  "Ground part placement not recorded",
+  "Ground part placement dropped",
+  # The old guard's refusal of the boarded capsule, and the countdown it led to.
+  "continued past branch [0-9a-f]+ type=Board ",
+  "\\[Rewatch\\] NextShip countdown",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Ending reason=",
+  "end-hold-expired",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+]
+
+[runtime]
+budgetSeconds = 4200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -882,6 +882,178 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The background half of the save's serialization checkpoint (todo
+        /// BG-SECTIONS-NOT-SAVED-AT-ONSAVE; the active half is
+        /// <see cref="FlightRecorder.CheckpointOpenTrackSectionForSerialization"/>, #327). A loaded
+        /// background vessel writes every sample to its recording's flat list at once, but its
+        /// sections stay in the recorder (the closed ones in <c>trackSections</c>, the open one in
+        /// <c>currentTrackSection</c>) until an on-rails transition, a split or the commit moves
+        /// them. A save in that window wrote the recording with flat points only, and a load of it
+        /// left the stretch outside every section, where a Relative stretch (anchor-local metre
+        /// offsets in the flat list) or a stretch between two sections is lost.
+        ///
+        /// For every loaded member this closes the open section at <paramref name="ut"/>, moves the
+        /// closed sections into the recording the way the on-rails transition and the commit do
+        /// (<see cref="FlushTrackSectionsToRecording"/>), and reopens a continuation section with
+        /// the same environment, reference frame and anchor, seeded with the closed section's last
+        /// frame (#283), so the live recording goes on exactly as after a load of this save: one
+        /// section boundary at the save UT, same environment on both sides (not a split candidate).
+        /// A section opened at the save UT has no span and stays open. Destroyed (sealed)
+        /// recordings are skipped as at <see cref="Shutdown"/>. Returns the number of members whose
+        /// recording received sections. Must run after the separation windows are flushed, so a
+        /// branch's parent trim happens before its sections move.
+        /// </summary>
+        internal int CheckpointLoadedTrackSectionsForSerialization(double ut, RecordingTree expectedTree)
+        {
+            if (tree == null || loadedStates.Count == 0)
+                return 0;
+            if (expectedTree != null && !ReferenceEquals(tree, expectedTree))
+            {
+                ParsekLog.Warn("BgRecorder",
+                    "Serialization checkpoint skipped: background recorder belongs to another tree " +
+                    $"(recorderTree={tree.Id ?? "<null>"} activeTree={expectedTree.Id ?? "<null>"})");
+                return 0;
+            }
+
+            int flushedMembers = 0;
+            int reopened = 0;
+            int keptOpenNoSpan = 0;
+            int nothingHeld = 0;
+            int skippedDestroyed = 0;
+            int skippedNoRecording = 0;
+            int sectionsMoved = 0;
+            foreach (var kvp in loadedStates)
+            {
+                BackgroundVesselState state = kvp.Value;
+                if (state == null)
+                    continue;
+                if (!state.trackSectionActive && state.trackSections.Count == 0)
+                {
+                    nothingHeld++;
+                    continue;
+                }
+                if (IsBackgroundRecordingDestroyed(state.recordingId))
+                {
+                    skippedDestroyed++;
+                    continue;
+                }
+                if (string.IsNullOrEmpty(state.recordingId)
+                    || tree.Recordings == null
+                    || !tree.Recordings.TryGetValue(state.recordingId, out Recording treeRec)
+                    || treeRec == null)
+                {
+                    skippedNoRecording++;
+                    continue;
+                }
+
+                SerializationSectionCheckpoint outcome = CheckpointOpenBackgroundTrackSection(state, ut);
+                if (outcome == SerializationSectionCheckpoint.ClosedAndReopened)
+                    reopened++;
+                else if (outcome == SerializationSectionCheckpoint.KeptOpenNoSpan)
+                    keptOpenNoSpan++;
+
+                int held = state.trackSections.Count;
+                if (held == 0)
+                    continue;
+                FlushTrackSectionsToRecording(state, treeRec);
+                sectionsMoved += held;
+                flushedMembers++;
+            }
+
+            ParsekLog.Info("BgRecorder",
+                $"Serialization checkpoint: loaded={loadedStates.Count} flushed={flushedMembers} " +
+                $"sectionsMoved={sectionsMoved} reopened={reopened} keptOpenNoSpan={keptOpenNoSpan} " +
+                $"nothingHeld={nothingHeld} skippedDestroyed={skippedDestroyed} " +
+                $"skippedNoRecording={skippedNoRecording} " +
+                $"UT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+            return flushedMembers;
+        }
+
+        internal enum SerializationSectionCheckpoint
+        {
+            NoOpenSection,
+            KeptOpenNoSpan,
+            ClosedAndReopened,
+        }
+
+        /// <summary>
+        /// Pure: whether a save at <paramref name="ut"/> closes an open section that started at
+        /// <paramref name="sectionStartUT"/>. A section with no span before the save (opened at
+        /// the save UT, or a non-finite clock) stays open: closing it would only write a
+        /// zero-length section.
+        /// </summary>
+        internal static bool ShouldCloseOpenSectionForSerialization(double sectionStartUT, double ut)
+        {
+            const double tol = 1e-6;
+            if (double.IsNaN(ut) || double.IsInfinity(ut)
+                || double.IsNaN(sectionStartUT) || double.IsInfinity(sectionStartUT))
+                return false;
+            return ut > sectionStartUT + tol;
+        }
+
+        /// <summary>
+        /// Closes a loaded member's open section at the save UT and reopens a continuation with the
+        /// same environment, reference frame and anchor, seeded with the closed section's last
+        /// frame (and, for a Relative section, its last body-fixed frame), mirroring the active
+        /// recorder's <see cref="FlightRecorder.CheckpointOpenTrackSectionForSerialization"/>.
+        /// </summary>
+        private SerializationSectionCheckpoint CheckpointOpenBackgroundTrackSection(
+            BackgroundVesselState state, double ut)
+        {
+            if (!state.trackSectionActive)
+                return SerializationSectionCheckpoint.NoOpenSection;
+
+            if (!ShouldCloseOpenSectionForSerialization(state.currentTrackSection.startUT, ut))
+            {
+                ParsekLog.Verbose("BgRecorder",
+                    $"Serialization checkpoint: open section kept (no span before the save) pid={state.vesselPid} " +
+                    $"sectionStartUT={state.currentTrackSection.startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"saveUT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+                return SerializationSectionCheckpoint.KeptOpenNoSpan;
+            }
+
+            SegmentEnvironment env = state.currentTrackSection.environment;
+            ReferenceFrame refFrame = state.currentTrackSection.referenceFrame;
+            string anchorRecordingId = state.currentTrackSection.anchorRecordingId;
+            uint anchorVesselId = state.currentTrackSection.anchorVesselId;
+            TrajectoryPoint? boundaryPoint = GetLastBackgroundFrame(state);
+            TrajectoryPoint? bodyFixedBoundaryPoint = null;
+            if (refFrame == ReferenceFrame.Relative
+                && state.currentTrackSection.bodyFixedFrames != null
+                && state.currentTrackSection.bodyFixedFrames.Count > 0)
+            {
+                bodyFixedBoundaryPoint = state.currentTrackSection.bodyFixedFrames[
+                    state.currentTrackSection.bodyFixedFrames.Count - 1];
+            }
+
+            CloseBackgroundTrackSection(state, ut);
+            StartBackgroundTrackSection(state, env, refFrame, ut);
+            if (refFrame == ReferenceFrame.Relative)
+            {
+                // Keep the closed section's anchor: the contract does not change at a save.
+                state.currentTrackSection.anchorRecordingId = anchorRecordingId;
+                state.currentTrackSection.anchorVesselId = string.IsNullOrEmpty(anchorRecordingId)
+                    ? anchorVesselId
+                    : 0u;
+            }
+
+            // Only Absolute / Relative sections carry sparse frame payloads.
+            if (refFrame != ReferenceFrame.OrbitalCheckpoint && boundaryPoint.HasValue)
+            {
+                AddFrameToActiveTrackSection(state, boundaryPoint.Value, bodyFixedBoundaryPoint);
+                ParsekLog.Verbose("BgRecorder",
+                    $"Boundary point seeded: pid={state.vesselPid} " +
+                    $"ut={boundaryPoint.Value.ut.ToString("F2", CultureInfo.InvariantCulture)} (serialization checkpoint)");
+            }
+
+            ParsekLog.Verbose("BgRecorder",
+                $"Serialization checkpoint: pid={state.vesselPid} rec={state.recordingId} env={env} ref={refFrame}" +
+                (refFrame == ReferenceFrame.Relative ? $" anchorRecordingId={anchorRecordingId ?? "(none)"}" : "") +
+                $" closed and reopened at UT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+            return SerializationSectionCheckpoint.ClosedAndReopened;
+        }
+
+        /// <summary>
         /// Copies all accumulated TrackSections from a BackgroundVesselState to the
         /// recording's TrackSections list.
         /// </summary>

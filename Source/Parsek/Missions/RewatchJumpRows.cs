@@ -216,7 +216,8 @@ namespace Parsek
         /// another vessel's end) and is drawn. NaN, with <paramref name="why"/> naming the reason,
         /// when no such line exists, when the line ends Docked, Boarded or with no ending (the
         /// vessel goes on as another line's, or is still flying: the far watch's own end starts
-        /// the countdown then, as before), or when its end UT is not finite. The crash rule
+        /// the countdown then, as before), when the watched recording itself ends Boarded or
+        /// Docked (the watch follows the vessel it went into at once, design 14.1 rule 6), or when its end UT is not finite. The crash rule
         /// (owner item 1, 2026-12-10; design 14): a line whose last piece ends in an
         /// explosion (<see cref="EndPlaysExplosion"/>) returns NaN with
         /// <see cref="WhyEndsDestroyedAfterExplosion"/>, so no countdown starts before the
@@ -262,6 +263,16 @@ namespace Parsek
             if (terminal.Value == TerminalState.Docked || terminal.Value == TerminalState.Boarded)
             {
                 why = "line-ends-" + terminal.Value.ToString().ToLowerInvariant();
+                return double.NaN;
+            }
+            // The watched piece itself ends Boarded or Docked: the watch follows the vessel it
+            // went into at once (design 14.1 rule 6), so this line's end is not the watch's end.
+            // A kerbal's recording runs on a little past its Board branch point, so the boarded
+            // vessel's piece can overlap it and land on the person's line as its last piece.
+            TerminalState? own = OwnPieceTerminal(line, watchedRecordingId);
+            if (own == TerminalState.Docked || own == TerminalState.Boarded)
+            {
+                why = "watched-ends-" + own.Value.ToString().ToLowerInvariant();
                 return double.NaN;
             }
             if (double.IsNaN(line.EndUT) || double.IsInfinity(line.EndUT))
@@ -407,6 +418,14 @@ namespace Parsek
                 if (line.Pieces[p] != null && string.Equals(line.Pieces[p].RecordingId, recordingId, StringComparison.Ordinal))
                     return true;
             return false;
+        }
+
+        private static TerminalState? OwnPieceTerminal(MissionProfileLine line, string recordingId)
+        {
+            for (int p = 0; p < line.Pieces.Count; p++)
+                if (line.Pieces[p] != null && string.Equals(line.Pieces[p].RecordingId, recordingId, StringComparison.Ordinal))
+                    return line.Pieces[p].TerminalStateValue;
+            return null;
         }
 
         private static string FindLineHolding(MissionProfileLine line, string recordingId)

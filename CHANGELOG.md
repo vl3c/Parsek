@@ -64,8 +64,8 @@ Not released yet.
   and jumping onto it. (LOOPED-DOCK-LIVE-STATION)
 - **A looped flight to a station stops when the station moves to another orbit,** and resumes
   when it is back. (LOOPED-DOCK-LIVE-STATION)
-- **A supply route to a station stops while the station is off its recorded orbit,** and
-  resumes when it is back. (LOOPED-DOCK-LIVE-STATION)
+- **A supply route stops while its start or destination station is off its recorded orbit,**
+  and resumes when it is back. (LOOPED-DOCK-LIVE-STATION)
 - **A looped flight or supply route to a station also stops when the station passes the docking
   point over 2 m/s faster or slower;** an undock push does not. (LOOPED-DOCK-LIVE-STATION)
 - **A stopped station loop or supply route now says why** (station moved, changed speed, gone)
@@ -179,6 +179,8 @@ Not released yet.
   reading as damaged. (EVE2-LAUNCH-SAVE-GZIP-FNAME)
 - **A part placed on the ground no longer shows up late in a replay** when the game was saved
   and loaded soon after. (MERGE-DROPS-FLAT-HEAD-BEFORE-FIRST-SECTION)
+- **A save keeps the recent path of every nearby ship it records,** so a reload loses none of it,
+  also near a station. (BG-SECTIONS-NOT-SAVED-AT-ONSAVE)
 - **Hovering a long help text no longer widens a Parsek window,** such as a mission's event chain in
   the Missions window.
 - **A supply route no longer shows Broken after a reload** when nothing about its flight changed.

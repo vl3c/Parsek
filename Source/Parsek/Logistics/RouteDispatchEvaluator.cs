@@ -184,8 +184,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// Pure per-cycle eligibility gate (plan Phase 4 task 3, must-fix #3).
         /// Runs ONLY the per-cycle condition checks (ERS sources, endpoint
-        /// resolution for every stop + non-KSC origin, the destination station's
-        /// recorded orbit (<see cref="RouteStationOrbitGate"/>), origin cargo, destination
+        /// resolution for every stop + non-KSC origin, the origin and destination stations'
+        /// recorded orbits (<see cref="RouteStationOrbitGate"/>), origin cargo, destination
         /// capacity) and returns the first failure (or
         /// <see cref="EligibilityResult.Ok"/>). It does NOT touch route status,
         /// scheduling, or the <c>PendingDeliveryUT</c> self-timer — that
@@ -240,14 +240,15 @@ namespace Parsek.Logistics
             // 5b. Looped station dock (todo LOOPED-DOCK-LIVE-STATION, step 7): a destination
             //     station that no longer passes the meeting point the backing flight recorded
             //     (Gone / NotAnOrbit / OtherBody / Moved, read by the Missions rule in the backing
-            //     mission's loop-unit build) is a lost endpoint for this run. The detail names
-            //     the class only, so a hold episode writes one RouteHeld row per class. The route
-            //     runs again at the first crossing after the station matches.
-            if (RouteStationOrbitGate.TryGetBlock(route, out int stationStop, out StationLoopReading stationReading))
+            //     mission's loop-unit build) is a lost endpoint for this run, and so is the
+            //     station the route starts docked at when it left the orbit it was on at the
+            //     recorded undock (origin first, owner ruling 2026-12-12). The detail names the
+            //     class only, so a hold episode writes one RouteHeld row per class. The route runs
+            //     again at the first crossing after the station matches.
+            if (RouteStationOrbitGate.TryGetHold(route, out string stationDetail, out _, out _))
             {
                 return new EligibilityResult(
-                    EligibilityFailureKind.EndpointLost,
-                    RouteStationOrbitGate.FormatDetail(stationStop, stationReading), 0.0);
+                    EligibilityFailureKind.EndpointLost, stationDetail, 0.0);
             }
 
             // 6. Origin has cargo. The gate's measured shortfall rides in the

@@ -15,7 +15,7 @@ namespace Parsek.Logistics
         /// <summary>Refusal tokens of a trimmed analysis (<see cref="RouteAnalysisResult.TrimRefusalReason"/>).</summary>
         internal static class TrimRefusal
         {
-            internal const string HarvestStartNotBuilt = "harvest-start-not-built";
+            internal const string NoContributingHarvest = "no-contributing-harvest";
             internal const string UnknownStartKind = "unknown-start-kind";
             internal const string NoTree = "no-tree";
             internal const string StartWindowNotFound = "start-window-not-found";
@@ -29,6 +29,7 @@ namespace Parsek.Logistics
             internal const string EveryStopIsOrigin = "every-stop-is-origin";
             internal const string EndWindowNotFound = "end-window-not-found";
             internal const string EndNotAfterStart = "end-not-after-start";
+            internal const string EndStopDeliversNothing = "end-stop-delivers-nothing";
         }
 
         private static RouteAnalysisResult AnalyzeTrimmed(
@@ -40,10 +41,8 @@ namespace Parsek.Logistics
             RouteAnalysisLogMode logMode)
         {
             RouteStartKind kind = RouteTrimChoice.StartKindOf(trim);
-            if (kind == RouteStartKind.Harvest)
-                return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
-                    TrimRefusal.HarvestStartNotBuilt, tree, trim, default, logMode);
-            if (kind != RouteStartKind.Stop && kind != RouteStartKind.Default)
+            if (kind != RouteStartKind.Stop && kind != RouteStartKind.Default
+                && kind != RouteStartKind.Harvest)
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.UnknownStartKind, tree, trim, default, logMode);
 
@@ -68,18 +67,95 @@ namespace Parsek.Logistics
                 ordered = ordered.GetRange(0, endIndex + 1);
             }
 
+            RouteAnalysisResult result;
             if (kind == RouteStartKind.Stop)
-                return AnalyzeStopStart(ordered, originRec, tree, trim, logMode);
+                result = AnalyzeStopStart(ordered, originRec, tree, trim, logMode);
+            else if (kind == RouteStartKind.Harvest)
+                result = AnalyzeHarvestStart(ordered, tree, trim, logMode);
+            else
+                result = AnalyzeDefaultStartWithEnd(ordered, originRec, tree, sourcePathIds, trim,
+                    droppedAfterEnd, logMode);
 
-            // Default start with an end window: the untrimmed analysis over the
-            // windows up to the end.
+            // The clamp dropped the flight's last stops: the loop ends at an
+            // earlier stop, and the route names it. The analysis is re-run with
+            // that end asked for, so the stored choice rebuilds this very route.
+            if (result.IsEligible && result.EndWindowDerived && string.IsNullOrEmpty(endWindowId))
+            {
+                var settled = new RouteTrimChoice { Start = trim.Start, EndWindowId = result.EndWindowId };
+                LogTrimVerdict(logMode, tree, trim, "end-derived",
+                    $"loop end derived endWindow={result.EndWindowId} " +
+                    "(the clamp left nothing to deliver or load at the stops after it)");
+                RouteAnalysisResult rerun = AnalyzeTrimmed(ordered, originRec, tree, sourcePathIds, settled, logMode);
+                if (rerun.IsEligible)
+                    rerun.EndWindowDerived = true;
+                return rerun;
+            }
+            return result;
+        }
+
+        // Default start with an end window: the untrimmed analysis over the
+        // windows up to the end, which must end at a stop that delivers.
+        private static RouteAnalysisResult AnalyzeDefaultStartWithEnd(
+            List<WindowOnRecording> ordered,
+            Recording originRec,
+            RecordingTree tree,
+            HashSet<string> sourcePathIds,
+            RouteTrimChoice trim,
+            int droppedAfterEnd,
+            RouteAnalysisLogMode logMode)
+        {
             RouteAnalysisResult result = AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
-            result.EndWindowId = endWindowId;
+            result.EndWindowId = trim.EndWindowId;
+            if (result.IsEligible)
+            {
+                string endRefusal = CheckLoopEnd(result.Stops, ordered, trim, out _);
+                if (endRefusal != null)
+                    return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest, endRefusal, tree, trim,
+                        ordered[ordered.Count - 1], logMode);
+            }
             LogTrimVerdict(logMode, tree, trim, result.IsEligible ? null : result.Status.ToString(),
                 (result.IsEligible ? "eligible" : $"refused status={result.Status}") +
                 $" windowsAfterEnd={droppedAfterEnd.ToString(CultureInfo.InvariantCulture)} " +
                 $"stops={(result.Stops?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}");
             return result;
+        }
+
+        /// <summary>
+        /// The end rule of a trimmed loop: the stop the loop ends at must deliver
+        /// (a resource or a stored part) after the clamp, so no trimmed route only
+        /// debits its last depot every cycle. With an end window asked for, that
+        /// window must be the last kept stop; with none, a last kept stop before
+        /// the flight's last window (the clamp dropped the stops after it) is the
+        /// derived end (<paramref name="derivedEndWindowId"/>). Returns the refusal
+        /// token, or null. Pure.
+        /// </summary>
+        private static string CheckLoopEnd(
+            List<RouteAnalysisStop> stops,
+            List<WindowOnRecording> ordered,
+            RouteTrimChoice trim,
+            out string derivedEndWindowId)
+        {
+            derivedEndWindowId = null;
+            RouteAnalysisStop last = stops != null && stops.Count > 0 ? stops[stops.Count - 1] : null;
+            string lastId = last?.ConnectionWindow?.WindowId;
+            if (last == null || !StopDelivers(last))
+                return TrimRefusal.EndStopDeliversNothing;
+            if (!string.IsNullOrEmpty(trim?.EndWindowId))
+            {
+                return string.Equals(lastId, trim.EndWindowId, StringComparison.Ordinal)
+                    ? null
+                    : TrimRefusal.EndStopDeliversNothing;
+            }
+            string flightLastId = ordered != null && ordered.Count > 0 ? ordered[ordered.Count - 1].Window?.WindowId : null;
+            if (!string.Equals(lastId, flightLastId, StringComparison.Ordinal))
+                derivedEndWindowId = lastId;
+            return null;
+        }
+
+        private static bool StopDelivers(RouteAnalysisStop stop)
+        {
+            return (stop.ResourceDeliveryManifest != null && stop.ResourceDeliveryManifest.Count > 0)
+                || (stop.InventoryDeliveryManifest != null && stop.InventoryDeliveryManifest.Count > 0);
         }
 
         private static int IndexOfWindow(List<WindowOnRecording> ordered, string windowId)
@@ -101,7 +177,12 @@ namespace Parsek.Logistics
         /// the loop and W's own delivery side is dropped. The later windows'
         /// deliveries pass the provenance clamp (plan 2.3), which replaces the
         /// run-level gain and flow-closure gates: an untracked gain or a flow
-        /// that does not close is simply not delivered. A stop left with neither
+        /// that does not close is simply not delivered. What the transport mined
+        /// after the start undock joins each later stop's pool (plan 2.3's
+        /// harvest term, the same windows and bridges a Harvest start reads: the
+        /// transport's own line only, so the start depot's own refinery or a
+        /// separated stage's never counts),
+        /// so mined cargo is delivered without a debit. A stop left with neither
         /// a delivery nor a load is dropped.
         /// </summary>
         private static RouteAnalysisResult AnalyzeStopStart(
@@ -168,18 +249,12 @@ namespace Parsek.Logistics
             if (reject != null)
                 return StampTrim(reject, trim);
 
-            var clampStops = new List<RouteProvenanceClampStop>(built.Count - 1);
-            for (int i = 1; i < built.Count; i++)
-            {
-                clampStops.Add(new RouteProvenanceClampStop
-                {
-                    Delivery = built[i].Resources,
-                    InventoryDelivery = built[i].Inventory,
-                    Load = built[i].LoadResources,
-                    InventoryLoad = built[i].LoadInventory,
-                    HarvestBefore = null
-                });
-            }
+            List<PerWindowManifests> later = built.GetRange(1, built.Count - 1);
+            HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
+            List<Dictionary<string, double>> harvestBefore = HarvestBeforeEachStop(
+                tree, CollectHarvestWindows(tree, carrierLine), carrierLine, later, ConnectionWindowsOf(built),
+                w.UndockUT, plausible: true, out int harvestBridges);
+            List<RouteProvenanceClampStop> clampStops = ClampStops(later, harvestBefore);
             RouteProvenanceClampResult clamp =
                 RouteProvenanceClamp.Apply(origin.LoadResources, origin.LoadInventory, clampStops);
 
@@ -227,6 +302,10 @@ namespace Parsek.Logistics
             if (!anyStopElsewhere)
                 return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
                     TrimRefusal.EveryStopIsOrigin, tree, trim, start, logMode);
+            string endRefusal = CheckLoopEnd(stops, ordered, trim, out string derivedEnd);
+            if (endRefusal != null)
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest, endRefusal, tree, trim,
+                    ordered[ordered.Count - 1], logMode);
 
             RouteAnalysisStop anchor = stops[0];
             LogTrimVerdict(logMode, tree, trim, null,
@@ -237,6 +316,8 @@ namespace Parsek.Logistics
                 $"droppedStops={droppedStops.ToString(CultureInfo.InvariantCulture)} " +
                 $"clampReduced={clamp.ReducedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"clampDropped={clamp.DroppedEntries.ToString(CultureInfo.InvariantCulture)} " +
+                $"harvest=[{FormatAmounts(SumPools(harvestBefore))}] " +
+                $"harvestBridges={harvestBridges.ToString(CultureInfo.InvariantCulture)} " +
                 $"originDraw=[{FormatAmounts(clamp.OriginDraw)}] " +
                 $"originDrawParts={clamp.OriginInventoryDraw.Count.ToString(CultureInfo.InvariantCulture)}");
 
@@ -255,7 +336,8 @@ namespace Parsek.Logistics
                 OriginSourceRecording = origin.Source,
                 StartKind = RouteStartKind.Stop,
                 StartWindowId = w.WindowId,
-                EndWindowId = string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId,
+                EndWindowId = derivedEnd ?? (string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId),
+                EndWindowDerived = derivedEnd != null,
                 OriginDrawManifest = clamp.OriginDraw,
                 OriginDrawInventory = clamp.OriginInventoryDraw
             };

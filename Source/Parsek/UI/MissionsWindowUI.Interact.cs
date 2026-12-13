@@ -396,12 +396,25 @@ namespace Parsek
             var (_, view) = GetMissionView(tree);
             if (view == null)
                 return -1;
-            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
-                view, GetCompositionRoots(tree), committed, backing.ExcludedIntervalKeys,
-                null, out _, out _);
+            var windows = ComputeRouteWatchMemberWindows(backing, view, GetCompositionRoots(tree), committed);
             return PickMissionWatchTarget(committed.Count, windows.ContainsKey, flight.WatchedRecordingIndex,
                 flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange,
                 out isWatchingThisRoute, out anyGhost, out farRefusal);
+        }
+
+        /// <summary>
+        /// The route Watch's candidate members: the route-owned backing mission's trimmed
+        /// member windows, clipped at its span floor (a mining start) the way
+        /// <see cref="MissionLoopUnitBuilder"/> clips the loop unit it draws, so a member that
+        /// ends before the floor (the launch of a mining-start route) is never a target. Pure.
+        /// </summary>
+        internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> ComputeRouteWatchMemberWindows(
+            Mission backing, MissionThroughLineView view, List<MissionCompositionNode> compRoots,
+            IReadOnlyList<Recording> committed)
+        {
+            return MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+                view, compRoots, committed, backing.ExcludedIntervalKeys,
+                null, out _, out _, backing.SpanStartFloorUT);
         }
 
         /// <summary>

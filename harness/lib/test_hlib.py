@@ -11530,11 +11530,13 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
         "MRW-10-rewatch-jump-follows-row-vessel.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch claude/project-thread-5dn1qz, flown 2026-12-11_1442 PASS, re-pinned, LIVE-PROVEN 2026-12-11_1632, tag `flown`), NOT debt; design-mission-rewatch.md 13.9 (a Profile jump follows the row's ship) on MRW-9's host gs1-two-stage-pad and flight: a Mission Rewatch watching the upper stage presses the booster line's last row, the follow stays on the upper stage until the separation, hands the watch to the booster with the warp running, the jump arrives on the booster and its Landed end ends the visit; owed: the ordinary promotion call",
         "MRW-11-rewatch-return-steam-mods.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-12_2148 on branch rewatch-return-ground, tag `flown`), NOT debt; design-mission-rewatch.md 6.3 on the modded steam-mirror copy: a rewatch return reloads Kerbin's Parallax terrain so the KSC ground is lit (todo REWATCH-RETURN-KSC-GROUND-BLACK); owed: the ordinary promotion call",
+        "MRW-12-rewatch-board-follows-at-once.toml": "tier=operator by the calibration discipline (authored 2026-12-12, LIVE-PROVEN 2026-12-12_2355 on branch rewatch-board-line-end, tag `flown`), NOT debt; design-mission-rewatch.md 14.1 rule 6: a watched kerbal's board hands the watch to the boarded vessel at once with no Next: countdown (todo WATCH-BOARD-FOLLOWS-AT-ONCE); owed: the ordinary promotion call",
         "MRW-9-rewatch-crash-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11, tag `flown`), NOT debt; design-mission-rewatch.md 14 (S2, a crash plays first) on CA-1's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose watched upper stage crashes while the booster still flies, the explosion and the 5 s wreck hold first, then the far watch's end picks the booster, counts 5 to 1 and jumps, and the booster's Landed end with no ship left starts the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0031`, second flight, 449 s; `2026-12-10_2349` PARSEK-FAIL on the lane's own pins); owed: the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
         "FW-35-far-watch-ship-removed-as-ksc-debris.toml": "tier=operator by the calibration discipline (authored 2026-12-08, LIVE-PROVEN 2026-12-08 `2026-12-08_1945` on its first flight), NOT debt; todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS (design-far-watch.md 7.6) on FW-27's host `refly-a-recorded`: the seam's op=cleanship removes the packed Jumping Flea through stock's Vessel.Clean (the KSC debris cleanup's removal, no onVesselWillDestroy), the far watch's liveness check aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
+        "FW-36-icon-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-13), NOT debt; FW-21's first host `refly-a-recorded` looped: in map view the seam's iconmenu op clicks the ascent ghost's stock map icon through the icon's own click (GhostIconClickPatch takes it), the icon menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHT 2026-12-13 (`2026-12-13_0023`); owed: the ordinary promotion call",
         "FW-27-far-watch-ship-lost-screen.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 7.6 / 19.4 on FW-13's host `refly-a-recorded`: the seam's op=loseship destroys the packed Jumping Flea during the follow, the far watch aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
         "FW-33-far-watch-origin-follows-drone.toml": "tier=operator by the calibration discipline, NOT debt; design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK) on FW-10's host `kerbin-splashdown-recorded`: a 35 s far follow of the coast member at 1x reads the drone's render-time distance from the floating origin under 100 m (`origin distance over the watch ... maxOriginDistM=`) with the per-tick re-centre counted (`recentres=`). LIVE-PROVEN 2026-12-03 (run _2159, attempt 1, maxOriginDistM=0.0 over 2132 samples); counter-proof _2209 without the re-centre red (maxOriginDistM=497.4, recentres=0). Owed: the ordinary promotion call.",
         "FW-34-far-watch-origin-steam-mods.toml": "tier=operator by profile, NOT debt: steam-mirror (the owner's Steam install with Scatterer, EVE and the rest) is in no cadence tier; FW-33 on that copy, design-far-watch.md 6.3 step 6 (todo RENDER-PROBE-WHITE-MASK): the far follow keeps the drone on the floating origin at render time with the modded render stack running, plus three follow screenshots. LIVE-PROVEN 2026-12-04 (run 2026-12-03_2233 _run2, attempt 1, maxOriginDistM=0.0 over 2131 samples, recentres=1808). Owed: the ordinary promotion call.",
@@ -15201,6 +15203,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         # A Profile jump that follows the row's ship through a separation: the save comes back as it was.
         "MRW-10-rewatch-jump-follows-row-vessel",
         "MRW-11-rewatch-return-steam-mods",
+        # The board hand-over in a rewatch, no Next: countdown: the save comes back as it was.
+        "MRW-12-rewatch-board-follows-at-once",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
@@ -20507,6 +20511,30 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertIn('MarkerArgUnreadReason = "%s";' % hlib.FARWATCH_MARKER_ARG_UNREAD_REASON, text)
         for op in hlib.FARWATCH_MARKER_OPS:
             self.assertIn('case "%s":' % op, text)
+
+    def test_the_icon_menu_ops(self):
+        # The ghost icon menu (the stock map icon's menu of a ghost with a map vessel, lane
+        # FW-36): iconmenu takes one target like markermenu, iconwatch none.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "iconmenu", "tree": "abc"}))
+        self.assertEqual([], v(0, {"op": "iconmenu", "index": "${im.index}"}))
+        self.assertEqual([], v(0, {"op": "iconmenu", "rec": "r"}))
+        self.assertEqual([], v(0, {"op": "iconwatch"}))
+        bad = [
+            ({"op": "iconmenu"}, "target-missing"),
+            ({"op": "iconmenu", "index": 1, "rec": "r"}, "target-ambiguous"),
+            ({"op": "iconmenu", "tree": "t", "mode": "hold"}, "marker-arg-unread"),
+            ({"op": "iconwatch", "index": 1}, "marker-arg-unread"),
+            ({"op": "iconwatch", "rec": "r"}, "marker-arg-unread"),
+        ]
+        for args, reason in bad:
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn(reason, errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        for op in hlib.FARWATCH_MENU_OPEN_OPS:
+            self.assertIn('case "%s":' % op, text)
+            self.assertIn(op, hlib.FARWATCH_MARKER_OPS)
 
 
 class RewatchSourceSyncTests(unittest.TestCase):

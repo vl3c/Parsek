@@ -19,7 +19,11 @@ namespace Parsek
     internal enum StationMeetingOrigin
     {
         RelativeSection,
-        DockBranchPoint
+        DockBranchPoint,
+        /// <summary>The undock that starts a supply route at its origin station
+        /// (<see cref="StationOriginLock"/>): read like a dock, the position from the recording
+        /// covering the undock, the velocity from the station's own recording after it.</summary>
+        OriginUndock
     }
 
     /// <summary>The foreign station a looped mission meets, and the recorded data to read the

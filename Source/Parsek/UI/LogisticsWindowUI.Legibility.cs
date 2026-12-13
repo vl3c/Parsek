@@ -223,8 +223,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Looped station dock step 7: a running route whose destination station is off the
-        /// orbit its flight recorded shows that reason now, before the next crossing records it
+        /// Looped station dock step 7: a running route whose origin or destination station is off
+        /// the orbit its flight recorded shows that reason now, before the next crossing records it
         /// as a held run (its ghost is already hidden). The run the crossing held keeps its dated
         /// line; a reason no run recorded yet reads as a standing hold. Paused and broken routes
         /// run nothing, so they keep their own text.
@@ -233,11 +233,10 @@ namespace Parsek
             Route route, RouteLegibility leg, System.Func<double, string> formatDate)
         {
             if (!RouteStatusPolicy.GhostDriving(route.Status)
-                || !RouteStationOrbitGate.TryGetBlock(route, out int stationStop, out StationLoopReading reading))
+                || !RouteStationOrbitGate.TryGetHold(route, out string detail, out _, out _))
                 return;
             const RouteDispatchEvaluator.EligibilityFailureKind kind =
                 RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost;
-            string detail = RouteStationOrbitGate.FormatDetail(stationStop, reading);
             bool recorded = route.LastHoldKind == kind
                 && string.Equals(route.LastHoldDetail, detail, System.StringComparison.Ordinal);
             leg.HoldShort = LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0);
