@@ -269,15 +269,25 @@ namespace Parsek.Logistics
             // stretch, which ends at that edge, is still excluded.
             double edgeUT = ResolveOriginUndockEdgeUT(tree, originUndockChildLegIds, segmentStartUT);
 
+            // The transport's child is told apart only when exactly one origin-undock
+            // child is on the transporter's line; with more (an unresolved merge put the
+            // depot's leg on the line too) or none, the plain rule cuts every child, and
+            // a transport that left as the peeled child is then refused by the span check.
             int transporterChildrenKept = 0;
+            int transporterChildrenOnLine = -1;
+            int unresolvedMerges = 0;
             HashSet<string> transporterLine = double.IsNaN(transporterLastDockUT)
                 ? null
-                : ResolveTransporterLine(tree, transporterLastDockUT);
+                : ResolveTransporterLine(tree, transporterLastDockUT, out unresolvedMerges);
             if (transporterLine != null)
             {
-                int before = originUndockChildLegIds.Count;
-                originUndockChildLegIds.ExceptWith(transporterLine);
-                transporterChildrenKept = before - originUndockChildLegIds.Count;
+                transporterChildrenOnLine = CountOnLine(originUndockChildLegIds, transporterLine);
+                if (transporterChildrenOnLine == 1)
+                {
+                    int before = originUndockChildLegIds.Count;
+                    originUndockChildLegIds.ExceptWith(transporterLine);
+                    transporterChildrenKept = before - originUndockChildLegIds.Count;
+                }
             }
 
             // Exclude every selectable interval that ENDS at/before the origin
@@ -301,7 +311,10 @@ namespace Parsek.Logistics
                 $"scanned={scanned.ToString(ic)} excluded={excludedCount.ToString(ic)} " +
                 $"kept={keptCount.ToString(ic)} originUndockChildren={originUndockChildLegIds.Count.ToString(ic)}" +
                 (transporterLine != null
-                    ? $" transporterChildrenKept={transporterChildrenKept.ToString(ic)}"
+                    ? $" transporterChildrenOnLine={transporterChildrenOnLine.ToString(ic)}" +
+                      $" transporterChildrenKept={transporterChildrenKept.ToString(ic)}" +
+                      $" unresolvedMerges={unresolvedMerges.ToString(ic)}" +
+                      (transporterChildrenOnLine == 1 ? string.Empty : " -> plain rule")
                     : string.Empty));
             return excluded;
         }
@@ -361,15 +374,24 @@ namespace Parsek.Logistics
             // depot's leg is a /segN interval of the line the transport flew in on)
             // and the transport's leg is the peeled child. Those depot-line keys are
             // cut and never read as the carrier. Unknown line: every child counts.
-            HashSet<string> transporterLine = ResolveTransporterLine(tree, lastDockUT);
+            // Only when exactly one child is on the line; otherwise (an unresolved merge
+            // put the depot's leg on the line too) every child counts, as with the line
+            // unknown, and the depot's leg is cut by the plain start trim or the build
+            // refuses on the span.
+            HashSet<string> transporterLine = ResolveTransporterLine(tree, lastDockUT, out int unresolvedMerges);
             var startDepotChildren = new HashSet<string>(originUndockChildLegIds, StringComparer.Ordinal);
             var startDepotLineKeys = new HashSet<string>(StringComparer.Ordinal);
+            int startChildrenOnLine = -1;
             if (transporterLine != null)
             {
-                startDepotChildren.ExceptWith(transporterLine);
-                CollectDepotLineKeys(tree, structure, roots, transporterLine,
-                    segmentStartUT - OriginUndockEdgeSlackSeconds, edgeUT + OriginUndockEdgeSlackSeconds,
-                    startDepotLineKeys);
+                startChildrenOnLine = CountOnLine(originUndockChildLegIds, transporterLine);
+                if (startChildrenOnLine == 1)
+                {
+                    startDepotChildren.ExceptWith(transporterLine);
+                    CollectDepotLineKeys(tree, structure, roots, transporterLine,
+                        segmentStartUT - OriginUndockEdgeSlackSeconds, edgeUT + OriginUndockEdgeSlackSeconds,
+                        startDepotLineKeys, out _);
+                }
             }
 
             var carrierOwners = new HashSet<string>(StringComparer.Ordinal);
@@ -387,7 +409,17 @@ namespace Parsek.Logistics
 
             int intermediateUndocks = CollectSpanOffshoots(tree, structure, roots,
                 edgeUT + OriginUndockEdgeSlackSeconds, lastDockUT,
-                out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys);
+                out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys,
+                out int ambiguousUndocks);
+            if (ambiguousUndocks > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"ComputeStopStartExcludedIntervalKeys: cannot tell the depot side of an undock in the span " +
+                    $"tree={tree.Id ?? "<null>"} segmentStartUT={segmentStartUT.ToString("R", ic)} " +
+                    $"ambiguousUndocks={ambiguousUndocks.ToString(ic)} unresolvedMerges={unresolvedMerges.ToString(ic)} " +
+                    "-> empty (the span check decides)");
+                return excluded;
+            }
             stationLineKeys.UnionWith(startDepotLineKeys);
 
             int scanned = 0;
@@ -406,7 +438,8 @@ namespace Parsek.Logistics
                 $"carriers=[{string.Join(",", SortedOrdinal(carrierOwners))}] scanned={scanned.ToString(ic)} " +
                 $"preStartSeparations={preStart.ToString(ic)} intermediateOffshoots={offshoots.ToString(ic)} " +
                 $"intermediateUndocks={intermediateUndocks.ToString(ic)} " +
-                $"startDepotLineKeys={startDepotLineKeys.Count.ToString(ic)}");
+                $"startDepotLineKeys={startDepotLineKeys.Count.ToString(ic)} " +
+                $"startChildrenOnLine={startChildrenOnLine.ToString(ic)} unresolvedMerges={unresolvedMerges.ToString(ic)}");
             return excluded;
         }
 
@@ -459,11 +492,23 @@ namespace Parsek.Logistics
             // the depot's identity, the depot's leg out of that undock is a /segN
             // interval of a line whose head is on the way, so it must not be read as
             // the carrier (a depot still alive at T would be drawn and stretch the span).
+            // An undock up to T with more than one child on the line cannot be told
+            // apart, so the depot's leg could be read as the carrier: refuse (fails closed).
             var preStartDepotLineKeys = new HashSet<string>(StringComparer.Ordinal);
-            HashSet<string> transporterLine = ResolveTransporterLine(tree, lastDockUT);
+            HashSet<string> transporterLine = ResolveTransporterLine(tree, lastDockUT, out int unresolvedMerges);
+            int ambiguousPreStart = 0;
             if (transporterLine != null)
                 CollectDepotLineKeys(tree, structure, roots, transporterLine,
-                    double.NegativeInfinity, startUT, preStartDepotLineKeys);
+                    double.NegativeInfinity, startUT, preStartDepotLineKeys, out ambiguousPreStart);
+            if (ambiguousPreStart > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"ComputeHarvestStartExcludedIntervalKeys: cannot tell the depot side of an undock before the mining start " +
+                    $"tree={tree.Id ?? "<null>"} startUT={startUT.ToString("R", ic)} " +
+                    $"ambiguousUndocks={ambiguousPreStart.ToString(ic)} unresolvedMerges={unresolvedMerges.ToString(ic)} " +
+                    "-> empty (the span check decides)");
+                return excluded;
+            }
             var carrierOwners = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < roots.Count; i++)
                 CollectHarvestCarrierOwners(roots[i], boundary, onTheWay, preStartDepotLineKeys, carrierOwners);
@@ -484,7 +529,17 @@ namespace Parsek.Logistics
                     ref scanned, ref endedBefore, ref kept);
 
             int undocks = CollectSpanOffshoots(tree, structure, roots, startUT, lastDockUT,
-                out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys);
+                out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys,
+                out int ambiguousUndocks);
+            if (ambiguousUndocks > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"ComputeHarvestStartExcludedIntervalKeys: cannot tell the depot side of an undock in the span " +
+                    $"tree={tree.Id ?? "<null>"} startUT={startUT.ToString("R", ic)} " +
+                    $"ambiguousUndocks={ambiguousUndocks.ToString(ic)} unresolvedMerges={unresolvedMerges.ToString(ic)} " +
+                    "-> empty (the span check decides)");
+                return new HashSet<string>();
+            }
             stationLineKeys.UnionWith(preStartDepotLineKeys);
             int walked = 0;
             int preStart = 0;
@@ -587,8 +642,12 @@ namespace Parsek.Logistics
         /// where the transport still docks in the recording, is cut the same way as a
         /// kept one): for every Undock branch point after <paramref name="afterUT"/>
         /// and before <paramref name="lastDockUT"/>, its children that are not on the
-        /// transporter's line (the ancestry of the Dock branch point at the last dock)
-        /// and every recording below them that does not rejoin that line.
+        /// transporter's line (<see cref="ResolveTransporterLine"/>: the transport's own
+        /// ancestry of the Dock branch point at the last dock) and every recording below
+        /// them that does not rejoin that line. An undock with more than one child on the
+        /// line (an unresolved merge put a depot's leg on it) cannot be told apart: its
+        /// depot side is not cut and it counts in <paramref name="ambiguousUndocks"/>,
+        /// on which the callers refuse.
         /// <paramref name="offshootLegIds"/> holds those recordings (an interval
         /// headed by one, or by a <c>/segN</c> / <c>@dockM</c> key of one, is an
         /// offshoot); <paramref name="stationLineKeys"/> holds the keys of every
@@ -603,15 +662,17 @@ namespace Parsek.Logistics
         internal static int CollectSpanOffshoots(
             RecordingTree tree, MissionStructure structure, List<MissionCompositionNode> roots,
             double afterUT, double lastDockUT,
-            out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys)
+            out HashSet<string> offshootLegIds, out HashSet<string> stationLineKeys,
+            out int ambiguousUndocks)
         {
             offshootLegIds = new HashSet<string>(StringComparer.Ordinal);
             stationLineKeys = new HashSet<string>(StringComparer.Ordinal);
+            ambiguousUndocks = 0;
             if (tree?.BranchPoints == null || tree.Recordings == null
                 || double.IsNaN(afterUT) || double.IsNaN(lastDockUT) || double.IsInfinity(lastDockUT))
                 return 0;
 
-            HashSet<string> transporterLine = ResolveTransporterLine(tree, lastDockUT);
+            HashSet<string> transporterLine = ResolveTransporterLine(tree, lastDockUT, out _);
 
             var legsByUndock = new List<KeyValuePair<double, HashSet<string>>>();
             for (int i = 0; i < tree.BranchPoints.Count; i++)
@@ -620,6 +681,8 @@ namespace Parsek.Logistics
                 if (bp == null || bp.Type != BranchPointType.Undock || bp.ChildRecordingIds == null
                     || !(bp.UT > afterUT) || !(bp.UT < lastDockUT - BoundaryEpsilonSeconds))
                     continue;
+                if (transporterLine != null && CountOnLine(bp.ChildRecordingIds, transporterLine) > 1)
+                    ambiguousUndocks++;
                 var legs = new HashSet<string>(StringComparer.Ordinal);
                 for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
                 {
@@ -677,18 +740,106 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The transporter's own line: the ancestry of the Dock (or Board) branch point
-        /// at <paramref name="lastDockUT"/>; null when there is none. Pure.
+        /// The transporter's own line: the recordings on the way to the Dock (or Board)
+        /// branch point at <paramref name="lastDockUT"/> (chain predecessors and parent
+        /// branch points, transitively) and that branch point's children, where a depot
+        /// leg that docks back in at the last dock rejoins the line. At a Dock with several
+        /// parents (a merge with a background vessel of the tree, <c>CreateMergeBranch</c>)
+        /// only the transport's parent is followed: the one parent whose vessel is not the
+        /// dock's target (<see cref="BranchPoint.TargetVesselPersistentId"/>), so a depot
+        /// the transport docks back into does not pull the depot's own legs onto the line.
+        /// When that does not single one parent out, every parent is followed and the dock
+        /// counts in <paramref name="unresolvedMerges"/>; the callers then refuse to tell
+        /// an undock's children apart where more than one of them is on the line. Null
+        /// when there is no such branch point. Pure.
         /// </summary>
-        private static HashSet<string> ResolveTransporterLine(RecordingTree tree, double lastDockUT)
+        private static HashSet<string> ResolveTransporterLine(
+            RecordingTree tree, double lastDockUT, out int unresolvedMerges)
         {
+            unresolvedMerges = 0;
             if (tree?.BranchPoints == null || tree.Recordings == null
                 || double.IsNaN(lastDockUT) || double.IsInfinity(lastDockUT))
                 return null;
             BranchPoint lastDock = FindDockBranchPoint(tree, lastDockUT);
-            return lastDock != null
-                ? CollectAncestorRecordingIds(tree, lastDock.ParentRecordingIds)
-                : null;
+            if (lastDock == null)
+                return null;
+
+            var line = new HashSet<string>(StringComparer.Ordinal);
+            var stack = new Stack<string>();
+            PushTransportParents(tree, lastDock, stack, ref unresolvedMerges);
+            while (stack.Count > 0)
+            {
+                string id = stack.Pop();
+                if (!line.Add(id))
+                    continue;
+                Recording rec = FindRecording(tree, id);
+                if (rec == null)
+                    continue;
+                Recording prev = FindChainPredecessor(tree, rec);
+                if (prev != null && !string.IsNullOrEmpty(prev.RecordingId))
+                    stack.Push(prev.RecordingId);
+                BranchPoint bp = FindParentBranchPoint(tree, rec);
+                if (bp != null)
+                    PushTransportParents(tree, bp, stack, ref unresolvedMerges);
+            }
+            if (lastDock.ChildRecordingIds != null)
+            {
+                for (int c = 0; c < lastDock.ChildRecordingIds.Count; c++)
+                    if (!string.IsNullOrEmpty(lastDock.ChildRecordingIds[c]))
+                        line.Add(lastDock.ChildRecordingIds[c]);
+            }
+            return line;
+        }
+
+        // The parents of bp the transporter's line follows: at a Dock with several parents,
+        // the one whose vessel is not the dock target; otherwise (or when the target does
+        // not single one out, counted as unresolved) every parent.
+        private static void PushTransportParents(
+            RecordingTree tree, BranchPoint bp, Stack<string> stack, ref int unresolvedMerges)
+        {
+            if (bp?.ParentRecordingIds == null)
+                return;
+            int parents = 0;
+            for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                if (!string.IsNullOrEmpty(bp.ParentRecordingIds[p])) parents++;
+            if (parents > 1 && bp.Type == BranchPointType.Dock)
+            {
+                string transport = null;
+                int candidates = 0;
+                if (bp.TargetVesselPersistentId != 0u)
+                {
+                    for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                    {
+                        string id = bp.ParentRecordingIds[p];
+                        if (string.IsNullOrEmpty(id))
+                            continue;
+                        Recording rec = FindRecording(tree, id);
+                        if (rec != null && rec.VesselPersistentId == bp.TargetVesselPersistentId)
+                            continue;
+                        transport = id;
+                        candidates++;
+                    }
+                }
+                if (candidates == 1)
+                {
+                    stack.Push(transport);
+                    return;
+                }
+                unresolvedMerges++;
+            }
+            for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                if (!string.IsNullOrEmpty(bp.ParentRecordingIds[p])) stack.Push(bp.ParentRecordingIds[p]);
+        }
+
+        // How many of ids are on the transporter's line.
+        private static int CountOnLine(IEnumerable<string> ids, HashSet<string> line)
+        {
+            int count = 0;
+            if (ids == null || line == null)
+                return count;
+            foreach (string id in ids)
+                if (!string.IsNullOrEmpty(id) && line.Contains(id)) count++;
+            return count;
         }
 
         /// <summary>
@@ -698,12 +849,17 @@ namespace Parsek.Logistics
         /// <paramref name="transporterLine"/> or a recording below one that does not
         /// rejoin it. When the docked recording keeps the depot's identity, that is a
         /// <c>/segN</c> interval of the line the transport flew in on; otherwise the
-        /// depot's own peeled line. Returns the number of undocks that contributed. Pure.
+        /// depot's own peeled line. An undock with more than one child on the line cannot
+        /// be told apart (an unresolved merge put the depot's leg on it): it contributes
+        /// nothing and counts in <paramref name="ambiguousUndocks"/>. Returns the number
+        /// of undocks that contributed. Pure.
         /// </summary>
         private static int CollectDepotLineKeys(
             RecordingTree tree, MissionStructure structure, List<MissionCompositionNode> roots,
-            HashSet<string> transporterLine, double fromUT, double toUT, HashSet<string> into)
+            HashSet<string> transporterLine, double fromUT, double toUT, HashSet<string> into,
+            out int ambiguousUndocks)
         {
+            ambiguousUndocks = 0;
             if (tree?.BranchPoints == null || transporterLine == null || structure == null || roots == null)
                 return 0;
             MissionThroughLineView view = null;
@@ -714,6 +870,11 @@ namespace Parsek.Logistics
                 if (bp == null || bp.Type != BranchPointType.Undock || bp.ChildRecordingIds == null
                     || !(bp.UT >= fromUT) || !(bp.UT <= toUT))
                     continue;
+                if (CountOnLine(bp.ChildRecordingIds, transporterLine) > 1)
+                {
+                    ambiguousUndocks++;
+                    continue;
+                }
                 var legs = new HashSet<string>(StringComparer.Ordinal);
                 for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
                 {
