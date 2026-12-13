@@ -95,6 +95,10 @@ namespace Parsek
         private GUIStyle bodyCellLabel;
         private GUIStyle bodyCellLabelSource;
         private GUIStyle mutedCellLabel;
+        // The Cargo column wraps: its text (every resource a stop loads or delivers) is the
+        // one cell that outgrows its column, and a clipped cargo list hid part of the load.
+        private GUIStyle cargoCellLabel;
+        private GUIStyle mutedCargoCellLabel;
         private GUIStyle textLine;
         private GUIStyle mutedLine;
         private GUIStyle warningLineStyle;
@@ -108,6 +112,8 @@ namespace Parsek
             this.onRouteTrimmed = onRouteTrimmed;
             frame = new LogTableWindowFrame(WindowIdKey, InputLockId, LogName, "RouteTrim",
                 MinWindowWidth, MinWindowHeight);
+            // The strip keeps its line above the buttons but paints no empty box.
+            tooltipEcho.HideEmptyFrame = true;
         }
 
         public bool IsOpen
@@ -499,6 +505,8 @@ namespace Parsek
             };
             bodyCellLabelSource = sharedCell;
             mutedCellLabel = new GUIStyle(bodyCellLabel) { normal = { textColor = ParsekUI.MutedTextColor } };
+            cargoCellLabel = new GUIStyle(bodyCellLabel) { wordWrap = true };
+            mutedCargoCellLabel = new GUIStyle(mutedCellLabel) { wordWrap = true };
             textLine = new GUIStyle(GUI.skin.label) { wordWrap = true };
             mutedLine = new GUIStyle(textLine) { normal = { textColor = ParsekUI.MutedTextColor } };
             warningLineStyle = new GUIStyle(textLine) { normal = { textColor = ParsekUI.CountdownTextColor } };
@@ -570,7 +578,8 @@ namespace Parsek
                 GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
             GUILayout.Label(new GUIContent(row.Starts ?? "", row.Hover), cell, GUILayout.Width(ColW_Starts));
             GUILayout.Label(new GUIContent(row.Takes ?? "", row.Hover), cell, GUILayout.Width(ColW_Takes));
-            GUILayout.Label(new GUIContent(row.Cargo ?? "", row.Hover), cell, GUILayout.Width(ColW_Cargo));
+            GUILayout.Label(new GUIContent(row.Cargo ?? "", row.Hover),
+                row.Greyed ? mutedCargoCellLabel : cargoCellLabel, GUILayout.Width(ColW_Cargo));
             GUILayout.EndHorizontal();
             return live && now != row.Ticked;
         }

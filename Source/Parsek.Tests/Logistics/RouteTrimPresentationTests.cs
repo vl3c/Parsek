@@ -355,5 +355,22 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("Choose which part of the recorded flight this route repeats.",
                 RouteTrimPresentation.TrimButtonTooltip);
         }
+
+        // catches: the two in-game layout nits coming back: a clipped Cargo cell (the
+        // Docked row's cargo list cut off at the window's right edge) and the empty hover
+        // strip painted as a box above the confirm buttons.
+        [Fact]
+        public void WindowSource_CargoCellWraps_AndEmptyStripPaintsNoBox()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs"));
+            src = System.Text.RegularExpressions.Regex.Replace(src, @"//[^\n]*", "");
+            Assert.Contains("tooltipEcho.HideEmptyFrame = true;", src);
+            Assert.Contains("cargoCellLabel = new GUIStyle(bodyCellLabel) { wordWrap = true };", src);
+            Assert.Contains("mutedCargoCellLabel = new GUIStyle(mutedCellLabel) { wordWrap = true };", src);
+            Assert.Contains("row.Greyed ? mutedCargoCellLabel : cargoCellLabel, GUILayout.Width(ColW_Cargo)", src);
+        }
     }
 }
