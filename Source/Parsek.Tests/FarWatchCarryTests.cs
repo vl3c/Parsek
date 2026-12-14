@@ -544,8 +544,8 @@ namespace Parsek.Tests
             Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, currentCameraMode, nearFreeNearGround, out held);", frame);
 
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
-            Assert.Contains("PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, byPlayer ? \"toggle\" : \"altitude\");", watch);
-            Assert.Contains("UpdateHorizonProxy(state);\n            TickNearWatchFrameCarry();", watch.Replace("\r\n", "\n"));
+            Assert.Contains("PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? \"toggle\" : \"orbit\");", watch);
+            Assert.Contains("UpdateHorizonProxy(state);\n            TickNearWatchFrameCarry();\n            TickNearModeEase();", watch.Replace("\r\n", "\n"));
         }
 
         // catches: the held far watch's camera turning by itself between set points (V's Steam
@@ -564,14 +564,19 @@ namespace Parsek.Tests
                 < sample.IndexOf("TickStillCheck();", System.StringComparison.Ordinal));
             string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
             Assert.Contains("toggleViewLockedHdg = fromHdg;", apply);
-            Assert.Contains("cam.camHdg = toHdg;\n            MarkCameraSetPoint();", apply.Replace("\r\n", "\n"));
+            // The toggle's write, eased or not, is a set point; so is every frame of its ease.
+            Assert.Contains("cam.camHdg = toHdg;\n            }\n            MarkCameraSetPoint();", apply.Replace("\r\n", "\n"));
+            string ease = FarWatchSource.Body(ctl, "private void TickModeEase()");
+            Assert.Contains("cam.camHdg = h;\n            MarkCameraSetPoint();", ease.Replace("\r\n", "\n"));
             string write = FarWatchSource.Body(ctl, "private bool TryWriteCarriedView(");
             Assert.Contains("MarkCameraSetPoint();", write);
             string still = FarWatchSource.Body(ctl, "private void TickStillCheck()");
-            Assert.Contains("frame - cameraSetPointFrame <= 1", still);
+            Assert.Contains("FarWatchCameraCarry.IsStillCheckSetPoint(stillRefValid, soiSwingActive,", still);
+            Assert.Contains("holdStartCarryPending, modeEase.Active, ReadPlayerCameraInputCore(), frame, cameraSetPointFrame,", still);
             Assert.Contains("cam.Target != stillRefTarget || mode != stillRefMode", still);
-            Assert.Contains("soiSwingActive || holdStartCarryPending", still);
-            Assert.Contains("|| ReadPlayerCameraInputCore()", still);
+            string sample2 = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
+            Assert.True(sample2.IndexOf("TickModeEase();", System.StringComparison.Ordinal)
+                < sample2.IndexOf("TickStillCheck();", System.StringComparison.Ordinal));
         }
 
         [Theory]
@@ -982,7 +987,7 @@ namespace Parsek.Tests
             string wmc = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")));
             Assert.Contains("internal bool SuppressAutoModeForFarWatch => suppressAutoModeAfterChainTransfer;", wmc);
             string body = FarWatchSource.Body(wmc, "internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)");
-            Assert.Contains("userModeOverride = userOverride; suppressAutoModeAfterChainTransfer = suppressAutoMode; watchAltitudeFirstReadingKeepsMode = true;", body);
+            Assert.Contains("userModeOverride = userOverride; suppressAutoModeAfterChainTransfer = suppressAutoMode; watchOrbitFirstReadingKeepsMode = true;", body);
 
             string pf = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs")));
             Assert.Contains("internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;", pf);

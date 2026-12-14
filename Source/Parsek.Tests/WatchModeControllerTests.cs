@@ -562,18 +562,18 @@ namespace Parsek.Tests
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: false,
-                WatchAltitudeZone.Descent);
+                WatchOrbitClass.Surface);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, result);
         }
 
         [Fact]
-        public void ResolveSwitchCameraMode_AutoMode_ChoosesFreeAboveAtmosphere()
+        public void ResolveSwitchCameraMode_AutoMode_ChoosesFreeOnAnOrbit()
         {
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                WatchAltitudeZone.Above);
+                WatchOrbitClass.Orbital);
 
             Assert.Equal(WatchCameraMode.Free, result);
         }
@@ -584,23 +584,23 @@ namespace Parsek.Tests
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: true,
-                WatchAltitudeZone.Descent);
+                WatchOrbitClass.Surface);
 
             Assert.Equal(WatchCameraMode.Free, result);
         }
 
         [Fact]
-        public void ResolveSwitchCameraMode_PreserveMode_KeepsCurrentAcrossAtmosphereBoundary()
+        public void ResolveSwitchCameraMode_PreserveMode_KeepsCurrentAcrossAClassChange()
         {
             WatchCameraMode aboveAtmosphere = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                WatchAltitudeZone.Above,
+                WatchOrbitClass.Orbital,
                 preserveMode: true);
             WatchCameraMode belowAtmosphere = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: false,
-                WatchAltitudeZone.Descent,
+                WatchOrbitClass.Surface,
                 preserveMode: true);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, aboveAtmosphere);
@@ -609,18 +609,18 @@ namespace Parsek.Tests
             WatchCameraMode normalAutoMode = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                WatchAltitudeZone.Above,
+                WatchOrbitClass.Orbital,
                 preserveMode: false);
             Assert.Equal(WatchCameraMode.Free, normalAutoMode);
         }
 
         [Fact]
-        public void ResolveSwitchCameraMode_AirlessLowOrbit_StartsFree()
+        public void ResolveSwitchCameraMode_OrbitOrUnknown_StartsFree()
         {
             Assert.Equal(WatchCameraMode.Free, WatchModeController.ResolveSwitchCameraMode(
-                WatchCameraMode.HorizonLocked, userModeOverride: false, WatchAltitudeZone.LowOrbit));
+                WatchCameraMode.HorizonLocked, userModeOverride: false, WatchOrbitClass.Orbital));
             Assert.Equal(WatchCameraMode.Free, WatchModeController.ResolveSwitchCameraMode(
-                WatchCameraMode.HorizonLocked, userModeOverride: false, WatchAltitudeZone.Unknown));
+                WatchCameraMode.HorizonLocked, userModeOverride: false, WatchOrbitClass.Unknown));
         }
 
         [Fact]
@@ -641,7 +641,7 @@ namespace Parsek.Tests
 
             WatchCameraTransitionState result = WatchModeController.PrepareFreshWatchCameraState(
                 currentState,
-                WatchAltitudeZone.Descent);
+                WatchOrbitClass.Surface);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, result.Mode);
             Assert.Equal(WatchMode.EntryDistance, result.Distance);
@@ -666,7 +666,7 @@ namespace Parsek.Tests
 
             WatchCameraTransitionState result = WatchModeController.PrepareFreshWatchCameraState(
                 currentState,
-                WatchAltitudeZone.Above);
+                WatchOrbitClass.Orbital);
 
             Assert.Equal(WatchCameraMode.Free, result.Mode);
             Assert.Equal(WatchMode.EntryDistance, result.Distance);

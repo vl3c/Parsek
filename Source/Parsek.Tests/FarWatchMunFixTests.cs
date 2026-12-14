@@ -412,9 +412,9 @@ namespace Parsek.Tests
         }
 
         // catches: the capture reading the live flight camera in map view again, the map
-        // tracker not running each watch frame, or the altitude switch running every frame
-        // instead of at a zone change (owner rulings 2026-12-14: the camera changes only at a
-        // set point; near and far watch alike).
+        // tracker not running each watch frame, or the automatic switch running every frame
+        // instead of at an orbit class change (owner rulings 2026-12-14: the camera changes only
+        // at a set point; near and far watch alike), or the switch not easing.
         [Fact]
         public void SourceGate_CameraCaptureAndAutoModeRules()
         {
@@ -425,28 +425,36 @@ namespace Parsek.Tests
             string update = Body(src, "internal void UpdateWatchCamera()");
             Assert.Contains("TrackWatchMapViewCamera();", update);
             string horizon = Body(src, "private void UpdateHorizonProxy(");
-            Assert.Contains("StepWatchAltitudeZone(state, body);", horizon);
+            Assert.Contains("StepWatchOrbitClass(state, body);", horizon);
             Assert.DoesNotContain("ChangeWatchCameraMode(", horizon);
-            string step = Body(src, "private void StepWatchAltitudeZone(");
+            string step = Body(src, "private void StepWatchOrbitClass(");
             int unchanged = step.IndexOf("if (to == from)", System.StringComparison.Ordinal);
             int change = step.IndexOf("ChangeWatchCameraMode(state, next, byPlayer: false);", System.StringComparison.Ordinal);
-            Assert.True(unchanged >= 0 && change > unchanged, "the mode changes only after a zone change");
-            Assert.Contains("ResetWatchAltitudeZone();", step);
-            // A chain transfer exits and re-enters the watch; the zone must survive it, or the
-            // crossing that happens at a seam (MRW-5's ascent ends at 70 km) never switches.
+            Assert.True(unchanged >= 0 && change > unchanged, "the mode changes only after a class change");
+            Assert.Contains("ResetWatchOrbitClass();", step);
+            // A chain transfer exits and re-enters the watch; the class must survive it, or a
+            // change that happens at a seam never switches.
             string transfer = Body(src, "internal bool TransferWatchToNextSegment(");
             int exit = transfer.IndexOf("ExitWatchMode(skipCameraRestore: true);", System.StringComparison.Ordinal);
-            int keep = transfer.IndexOf("WatchAltitudeZone preservedZone = watchAltitudeZone;", System.StringComparison.Ordinal);
-            int put = transfer.IndexOf("watchAltitudeZone = preservedZone;", System.StringComparison.Ordinal);
-            Assert.True(keep >= 0 && exit > keep && put > exit, "the transfer carries the altitude zone");
+            int keep = transfer.IndexOf("WatchOrbitClass preservedOrbitClass = watchOrbitClass;", System.StringComparison.Ordinal);
+            int put = transfer.IndexOf("watchOrbitClass = preservedOrbitClass;", System.StringComparison.Ordinal);
+            Assert.True(keep >= 0 && exit > keep && put > exit, "the transfer carries the orbit class");
             // A first reading during the far watch's SOI turn waits for the turn to end.
-            Assert.Contains("if (from == WatchAltitudeZone.Unknown && (soiTurn || bodyChanged))", step);
-            Assert.Contains("watchAltitudeModeCheckPending = true;", step);
+            Assert.Contains("if (from == WatchOrbitClass.Unknown && (soiTurn || bodyChanged))", step);
+            Assert.Contains("watchOrbitModeCheckPending = true;", step);
             Assert.Contains("host.IsFarWatchSoiTurnActive", step);
             // The far watch hand-back keeps the same ghost: its first reading keeps the carried mode.
-            int handback = step.IndexOf("if (from == WatchAltitudeZone.Unknown && watchAltitudeFirstReadingKeepsMode)", StringComparison.Ordinal);
-            int defer = step.IndexOf("if (from == WatchAltitudeZone.Unknown && (soiTurn || bodyChanged))", StringComparison.Ordinal);
+            int handback = step.IndexOf("if (from == WatchOrbitClass.Unknown && watchOrbitFirstReadingKeepsMode)", StringComparison.Ordinal);
+            int defer = step.IndexOf("if (from == WatchOrbitClass.Unknown && (soiTurn || bodyChanged))", StringComparison.Ordinal);
             Assert.True(handback >= 0 && defer > handback, "the hand-back keep comes before any first-reading switch");
+            // The near watch's mode ease runs every watch frame, and a mode change remembers the
+            // view the ease is going to.
+            Assert.Contains("TickNearModeEase();", update);
+            string remember = Body(src, "private void RememberCurrentWatchCameraState()");
+            Assert.Contains("TryGetModeEaseTarget(cameraState.Mode, out easePitch, out easeHdg)", remember);
+            string frame = Read("Controllers/WatchModeController.CameraFrame.cs");
+            string place = Body(frame, "private void PlaceNearWatchViewAfterModeChange(");
+            Assert.Contains("eased = TryStartNearModeEase(cam, viewOffset, fromMode, context);", place);
         }
 
         // ---------------------------------------------------------------- helpers

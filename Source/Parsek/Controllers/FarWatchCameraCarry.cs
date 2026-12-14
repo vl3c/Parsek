@@ -216,6 +216,20 @@ namespace Parsek
             return dPitchDeg < -StillDriftDeg || Math.Abs(dHdgDeg) > StillDriftDeg;
         }
 
+        /// <summary>
+        /// The still check's set point (7.7): no reference yet, the SOI turn, the hold's start
+        /// carry, a mode ease under way (each of its frames writes the angles on purpose), the
+        /// player's camera input, a write Parsek made this frame or the last, or a new target or
+        /// mode. Once an ease ends nothing of it is left: the next move with none of these is drift.
+        /// </summary>
+        internal static bool IsStillCheckSetPoint(bool refValid, bool soiTurn, bool holdStartCarry,
+            bool modeEaseActive, bool playerInput, int frame, int setPointFrame, bool targetOrModeChanged)
+        {
+            return !refValid || soiTurn || holdStartCarry || modeEaseActive || playerInput
+                || frame - setPointFrame <= 1
+                || targetOrModeChanged;
+        }
+
         /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>
         internal const float SoiSwingElevationDeg = 70f;
 

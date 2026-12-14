@@ -127,16 +127,15 @@ namespace Parsek
         private WatchCameraMode currentCameraMode = WatchCameraMode.Free;
         private bool userModeOverride;  // true when user pressed toggle; cleared on EnterWatchMode
         private bool suppressAutoModeAfterChainTransfer;
-        // The automatic mode switch at the altitude boundary (WatchCameraAltitudeSwitch): the
-        // watched ghost's zone last frame, the body it was read on, and whether its path was
-        // suborbital. Kept across chain transfers; a new watch or a body change reads it afresh.
-        private WatchAltitudeZone watchAltitudeZone;
-        private bool watchAltitudeModeCheckPending;
+        // The automatic mode switch by stock's rule (WatchCameraOrbitSwitch): the watched
+        // ghost's orbit class last frame and the body it was read on. Kept across chain
+        // transfers; a new watch or a body change reads it afresh.
+        private WatchOrbitClass watchOrbitClass;
+        private bool watchOrbitModeCheckPending;
         // Set by the far watch's hand-back carry: the same ghost keeps being watched, so the
-        // first reading of the resumed near watch keeps the carried mode (no zone change).
-        private bool watchAltitudeFirstReadingKeepsMode;
-        private string watchAltitudeZoneBody;
-        private bool? watchAltitudeSuborbital;
+        // first reading of the resumed near watch keeps the carried mode (no class change).
+        private bool watchOrbitFirstReadingKeepsMode;
+        private string watchOrbitClassBody;
         private bool hasRememberedFreeCameraState;
         private WatchCameraTransitionState rememberedFreeCameraState;
         private bool hasRememberedHorizonLockedCameraState;
@@ -1510,8 +1509,16 @@ namespace Parsek
 
         private void RememberCurrentWatchCameraState()
         {
-            if (TryCaptureActiveWatchCameraState(out var cameraState))
-                RememberWatchCameraStateAsTargetRelative(cameraState);
+            if (!TryCaptureActiveWatchCameraState(out var cameraState))
+                return;
+            // A mode ease under way keeps the view it is going to, not the one it shows now.
+            float easePitch, easeHdg;
+            if (TryGetModeEaseTarget(cameraState.Mode, out easePitch, out easeHdg))
+            {
+                cameraState.Pitch = easePitch * Mathf.Rad2Deg;
+                cameraState.Heading = easeHdg * Mathf.Rad2Deg;
+            }
+            RememberWatchCameraStateAsTargetRelative(cameraState);
         }
 
         private bool TryRestoreRememberedWatchCameraState(
@@ -1537,18 +1544,18 @@ namespace Parsek
 
         /// <summary>
         /// The mode a watch switched onto a ghost starts in: the current one when the player chose
-        /// it with V or a chain transfer keeps it, else the ghost's altitude zone's
-        /// (<see cref="WatchCameraAltitudeSwitch.EntryMode"/>).
+        /// it with V or a chain transfer keeps it, else the ghost's orbit class's
+        /// (<see cref="WatchCameraOrbitSwitch.EntryMode"/>).
         /// </summary>
         internal static WatchCameraMode ResolveSwitchCameraMode(
             WatchCameraMode currentMode,
             bool userModeOverride,
-            WatchAltitudeZone zone,
+            WatchOrbitClass orbitClass,
             bool preserveMode = false)
         {
             if (preserveMode || userModeOverride)
                 return currentMode;
-            return WatchCameraAltitudeSwitch.EntryMode(zone);
+            return WatchCameraOrbitSwitch.EntryMode(orbitClass);
         }
 
         /// <summary>
@@ -1611,12 +1618,12 @@ namespace Parsek
         /// </summary>
         internal static WatchCameraTransitionState PrepareFreshWatchCameraState(
             WatchCameraTransitionState currentState,
-            WatchAltitudeZone zone)
+            WatchOrbitClass orbitClass)
         {
             var mode = ResolveSwitchCameraMode(
                 currentState.Mode,
                 userModeOverride: false,
-                zone);
+                orbitClass);
             return new WatchCameraTransitionState
             {
                 Distance = WatchMode.EntryDistance,
@@ -1637,7 +1644,7 @@ namespace Parsek
             currentState.Mode = ResolveSwitchCameraMode(
                 currentState.Mode,
                 currentState.UserModeOverride,
-                ReadFreshWatchAltitudeZone(state),
+                ReadFreshWatchOrbitClass(state),
                 preserveMode);
             return currentState;
         }
@@ -1646,10 +1653,10 @@ namespace Parsek
             GhostPlaybackState state)
         {
             // default(WatchCameraTransitionState).Mode is Free; PrepareFreshWatchCameraState
-            // makes it HorizonLocked on a suborbital path under the altitude boundary.
+            // makes it HorizonLocked on a Surface path by stock's camera rule.
             return PrepareFreshWatchCameraState(
                 default(WatchCameraTransitionState),
-                ReadFreshWatchAltitudeZone(state));
+                ReadFreshWatchOrbitClass(state));
         }
 
         private bool TryApplySwitchedWatchCameraState(
@@ -1661,6 +1668,7 @@ namespace Parsek
             if (flightCamera == null || state == null)
                 return false;
 
+            StopNearModeEase("retarget", log: true);
             currentCameraMode = cameraState.Mode;
             userModeOverride = cameraState.UserModeOverride;
 
@@ -2245,11 +2253,12 @@ namespace Parsek
             // Reset camera mode state for new watch session
             userModeOverride = false;
             suppressAutoModeAfterChainTransfer = false;
-            ResetWatchAltitudeZone();
+            ResetWatchOrbitClass();
             // The hand-back's keep belongs to the ghost it was carried onto (set after this entry).
-            watchAltitudeFirstReadingKeepsMode = false;
-            currentCameraMode = WatchCameraMode.Free; // the entry framing picks the mode by altitude
+            watchOrbitFirstReadingKeepsMode = false;
+            currentCameraMode = WatchCameraMode.Free; // the entry framing picks the mode by the orbit class
             ClearRememberedWatchCameraStates();
+            StopNearModeEase("watch-start", log: true);
             lastLoggedHorizonVectorKey = null;
             ResetHorizonEase();
             // Reset the one-shot EnsureGhostOrbitRenderers latch on every watch
@@ -2320,8 +2329,9 @@ namespace Parsek
             currentCameraMode = WatchCameraMode.Free;
             userModeOverride = false;
             suppressAutoModeAfterChainTransfer = false;
-            ResetWatchAltitudeZone();
+            ResetWatchOrbitClass();
             ClearRememberedWatchCameraStates();
+            StopNearModeEase("watch-reset", log: true);
             lastLoggedWatchTargetMismatch = null;
             lastLoggedWatchFocusKey = null;
             lastLoggedHorizonVectorKey = null;
@@ -2970,14 +2980,16 @@ namespace Parsek
 
         internal WatchCameraMode CurrentWatchCameraModeForFarWatch => currentCameraMode;
         internal bool UserModeOverrideForFarWatch => userModeOverride;
+        internal bool LastModeChangeByPlayerForFarWatch => lastModeChangeByPlayer;
+        private bool lastModeChangeByPlayer;
         internal bool SuppressAutoModeForFarWatch => suppressAutoModeAfterChainTransfer;
 
         /// <summary>
         /// The far watch's hand-back camera carry (design-far-watch.md 7.7): the near watch that
         /// resumes on the ghost takes the far watch's watch camera mode and its player override,
-        /// instead of the fresh entry's altitude choice. The camera target follows the mode. The
+        /// instead of the fresh entry's orbit-class choice. The camera target follows the mode. The
         /// far watch's automatic-mode hold after a chain transfer is carried too: the fresh entry
-        /// cleared it, and without it the first frame's altitude choice switched the mode back and
+        /// cleared it, and without it the first frame's automatic choice switched the mode back and
         /// restored the fresh entry's framing over the carried view (FW-2, 2026-11-29_2349).
         /// </summary>
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride,
@@ -2989,7 +3001,7 @@ namespace Parsek
             WatchCameraMode before = currentCameraMode;
             userModeOverride = userOverride;
             suppressAutoModeAfterChainTransfer = suppressAutoMode;
-            watchAltitudeFirstReadingKeepsMode = true;
+            watchOrbitFirstReadingKeepsMode = true;
             if (mode != currentCameraMode)
             {
                 currentCameraMode = mode;
@@ -3004,7 +3016,7 @@ namespace Parsek
 
         /// <summary>
         /// Toggles between Free and HorizonLocked camera modes (V). The player's choice holds
-        /// until the next V press or the next altitude boundary change (7.7).
+        /// until the next V press or the next orbit class change (7.7).
         /// </summary>
         internal void ToggleCameraMode()
         {
@@ -3029,24 +3041,26 @@ namespace Parsek
 
         /// <summary>
         /// Puts the watch camera in <paramref name="nextMode"/>, for a V press or the automatic
-        /// switch at the altitude boundary: the outgoing mode's view is remembered, the incoming
-        /// one's restored (else the target framing), the near watch places the view in the held
-        /// frame and the far watch flips the drone's frame with the view carried (7.7).
+        /// switch by the orbit class: the outgoing mode's view is remembered, the incoming one's
+        /// restored (else the target framing), and the view eases from the one on screen to it
+        /// (the near watch in the held frame, the far watch in the drone's frame, 7.7).
         /// </summary>
         private void ChangeWatchCameraMode(GhostPlaybackState state, WatchCameraMode nextMode, bool byPlayer)
         {
             WatchCameraMode previousMode = currentCameraMode;
+            lastModeChangeByPlayer = byPlayer;
             Vector3 viewOffset = Vector3.zero;
             bool hasViewOffset = nearFrameHoldActive && TryReadNearWatchViewOffset(out viewOffset);
-            if (TryCaptureActiveWatchCameraState(out var previousModeState))
-                RememberWatchCameraStateAsTargetRelative(previousModeState);
+            // The outgoing mode keeps the view an ease under way was going to (RememberCurrent...).
+            RememberCurrentWatchCameraState();
+            StopNearModeEase("mode-changed", log: true);
             if (byPlayer)
             {
                 userModeOverride = true;
                 // The player's press is the set point: no first-reading switch waiting behind an
                 // SOI turn or a hand-back may undo it.
-                watchAltitudeModeCheckPending = false;
-                watchAltitudeFirstReadingKeepsMode = false;
+                watchOrbitModeCheckPending = false;
+                watchOrbitFirstReadingKeepsMode = false;
             }
             suppressAutoModeAfterChainTransfer = false;
             currentCameraMode = nextMode;
@@ -3057,21 +3071,23 @@ namespace Parsek
                 state,
                 nextMode,
                 modeOverride: userModeOverride,
-                logContext: byPlayer ? "toggle-restore" : "altitude-restore");
+                logContext: byPlayer ? "toggle-restore" : "orbit-restore");
             if (!remembered)
                 ApplyCameraTarget(state);
-            // A near watch holds the frame of the mode (7.7): place the view in it with no blend.
-            PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, byPlayer ? "toggle" : "altitude");
-            // A far watch holds the drone's frame and flips it here (7.7); its view is placed in
-            // the new frame after the near watch's restore, which knows only the ghost's rotation.
+            // A near watch holds the frame of the mode (7.7): the frame applies at once and the
+            // view eases from the one on screen to the mode's.
+            PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? "toggle" : "orbit");
+            // A far watch holds the drone's frame and flips it here (7.7); its view eases in the
+            // new frame after the near watch's restore, which knows only the ghost's rotation.
             if (host != null)
                 host.ApplyFarWatchCameraModeToggle(previousMode, nextMode);
+            // The new mode keeps the view its ease is going to, not the ease's first frame.
             RememberCurrentWatchCameraState();
         }
 
         /// <summary>
-        /// Updates the horizonProxy rotation and steps the altitude zone each frame (the
-        /// automatic mode switch runs only when the zone changes, 7.7).
+        /// Updates the horizonProxy rotation and steps the orbit class each frame (the automatic
+        /// mode switch runs only when the class changes, 7.7).
         /// Called from UpdateWatchCamera after the camera position is driven.
         /// </summary>
         private void UpdateHorizonProxy(GhostPlaybackState state)
@@ -3085,131 +3101,147 @@ namespace Parsek
             if (body != null)
             {
                 UpdateHorizonProxyRotation(state, body);
-                StepWatchAltitudeZone(state, body);
+                StepWatchOrbitClass(state, body);
             }
         }
 
-        private void ResetWatchAltitudeZone()
+        private void ResetWatchOrbitClass()
         {
-            watchAltitudeModeCheckPending = false;
-            watchAltitudeZone = WatchAltitudeZone.Unknown;
-            watchAltitudeZoneBody = null;
-            watchAltitudeSuborbital = null;
+            watchOrbitModeCheckPending = false;
+            watchOrbitClass = WatchOrbitClass.Unknown;
+            watchOrbitClassBody = null;
+        }
+
+        /// <summary>One reading of the watched ghost's path for stock's camera rule.</summary>
+        private struct WatchOrbitReading
+        {
+            public bool Landed;
+            public double Eccentricity;
+            public double PeriapsisAltitude;
+            public double PeriapsisPressureAtm;
+            public double Altitude;
         }
 
         /// <summary>
-        /// The watched ghost's zone this frame (<see cref="WatchCameraAltitudeSwitch"/>), from
-        /// <paramref name="previous"/> and the suborbital answer it carries.
+        /// The watched ghost's orbit class this frame (<see cref="WatchCameraOrbitSwitch"/>) from
+        /// <paramref name="previous"/>.
         /// </summary>
-        private static WatchAltitudeZone ReadWatchAltitudeZone(GhostPlaybackState state, CelestialBody body,
-            WatchAltitudeZone previous, ref bool? suborbital, out double boundary, out double periapsisAltitude)
+        private static WatchOrbitClass ReadWatchOrbitClass(GhostPlaybackState state, CelestialBody body,
+            WatchOrbitClass previous, out WatchOrbitReading reading)
         {
-            periapsisAltitude = double.NaN;
-            boundary = WatchCameraAltitudeSwitch.BoundaryMeters(body.atmosphere, body.atmosphereDepth,
-                body.atmosphere ? 0.0 : FlightRecorder.ComputeApproachAltitude(body));
-            bool read = TryReadGhostPeriapsisAltitude(state, body, out periapsisAltitude);
-            if (body.atmosphere)
+            reading = new WatchOrbitReading
             {
-                // Under the top of an atmosphere every path's periapsis is under it too.
-                suborbital = true;
-            }
-            else
-            {
-                double maxTerrain = body.pqsController != null ? body.pqsController.radiusMax - body.Radius : 0.0;
-                suborbital = WatchCameraAltitudeSwitch.StepSuborbital(suborbital, read, periapsisAltitude,
-                    WatchCameraAltitudeSwitch.SuborbitalCeilingMeters(false, 0.0, maxTerrain));
-            }
-            return WatchCameraAltitudeSwitch.StepZone(previous, state.lastInterpolatedAltitude, boundary, suborbital.Value);
+                Landed = state.lastInterpolatedSurfaceVelocitySource == GhostSurfaceVelocitySource.SurfaceHold,
+                Eccentricity = double.NaN,
+                PeriapsisAltitude = double.NaN,
+                PeriapsisPressureAtm = double.NaN,
+                Altitude = state.lastInterpolatedAltitude,
+            };
+            TryReadGhostOrbitShape(state, body, out reading.PeriapsisAltitude, out reading.Eccentricity);
+            Func<double, double> pressureAtm = alt => ReadStaticPressureAtm(body, alt);
+            if (!double.IsNaN(reading.PeriapsisAltitude) && reading.PeriapsisAltitude > 0.0)
+                reading.PeriapsisPressureAtm = pressureAtm(reading.PeriapsisAltitude);
+            return WatchCameraOrbitSwitch.StepClass(previous, reading.Landed, reading.Eccentricity,
+                reading.PeriapsisAltitude, reading.Altitude, body.Radius, pressureAtm);
         }
 
-        /// <summary>The zone a watch entering <paramref name="state"/> reads, with no history.</summary>
-        private WatchAltitudeZone ReadFreshWatchAltitudeZone(GhostPlaybackState state)
+        /// <summary>Stock's static pressure at <paramref name="altitude"/> in atmospheres: 0 on an airless body or above the air.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadStaticPressureAtm(CelestialBody body, double altitude)
+        {
+            if (body == null || !body.atmosphere || double.IsNaN(altitude) || altitude >= body.atmosphereDepth)
+                return 0.0;
+            return FlightGlobals.getStaticPressure(altitude, body) * WatchCameraOrbitSwitch.KpaToAtmospheres;
+        }
+
+        /// <summary>The class a watch entering <paramref name="state"/> reads, with no history.</summary>
+        private WatchOrbitClass ReadFreshWatchOrbitClass(GhostPlaybackState state)
         {
             CelestialBody body = ResolveBody(state);
             if (state == null || body == null)
-                return WatchAltitudeZone.Unknown;
-            bool? suborbital = null;
-            return ReadWatchAltitudeZone(state, body, WatchAltitudeZone.Unknown, ref suborbital, out _, out _);
+                return WatchOrbitClass.Unknown;
+            return ReadWatchOrbitClass(state, body, WatchOrbitClass.Unknown, out _);
         }
 
         /// <summary>
-        /// The two-body periapsis height of the ghost's path, from its position and surface
-        /// velocity (inertial = surface + the body's rotation at the ghost). False without a
-        /// surface velocity.
+        /// The two-body periapsis height and eccentricity of the ghost's path, from its position
+        /// and surface velocity (inertial = surface + the body's rotation at the ghost). False
+        /// without a surface velocity.
         /// </summary>
-        private static bool TryReadGhostPeriapsisAltitude(GhostPlaybackState state, CelestialBody body,
-            out double periapsisAltitude)
+        private static bool TryReadGhostOrbitShape(GhostPlaybackState state, CelestialBody body,
+            out double periapsisAltitude, out double eccentricity)
         {
             periapsisAltitude = double.NaN;
+            eccentricity = double.NaN;
             if (state == null || state.cameraPivot == null
                 || state.lastInterpolatedSurfaceVelocitySource == GhostSurfaceVelocitySource.None)
                 return false;
             Vector3d pos = state.cameraPivot.position;
             Vector3d r = pos - body.position;
             Vector3d v = (Vector3d)state.lastInterpolatedSurfaceVelocity + body.getRFrmVel(pos);
-            return WatchCameraAltitudeSwitch.TryPeriapsisAltitude(r.x, r.y, r.z, v.x, v.y, v.z,
-                body.gravParameter, body.Radius, out periapsisAltitude);
+            return WatchCameraOrbitSwitch.TryOrbitShape(r.x, r.y, r.z, v.x, v.y, v.z,
+                body.gravParameter, body.Radius, out periapsisAltitude, out eccentricity);
         }
 
         /// <summary>
-        /// Steps the watched ghost's altitude zone and, when it changes, switches the camera mode
-        /// it asks for (owner rulings 2026-12-14, 7.7): above the boundary HorizonLocked becomes
-        /// Free, on a suborbital path below it Free becomes HorizonLocked; near and far watch
-        /// alike, whatever the player chose with V before. A first reading (a new ghost, a jump,
-        /// a body change) also brings the mode in line with the zone; after a body change it waits
-        /// for the far watch's SOI turn to end, which is that change's set point.
+        /// Steps the watched ghost's orbit class and, when it changes, switches the camera mode it
+        /// asks for (owner ruling 2026-12-14 21:24Z, stock's rule, 7.7): Orbital makes
+        /// HorizonLocked Free, Surface makes Free HorizonLocked; near and far watch alike, whatever
+        /// the player chose with V before. A first reading (a new ghost, a jump, a body change)
+        /// also brings the mode in line with the class; after a body change it waits for the far
+        /// watch's SOI turn to end, which is that change's set point.
         /// </summary>
-        private void StepWatchAltitudeZone(GhostPlaybackState state, CelestialBody body)
+        private void StepWatchOrbitClass(GhostPlaybackState state, CelestialBody body)
         {
             string bodyName = body.bodyName;
             bool bodyChanged = false;
-            if (watchAltitudeZone != WatchAltitudeZone.Unknown
-                && !string.Equals(bodyName, watchAltitudeZoneBody, StringComparison.Ordinal))
+            if (watchOrbitClass != WatchOrbitClass.Unknown
+                && !string.Equals(bodyName, watchOrbitClassBody, StringComparison.Ordinal))
             {
-                ParsekLog.Info("CameraFollow", "Watch camera altitude zone read afresh: body "
-                    + (watchAltitudeZoneBody ?? "?") + " -> " + bodyName);
-                ResetWatchAltitudeZone();
+                ParsekLog.Info("CameraFollow", "Watch camera orbit class read afresh: body "
+                    + (watchOrbitClassBody ?? "?") + " -> " + bodyName);
+                ResetWatchOrbitClass();
                 bodyChanged = true;
             }
-            WatchAltitudeZone from = watchAltitudeZone;
-            WatchAltitudeZone to = ReadWatchAltitudeZone(state, body, from, ref watchAltitudeSuborbital,
-                out double boundary, out double periapsisAltitude);
-            watchAltitudeZone = to;
-            watchAltitudeZoneBody = bodyName;
+            WatchOrbitClass from = watchOrbitClass;
+            WatchOrbitClass to = ReadWatchOrbitClass(state, body, from, out WatchOrbitReading reading);
+            watchOrbitClass = to;
+            watchOrbitClassBody = bodyName;
             bool soiTurn = host != null && host.IsFarWatchSoiTurnActive;
             if (to == from)
             {
                 // A first reading taken during the far watch's SOI turn waits for the turn's end:
                 // the turn is that change's set point, and a mode switch would stop it.
-                if (!watchAltitudeModeCheckPending || soiTurn)
+                if (!watchOrbitModeCheckPending || soiTurn)
                     return;
-                watchAltitudeModeCheckPending = false;
-                from = WatchAltitudeZone.Unknown;
+                watchOrbitModeCheckPending = false;
+                from = WatchOrbitClass.Unknown;
             }
             else
             {
-                ParsekLog.Info("CameraFollow", WatchCameraAltitudeSwitch.FormatZoneLine(from, to, currentCameraMode,
-                    state.lastInterpolatedAltitude, boundary, periapsisAltitude, bodyName));
-                watchAltitudeModeCheckPending = false;
-                if (from == WatchAltitudeZone.Unknown && watchAltitudeFirstReadingKeepsMode)
+                ParsekLog.Info("CameraFollow", WatchCameraOrbitSwitch.FormatClassLine(from, to, currentCameraMode,
+                    reading.Eccentricity, reading.PeriapsisAltitude, reading.PeriapsisPressureAtm, reading.Altitude, bodyName));
+                watchOrbitModeCheckPending = false;
+                if (from == WatchOrbitClass.Unknown && watchOrbitFirstReadingKeepsMode)
                 {
-                    watchAltitudeFirstReadingKeepsMode = false;
-                    ParsekLog.Info("CameraFollow", "Watch camera altitude zone: first reading after the far watch hand-back keeps the carried mode "
+                    watchOrbitFirstReadingKeepsMode = false;
+                    ParsekLog.Info("CameraFollow", "Watch camera orbit class: first reading after the far watch hand-back keeps the carried mode "
                         + currentCameraMode);
                     return;
                 }
-                watchAltitudeFirstReadingKeepsMode = false;
-                if (from == WatchAltitudeZone.Unknown && (soiTurn || bodyChanged))
+                watchOrbitFirstReadingKeepsMode = false;
+                if (from == WatchOrbitClass.Unknown && (soiTurn || bodyChanged))
                 {
-                    watchAltitudeModeCheckPending = true;
+                    watchOrbitModeCheckPending = true;
                     return;
                 }
             }
-            if (!WatchCameraAltitudeSwitch.TryModeForZoneChange(from, to, currentCameraMode, out WatchCameraMode next))
+            if (!WatchCameraOrbitSwitch.TryModeForClassChange(from, to, currentCameraMode, out WatchCameraMode next))
                 return;
             bool farWatch = host != null && host.IsFarWatchRunningForWatch;
-            ParsekLog.Info("CameraFollow", WatchCameraAltitudeSwitch.FormatSwitchLine(currentCameraMode, next,
-                from, to, state.lastInterpolatedAltitude, boundary, periapsisAltitude, bodyName, farWatch));
+            ParsekLog.Info("CameraFollow", WatchCameraOrbitSwitch.FormatSwitchLine(currentCameraMode, next,
+                from, to, reading.Eccentricity, reading.PeriapsisAltitude, reading.PeriapsisPressureAtm,
+                reading.Altitude, bodyName, farWatch));
             ChangeWatchCameraMode(state, next, byPlayer: false);
         }
 
@@ -3455,12 +3487,11 @@ namespace Parsek
             // Preserve camera mode across chain transfers — user's V toggle should stick
             var preservedCameraMode = currentCameraMode;
             bool preservedModeOverride = userModeOverride;
-            // The altitude zone carries across a chain transfer: the next segment continues
-            // the same flight, so only a real crossing on it switches the mode (7.7).
-            WatchAltitudeZone preservedZone = watchAltitudeZone;
-            string preservedZoneBody = watchAltitudeZoneBody;
-            bool? preservedSuborbital = watchAltitudeSuborbital;
-            bool preservedModeCheckPending = watchAltitudeModeCheckPending;
+            // The orbit class carries across a chain transfer: the next segment continues
+            // the same flight, so only a real class change on it switches the mode (7.7).
+            WatchOrbitClass preservedOrbitClass = watchOrbitClass;
+            string preservedOrbitClassBody = watchOrbitClassBody;
+            bool preservedModeCheckPending = watchOrbitModeCheckPending;
 
             // The session keeps following the vessel it started on across the transfer.
             string preservedIdentityGuid = watchedIdentityGuid;
@@ -3489,10 +3520,9 @@ namespace Parsek
             savedCameraHeading = preservedHeading;
             currentCameraMode = preservedCameraMode;
             userModeOverride = preservedModeOverride;
-            watchAltitudeZone = preservedZone;
-            watchAltitudeZoneBody = preservedZoneBody;
-            watchAltitudeSuborbital = preservedSuborbital;
-            watchAltitudeModeCheckPending = preservedModeCheckPending;
+            watchOrbitClass = preservedOrbitClass;
+            watchOrbitClassBody = preservedOrbitClassBody;
+            watchOrbitModeCheckPending = preservedModeCheckPending;
             suppressAutoModeAfterChainTransfer = !preservedModeOverride;
             hasRememberedFreeCameraState = preservedHasRememberedFreeCameraState;
             rememberedFreeCameraState = preservedFreeCameraState;
@@ -3736,6 +3766,7 @@ namespace Parsek
             // Update horizon proxy rotation and auto-detect camera mode
             UpdateHorizonProxy(state);
             TickNearWatchFrameCarry();
+            TickNearModeEase();
             LogWatchTargetMismatch(state);
             LogWatchFocusStateChanged(state);
         }
