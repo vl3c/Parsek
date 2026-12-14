@@ -883,7 +883,11 @@ namespace Parsek.Display
             string id = rec.RecordingId;
             if (string.IsNullOrEmpty(id)) return;
 
-            long hash = ComputeContentHash(rec);
+            // A coast bridge that appears after the first build (its body resolved later)
+            // changes the legs, so its count joins the hash.
+            List<OrbitSegment> coastBridges = CoastBridgePlayback.Bridges(rec);
+            long hash = ComputeContentHash(rec)
+                ^ ((long)(coastBridges != null ? coastBridges.Count : 0) << 48);
             if (polylineCache.TryGetValue(id, out var existing)
                 && existing.contentHash == hash)
             {

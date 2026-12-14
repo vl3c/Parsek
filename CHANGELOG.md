@@ -148,6 +148,8 @@ All notable changes to Parsek are documented here.
   about two metres in the air. (PLACED-PART-SPAWN-FLOATS)
 - **Quickloading past a split flight no longer spawns a second copy of its vessel;** a copy an
   older build left is removed on the next Space Center load. (CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9)
+- **A ghost no longer flies straight through a moon where its recording has a gap;** it follows
+  its orbit, in flight and on the map, also in old saves. (REWATCH-COAST-THROUGH-BODY)
 
 ### Map view and Tracking Station
 

@@ -628,7 +628,19 @@ namespace Parsek.MapRender
             // per-frame skip decision uses the SAME resolve - not a second Ut->window mapping.
             chainHasReaimedSegments = !ReferenceEquals(effective, recorded);
 
-            ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex);
+            // Not re-aimed: the recorded segments plus any unrecorded coast bridge, so a hole
+            // between two recorded space sections is a conic, not a traced chord through the body
+            // (todo REWATCH-COAST-THROUGH-BODY). The same list reference when there is no bridge;
+            // the bridge count joins the chain key so a bridge that appears later rebuilds.
+            List<OrbitSegment> playback = chainHasReaimedSegments
+                ? effective
+                : CoastBridgePlayback.PlaybackOrbitSegments(traj);
+            bool bridged = !chainHasReaimedSegments && !ReferenceEquals(playback, recorded);
+            int bridgeCount = bridged ? (playback?.Count ?? 0) - (recorded?.Count ?? 0) : 0;
+            if (bridged)
+                CoastBridgePlayback.NoteMapUse(traj.RecordingId, CoastBridgePlayback.SiteDirector);
+
+            ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex, bridgeCount);
             if (chainByPid.TryGetValue(pid, out CachedChain cached) && cached.Key.Matches(key))
             {
                 chainHasReaimedSegments = cached.HasReaimedSegments;
@@ -640,7 +652,9 @@ namespace Parsek.MapRender
             // recorded Points still source the TracedPath body-relative legs inside ChainAssembler. When the
             // member is a re-aim owner, pass the plan's common ancestor so the in-window heliocentric segment
             // is marked Transfer/isGenerated (cosmetic).
-            IReadOnlyList<OrbitSegment> overrideSegs = chainHasReaimedSegments ? effective : null;
+            IReadOnlyList<OrbitSegment> overrideSegs = chainHasReaimedSegments
+                ? effective
+                : (bridged ? playback : null);
             string reaimAncestor = chainHasReaimedSegments ? ResolveReaimAncestor(units, idx) : null;
             GhostRenderChain chain = ChainAssembler.Build(
                 traj, idx, instanceKey: 0, wStart, wEnd, faithfulFallback: false, surface: surface,
@@ -846,8 +860,18 @@ namespace Parsek.MapRender
             internal static ChainSignatureKey Of(
                 IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex)
             {
+                return Of(traj, wStart, wEnd, windowIndex, 0);
+            }
+
+            /// <summary>
+            /// The key with <paramref name="bridgeCount"/> unrecorded coast bridges counted with
+            /// the recorded orbit segments (0 reads exactly as the recording alone).
+            /// </summary>
+            internal static ChainSignatureKey Of(
+                IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex, int bridgeCount)
+            {
                 return new ChainSignatureKey(traj.RecordingId, wStart, wEnd,
-                    traj.OrbitSegments?.Count ?? 0, traj.Points?.Count ?? 0, windowIndex);
+                    (traj.OrbitSegments?.Count ?? 0) + bridgeCount, traj.Points?.Count ?? 0, windowIndex);
             }
 
             /// <summary>True when the signature of <paramref name="other"/> is this one's. Pure.</summary>

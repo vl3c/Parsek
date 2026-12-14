@@ -61,6 +61,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 "BodyTransitionSequenceCacheStartBodyName", "BodyTransitionSequenceCacheLastPointBodyName",
                 "cachedPreReFlyAnchorRecordingSessionId", "cachedPreReFlyAnchorRecording",
                 "CachedStats", "CachedStatsPointCount")
+            .NotPersisted("playback-only coast bridges over unrecorded holes, rebuilt from the sections "
+                + "on demand and never written (todo REWATCH-COAST-THROUGH-BODY)", "CoastBridgeCache")
             .NotPersisted("one-frame marker for the finalize that follows a committed-copy repair",
                 "RestoredFromCommittedTreeThisFrame")
             .NotPersisted("marks a transient serializer-only Recording, never a stored one",

@@ -1308,6 +1308,40 @@ namespace Parsek
             };
         }
 
+        /// <summary>
+        /// The other end of <see cref="TwoBodyOrbit.TryCreateFromSegmentStoredFrame"/>: writes an
+        /// orbit whose state vectors were given in the STORED element frame (z = the body's polar
+        /// axis, a point's longitude = body-fixed longitude + <c>rotationAngle(ut)</c>, the
+        /// relation <see cref="TrajectoryMath.BoundaryFrame"/> documents) out as a KSP-native
+        /// segment. No <c>Planetarium.Zup</c> angle is read or added: the stored frame already
+        /// measures the LAN from <c>Planetarium.right</c>, so the elements are time-stable and
+        /// a stock <c>Orbit</c> built from them places the conic where the recorded body-fixed
+        /// samples were. Never feed it states from stock's state frame (those go through
+        /// <see cref="CreateSegment"/>). <c>isPredicted</c> is false and the orbital-frame
+        /// rotation is left at its "no data" default. Pure.
+        /// </summary>
+        internal static OrbitSegment CreateSegmentStoredFrame(
+            TwoBodyOrbit orbit,
+            string bodyName,
+            double startUT,
+            double endUT)
+        {
+            return new OrbitSegment
+            {
+                startUT = startUT,
+                endUT = endUT,
+                inclination = orbit.Inclination * RadToDeg,
+                eccentricity = orbit.Eccentricity,
+                semiMajorAxis = orbit.SemiMajorAxis,
+                longitudeOfAscendingNode = NormalizeAngle(orbit.LongitudeOfAscendingNode) * RadToDeg,
+                argumentOfPeriapsis = orbit.ArgumentOfPeriapsis * RadToDeg,
+                meanAnomalyAtEpoch = orbit.MeanAnomalyAtEpoch,
+                epoch = orbit.Epoch,
+                bodyName = bodyName,
+                isPredicted = false
+            };
+        }
+
         private static EventCandidate ChooseEarliestEvent(
             EventCandidate? localCutoff,
             EventCandidate? childEntry,

@@ -545,6 +545,14 @@ namespace Parsek
                 // below; reference-identical to rec.OrbitSegments for every non-re-aim member.
                 List<OrbitSegment> effectiveSegments = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                     idx, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits);
+                // Not re-aimed: the recorded segments plus any unrecorded coast bridge, so a hole
+                // between two recorded space sections is drawn on its conic (todo
+                // REWATCH-COAST-THROUGH-BODY). The same list reference when there is no bridge.
+                if (ReferenceEquals(effectiveSegments, rec.OrbitSegments))
+                {
+                    effectiveSegments = CoastBridgePlayback.PlaybackOrbitSegments(rec);
+                    CoastBridgePlayback.NoteMapUseIfBridged(rec, effectiveSegments, CoastBridgePlayback.SiteLifecycle);
+                }
 
                 // LOITER-GAP map-presence clamp (re-aim looped LANDING destination loiter): the descent-trigger
                 // TRANSFER member's recorded loop clock (effUT) sweeps the parking conic up to its end
@@ -1109,6 +1117,20 @@ namespace Parsek
                             toExitStateVector.Add(idx);
                             continue;
                         }
+                    }
+
+                    // An unrecorded coast hole: the bracket point is the hole's first edge, so a
+                    // state-vector reseed would hold the icon there (or draw it off the conic the
+                    // ghost flies). Drive the map orbit from the bridge conic; the ghost stays
+                    // state-vector tracked and the next recorded sample takes it back.
+                    if (CoastBridgePlayback.TryGetBridgeAtUT(traj, effUT, out OrbitSegment bridgeSegment, out _))
+                    {
+                        GhostMapPresence.UpdateGhostOrbitForRecording(
+                            idx, bridgeSegment,
+                            loopEpochShiftSeconds: loopEpochShiftSeconds,
+                            effectiveOrbitSegments: CoastBridgePlayback.PlaybackOrbitSegments(traj));
+                        CoastBridgePlayback.NoteMapUse(traj.RecordingId, CoastBridgePlayback.SiteLifecycle);
+                        continue;
                     }
 
                     TrajectoryPoint? pt = TrajectoryMath.BracketPointAtUT(traj.Points, effUT, ref cached);
