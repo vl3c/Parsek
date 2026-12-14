@@ -446,6 +446,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ComputeBoundaryDiscontinuity_AcrossAntimeridian_WrapsLongitude()
+        {
+            // MERGER-BDISC-LONGITUDE-WRAP: lon 179.72 -> -179.60 over the Mun is a 0.68 degree
+            // step (about 2.5 km at 10 km altitude), not a 359.32 degree one (about 1300 km).
+            var prev = MakeSection(0, 100, TrackSectionSource.Active,
+                lat: 0.0, lon: 179.0, alt: 10000,
+                endLat: 0.0, endLon: 179.72, endAlt: 10000, bodyName: "Mun");
+            var next = MakeSection(100, 200, TrackSectionSource.Background,
+                lat: 0.0, lon: -179.60, alt: 10000, bodyName: "Mun");
+
+            float disc = SessionMerger.ComputeBoundaryDiscontinuity(prev, next);
+
+            Assert.True(disc > 2400f && disc < 2600f,
+                $"Expected ~2492m across the meridian, got {disc}");
+        }
+
+        [Fact]
         public void ComputeBoundaryDiscontinuity_SamePosition_ZeroMeters()
         {
             var prev = MakeSection(0, 100, TrackSectionSource.Active,
