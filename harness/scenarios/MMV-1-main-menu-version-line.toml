@@ -28,7 +28,7 @@ id = "MMV-1-main-menu-version-line"
 tier = "nightly"
 description = "Main menu version line: after a boot and again after Quit to Main Menu (eva2-lko-crewed, no recording), stock's bottom-right version readout ends with '<version> Parsek' in stock's own text, photographed at the main menu."
 instanceProfile = "stock-minimal"
-tags = ["MMV-1", "main-menu", "ui", "screenshots", "stock-ui"]
+tags = ["MMV-1", "main-menu", "ui", "screenshots", "stock-ui", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

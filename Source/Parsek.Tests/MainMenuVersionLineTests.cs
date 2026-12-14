@@ -6,7 +6,9 @@ namespace Parsek.Tests
     /// <summary>
     /// The main menu's "&lt;version&gt; Parsek" line (owner request 2026-12-14): its DLC-entry
     /// shape, and that it lands as the last line of stock's readout with no DLC, one or both.
-    /// The stock texts below are what <c>VersionReadout.Start</c> builds (decompiled, KSP 1.12.5).
+    /// The stock texts below follow <c>VersionReadout.Start</c> (decompiled, KSP 1.12.5); its
+    /// expansion string can put the separator before the first DLC too, so the DLC cells start
+    /// with "\n\n" after the KSP line and the other-mod cell with one; the line goes last either way.
     /// </summary>
     public class MainMenuVersionLineTests
     {
@@ -30,14 +32,14 @@ namespace Parsek.Tests
         [Fact]
         public void AppendLine_BothDlcs_GoesUnderBreakingGround()
         {
-            string stock = KspLine + "\n1.12.1 Making History \n1.7.1 Breaking Ground ";
+            string stock = KspLine + "\n\n1.12.1 Making History \n1.7.1 Breaking Ground ";
             Assert.Equal(stock + "\n1.0.5 Parsek ", MainMenuVersionLine.AppendLine(stock, "1.0.5 Parsek "));
         }
 
         [Fact]
         public void AppendLine_OneDlc_GoesUnderThatDlc()
         {
-            string stock = KspLine + "\n1.12.1 Making History ";
+            string stock = KspLine + "\n\n1.12.1 Making History ";
             Assert.Equal(stock + "\n1.0.5 Parsek ", MainMenuVersionLine.AppendLine(stock, "1.0.5 Parsek "));
         }
 
