@@ -198,33 +198,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The bearing (degrees from north toward east) of <paramref name="horizonDir"/>, a
-        /// direction in the horizon basis of <see cref="ToHorizon"/>; false when it has no
-        /// horizontal part.
+        /// Degrees the held camera may turn from its last set point before the still check logs
+        /// it (7.7): stock's own frame-to-frame float noise stays far under it.
         /// </summary>
-        internal static bool TryHorizonBearingDeg(Vector3 horizonDir, out float bearingDeg)
-        {
-            bearingDeg = 0f;
-            double hl = Math.Sqrt((double)horizonDir.x * horizonDir.x + (double)horizonDir.z * horizonDir.z);
-            if (!(hl > 1e-6) || double.IsInfinity(hl))
-                return false;
-            bearingDeg = (float)(Math.Atan2(horizonDir.x, horizonDir.z) * 180.0 / Math.PI);
-            return true;
-        }
+        internal const float StillDriftDeg = 1f;
 
         /// <summary>
-        /// HorizonLocked in a far watch (7.7, owner 2026-12-13): the camera turns with the ghost's
-        /// direction of travel. Stock's camHdg in the held surface-north frame is a bearing from
-        /// north toward east, so the travel bearing's turn since the last frame (wrapped to
-        /// +-180 degrees) is added to it; the player's own turn stays in it.
+        /// The still check's test: a heading turn of more than <see cref="StillDriftDeg"/>, or the
+        /// pitch lowered by more than that. A raised pitch alone is not drift: stock's
+        /// <c>FlightCamera.UpdateCameraTransform</c> raises <c>camPitch</c> by itself to keep the
+        /// camera above the terrain or the sea.
         /// </summary>
-        internal static float FollowTravelHeadingRad(float camHdgRad, float lastBearingDeg, float bearingDeg)
+        internal static bool IsStillDrift(float dPitchDeg, float dHdgDeg)
         {
-            double d = bearingDeg - lastBearingDeg;
-            d -= 360.0 * Math.Round(d / 360.0);
-            if (double.IsNaN(d) || double.IsInfinity(d))
-                return camHdgRad;
-            return (float)(camHdgRad + d * Math.PI / 180.0);
+            if (float.IsNaN(dPitchDeg) || float.IsNaN(dHdgDeg))
+                return false;
+            return dPitchDeg < -StillDriftDeg || Math.Abs(dHdgDeg) > StillDriftDeg;
         }
 
         /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>

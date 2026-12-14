@@ -328,8 +328,9 @@ forbidden = [
   "[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\)",
   # The map vessel of A stays through the gap (the Mun watch lost it at its last orbit segment).
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?destroy: rec=\\1 [^\\r\\n]*reason=left-orbit-segments",
-  # The far watch keeps the player's view: no altitude mode switch, no map-view distance.
-  "(?s)MISSIONMARK label=fw22-far-start (?:(?!MISSIONMARK label=fw22-far-done )[\\s\\S])*?Watch camera auto-switched to",
+  # The far watch keeps the player's view: the camera never turns between set points
+  # (design-far-watch.md 7.7, owner 2026-12-14), no map-view distance.
+  "(?s)MISSIONMARK label=fw22-far-start (?:(?!MISSIONMARK label=fw22-far-done )[\\s\\S])*?far watch camera moved with no set point",
   "segment-apply\\)[^\\r\\n]*distance=150000",
   "drone keeps its last follow orbit",
   "end orbit state failed",

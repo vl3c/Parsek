@@ -87,22 +87,12 @@ namespace Parsek
             // Keep the watch camera available through typical ascent/coast ghosts
             // without letting it stay latched to whole-orbit distant playback.
             internal const float DefaultWatchCameraCutoffKm = 300f;
-            internal const double AirlessWatchHorizonLockAltitudeMeters = 50000.0;
 
             internal static float GetWatchCameraCutoffKm()
                 => DefaultWatchCameraCutoffKm;
 
             internal static double GetWatchCameraCutoffMeters()
                 => GetWatchCameraCutoffKm() * 1000.0;
-
-            internal static bool ShouldAutoHorizonLock(
-                bool hasAtmosphere, double atmosphereDepth, double altitudeMeters)
-            {
-                double threshold = hasAtmosphere
-                    ? atmosphereDepth
-                    : AirlessWatchHorizonLockAltitudeMeters;
-                return altitudeMeters < threshold;
-            }
 
             /// <summary>
             /// The ghost terrain floor inside the physics bubble: a ghost origin is kept at

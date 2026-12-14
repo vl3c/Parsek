@@ -378,20 +378,6 @@ namespace Parsek.Tests
 
         // ---------------------------------------------------------------- camera
 
-        // catches: the far watch auto-switching the camera mode (the Mun watch's switch to
-        // HorizonLocked at 50 km), or the near watch losing its altitude choice.
-        [Theory]
-        [InlineData(false, false, false, true)]
-        [InlineData(false, false, true, false)]
-        [InlineData(true, false, false, false)]
-        [InlineData(false, true, false, false)]
-        [InlineData(true, true, true, false)]
-        public void AutoModeSelection_NeverDuringAFarWatch(bool userOverride, bool chainHeld, bool farWatch, bool want)
-        {
-            Assert.Equal(want, WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(
-                userOverride, chainHeld, farWatch));
-        }
-
         // catches: a capture in map view reading the parked flight camera (stock's 150 km
         // maximum distance applied to the next ghost at the coast hand-over).
         [Theory]
@@ -426,7 +412,9 @@ namespace Parsek.Tests
         }
 
         // catches: the capture reading the live flight camera in map view again, the map
-        // tracker not running each watch frame, or the far watch's auto-mode hold dropped.
+        // tracker not running each watch frame, or the altitude switch running every frame
+        // instead of at a zone change (owner rulings 2026-12-14: the camera changes only at a
+        // set point; near and far watch alike).
         [Fact]
         public void SourceGate_CameraCaptureAndAutoModeRules()
         {
@@ -437,9 +425,20 @@ namespace Parsek.Tests
             string update = Body(src, "internal void UpdateWatchCamera()");
             Assert.Contains("TrackWatchMapViewCamera();", update);
             string horizon = Body(src, "private void UpdateHorizonProxy(");
-            Assert.Contains("host.IsFarWatchRunningForWatch", horizon);
-            Assert.Contains("farWatchRunning)", horizon);
-            Assert.Contains("Watch camera auto-mode held during the far watch", horizon);
+            Assert.Contains("StepWatchAltitudeZone(state, body);", horizon);
+            Assert.DoesNotContain("ChangeWatchCameraMode(", horizon);
+            string step = Body(src, "private void StepWatchAltitudeZone(");
+            int unchanged = step.IndexOf("if (to == from)", System.StringComparison.Ordinal);
+            int change = step.IndexOf("ChangeWatchCameraMode(state, next, byPlayer: false);", System.StringComparison.Ordinal);
+            Assert.True(unchanged >= 0 && change > unchanged, "the mode changes only after a zone change");
+            Assert.Contains("ResetWatchAltitudeZone();", step);
+            // A chain transfer exits and re-enters the watch; the zone must survive it, or the
+            // crossing that happens at a seam (MRW-5's ascent ends at 70 km) never switches.
+            string transfer = Body(src, "internal bool TransferWatchToNextSegment(");
+            int exit = transfer.IndexOf("ExitWatchMode(skipCameraRestore: true);", System.StringComparison.Ordinal);
+            int keep = transfer.IndexOf("WatchAltitudeZone preservedZone = watchAltitudeZone;", System.StringComparison.Ordinal);
+            int put = transfer.IndexOf("watchAltitudeZone = preservedZone;", System.StringComparison.Ordinal);
+            Assert.True(keep >= 0 && exit > keep && put > exit, "the transfer carries the altitude zone");
         }
 
         // ---------------------------------------------------------------- helpers

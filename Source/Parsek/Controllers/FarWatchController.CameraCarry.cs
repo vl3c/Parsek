@@ -102,16 +102,19 @@ namespace Parsek
         private string lastStockDroneFrameKey;
 
         // The angles the player last had in each watch camera mode during this hold (V, 7.7):
-        // stock's camPitch / camHdg in the held surface-north frame, so relative to the ground;
-        // HorizonLocked's heading is kept relative to the ghost's direction of travel.
+        // stock's camPitch / camHdg in the held frame (HorizonLocked the ghost's surface north,
+        // Free the stars), so a mode comes back facing the way the player left it.
         private bool toggleViewFreeValid, toggleViewLockedValid;
         private float toggleViewFreePitch, toggleViewFreeHdg, toggleViewLockedPitch, toggleViewLockedHdg;
 
-        // HorizonLocked's travel bearing (degrees from north) last frame, and the target it was read from.
-        private bool travelBearingValid;
-        private bool toggleViewLockedHdgRelative;
-        private float travelBearingDeg;
-        private Transform travelBearingTarget;
+        // The still check (7.7, owner 2026-12-14: the camera moves only at a set point): the
+        // angles at the last set point, the target and mode they belong to, and the frame Parsek
+        // last wrote the camera's angles itself.
+        private bool stillRefValid;
+        private float stillRefPitch, stillRefHdg;
+        private Transform stillRefTarget;
+        private WatchCameraMode stillRefMode;
+        private int cameraSetPointFrame = -10;
 
         // The camera as the last LateUpdate left it, for a V press: the near watch's own toggle
         // restore moves the camera before the far watch sees the press.
@@ -145,8 +148,7 @@ namespace Parsek
             viewSampleValid = false;
             holdStartCarryPending = false;
             freeNearGround = false;
-            travelBearingValid = false;
-            travelBearingTarget = null;
+            stillRefValid = false;
             soiSwingLastBody = null;
             soiLastOffsetValid = false;
             soiSwingActive = false;
@@ -262,7 +264,7 @@ namespace Parsek
             if (soiSwingActive)
             {
                 soiSwingActive = false;
-                ParsekLog.Info(CameraTag, "far watch camera SOI turn stopped: V pressed");
+                ParsekLog.Info(CameraTag, "far watch camera SOI turn stopped: the watch camera mode changed");
             }
             bool sampled = viewSampleValid && viewSampleMode == from;
             float fromPitch = sampled ? viewSamplePitch : cam.camPitch;
@@ -272,12 +274,7 @@ namespace Parsek
             {
                 toggleViewLockedValid = true;
                 toggleViewLockedPitch = fromPitch;
-                // Kept relative to the direction of travel, so it comes back facing the same way
-                // relative to the ship's motion.
-                toggleViewLockedHdgRelative = travelBearingValid;
-                toggleViewLockedHdg = travelBearingValid
-                    ? FarWatchCameraCarry.FollowTravelHeadingRad(fromHdg, travelBearingDeg, 0f)
-                    : fromHdg;
+                toggleViewLockedHdg = fromHdg;
             }
             else
             {
@@ -302,13 +299,6 @@ namespace Parsek
                 onScreenHdg, out toPitch, out toHdg);
             if (!remembered && onScreen && to == WatchCameraMode.Free)
                 toPitch = onScreenPitch;
-            float bearingNow = 0f;
-            bool travelNow = to == WatchCameraMode.HorizonLocked && TryReadTravelBearing(cam, out bearingNow);
-            if (travelNow && remembered && toggleViewLockedHdgRelative)
-                toHdg = FarWatchCameraCarry.FollowTravelHeadingRad(toHdg, 0f, bearingNow);
-            travelBearingValid = travelNow;
-            travelBearingDeg = travelNow ? bearingNow : 0f;
-            travelBearingTarget = travelNow ? cam.Target : null;
             if (cam.mode == FlightCamera.Modes.AUTO && cam.autoMode != autoFor)
                 cam.autoMode = autoFor;
             // Stock blends between frames when its AUTO mode changes; the angles are written for
@@ -316,6 +306,7 @@ namespace Parsek
             SetFrameBlendDone(cam);
             cam.camPitch = toPitch;
             cam.camHdg = toHdg;
+            MarkCameraSetPoint();
             if (dist > 0f && !float.IsNaN(dist) && !float.IsInfinity(dist))
                 cam.SetDistance(dist);
             viewSampleValid = false;
@@ -354,6 +345,7 @@ namespace Parsek
             cam.camPitch = pitchRad;
             cam.camHdg = hdgRad;
             cam.SetDistance(dist);
+            MarkCameraSetPoint();
             return true;
         }
 
@@ -396,6 +388,7 @@ namespace Parsek
             if (!applied)
             {
                 cam.SetCamCoordsFromPosition(pivot.position + switchCameraOffset);
+                MarkCameraSetPoint();
                 p = cam.camPitch;
                 h = cam.camHdg;
                 d = switchCameraOffset.magnitude;
@@ -661,74 +654,12 @@ namespace Parsek
             }
         }
 
-        /// <summary>
-        /// The ghost's direction of travel as a bearing from north at the camera's pivot: the
-        /// forward of the horizon proxy, the HorizonLocked camera target, which the watch camera
-        /// keeps on the ghost's horizontal heading (eased, near and far). False when the camera
-        /// does not target the proxy or the heading has no horizontal part.
-        /// </summary>
-        private bool TryReadTravelBearing(FlightCamera cam, out float bearingDeg)
-        {
-            bearingDeg = 0f;
-            Transform target = cam != null ? cam.Target : null;
-            Transform pivot = cam != null ? cam.GetPivot() : null;
-            if (target == null || pivot == null || target.name != "horizonProxy")
-                return false;
-            Vector3 up, north, east;
-            if (!TryHorizonAt(pivot.position, out up, out north, out east))
-                return false;
-            return FarWatchCameraCarry.TryHorizonBearingDeg(
-                FarWatchCameraCarry.ToHorizon(target.forward, up, north, east), out bearingDeg);
-        }
-
-        /// <summary>
-        /// HorizonLocked in a held far watch (7.7, owner 2026-12-13): the camera turns with the
-        /// ghost's direction of travel; Free stays facing the way the player set it from north.
-        /// The travel bearing's turn since the last frame is added to stock's heading, so the
-        /// player's own turns stay in it. A new target or mode starts from its bearing.
-        /// </summary>
-        private void TickTravelHeading()
-        {
-            FlightCamera cam = FlightCamera.fetch;
-            float bearing;
-            // During the SOI turn the bearing is not followed: it writes the heading itself, and
-            // the bearings either side of the body change are read against two bodies' horizons.
-            if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost
-                || host.WatchCameraModeForFarWatch != WatchCameraMode.HorizonLocked
-                || soiSwingActive
-                || !TryReadTravelBearing(cam, out bearing))
-            {
-                travelBearingValid = false;
-                travelBearingTarget = null;
-                return;
-            }
-            if (travelBearingValid && cam.Target == travelBearingTarget)
-            {
-                float before = cam.camHdg;
-                cam.camHdg = FarWatchCameraCarry.FollowTravelHeadingRad(before, travelBearingDeg, bearing);
-                float turnedDeg = (cam.camHdg - before) * Mathf.Rad2Deg;
-                if (Math.Abs(turnedDeg) > 5f)
-                    ParsekLog.VerboseRateLimited(CameraTag, "travel-heading-turn", string.Format(CultureInfo.InvariantCulture,
-                        "far watch camera turned with the direction of travel: turnDeg={0:F1} bearingDeg={1:F1} ghost={2}",
-                        turnedDeg, bearing, host.WatchedRecordingIndex), 2.0);
-            }
-            else
-            {
-                ParsekLog.Verbose(CameraTag, string.Format(CultureInfo.InvariantCulture,
-                    "far watch camera follows the direction of travel: bearingDeg={0:F1} ghost={1}",
-                    bearing, host.WatchedRecordingIndex));
-            }
-            travelBearingValid = true;
-            travelBearingDeg = bearing;
-            travelBearingTarget = cam.Target;
-        }
-
         internal void SampleCameraCarry()
         {
             TickHoldStartCarry();
             TickSoiCameraSwing();
-            TickTravelHeading();
             SampleCameraView();
+            TickStillCheck();
             if (!cameraCheckPending)
                 return;
             int frames = ReadFrameCountCore() - cameraCheckArmedFrame;
@@ -770,6 +701,55 @@ namespace Parsek
             viewSampleDist = cam.Distance;
             soiLastOffset = cam.transform.position - pivot.position;
             soiLastOffsetValid = soiLastOffset.sqrMagnitude > 1e-6f;
+        }
+
+        /// <summary>Parsek wrote the camera's angles this frame: a set point, not a drift.</summary>
+        private void MarkCameraSetPoint()
+        {
+            cameraSetPointFrame = ReadFrameCountCore();
+        }
+
+        /// <summary>
+        /// The still check (7.7, owner 2026-12-14): once set, the held far watch's camera keeps its
+        /// angles in the held frame until a set point (a V press, an automatic mode switch, a new
+        /// target, the SOI turn, a carry Parsek writes). A turn of more than
+        /// <see cref="FarWatchCameraCarry.StillDriftDeg"/> from the last set point with none
+        /// between is logged (a player's own mouse turn reads here too) and becomes the new
+        /// reference.
+        /// </summary>
+        private void TickStillCheck()
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost || cam == null)
+            {
+                stillRefValid = false;
+                return;
+            }
+            WatchCameraMode mode = host.WatchCameraModeForFarWatch;
+            int frame = ReadFrameCountCore();
+            bool setPoint = !stillRefValid || soiSwingActive || holdStartCarryPending
+                || frame - cameraSetPointFrame <= 1
+                || cam.Target != stillRefTarget || mode != stillRefMode;
+            if (!setPoint)
+            {
+                float dPitch = (cam.camPitch - stillRefPitch) * Mathf.Rad2Deg;
+                float dHdg = (cam.camHdg - stillRefHdg) * Mathf.Rad2Deg;
+                if (!FarWatchCameraCarry.IsStillDrift(dPitch, dHdg))
+                {
+                    // Stock's terrain lift raises the pitch for good; measure from there.
+                    if (cam.camPitch > stillRefPitch)
+                        stillRefPitch = cam.camPitch;
+                    return;
+                }
+                ParsekLog.InfoRateLimited(CameraTag, "still-drift", string.Format(CultureInfo.InvariantCulture,
+                    "far watch camera moved with no set point: dPitchDeg={0:F1} dHdgDeg={1:F1} mode={2} ghost={3} (a player's mouse turn reads here too)",
+                    dPitch, dHdg, mode, host.WatchedRecordingIndex), 2.0);
+            }
+            stillRefValid = true;
+            stillRefPitch = cam.camPitch;
+            stillRefHdg = cam.camHdg;
+            stillRefTarget = cam.Target;
+            stillRefMode = mode;
         }
     }
 }
