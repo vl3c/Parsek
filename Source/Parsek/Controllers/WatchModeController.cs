@@ -2246,6 +2246,8 @@ namespace Parsek
             userModeOverride = false;
             suppressAutoModeAfterChainTransfer = false;
             ResetWatchAltitudeZone();
+            // The hand-back's keep belongs to the ghost it was carried onto (set after this entry).
+            watchAltitudeFirstReadingKeepsMode = false;
             currentCameraMode = WatchCameraMode.Free; // the entry framing picks the mode by altitude
             ClearRememberedWatchCameraStates();
             lastLoggedHorizonVectorKey = null;
@@ -3039,7 +3041,13 @@ namespace Parsek
             if (TryCaptureActiveWatchCameraState(out var previousModeState))
                 RememberWatchCameraStateAsTargetRelative(previousModeState);
             if (byPlayer)
+            {
                 userModeOverride = true;
+                // The player's press is the set point: no first-reading switch waiting behind an
+                // SOI turn or a hand-back may undo it.
+                watchAltitudeModeCheckPending = false;
+                watchAltitudeFirstReadingKeepsMode = false;
+            }
             suppressAutoModeAfterChainTransfer = false;
             currentCameraMode = nextMode;
             lastLoggedHorizonVectorKey = null;

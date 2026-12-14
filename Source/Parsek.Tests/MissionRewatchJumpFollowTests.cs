@@ -500,7 +500,7 @@ namespace Parsek.Tests
                 Frame();
             Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
             string start = logLines.FirstOrDefault(l => l.Contains("Jump follow start")) ?? "(none)";
-            Assert.True(start.Contains("why=ride-to-join ride=L-J>L-L@2400.0>L-M@3000.0 settle=none"), string.Join("\n", logLines.Where(l => l.Contains("Jump"))));
+            Assert.True(start.Contains("why=ride-to-join ride=L-J>L-L@2400.0>L-M@3000.0 rideFrom=L-J joins=L-L>L-M@3000.0,L-J>L-L@2400.0 settle=none"), string.Join("\n", logLines.Where(l => l.Contains("Jump"))));
             Assert.Equal(2, transfers.Count);
             Assert.Equal("rec-l1", transfers[0].Item1);
             Assert.True(transfers[0].Item2 >= 2400.0 && transfers[0].Item2 < 2500.0, "board at " + transfers[0].Item2);

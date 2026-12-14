@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -204,6 +205,17 @@ namespace Parsek
         /// reaches the path, or reaches it after <paramref name="rowUT"/> (the row's moment; NaN = no
         /// bound). The UT list holds each join's UT (one fewer than the lines).
         /// </summary>
+        /// <summary>Every member line's join, <c>line>into@ut</c> joined by commas, or <c>none</c>.</summary>
+        internal static string FormatJoins(IList<RewatchMemberLine> lines)
+        {
+            var parts = new List<string>();
+            for (int i = 0; lines != null && i < lines.Count; i++)
+                if (lines[i] != null && !string.IsNullOrEmpty(lines[i].MergesIntoLineId))
+                    parts.Add(lines[i].LineId + ">" + lines[i].MergesIntoLineId + "@"
+                        + lines[i].MergeUT.ToString("F1", CultureInfo.InvariantCulture));
+            return parts.Count == 0 ? "none" : string.Join(",", parts.ToArray());
+        }
+
         internal static List<RewatchMemberLine> RideChain(IList<RewatchMemberLine> lines, string targetLineId,
             string fromLineId, double rowUT, out List<double> joinUTs)
         {

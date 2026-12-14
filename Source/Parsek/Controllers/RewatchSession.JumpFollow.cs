@@ -105,14 +105,15 @@ namespace Parsek
             List<double> rideJoins;
             List<RewatchMemberLine> rideChain = RewatchJumpFollow.RideChain(lines, request.LineId, rideFrom, request.RowUT, out rideJoins);
             ParsekLog.Info(Tag, string.Format(ic,
-                "Jump follow start row={0} line={1} path={2} targetStartUT={3} now={4} watched={5} watchedLine={6} pick={7} pickLine={8} why={9} ride={11} settle={10}",
+                "Jump follow start row={0} line={1} path={2} targetStartUT={3} now={4} watched={5} watchedLine={6} pick={7} pickLine={8} why={9} ride={11} rideFrom={12} joins={13} settle={10}",
                 request.RowKey ?? "(ut)", request.LineId, FormatPath(path), FormatUTOrNone(pick.TargetStartUT),
                 RewatchDecisions.FormatUT(NowUT()), watched ?? "(none)", watchedLine ?? "(none)",
                 pick.RecordingId ?? "(none)", pick.LineId ?? "(none)", pick.Why ?? "(none)",
                 followSettlePending
                     ? "switch-first-then-" + RewatchJumpFollow.StartSettleRealSeconds.ToString("0.#", ic) + "s-at-1x"
                     : "none",
-                RewatchJumpFollow.FormatRide(rideChain, rideJoins)));
+                RewatchJumpFollow.FormatRide(rideChain, rideJoins), rideFrom ?? "(none)",
+                RewatchJumpFollow.FormatJoins(lines)));
         }
 
         /// <summary>One Update of the follow (from <see cref="TickJump"/>, after the drive).</summary>
