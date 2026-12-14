@@ -571,6 +571,7 @@ namespace Parsek.Tests
             Assert.Contains("frame - cameraSetPointFrame <= 1", still);
             Assert.Contains("cam.Target != stillRefTarget || mode != stillRefMode", still);
             Assert.Contains("soiSwingActive || holdStartCarryPending", still);
+            Assert.Contains("|| ReadPlayerCameraInputCore()", still);
         }
 
         [Theory]

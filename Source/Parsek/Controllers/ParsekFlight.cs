@@ -2279,6 +2279,7 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+        internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
         /// <summary>The far watch is a Mission Rewatch's (design-mission-rewatch.md 5.4).</summary>
         internal bool IsRewatchForWatch => farWatch != null && farWatch.IsRewatch;
         internal bool IsFarWatchFollowingSettledForWatch =>

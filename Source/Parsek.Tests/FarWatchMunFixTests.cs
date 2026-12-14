@@ -439,6 +439,10 @@ namespace Parsek.Tests
             int keep = transfer.IndexOf("WatchAltitudeZone preservedZone = watchAltitudeZone;", System.StringComparison.Ordinal);
             int put = transfer.IndexOf("watchAltitudeZone = preservedZone;", System.StringComparison.Ordinal);
             Assert.True(keep >= 0 && exit > keep && put > exit, "the transfer carries the altitude zone");
+            // A first reading during the far watch's SOI turn waits for the turn to end.
+            Assert.Contains("if (from == WatchAltitudeZone.Unknown && (soiTurn || bodyChanged))", step);
+            Assert.Contains("watchAltitudeModeCheckPending = true;", step);
+            Assert.Contains("host.IsFarWatchSoiTurnActive", step);
         }
 
         // ---------------------------------------------------------------- helpers

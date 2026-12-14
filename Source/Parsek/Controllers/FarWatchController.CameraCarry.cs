@@ -128,6 +128,7 @@ namespace Parsek
         private bool soiLastOffsetValid;
         private Vector3 soiLastOffset;
         private bool soiSwingActive;
+        internal bool IsSoiTurnActive => soiSwingActive;
         private float soiSwingStartReal;
         private Vector3 soiSwingFrom, soiSwingTo;
 
@@ -717,6 +718,22 @@ namespace Parsek
         /// between is logged (a player's own mouse turn reads here too) and becomes the new
         /// reference.
         /// </summary>
+        /// <summary>
+        /// True while the player turns or zooms the camera: a mouse button held (stock orbits the
+        /// camera on a right or middle drag), the wheel, or a stock camera key. A player's turn is
+        /// a set point, so the still check reads only motion nobody asked for.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ReadPlayerCameraInputCore()
+        {
+            if (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2)
+                || Math.Abs(Input.GetAxis("Mouse ScrollWheel")) > 0f)
+                return true;
+            return GameSettings.CAMERA_ORBIT_UP.GetKey() || GameSettings.CAMERA_ORBIT_DOWN.GetKey()
+                || GameSettings.CAMERA_ORBIT_LEFT.GetKey() || GameSettings.CAMERA_ORBIT_RIGHT.GetKey()
+                || GameSettings.ZOOM_IN.GetKey() || GameSettings.ZOOM_OUT.GetKey();
+        }
+
         private void TickStillCheck()
         {
             FlightCamera cam = FlightCamera.fetch;
@@ -728,6 +745,7 @@ namespace Parsek
             WatchCameraMode mode = host.WatchCameraModeForFarWatch;
             int frame = ReadFrameCountCore();
             bool setPoint = !stillRefValid || soiSwingActive || holdStartCarryPending
+                || ReadPlayerCameraInputCore()
                 || frame - cameraSetPointFrame <= 1
                 || cam.Target != stillRefTarget || mode != stillRefMode;
             if (!setPoint)
@@ -742,7 +760,7 @@ namespace Parsek
                     return;
                 }
                 ParsekLog.InfoRateLimited(CameraTag, "still-drift", string.Format(CultureInfo.InvariantCulture,
-                    "far watch camera moved with no set point: dPitchDeg={0:F1} dHdgDeg={1:F1} mode={2} ghost={3} (a player's mouse turn reads here too)",
+                    "far watch camera moved with no set point: dPitchDeg={0:F1} dHdgDeg={1:F1} mode={2} ghost={3}",
                     dPitch, dHdg, mode, host.WatchedRecordingIndex), 2.0);
             }
             stillRefValid = true;
