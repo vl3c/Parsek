@@ -1,7 +1,8 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
 Status: PLAN rev 1, 2026-12-13, on main 5bbe8f6. Todo `ROUTE-DOCKED-TIME-IN-RUN`. Owner rulings of
-2026-12-13 are binding (section 1). Step 1a OPEN; nothing in this plan is built yet.
+2026-12-13 are binding (section 1). Step 1a BUILT 2026-12-13 (the reader and its log line, no
+behaviour change; findings in section 9); step 1b OPEN.
 Plan for the owner: https://claude.ai/artifact/2Lbo2gX2DgdNa2zi5xFEGa
 Predecessor: `plan-route-loop-start-choice.md` ruling R15 (the Trim window as journey legs, #3236).
 
@@ -184,3 +185,138 @@ steps 1 to 3 have flown.
 ## 9. Findings
 
 (Step 1a and 1b append here.)
+
+### 9.1 Step 1a (2026-12-13): the reader
+
+What was built. `Logistics/RouteDockedStays.cs`: `RouteDockedStays.Read(stops, recordings,
+sourcePathIds, spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod)` returns one
+`RouteDockedStay` per docked stay inside the run. It takes the pieces (the analysis' stops, the
+tree's recordings, the analysis' source path) rather than the tree, so it names no type of the
+type knot and stays out of it (taking the tree and the analysis code put it in the semantic
+residue, 123 -> 124; naming `ReaimLoiterCompressor` put it in the text-scan knot, 481 -> 483, so
+the two-body period is a local copy pinned equal to the compressor's by a test); the tree-level
+entry is `RouteBuilder.ReadDockedStays(analysis, tree, ...)`.
+`RouteBuilder.LogDockedStays` writes one Info line under `[Route]` (`Docked stays: id=...
+stays=N told=T cannotTell=C [stop=... window=... dock=... undock=... stay=... at=landed|orbit
+body=... period=... cargo=yes|no rest=... lands=yes|no row=... kept=<s>|cannot-tell:<reason>]`, at
+most 8 stays, then `more=K`). `RouteBuilder.BuildRoute` calls it after every successful build; it
+returns at once while logging is suppressed, so the Trim window's Quiet previews and the dry row
+probes (both inside `ParsekLog.SuppressScope`) neither read nor log, and the line is written by a
+create (`RouteCreationService`) and by a Trim Apply (its Diagnostic preview builds the scratch
+route, so that line carries `id=trim-scratch`). Nothing else reads the result. xUnit
+`RouteDockedStaysTests`.
+
+Which stays are listed. The analysis' own windows (the source path recordings' complete windows,
+plus every stop's window, deduplicated by window id) whose dock is at or after the run's start and
+whose undock is before the run's end (1 ms slack). The last stop (its dock IS the run's end) and a
+start depot or mid-tree origin (its undock IS the run's start) are outside. A dock where the route
+moves no cargo is listed: a Default analysis keeps an empty docking-port window as a stop
+(`StopIndex` set, `cargo=no`), a Stop start drops it and the analysis drops an empty claw window
+(`StopIndex=-1`). A window reaching across one end of the run is listed as `straddles-run-start` /
+`straddles-run-end`.
+
+Where the tree holds docked time. The window is captured on the dock-merged child
+(`ParsekFlightSplitBrancher`, `mergedChild.RouteConnectionWindows`), the combined vessel's
+recording, which runs from the dock to the undock; which line it belongs to follows the identity
+that survived the dock (in `rover-relay-c-recorded` the merged child `39ac117a` keeps rover B's
+identity: SurfaceMobile 155.86 to 159.56, SurfaceStationary 159.56 to 212.50). An optimizer cut
+inside the stay keeps the window on the later piece (`Recording` split step: a window not closed
+before the cut moves), so the reader reads the window's carrier and its chain siblings. Two
+properties of that data decide what can be measured:
+- A landed vessel packed in the background records no section and no orbit segment (the landed
+  on-rails payload is `SurfacePos` only), so a long landed stay recorded in warp has no samples
+  inside it. The landed rows do not need any.
+- An orbiting stay has a period only where it was on rails (`OrbitSegment`s or
+  `OrbitalCheckpoint` sections). A stay flown focused in physics has points only, and the reader
+  never derives a period from point velocities: `no-orbit-data`.
+
+The rest of the run. Read over (undock, run end] from the later windows' endpoints and from the
+recorded data of the analysis' source path, every stop's carrier and their chain siblings: another
+body anywhere (a later stop, an orbit segment, a point) is `leaves-body`; a later stop in orbit on
+the same body is `meets-orbit-stop`; space sections (`ExoBallistic`, `ExoPropulsive`,
+`OrbitalCheckpoint`) or orbit segments are `orbit`; otherwise `ground` (surface or atmospheric,
+body-fixed). `lands=yes` when a later stop is on the surface or a surface section follows. No data
+at all, or a later window with no endpoint, is `rest-unread`. The set is wider than the transport
+alone, never narrower (an extra line can only make the rest read as more than ground, which keeps
+more); with no active leaf the analysis' path is the whole tree, so an unrelated stage left in
+orbit inside the run's time would make a landed stay read `orbit` (or `leaves-body` on another
+body). Step 2 should read the rest from the backing mission's selected intervals instead.
+
+The rows, as built. `landed` + `ground`: keep 0. `landed` + `orbit`: the stay less whole sidereal
+days of the body (`bodyRotationPeriod`, absolute value). `landed` + `meets-orbit-stop`: cannot tell
+`station-search-not-built` (the station's phase is live, step 3). Orbit stay, rest `orbit` or
+`meets-orbit-stop`, not landing: the stay less whole periods of the docked vessel's recorded orbit
+(`2 pi sqrt(a^3 / GM)` from the segments, all on the stay's body and within 0.1 % in semi-major
+axis, else `pieces-disagree`). Any `leaves-body`: cannot tell `transfer-window` (step 4). Other
+reasons: `window-non-finite`, `body-unknown`, `pieces-disagree` (also a landed endpoint whose
+recording flew during the stay, or the reverse), `orbit-not-closed`, `period-unknown` (GM or day
+NaN or not positive), `body-lookup-failed` (the lookup threw), `landing-after-orbit`. The live
+lookup is `FlightGlobalsBodyInfo` (`GravParameter`, `RotationPeriod`).
+
+What the committed fixtures hold. Read headless (the save's `RECORDING_TREE` plus each recording's
+`.prec.txt`):
+- `rover-relay-c-recorded`, tree C (`88c012a6...`), the Default route: one stay, stop 0, window
+  `dock-155.8200000000059-target-90564594`, dock 155.82, undock 212.54, 56.72 s, landed on Kerbin,
+  cargo moved (the pickup at rover B), rest `ground`, row `landed-ground`, keep 0. Run 111.44 to
+  274.18. The Stop start at rover B (lane RVR-24's trim) holds no stay: B is its start depot.
+- `station-pair-lko` and `miner-rover-relay` hold no recordings (no `RECORDING_TREE`, no
+  `Parsek/` folder): their lanes record the flight. The 6.5 s station stay named in step 3 exists
+  only in a lane's produced save, so step 1b's log line carries it; whether it has an orbit
+  segment (a focused 6.5 s stay most likely does not) decides whether it reads a period.
+- The xUnit oracle tree `Fixtures/RoverRelayC/rover-c-tree.cfg` is the save node without
+  sidecars, so the same stay reads `rest-unread` there: the reader needs the trajectories.
+
+The clock basis (a reading of `RouteLoopClock.DeriveWindowBasis` and `MissionLoopUnitBuilder`, not
+run). A two-stop ground route: `FlatInterval` (no rotation constraint, no phase lock, no relaunch
+schedule, no cuts; the uncompressed span). A route that launches from Kerbin to a station in orbit:
+the Missions layer emits a launch-pad rotation constraint and phase-locks (cadence quantized to
+whole sidereal days) on the `FlatInterval` basis; with the station as a second constraint,
+`TryBuildRelaunchSchedule` (it needs at least two, `MissionPeriodicity.cs` near line 1557) can
+attach a zero-drift or station-locked schedule, and the basis is then `ZeroDriftSchedule`.
+`ReaimWindows` is only for a cross-parent transfer. So step 2's ground routes are all
+`FlatInterval`, the basis that has never carried a cut.
+
+Places step 2 must change (a unit with cuts read as interplanetary, or `TransitDuration` read as
+the uncut span):
+- `Logistics/RouteLoopClock.cs:634`: `TryComputeSecondsToNextDockCrossing` returns false for any
+  unit with `LoiterCuts` ("a future inter-body / re-aim loop", doc at 596-601); `:646` and `:659`
+  use the uncut span and dock phase (`recordedDockUT - SpanStartUT`). The `CycleIndexKind` remark
+  (`:31`) and the class remarks (`:120-150`, "same-body routes carry null LoiterCuts") say the same.
+- `Logistics/RouteBuilder.cs:231` (`transitDuration = recordedDockUT - spanStartUT`), `:266-311`
+  (the interval clamp and the N rounding against it), `:1327` `ResolveRunSpanSeconds` (the Trim
+  scratch interval).
+- `Logistics/RouteCadence.cs:192` `DeriveDispatchInterval(N, TransitDuration)` and `:291`
+  (`ApplyMultiplier`).
+- `Logistics/RouteDispatchEvaluator.cs:119`: InTransit arrival at `CurrentCycleStartUT +
+  TransitDuration`.
+- `UI/RouteCreationDialog.cs` `ComputeRootToUndockSpan` (the default interval and the
+  `Transit:` line, `Logistics/RouteCreationFormatters.cs:453-457`) and
+  `UI/LogisticsWindowUI.Actions.cs:540` / `:589` `ResolveWindowCreateInterval`.
+- `UI/LogisticsWindowUI.Rows.cs:459` (the Nx tooltip's transit) and `:492` (the interval edit
+  snaps to multiples of `TransitDuration`); `UI/LogisticsWindowUI.Legibility.cs:410` (the run
+  length cell).
+- `Logistics/RouteTrimService.Apply.cs:131` (`preview.TransitSeconds`), `RouteTrimService.cs:797`
+  `DockedSecondsInsideSpan` and `UI/RouteTrimPresentation.cs:383-428` (`DockedClause`, "One run
+  takes X, Y of it docked").
+- `Missions/MissionLoopUnitBuilder.cs:321-324`: the loop cadence floors at the uncut
+  `spanEndUT - spanStartUT`; `:1071` is the only cut producer (the re-aim branch, a transfer
+  member's parking loiters).
+- `Logistics/RouteLoadReconcile.cs:316` compares `TransitDuration` in the clock definition, and
+  `Logistics/RouteCodec.cs:118` / `:354` persist it (`transitDuration`): step 2 decides whether the
+  stored number changes meaning or a new optional key carries the cut run (D1, section 8).
+- The seam prints it (`TestCommands/ParsekTestCommandAddon.RouteCommand.cs:219`, `:234`, `:493`,
+  `:504`, `:855`); lanes that pin `transit=` re-pin with step 2.
+- Not a change: `GhostPlaybackLogic.TryComputeSpanLoopUT` already honors `loiterCuts` on every
+  basis, and `RouteLoopClock.TryGetRouteLoopState` passes the unit's cuts through.
+
+Where the code reading contradicts or cannot support section 4:
+- Row 4 ("at a station in orbit: anything") does not hold when the run LANDS after the station
+  stop: whole station orbits keep the station leg seamless, but the landing is body-fixed and
+  arrives off by the body's rotation over the cut. The reader says `landing-after-orbit`; such a
+  stay needs a cut that is whole station orbits and whole body days at once (a search like row 3).
+- Row 4 and row 5 overlap for a station stay before a transfer; the reader puts it in row 5.
+- Rows 2 and 4 need recorded orbit data: row 4 needs the docked vessel on rails during the stay
+  (else `no-orbit-data`); row 2 needs only the body's day.
+- Row 3 cannot be computed from the recording: the station's live phase decides it (step 3).
+- Row 1's "stays on the ground" is read as body-fixed: an airless hop recorded `ExoBallistic`
+  (a lander between Mun bases) reads as reaching orbit and keeps up to a Mun day (fail closed).
