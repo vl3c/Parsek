@@ -3,6 +3,19 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-14, the Parsek menus key (owner request 2026-12-14, todo PARSEK-MENUS-KEY):
+a keyboard key, P by default, opens and closes the Parsek windows in FLIGHT, MAPVIEW and
+SPACECENTER as the toolbar button does (`ParsekToggleKeyInput.Decide`: ignored with no toolbar
+button, while a text field has keyboard focus, with the pause menu open, with the UI hidden by F2,
+and while an EVA kerbal flies when the key is also stock's EVA parachute key, which is P by
+default). It is set in the stock main-menu Settings, Input page that holds Toggle UI: one group
+"Parsek" with one stock key row "Show/Hide Parsek" (`Patches/StockInputSettingsPatches.cs` adds it
+to stock's own `SettingsInput.inputSettings` before the page builds, and points the row's accessor
+at `ParsekKeyBindings.TOGGLE_MENUS`), so stock draws, captures, applies and resets it. The key is
+stored install-wide in `PluginData/settings.cfg`. No Parsek-drawn window, overlay, dialog or
+screen message: the window, dialog and message populations do not change. The stock Settings row
+is the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent.
+
 STRUCTURAL CHANGE 2026-12-12, the supply route Trim window (owner rulings 2026-12-12, plan
 `docs/dev/plans/plan-route-loop-start-choice.md` 2.7; owner ruling 2026-12-12 23:05Z: it ships in
 1.0.5): a route's `Trim...` button (3.6, directly under Log) opens `Parsek - Trim Route: <route>`,

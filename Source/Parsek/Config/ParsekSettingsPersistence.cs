@@ -63,6 +63,10 @@ namespace Parsek
         // The Watching box's top-left corner in scaled-root UI units (WatchOverlayBox).
         private const string WatchOverlayXKey = "watchOverlayX";
         private const string WatchOverlayYKey = "watchOverlayY";
+        // The key that opens and closes the Parsek menus (ParsekKeyBindings), bound in the
+        // stock Settings > Input screen. Stored as the stock KeyCodeExtended text of each side.
+        private const string ToggleMenusKeyPrimaryKey = "toggleMenusKeyPrimary";
+        private const string ToggleMenusKeySecondaryKey = "toggleMenusKeySecondary";
 
         // Null = no stored value (use defaults / whatever GameParameters loaded).
         // Non-null = user-set override, applied over GameParameters on load.
@@ -94,6 +98,10 @@ namespace Parsek
         // both null = the default spot. Set and cleared together, never one alone.
         private static float? storedWatchOverlayX;
         private static float? storedWatchOverlayY;
+        // The Parsek menus key, each side as stock KeyCodeExtended text ("P", "None");
+        // both null = never bound by the player (the default key). Set together.
+        private static string storedToggleMenusKeyPrimary;
+        private static string storedToggleMenusKeySecondary;
         private static bool loaded;
 
         /// <summary>
@@ -165,6 +173,7 @@ namespace Parsek
                 storedWarpHour = ParseStoredInt(root, WarpHourKey);
                 storedWarpMinute = ParseStoredInt(root, WarpMinuteKey);
                 LoadWatchOverlayPosition(root, path);
+                LoadToggleMenusKey(root);
 
                 ParsekLog.Info(Tag,
                     $"Loaded settings from '{path}': writeReadableSidecarMirrors=" +
@@ -177,7 +186,8 @@ namespace Parsek
                     $" samplingDensity={(storedSamplingDensity.HasValue ? storedSamplingDensity.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}" +
                     $" ghostAudioVolume={(storedGhostAudioVolume.HasValue ? storedGhostAudioVolume.Value.ToString("R", CultureInfo.InvariantCulture) : "<default>")}" +
                     $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}" +
-                    $" watchOverlay={FormatWatchOverlayPosition("<default>")}");
+                    $" watchOverlay={FormatWatchOverlayPosition("<default>")}" +
+                    $" toggleMenusKey={FormatToggleMenusKey("<default>")}");
             }
             catch (Exception ex)
             {
@@ -385,6 +395,54 @@ namespace Parsek
             storedWatchOverlayX = null;
             storedWatchOverlayY = null;
             SaveGuarded("ClearWatchOverlayPosition");
+        }
+
+        private static void LoadToggleMenusKey(ConfigNode root)
+        {
+            string primary = root.GetValue(ToggleMenusKeyPrimaryKey);
+            string secondary = root.GetValue(ToggleMenusKeySecondaryKey);
+            if (primary == null && secondary == null)
+                return;
+            // A half-written pair keeps the side it has and reads the other as unbound.
+            storedToggleMenusKeyPrimary = NormalizeKeyText(primary);
+            storedToggleMenusKeySecondary = NormalizeKeyText(secondary);
+        }
+
+        /// <summary>Pure: an empty or missing side of a key reads as stock's "None".</summary>
+        internal static string NormalizeKeyText(string raw)
+            => string.IsNullOrEmpty(raw) ? "None" : raw.Trim();
+
+        private static string FormatToggleMenusKey(string unset)
+            => storedToggleMenusKeyPrimary == null
+                ? unset
+                : storedToggleMenusKeyPrimary + "/" + storedToggleMenusKeySecondary;
+
+        /// <summary>
+        /// The stored Parsek menus key, each side as stock KeyCodeExtended text; false when
+        /// the player never bound it (use the default key).
+        /// </summary>
+        internal static bool TryGetStoredToggleMenusKey(out string primary, out string secondary)
+        {
+            LoadGuarded("TryGetStoredToggleMenusKey");
+            primary = storedToggleMenusKeyPrimary;
+            secondary = storedToggleMenusKeySecondary;
+            return primary != null && secondary != null;
+        }
+
+        /// <summary>
+        /// Stores the Parsek menus key and writes the file when it changed. Called when stock
+        /// saves its own settings (the Settings screen's Apply / Accept, Reset), never per frame.
+        /// </summary>
+        internal static void RecordToggleMenusKey(string primary, string secondary)
+        {
+            LoadGuarded("RecordToggleMenusKey");
+            primary = NormalizeKeyText(primary);
+            secondary = NormalizeKeyText(secondary);
+            if (primary == storedToggleMenusKeyPrimary && secondary == storedToggleMenusKeySecondary)
+                return;
+            storedToggleMenusKeyPrimary = primary;
+            storedToggleMenusKeySecondary = secondary;
+            SaveGuarded("RecordToggleMenusKey");
         }
 
         private static void LoadGuarded(string name)
@@ -616,7 +674,9 @@ namespace Parsek
         /// <summary>
         /// Footprint signal 3 of design 7.3: true when the store holds at least one
         /// stored key, i.e. Parsek ran on this install before (the strongest cheap
-        /// signal, and the only one that needs no filesystem or save access).
+        /// signal, and the only one that needs no filesystem or save access). The Parsek
+        /// menus key is left out on purpose: it is bound in the stock main-menu Settings
+        /// screen, which a player can use before Parsek ever ran a game.
         /// </summary>
         internal static bool HasAnyStoredValue()
         {
@@ -802,6 +862,11 @@ namespace Parsek
                     root.AddValue(WatchOverlayXKey, storedWatchOverlayX.Value.ToString("R", CultureInfo.InvariantCulture));
                     root.AddValue(WatchOverlayYKey, storedWatchOverlayY.Value.ToString("R", CultureInfo.InvariantCulture));
                 }
+                if (storedToggleMenusKeyPrimary != null && storedToggleMenusKeySecondary != null)
+                {
+                    root.AddValue(ToggleMenusKeyPrimaryKey, storedToggleMenusKeyPrimary);
+                    root.AddValue(ToggleMenusKeySecondaryKey, storedToggleMenusKeySecondary);
+                }
                 FileIOUtils.SafeWriteConfigNode(root, path, Tag);
                 ParsekLog.Verbose(Tag,
                     $"Saved settings to '{path}': writeReadableSidecarMirrors=" +
@@ -814,7 +879,8 @@ namespace Parsek
                     $" samplingDensity={(storedSamplingDensity.HasValue ? storedSamplingDensity.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}" +
                     $" ghostAudioVolume={(storedGhostAudioVolume.HasValue ? storedGhostAudioVolume.Value.ToString("R", CultureInfo.InvariantCulture) : "<null>")}" +
                     $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}" +
-                    $" watchOverlay={FormatWatchOverlayPosition("<null>")}");
+                    $" watchOverlay={FormatWatchOverlayPosition("<null>")}" +
+                    $" toggleMenusKey={FormatToggleMenusKey("<null>")}");
             }
             catch (Exception ex)
             {
@@ -843,6 +909,8 @@ namespace Parsek
             storedWarpMinute = null;
             storedWatchOverlayX = null;
             storedWatchOverlayY = null;
+            storedToggleMenusKeyPrimary = null;
+            storedToggleMenusKeySecondary = null;
             loaded = false;
         }
 

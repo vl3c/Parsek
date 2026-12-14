@@ -462,6 +462,16 @@ default = "process"
 reason = "the Esc key's window order: draw frames and front ranks keyed by IMGUI window id; a window not drawn within OpenMaxFrameAge frames reads as closed, so no load or scene change needs to clear it"
 
 [[type]]
+name = "Parsek.ParsekKeyBindings"
+default = "process"
+reason = "the Parsek menus key binding, install-wide like stock's own GameSettings bindings: read once from settings.cfg, written by the stock Settings screen; a load never resets it"
+
+[[type]]
+name = "Parsek.ParsekToggleKeyInput"
+default = "process"
+reason = "a per-type cache of the uGUI text field focus property, keyed by component type; nothing in it depends on a save or scene"
+
+[[type]]
 name = "Parsek.ImguiTextFieldFocus"
 default = "process"
 reason = "the last frame an IMGUI text field drew with the keyboard and its id; older than MaxFrameAge frames it reads as no focused field, so no load or scene change needs to clear it"
@@ -700,6 +710,8 @@ reason = "the per-player settings.cfg store; its other fields are pinned untagge
 storedWatchOverlayX = "process: settings cache of the Watching box position, read from settings.cfg once and never reset by a load"
 storedWatchOverlayY = "process: settings cache of the Watching box position, read from settings.cfg once and never reset by a load"
 storedRenderProbe = "process: settings cache of the render probe toggle, read from settings.cfg once and never reset by a load"
+storedToggleMenusKeyPrimary = "process: settings cache of the Parsek menus key, read from settings.cfg once and never reset by a load"
+storedToggleMenusKeySecondary = "process: settings cache of the Parsek menus key, read from settings.cfg once and never reset by a load"
 
 [[type]]
 name = "Parsek.WatchModeController"
