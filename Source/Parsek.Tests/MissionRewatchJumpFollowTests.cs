@@ -354,7 +354,10 @@ namespace Parsek.Tests
             m.Pieces.Add(new Recording { RecordingId = "m2", ExplicitStartUT = 3000.0, ExplicitEndUT = 9000.0,
                 ParentBranchPointId = "bp-dock" });
             var l = new MissionProfileLine { LineId = "L-L", ParentLineId = "L-M", StartUT = 2000.0, EndUT = 3000.0 };
-            l.Pieces.Add(new Recording { RecordingId = "l1", ExplicitStartUT = 2000.0, ExplicitEndUT = 2400.0,
+            // l1's end reaches past the docking piece's (a predicted tail, points read past its
+            // end, as in the owner's Mun 9 lander): the line's last piece is still the one that
+            // starts last.
+            l.Pieces.Add(new Recording { RecordingId = "l1", ExplicitStartUT = 2000.0, ExplicitEndUT = 3100.0,
                 ChildBranchPointId = "bp-eva" });
             l.Pieces.Add(new Recording { RecordingId = "l2", ExplicitStartUT = 2400.0, ExplicitEndUT = 3000.0,
                 ParentBranchPointId = "bp-board", TerminalStateValue = TerminalState.Docked, ChildBranchPointId = "bp-dock" });

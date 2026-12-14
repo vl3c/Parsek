@@ -396,7 +396,7 @@ namespace Parsek
             return null;
         }
 
-        // A member line whose last piece ends Docked or Boarded joins the member line holding the
+        // A member line whose last piece (the one that starts last) ends Docked or Boarded joins the member line holding the
         // piece that branch point starts (the merged vessel's next recording): MergesIntoLineId and
         // MergeUT. A join into its own line (the other parent of a dock) is no join.
         private static void ResolveMerges(List<MissionProfileLine> all, Dictionary<string, RewatchMemberLine> byId)
@@ -415,8 +415,11 @@ namespace Parsek
                         continue;
                     if (!string.IsNullOrEmpty(r.ParentBranchPointId) && !startedBy.ContainsKey(r.ParentBranchPointId))
                         startedBy[r.ParentBranchPointId] = member;
+                    // The line's last piece is the one that starts last: an earlier piece's EndUT
+                    // can reach past a later one's (a predicted tail, points read past the end).
                     Recording had;
-                    if (!last.TryGetValue(member, out had) || r.EndUT > had.EndUT)
+                    if (!last.TryGetValue(member, out had) || r.StartUT > had.StartUT
+                        || (r.StartUT == had.StartUT && r.EndUT > had.EndUT))
                         last[member] = r;
                 }
             }
