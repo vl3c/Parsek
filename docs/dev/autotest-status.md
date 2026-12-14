@@ -8562,7 +8562,8 @@ six publish or compare numbers the runner already measured.
     The signature (unchanged): `[Parsek][WARN][GhostMap] SpaceTracking.buildVesselsList
     exception left visible: type=NullReferenceException totalVessels=0 ghostVessels=0 ...
     scanError="NullReferenceException..."` immediately followed by `[ERR] Exception
-    handling event onVesselDestroy in class SpaceTracking`. Each raise is counted TWICE by
+    handling event onVesselDestroy in class SpaceTracking`. (Since 2026-12-14, todo TS-QUIT-BUILDVESSELSLIST-NRE, the Parsek line
+    is Verbose with `applicationQuitting=1` once the quit is latched; the stock pair is unchanged.) Each raise is counted TWICE by
     `hlib.scan_unity_exceptions` (an `[ERR]` line and the `[EXC]` line under it both name
     the type).
 

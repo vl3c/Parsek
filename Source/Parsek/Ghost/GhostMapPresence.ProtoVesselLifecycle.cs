@@ -326,14 +326,24 @@ namespace Parsek
             /// The vessel goes with its scene.
             /// </summary>
             SkipFlightGlobalsGone,
+
+            /// <summary>
+            /// The application quit is latched (<see cref="ParsekProcess.IsApplicationQuitting"/>):
+            /// Unity is already destroying the scene's vessels, so <c>Vessel.Die</c> races stock's
+            /// own teardown and can throw. The vessel goes with the process.
+            /// </summary>
+            SkipApplicationQuitting,
         }
 
         /// <summary>PURE: the per-vessel decision of <see cref="RemoveAllGhostVessels"/>' Die loop.</summary>
-        internal static GhostDieAtRemoval DecideGhostDieAtRemoval(bool vesselPresent, bool flightGlobalsAlive)
+        internal static GhostDieAtRemoval DecideGhostDieAtRemoval(
+            bool vesselPresent, bool flightGlobalsAlive, bool applicationQuitting)
         {
             if (!vesselPresent)
                 return GhostDieAtRemoval.SkipNoVessel;
-            return flightGlobalsAlive ? GhostDieAtRemoval.CallDie : GhostDieAtRemoval.SkipFlightGlobalsGone;
+            if (!flightGlobalsAlive)
+                return GhostDieAtRemoval.SkipFlightGlobalsGone;
+            return applicationQuitting ? GhostDieAtRemoval.SkipApplicationQuitting : GhostDieAtRemoval.CallDie;
         }
 
         /// <summary>
@@ -362,19 +372,24 @@ namespace Parsek
         private static void DieGhostVesselsForRemoveAll(List<Vessel> vessels, string reason)
         {
             bool flightGlobalsAlive = TryReadFlightGlobalsAlive();
+            bool quitting = ParsekProcess.IsApplicationQuitting;
             int died = 0;
             int skippedNoVessel = 0;
             int skippedFlightGlobalsGone = 0;
+            int skippedQuitting = 0;
             for (int i = 0; i < vessels.Count; i++)
             {
                 Vessel vessel = vessels[i];
-                switch (DecideGhostDieAtRemoval(vessel != null, flightGlobalsAlive))
+                switch (DecideGhostDieAtRemoval(vessel != null, flightGlobalsAlive, quitting))
                 {
                     case GhostDieAtRemoval.SkipNoVessel:
                         skippedNoVessel++;
                         continue;
                     case GhostDieAtRemoval.SkipFlightGlobalsGone:
                         skippedFlightGlobalsGone++;
+                        continue;
+                    case GhostDieAtRemoval.SkipApplicationQuitting:
+                        skippedQuitting++;
                         continue;
                 }
                 try
@@ -391,14 +406,15 @@ namespace Parsek
                 }
             }
 
-            if (skippedFlightGlobalsGone > 0 || skippedNoVessel > 0)
+            if (skippedFlightGlobalsGone > 0 || skippedNoVessel > 0 || skippedQuitting > 0)
             {
                 ParsekLog.Info(Tag,
                     string.Format(ic,
                         "RemoveAllGhostVessels: Die() skipped (reason={0} quitting={1}): "
-                        + "flightGlobalsGone={2} noVessel={3} died={4}; a skipped vessel goes with its scene",
-                        reason ?? "(none)", ParsekProcess.IsApplicationQuitting,
-                        skippedFlightGlobalsGone, skippedNoVessel, died));
+                        + "flightGlobalsGone={2} noVessel={3} applicationQuitting={5} died={4}; "
+                        + "a skipped vessel goes with its scene",
+                        reason ?? "(none)", quitting,
+                        skippedFlightGlobalsGone, skippedNoVessel, died, skippedQuitting));
             }
         }
 
