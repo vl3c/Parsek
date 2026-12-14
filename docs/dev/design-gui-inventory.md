@@ -1860,6 +1860,14 @@ pointer parked off the map carries icons and no label text.
 | Logistics launcher tint | `ParsekUI.DrawWindow` | wherever the main window draws | none | the ONLY at-a-glance broken-route signal (red), and the cyan pending-candidate hint |
 | Mission Rewatch entry curtain (owner approval 2026-12-01 17:14Z) | `FarWatchController.DrawRewatchCurtain`, called first in `ParsekFlight.OnGUI` (`GUI.DrawTexture`, so in no `.gui.json`) | FLIGHT, the rewatch visit's flight only | none | nothing: a black screen over the view from the visit's first frame until the pad framing is on screen (at most 20 s), so the drone's parking orbit is never seen (design-mission-rewatch.md 11 item 16) |
 
+**The main menu version line** (owner request 2026-12-14) is not counted above: it draws no
+Parsek surface. `UI/MainMenuVersionAddon.cs` appends `<version> Parsek ` (the DLC entry's shape,
+pure half `UI/MainMenuVersionLine.cs`) as the last line of stock's own main-menu version readout
+(`VersionReadout`, the KSP build line and one line per installed DLC), so it takes stock's font,
+size, colour and alignment, sits under the last DLC line with none, one or both DLCs and above
+the separate copyright line; a missing readout is one `[MainMenuVersion]` Warn and no line.
+Photographed by lane MMV-1.
+
 Photographed: the Watch Mode overlay (`play-main-watchmode-advanced`) and the flight-map ghost
 markers (`play-mapview-ghostmarkers-advanced`, PNG only). Not photographed: the currency
 tooltip and the annotations' tooltip text (hover-only, and hover does not paint, 6.2), the

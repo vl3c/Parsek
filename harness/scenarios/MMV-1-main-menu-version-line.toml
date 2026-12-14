@@ -1,0 +1,81 @@
+schema = 1
+id = "MMV-1-main-menu-version-line"
+# =====================================================================================
+# MMV-1: THE "<version> Parsek" LINE ON THE MAIN MENU (owner request 2026-12-14). Parsek
+# appends one line to stock's own version readout (`VersionReadout`, bottom right: the KSP
+# build line, then one line per installed DLC, the copyright line separate below), so it
+# reads in stock's font, size, colour and alignment, under the last DLC line and above the
+# copyright (`UI/MainMenuVersionAddon.cs`, pure half `UI/MainMenuVersionLine.cs`).
+#
+# WHAT ONLY A LIVE GAME PROVES: that the stock readout is found and filled when the addon
+# looks, that the appended line shows where Vlad asked (the PNG), and that a second visit to
+# the main menu adds it once again on the fresh readout (the scene is rebuilt).
+#
+# ROAD: QTM-1's host and exit (`eva2-lko-crewed`, the `ExitToMainMenu` verb), with no
+# recording, then a full-screen capture at the main menu. The first main menu (the boot one,
+# before `LoadGame`) logs the line too; the contract pins both.
+#
+# PRE-REGISTERED RED READINGS:
+#   - `Version line not added`: no filled readout was found, or the build threw;
+#   - no second `Version line added` after `exittomainmenu complete`: the addon did not run
+#     on a return to the main menu;
+#   - the PNG shows no `<version> Parsek` line, or it overlaps the copyright line.
+#
+# FAST-LANE CHECKLIST: 1 reuse: QTM-1's host and exit, no flight of its own; 2 no waits; 3-5
+# not applicable; 6 retry once; 7 recordings 0 (nothing is recorded); 8 tier nightly (one
+# load, one exit, one capture); 9 flight_efficiency.py after the first green flight.
+# =====================================================================================
+tier = "nightly"
+description = "Main menu version line: after a boot and again after Quit to Main Menu (eva2-lko-crewed, no recording), stock's bottom-right version readout ends with '<version> Parsek' in stock's own text, photographed at the main menu."
+instanceProfile = "stock-minimal"
+tags = ["MMV-1", "main-menu", "ui", "screenshots", "stock-ui"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "ExitToMainMenu",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mmv1-at-main-menu" },                  expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "mmv1-main-menu" },                     expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # The boot main menu, before LoadGame.
+  "\\[Parsek\\]\\[INFO\\]\\[MainMenuVersion\\] Version line added on the main menu line='[0-9]+\\.[0-9]+\\.[0-9]+ Parsek' readouts=1 added=1 alreadyPresent=0",
+  "exittomainmenu complete scene=MAINMENU game-loaded=false elapsed=",
+  # The return to the main menu: a fresh readout, the line added once more.
+  "exittomainmenu driving scene-exit dest=MAINMENU[\\s\\S]*?\\[MainMenuVersion\\] Version line added on the main menu line='[0-9]+\\.[0-9]+\\.[0-9]+ Parsek' readouts=1 added=1 alreadyPresent=0",
+  "MISSIONMARK label=mmv1-at-main-menu ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Version line not added",
+  "exittomainmenu refused",
+  "showing pre-transition dialog",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
