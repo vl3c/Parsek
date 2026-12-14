@@ -49,7 +49,7 @@ tier = "operator"
 description = "Mission Rewatch jump on the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): from Jebediah on the Mun a jump to the ship's parachutes rides him into the lander and the lander to its dock before it moves to the ship; after two V presses the lander's climb past the Mun's 25 km switches Horizon to Free and Kerbin's air switches back to Horizon; no camera move with no set point; op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-14", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
-        "warp-rails", "operator-local-fixture", "mission-profile", "watch-camera"]
+        "warp-rails", "operator-local-fixture", "mission-profile", "watch-camera", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/mun9-c1"
