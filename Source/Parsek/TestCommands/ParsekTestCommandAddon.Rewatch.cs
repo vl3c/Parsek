@@ -530,6 +530,21 @@ namespace Parsek.TestCommands
                     payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
                     break;
                 }
+                case RewatchProbeCheck.VKey:
+                {
+                    // The V key's own body (ParsekFlight's input poll calls it while a ghost is watched).
+                    string modeBefore = flight.WatchCameraModeNameForFarWatch;
+                    if (modeBefore == "none")
+                    {
+                        RejectRewatch(TestCommandRewatch.NoFlightReason, "watching=false");
+                        return;
+                    }
+                    flight.PressWatchCameraModeKeyForSeam();
+                    payload.Add(new KeyValuePair<string, string>("modeBefore", modeBefore));
+                    payload.Add(new KeyValuePair<string, string>("modeAfter", flight.WatchCameraModeNameForFarWatch));
+                    payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
                 case RewatchProbeCheck.PauseExit:
                 {
                     // Stock's pause menu, its Space Center button's own (wrapped) click: in the

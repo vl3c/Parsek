@@ -2279,6 +2279,7 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+        internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
         /// <summary>The far watch is a Mission Rewatch's (design-mission-rewatch.md 5.4).</summary>
         internal bool IsRewatchForWatch => farWatch != null && farWatch.IsRewatch;
         internal bool IsFarWatchFollowingSettledForWatch =>
@@ -2294,6 +2295,8 @@ namespace Parsek
 
         /// <summary>The watch camera mode (Free / HorizonLocked), for the far watch's camera carry (7.7).</summary>
         internal WatchCameraMode WatchCameraModeForFarWatch => watchMode.CurrentWatchCameraModeForFarWatch;
+        /// <summary>The V key's body while a ghost is watched (the seam's Rewatch probe check=vkey).</summary>
+        internal void PressWatchCameraModeKeyForSeam() { if (watchMode.IsWatchingGhost) watchMode.ToggleCameraMode(); }
         internal string WatchCameraModeNameForFarWatch => watchMode.IsWatchingGhost ? watchMode.CurrentWatchCameraModeForFarWatch.ToString() : "none";
         internal bool WatchCameraUserOverrideForFarWatch => watchMode.UserModeOverrideForFarWatch;
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;

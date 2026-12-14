@@ -43,11 +43,14 @@ namespace Parsek.Tests
             Assert.Equal(WatchAltitudeZone.LowOrbit, WatchCameraAltitudeSwitch.StepZone(WatchAltitudeZone.LowOrbit, double.NaN, 25000.0, true));
         }
 
-        // The rulings, zone change by zone change: the first reading never switches; into Above
+        // The rulings, zone change by zone change: a first reading brings the mode in line (a new
+        // ghost, a jump, a body change; V's Steam rewatch 2026-12-14 left the Mun in Horizon); into Above
         // Horizon becomes Free; into Descent Free becomes Horizon; a low orbit switches nothing.
         [Theory]
-        [InlineData((int)WatchAltitudeZone.Unknown, (int)WatchAltitudeZone.Above, (int)WatchCameraMode.HorizonLocked, false, (int)WatchCameraMode.HorizonLocked)]
-        [InlineData((int)WatchAltitudeZone.Unknown, (int)WatchAltitudeZone.Descent, (int)WatchCameraMode.Free, false, (int)WatchCameraMode.Free)]
+        [InlineData((int)WatchAltitudeZone.Unknown, (int)WatchAltitudeZone.Above, (int)WatchCameraMode.HorizonLocked, true, (int)WatchCameraMode.Free)]
+        [InlineData((int)WatchAltitudeZone.Unknown, (int)WatchAltitudeZone.LowOrbit, (int)WatchCameraMode.HorizonLocked, false, (int)WatchCameraMode.HorizonLocked)]
+        [InlineData((int)WatchAltitudeZone.Unknown, (int)WatchAltitudeZone.Above, (int)WatchCameraMode.Free, false, (int)WatchCameraMode.Free)]
+        [InlineData((int)WatchAltitudeZone.Unknown, (int)WatchAltitudeZone.Descent, (int)WatchCameraMode.Free, true, (int)WatchCameraMode.HorizonLocked)]
         [InlineData((int)WatchAltitudeZone.Descent, (int)WatchAltitudeZone.Above, (int)WatchCameraMode.HorizonLocked, true, (int)WatchCameraMode.Free)]
         [InlineData((int)WatchAltitudeZone.LowOrbit, (int)WatchAltitudeZone.Above, (int)WatchCameraMode.HorizonLocked, true, (int)WatchCameraMode.Free)]
         [InlineData((int)WatchAltitudeZone.Descent, (int)WatchAltitudeZone.Above, (int)WatchCameraMode.Free, false, (int)WatchCameraMode.Free)]
