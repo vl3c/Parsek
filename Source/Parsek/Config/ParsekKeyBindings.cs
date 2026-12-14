@@ -36,7 +36,7 @@ namespace Parsek
         /// <summary>The default key: Y. Decompiled KSP 1.12.5 binds no <c>GameSettings</c> key to
         /// Y and reads it only as Ctrl+Y / Cmd+Y redo in the VAB / SPH and the mission editor
         /// (<c>EditorLogic</c>, <c>MissionEditorLogic</c>), scenes with no Parsek window. P was
-        /// rejected: it is stock's EVA parachute key (owner, 2026-12-14).</summary>
+        /// rejected: it is stock's EVA parachute key; Y is the owner's pick (card 2026-12-14).</summary>
         internal const KeyCode DefaultPrimary = KeyCode.Y;
 
         /// <summary>
