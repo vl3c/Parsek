@@ -190,6 +190,49 @@ namespace Parsek
             return closed;
         }
 
+        /// <summary>The scene host whose layout this UI's windows keep (flight or Space Center).</summary>
+        internal UIMode LayoutMode => mode;
+
+        /// <summary>
+        /// A hide (the toolbar button, the Parsek menus key, a Rewatch start): remembers which
+        /// sub-windows are open, where they stand and what they show, with the main window's
+        /// position, as this scene host's layout (<see cref="ParsekWindowLayout"/>). Call it
+        /// before the windows close.
+        /// </summary>
+        internal void RememberLayout(string via, Rect mainWindowRect)
+        {
+            WindowLayoutSnapshot snapshot = ParsekWindowLayout.Capture(windows.LayoutWindows, mainWindowRect);
+            ParsekWindowLayout.Remember(mode, snapshot);
+            ParsekLog.Info(ParsekWindowLayout.Tag, $"Parsek windows layout remembered: scene={mode} via={via ?? "unknown"} " +
+                $"main={ParsekWindowLayout.FormatPosition(snapshot.MainPosition)} count={snapshot.Windows.Count} " +
+                $"windows={ParsekWindowLayout.FormatWindows(snapshot)}");
+        }
+
+        /// <summary>
+        /// A show (the toolbar button or the Parsek menus key): reopens the layout the last
+        /// hide in this scene host remembered, and moves the main window back to where it
+        /// stood. Uses the layout up; nothing happens when none is remembered.
+        /// </summary>
+        internal void RestoreRememberedLayout(string via, ref Rect mainWindowRect)
+        {
+            if (!ParsekWindowLayout.TryTake(mode, out WindowLayoutSnapshot snapshot))
+            {
+                ParsekLog.Verbose(ParsekWindowLayout.Tag, $"Parsek windows shown with no remembered layout: scene={mode} via={via ?? "unknown"}");
+                return;
+            }
+            if (snapshot.HasMainPosition)
+            {
+                mainWindowRect.x = snapshot.MainPosition.x;
+                mainWindowRect.y = snapshot.MainPosition.y;
+            }
+            var restored = new List<string>();
+            var skipped = new List<string>();
+            int count = ParsekWindowLayout.Restore(snapshot, windows.LayoutWindows, restored, skipped);
+            ParsekLog.Info(ParsekWindowLayout.Tag, $"Parsek windows layout restored: scene={mode} via={via ?? "unknown"} " +
+                $"main={ParsekWindowLayout.FormatPosition(snapshot.MainPosition)} count={count} " +
+                $"windows={ParsekWindowLayout.FormatList(restored)} skipped={ParsekWindowLayout.FormatList(skipped)}");
+        }
+
         /// <summary>Closes the main window and, with it, every Parsek window.</summary>
         internal void CloseAllWindows(string via)
         {

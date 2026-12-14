@@ -120,5 +120,7 @@ namespace Parsek
         IRouteTrimWindow RouteTrim { get; }
         // The sub-windows and pickers the Esc key and the main window's close reach.
         IList<EscClosableWindow> EscClosableSubWindows { get; }
+        // The sub-windows a hide remembers and a show reopens (ParsekWindowLayout).
+        IList<LayoutWindow> LayoutWindows { get; }
     }
 }
