@@ -16,24 +16,37 @@ id = "MRW-14-rewatch-camera-mun-return"
 # new ghost entered in Free by itself (no player choice to carry), so the switch it required
 # could not happen; the presses were added (seam `Rewatch op=probe check=vkey`).
 #
+# Second flight `2026-12-14_2037` (commit 0f68cc607d) PASS: the jump switched the watch at once
+# to the ship in Mun orbit, whose first reading switched Horizon to Free (`zone=Unknown>Above`).
+# The owner then ruled (2026-12-14 20:36Z) that the jump must not switch there at all: "expected
+# was to follow the lander (camera was on it) all the way to the parachute deploy ... switching
+# only makes sense if there was no docking.. docking is a natural place where the camera can
+# transition to the other vessel - we should use it". The lane now pins that ride; the
+# first-reading switch it no longer reaches stays proven by that flight and the unit cells.
+#
 # HOST: the operator-local fixture `mun9-c1` (GITIGNORED, staged on the owner's PC from his
 # Steam career "Parsek C1" with harness/tools/stage_local_fixture.py --no-quicksaves; never
-# committed), tree f03dbc4a7d8c40398dacc4bf079a8d64 ("Mun 9 - CL2"). The rows, as his
+# committed), tree f03dbc4a7d8c40398dacc4bf079a8d64 ("Mun 9 - CL2"): the ship 3cabd17e (line
+# "Minmus 8 - CL2"), its lander beeaaeeb (undocks 3399275, docks back 3402852.54) and Jebediah
+# c3e5cd8b (EVA from the lander 3399824.63, boards it again 3400163.35). The rows, as his
 # Profile pressed them:
-#   event c3e5cd8b...:PartPlaced 3400072.82 (on the Mun's surface, the lander watched)
-#   event 3cabd17e...:ParachutesDeployed 3430372.27 (back in Kerbin's air)
+#   event c3e5cd8b...:PartPlaced 3400072.82 (Jebediah on the Mun's surface)
+#   event 3cabd17e...:ParachutesDeployed 3430372.27 (the ship back in Kerbin's air)
 #
 # WHAT IT PROVES:
-#   1. After the player's V presses, a jump that hands the watch to a new ghost above the
-#      boundary switches Horizon to Free at its first reading (`zone=Unknown>Above ... body=Mun`).
-#   2. After the Mun -> Kerbin SOI change, Free switches to Horizon on the way down into
+#   1. The jump from Jebediah to the ship's parachutes rides him to his board into the lander
+#      and the lander to its dock with the ship (`why=ride-to-join ride=c3e5...>beea...@3400163.x
+#      >3cab...@3402852.x`); it never switches to the ship's pre-dock piece 7675375c.
+#   2. On the lander's climb out of the Mun, past the Mun's 25 km, the player's Horizon (two V
+#      presses) switches to Free.
+#   3. After the Mun -> Kerbin SOI change, Free switches to Horizon on the way down into
 #      Kerbin's air (`zone=Above>Descent ... body=Kerbin`).
-#   3. The held far watch camera never moves with no set point.
+#   4. The held far watch camera never moves with no set point.
 #
 # Fast-lane checklist: one host, two jumps, retry none, tier operator (local fixture).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch camera after a jump on the owner's Mun 9 lander (operator-local fixture mun9-c1, c1-career): a jump to the Mun surface, then a jump to the parachutes that hands the watch to the ascent ghost above the Mun's 25 km switches Horizon to Free at its first reading, and the return switches back to Horizon in Kerbin's air after two V presses on the Mun; no camera move with no set point; op=stop restores the folder and careerCompare is clean."
+description = "Mission Rewatch jump on the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): from Jebediah on the Mun a jump to the ship's parachutes rides him into the lander and the lander to its dock before it moves to the ship; after two V presses the lander's climb past the Mun's 25 km switches Horizon to Free and Kerbin's air switches back to Horizon; no camera move with no set point; op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-14", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
         "warp-rails", "operator-local-fixture", "mission-profile", "watch-camera"]
@@ -85,12 +98,15 @@ required = [
   "\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 [^\\n]*errS=-?0\\.[0-9]+ ",
   "Watch camera mode toggled to Free \\(user override\\)",
   "Watch camera mode toggled to HorizonLocked \\(user override\\)",
-  # 1. The new ghost above the Mun's boundary: Horizon goes to Free at its first reading.
-  "\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=HorizonLocked to=Free zone=Unknown>Above [^\\n]*boundaryM=25000 [^\\n]*body=Mun farWatch=True",
-  # 2. In Kerbin's air on the way down: Free goes back to Horizon.
+  # 1. The ride: Jebediah to his board, the lander to its dock.
+  "\\[Rewatch\\] Jump follow start row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 [^\\n]*watchedLine=c3e5cd8b4fbf487bb6276da03140f7c8 [^\\n]*why=ride-to-join ride=c3e5cd8b4fbf487bb6276da03140f7c8>beeaaeebf04449a0935f2cf2ed1aa4eb@3400163\\.[0-9]>3cabd17eb6f04a53bf878bb902e88e16@3402852\\.[0-9] settle=none",
+  "\\[Rewatch\\] Jump follow done row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 line=3cabd17eb6f04a53bf878bb902e88e16 ",
+  # 2. The lander's climb past the Mun's 25 km: the player's Horizon goes to Free.
+  "\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=HorizonLocked to=Free zone=(?:Descent|LowOrbit)>Above [^\\n]*boundaryM=25000 [^\\n]*body=Mun farWatch=True",
+  # 3. In Kerbin's air on the way down: Free goes back to Horizon.
   "\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=Free to=HorizonLocked zone=Above>Descent [^\\n]*boundaryM=70000 [^\\n]*body=Kerbin farWatch=True",
   # In order, inside the second jump.
-  "(?s)\\[Rewatch\\] Jump start row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:.*?to=Free zone=Unknown>Above [^\\n]*body=Mun.*?far watch camera SOI turn: from=Mun to=Kerbin.*?to=HorizonLocked zone=Above>Descent [^\\n]*body=Kerbin.*?\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:",
+  "(?s)\\[Rewatch\\] Jump follow start row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:.*?to=Free zone=(?:Descent|LowOrbit)>Above [^\\n]*body=Mun.*?far watch camera SOI turn: from=Mun to=Kerbin.*?to=HorizonLocked zone=Above>Descent [^\\n]*body=Kerbin.*?\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
@@ -106,6 +122,9 @@ forbidden = [
   "\\[Rewatch\\] Recovered unfinished rewatch",
   "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
   "far watch camera moved with no set point",
+  # 1. Never the ship's pre-dock piece (the switch the owner saw, before the dock).
+  "\\[Rewatch\\] Jump follow switch to=7675375cb66d4f3b822e10f936393575 ",
+  "\\[Rewatch\\] Jump follow gave up",
 ]
 
 [runtime]

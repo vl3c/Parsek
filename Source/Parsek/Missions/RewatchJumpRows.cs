@@ -20,6 +20,13 @@ namespace Parsek
         internal string ParentLineId;
         /// <summary>The line's recordings with their spans (a bridged line's included), for the jump's follow.</summary>
         internal readonly List<RewatchMemberPiece> Pieces = new List<RewatchMemberPiece>();
+        /// <summary>
+        /// The member line this one's vessel joins at its end (its last piece docks with it or its
+        /// kerbal boards it), or null; the jump's follow rides that join (design 13.9).
+        /// </summary>
+        internal string MergesIntoLineId;
+        /// <summary>The UT of that join (the last piece's end), NaN when none.</summary>
+        internal double MergeUT = double.NaN;
     }
 
     /// <summary>What one Profile row's jump cell shows during a rewatch of its mission.</summary>
@@ -372,7 +379,59 @@ namespace Parsek
                 if (allById.TryGetValue(m.LineId, out own))
                     m.ParentLineId = ResolveDrawnParent(own.ParentLineId, allById, byId);
             }
+            ResolveMerges(all, byId);
             return result;
+        }
+
+        // The member line a profile line's pieces belong to: itself when drawn, the line a Re-Fly
+        // bridge carried it into, else none.
+        private static string MemberLineOf(MissionProfileLine l, Dictionary<string, RewatchMemberLine> byId)
+        {
+            if (l == null)
+                return null;
+            if (!string.IsNullOrEmpty(l.LineId) && l.IsDrawn && byId.ContainsKey(l.LineId))
+                return l.LineId;
+            if (l.MergedIntoLineId != null && byId.ContainsKey(l.MergedIntoLineId))
+                return l.MergedIntoLineId;
+            return null;
+        }
+
+        // A member line whose last piece ends Docked or Boarded joins the member line holding the
+        // piece that branch point starts (the merged vessel's next recording): MergesIntoLineId and
+        // MergeUT. A join into its own line (the other parent of a dock) is no join.
+        private static void ResolveMerges(List<MissionProfileLine> all, Dictionary<string, RewatchMemberLine> byId)
+        {
+            var startedBy = new Dictionary<string, string>(StringComparer.Ordinal);
+            var last = new Dictionary<string, Recording>(StringComparer.Ordinal);
+            foreach (MissionProfileLine l in all)
+            {
+                string member = MemberLineOf(l, byId);
+                if (member == null)
+                    continue;
+                for (int p = 0; p < l.Pieces.Count; p++)
+                {
+                    Recording r = l.Pieces[p];
+                    if (r == null)
+                        continue;
+                    if (!string.IsNullOrEmpty(r.ParentBranchPointId) && !startedBy.ContainsKey(r.ParentBranchPointId))
+                        startedBy[r.ParentBranchPointId] = member;
+                    Recording had;
+                    if (!last.TryGetValue(member, out had) || r.EndUT > had.EndUT)
+                        last[member] = r;
+                }
+            }
+            foreach (KeyValuePair<string, Recording> kv in last)
+            {
+                Recording r = kv.Value;
+                if (r.TerminalStateValue != TerminalState.Docked && r.TerminalStateValue != TerminalState.Boarded)
+                    continue;
+                string into;
+                if (string.IsNullOrEmpty(r.ChildBranchPointId) || !startedBy.TryGetValue(r.ChildBranchPointId, out into)
+                    || string.Equals(into, kv.Key, StringComparison.Ordinal))
+                    continue;
+                byId[kv.Key].MergesIntoLineId = into;
+                byId[kv.Key].MergeUT = r.EndUT;
+            }
         }
 
         // The drawn member line a parent id stands for: the parent itself when drawn, the line a

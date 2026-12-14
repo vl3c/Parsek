@@ -23,6 +23,9 @@ namespace Parsek
         internal static bool followActive;
         private static string followLineId;
         private static string followRowKey;
+        // The watched line at the press, ridden to its dock or board into the row's lineage (or null).
+        private static string followRideFromLineId;
+        private static double followRowUT = double.NaN;
         private static List<RewatchMemberLine> followLines;
         private static string followAwaitRecordingId;
         private static float followAwaitStartReal;
@@ -56,7 +59,10 @@ namespace Parsek
             }
             string watched = ReadWatchedRecordingId();
             List<RewatchMemberLine> lines = ReadWatchedLineEnd(watched).MemberLines;
-            RewatchFollowPick pick = RewatchJumpFollow.Resolve(lines, request.LineId, NowUT());
+            // The press's own lines (WatchedFollowLine reads the follow's, which this call sets below).
+            RewatchMemberLine watchedMember = RewatchJumpRows.FindMemberLine(lines, watched);
+            string rideFrom = watchedMember != null ? watchedMember.LineId : null;
+            RewatchFollowPick pick = RewatchJumpFollow.Resolve(lines, request.LineId, NowUT(), rideFrom, request.RowUT);
             if (!pick.Known)
             {
                 ParsekLog.Info(Tag, string.Format(ic,
@@ -69,6 +75,8 @@ namespace Parsek
             followActive = true;
             followLineId = request.LineId;
             followRowKey = request.RowKey;
+            followRideFromLineId = rideFrom;
+            followRowUT = request.RowUT;
             followLines = lines;
             followAwaitRecordingId = null;
             followLastAttemptReal = float.NaN;
@@ -94,14 +102,17 @@ namespace Parsek
                 jumpLastApplied = -1;
                 jumpLastRequested = -1;
             }
+            List<double> rideJoins;
+            List<RewatchMemberLine> rideChain = RewatchJumpFollow.RideChain(lines, request.LineId, rideFrom, request.RowUT, out rideJoins);
             ParsekLog.Info(Tag, string.Format(ic,
-                "Jump follow start row={0} line={1} path={2} targetStartUT={3} now={4} watched={5} watchedLine={6} pick={7} pickLine={8} why={9} settle={10}",
+                "Jump follow start row={0} line={1} path={2} targetStartUT={3} now={4} watched={5} watchedLine={6} pick={7} pickLine={8} why={9} ride={11} settle={10}",
                 request.RowKey ?? "(ut)", request.LineId, FormatPath(path), FormatUTOrNone(pick.TargetStartUT),
                 RewatchDecisions.FormatUT(NowUT()), watched ?? "(none)", watchedLine ?? "(none)",
                 pick.RecordingId ?? "(none)", pick.LineId ?? "(none)", pick.Why ?? "(none)",
                 followSettlePending
                     ? "switch-first-then-" + RewatchJumpFollow.StartSettleRealSeconds.ToString("0.#", ic) + "s-at-1x"
-                    : "none"));
+                    : "none",
+                RewatchJumpFollow.FormatRide(rideChain, rideJoins)));
         }
 
         /// <summary>One Update of the follow (from <see cref="TickJump"/>, after the drive).</summary>
@@ -140,7 +151,7 @@ namespace Parsek
                     followAwaitRecordingId = null;
                 }
             }
-            RewatchFollowPick pick = RewatchJumpFollow.Resolve(followLines, followLineId, now);
+            RewatchFollowPick pick = RewatchJumpFollow.Resolve(followLines, followLineId, now, followRideFromLineId, followRowUT);
             string watchedLine = WatchedFollowLine(watched);
             NoteFollowExempt(pick, watched);
             TickFollowSettle(pick, watched, watchedLine, now, real);
@@ -435,6 +446,8 @@ namespace Parsek
             followActive = false;
             followLineId = null;
             followRowKey = null;
+            followRideFromLineId = null;
+            followRowUT = double.NaN;
             followLines = null;
             followAwaitRecordingId = null;
             followAwaitStartReal = 0f;
