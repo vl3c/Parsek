@@ -203,12 +203,17 @@ namespace Parsek
         /// </summary>
         internal const float StillDriftDeg = 1f;
 
-        /// <summary>The still check's test: a turn of more than <see cref="StillDriftDeg"/> in pitch or heading.</summary>
+        /// <summary>
+        /// The still check's test: a heading turn of more than <see cref="StillDriftDeg"/>, or the
+        /// pitch lowered by more than that. A raised pitch alone is not drift: stock's
+        /// <c>FlightCamera.UpdateCameraTransform</c> raises <c>camPitch</c> by itself to keep the
+        /// camera above the terrain or the sea.
+        /// </summary>
         internal static bool IsStillDrift(float dPitchDeg, float dHdgDeg)
         {
             if (float.IsNaN(dPitchDeg) || float.IsNaN(dHdgDeg))
                 return false;
-            return Math.Abs(dPitchDeg) > StillDriftDeg || Math.Abs(dHdgDeg) > StillDriftDeg;
+            return dPitchDeg < -StillDriftDeg || Math.Abs(dHdgDeg) > StillDriftDeg;
         }
 
         /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>

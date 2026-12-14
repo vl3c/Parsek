@@ -576,7 +576,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(0f, 0f, false)]
         [InlineData(0.9f, -0.9f, false)]
-        [InlineData(1.1f, 0f, true)]
+        [InlineData(-1.1f, 0f, true)]
+        [InlineData(8f, 0.5f, false)]
         [InlineData(0f, -5.5f, true)]
         [InlineData(float.NaN, 3f, false)]
         public void StillDrift_IsMoreThanOneDegree(float dPitch, float dHdg, bool want)

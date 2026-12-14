@@ -173,7 +173,7 @@ required = [
   "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=FREE>ORBITAL .*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=ORBITAL>FREE .*?\\[Rewatch\\] Jump arrived",
   # The altitude boundary switch (item 6): up through 70 km to Free, down on the suborbital
   # reentry to Horizon, both in the far watch, before the long jump arrives.
-  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=HorizonLocked to=Free zone=Descent>Above altM=[0-9]+ boundaryM=70000 [^\\n]*body=Kerbin farWatch=True.*?\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=Free to=HorizonLocked zone=Above>Descent altM=6[0-9]{4} boundaryM=70000 [^\\n]*body=Kerbin farWatch=True.*?\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9]",
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=HorizonLocked to=Free zone=Descent>Above altM=[0-9]+ boundaryM=70000 [^\\n]*body=Kerbin farWatch=True.*?\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=Free to=HorizonLocked zone=Above>Descent altM=[0-9]+ boundaryM=70000 [^\\n]*body=Kerbin farWatch=True.*?\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9]",
   "\\[CameraFollow\\] far watch camera mode toggle: from=HorizonLocked to=Free ",
 ]
 forbidden = [

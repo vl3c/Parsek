@@ -114,7 +114,7 @@ namespace Parsek
         private float stillRefPitch, stillRefHdg;
         private Transform stillRefTarget;
         private WatchCameraMode stillRefMode;
-        private int cameraSetPointFrame = int.MinValue;
+        private int cameraSetPointFrame = -10;
 
         // The camera as the last LateUpdate left it, for a V press: the near watch's own toggle
         // restore moves the camera before the far watch sees the press.
@@ -735,7 +735,12 @@ namespace Parsek
                 float dPitch = (cam.camPitch - stillRefPitch) * Mathf.Rad2Deg;
                 float dHdg = (cam.camHdg - stillRefHdg) * Mathf.Rad2Deg;
                 if (!FarWatchCameraCarry.IsStillDrift(dPitch, dHdg))
+                {
+                    // Stock's terrain lift raises the pitch for good; measure from there.
+                    if (cam.camPitch > stillRefPitch)
+                        stillRefPitch = cam.camPitch;
                     return;
+                }
                 ParsekLog.InfoRateLimited(CameraTag, "still-drift", string.Format(CultureInfo.InvariantCulture,
                     "far watch camera moved with no set point: dPitchDeg={0:F1} dHdgDeg={1:F1} mode={2} ghost={3} (a player's mouse turn reads here too)",
                     dPitch, dHdg, mode, host.WatchedRecordingIndex), 2.0);
