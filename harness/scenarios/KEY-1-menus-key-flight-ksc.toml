@@ -154,8 +154,9 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows layout restored: scene=Flight via=key main=8,8 count=1 windows=timeline@300,60,940,500 skipped=-",
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows layout remembered: scene=KSC via=key main=[0-9]+,[0-9]+ count=0 windows=-",
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows layout restored: scene=KSC via=key main=[0-9]+,[0-9]+ count=0 windows=- skipped=-",
-  # In order: the flight hide remembers, the map-view show restores with both windows open.
-  "(?s)Parsek windows layout remembered: scene=Flight via=key main=8,8 count=1 .*?\\[ToggleKey\\] Parsek menus key pressed: scene=FLIGHT key=Y/None menus=opened.*?Parsek windows layout restored: scene=Flight via=key .*?uiaction describe scene=FLIGHT complexity=advanced windows=13 open=2 openWindows=main,timeline",
+  # In order: the flight hide remembers; the map-view press restores (inside the toolbar
+  # button's show, so before the press's own line) and leaves both windows open.
+  "(?s)Parsek windows layout remembered: scene=Flight via=key main=8,8 count=1 .*?Parsek windows layout restored: scene=Flight via=key .*?\\[ToggleKey\\] Parsek menus key pressed: scene=FLIGHT key=Y/None menus=opened.*?uiaction describe scene=FLIGHT complexity=advanced windows=13 open=2 openWindows=main,timeline",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=key1-flight-open",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=key1-map-open",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=key1-ksc-k-open",

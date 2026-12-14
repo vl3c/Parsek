@@ -33,8 +33,6 @@ namespace Parsek
             show = null;
         }
 
-        internal static bool HasHost => hide != null;
-
         /// <summary>Hides the Parsek windows, remembering their layout. True when they were
         /// shown and are now hidden.</summary>
         internal static bool Hide(string via)

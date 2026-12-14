@@ -290,7 +290,6 @@ namespace Parsek.Tests
             Assert.True(ParsekWindowsHost.Hide("rewatch"));
             Assert.True(ParsekWindowsHost.Show("rewatch-refused"));
             ParsekWindowsHost.Unregister(hostB);
-            Assert.False(ParsekWindowsHost.HasHost);
             Assert.False(ParsekWindowsHost.Show("x"));
             Assert.Equal(new[] { "B-hide-rewatch", "B-show-rewatch-refused" }, calls.ToArray());
         }
@@ -300,10 +299,13 @@ namespace Parsek.Tests
         // catches: a host whose toolbar hide or menus key closes the windows without
         // remembering them, or whose show never reopens them.
         [Theory]
-        [InlineData("ParsekFlight.cs")]
-        [InlineData("ParsekKSC.cs")]
-        public void SceneHosts_RememberOnHide_AndRestoreOnShow(string host)
+        [InlineData("ParsekFlight.cs", "FLIGHT")]
+        [InlineData("ParsekKSC.cs", "SPACECENTER")]
+        public void SceneHosts_RememberOnHide_AndRestoreOnShow(string host, string sceneToken)
         {
+            // The menus key's press line names the scene the KEY lanes pin.
+            Assert.Contains("ParsekToggleKeyInput.LogToggle(\"" + sceneToken + "\", wasShown, showUI);",
+                SourceScanText.StripCSharpComments(File.ReadAllText(Path.Combine(SourceRoot(), "Controllers", host))));
             string src = SourceScanText.StripCommentsAndMaskLiterals(
                 File.ReadAllText(Path.Combine(SourceRoot(), "Controllers", host)));
             // The toolbar's hide remembers before it closes.

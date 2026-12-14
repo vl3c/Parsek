@@ -408,7 +408,7 @@ namespace Parsek
                 finally { showViaForLayout = null; }
                 if (!showUI) showUI = true;
             }
-            ParsekToggleKeyInput.LogToggle("%s", wasShown, showUI);
+            ParsekToggleKeyInput.LogToggle("SPACECENTER", wasShown, showUI);
         }
 
         // The show path's name in the layout log: "key" while the menus key presses the

@@ -230,8 +230,6 @@ namespace Parsek
             return false;
         }
 
-        internal static bool HasRemembered(UIMode mode) => remembered.ContainsKey(mode);
-
         /// <summary>
         /// Pure over the table: reopens every remembered window at its rect. Returns how many
         /// came back; <paramref name="restored"/> and <paramref name="skipped"/> name them for

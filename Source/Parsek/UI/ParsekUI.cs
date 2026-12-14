@@ -190,9 +190,6 @@ namespace Parsek
             return closed;
         }
 
-        /// <summary>The scene host whose layout this UI's windows keep (flight or Space Center).</summary>
-        internal UIMode LayoutMode => mode;
-
         /// <summary>
         /// A hide (the toolbar button, the Parsek menus key, a Rewatch start): remembers which
         /// sub-windows are open, where they stand and what they show, with the main window's
