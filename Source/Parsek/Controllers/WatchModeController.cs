@@ -132,6 +132,9 @@ namespace Parsek
         // suborbital. Kept across chain transfers; a new watch or a body change reads it afresh.
         private WatchAltitudeZone watchAltitudeZone;
         private bool watchAltitudeModeCheckPending;
+        // Set by the far watch's hand-back carry: the same ghost keeps being watched, so the
+        // first reading of the resumed near watch keeps the carried mode (no zone change).
+        private bool watchAltitudeFirstReadingKeepsMode;
         private string watchAltitudeZoneBody;
         private bool? watchAltitudeSuborbital;
         private bool hasRememberedFreeCameraState;
@@ -2984,6 +2987,7 @@ namespace Parsek
             WatchCameraMode before = currentCameraMode;
             userModeOverride = userOverride;
             suppressAutoModeAfterChainTransfer = suppressAutoMode;
+            watchAltitudeFirstReadingKeepsMode = true;
             if (mode != currentCameraMode)
             {
                 currentCameraMode = mode;
@@ -3179,6 +3183,14 @@ namespace Parsek
                 ParsekLog.Info("CameraFollow", WatchCameraAltitudeSwitch.FormatZoneLine(from, to, currentCameraMode,
                     state.lastInterpolatedAltitude, boundary, periapsisAltitude, bodyName));
                 watchAltitudeModeCheckPending = false;
+                if (from == WatchAltitudeZone.Unknown && watchAltitudeFirstReadingKeepsMode)
+                {
+                    watchAltitudeFirstReadingKeepsMode = false;
+                    ParsekLog.Info("CameraFollow", "Watch camera altitude zone: first reading after the far watch hand-back keeps the carried mode "
+                        + currentCameraMode);
+                    return;
+                }
+                watchAltitudeFirstReadingKeepsMode = false;
                 if (from == WatchAltitudeZone.Unknown && (soiTurn || bodyChanged))
                 {
                     watchAltitudeModeCheckPending = true;

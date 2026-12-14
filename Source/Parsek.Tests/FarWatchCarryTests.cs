@@ -982,7 +982,7 @@ namespace Parsek.Tests
             string wmc = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")));
             Assert.Contains("internal bool SuppressAutoModeForFarWatch => suppressAutoModeAfterChainTransfer;", wmc);
             string body = FarWatchSource.Body(wmc, "internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)");
-            Assert.Contains("userModeOverride = userOverride; suppressAutoModeAfterChainTransfer = suppressAutoMode;", body);
+            Assert.Contains("userModeOverride = userOverride; suppressAutoModeAfterChainTransfer = suppressAutoMode; watchAltitudeFirstReadingKeepsMode = true;", body);
 
             string pf = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs")));
             Assert.Contains("internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;", pf);

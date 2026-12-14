@@ -711,14 +711,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The still check (7.7, owner 2026-12-14): once set, the held far watch's camera keeps its
-        /// angles in the held frame until a set point (a V press, an automatic mode switch, a new
-        /// target, the SOI turn, a carry Parsek writes). A turn of more than
-        /// <see cref="FarWatchCameraCarry.StillDriftDeg"/> from the last set point with none
-        /// between is logged (a player's own mouse turn reads here too) and becomes the new
-        /// reference.
-        /// </summary>
-        /// <summary>
         /// True while the player turns or zooms the camera: a mouse button held (stock orbits the
         /// camera on a right or middle drag), the wheel, or a stock camera key. A player's turn is
         /// a set point, so the still check reads only motion nobody asked for.
@@ -734,6 +726,14 @@ namespace Parsek
                 || GameSettings.ZOOM_IN.GetKey() || GameSettings.ZOOM_OUT.GetKey();
         }
 
+        /// <summary>
+        /// The still check (7.7, owner 2026-12-14): once set, the held far watch's camera keeps its
+        /// angles in the held frame until a set point (a V press, an automatic mode switch, a new
+        /// target, the SOI turn, a carry Parsek writes, a frame of the player's camera input). A turn of more than
+        /// <see cref="FarWatchCameraCarry.StillDriftDeg"/> from the last set point with none
+        /// between is logged and becomes the new
+        /// reference.
+        /// </summary>
         private void TickStillCheck()
         {
             FlightCamera cam = FlightCamera.fetch;

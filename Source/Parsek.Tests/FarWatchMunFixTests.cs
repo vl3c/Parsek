@@ -443,6 +443,10 @@ namespace Parsek.Tests
             Assert.Contains("if (from == WatchAltitudeZone.Unknown && (soiTurn || bodyChanged))", step);
             Assert.Contains("watchAltitudeModeCheckPending = true;", step);
             Assert.Contains("host.IsFarWatchSoiTurnActive", step);
+            // The far watch hand-back keeps the same ghost: its first reading keeps the carried mode.
+            int handback = step.IndexOf("if (from == WatchAltitudeZone.Unknown && watchAltitudeFirstReadingKeepsMode)", StringComparison.Ordinal);
+            int defer = step.IndexOf("if (from == WatchAltitudeZone.Unknown && (soiTurn || bodyChanged))", StringComparison.Ordinal);
+            Assert.True(handback >= 0 && defer > handback, "the hand-back keep comes before any first-reading switch");
         }
 
         // ---------------------------------------------------------------- helpers
