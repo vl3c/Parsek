@@ -732,7 +732,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LaunchFromEditor | 114 | RW 28, CS 11, RLH 7, CI 5, RSQ 5, FW 4, IR 3, LAB 3, STR 3, CT 2 +33 |
 | StartLoopPlayback | 109 | V 58, FW 22, TP 7, WL 3, LF 2, LSD 2, AP 1, AT 1, CHEATDB 1, EVA 1 +11 |
 | PartAction | 96 | LAB 17, MINE 15, RW 9, ASR 5, VN 5, RF 4, CX 3, LF 3, SRV 3, AST 2 +26 |
-| UiAction | 81 | GUI 28, VN 11, RLH 9, RFF 6, KB 4, RW 4, RSC 3, EVA 2, LF 2, TL 2 +9 |
+| UiAction | 82 | GUI 28, VN 11, RLH 9, RFF 6, KB 4, RW 4, RSC 3, EVA 2, LF 2, TL 2 +10 |
 | KscAction | 76 | RW 21, L 10, CS 7, RSQ 5, KB 4, PADX 3, QL 3, STR 3, CT 2, GUI 2 +13 |
 | InvokeRewind | 75 | RF 25, QL 6, RB 5, RW 5, S 5, CI 4, VN 3, LAB 2, RFK 2, RFN 2 +15 |
 | CaptureScreenshot | 67 | GUI 28, TP 9, KB 4, RSC 3, WL 3, FW 2, GGH 2, L 2, RW 2, TL 2, KD 1 +9 |
@@ -772,6 +772,7 @@ Lanes per family (rows) per timeline operation (columns).
 | ExitToMainMenu | 5 | LFH 1, MMV 1, QTM 1, RFQ 1, RVR 1 |
 | CrewTransfer | 4 | CX 3, KB 1 |
 | EvaSeatLeave | 3 | SEAT 3 |
+| MenusKey | 3 | KEY 2, MRW 1 |
 | NewGame | 3 | CS 2, SWS 1 |
 | SpinVessel | 3 | FW 1, MC 1, PSW 1 |
 | CheatTeleport | 2 | CHEAT 2 |
@@ -779,7 +780,6 @@ Lanes per family (rows) per timeline operation (columns).
 | EvaChuteDeploy | 2 | EVA 1, GPOS 1 |
 | FrameProbe | 2 | GUI 1, QL 1 |
 | LaunchSiteProbe | 2 | LS 2 |
-| MenusKey | 2 | KEY 2 |
 | PickUpFlag | 2 | FLG 1, WF 1 |
 | EvaMove | 1 | EVA 1 |
 | MemoryProbe | 1 | RFF 1 |

@@ -14,8 +14,17 @@ tier = "operator"
 #
 # WHAT THE LANE PROVES, each by an exact log line and a describe echo:
 #   - FLIGHT: Y opens the main window; with the Timeline also open, Y closes every Parsek
-#     window (`open=0`), the main window's Close path.
-#   - Map view: Y opens and closes (the host logs scene=FLIGHT there too).
+#     window (`open=0`), the main window's Close path, and remembers the layout (todo
+#     PARSEK-WINDOW-LAYOUT-ON-HIDE): the Timeline at the rect `op=rect` gave it, the main
+#     window at 8,8.
+#   - Map view: Y opens and closes (the host logs scene=FLIGHT there too); the open reopens
+#     the remembered layout, the Timeline back at 300,60,940,500 and the main window at 8,8
+#     (`open=2 openWindows=main,timeline` after the press), and the close remembers it again.
+#   - The Space Center keeps its own layout: its Y opens the main window alone, its close
+#     remembers none (`count=0`) and the K press brings back exactly that.
+#   - The toolbar button's own click is not driven (no seam verb clicks it); the key's open
+#     IS the button's show (`toolbarControl.SetTrue(true)` runs the button's callback), and
+#     the hide halves share the remember call (source-gated by ParsekWindowLayoutTests).
 #   - Another key (P, unbound in flight) opens nothing.
 #   - SPACECENTER: Y opens and closes.
 #   - A rebind through stock's own settings save (`op=bind` writes the field the Settings
@@ -34,9 +43,10 @@ tier = "operator"
 # `seen=true frames=0`: a key message posted to KSP's window is read by Unity's legacy input
 # without the window taking the focus. A `menuskey-key-not-seen` ERROR on a press would mean
 # that mechanism, not the menus key, failed.
-description = "The Parsek menus key pressed as a real key: Y opens and closes the Parsek windows in flight, in map view and at the Space Center, another key opens nothing, and a rebind to K through stock's settings save moves the key."
+# The window layout pins (todo PARSEK-WINDOW-LAYOUT-ON-HIDE) flew green `2026-12-14_1922` (PASS attempt 1, 98 s).
+description = "The Parsek menus key pressed as a real key: Y opens and closes the Parsek windows in flight, in map view and at the Space Center, the close remembers the window layout and the next open brings it back in place (per scene), another key opens nothing, and a rebind to K through stock's settings save moves the key."
 instanceProfile = "stock-minimal"
-tags = ["ui", "menus-key", "screenshots", "KEY-1", "flown"]
+tags = ["ui", "menus-key", "window-layout", "screenshots", "KEY-1", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/b1-pad-craft"
@@ -61,16 +71,21 @@ steps = [
   { cmd = "UiAction",   args = { op = "describe" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "key1-flight-open" }, expect = "OK" },
 
-  # With the Timeline open too, Y closes every Parsek window.
+  # With the Timeline open too, placed where no first open puts it and the main window
+  # moved, Y closes every Parsek window and remembers the layout.
   { cmd = "UiAction",   args = { op = "open", window = "timeline" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "rect", window = "main", x = "8", y = "8", w = "250", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "rect", window = "timeline", x = "300", y = "60", w = "940", h = "500" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "describe" }, expect = "OK" },
   { cmd = "MenusKey",   args = { op = "press", key = "Y" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "describe" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "key1-flight-closed-again" }, expect = "OK" },
 
-  # Map view: the flight host still reads the key.
+  # Map view: the flight host still reads the key, and the show reopens the remembered
+  # layout (the flight scene's, map view included): the Timeline at its place.
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   { cmd = "MenusKey",   args = { op = "press", key = "Y" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "describe" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "key1-map-open" }, expect = "OK" },
   { cmd = "MenusKey",   args = { op = "press", key = "Y" }, expect = "OK" },
   { cmd = "ExitMapView", expect = "OK" },
@@ -134,6 +149,14 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[ToggleKey\\] Parsek menus key pressed: scene=SPACECENTER key=K/None menus=closed",
   "\\[Parsek\\]\\[INFO\\]\\[ToggleKey\\] Parsek menus key saved: Y/None reason=stock-settings-save",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] menuskey status key=Y/None menus=closed scene=SPACECENTER stored=Y/None",
+  # The window layout memory (todo PARSEK-WINDOW-LAYOUT-ON-HIDE).
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows layout remembered: scene=Flight via=key main=8,8 count=1 windows=timeline@300,60,940,500",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows layout restored: scene=Flight via=key main=8,8 count=1 windows=timeline@300,60,940,500 skipped=-",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows layout remembered: scene=KSC via=key main=[0-9]+,[0-9]+ count=0 windows=-",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows layout restored: scene=KSC via=key main=[0-9]+,[0-9]+ count=0 windows=- skipped=-",
+  # In order: the flight hide remembers; the map-view press restores (inside the toolbar
+  # button's show, so before the press's own line) and leaves both windows open.
+  "(?s)Parsek windows layout remembered: scene=Flight via=key main=8,8 count=1 .*?Parsek windows layout restored: scene=Flight via=key .*?\\[ToggleKey\\] Parsek menus key pressed: scene=FLIGHT key=Y/None menus=opened.*?uiaction describe scene=FLIGHT complexity=advanced windows=13 open=2 openWindows=main,timeline",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=key1-flight-open",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=key1-map-open",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=key1-ksc-k-open",
@@ -145,6 +168,8 @@ forbidden = [
   "Parsek menus key ignored: ",
   "Failed to apply patch (AddParsekRowPatch|ParsekRowAccessorPatch|SaveParsekKeyPatch|ResetParsekKeyPatch)",
   "window state did not follow",
+  "Parsek windows hide did not close the main window",
+  "Parsek windows layout restored: [^\\n]*skipped=(?!-)",
 ]
 
 [runtime]
