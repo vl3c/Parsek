@@ -42,7 +42,7 @@ id = "MRW-1-rewatch-the-loop"
 #      cold load (`coldReason=rewatch-return`).
 #   4. The save after the return equals the save before the entry (careerCompare
 #      mrw1-ref vs mrw1-after, gating), and saving works again after the return.
-#   5. (2026-12-14, todo PARSEK-WINDOW-LAYOUT-ON-HIDE, NOT YET FLOWN) The Parsek windows
+#   5. (2026-12-14, todo PARSEK-WINDOW-LAYOUT-ON-HIDE, flown green `2026-12-14_1924`, PASS attempt 1, 452 s) The Parsek windows
 #      open at the press (main + Missions, opened with the menus key and the seam) hide on
 #      the preparing message's Update, remembering the layout, before the entry save; the
 #      first Y at the Space Center after the return reopens the Missions window.

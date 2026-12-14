@@ -43,7 +43,7 @@ tier = "operator"
 # `seen=true frames=0`: a key message posted to KSP's window is read by Unity's legacy input
 # without the window taking the focus. A `menuskey-key-not-seen` ERROR on a press would mean
 # that mechanism, not the menus key, failed.
-# The window layout pins (todo PARSEK-WINDOW-LAYOUT-ON-HIDE, 2026-12-14) are NOT YET FLOWN.
+# The window layout pins (todo PARSEK-WINDOW-LAYOUT-ON-HIDE) flew green `2026-12-14_1922` (PASS attempt 1, 98 s).
 description = "The Parsek menus key pressed as a real key: Y opens and closes the Parsek windows in flight, in map view and at the Space Center, the close remembers the window layout and the next open brings it back in place (per scene), another key opens nothing, and a rebind to K through stock's settings save moves the key."
 instanceProfile = "stock-minimal"
 tags = ["ui", "menus-key", "window-layout", "screenshots", "KEY-1", "flown"]
