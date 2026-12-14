@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Parsek.Patches;
 using Xunit;
 
 namespace Parsek.Tests
@@ -17,6 +18,7 @@ namespace Parsek.Tests
 
         public GhostMapDieAtRemovalTests()
         {
+            ParsekProcess.ResetApplicationQuittingForTesting();
             GhostMapPresence.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.VerboseOverrideForTesting = true;
@@ -25,6 +27,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            ParsekProcess.ResetApplicationQuittingForTesting();
             GhostMapPresence.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -34,23 +37,23 @@ namespace Parsek.Tests
         public void Decide_LiveFlightGlobals_CallsDie()
         {
             Assert.Equal(GhostMapPresence.GhostDieAtRemoval.CallDie,
-                GhostMapPresence.DecideGhostDieAtRemoval(vesselPresent: true, flightGlobalsAlive: true));
+                GhostMapPresence.DecideGhostDieAtRemoval(vesselPresent: true, flightGlobalsAlive: true, applicationQuitting: false));
         }
 
         [Fact]
         public void Decide_FlightGlobalsGone_SkipsDie()
         {
             Assert.Equal(GhostMapPresence.GhostDieAtRemoval.SkipFlightGlobalsGone,
-                GhostMapPresence.DecideGhostDieAtRemoval(vesselPresent: true, flightGlobalsAlive: false));
+                GhostMapPresence.DecideGhostDieAtRemoval(vesselPresent: true, flightGlobalsAlive: false, applicationQuitting: false));
         }
 
         [Fact]
         public void Decide_NoVessel_SkipsDie_WhateverFlightGlobals()
         {
             Assert.Equal(GhostMapPresence.GhostDieAtRemoval.SkipNoVessel,
-                GhostMapPresence.DecideGhostDieAtRemoval(vesselPresent: false, flightGlobalsAlive: true));
+                GhostMapPresence.DecideGhostDieAtRemoval(vesselPresent: false, flightGlobalsAlive: true, applicationQuitting: false));
             Assert.Equal(GhostMapPresence.GhostDieAtRemoval.SkipNoVessel,
-                GhostMapPresence.DecideGhostDieAtRemoval(vesselPresent: false, flightGlobalsAlive: false));
+                GhostMapPresence.DecideGhostDieAtRemoval(vesselPresent: false, flightGlobalsAlive: false, applicationQuitting: false));
         }
 
         [Fact]
@@ -70,6 +73,62 @@ namespace Parsek.Tests
                 && l.Contains("noVessel=1")
                 && l.Contains("died=0"));
             Assert.Empty(byIndex);
+        }
+
+        [Fact]
+        public void Decide_ApplicationQuitting_SkipsDie_EvenWithLiveFlightGlobals()
+        {
+            // TS-QUIT-BUILDVESSELSLIST-NRE: after the quit latch Unity is destroying the vessels.
+            Assert.Equal(GhostMapPresence.GhostDieAtRemoval.SkipApplicationQuitting,
+                GhostMapPresence.DecideGhostDieAtRemoval(
+                    vesselPresent: true, flightGlobalsAlive: true, applicationQuitting: true));
+            Assert.Equal(GhostMapPresence.GhostDieAtRemoval.SkipFlightGlobalsGone,
+                GhostMapPresence.DecideGhostDieAtRemoval(
+                    vesselPresent: true, flightGlobalsAlive: false, applicationQuitting: true));
+            Assert.Equal(GhostMapPresence.GhostDieAtRemoval.SkipNoVessel,
+                GhostMapPresence.DecideGhostDieAtRemoval(
+                    vesselPresent: false, flightGlobalsAlive: true, applicationQuitting: true));
+        }
+
+        [Fact]
+        public void BuildVesselsListLeftVisible_AfterQuitLatch_LogsVerboseNotWarn()
+        {
+            ParsekProcess.MarkApplicationQuitting("test");
+            var exception = new NullReferenceException("stock shutdown race");
+
+            Exception result = GhostTrackingBuildVesselsListPatch.FinalizeBuildVesselsListExceptionForTesting(
+                exception,
+                totalVessels: 0,
+                ghostVesselCount: 0,
+                ghostMissingOrbitRendererCount: 0,
+                nonGhostMissingOrbitRendererCount: 0,
+                firstMissingOrbitRendererIsGhost: false);
+
+            Assert.Same(exception, result);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("left visible"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][VERBOSE][GhostMap]")
+                && l.Contains("exception left visible")
+                && l.Contains("applicationQuitting=1"));
+        }
+
+        [Fact]
+        public void BuildVesselsListLeftVisible_BeforeQuitLatch_StillWarns()
+        {
+            var exception = new NullReferenceException("stock shutdown race");
+
+            GhostTrackingBuildVesselsListPatch.FinalizeBuildVesselsListExceptionForTesting(
+                exception,
+                totalVessels: 0,
+                ghostVesselCount: 0,
+                ghostMissingOrbitRendererCount: 0,
+                nonGhostMissingOrbitRendererCount: 0,
+                firstMissingOrbitRendererIsGhost: false);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][WARN][GhostMap]")
+                && l.Contains("exception left visible")
+                && !l.Contains("applicationQuitting"));
         }
     }
 }

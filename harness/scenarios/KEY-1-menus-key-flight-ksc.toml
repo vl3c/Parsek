@@ -30,13 +30,13 @@ tier = "operator"
 # has no recording, so there is no field to type into. The skip is covered by
 # ParsekToggleKeyInput.Decide's unit tests; a lane for it needs a host with a recording row.
 #
-# NEVER FLOWN. Every expectation below is written from the code, not measured. The press
-# mechanism itself (a posted key message read by Unity's legacy input while the window may
-# not have the focus) is the first thing the first flight checks: a `menuskey-key-not-seen`
-# ERROR on the first press means the mechanism, not the menus key, failed.
+# LIVE-PROVEN 2026-12-14 (`2026-12-14_1800`, PASS attempt 1, 61 s). Every press read
+# `seen=true frames=0`: a key message posted to KSP's window is read by Unity's legacy input
+# without the window taking the focus. A `menuskey-key-not-seen` ERROR on a press would mean
+# that mechanism, not the menus key, failed.
 description = "The Parsek menus key pressed as a real key: Y opens and closes the Parsek windows in flight, in map view and at the Space Center, another key opens nothing, and a rebind to K through stock's settings save moves the key."
 instanceProfile = "stock-minimal"
-tags = ["ui", "menus-key", "screenshots", "KEY-1", "pending-flight"]
+tags = ["ui", "menus-key", "screenshots", "KEY-1", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/b1-pad-craft"

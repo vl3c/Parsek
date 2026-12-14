@@ -330,7 +330,11 @@ namespace Parsek.Patches
                 return null; // swallow — return null tells Harmony to suppress the exception
             }
 
-            ParsekLog.Warn("GhostMap",
+            // After the quit latch this is the stock shutdown race (Unity destroying vessels
+            // under SpaceTracking.onVesselDestroyed) and nothing can act on it, so it drops to
+            // Verbose; the exception itself is still left visible either way.
+            bool quitting = ParsekProcess.IsApplicationQuitting;
+            string leftVisibleLine =
                 string.Format(CultureInfo.InvariantCulture,
                     "SpaceTracking.buildVesselsList exception left visible: type={0} " +
                     "totalVessels={1} ghostVessels={2} ghostMissingOrbitRenderers={3} " +
@@ -348,7 +352,12 @@ namespace Parsek.Patches
                     context.RegisteredGhostMapVessels,
                     FormatIlOffset(haveIlOffset, ilOffset),
                     FormatScanError(context.ScanError),
-                    exception.Message ?? string.Empty));
+                    exception.Message ?? string.Empty)
+                + (quitting ? " applicationQuitting=1" : string.Empty);
+            if (quitting)
+                ParsekLog.Verbose("GhostMap", leftVisibleLine);
+            else
+                ParsekLog.Warn("GhostMap", leftVisibleLine);
             return exception;
         }
 

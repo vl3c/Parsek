@@ -18,12 +18,12 @@ tier = "operator"
 # no longer stowed), so the lane does not wait for the landing: it watches 8 s of the
 # descent at 1x for the semi-deploy line, binds Y back and commits the tree mid-air.
 #
-# NEVER FLOWN. Every expectation is written from the code and from EVA-4's flights, not
-# measured here. The recording count is EVA-4's tree shape (the pod's launch recording,
-# the pod after the EVA and the kerbal) and assumes a mid-air commit keeps it.
+# LIVE-PROVEN 2026-12-14 (`2026-12-14_1801`, PASS attempt 1, 180 s). The recording count is
+# EVA-4's tree shape (the pod's launch recording, the pod after the EVA and the kerbal),
+# which the mid-air commit kept.
 description = "The Parsek menus key bound to P and pressed as a real key while an EVA kerbal falls: stock deploys the kerbal's parachute and the Parsek windows stay closed."
 instanceProfile = "stock-minimal"
-tags = ["ui", "menus-key", "eva", "chute", "KEY-2", "pending-flight"]
+tags = ["ui", "menus-key", "eva", "chute", "KEY-2", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"
