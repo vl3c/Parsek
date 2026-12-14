@@ -4,6 +4,13 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.6
+
+### Missions
+
+- **The mission title hover no longer says a name in use is refused:** a mission can take any
+  name. (MISSION-RENAME-HOVER-SAYS-USED-NAME-REFUSED)
+
 ## 1.0.5
 
 ### Main menu
