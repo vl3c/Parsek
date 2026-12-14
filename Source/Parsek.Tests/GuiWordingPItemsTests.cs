@@ -45,8 +45,10 @@ namespace Parsek.Tests
         [Fact]
         public void P9_RenameHovers_StateTheFolderNameRules()
         {
-            Assert.Contains("in use", MissionsWindowUI.MissionHeaderRenameHoverOriginal);
+            // A mission may take a name already in use (its folder is numbered), so the
+            // Missions tab title hover names only the refused characters.
             Assert.Contains("= { }", MissionsWindowUI.MissionHeaderRenameHoverOriginal);
+            Assert.DoesNotContain("in use", MissionsWindowUI.MissionHeaderRenameHoverOriginal);
 
             // Only a mission's root folder takes a double-click rename (the mission rename,
             // which numbers a folder whose name is taken rather than refusing it), so its
