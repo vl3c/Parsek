@@ -343,26 +343,28 @@ namespace Parsek.Tests
         }
 
         // catches: a join read off the dock's other parent (the ship's own piece ends Docked too),
-        // a board missed, or a join named for a line that does not continue the vessel.
+        // a board missed, a join named for a line that does not continue the vessel, or a dock
+        // missed because the merged vessel's piece also sits on the docking line.
         [Fact]
         public void CollectMemberLines_DockAndBoard_NameTheLineJoined()
         {
             var profile = new MissionProfile();
             var m = new MissionProfileLine { LineId = "L-M", StartUT = 1000.0, EndUT = 9000.0 };
-            m.Pieces.Add(new Recording { RecordingId = "m1", ExplicitStartUT = 1000.0, ExplicitEndUT = 3000.0,
+            m.Pieces.Add(new Recording { RecordingId = "m1", VesselPersistentId = 101u, ExplicitStartUT = 1000.0, ExplicitEndUT = 3000.0,
                 TerminalStateValue = TerminalState.Docked, ChildBranchPointId = "bp-dock" });
-            m.Pieces.Add(new Recording { RecordingId = "m2", ExplicitStartUT = 3000.0, ExplicitEndUT = 9000.0,
+            m.Pieces.Add(new Recording { RecordingId = "m2", VesselPersistentId = 101u, ExplicitStartUT = 3000.0, ExplicitEndUT = 9000.0,
                 ParentBranchPointId = "bp-dock" });
             var l = new MissionProfileLine { LineId = "L-L", ParentLineId = "L-M", StartUT = 2000.0, EndUT = 3000.0 };
-            // l1's end reaches past the docking piece's (a predicted tail, points read past its
-            // end, as in the owner's Mun 9 lander): the line's last piece is still the one that
-            // starts last.
-            l.Pieces.Add(new Recording { RecordingId = "l1", ExplicitStartUT = 2000.0, ExplicitEndUT = 3100.0,
+            l.Pieces.Add(new Recording { RecordingId = "l1", VesselPersistentId = 202u, ExplicitStartUT = 2000.0, ExplicitEndUT = 2400.0,
                 ChildBranchPointId = "bp-eva" });
-            l.Pieces.Add(new Recording { RecordingId = "l2", ExplicitStartUT = 2400.0, ExplicitEndUT = 3000.0,
+            l.Pieces.Add(new Recording { RecordingId = "l2", VesselPersistentId = 202u, ExplicitStartUT = 2400.0, ExplicitEndUT = 3000.0,
                 ParentBranchPointId = "bp-board", TerminalStateValue = TerminalState.Docked, ChildBranchPointId = "bp-dock" });
+            // The merged vessel's piece sits on the lander's line too, after its dock, as the profile
+            // builds the owner's Mun 9 lander line: the dock still joins the ship's line.
+            l.Pieces.Add(new Recording { RecordingId = "m2", VesselPersistentId = 101u, ExplicitStartUT = 3000.0, ExplicitEndUT = 9000.0,
+                ParentBranchPointId = "bp-dock" });
             var j = new MissionProfileLine { LineId = "L-J", ParentLineId = "L-L", StartUT = 2100.0, EndUT = 2390.0 };
-            j.Pieces.Add(new Recording { RecordingId = "j", ExplicitStartUT = 2100.0, ExplicitEndUT = 2390.0,
+            j.Pieces.Add(new Recording { RecordingId = "j", VesselPersistentId = 303u, ExplicitStartUT = 2100.0, ExplicitEndUT = 2390.0,
                 ParentBranchPointId = "bp-eva", TerminalStateValue = TerminalState.Boarded, ChildBranchPointId = "bp-board" });
             var d = new MissionProfileLine { LineId = "L-D", ParentLineId = "L-M", StartUT = 1500.0, EndUT = 1600.0 };
             d.Pieces.Add(new Recording { RecordingId = "d", ExplicitStartUT = 1500.0, ExplicitEndUT = 1600.0,

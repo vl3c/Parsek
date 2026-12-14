@@ -396,13 +396,18 @@ namespace Parsek
             return null;
         }
 
-        // A member line whose last piece (the one that starts last) ends Docked or Boarded joins the member line holding the
-        // piece that branch point starts (the merged vessel's next recording): MergesIntoLineId and
-        // MergeUT. A join into its own line (the other parent of a dock) is no join.
+        // A member line that docks with, or whose kerbal boards, another member line joins it:
+        // a piece of the line ending Docked or Boarded whose branch point starts a piece of another
+        // member line (the merged vessel's next recording) sets MergesIntoLineId and MergeUT. The
+        // merged vessel's piece can sit on both parents' lines, and the line's own pieces can run
+        // on after the join, so no piece's place in the line decides it; a line with several joins
+        // keeps its latest. A join into its own line only is no join, and neither is the dock's
+        // other parent, whose vessel the merged one continues (same launch identity: the ship a
+        // lander docks to, the lander a kerbal boards).
         private static void ResolveMerges(List<MissionProfileLine> all, Dictionary<string, RewatchMemberLine> byId)
         {
-            var startedBy = new Dictionary<string, string>(StringComparer.Ordinal);
-            var last = new Dictionary<string, Recording>(StringComparer.Ordinal);
+            var startedBy = new Dictionary<string, List<KeyValuePair<string, Recording>>>(StringComparer.Ordinal);
+            var joins = new List<KeyValuePair<string, Recording>>();
             foreach (MissionProfileLine l in all)
             {
                 string member = MemberLineOf(l, byId);
@@ -413,27 +418,35 @@ namespace Parsek
                     Recording r = l.Pieces[p];
                     if (r == null)
                         continue;
-                    if (!string.IsNullOrEmpty(r.ParentBranchPointId) && !startedBy.ContainsKey(r.ParentBranchPointId))
-                        startedBy[r.ParentBranchPointId] = member;
-                    // The line's last piece is the one that starts last: an earlier piece's EndUT
-                    // can reach past a later one's (a predicted tail, points read past the end).
-                    Recording had;
-                    if (!last.TryGetValue(member, out had) || r.StartUT > had.StartUT
-                        || (r.StartUT == had.StartUT && r.EndUT > had.EndUT))
-                        last[member] = r;
+                    if (!string.IsNullOrEmpty(r.ParentBranchPointId))
+                    {
+                        List<KeyValuePair<string, Recording>> lines;
+                        if (!startedBy.TryGetValue(r.ParentBranchPointId, out lines))
+                            startedBy[r.ParentBranchPointId] = lines = new List<KeyValuePair<string, Recording>>();
+                        lines.Add(new KeyValuePair<string, Recording>(member, r));
+                    }
+                    if ((r.TerminalStateValue == TerminalState.Docked || r.TerminalStateValue == TerminalState.Boarded)
+                        && !string.IsNullOrEmpty(r.ChildBranchPointId))
+                        joins.Add(new KeyValuePair<string, Recording>(member, r));
                 }
             }
-            foreach (KeyValuePair<string, Recording> kv in last)
+            foreach (KeyValuePair<string, Recording> kv in joins)
             {
-                Recording r = kv.Value;
-                if (r.TerminalStateValue != TerminalState.Docked && r.TerminalStateValue != TerminalState.Boarded)
+                List<KeyValuePair<string, Recording>> lines;
+                if (!startedBy.TryGetValue(kv.Value.ChildBranchPointId, out lines))
                     continue;
-                string into;
-                if (string.IsNullOrEmpty(r.ChildBranchPointId) || !startedBy.TryGetValue(r.ChildBranchPointId, out into)
-                    || string.Equals(into, kv.Key, StringComparison.Ordinal))
+                string into = null;
+                for (int i = 0; i < lines.Count && into == null; i++)
+                    if (!string.Equals(lines[i].Key, kv.Key, StringComparison.Ordinal)
+                        && !VesselLaunchIdentity.RecordingsShareLaunch(kv.Value, lines[i].Value))
+                        into = lines[i].Key;
+                if (into == null)
                     continue;
-                byId[kv.Key].MergesIntoLineId = into;
-                byId[kv.Key].MergeUT = r.EndUT;
+                RewatchMemberLine m = byId[kv.Key];
+                if (m.MergesIntoLineId != null && !(kv.Value.EndUT > m.MergeUT))
+                    continue;
+                m.MergesIntoLineId = into;
+                m.MergeUT = kv.Value.EndUT;
             }
         }
 
