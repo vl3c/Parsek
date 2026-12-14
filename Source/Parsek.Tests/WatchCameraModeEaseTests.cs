@@ -146,6 +146,75 @@ namespace Parsek.Tests
             Assert.Equal(120, driftFrame);
         }
 
+        // catches: a turn during the ease that stops it ("moved") escaping the still check. The
+        // ease marked the frame before as a set point and the still check runs right after the
+        // stop, so the one-frame grace took the moved view as its new reference (review of
+        // e87e9f5fed); the stop clears the grace (SetPointFrameAfterModeEaseStop).
+        [Fact]
+        public void StillCheck_CatchesATurnThatStopsTheEase_ExactlyOnce()
+        {
+            var ease = WatchCameraModeEase.Start(0f, 1f, WatchCameraMode.HorizonLocked, WatchCameraMode.Free,
+                0f, 0f, 30f * Deg, 90f * Deg, "orbit");
+            int setPointFrame = FarWatchCameraCarry.NoSetPointFrame;
+            bool refValid = false;
+            float refPitch = 0f, refHdg = 0f;
+            float camPitch = 0f, camHdg = 0f;
+            int drifts = 0, driftFrame = -1;
+            string stopReason = null;
+            for (int frame = 1; frame <= 150; frame++)
+            {
+                float now = frame / 60f;
+                if (frame == 30)
+                    camHdg += 3f * Deg;      // something turns the camera mid-ease, no player input
+                // TickModeEase, as FarWatchController runs it.
+                if (ease.Active)
+                {
+                    if (WatchCameraModeEase.MovedByOther(ease, camPitch, camHdg))
+                    {
+                        ease.Active = false;
+                        stopReason = "moved";
+                        setPointFrame = FarWatchCameraCarry.SetPointFrameAfterModeEaseStop(true, setPointFrame, frame);
+                    }
+                    else
+                    {
+                        WatchCameraModeEase.Tick(ref ease, now, out camPitch, out camHdg);
+                        setPointFrame = frame;
+                    }
+                }
+                // TickStillCheck.
+                bool setPoint = FarWatchCameraCarry.IsStillCheckSetPoint(refValid, false, false, ease.Active,
+                    false, frame, setPointFrame, false);
+                if (!setPoint && FarWatchCameraCarry.IsStillDrift((camPitch - refPitch) / Deg, (camHdg - refHdg) / Deg))
+                {
+                    drifts++;
+                    if (driftFrame < 0) driftFrame = frame;
+                }
+                else if (!setPoint)
+                {
+                    continue;
+                }
+                refValid = true;
+                refPitch = camPitch;
+                refHdg = camHdg;
+            }
+            Assert.Equal("moved", stopReason);
+            Assert.False(ease.Active);
+            Assert.Equal(1, drifts);
+            Assert.Equal(30, driftFrame);
+        }
+
+        [Fact]
+        public void SetPointFrameAfterModeEaseStop_ClearsTheGraceOnlyForAMove()
+        {
+            // The ease marked frame 29; the stop comes in frame 30.
+            Assert.Equal(FarWatchCameraCarry.NoSetPointFrame, FarWatchCameraCarry.SetPointFrameAfterModeEaseStop(true, 29, 30));
+            Assert.Equal(29, FarWatchCameraCarry.SetPointFrameAfterModeEaseStop(false, 29, 30));
+            // Another write marked a set point this very frame: it stays one.
+            Assert.Equal(30, FarWatchCameraCarry.SetPointFrameAfterModeEaseStop(true, 30, 30));
+            Assert.False(FarWatchCameraCarry.IsStillCheckSetPoint(true, false, false, false, false, 30,
+                FarWatchCameraCarry.NoSetPointFrame, false));
+        }
+
         [Fact]
         public void StillCheck_SetPoint_TruthTable()
         {

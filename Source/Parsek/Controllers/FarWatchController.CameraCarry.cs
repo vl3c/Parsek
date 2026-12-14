@@ -114,7 +114,7 @@ namespace Parsek
         private float stillRefPitch, stillRefHdg;
         private Transform stillRefTarget;
         private WatchCameraMode stillRefMode;
-        private int cameraSetPointFrame = -10;
+        private int cameraSetPointFrame = FarWatchCameraCarry.NoSetPointFrame;
 
         // The far watch's mode ease under way (7.7): V or stock's rule on the ghost changed the
         // watch camera mode, the drone's frame flipped at once and the view eases in it.
@@ -767,6 +767,8 @@ namespace Parsek
             if (stop != null)
             {
                 StopModeEase(stop);
+                cameraSetPointFrame = FarWatchCameraCarry.SetPointFrameAfterModeEaseStop(
+                    stop == "moved", cameraSetPointFrame, ReadFrameCountCore());
                 return;
             }
             float now = ReadRealtimeCore();

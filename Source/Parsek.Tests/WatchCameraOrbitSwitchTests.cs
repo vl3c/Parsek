@@ -112,6 +112,101 @@ namespace Parsek.Tests
             Assert.False(WatchCameraOrbitSwitch.TryOrbitShape(r, 0, 0, double.NaN, 0, 0, KerbinMu, KerbinRadius, out _, out _));
         }
 
+        // The hold against a seam's bad reading (MRW-14 2026-12-14: Orbital>Surface and back
+        // 0.1 s apart at a recorded gap in Mun orbit): truth table.
+        [Fact]
+        public void StepHold_AChangeHeldLongEnoughSwitches()
+        {
+            var hold = default(WatchOrbitClassHold);
+            Assert.Equal(WatchOrbitHoldOutcome.Holding, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, false, true, 10f, out float held));
+            Assert.Equal(0f, held);
+            Assert.Equal(WatchOrbitClass.Surface, hold.Pending);
+            Assert.Equal(WatchOrbitHoldOutcome.Holding, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, false, true, 10.3f, out held));
+            // An unreadable reading keeps the hold where it is.
+            Assert.Equal(WatchOrbitHoldOutcome.Holding, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Orbital, false, false, 10.4f, out held));
+            Assert.Equal(WatchOrbitClass.Surface, hold.Pending);
+            Assert.Equal(WatchOrbitHoldOutcome.Confirmed, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, false, true, 10.5f, out held));
+            Assert.Equal(0.5, held, 4);
+            Assert.Equal(WatchOrbitClass.Unknown, hold.Pending);
+        }
+
+        [Fact]
+        public void StepHold_AFlipBackWithinTheHoldCancels()
+        {
+            var hold = default(WatchOrbitClassHold);
+            Assert.Equal(WatchOrbitHoldOutcome.Holding, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, false, true, 3f, out _));
+            Assert.Equal(WatchOrbitHoldOutcome.Cancelled, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Orbital, false, true, 3.1f, out float held));
+            Assert.Equal(0.1, held, 4);
+            Assert.Equal(WatchOrbitClass.Unknown, hold.Pending);
+            // The next change starts a fresh hold: the cancelled one's time does not count.
+            Assert.Equal(WatchOrbitHoldOutcome.Holding, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, false, true, 3.4f, out _));
+            Assert.Equal(WatchOrbitHoldOutcome.Holding, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, false, true, 3.6f, out _));
+            // No change waiting and the confirmed class read: nothing happens.
+            hold = default(WatchOrbitClassHold);
+            Assert.Equal(WatchOrbitHoldOutcome.Unchanged, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Orbital, false, true, 4f, out _));
+            Assert.Equal(WatchOrbitHoldOutcome.Unchanged, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Orbital, false, false, 4f, out _));
+        }
+
+        [Fact]
+        public void StepHold_FirstReadingAndLandedSwitchAtOnce()
+        {
+            var hold = default(WatchOrbitClassHold);
+            Assert.Equal(WatchOrbitHoldOutcome.Immediate, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Unknown, WatchOrbitClass.Orbital, false, true, 1f, out float held));
+            Assert.Equal(0f, held);
+            Assert.Equal(WatchOrbitHoldOutcome.Immediate, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, true, true, 1f, out _));
+            // A landed reading also ends a waiting change at once.
+            Assert.Equal(WatchOrbitHoldOutcome.Holding, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, false, true, 2f, out _));
+            Assert.Equal(WatchOrbitHoldOutcome.Immediate, WatchCameraOrbitSwitch.StepHold(ref hold,
+                WatchOrbitClass.Orbital, WatchOrbitClass.Surface, true, true, 2.1f, out _));
+            Assert.Equal(WatchOrbitClass.Unknown, hold.Pending);
+        }
+
+        // catches: the camera flicking Free > Horizon > Free across a seam's bad frames, and a
+        // path near eccentricity 1 flipping between stock's two tests (no hysteresis on e).
+        [Fact]
+        public void StepHold_SeamFlickerAndEccentricityNearOne_NeverSwitch_ARealChangeDoes()
+        {
+            WatchOrbitClass confirmed = WatchOrbitClass.Orbital;
+            var hold = default(WatchOrbitClassHold);
+            int changes = 0;
+            // 60 frames a second for 3 s. Frames 30-35: a seam reads the Mun orbit as falling
+            // (MRW-14's ecc=0.136 peAltM=-21266). Frames 60-90: a near-parabolic path at 80 km
+            // over the Mun flips e across 1 every few frames (closed: periapsis 30 km, Orbital;
+            // open: 80 km under half the radius, Surface). From frame 120 on a real descent.
+            for (int frame = 0; frame < 180; frame++)
+            {
+                float now = frame / 60f;
+                bool seam = frame >= 30 && frame <= 35;
+                bool nearOne = frame >= 60 && frame <= 90;
+                double ecc = seam ? 0.136 : nearOne ? (frame % 4 < 2 ? 0.999 : 1.001) : frame >= 120 ? 0.9 : 0.05;
+                double pe = seam ? -21266.0 : nearOne ? 30000.0 : frame >= 120 ? -40000.0 : 30000.0;
+                double alt = nearOne ? 80000.0 : 33000.0;
+                WatchOrbitClass stepped = WatchCameraOrbitSwitch.StepClass(confirmed, false, ecc, pe, alt, MunRadius, Airless);
+                WatchOrbitHoldOutcome o = WatchCameraOrbitSwitch.StepHold(ref hold, confirmed, stepped, false, true, now, out _);
+                if (o == WatchOrbitHoldOutcome.Confirmed || o == WatchOrbitHoldOutcome.Immediate)
+                {
+                    Assert.True(frame >= 150, "switched at frame " + frame);
+                    confirmed = stepped;
+                    changes++;
+                }
+            }
+            Assert.Equal(1, changes);
+            Assert.Equal(WatchOrbitClass.Surface, confirmed);
+        }
+
         [Theory]
         // A first reading brings the mode in line with the class.
         [InlineData((int)WatchOrbitClass.Unknown, (int)WatchOrbitClass.Orbital, (int)WatchCameraMode.HorizonLocked, true, (int)WatchCameraMode.Free)]
@@ -150,8 +245,14 @@ namespace Parsek.Tests
                     WatchOrbitClass.Surface, WatchOrbitClass.Orbital, 0.04512, 30012.4, 0.0047312, 70012.4, "Kerbin", true);
                 Assert.Equal("Watch camera switched by orbit: from=HorizonLocked to=Free class=Surface>Orbital ecc=0.045 peAltM=30012 pePressAtm=0.00473 altM=70012 body=Kerbin farWatch=True", line);
                 string cls = WatchCameraOrbitSwitch.FormatClassLine(WatchOrbitClass.Unknown, WatchOrbitClass.Surface,
-                    WatchCameraMode.Free, double.NaN, double.NaN, double.NaN, 24000.0, "Mun");
-                Assert.Equal("Watch camera orbit class: Unknown>Surface mode=Free ecc=n/a peAltM=n/a pePressAtm=n/a altM=24000 body=Mun", cls);
+                    WatchCameraMode.Free, double.NaN, double.NaN, double.NaN, 24000.0, "Mun", 0.0);
+                Assert.Equal("Watch camera orbit class: Unknown>Surface mode=Free ecc=n/a peAltM=n/a pePressAtm=n/a altM=24000 body=Mun heldS=0.00", cls);
+                string held = WatchCameraOrbitSwitch.FormatClassLine(WatchOrbitClass.Orbital, WatchOrbitClass.Surface,
+                    WatchCameraMode.Free, 0.136, -21266.0, double.NaN, 33705.0, "Mun", 0.5123);
+                Assert.Equal("Watch camera orbit class: Orbital>Surface mode=Free ecc=0.136 peAltM=-21266 pePressAtm=n/a altM=33705 body=Mun heldS=0.51", held);
+                string cancelled = WatchCameraOrbitSwitch.FormatHoldCancelledLine(WatchOrbitClass.Orbital, WatchOrbitClass.Surface,
+                    WatchCameraMode.Free, 0.0961, 0.927, 31132.0, 31146.0, "Mun");
+                Assert.Equal("Watch camera orbit class change cancelled: Orbital>Surface dropped after heldS=0.10 (hold 0.50s), reading Orbital again mode=Free ecc=0.927 peAltM=31132 altM=31146 body=Mun", cancelled);
             }
             finally
             {

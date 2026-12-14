@@ -230,6 +230,26 @@ namespace Parsek
                 || targetOrModeChanged;
         }
 
+        /// <summary>A set point frame no frame is within one frame of: no grace left.</summary>
+        internal const int NoSetPointFrame = -10;
+
+        /// <summary>
+        /// The set point frame after a mode ease stops. A stop for a turn something else wrote
+        /// (<c>moved</c>) is not a set point: the ease marked the frame before as one, and the
+        /// still check runs in the same frame right after the stop, so without this it would take
+        /// the moved view as its new reference within the one-frame grace and never log the move.
+        /// The grace is cleared, so the still check measures from the ease's last write (its
+        /// reference from that frame) and logs the turn. A set point marked this very frame by
+        /// another write stays one; every other stop keeps the grace (its cause is its own set
+        /// point or ends the check).
+        /// </summary>
+        internal static int SetPointFrameAfterModeEaseStop(bool movedByOther, int setPointFrame, int frame)
+        {
+            if (movedByOther && setPointFrame < frame)
+                return NoSetPointFrame;
+            return setPointFrame;
+        }
+
         /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>
         internal const float SoiSwingElevationDeg = 70f;
 

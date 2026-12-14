@@ -198,6 +198,8 @@ forbidden = [
   # The held camera never turns between set points (item 6), there is no V press, and the
   # hold never throws.
   "far watch camera moved with no set point",
+  # Nothing turns the camera under an ease either (the lane has no mouse).
+  "Watch camera mode ease stopped: reason=moved",
   "Watch camera mode toggled to",
   "far watch camera frame patch threw",
 ]

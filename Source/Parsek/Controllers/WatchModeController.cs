@@ -131,6 +131,8 @@ namespace Parsek
         // ghost's orbit class last frame and the body it was read on. Kept across chain
         // transfers; a new watch or a body change reads it afresh.
         private WatchOrbitClass watchOrbitClass;
+        // An ordinary class change waiting out WatchCameraOrbitSwitch.HoldSeconds.
+        private WatchOrbitClassHold watchOrbitClassHold;
         private bool watchOrbitModeCheckPending;
         // Set by the far watch's hand-back carry: the same ghost keeps being watched, so the
         // first reading of the resumed near watch keeps the carried mode (no class change).
@@ -3109,6 +3111,7 @@ namespace Parsek
         {
             watchOrbitModeCheckPending = false;
             watchOrbitClass = WatchOrbitClass.Unknown;
+            watchOrbitClassHold = default(WatchOrbitClassHold);
             watchOrbitClassBody = null;
         }
 
@@ -3116,6 +3119,7 @@ namespace Parsek
         private struct WatchOrbitReading
         {
             public bool Landed;
+            public bool Readable;   // stock's rule gave a class (not Unknown) on this reading
             public double Eccentricity;
             public double PeriapsisAltitude;
             public double PeriapsisPressureAtm;
@@ -3141,6 +3145,8 @@ namespace Parsek
             Func<double, double> pressureAtm = alt => ReadStaticPressureAtm(body, alt);
             if (!double.IsNaN(reading.PeriapsisAltitude) && reading.PeriapsisAltitude > 0.0)
                 reading.PeriapsisPressureAtm = pressureAtm(reading.PeriapsisAltitude);
+            reading.Readable = WatchCameraOrbitSwitch.Classify(reading.Landed, reading.Eccentricity,
+                reading.PeriapsisAltitude, reading.Altitude, body.Radius, pressureAtm) != WatchOrbitClass.Unknown;
             return WatchCameraOrbitSwitch.StepClass(previous, reading.Landed, reading.Eccentricity,
                 reading.PeriapsisAltitude, reading.Altitude, body.Radius, pressureAtm);
         }
@@ -3187,8 +3193,11 @@ namespace Parsek
         /// Steps the watched ghost's orbit class and, when it changes, switches the camera mode it
         /// asks for (owner ruling 2026-12-14 21:24Z, stock's rule, 7.7): Orbital makes
         /// HorizonLocked Free, Surface makes Free HorizonLocked; near and far watch alike, whatever
-        /// the player chose with V before. A first reading (a new ghost, a jump, a body change)
-        /// also brings the mode in line with the class; after a body change it waits for the far
+        /// the player chose with V before. An ordinary change switches once the new class has held
+        /// <see cref="WatchCameraOrbitSwitch.HoldSeconds"/> of real time (a reading of the old class
+        /// in between cancels it: a seam's bad velocity); a landed reading switches at once. A
+        /// first reading (a new ghost, a jump, a body change) also switches at once and brings the
+        /// mode in line with the class; after a body change it waits for the far
         /// watch's SOI turn to end, which is that change's set point.
         /// </summary>
         private void StepWatchOrbitClass(GhostPlaybackState state, CelestialBody body)
@@ -3204,7 +3213,15 @@ namespace Parsek
                 bodyChanged = true;
             }
             WatchOrbitClass from = watchOrbitClass;
-            WatchOrbitClass to = ReadWatchOrbitClass(state, body, from, out WatchOrbitReading reading);
+            WatchOrbitClass stepped = ReadWatchOrbitClass(state, body, from, out WatchOrbitReading reading);
+            WatchOrbitClass dropped = watchOrbitClassHold.Pending;
+            WatchOrbitHoldOutcome hold = WatchCameraOrbitSwitch.StepHold(ref watchOrbitClassHold, from, stepped,
+                reading.Landed, reading.Readable, RealtimeNow(), out float heldSeconds);
+            if (hold == WatchOrbitHoldOutcome.Cancelled)
+                ParsekLog.Verbose("CameraFollow", WatchCameraOrbitSwitch.FormatHoldCancelledLine(from, dropped,
+                    currentCameraMode, heldSeconds, reading.Eccentricity, reading.PeriapsisAltitude, reading.Altitude, bodyName));
+            WatchOrbitClass to = hold == WatchOrbitHoldOutcome.Confirmed || hold == WatchOrbitHoldOutcome.Immediate
+                ? stepped : from;
             watchOrbitClass = to;
             watchOrbitClassBody = bodyName;
             bool soiTurn = host != null && host.IsFarWatchSoiTurnActive;
@@ -3220,7 +3237,8 @@ namespace Parsek
             else
             {
                 ParsekLog.Info("CameraFollow", WatchCameraOrbitSwitch.FormatClassLine(from, to, currentCameraMode,
-                    reading.Eccentricity, reading.PeriapsisAltitude, reading.PeriapsisPressureAtm, reading.Altitude, bodyName));
+                    reading.Eccentricity, reading.PeriapsisAltitude, reading.PeriapsisPressureAtm, reading.Altitude, bodyName,
+                    hold == WatchOrbitHoldOutcome.Confirmed ? heldSeconds : 0.0));
                 watchOrbitModeCheckPending = false;
                 if (from == WatchOrbitClass.Unknown && watchOrbitFirstReadingKeepsMode)
                 {
@@ -3491,6 +3509,7 @@ namespace Parsek
             // the same flight, so only a real class change on it switches the mode (7.7).
             WatchOrbitClass preservedOrbitClass = watchOrbitClass;
             string preservedOrbitClassBody = watchOrbitClassBody;
+            WatchOrbitClassHold preservedOrbitClassHold = watchOrbitClassHold;
             bool preservedModeCheckPending = watchOrbitModeCheckPending;
 
             // The session keeps following the vessel it started on across the transfer.
@@ -3522,6 +3541,7 @@ namespace Parsek
             userModeOverride = preservedModeOverride;
             watchOrbitClass = preservedOrbitClass;
             watchOrbitClassBody = preservedOrbitClassBody;
+            watchOrbitClassHold = preservedOrbitClassHold;
             watchOrbitModeCheckPending = preservedModeCheckPending;
             suppressAutoModeAfterChainTransfer = !preservedModeOverride;
             hasRememberedFreeCameraState = preservedHasRememberedFreeCameraState;
