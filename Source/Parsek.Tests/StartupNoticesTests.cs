@@ -81,6 +81,7 @@ namespace Parsek.Tests
         [InlineData("ScienceLabTransmissionCreditPatch", "science and milestone rewards")]
         [InlineData("ScienceLabRecoveryCreditPatch", "science and milestone rewards")]
         [InlineData("OrbitalSurveyCreditPatch", "science and milestone rewards")]
+        [InlineData("StockInputSettingsPatches.AddParsekRowPatch", "the Parsek menus key setting")]
         [InlineData("DisplayPatch", null)]
         [InlineData("SomethingNew", null)]
         [InlineData("", null)]

@@ -30,6 +30,7 @@ members = [
 "Parsek.FlightRecorder::ResolveResumeVessel(bool)" = "H5: the false-alarm resume target; the recorded vessel whenever the drone is active"
 
 [sites.ActiveVessel]
+"Parsek.ParsekToggleKeyInput::IsEvaKerbalFlown()" = { count = 1, codes = ["CAMERA-OK"], audit = "Parsek menus key: asks only whether the flown vessel is an EVA kerbal, so stock's Deploy Parachute key keeps a shared key; the camera drone is never an EVA kerbal, so during a far watch the key opens and closes the menus" }
 "Parsek.Patches.FarWatchRendezvousFencePatch::ActiveIsGhostMapVesselCore()" = { count = 1, codes = ["CAMERA-OK"], audit = "todo GHOST-MAP-RENDEZVOUS-PAYS: the Rendezvous reference stock pairs a loaded vessel with is the active vessel; read only to ask whether it is a ghost map vessel, so a drone here is neither a ghost nor a pay target" }
 "Parsek.BackgroundRecorder::ComputeDistanceToFocusedVessel(Vessel)" = { count = 1, codes = ["CAMERA-OK"], audit = "B Recording/BackgroundRecorder.Sampling.cs:681" }
 "Parsek.CheatTeleportTestMode::TickReplay()" = { count = 1, codes = ["UNREACHABLE"], audit = "design-teleport-test-mode.md 4: the replay runs in the flight the entry reload opens, off the Parsek timeline where Parsek is inert, so no far watch and no drone exist there; the active vessel is the reloaded player ship" }
