@@ -2295,6 +2295,8 @@ namespace Parsek
 
         /// <summary>The watch camera mode (Free / HorizonLocked), for the far watch's camera carry (7.7).</summary>
         internal WatchCameraMode WatchCameraModeForFarWatch => watchMode.CurrentWatchCameraModeForFarWatch;
+        /// <summary>The V key's body while a ghost is watched (the seam's Rewatch probe check=vkey).</summary>
+        internal void PressWatchCameraModeKeyForSeam() { if (watchMode.IsWatchingGhost) watchMode.ToggleCameraMode(); }
         internal string WatchCameraModeNameForFarWatch => watchMode.IsWatchingGhost ? watchMode.CurrentWatchCameraModeForFarWatch.ToString() : "none";
         internal bool WatchCameraUserOverrideForFarWatch => watchMode.UserModeOverrideForFarWatch;
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;

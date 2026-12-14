@@ -7,10 +7,14 @@ id = "MRW-14-rewatch-camera-mun-return"
 # AUTHORED 2026-12-14 (todo WATCH-CAMERA-MOVES-BY-ITSELF, docs/dev/design-far-watch.md 7.7;
 # owner report 2026-12-14 20:23Z on his Steam rewatch of "Mun 9 - CL2": "after leaving Mun i
 # think we remained in horizon lock mode instead of going to free star lock when in space").
-# His log: the jump from the Mun lander's part placement to the parachutes started on the
-# ascent ghost at 30 km over the Mun (above the Mun's 25 km), read `Unknown>Above
-# mode=HorizonLocked` and switched nothing, because a first reading never switched; the camera
-# stayed in Horizon to Kerbin.
+# His log: he had pressed V on the way (the choice carries to the next ghost); the jump from the
+# Mun lander's part placement to the parachutes started on the ascent ghost at 30 km over the Mun
+# (above the Mun's 25 km), read `Unknown>Above mode=HorizonLocked` and switched nothing, because
+# a first reading never switched; the camera stayed in Horizon to Kerbin. The lane presses V
+# twice on the Mun's surface (Horizon -> Free -> Horizon, the player's choice) before that jump.
+# First flight `2026-12-14_2029` PARSEK-FAIL(expectations) on a lane without the V presses: the
+# new ghost entered in Free by itself (no player choice to carry), so the switch it required
+# could not happen; the presses were added (seam `Rewatch op=probe check=vkey`).
 #
 # HOST: the operator-local fixture `mun9-c1` (GITIGNORED, staged on the owner's PC from his
 # Steam career "Parsek C1" with harness/tools/stage_local_fixture.py --no-quicksaves; never
@@ -20,16 +24,16 @@ id = "MRW-14-rewatch-camera-mun-return"
 #   event 3cabd17e...:ParachutesDeployed 3430372.27 (back in Kerbin's air)
 #
 # WHAT IT PROVES:
-#   1. A jump that hands the watch to a new ghost above the boundary switches Horizon to Free
-#      at its first reading (`zone=Unknown>Above ... body=Mun`).
+#   1. After the player's V presses, a jump that hands the watch to a new ghost above the
+#      boundary switches Horizon to Free at its first reading (`zone=Unknown>Above ... body=Mun`).
 #   2. After the Mun -> Kerbin SOI change, Free switches to Horizon on the way down into
 #      Kerbin's air (`zone=Above>Descent ... body=Kerbin`).
-#   3. No V press, and the held far watch camera never moves with no set point.
+#   3. The held far watch camera never moves with no set point.
 #
 # Fast-lane checklist: one host, two jumps, retry none, tier operator (local fixture).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch camera after a jump on the owner's Mun 9 lander (operator-local fixture mun9-c1, c1-career): a jump to the Mun surface, then a jump to the parachutes that hands the watch to the ascent ghost above the Mun's 25 km switches Horizon to Free at its first reading, and the return switches back to Horizon in Kerbin's air; no V press, no camera move with no set point; op=stop restores the folder and careerCompare is clean."
+description = "Mission Rewatch camera after a jump on the owner's Mun 9 lander (operator-local fixture mun9-c1, c1-career): a jump to the Mun surface, then a jump to the parachutes that hands the watch to the ascent ghost above the Mun's 25 km switches Horizon to Free at its first reading, and the return switches back to Horizon in Kerbin's air after two V presses on the Mun; no camera move with no set point; op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-14", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
         "warp-rails", "operator-local-fixture", "mission-profile", "watch-camera"]
@@ -51,6 +55,9 @@ steps = [
   { cmd = "SaveGame",   args = { name = "mrw14-ref" },                                           expect = "OK", budget = 120 },
   { cmd = "Rewatch",    args = { op = "start", tree = "f03dbc4a7d8c40398dacc4bf079a8d64" }, label = "rw", expect = "OK", budget = 420 },
   { cmd = "Rewatch",    args = { op = "jump", row = "event:c3e5cd8b4fbf487bb6276da03140f7c8:PartPlaced:3400072.82" },        label = "j1", expect = "OK", budget = 300 },
+  # V twice on the Mun's surface: Free, then Horizon again, now the player's choice.
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" },                      label = "v1",  expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" },                      label = "v2",  expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "jump", row = "event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372.27" }, label = "j2", expect = "OK", budget = 300 },
   { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
   { cmd = "Rewatch",    args = { op = "stop" },                                       label = "out", expect = "OK", budget = 420 },
@@ -76,6 +83,8 @@ required = [
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[Rewatch\\] Jump arrived row=event:c3e5cd8b4fbf487bb6276da03140f7c8:PartPlaced:3400072\\.82 [^\\n]*errS=-?0\\.[0-9]+ ",
   "\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 [^\\n]*errS=-?0\\.[0-9]+ ",
+  "Watch camera mode toggled to Free \\(user override\\)",
+  "Watch camera mode toggled to HorizonLocked \\(user override\\)",
   # 1. The new ghost above the Mun's boundary: Horizon goes to Free at its first reading.
   "\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=HorizonLocked to=Free zone=Unknown>Above [^\\n]*boundaryM=25000 [^\\n]*body=Mun farWatch=True",
   # 2. In Kerbin's air on the way down: Free goes back to Horizon.
@@ -96,7 +105,6 @@ forbidden = [
   "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
   "\\[Rewatch\\] Recovered unfinished rewatch",
   "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
-  "Watch camera mode toggled to",
   "far watch camera moved with no set point",
 ]
 
