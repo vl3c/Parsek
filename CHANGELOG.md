@@ -190,6 +190,8 @@ All notable changes to Parsek are documented here.
   once,** with no wait and no countdown. (WATCH-BOARD-FOLLOWS-AT-ONCE)
 - **In a rewatch the Profile's green row follows the event or burn the mission is at,** its warps
   follow the row's vessel, and its stop button reads 1x. (REWATCH-PROFILE-CURRENT-ROW)
+- **A rewatch jump stays on the vessel you watch until it docks with, or its kerbal boards,** the
+  row's vessel, and moves there at the dock. (REWATCH-JUMP-RIDES-TO-DOCK)
 - **In a rewatch, real ships cannot be touched** (part menus, hatches, action groups), and Parsek
   edits are greyed instead of lost at the end. (REWATCH-REAL-SHIPS-UNTOUCHABLE)
 - **In a rewatch's map, Tab puts the camera back on the watched vessel,** and a ghost's menu no

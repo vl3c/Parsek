@@ -78,6 +78,8 @@ namespace Parsek.TestCommands
         /// a loaded real vessel, then whether stock's part menu list holds that part.
         /// </summary>
         PartMenuBlocked,
+        /// <summary>The V key's body on the watched ghost (WatchModeController.ToggleCameraMode): Free / Horizon.</summary>
+        VKey,
     }
 
     /// <summary>What a pending Rewatch step does on this poll.</summary>
@@ -190,7 +192,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -714,6 +716,7 @@ namespace Parsek.TestCommands
                 case "leavecancel": args.Check = RewatchProbeCheck.LeaveCancel; break;
                 case "leaveconfirm": args.Check = RewatchProbeCheck.LeaveConfirm; break;
                 case "part-menu-blocked": args.Check = RewatchProbeCheck.PartMenuBlocked; break;
+                case "vkey": args.Check = RewatchProbeCheck.VKey; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;
                 case "exitwatch": args.Check = RewatchProbeCheck.ExitWatch; break;
                 case "gates": args.Check = RewatchProbeCheck.Gates; break;

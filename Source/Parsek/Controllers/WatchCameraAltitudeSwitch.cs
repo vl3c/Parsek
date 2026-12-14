@@ -130,7 +130,10 @@ namespace Parsek
             WatchCameraMode current, out WatchCameraMode next)
         {
             next = current;
-            if (from == WatchAltitudeZone.Unknown || from == to)
+            // A first reading (after a new ghost, a jump or a body change) also brings the mode
+            // in line with the zone: a ship that left the Mun into Kerbin's space in Horizon
+            // read Unknown>Above there and stayed in Horizon (V's Steam rewatch 2026-12-14).
+            if (from == to)
                 return false;
             if (to == WatchAltitudeZone.Above && current == WatchCameraMode.HorizonLocked)
             {
