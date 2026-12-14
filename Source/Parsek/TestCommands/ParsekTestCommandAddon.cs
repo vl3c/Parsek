@@ -1151,6 +1151,13 @@ namespace Parsek.TestCommands
                 TryCompleteCheatTeleport(now);
                 return;
             }
+            // MenusKey, in the .MenusKey.cs partial: op=press answers once Unity read the
+            // posted key down and up again.
+            if (completionVerb == TestCommandMenusKey.Verb)
+            {
+                TryCompleteMenusKey(now);
+                return;
+            }
             // ReFlyRevert, in the .ReFlyRevert.cs partial: the Esc menu's Revert during a
             // live Re-Fly, answered on the chosen button's outcome.
             if (completionVerb == TestCommandReFlyRevert.Verb)
@@ -1450,6 +1457,8 @@ namespace Parsek.TestCommands
             EvaJumpKeyPressInjection.Remove();
             // So must the EvaGroundScience construction press and pose.
             EvaConstructionInputInjection.Remove();
+            // A MenusKey key posted down must never outlive its command either.
+            ResetMenusKeyState();
             // Recover's two stock-event listeners and its unlock wait must never outlive its
             // command either.
             RemoveRecoverListeners();
@@ -1910,6 +1919,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.CleanVessel(ParsedCommand cmd) => CleanVesselImpl(cmd);
         // CheatTeleport: body + two-phase completion in ParsekTestCommandAddon.CheatTeleport.cs.
         void ITestCommandExecutor.CheatTeleport(ParsedCommand cmd) => CheatTeleportImpl(cmd);
+        // MenusKey: body + two-phase press completion in ParsekTestCommandAddon.MenusKey.cs.
+        void ITestCommandExecutor.MenusKey(ParsedCommand cmd) => MenusKeyImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -2001,6 +2012,7 @@ namespace Parsek.TestCommands
                 case "PlaceBeside": exec.PlaceBeside(cmd); break;
                 case "CleanVessel": exec.CleanVessel(cmd); break;
                 case "CheatTeleport": exec.CheatTeleport(cmd); break;
+                case "MenusKey": exec.MenusKey(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;
