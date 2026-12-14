@@ -380,6 +380,30 @@ namespace Parsek
 
         #region Ghost Playback
 
+        /// <summary>
+        /// The Parsek menus key: a press does what a click on the toolbar button does.
+        /// Opening goes through the button so its icon follows; closing takes the main
+        /// window's Close path, which closes every Parsek window and turns the button off.
+        /// </summary>
+        private void HandleParsekMenusKey()
+        {
+            if (ParsekToggleKeyInput.ProcessFrame("SPACECENTER", toolbarControl != null, uiHidden: false, inFlight: false)
+                != ToggleKeyOutcome.Toggle)
+                return;
+            bool wasShown = showUI;
+            if (wasShown)
+            {
+                if (ui != null) ui.CloseAllWindows("key");
+                else showUI = false;
+            }
+            else
+            {
+                toolbarControl.SetTrue(true);
+                if (!showUI) showUI = true;
+            }
+            ParsekToggleKeyInput.LogToggle("SPACECENTER", wasShown, showUI);
+        }
+
         void Update()
         {
             // Frame-latched Basic / Advanced UI mode apply (design 7.2). Unity runs Update
@@ -388,6 +412,10 @@ namespace Parsek
             // early-out below on purpose: the main window draws regardless of whether
             // there is any committed recording to play back.
             ParsekUI.ApplyPendingUiComplexityModeIfAny();
+
+            // The Parsek menus key (stock Settings > Input, default P), ahead of every
+            // early-out below: it works whether or not anything plays back.
+            HandleParsekMenusKey();
 
             // A claimed player vessel's leave from FLIGHT queued its one screen message for
             // this scene (stock drops messages on a scene load). Inert when none is queued.

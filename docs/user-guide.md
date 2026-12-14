@@ -6,6 +6,7 @@ Parsek lets you record missions, commit them to the timeline, and rewind to an e
 
 | Key | Action |
 |-----|--------|
+| **Y** | Open or close the Parsek windows, as the toolbar button does (Flight, Map and KSC views). Change it, or clear it, in the Parsek row of Settings > Input on KSP's main menu (on the same page as Toggle UI). If you set it to the EVA parachute key (P), it opens the parachute instead while you fly an EVA kerbal. It does nothing while you type in a text field |
 | **[** or **]** | Stop watching: the camera returns to your vessel, from any distance. In a Mission Rewatch: step to the previous / next vessel of the mission |
 | **W** | While watching, step to the next flying ghost near the camera (does nothing in a Mission Rewatch) |
 | **F** | In a Mission Rewatch: open or close the mission's Profile, to warp to a moment of the mission |

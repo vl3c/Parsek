@@ -2902,6 +2902,8 @@ namespace Parsek
 
         void HandleInput()
         {
+            HandleParsekMenusKey();
+
             bool leftBracket = Input.GetKeyDown(KeyCode.LeftBracket);
             bool rightBracket = Input.GetKeyDown(KeyCode.RightBracket);
             bool vKey = Input.GetKeyDown(KeyCode.V);
@@ -3417,6 +3419,31 @@ namespace Parsek
             SceneExitInterceptor.s_AllowNextLoadScene = true;
             SceneExitInterceptor.s_AllowNextLoadSceneDestination = destination;
             HighLogic.LoadScene(destination);
+        }
+
+        /// <summary>
+        /// The Parsek menus key (stock Settings > Input, default P): a press does what a click
+        /// on the toolbar button does. Opening goes through the button so its icon follows;
+        /// closing takes the main window's Close path, which closes every Parsek window and
+        /// turns the button off.
+        /// </summary>
+        private void HandleParsekMenusKey()
+        {
+            if (ParsekToggleKeyInput.ProcessFrame("FLIGHT", toolbarControl != null, uiHiddenByF2, inFlight: true)
+                != ToggleKeyOutcome.Toggle)
+                return;
+            bool wasShown = showUI;
+            if (wasShown)
+            {
+                if (ui != null) ui.CloseAllWindows("key");
+                else showUI = false;
+            }
+            else
+            {
+                toolbarControl.SetTrue(true);
+                if (!showUI) showUI = true;
+            }
+            ParsekToggleKeyInput.LogToggle("FLIGHT", wasShown, showUI);
         }
 
         // F2 (stock's onHideUI / onShowUI): the rewatch overlay hides with the game's UI.

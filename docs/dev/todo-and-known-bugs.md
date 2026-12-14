@@ -20,6 +20,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## PARSEK-MENUS-KEY: a keyboard key that opens and closes the Parsek windows, set in the stock Settings [FILED 2026-12-14 from the owner's request (project thread "Add custom key to open Parsek menus"); BUILT 2026-12-14, branch `claude/project-thread-066glt` (1.0.5); design `docs/dev/design-gui-inventory.md` ("The Parsek menus key"); xUnit `ParsekToggleKeyTests` (new); NOT YET SEEN IN GAME; UI, input, small]
+
+Asked (owner, 2026-12-14): a field in the game settings to set a key that opens and closes the Parsek menus like the toolbar button, extending the stock UI, asking whether P could be the default.
+
+Stock check (decompiled KSP 1.12.5 `GameSettings`, `KerbalEVA`): P is bound once, `EVA_ChuteDeploy` (EVA_INPUT), read only while an EVA kerbal flies with a stowed parachute; no hardcoded `KeyCode.P` anywhere else. Parsek used no P either. Mod conflicts were not checked (forum unreachable from the cloud session).
+
+Default key (owner, 2026-12-14 16:13Z): P rejected, "a player wanting to open Parsek will deploy the parachute; single button function everywhere". Every `GameSettings` binding and every hardcoded `KeyCode` read was checked: only Y (stock reads it only as Ctrl+Y / Cmd+Y redo in the VAB / SPH and mission editor, `EditorLogic` / `MissionEditorLogic`) and F8 (never read) do nothing in flight, EVA, map and KSC. Owner card 2026-12-14 16:22Z: Y (over F8 and over moving the stock parachute key).
+
+Built: `Config/ParsekKeyBindings.cs` holds the binding (a stock `KeyBinding`, default Y / None) and stores it in `PluginData/settings.cfg` (`toggleMenusKeyPrimary` / `toggleMenusKeySecondary`, written only once it differs from the default). `Patches/StockInputSettingsPatches.cs` adds a "Parsek" group with one row "Show/Hide Parsek" to the stock main-menu Settings > Input tab that holds Toggle UI, so the player rebinds it with stock's own key-capture row; stock Apply saves it (Postfix on `GameSettings.SaveSettings`) and stock Reset puts Y back. `Controllers/ParsekToggleKeyInput.cs` decides a press (pure `Decide`): ignored with no toolbar button, while a text field has keyboard focus, with the pause menu open, with the UI hidden by F2, and while an EVA kerbal flies when the player set it to the parachute key (the parachute wins). Flight and KSC hosts open through the toolbar button and close through `CloseAllWindows`.
+
+Owed: an in-game check on the PC (rebind in Settings, Y at KSC and in flight, typing Y in a rename field, Y on EVA).
+
 ## WATCH-WARP-CAP: cap time warp at 1000x while a watched ghost takes off, lands, drives, walks or docks [FILED 2026-12-13 from the owner's request (project thread "Cap watch warp for take-offs, landings and drives"); BUILT 2026-12-13, branch `claude/project-thread-il5qn6`; design `docs/dev/design-far-watch.md` 8.6, `docs/dev/design-mission-rewatch.md` 13 item 4; xUnit `WatchWarpCapTests` (new); lane MRW-13 (new, LIVE-PROVEN `2026-12-13_2053`); watch, far watch, rewatch, time warp, medium]
 
 Asked (owner, 2026-12-13 19:03Z to 19:12Z): in a watch or a rewatch, the Profile's `>>>` and the player's own warp go no faster than 1000x while the ghost is suborbital, flying in an atmosphere, driving, walking or jetpacking (planet rendering breaks at higher rates), and around docking, undocking, EVA exit and boarding; any rate when it rests on the ground, orbits (however low), transfers or drifts on a long EVA; per phase, so a long orbit or ground wait never crawls at 1000x; a message like stock's says why the warp is held.
