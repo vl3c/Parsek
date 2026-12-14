@@ -1539,7 +1539,9 @@ namespace Parsek
             double dAlt = firstNext.altitude - lastPrev.altitude;
             double bodyRadius = GetBodyRadius(lastPrev.bodyName);
             double dLat = (firstNext.latitude - lastPrev.latitude) * Math.PI / 180.0;
-            double dLon = (firstNext.longitude - lastPrev.longitude) * Math.PI / 180.0;
+            double dLonDeg = firstNext.longitude - lastPrev.longitude;
+            dLonDeg -= 360.0 * Math.Round(dLonDeg / 360.0);
+            double dLon = dLonDeg * Math.PI / 180.0;
             double avgLat = (firstNext.latitude + lastPrev.latitude) * 0.5 * Math.PI / 180.0;
             double r = bodyRadius + (firstNext.altitude + lastPrev.altitude) * 0.5;
             double dNorth = dLat * r;
