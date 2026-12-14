@@ -1,6 +1,6 @@
 # VesselSpawner split plan, 2026-09-14
 
-Item 7 of `architecture-opportunities-2026-09-14.md`. A member-level read of
+Item 7 of `docs/dev/research/architecture-opportunities-2026-09-14.md`. A member-level read of
 `Source/Parsek/VesselSpawner.cs` (6,897 lines, about 200 declarations) done
 before anyone edits it. Analysis only; nothing here has been started. Line
 numbers are the 2026-09-14 reading of origin/main.

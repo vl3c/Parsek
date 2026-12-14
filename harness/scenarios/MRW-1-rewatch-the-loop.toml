@@ -42,6 +42,10 @@ id = "MRW-1-rewatch-the-loop"
 #      cold load (`coldReason=rewatch-return`).
 #   4. The save after the return equals the save before the entry (careerCompare
 #      mrw1-ref vs mrw1-after, gating), and saving works again after the return.
+#   5. (2026-12-14, todo PARSEK-WINDOW-LAYOUT-ON-HIDE, flown green `2026-12-14_1924`, PASS attempt 1, 452 s) The Parsek windows
+#      open at the press (main + Missions, opened with the menus key and the seam) hide on
+#      the preparing message's Update, remembering the layout, before the entry save; the
+#      first Y at the Space Center after the return reopens the Missions window.
 #
 # CONFIRMED by the first flight: the countdown's `holdFrom` UT is the root's start minus
 # 10 s plus the flight start's first frames (11.6 -> 1.9); the recording count after the
@@ -64,7 +68,7 @@ id = "MRW-1-rewatch-the-loop"
 tier = "operator"
 description = "Mission Rewatch step 1 on b1-pad-craft: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start saves the return point, runs Rewind-to-Launch, starts the flight on the camera drone at the 10 s countdown with the root ghost drawn on the pad, the far watch adopts it with no ship; 1x past liftoff; op=stop restores the folder (verified) and returns cold to the Space Center; the save after equals the save before (careerCompare). First flown green 2026-12-01 (`2026-12-01_1159`, on 698570a02); re-flown green on the save-safety fix builds (`2026-12-01_1245` on f393b236f, `2026-12-01_1312` on edd297fe3)."
 instanceProfile = "stock-minimal"
-tags = ["MRW-1", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "flown"]
+tags = ["MRW-1", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "window-layout", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"
@@ -89,6 +93,11 @@ steps = [
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
   # The reference save: the save as it stands before the entry.
   { cmd = "SaveGame",          args = { name = "mrw1-ref" },                               expect = "OK", budget = 120 },
+  # The Parsek windows open at the press (the main window and the Missions window, as a
+  # player has them when pressing Rewatch): the start hides them, remembering the layout.
+  { cmd = "MenusKey",          args = { op = "press", key = "Y" },                         expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "missions" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "describe" },                                 expect = "OK" },
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   # From the countdown through the liftoff, at 1x: the drone follows the root off the pad.
@@ -96,6 +105,9 @@ steps = [
   { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
   # Saving works again after the return, and this save is the comparison's candidate.
   { cmd = "SaveGame",          args = { name = "mrw1-after" },                             expect = "OK", budget = 120 },
+  # Back at the Space Center, Y brings the windows back as the press left them.
+  { cmd = "MenusKey",          args = { op = "press", key = "Y" },                         expect = "OK" },
+  { cmd = "UiAction",          args = { op = "describe" },                                 expect = "OK" },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
 
@@ -164,6 +176,15 @@ required = [
   # own drone: the forbidden `drones=[1-9]` pattern below guards a line the flight prints.
   "(?s)\\[Rewatch\\] Entering drone=.*?\\[CameraDrone\\] loaded-game drone check drones=0 vessels=[0-9]+.*?\\[Rewatch\\] Adopted drone=",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  # The Parsek windows hide at the press, on the preparing message's Update, before the
+  # entry save (owner request 2026-12-14: they stood frozen on screen through the load; todo
+  # PARSEK-WINDOW-LAYOUT-ON-HIDE), and the first Y after the return reopens them.
+  "\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=[a-z]+ windows=13 open=2 openWindows=main,missions",
+  "\\[UI\\] Parsek windows layout remembered: scene=KSC via=rewatch main=[0-9]+,[0-9]+ count=1 windows=recordings(@-?[0-9]+,-?[0-9]+,[0-9]+,[0-9]+)?",
+  "\\[UI\\] Main window closed with every Parsek window: via=rewatch closed=1 windows=recordings",
+  "(?s)\\[UI\\] Parsek windows layout remembered: scene=KSC via=rewatch .*?\\[Rewatch\\] Preparing message shown .*?\\[Rewatch\\] Return point saved ",
+  "\\[UI\\] Parsek windows layout restored: scene=KSC via=key main=[0-9]+,[0-9]+ count=1 windows=recordings(@-?[0-9]+,-?[0-9]+,[0-9]+,[0-9]+)? skipped=-",
+  "(?s)\\[Rewatch\\] Returned scene=SPACECENTER.*?\\[UI\\] Parsek windows layout restored: scene=KSC via=key .*?uiaction describe scene=SPACECENTER complexity=[a-z]+ windows=13 open=2 openWindows=main,missions",
   # In this order, one visit.
   "(?s)\\[Rewatch\\] Preparing message shown .*?\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Rewinding mission=.*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Countdown startUT=.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Restore message shown reason=Seam .*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
 ]
@@ -187,6 +208,11 @@ forbidden = [
   "\\[Rewatch\\] Scene load refused",
   "\\[Rewatch\\] Return restore attempt [0-9]+/[0-9]+ failed",
   "\\[Rewatch\\] recovery: folder=[^ ]+ phase=[A-Za-z]+ was written by this game session",
+  # The windows hide once, at the press, and nothing shows them again before the return.
+  "Parsek windows layout restored: scene=KSC via=rewatch-refused",
+  "Parsek windows (hide|show) skipped: no scene host",
+  "Parsek windows hide did not close the main window",
+  "Parsek menus key ignored: ",
 ]
 
 [runtime]

@@ -16,6 +16,23 @@ stored install-wide in `PluginData/settings.cfg`. No Parsek-drawn window, overla
 screen message: the window, dialog and message populations do not change. The stock Settings row
 is the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent.
 
+BEHAVIOUR CHANGE 2026-12-14, the window layout memory (owner request 2026-12-14 18:33Z, todo
+PARSEK-WINDOW-LAYOUT-ON-HIDE; 1.0.5). The player rule: hiding the Parsek windows with the toolbar
+button or the Parsek menus key remembers which windows were open, where they stood and what they
+showed, and showing them again the same way reopens exactly those windows at those places, with
+the main window where it was. The Space Center and flight (map view included) each keep their own
+layout, for the whole game session, across scene changes; a show uses it up. The main window's
+Close button and Esc still close everything and remember nothing, so the next show opens the main
+window alone. A Mission Log, Route History or Profile reopens on its mission or route, and stays
+closed when that mission or route is gone; the Trim / Create Route form and the round-trip link
+picker are cancelled by a hide and never reopened. Pressing Rewatch (the confirm dialog's button
+or the seam's `Rewatch op=start`) hides the windows the same way on the frame that puts up
+`Preparing the rewatch...`, so nothing stands frozen on screen through the entry save and the
+load; a start refused before the game left the Space Center shows them again. Code:
+`UI/ParsekWindowLayout.cs` (pure capture, restore and reopen decision), `ParsekWindowSet`'s layout
+table, the hosts' `HideParsekWindows` / `ShowParsekWindowsFromToolbar`, `Controllers/ParsekWindowsHost.cs`.
+No window, dialog, overlay or screen message is added: the populations do not change.
+
 STRUCTURAL CHANGE 2026-12-12, the supply route Trim window (owner rulings 2026-12-12, plan
 `docs/dev/plans/plan-route-loop-start-choice.md` 2.7; owner ruling 2026-12-12 23:05Z: it ships in
 1.0.5): a route's `Trim...` button (3.6, directly under Log) opens `Parsek - Trim Route: <route>`,

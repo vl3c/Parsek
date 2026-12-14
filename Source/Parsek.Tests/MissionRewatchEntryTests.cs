@@ -391,6 +391,64 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("start from the Missions window refused reason=no-launch-save"));
         }
 
+        // catches: the Parsek windows standing frozen on screen through the rewatch's save and
+        // load (owner 2026-12-14): the press hides them, remembering the layout, on the tick
+        // that puts up the preparing message, before the start.
+        [Fact]
+        public void Press_HidesTheParsekWindowsWithTheMessage_AndARefusedStartShowsThemAgain()
+        {
+            var calls = new List<string>();
+            var host = new object();
+            ParsekWindowsHost.Register(host, v => { calls.Add("hide-" + v); return true; },
+                v => { calls.Add("show-" + v); return true; });
+            try
+            {
+                var started = new List<string>();
+                RewatchSession.EntryVerdictForTesting = t => default(RewatchEntryVerdict);
+                RewatchSession.StartForTesting = t => { started.Add(t); calls.Add("start"); return false; };
+                RewatchSession.RequestStart("t3");
+                RewatchSession.Tick();
+                Assert.Equal(new[] { "hide-rewatch" }, calls.ToArray());
+                RewatchSession.Tick();
+                RewatchSession.Tick();
+                // The start never left the Space Center: the windows come back.
+                Assert.Equal(new[] { "hide-rewatch", "start", "show-rewatch-refused" }, calls.ToArray());
+
+                calls.Clear();
+                RewatchSession.StartForTesting = t => { calls.Add("start"); return true; };
+                RewatchSession.RequestStart("t4");
+                for (int i = 0; i < 4; i++)
+                    RewatchSession.Tick();
+                Assert.Equal(new[] { "hide-rewatch", "start" }, calls.ToArray());
+            }
+            finally
+            {
+                ParsekWindowsHost.Unregister(host);
+            }
+        }
+
+        [Fact]
+        public void Press_WithTheWindowsAlreadyHidden_ShowsNothingAfterARefusedStart()
+        {
+            var calls = new List<string>();
+            var host = new object();
+            ParsekWindowsHost.Register(host, v => { calls.Add("hide-" + v); return false; },
+                v => { calls.Add("show-" + v); return true; });
+            try
+            {
+                RewatchSession.EntryVerdictForTesting = t => default(RewatchEntryVerdict);
+                RewatchSession.StartForTesting = t => false;
+                RewatchSession.RequestStart("t5");
+                for (int i = 0; i < 4; i++)
+                    RewatchSession.Tick();
+                Assert.Equal(new[] { "hide-rewatch" }, calls.ToArray());
+            }
+            finally
+            {
+                ParsekWindowsHost.Unregister(host);
+            }
+        }
+
         // ------------------------------------------------------------------ measurement
 
         // The owner's folder (1188 files, 71 MB). Runs only with PARSEK_REWATCH_TIMING=1. Before:

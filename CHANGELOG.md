@@ -34,6 +34,8 @@ All notable changes to Parsek are documented here.
 
 - **Y opens and closes the Parsek windows** like the toolbar button; change the key in KSP's
   main menu Settings > Input. (PARSEK-MENUS-KEY)
+- **Hiding the Parsek windows with Y or the toolbar button remembers them:** showing them again
+  reopens the same windows where they stood. (PARSEK-WINDOW-LAYOUT-ON-HIDE)
 - **The Timeline shows the funds and science you could spend at each row's time,** in two
   tight columns after the date (repeats left blank); its dates drop their commas.
 - **The Timeline is shorter:** identical rows show once with a count, such as "(x2)", and EVA,
@@ -165,6 +167,8 @@ All notable changes to Parsek are documented here.
 
 ### Watching and Mission Rewatch
 
+- **Pressing Rewatch hides the Parsek windows first,** so they no longer stand frozen on screen
+  while it loads; Y brings them back after it.
 - **While you watch a ghost, warp stops at 1000x as it takes off, lands, drives or docks,** with a
   message why; orbits, transfers and resting ghosts warp at any rate. (WATCH-WARP-CAP)
 - **The watch camera holds steady:** it no longer spins with the ship, Horizon stays level, Free

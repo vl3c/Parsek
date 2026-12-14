@@ -860,6 +860,10 @@ namespace Parsek
                     return;
                 case RewatchPendingStartStep.ShowMessage:
                     startQueuedTick = tickCount;
+                    // The Parsek windows hide first (remembering their layout, like the menus
+                    // key), so the frame that renders before the start holds the game shows
+                    // the message alone and no window stands frozen through the load.
+                    windowsHiddenForStart = ParsekWindowsHost.Hide(WindowsHideVia);
                     ShowVisitMessage(RewatchDecisions.PreparingText, PreparingMessageSeconds);
                     ParsekLog.Info(Tag, "Preparing message shown mission=" + (treeId ?? "(none)")
                         + ": the start runs once the message's frame has rendered");
@@ -881,12 +885,26 @@ namespace Parsek
                 else
                     started = TryStart(treeId, out refusal);
             }
+            bool hidWindows = windowsHiddenForStart;
+            windowsHiddenForStart = false;
             if (!started)
             {
                 ParsekLog.Info(Tag, "start from the Missions window refused reason=" + (refusal ?? "(none)"));
                 ClearVisitMessage();
+                // A start that never left the Space Center gives the player the windows back.
+                if (hidWindows)
+                    ParsekWindowsHost.Show(WindowsShowAfterRefusalVia);
             }
         }
+
+        /// <summary>The layout log's name for the Parsek windows hidden by a Rewatch start.</summary>
+        internal const string WindowsHideVia = "rewatch";
+
+        /// <summary>The layout log's name for the windows shown again after a refused start.</summary>
+        internal const string WindowsShowAfterRefusalVia = "rewatch-refused";
+
+        // Whether this pending start hid the Parsek windows (shown again if it is refused).
+        private static bool windowsHiddenForStart;
 
         /// <summary>The preparing message's duration: it covers the copy and the rewind's load request.</summary>
         internal const float PreparingMessageSeconds = 10f;
@@ -1753,6 +1771,7 @@ namespace Parsek
             pendingStartTreeId = null;
             abandonQuitArmed = false;
             startQueuedTick = -1;
+            windowsHiddenForStart = false;
             tickCount = 0;
             pendingLeave = false;
             pendingLeaveReason = RewatchLeaveReason.Aborted;
