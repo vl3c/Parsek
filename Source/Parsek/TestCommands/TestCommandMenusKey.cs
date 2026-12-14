@@ -268,7 +268,7 @@ namespace Parsek.TestCommands
 
         /// <summary>The press line, logged at the terminal (Info on OK, Error otherwise).</summary>
         internal static string FormatPressLine(string key, bool seen, int frames, bool shown, string scene,
-            string reason)
+            bool mapView, string binding, string reason)
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             return "menuskey press key=" + (key ?? string.Empty)
@@ -276,6 +276,8 @@ namespace Parsek.TestCommands
                 + " frames=" + frames.ToString(ic)
                 + " menus=" + MenusToken(shown)
                 + " scene=" + (scene ?? string.Empty)
+                + " map=" + (mapView ? "true" : "false")
+                + " binding=" + (binding ?? string.Empty)
                 + (reason != null ? " reason=" + reason : string.Empty);
         }
 

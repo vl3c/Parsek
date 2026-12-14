@@ -285,11 +285,11 @@ namespace Parsek.Tests
         [Fact]
         public void FormatPressLine_OkAndError()
         {
-            Assert.Equal("menuskey press key=Y seen=true frames=2 menus=open scene=FLIGHT",
-                TestCommandMenusKey.FormatPressLine("Y", true, 2, true, "FLIGHT", null));
+            Assert.Equal("menuskey press key=Y seen=true frames=2 menus=open scene=FLIGHT map=true binding=Y/None",
+                TestCommandMenusKey.FormatPressLine("Y", true, 2, true, "FLIGHT", true, "Y/None", null));
             Assert.Equal("menuskey press key=P seen=false frames=120 menus=closed scene=SPACECENTER"
-                + " reason=menuskey-key-not-seen",
-                TestCommandMenusKey.FormatPressLine("P", false, 120, false, "SPACECENTER",
+                + " map=false binding=K/None reason=menuskey-key-not-seen",
+                TestCommandMenusKey.FormatPressLine("P", false, 120, false, "SPACECENTER", false, "K/None",
                     TestCommandMenusKey.KeyNotSeenReason));
         }
 

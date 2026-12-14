@@ -143,7 +143,8 @@ namespace Parsek.TestCommands
             bool shown = ReadHostShowUi();
             string binding = ParsekKeyBindings.Describe(ParsekKeyBindings.Current);
             bool ok = verdict == "OK";
-            string line = TestCommandMenusKey.FormatPressLine(key, seen, downFrames, shown, scene, reason);
+            string line = TestCommandMenusKey.FormatPressLine(key, seen, downFrames, shown, scene,
+                ReadMenusKeyMapView(), binding, reason);
             if (ok)
                 ParsekLog.Info(Tag, line);
             else
@@ -220,6 +221,13 @@ namespace Parsek.TestCommands
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool ReadMenusKeyHeld(KeyCode code) => Input.GetKeyDown(code) || Input.GetKey(code);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadMenusKeyMapView()
+        {
+            try { return HighLogic.LoadedScene == GameScenes.FLIGHT && MapView.MapIsEnabled; }
+            catch (Exception) { return false; }
+        }
 
         private void RejectMenusKey(string reason, string detail)
         {

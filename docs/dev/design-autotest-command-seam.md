@@ -6039,7 +6039,7 @@ key to read released. A key posted down is always posted up again, by the poll o
 menus=open|closed binding scene` (`menus` the scene host's main window after the press, `frames`
 the polls to the key-down read). ERROR `menuskey-key-not-seen` when Unity never read the key
 (the lane then reds plainly instead of reading as a press Parsek ignored), `menuskey-key-not-
-released` when it never read the release. Line `menuskey press key= seen= frames= menus= scene=
+released` when it never read the release. Line `menuskey press key= seen= frames= menus= scene= map= binding=
 [reason=]` (Info on OK, Error otherwise).
 
 **op=bind** (SINGLE-PHASE): builds a binding from `primary=` (not `None`) and `secondary=`
