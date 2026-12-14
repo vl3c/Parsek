@@ -821,7 +821,7 @@ namespace Parsek
         // The mission's collapse caret contents: the glyph alone (MissionPresentation owns which
         // glyph and hover go with which state), allocated once.
         internal const string MissionHeaderRenameHoverOriginal =
-            "Double-click to rename (a name in use, or one with = { }, is refused).";
+            "Double-click to rename (a name with = { } is refused).";
 
         private static readonly GUIContent MissionCaretExpandedContent = new GUIContent(
             MissionPresentation.MissionCollapseCaretGlyph(false),
