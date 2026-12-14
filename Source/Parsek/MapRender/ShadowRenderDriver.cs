@@ -670,7 +670,8 @@ namespace Parsek.MapRender
             {
                 phaseChain = PhaseFactory.BuildPhaseChain(
                     traj, idx, instanceKey: 0, wStart, wEnd, faithfulFallback: false, surface: surface,
-                    orbitSegmentsOverride: overrideSegs, reaimAncestorBody: reaimAncestor);
+                    orbitSegmentsOverride: overrideSegs, reaimAncestorBody: reaimAncestor,
+                    overrideIsCoastBridge: bridged);
 
                 // Phase 2 SHADOW byte-parity assertion (migration plan section 4): assert the factory's
                 // emitted geometry byte-matches the assembler's chain, emitting the factory-parity Tier-C

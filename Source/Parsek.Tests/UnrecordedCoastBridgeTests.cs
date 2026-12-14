@@ -420,6 +420,38 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void PhaseFactory_BridgedOverride_IsNotAReaim_ForAParentAnchoredChild()
+        {
+            Fixture f = TwoSectionFixture(30000.0, 30000.0);
+            Recording rec = RecordingOf(f.Sections);
+            rec.ParentAnchorRecordingId = "parent-rec";
+            rec.IsDebris = false;
+            List<OrbitSegment> playback = CoastBridgePlayback.PlaybackOrbitSegments(rec, Bodies);
+            Assert.NotSame(rec.OrbitSegments, playback);
+            double mid = 0.5 * (f.HoleStart + f.HoleEnd);
+
+            logLines.Clear();
+            PhaseChain chain = PhaseFactory.BuildPhaseChain(
+                rec, committedIndex: 0, instanceKey: 0, T0, f.HoleEnd + SectionSeconds,
+                faithfulFallback: false, surface: null,
+                orbitSegmentsOverride: playback, reaimAncestorBody: null,
+                overrideIsCoastBridge: true);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("handed a re-aimed segment override"));
+            Assert.Contains(logLines, l => l.Contains("factory chain rec=rec-bridge") && l.Contains("reaimed=False"));
+            Assert.Contains(chain.Phases, p => p.StartUt <= mid && mid < p.EndUt
+                && p.ResolveTreatment() == Treatment.StockConic);
+
+            // Without the flag the same list still reads as a re-aim (the guard it replaces).
+            logLines.Clear();
+            PhaseFactory.BuildPhaseChain(
+                rec, committedIndex: 0, instanceKey: 0, T0, f.HoleEnd + SectionSeconds,
+                faithfulFallback: false, surface: null,
+                orbitSegmentsOverride: playback, reaimAncestorBody: null);
+            Assert.Contains(logLines, l => l.Contains("handed a re-aimed segment override"));
+        }
+
+        [Fact]
         public void NonRecordingTrajectory_GetsNoBridge()
         {
             Fixture f = TwoSectionFixture(30000.0, 30000.0);
