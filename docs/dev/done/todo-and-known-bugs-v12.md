@@ -9507,3 +9507,817 @@ validate the netkan against the latest release, then the owner submits it from h
 consent) when he picks the moment. Plan: project file `release/ckan-publishing-plan-2026-11-06.md`.
 
 **Priority:** Nice-to-have. Owner is going through the plan step by step (2026-11-06).
+
+---
+
+# Moved out 2026-12-14 after a one-by-one check
+
+These 17 were first left in the live file as unclear; each was checked against its lanes in the results archive, autotest-status and merged PRs, and closed with the evidence on its last line.
+
+## ~~WATCH-BOARD-FOLLOWS-AT-ONCE~~: a watched kerbal boarding a vessel held the camera 3 s, then counted 5 s, before moving to that vessel [FILED 2026-12-12 from the owner's Steam rewatch of 'Minmus 9 - CL' (build b4ff7bce80; logs on the owner's PC, `logs\2026-12-12_2153_steam-rewatch-6issues`, KSP.log 21:38:00-21:38:08); owner request: move the focus to the boarded vessel at once; FIXED 2026-12-12, branch `rewatch-board-follow` (1.0.5); design `docs/dev/design-mission-rewatch.md` 14.1 rule 6; xUnit `WatchContinuedPastBranchTests` (board / dock follow cells); watch, rewatch, medium]
+
+Cause: Valentina Kerman's EVA recording (#327) ends Boarded at UT 28009514.32, 2.6 s after its Board branch point (bpUT 28009511.72), the boarding animation. `GhostPlaybackLogic.RecordingContinuedPastBranchPoint` (the GS-8 guard: end UT past `bp.UT + CoalesceWindow + 1 s`) read that as "the vessel flew on past the split", so `FindNextWatchTarget` refused the different-vessel child (the lander's continuation, ghost #332, already spawned at 21:38:00.73), the watch held 3 s on the Boarded ending, the far watch ended, and the rewatch's next-ship pick counted "Next: Minmus 9 - CL Lander in 5" before the jump at 21:38:08.7.
+
+Fix: `GhostPlaybackLogic.WatchRefusesDifferentVesselPastBranch` (both readers, `FindNextWatchTarget` and `TryGetPendingWatchActivationUT`) keeps the guard except when the recording ENDED by merging at that branch point (`EndedByMergeAtBranchPoint`: terminal Boarded at a Board branch point, or Docked at a Dock branch point); then the watch follows the merged vessel at once, logged `ended <terminal> at branch ... following the vessel it merged into`. The third guard reader (`TryGetContinuedPastChildBranch`) is unchanged: Board and Dock are not branch types that can leave the parent running (`RecordingTree.BranchTypeCanLeaveParentRecording`). Applies to every watch, not only a rewatch.
+
+Follow-up (2026-12-13, branch `rewatch-board-line-end`): lane MRW-12's first flight (`2026-12-12_2347`, PARSEK-FAIL on build 5ec4dd40, main 26b589ce69) still ran `Next: mk1-capsule in 5` before a board. The kerbal's recording ended Boarded at 184.94 with its Board branch point at 183.06 (its last 3 s sample), and the capsule child of that branch point (183.06 to 245, Landed) overlaps the kerbal's interval, so the Profile put it on the kerbal's line as the last piece. The end approach read `ends-landed endUT=184.9` for the kerbal, started a next-ship decision at 178.9 and counted down before the at-once follow above could run. Fix: `RewatchJumpRows.WatchedLineEndUT` returns no end (`watched-ends-boarded` / `watched-ends-docked`) when the watched recording itself ends Boarded or Docked, whatever the line's last piece is; xUnit `MissionRewatchEndApproachTests.LineEnd_WatchedPieceEndsBoarded_NoEnd_EvenWhenTheLineGoesOnLanded`. Lane MRW-12 re-flies it.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): MRW-12 PASS `2026-12-12_2355` on the line-end fix build; nothing left.
+
+---
+
+## ~~FW21-MARKER-NOT-DRAWN~~: lane FW-21's ghost marker menu step answers marker-not-drawn on main [FILED 2026-12-11 from the MAP-ICON-FRAME-COST fourth round regression run (FW-21 INVALID on branch and on main b07fb594b); FIXED 2026-12-12 (lane re-hosted), branch `claude/project-thread-7qnkzy`; far watch, map markers, low]
+
+What the lane sees: step `FarWatch op=markermenu` answers ERROR `marker-not-drawn index=0 open=-1 elapsed=10.0s` (driver-verdict-mismatch), and the 5 later steps are skipped. The last archived PASS is 2026-11-30, before the map icon steps that gave more ghosts a map ProtoVessel (a ghost with a map ProtoVessel gets no Parsek-drawn marker). Cause: yes. Since the map icon steps the looped Kerbal X ascent ghost holds a placed map ProtoVessel for its whole life (`Created placed ghost map vessel for #0 ... (whole life, carrier orbit)`, `Icon placement: ... mode=Placed`), so stock draws its icon and the Parsek marker never draws. Not a defect: the marker menu still serves every ghost with no map vessel (a Recovered, Boarded or Disassembled ending, an overlap instance, a pending create) and Fallback frames. Fix: FW-21 re-hosted on `cs-career-mun2` with FW-7's opening and the recovered Jumping Flea hop tree looped (a Recovered ending gets no map vessel on any path), on stock-tree like FW-7. Flown: `2026-12-12_2346` and `_2351` PASS. Gap left: no lane presses the stock icon menu's Watch entry in FLIGHT (`source: "icon menu"`), which is now how a player watches a ghost with a map vessel.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): the icon menu Watch gap is covered by lane FW-36-icon-menu-watch, PASS `2026-12-13_0023`; nothing left.
+
+---
+
+## ~~MAP-ICON-LOOP-GROUPS~~: a looped mission showed two stock icons for one replayed vessel at a seam, and rebuilt every member's map vessel each cycle [FILED 2026-12-08 from step 10 of the map icons plan (`map-icons/plan-current.md`, row 10; audit C F19); FIXED 2026-12-08, branch `icons-step10` (1.0.5), stacked on `icons-step9`; xUnit `GhostIconCarrierTests` (new: group key, carrier decision, list filter, hand-off, filter buckets), `FlightMapPassPhaseTests` (the two teardown cells replaced by kept-hidden cells), the `TrackingStationRefreshCharacterizationTests` golden re-captured (the out-of-window case keeps its vessel), `LoopMapVesselKeepTests` (new, the 2026-12-08 follow-up: keep at the loop ghost destroy, re-show, release sweep, loop chain re-point), `TrackingStationChainRepointTests` and `MapIconGroundEndingsTests` (the loop re-point and `Wait` rows); in-game `TrackingStation` cell `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow`, `StandaloneLoopMap` cell accepts a kept Hidden vessel in the pause; GS-13 `_1323` and V23M `_1328` PARSEK-FAIL (below), fixed; re-flown on `5e27bae2f`: GS-13 `_1444`, V23M `_1449`, H23 `_1453` (13 / 12 / 1), SLM-1 `_1454`, SLM-1T `_1456` PASS, SLM-2 `_1451` PARSEK-FAIL on a spec premise (below), re-pinned; map view and Tracking Station, medium]
+
+What happened: in a mission loop (and a Recordings-tab loop) every member has its own ghost map vessel. When the loop clock left a member's window, the flight lifecycle (the orbit reseed pass, the state-vector pass, the Placed mode pass) and the Tracking Station refresh removed its vessel (`destroy: ... reason=mission-loop-out-of-window`) and the create pass rebuilt it when the window came back, every cycle, dropping the target, the map focus and the Tracking Station row each time. At a chain seam, and where descent-set members share a window, two members were in their windows on the same frame and showed two stock icons for one replayed vessel: the plain markers had a chain-tip dedupe and a descent-carrier exemption, the stock icons had neither.
+
+Fix: one icon carrier per replayed vessel, decided once per frame by the placement pass before it places anything (pure `GhostIconCarrier.Decide`; members described by `GhostMapPresence.TryDescribeIconCarrierMember`). A loop replay's map vessel groups by its chain (`chain:<ChainId>`), or, for a descent-set member with no chain, by its unit's descent set (`descent:<owner>`; a `GhostIconCarrier.GroupKey` value, spelled so in the logs, and `Decide` works in scratch the pass owns, so the per-frame decision allocates nothing); a group's carrier is the in-window descent carrier (`ResolveFlightDescentIconCarrier`, the markers' rule), else its in-window member with the highest committed index; the other in-window members are `CarrierHidden`, and a member outside its window is `LoopHidden` whatever its group. Overlap instances, chain ghosts and non-looped recordings are not grouped. A hidden member is kept: the lifecycle passes skip it (Verbose rate-limited per index, allocation-free until written, `Loop member map vessel kept hidden: #N pass=<pass> reason=mission-loop-out-of-window[ descent-member=N]`, `KeepMapGhostHiddenOutOfLoopWindow`; the Tracking Station refresh through `IsLoopOutOfWindowReason`), and the pass records it `Hidden` with branch `loop-hidden` or `carrier-hidden` and the new `GhostIconPlacement.Visibility` (line and icon off, no plain marker, no classifier run; the reveal drives it back onto its conic when it is shown again). A ghost kept Hidden on purpose leaves stock's lists (`GhostIconPlacement.IsListHidden`): a Prefix on `SpaceTracking.ConstructUIList` drops it from `trackedVessels` (Verbose `Tracking Station list built: vessels= rows= ghostsHidden=`), and a Postfix on `MapViewFiltering.CountVessels` takes it out of its filter button's count (bucket by stock's own `VesselType` switch, `ResolveFilterBucket`). When the list-hidden set changes the pass rebuilds the Tracking Station list and recounts the filter buttons (Verbose `List-hidden ghosts changed:`); a ghost entering it hands the navigation target and the map camera to its group's carrier, else clears the target and moves the camera off it (`HandOffFocusFromListHiddenGhost`, Info `Hidden ghost handoff:`). The pass logs a carrier change once per group (`Icon carrier: group= carrier=pid N #idx previous=`) and adds `loopHidden= carrierHidden= contestedGroups=` to its summary. Contract: `design-map-ts-render-architecture.md` Appendix A, "Loop groups: one icon per replayed vessel".
+
+Flights 2026-12-08 on `f32b5713c` (step 10 as first shipped), both PARSEK-FAIL: (a) GS-13 `2026-12-08_1323`: 0 `Loop member map vessel kept hidden` and 0 `mode=Hidden` placements; the carrier moved #0 -> #8 -> #9 -> #10 -> #11 one at a time, but each cut wrote `destroy: ... reason=chain-segment-replaced` for the earlier piece and built the next piece a new vessel (a new pid). The kept path never ran because nothing it covers happened: a flight loop unit member's map vessel was removed by the engine's ghost destroy at its window exit (`ghost-destroyed`), before any lifecycle pass could see it out of window, and step 9's `DecideChainRepoint` still removed and re-created at a loop cut. Its bare `line-blink` forbid also matched the tracer's exempt phase `phase=line-blink-suppressed ... tracedPathHandoffExempt=True intentHandoff=TracedPathOwned` (a 6 s conic between two traced-path legs, one frame at 222x), a spec premise error. (b) V23M `2026-12-08_1328`: the same two removals: `#1 -> #2 previous=` at the cut (`chain-segment-replaced`), `has no member in window` at the cycle end with #2's vessel destroyed `ghost-destroyed`, and two new pids the next cycle. H23 printed `kept=True` (the Tracking Station has no engine ghost destroy); SLM-1, SLM-1T and SLM-2 passed without a kept line: SLM-1 / SLM-1T read in a replay, and SLM-2 warped straight into the pause above the ghost-hide warp, under which a Recordings-tab loop's mesh is never spawned and so its map vessel never built (`mapVessel=none`).
+
+Re-flights 2026-12-08 on `5e27bae2f` (leased copy): GS-13 `_1444` PASS (one `Created ghost vessel`, pid 1994144923 for the whole run, four `Chain map vessel re-pointed: ... loop=True` cuts #0 -> #8 -> #9 -> #10 -> #11, no `destroy:`), V23M `_1449` PASS (pid 2229925369 across both cycles: re-pointed #1 -> #2 -> #1 -> #2, `kept at ghost destroy: #2 ... hide=OutOfWindow mapHidden=True` and `mode=Hidden branch=loop-hidden` at each pause, no `destroy:`), H23 `_1453` `total=13 passed=12 failed=0 skipped=1`, SLM-1 `_1454` and SLM-1T `_1456` PASS. SLM-2 `_1451` PARSEK-FAIL on a spec premise: the run-2 vessel was kept Hidden through the whole warp into the pause (kept line at UT 5556.5, placement pass `loopHidden=1`, lifecycle `vesselsTracked=1` to UT 6540), but the RunTests batch start's PerformBetweenRunCleanup removes every ghost and map vessel (`Removed all 1 ghost vessel(s) reason=rewind`) and the respawned member is out of its window, so it gets no vessel until its window opens (residue) and the cell read `mapVessel=none`; the spec now gates the keep on the log before the batch and no longer requires the cell's `mapVessel=kept-hidden`. Token sweep over the six logs: no icon-teleport, line-blink, decision-vs-truth, NaN orbit, held-line Warn or `[ERROR]`.
+
+Follow-up fix (same branch): the engine's destroy says why (`GhostLifecycleEvent.LoopHide`: `OutOfWindow` from `HideUnitMemberOutsideWindow`, `CycleRebuild` from the cycle change), and the flight map presence keeps the member's vessel across such a destroy when the map clock also reads it out of window (pure `ShouldKeepMapVesselOnGhostDestroyed`; Verbose `Loop member map vessel kept at ghost destroy:`); the next window's ghost create re-shows the same vessel (`TryReshowLoopKeptMapVessel`), and an always-run sweep releases a kept vessel whose loop ended, whose playback was turned off or that a Re-Fly session suppresses (pure `DecideLoopKeptMapVesselRelease`, Info `Kept loop member map vessel released:`). `DecideChainRepoint` re-points a loop replay too, on the new member's loop epoch shift, in flight and in the Tracking Station create loop (`FindTrackingStationLoopChainOwner`); an earlier member waits while a later owner is still in its window (`Wait`). A looped chain is now one map vessel and one pid through its cuts, its pause and the next cycle. Step 9 excluded loop replays only because each member's vessel was then rebuilt at every window; its one real constraint, that a loop member's vessel is seeded on the loop epoch shift only the loop-aware pending create resolves, is kept (the ghost-created handler still defers a loop member to it). A Recordings-tab loop needed no fix: the engine keeps its ghost through the pause and reuses it at the next cycle, so its map vessel was never rebuilt per cycle once built. Specs (all PREDICTED, not flown): GS-13 requires the carrier's first line (`previous=-`) and a `Chain map vessel re-pointed: ... loop=True` line and forbids `chain-segment-replaced` and a carrier line naming a previous pid (its replay ends before the pause, so the kept lines left it); its forbid is now the Tier-C `phase=line-blink surface` only. V23M requires the same two plus `kept at ghost destroy: ... hide=OutOfWindow mapHidden=True`, the kept-hidden line and `mode=Hidden branch=loop-hidden`, with the same forbids. SLM-2 now stops inside run 2 (UT 5400) with the map open before warping into the pause, and requires `mapVessel=kept-hidden`, the kept-hidden line and the Hidden record.
+
+Residue: (1) The map focus cycle needs no change: decompiled (KSP 1.12.5), `PlanetariumCamera.targets`, the list Tab and the double-click walk, is filled only by the bodies, the active vessel (`onVesselSwitching`) and maneuver nodes (`PatchedConicRenderer`); a ghost map vessel is never in it (`SetTarget(MapObject)` does not add one), so audit C F19's "focus cycle stops on a hidden copy" does not hold. (2) Overlap instances (a loop period shorter than its duration) are separate copies flying at once: each keeps its own vessel and icon, and the placement pass still keeps the classifier's own decision for them (no recorded pose); an instance past its cycle is removed per instance as before. (3) A member outside its window when the scene loads is still not created until its window first opens; from then on it is kept. (4) The Tracking Station selection (the selected row) is not handed off; only the navigation target and the map camera are; a selected ghost's row goes on the rebuild. (5) A non-looped ghost Hidden before its start or past its end keeps its row: only the two step 10 reasons drop it. (6) A Recordings-tab loop whose chain pieces each loop on their own clock is grouped by its chain like a mission chain; two members of one chain in window together show the higher index. (7) The pass reads the live UT; the Tracking Station lifecycle reads `CurrentUTNow`, a test seam that is the live UT in play (the in-game cell sets it to the live clock). (8) Owed flights: H23 (`total=13`, interim, predicted 12 / 1), GS-13 and V23M (the re-point, carrier and kept lines above), SLM-2 (its new 5400 stop, `mapVessel=kept-hidden`), SLM-1 and SLM-1T (unchanged pins). (9) In the pause the group shows no copy, so the step 10 hand-off still clears a nav target and moves the map camera off the kept vessel; they survive the cuts and the cycle start only when no hidden frame falls between (the next piece's ghost create re-points on the frame it fires). Keeping a target on a hidden vessel through the pause is an owner decision. (10) A loop unit member that the engine hides inside the map's window (a descent hand-off, a landed hide whose window the map clock still reads open) is removed at that destroy as before, and a later member of its chain builds or takes a vessel then. (11) If two members of one chain start their windows on the same frame, the vessel goes to whichever ghost create comes last, and a member waiting on a later owner can show a hidden frame at that owner's window exit.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): the owed flights are green (H23, GS-13, V23M, SLM-1, SLM-1T on 2026-12-08; SLM-2 PASS `2026-12-11_0208`); the target kept through the pause is a design note, not an ask.
+
+---
+
+## ~~REWATCH-WARP-STEPPED-SLOWDOWN~~: a rewatch's warp slowdowns dropped several rungs in a few frames, with no time for the renderers to settle [FILED 2026-12-03 from the owner's rulings (cards "1 s per step, jumps and end", 14:06Z, and "1 s ease + 1 s settle per rung", answer pending); FIXED 2026-12-03, branch `claude/project-thread-yn2d6a` (1.0.4); design `docs/dev/design-mission-rewatch.md` 11.21 and 13; xUnit `WarpLadderSteppedRateIndexTests`, `MissionRewatchEndApproachTests`, `MissionRewatchJumpTests`; lanes MRW-2, MRW-5 and MRW-6 re-flown green 2026-12-03; rewatch, warp, medium]
+
+What the owner asked: "transition through the warp thresholds so the game has time to adjust rendering and settle ... permitting the game to settle for each". Before: the end approach dropped the warp to 1x within a few frames of the 3 s settle (REWATCH-END-WARP-SETTLE), and the jump stepped down instantly on a player's margins (0.4 s of real time an upper rung, `RewatchJumpDrive.UpperMinRealSeconds`; 0.5 s on the bottom rung, `BottomMinRealSeconds`), so a tenfold step took about 3.6 s and Scatterer, EVE and Deferred got a frame or two at each rate.
+
+Fix: one stepped slowdown for both, modelled on stock (decompiled `TimeWarp`: a non-instant `SetRate` lerps `last_rate` -> `tgt_rate` over 1 s in `FixedUpdate`; stock's warp-to `WarpTo(UT, maxTimeWarping = 8, minTimeWarping = 2.5)` keeps each rate while 2.5 to 8 real seconds of travel remain at it and plans each ramp with `getRateChangeTravel`). Pure `WarpLadder.SteppedRateIndex(remainingGameS, rates, ceilingIndex, floorIndex, holdRealS, rampRealS, tickRealS)` answers the highest rung that, after one more Update at it, still leaves the game time of the whole descent below it (each lower rung's linear 1 s ease, `(rates[j+1] + rates[j]) / 2` game s, plus a 1 s hold above the floor; `RewatchDecisions.WarpStepEaseRealSeconds` and `WarpStepSettleRealSeconds`), stopping at the first rung that does not fit, so a descent visits every rung once and reaches the floor at about zero remaining. The end approach (`RewatchEndApproach.EventWarpCap`, now with dwell and ease) applies it to the game time before the 3 s settle with floor 1x and the current rung as ceiling: from 1000x on stock's ladder the step-down begins about 850 game s before the settle and takes about 12 real seconds (four rungs of about 2 s, the last ease), then 3 s at 1x and the countdown at endUT - 5. A planned one-rung step from a settled rate is eased and silent (`SetWarpRateSilent(index, instant)`, `TimeWarp.SetRate(index, false, false)`); any other clamp (a warp raised inside the settle or before it) is instant, because stock's eased change starts from its previous target rate (`assumeWarpRate`: `last_rate = tgt_rate`) and an eased clamp from a raised 100000x overshot the countdown by hundreds of game seconds in the clean review's simulation (`WarpLadder.CanEaseStepDown`). Log lines: the first step `End approach: warp step-down begins ... holdS= easeS=` (was `warp settle window opens`), each step `End approach: warp held ... (step <n>; silent, eased|instant)` (was `(clamp <n>; silent)`). The jump (`RewatchJumpDrive.SelectRateIndex(now, target, seam, rates, ceiling, tickRealS)`, the frame bound in `RewatchJumpTickInputs.TickRealS`) applies it toward the target (floor 1x) and, above the 100x seam cap, toward the next seam with the highest rung at or under 100x as the floor; every step is silent (the 3-argument `SetRate`), steps up and planned one-rung steps down eased, any other step down instant (the first step down while the climb still eases would otherwise jump back up to the top rung), the arrival's and the physics-warp drop to 1x instant; `UpperMinRealSeconds` and `BottomMinRealSeconds` are gone. The harness `WarpToUT` verb keeps `WarpLadder.SelectRateIndex` and its own margins.
+
+End countdown warp lock (owner, 2026-12-03 16:07Z: "block raising warp in the 5 second countdown at the end of rewatch"): before, a warp raised during Ending was dropped back to 1x each Update and the count waited for 1x, so every raise lengthened the countdown; now stock's own `ControlTypes.TIMEWARP` control lock (`ParsekRewatchEndingWarp`) is held for the whole of Ending (set in `SetState`, removed on leaving Ending and at a cold reset; `RewatchDecisions.EndingBlocksWarpRaise`), so the warp keys and buttons do nothing; the drop to 1x stays as the backstop for a raise from anything else. xUnit `MissionRewatchEndingTests.EndCountdown_*`.
+
+No jump up on an instant clamp (the owner's Steam play-test of b2fe525, 2026-12-03 19:22:05: he raised warp toward 1000x near the end; at a live 23x, still easing, the end approach clamped instantly to 100x, so the clock ran at 100x for about 0.5 s before the slowdown; Ending still started at 1x): an instant step down, at the end and in the jump, now goes to the highest rung at or below the live rate when the live rate is still below the chosen rung (`WarpLadder.InstantStepDownIndex`), so a step down never raises the clock. xUnit `Decide_InstantClampFromAClimbingWarp_NeverAboveTheLiveRate`, `Session_PlayerRaisesWarpNearTheEnd_NeverJumpsUpBeforeSlowing`, `InstantStepDownIndex_NeverAboveTheLiveRate`.
+
+Seam lead (2026-12-03, from the xUnit simulation of stock's lerp): with no hold on the cap's floor rung the ease from 1000x into 100x ended about at the seam, the simulated crossing read about 118x live, and the 120 game seconds before a seam (where the watched successor is built) passed in about 0.4 real s; the descent to the cap now ends `RewatchJumpDrive.SeamLeadSeconds` (120) game seconds before the seam, so those 120 s run at 100x (1.2 real s), and the simulated crossings read at or under 100x. Open (not flown): a jump arrives (0.25 s before the target) in the last moments of its ease to 1x, under 2x in the simulation; cosmetic. Lane MRW-5 (the seams at 100x with the successor kept built, `Chain-seam auto-follow`) is the live check.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): the one open note is cosmetic and its live check, MRW-5, is green; nothing left.
+
+---
+
+## ~~WATCH-CHAIN-SEAM-WARP-LANE~~: no lane watches a non-looped chain seam at high warp in flight view [FILED 2026-12-01 with WATCH-CHAIN-SEAM-WARP-HIDDEN; OPEN; automated testing, low]
+
+The fix for WATCH-CHAIN-SEAM-WARP-HIDDEN is unit-tested only. A lane needs a committed tree with a chain cut that replays unlooped in the future of the clock: a Rewind-to-Launch of a flight recorded in the same run (committed fixtures carry no launch quicksave), for example `kx_rewind_watch` (GS-8's ascent, cut at the atmosphere exit) with a watch entered before the cut and a 100x rails leg across it in flight view. Gate: `warp hide: watched recording's successor stays built #<s> watched=#<w> warp=100x`, `TransferWatch re-target: ghost #<s>`, and the predecessor's `PlaybackCompleted ... isMidChain=True watched=True` with no `ghostWasActive=False ... isMidChain=True` for the watched chain. Lane MRW-5 (MISSION-REWATCH-JUMP, 2026-12-02) requires the exemption line and a chain hand-over during its long jump, which crosses B4's seams at 100x in flight view.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): MRW-5-rewatch-jump requires `warp hide: watched recording's successor stays built` across its 100x seams in flight view and is green; that is this lane.
+
+---
+
+## ~~SEALED-FATE-RULINGS-2026-11-30~~: a vessel or kerbal a committed mission interacts with is sealed; the rulings are recorded, the code is being built [RULED 2026-11-30 by the owner (19:16Z, 19:21Z, 19:24Z, interview 19:30-19:33Z), while fixing REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER; design `docs/parsek-rewind-to-separation-design.md` section 1.8; every part below MERGED (PRs #2929, #2931, #2939, #2940, #2989, #2995, #3000); the last gap below (an unstamped dock or board claim on an ordinary vessel) FIXED 2026-12-10 on branch `claude/project-thread-7kntsr-sealed-dock`, OPEN until it merges; design, Re-Fly, crew, high; DONE 2026-12-11 (docs sync: PR #3141 merged 2026-12-11, the last gap; left only the unfiled note that no lane flies an unstamped dock)]
+
+The player-level rules live in the design section; this entry tracks who builds which part.
+- Seal predicate (one predicate shared with the rewind hold classifier), the refusal in every Re-Fly entry (`RewindInvoker.EvaluateCanInvoke`, `UnfinishedFlightClassifier`, Stash, Site B-1), supply-route deliveries sealing (rules 1-3, 6, the seal derived on every read): todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER, PR #2929. The seal written into `MergeState` at another mission's commit and on load, and refusing the Merge of a session already running on a slot that becomes sealed (rule 3): todo ~~REFLY-INTERACTION-SEAL-PERSIST~~ (fixed 2026-12-02).
+- Fly greyed for a claimed vessel in the Tracking Station and at the Space Center markers (rule 5): todo FLY-GATE-CLAIMED-VESSEL.
+- Rescued kerbal a ghost until the rescue flight ends, then crew where it left him, created if missing; the stranded vessel a ghost until the rescue, then a real empty derelict; crew pickup as a claim; rescue / part-recovery contracts not completable earlier (rules 7-9): todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, PR #2931 plus a follow-up.
+- Ground science and grabbed asteroids (from the second-opinion list): branch `claude/project-thread-bl2hhq-groundsci`, 2026-12-02; xUnit `ForeignGroundPartRetrievalTests`, `RewindVesselHoldTests.KlawGrab*` / `AdoptSpaceObjectClaimLaunches*`.
+  - Ground science FIXED. Cause: a deployed ground part an EARLIER flight placed, retrieved by a later committed flight's kerbal, left no record in that flight. `GroundPartPlacement.HandleRemovedSignal` records only on a placed-part member of the kerbal's own tree, `IsGroundPartRetrievalDeath` needs that membership, and the foreign construction pick-up (`TryAdoptForeignConstructionPickup`) needs the EVA-construction classifier, which answers Destroyed because stock kills a retrieved part from `ModuleGroundPart.OnRetractCompleted` with the construction panel closed (decompiled 1.12.5: `RetrievePart` clears `deployedOnGround`, stores the part, fires `onGroundSciencePartRemoved`; `OnRetractCompleted` fires it again, then `vessel.Die()`). After a rewind to before the pickup the part stayed real: it could be picked up twice and kept doing science while the replayed kerbal carried it. Fix: the first Removed signal of a part outside the tree reads the foreign-vessel transfer gate (`ForeignInventoryTransfer.Evaluate`) and, when it adopts, remembers the tree and the kerbal's recording (`ParsekFlightSurfaceCapture.foreignGroundPartRetrievals`, log `Foreign ground part retrieval signalled:`); at the destroy seam's BackgroundMap miss, after the construction pick-up declines, `TryAdoptForeignGroundPartRetrieval` adopts the part when the signal was seen or `deployedOnGround` reads false (`GroundPartPlacement.IsForeignRetrievalDeath`, the member rule), under the signalled kerbal (or the gate read again when there was no signal), the same way the construction pick-up does: an InventoryTransfer member with a `groundpart ... action=retrieve` PartRemoved event, one pose point, stamped Disassembled (`GroundPartRetrieved`, log `reason=foreign-ground-part-retrieved`) at the destroy UT. The rewind hold then holds the real part by positive launch identity (evidence `flies`, first claim the retrieval), a hold ghost shows it until then, the member never spawns (Disassembled), and its pid supersedes the earlier flight's end spawn of the part. The same-tree retrieval is unchanged (its member records the Removed event at the signal and ends at the destroy; the foreign member starts and ends at the destroy, like the construction pick-up). Not covered: a retrieval whose destroy comes after the kerbal's tree changed and whose gate then refuses (logged `Foreign ground part retrieval not recorded: stage=destroy`). Live lane: `EVA-18-foreign-ground-science-retrieval-rewind` (authored 2026-12-02 on `claude/project-thread-bl2hhq-lanes`, never flown; its first flight is a reading run).
+  - Grabbed asteroid. The hold was already live-proven for a grabbing flight whose tip lives (lane AST-1: `evidence=chain`, the rock a hold ghost until the ghost grab). Holding it when the grabbing flight ends recovered or destroyed (the chain feed drops such a chain) rests on the Dock branch point's change claim, which matches only a positive launch: the branch point carries the rock's guid only from PR #2902 (after 1.0.3), and no recording of the grabbing tree flies the rock, so a grab recorded by 1.0.3 or earlier claimed nothing and the rock stayed real. FIXED: a claim with no launch guid on a space object of the rewind's world takes that object's guid (`ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches`, both the plain rewind hold and the Re-Fly invoke hold; `spaceObjectClaims=` on their summary lines); an asteroid's pid is generated by stock, not craft-baked. ~~The same unstamped Dock / Board claim on an ordinary vessel still matches nothing (its pid may be craft-baked), so a vessel docked to by a 1.0.3-or-earlier flight that later ends recovered or destroyed stays real after a rewind.~~ FIXED 2026-12-10, branch `claude/project-thread-7kntsr-sealed-dock`; xUnit `UnstampedDockClaimPartWitnessTests` (new), `RewindVesselHoldTests.BothHolds_AdoptTheSpaceObjectClaims` and `CommittedFutureUseHoldTests` (call shape). Which claims are unstamped, checked in code: 1.0.3 already stamps `targetVesselGuid` on a Dock and a foreign Board (v1.0.3 `RecordingTree.cs` writes / reads it, `ParsekFlight.SplitBranching.cs` `BuildMergeBranchData`, `ParsekFlightSplitBrancher.cs` `OnPartCouple` via `ResolveDockPartnerGuidFromEvent`; both stamps date from 0.10.6, DOCK-CHAIN-ABSORBED-PARTNER-PID-ONLY and FOREIGN-BOARD-LEAVES-NO-GHOST-CLAIM), so the unstamped population is a dock recorded before that stamp (every committed harness fixture with a recorded dock: `bdock-recorded`, `bdock-second-dock-recorded`, `depot-route-recorded`, `interbody-route-recorded`, `rover-relay-recorded`, `rover-relay-c-recorded`, `rover-route-recorded` and their career twins carry `targetVesselPid` and no `targetVesselGuid`) or one whose live guid read failed. Such a claim already resolves when the partner survived as the merged vessel (the merged child carries its pid and `recordedVesselGuid`, `MissionCrossTreeDock.ResolveLaunchGuidForPid`); the hole is a partner the claimer absorbed (`rover-relay-c-recorded`'s second dock: target pid 2123618197, merged child pid 612987736). Evidence: a part's flightID (`uid`) is drawn at random per part at launch (decompiled 1.12.5 `ShipConstruction.AssembleForLaunch`: `Vessel.persistentId = ShipConstruct.persistentId`, then per part `flightID = GetUniqueFlightID(flightState)`, a `Guid.NewGuid().GetHashCode()` retried while `FlightState.ContainsFlightID`) and a part keeps it through a dock, while the dock's merged child stores the merged vessel (`mergedChild.GhostVisualSnapshot = TryBackupSnapshot(mergedVessel)`, the same in v1.0.3) with every part's `uid`. Fix: `ReFlyInvokeHold.CollectChangeClaims` hands an unstamped claim the branch point's child snapshots (`ChangeClaim.MergedSnapshots`), and `ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches` gives it the launch guid of the world's vessel with its pid only when that vessel's ROOT part flightID is a part of one of them (`VesselSnapshotOps.ContainsPartFlightId`; the world read by `ParsekScenario.CollectRootPartWitnesses`). The root part, not any part: the merged vessel also holds the claimer's own parts, and a vessel the claimer undocked from earlier could carry the partner's pid (a later launch of the partner's craft) while holding some of them, never its own root. Wired into the one scan (`ParsekScenario.ScanCommittedFutureUses`, so the plain rewind hold, the Discard Re-fly hold, the stock revert hold and GC-2's `ClaimedVesselDisposalGate` future-use arm) and the Re-Fly invoke hold (`RewindInvoker.HoldResurrectedVesselsWithCommittedFuture`); the three summary lines carry `partWitnessClaims=` / `partWitnessRefused=`, and each claim logs `Unstamped <kind> claim matched by part identity:` or `... not matched: ... reason=<no-merged-snapshot|root-part-not-in-merged-vessel|world-vessel-no-guid|world-vessel-no-root-uid>` (Verbose, rate-limited, tag `RewindHold`). Real data: in `rover-relay-c-recorded` the absorbing dock's merged snapshot holds the claimer's root and 17 other uids, and `rover-route-recorded`'s vessel with the same pid 2123618197 (another launch, guid 836ca8fa...) shares none of them and is refused; in `interbody-route-recorded` the vessel with the docked pid 4277041026 has its root in the merged snapshot and the adopted guid equals the tree's own `recordedVesselGuid` for that pid. Not covered: an unstamped claim whose merged child has no snapshot in memory (no sidecar re-read here), a partner whose root part left it between the rewind's clock and the dock (refused, stays real as before), and a Board with no target pid (a same-tree board or a pre-0.10.6 one: no claim exists; the boarded vessel's own merged child is the flies arm's, by its guid). No lane flies an unstamped dock.
+  - ~~A childless leaf picked off a MULTI-part loose vessel in EVA construction is not adopted (`VesselDisassemblyClassifier` requires `partCount == 1`; stock's `PickupPart` kills the whole vessel), so that vessel stays real after a rewind.~~ FIXED 2026-12-08, branch `claude/project-thread-8o36ux-eva-multipart-pickup`; xUnit `DisassembledTerminalStateTests` (the classifier cube, `ClassifyVesselDeath_MultiPartVessel_PickedLeaf_IsDisassembled`, the `PickupScope_*` cells: the real stock order with the `BackupPart` re-point, the crash and other-vessel negatives, the finalizer), `ParsekGameModeGateTests`; in-game `EvaConstructionPickupScopeInGameTest` (category FlightIntegration, lane H17, `2026-12-08_1924` PASS attempt 1, pinned whole). (The branch's first commit closed it as unreachable, reading only the empty-hands click; a decompile review showed the held-part path below.) Cause: decompiled KSP 1.12.5 `EVAConstructionModeEditor`: in Place mode `Update()` runs `AttachInput`, `DetachInput`, `DropPartInput`, `PickupPartInput` on one mouse-up. With empty hands `DetachInput` takes a non-root leaf first (`DetachPart` sets `CurrentCargoPart`, whose event sets `selectedPart`, so `PickupPartInput` returns): a detach, adopted by `RecordForeignConstructionChange` (lanes EVA-11, EVA-16). But while a part is HELD, `DetachInput` returns at its first line (`selectedPart != null`), `Mouse.CheckHoveredPart` skips the held `CARGO`-state part so `HoveredPart` is the part behind the cursor, and `UpdatePartPlacementPosition` sets `isPlacementValid` when the held part allows surface or stack attach. If `CheckAttach` finds no attachment (the leaf takes no surface attach, the modifier key, no node in reach), `AttachInput` does nothing, `DropPartInput` drops the held part (`DropAttachablePart` -> `DestroyHeldPart` clears `selectedPart`), and in the same frame `PickupPartInput` -> `PickupPart` passes `CanPartBeEdited(leaf)` (no root check), builds `CurrentCargoPart` from the leaf's fresh snapshot, and calls `Die()` on the leaf's WHOLE Debris / DroppedPart vessel (`Vessel.Die` fires `onVesselWillDestroy`, then destroys every part's GameObject: no `onPartDie`, no explosion). `VesselDisassemblyClassifier` read the cargo witness only for a one-part vessel, so the death was `Destroyed`: a foreign vessel was not adopted and stayed real after a rewind, and a member of the kerbal's own tree ended `Destroyed` (explosion in the replay). Fix: the witness is the `PickupPart` call itself. A Harmony prefix + finalizer on `EVAConstructionModeEditor.PickupPart` (`EvaConstructionPickupScopePatch`) opens `EvaConstructionPickupScope` with `Mouse.HoveredPart` and its vessel for the duration of the call (logs `Pick-up scope opened:` / `closed:`), and `TryReadVesselDeathEvidenceCore` takes the picked part's index from the open scope when the dying vessel is the scope's vessel (same object and pid) and the part one of its parts (`ResolvePickedPartIndex`, pure); a death outside the call (a crash, a collision, one part or many) or of another vessel inside it is no witness. (The branch's second commit read a state witness instead, a dying part whose `protoPartSnapshot.partRef` is the held `CurrentCargoPart`; a review of the 1.12.5 IL showed it false for EVERY pick-up: `PickupPart` sets `hoveredPart.protoPartSnapshot = S`, builds `CurrentCargoPart` from S so `S.partRef` is the cargo part, then `BackupPart(hoveredPart, null, true)` runs `new ProtoPartSnapshot(part, ...)` whose constructor sets `partRef.protoPartSnapshot = this`, pointing the hovered part at a T whose `partRef` is the hovered part, all before `Die()`. Main's one-part read of the same pair was inert live too, so the archived DISASSEMBLED-VESSEL-TERMINAL-STATE and CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED fixes never fired in a game until this one.) `ClassifyVesselDeath(modeOpen, partCount, pickedPartIndex, crewCount)` answers Disassembled for any part count with the construction panel open, a picked part, and no crew aboard (the picked part is never crewed, `CanPartBeEdited`; a multi-part vessel the player typed as Debris could carry crew, and stock kills them with it, a loss kept `Destroyed`, which keeps a Disassembled recording crew-free). `TryAdoptForeignConstructionPickup` names the picked part (not `parts[0]`) on its `PartRemoved ... action=pickup` event and adopts the vessel as before (InventoryTransfer member with the whole vessel's snapshot and launch guid, `Disassembled` at the pick-up UT), so the rewind hold holds it by positive launch identity (evidence `flies`) and shows it as a hold ghost until the pick-up; an in-tree member is stamped Disassembled with log `reason=part-stored-vessel-removed` (one-part pick-ups keep `last-part-stored`). Not live-proven end to end: the in-game cell proves the scope opens through the patch's `OpenFor` on a live vessel and that the live evidence read names the part only inside it, but no lane picks a part up. The lane is authored as todo EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE (`EVA-20-construction-pickup-multipart-debris`, the seam action `EvaGroundScience action=swap`), first flight owed.
+  - ~~A vessel a later committed flight flies, recovers or destroys is held at a rewind but not on a flight load outside a rewind, and GC-2 does not see it.~~ FIXED 2026-12-02, branch `claude/project-thread-bl2hhq-revertgap`; xUnit `CommittedFutureUseHoldTests`. Cause: the rewind hold's future-use arm (`ReFlyInvokeHold.Classify`: a committed recording of the vessel's launch flies or recovers it, a committed dock / board changes it, a committed rescue empties it) ran only inside `ParsekScenario.ApplyRewindVesselHolds`, i.e. on a plain rewind or a Discard Re-fly. A stock revert is an in-session load that keeps every committed tree in memory, so a tree committed during the reverted flight (the pre-switch Merge to a loaded vessel, `CommitTreeFlightAbandoningActiveVessel`) left the vessel it docked to, flew or recovered real in the reverted world unless a live ghost chain claimed it; and GC-2 (`ClaimedVesselDisposalGate.IsHeldLive` / `FindHeldLive`, which also feeds the Fly greying, the Alarm Jump refusal and the launch-site check) read only the chains, so it greyed nothing for such a vessel either. (F9 is a cold load: the quicksave's own committed set comes back, so it does not reach this.) Fix: the arm is one shared scan, `ParsekScenario.ScanCommittedFutureUses` (chain arm optional), read by the plain rewind hold, the new stock revert hold and GC-2. `OnLoad` runs `ApplyStockRevertVesselHolds` on `LoadKind.StockRevert` (phase `revert-vessel-holds`): cutoff the loaded save's clock, the uses of the reverted world's vessels, minus the scene-entry launch vessel (pid AND launch guid, so the pad vessel that shares the reverted flight's launch stays live and a same-craft relaunch is not mistaken for it), minus chain-claimed vessels (the chain feed holds those, as before), minus vessels already held (pid, and the launch guid where both are known; `AddHolds` matches the same way); the rest get a hold with a copy of the vessel, ADDED to memory's holds (`RewindVesselHold.AddHolds`), logged `Stock revert vessel hold: ...`. Into FLIGHT (Revert to Launch) the vessel list is NOT edited: stock runs this OnLoad inside `Game.Load` before `FlightState.Load`, then focuses `FlightGlobals.Vessels[FocusVesselAfterLoad]` (the post-init active vessel's index) and keeps Revert only when `protoVessels[FocusVesselAfterLoad].vesselID` is the post-init active vessel's (decompiled `FlightDriver.RevertToLaunch` / `Start`, 1.12.5), so removing a vessel listed before the pad vessel would land the player on another vessel and lose Revert; the flight load's hold restore (`RestoreRewindVesselHolds`, hold-live) despawns it once the focus is settled (`ParsekScenario.StockRevertStripsWorld`; log `worldEdit=kept-for-flight-hold-restore`). A Revert to the editor takes it out of the list, as a plain rewind does. The launch vessel the revert hands back is recorded beside the holds with the recordings whose uses of it that revert skipped (`RewindVesselHold.AddRevertLaunch`, pid, launch guid, the recording ids from `ParsekScenario.CollectRevertLaunchClaimants` and the tree + chain of each one on a chain; child `REVERT_LAUNCH` of `REWIND_VESSEL_HOLDS` with `rec` values and `CHAIN { tree chain }` children, installed by a load that installs the save's holds, dropped by a rewind / Re-Fly load), only on a real scene-entry match in the reverted world, because the scene-entry value is memory only: without it the pad vessel read as held after a scene change or a cold load (Recover greyed, the pad blocked for launches until the reverted flight's end). The exemption is per CLAIM, not per vessel: the scan drops a use of a recorded revert launch vessel only when its claiming recording is one of that record's recordings or an optimizer piece of one, i.e. its tree + chain is a stored chain or the chain a recorded recording is on now (`RewindVesselHold.IsRevertLaunchClaim`, applied inside `ReFlyInvokeHold.Classify` before a vessel's uses merge into one entry, counted `earlierRevertClaimsSkipped=`), so any later claim, a later tree that docks to, boards or rescues from the handed-back vessel, or a later flight of it in the same tree, still holds and greys it (a re-review of 72f766dcc found the first version skipped every later claim on that pid and guid for good; the second version scoped by tree id, which a switch continuation defeats). Why not by tree: when the player flies the handed-back vessel, `ParsekFlight.TryFindCommittedTreeForSpawnedVessel` (`ParsekFlight.TreeRestore.cs:2161`; newest committed tree first, 2177; a same-launch, not-spawned recording, 2198-2202; restorable, 2214: no later chain piece, not ended Destroyed / Recovered / Docked / Boarded, a leaf; not ahead of the clock, 2217) picks the reverted flight's own tree when no newer tree matches, and the consume attaches a switch continuation under its leaf (`ParsekFlightSwitchContinuation.cs:769` / `793`); that segment is a NEW recording with the tree's id and no chain (`SwitchSegmentBuilder.cs:595-612`, `InheritDebrisIdentityFromParent` copies no chain), so a tree-scoped exemption would have hidden its later flight. Optimizer ids, checked in code: a split keeps the head's id and puts both halves on one chain, a fresh one when the head had none (`CommittedListOptimizer.CopySplitIdentityFields`; `RecordingOptimizer.SplitAtUT` returns an id-less tip, the caller assigns it, as `RecordingTreeSplitter` does), and an auto-merge pairs only consecutive pieces of one non-empty chain and keeps the earlier piece's id (`RecordingOptimizer.FindMergeCandidates`, `CommittedListOptimizer.RunOptimizationMergePass`), so a recorded id survives every merge but a tip's, whose chain the record stores. Cells: `RevertLaunch_ASwitchContinuationInTheSameTree_StillHoldsTheVessel`, `Gate_ASwitchContinuationCommittedAfterTheHandBack_GreysTheVessel` (both red under tree scoping), `RevertLaunch_AnOptimizerSplitOfARecordedRecording_StaysExempt`, `RevertLaunch_ARecordedChainPiece_MergedAway_IsCoveredByTheStoredChain`. The vessel was launched at the reverted-to clock, so every committed claim on it at that revert is the reverted session's own. Why recorded and not derived: the reverted flight's own recordings flying that launch later is a genuine future use for any other copy of the launch (a later continuation flight of a station must still hold and grey it, rule 5), and only the revert event says this copy is the player's again. GC-2 adds the same arm after the chain arm (positive launch identity, a recorded revert launch's own recordings' claims dropped by the scan, no scene-entry exemption of its own, no read at all with no committed recording), logs `Claimed vessel held by a committed future use: ...`, and a refusal without a chain reads `a committed future flight flies, recovers or changes this vessel later`. Not covered: a save written before holds existed and cold-loaded with the vessel still real (no hold pass runs on a cold load; GC-2 now greys it).
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): every part merged (last PR #3141); the multi-part pick-up lane went to EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE, live-proven as EVA-20 `2026-12-09_1847`.
+
+---
+
+## ~~FAR-WATCH-HANDBACK-UNPACK-BOUNCE~~: a landed ship bounced past 0.5 m/s as it unpacked after a far watch [FILED 2026-11-28 from FW-14 `2026-11-28_1902`, PARSEK-FAIL; measurement (1) BUILT 2026-11-28, branch `far-watch-fix2`, FLOWN 2026-11-28 in batch 6 (FW-9 `2026-11-28_2219`, FW-14 `_2223`, both PASS); RECURRED 2026-11-29 in batch 7 (FW-9, FW-14, FW-15 on 187efa68c); cause found in the decompile and FIXED 2026-11-29, branch `far-watch-drift`; FLOWN GREEN 2026-11-29 in batch 8 for the PRELAUNCH ship (FW-9 `2026-11-29_1338`, FW-14 `_1342`, FW-15 `_1346`, DLL built from eb49705f2); FW-6's LANDED clamp-held Kerbal X reads stock's own settle, not gated; low]
+
+FW-14 (`refly-a-recorded` looped, the Jumping Flea PRELAUNCH on the pad, about 2107 s unloaded while the drone followed the pod tip 1,400 km away, much of it at 100x) handed back cleanly and then read `[WARN][FarWatch] ship after the far watch verdict=Moved shipPid=2905720181 sit=LANDED driftM=0.08 srfSpeed=0.00 maxSrfSpeed=0.54 ticks=52 ticksAfterUnpack=50`. The bound is 0.5 m/s (`FarWatchReturnChecks.SettleSpeedMaxMetersPerSecond`, design 18.1 item 9). FW-9 on the same host and ship read 0.18 m/s after a short unload. The ship did not fall or slide: it ended at rest 8 cm from its spot. 0.54 m/s is about the speed of a free fall of 1.5 cm, so this looks like a pop at the first contact rather than a real move.
+
+Open question: is this stock's own unpack settle for a landed vessel kept unloaded that long (the same would happen on a plain stock switch), or Parsek's hold release timing? Parsek's release is a raycast from 20 m above the ship, 200 m down, on layer 15 that hits for 10 ticks in a row (`FarWatchController.TickTeardown`, `HoldTicksAfterTerrain`), then the hold renewal stops and stock unpacks (2 ticks later here).
+
+Reading the code: Parsek's side is the same in both lanes. FW-9 and FW-14 run the same rule, the same release and the same 50-tick watch, and nothing in it depends on how long the ship was away. What changes with a long, far stay is stock's scene state under the ship. The PQS quads and the pad's scenery are torn down while the camera is 1,400 km away and rebuilt on the return. Stock's own `Vessel.GoOffRails` (decompiled 1.12.5) then decides whether to ground-position the ship: it sets `skipGroundPositioning` from the vessel's stored `PQSminLevel` / `PQSmaxLevel` against the body's current PQS levels and the PRELAUNCH situation, and otherwise calls `CheckGroundCollision`, before `precalc.GoOffRails`.
+
+Likelier: an interaction, with Parsek's release timing as the lever. A layer-15 hit says only that SOME scenery collider is under the ship. After a long far stay that can be a coarse terrain quad, or the ground before the pad model's own collider is back, so stock unpacks onto a surface that is still settling. After a short stay the fine terrain and the pad were never torn down, which fits FW-9's 0.18. A pure-stock cause would show the same peak on any switch back after the same stay; nothing measured so far rules that out.
+
+To settle it, two measurements, no limit change:
+(1) Diagnostics in the hand-back: one Verbose line at the release naming the raycast's hit collider (name, layer, hit distance, `heightFromTerrain`) and the ship's `skipGroundPositioning`, and one line with the per-tick `srfSpeed` and altitude over the first 10 unpacked ticks. Re-fly FW-14 and FW-9: if the hit collider differs (terrain quad versus the pad) or the peak lands on the first contact tick, it is the release timing.
+(2) A stock control on the same host after the same unload. Keep the Flea unloaded about 2107 s with no far watch (a stock switch to the orbiting probe, pid 3049612057, then a warp), switch back stock-style, and read the same settle watcher armed by a seam hook. Caveat: a switch to an unloaded vessel takes stock's scene-reload branch, not FW-14's in-scene load at 300 m, so this control isolates stock's settle after a long unload, not the in-scene path. An in-scene twin would need a second real vessel parked within load range of the pad.
+If the control reads the same peak, the bounce is stock's and the owner rules on the bound or the check. If it reads FW-9's, the fix is a stricter release (wait for the pad collider, or for `heightFromTerrain` to stop changing).
+
+Measurement (1) built (2026-11-28, branch `far-watch-fix2`, diagnostics only: the release rule, the 10-tick wait and the 0.5 m/s bound are unchanged). Two Info lines, tag `[FarWatch]`, one per hand-back:
+- At the hold release (`FinishTeardown`, right after `hold released after`): `hold release ground target=<ship|spawned> pid=<pid> terrainWait=<b> ticks=<n> hit=<b> collider='<name|(none)>' layer=<n> hitDistM=<x> colliderChanges=<n> heightFromTerrainM=<x> altM=<x> sit=<s> skipGroundPositioning=<b> vesselSpawning=<b> vesselPqs=<min>/<max> bodyPqs=<min>/<max> awayS=<x> unloadedS=<x> loadedS=<x> unloads=<n>`. The collider, layer and distance are the last terrain-wait ray's hit (the GameObject name; the distance is from the ray's start 20 m above the ship); `colliderChanges` counts the wait's ticks whose hit collider differed from the tick before (a coarse quad replaced by the pad shows here). `skipGroundPositioning` is the public `Vessel` field (decompiled 1.12.5), but stock's `GoOffRails` sets it only after the release, so the line also carries its inputs: the vessel's `PQSminLevel` / `PQSmaxLevel` against the body's `pqsController.minLevel` / `maxLevel`, plus `vesselSpawning`. `awayS` is game seconds from the hand-over out, `unloadedS` the ship's last unloaded stretch and `loadedS` the time from its reload to the release (both `nan` when it never unloaded, and for the spawned vessel), read by a per-tick poll of `ship.loaded` while the watch runs (Verbose `ship unloaded during the far watch` / `ship loaded again during the far watch` at each change).
+- After the first 10 unpacked ticks of the settle check (or at its verdict, when it ends sooner): `ship unpack trace shipPid=<pid> ticks=<n> unpackAfterTicks=<n|none> skipGroundPositioning=<b|unknown> srfSpeed=[...] altM=[...] heightFromTerrainM=[...] contactParts=[...] peakTick=<i|none> peakSrfSpeed=<x> firstContactTick=<i|none>`. Tick indices count from 0, the first unpacked tick; `unpackAfterTicks` is the settle check's tick at that first unpacked tick; `skipGroundPositioning` here is read at that tick, after `GoOffRails` decided it; `contactParts` counts the parts with `Part.GroundContact` per tick.
+Pure halves `FarWatchReturnChecks.FormatHoldReleaseGroundLine` / `FormatUnpackTraceLine` / `SpanSeconds` / `PeakIndex` / `FirstContactIndex` and `FarWatchUnpackTrace`; the live reads in `FarWatchController.UnpackTrace.cs`. xUnit `FarWatchUnpackBounceTests` (formatters under de-DE, the index helpers, the trace capacity, and source gates: the release line written at the release before the settle arm and the refs clear, the ray's hit recorded before the streak test, the trace sampled before the settle step and flushed at the verdict). FW-14 and FW-9 now require both lines (`hold release ground target=ship pid=2905720181 terrainWait=True`, `ship unpack trace shipPid=2905720181 ticks=10`), presence only; FW-14's settle expectation stays as it is. Re-flown in batch 6 (below) to compare the collider, `colliderChanges`, `loadedS`, `skipGroundPositioning` and whether `peakTick` equals `firstContactTick`.
+
+Batch 6 reading (2026-11-28, DLL built from far-watch-step4 `445c9c6cb`, stock-minimal on a copy lease; evidence in the batch 6 paragraph under FAR-WATCH-CAMERA-DRONE above). After the same 2107.9 s unload as batch 3, the release hit the Launch Pad collider itself in both lanes (FW-14 `hitDistM=21.469`, FW-9 `21.594`), with `colliderChanges=0`, `skipGroundPositioning=False` and identical PQS levels (`vesselPqs=2/10 bodyPqs=2/10`); both unpack traces peaked at tick 1, the first contact tick, at 0.005 m/s (FW-14) and 0.002 m/s (FW-9); both ships stayed PRELAUNCH and settled with `maxSrfSpeed=0.00`. So the bounce did not reproduce, and the coarse-quad release-timing hypothesis above is not supported: with a long unload the hit collider was the pad. The cause is not settled. The one difference visible from the two lines is the situation: batch 3's red run (`2026-11-28_1902`, stock-minimal-3, DLL from 345d75dd7) read `sit=LANDED ... maxSrfSpeed=0.54`, so that ship had already left PRELAUNCH somewhere before the settle line, while both batch 6 ships stayed PRELAUNCH. That is the lead to check if it recurs (where the ship left PRELAUNCH: the hold release line's `sit=` names the situation at the release). FW-9's first flight `2026-11-28_1426` also read `sit=LANDED`, at 0.18 m/s. Measurement (2), the stock control, is not built. The two lines stay required by FW-9 and FW-14 (presence only), so a recurrence prints the collider, the PQS levels and the per-tick trace.
+
+Batch 7 (2026-11-29, DLL built from 187efa68c) bounced in three lanes. FW-9 `2026-11-29_1219`: the ship loaded at the hand-back (`[Jumping Flea]: landed - waiting for ground contact to resume physics...`), stock then turned it PRELAUNCH -> LANDED while it was still packed (`OnVesselSituationChange: ignoring non-active vessel ... (PRELAUNCH -> LANDED)` (the log prints a Unicode arrow), 0.09 s after the load, 0.8 s before the release), the release read `sit=LANDED skipGroundPositioning=False ... altM=74.602`, and the trace read `skipGroundPositioning=True srfSpeed=[0.000,0.012,...,0.549] heightFromTerrainM=[2.218,...,2.177] contactParts=[0 x10]`, then `verdict=Moved sit=LANDED driftM=0.09 maxSrfSpeed=0.95` and a post-reload `sit=LANDED` (the lane expects PRELAUNCH). FW-14 `_1203` stayed PRELAUNCH with `skipGroundPositioning=False`, yet started at 2.223 and fell to first contact at tick 7 (`maxSrfSpeed=0.73`). FW-15 `_1234` was like FW-9 (the flip, 2.184 at tick 0, 0.53). The settled runs (batch 6) printed `ground contact! - error. Moving Vessel  down -0.124m` and started at 2.126, the rest height. Every run reloads 0.06 to 0.12 m above where the ship rested (release `altM` 74.59 to 74.60 against 74.48 at rest after the snap).
+
+The batch 7 re-fly on 052805c0b (before this fix) shows the flip is not needed: FW-9 `2026-11-29_1314` failed the settle alone with the ship PRELAUNCH throughout (`verdict=Moved shipPid=2905720181 sit=PRELAUNCH driftM=0.05 srfSpeed=0.00 maxSrfSpeed=0.55`), FW-6 `_1249` (the Kerbal X LANDED on the runway, settle not gated) bounced too (`sit=LANDED driftM=0.57 srfSpeed=0.01 maxSrfSpeed=0.87 ticks=52 ticksAfterUnpack=50`), and FW-14 and FW-15 settled at 0.32 and 0.18. So the gap under stock's dead band is the common cause and the PRELAUNCH flip (which adds the skip) one way to reach it; the placement below runs for every landed ship the watch hands back, PRELAUNCH or LANDED.
+
+Cause (decompiled KSP 1.12.5 Assembly-CSharp, `Vessel.cs`). Stock grounds a reloaded landed vessel once, in its first `GoOffRails` (5624 ff.), which runs only after Parsek's hold ends (`OrbitPhysicsManager.HoldVesselUnpack`, which gates every vessel's `GoOffRails`); there is no waiting window to outlast, and the hold length and the frame order are not the lever. `Vessel.Load` (4053) prints the `landed - waiting for ground contact` line and only clamps the altitude to the PQS surface (`getCorrectedLandedAltitude`, 6785); the snap is `CheckGroundCollision` (6043), which prints `ground contact! - error. Moving Vessel <up|down> <x>m` (6225). Two stock gates drop it: (a) `GoOffRails` sets `skipGroundPositioning = true` for a vessel that is Landed, not Splashed, not PRELAUNCH and whose stored `PQSminLevel` / `PQSmaxLevel` equal the body's (5680-5760; a PRELAUNCH vessel keeps the old value), and with `vesselSpawning` false it then unpacks without the check (5998-6011), and `CheckGroundCollision` itself returns at once on the flag; (b) the check leaves any error under 0.1 m where it is (`Math.Abs(num3) < 0.1` -> `SetPosition(original)`, 6195). The PRELAUNCH -> LANDED flip is `updateSituation` (8297 ff., the PRELAUNCH test 8330-8382): a Landed PRELAUNCH vessel stays PRELAUNCH unless `srfSpeed > 2.5 && !precalc.isEasingGravity && !vesselSpawning`; `srfSpeed` is `orbit.GetVel()` against the rotating frame (`UpdatePosVel`, 7270), and a packed landed vessel's IDLE orbit is re-tracked from its position only once its root part has a rigidbody (`OrbitDriver.UpdateOrbit`, 263 ff.), so a reload frame can read a spurious speed. `vesselSpawning` starts true on a new vessel and `GoOffRails` clears it (5769); a vessel that was already unpacked once, as the ship is, reloads with it false, so stock's own spawn protection is off. Intermittent because the reload gap straddles the 0.1 m dead band (0.124 snapped, 0.058 / 0.092 / 0.097 did not) and because the flip needs a packed frame with the spurious speed. The same would happen on any in-scene reload of a pad vessel in stock; the far watch makes every hand-back one.
+
+Fix (2026-11-29, branch `far-watch-drift`, the ship's own hand-back only; design 7.2 step 6): (1) at the hand-over out the resting ship's height over the ground is read with stock's own ray (`Vessel.GetHeightFromTerrain(true)`, layer 15 from the vessel transform); (2) at the hand-back's start, before the ship can reload, a PRELAUNCH ship that is unloaded or packed gets stock's spawn flag (`vesselSpawning = true`), the mechanism stock uses for a new vessel: `updateSituation` then keeps PRELAUNCH and the first `GoOffRails` runs its ground check and clears the flag itself; the flag goes back to its prior value on every other end (scene exit, abort, test-runner reset, a ship that is not packed at the release); (3) at the hold release, after the `hold release ground` line and before the settle check, the packed ship is put back at its rest height (the altitude stock's rails placement reads, `VesselPrecalculate` 1119, moved by the gap along the local up), in either direction, when the gap is over 5 mm and under 0.5 m (larger is left to stock); stock's check then reads under its dead band and leaves it. One Info line names the decision: `hand-back ground placement decision=<Placed|WithinTolerance|NotLanded|NotPacked|NoRestHeight|NoGroundHit|TooFar> shipPid= sit= restHeightM= heightBeforeM= heightAfterM= deltaM= altBeforeM= altAfterM= prelaunchGuard=<armed|off> vesselSpawning=`, beside `prelaunch guard armed shipPid=... vesselSpawning False -> True` (Info) and Verbose lines for the rest height, a guard not armed and the guard's end. The end spawn's vessel, the near watch and every other vessel load are untouched; the 0.5 m/s limit and the two measurement lines stay. Keeping PRELAUNCH is stock's own semantics: a vessel standing on the pad leaves PRELAUNCH by moving, and a spurious packed-frame speed is not a move, so FW-9's post-reload `sit=PRELAUNCH` stands. Pure half `FarWatchHandbackGround` (`DecidePlacement`, `ShouldArmPrelaunchGuard`, `ShouldRestoreSpawnFlag`, `FormatPlacementLine`), live half `FarWatchController.HandbackGround.cs`; xUnit `FarWatchHandbackGroundTests` (the batch 7 heights, tolerance, bound, refusals, the guard tables, the line under de-DE) and `FarWatchHandbackGroundGateTests` (the order in `FinishTeardown` and `BeginHandoverBack`, the end in `ClearRefs`, the write being the altitude and the spawn flag only). FW-9, FW-14 and FW-15 now require `prelaunch guard armed shipPid=2905720181` and `hand-back ground placement decision=(Placed|WithinTolerance) shipPid=2905720181 sit=PRELAUNCH`. Not flown: owed, a re-fly of the three lanes, which should read `decision=Placed` with `heightAfterM` near 2.126, a trace starting at 2.126, `sit=PRELAUNCH` throughout and `maxSrfSpeed` near 0. Known gap: a ship that reloads during Following (the drone passing near it) is not guarded until the hand-back starts.
+
+Batch 8 (2026-11-29, DLL built from eb49705f2): FW-9, FW-14 and FW-15 PASS, settled at maxSrfSpeed 0.00 / 0.00 / 0.03 with `decision=Placed` (deltaM -0.043 and -0.091) and `WithinTolerance`. FW-6 `2026-11-29_1349` (not gated; a fresh stock Kerbal X launched from the SPH onto the runway, pid 444700729, `sit=LANDED`, so stock's `skipGroundPositioning=True` path with no ground check) still reads `verdict=Moved ... driftM=0.60 srfSpeed=0.01 maxSrfSpeed=0.87`, after `decision=Placed restHeightM=23.595 heightBeforeM=23.625 deltaM=-0.030` and a trace with `contactParts` 0 on every tick. Read as stock's own structural settle of a clamp-held ship, not a drop and not Parsek's: no product change. Evidence: (a) the craft is stock `Ships/VAB/Kerbal X.craft` (the save has no Ships folder; `harness/fixtures/ships/Kerbal X.craft`): 86 parts standing on 3 `launchClamp1`, no landing legs and no wheels, so a wheel-aware limit does not apply; (b) a packed vessel is laid out rigid: `Vessel.SetPosition(pos, usePristineCoords)` (Vessel.cs 10100-10135) puts every part at root + rotation * `orgPos`, which `VesselPrecalculate` calls every packed frame, and the save stores `orgPos` too (ProtoPartSnapshot.cs 291), so after any pack (unload, rails warp, scene load) the 23 m stack comes back unbent around the root's last physics position and has to sag into its part joints again on unpack; (c) the clamps hold the ship from a world anchor, not the ground: `LaunchClamp.SetJoint` (LaunchClamp.cs 668) is a fully locked `ConfigurableJoint` with no connected body at the clamp's position, set by `SetJointWhenPartStarted` (645, one frame after the part unpacks; `OnVesselUnpack` at 838 is reached only on the root, through the vessel's `SendMessage` at Vessel.cs 5968), and the clamps carry `PermanentGroundContact` rather than a layer-15 collision (Part.cs 7700-7741 is the only `GroundContact = true` writer), which is why `contactParts` stays 0 while FW-9's finned rocket reads 1 from tick 1; (d) the trace is not a fall: the mass-centre speed (`VesselPrecalculate` 1180-1229, mass-weighted part velocities) grows by 0.027, 0.057, 0.072, 0.082, 0.088, 0.090, 0.088, 0.085, 0.082 per tick, above the eased free fall (0.0625 g per tick, `VesselPrecalculate` 48 / 765) early and below it late, so the support grows with the motion, and the root (the pod at the top) moves about four times faster (altM steps up to 0.053 m per tick), so the stack bends and compresses rather than drops as one body; (e) the placement does not move it: `_1249`, before the fix, read the same `maxSrfSpeed=0.87`, and the placement changed the pose by 3 cm against stock's own reload pose (`heightBeforeM` 23.625 is the altitude stock's load placed). A plain stock load of this ship (scene load, vessel switch, or a rails warp of the ship itself) unpacks the same rigid layout on the same clamp joints with no ground check (LANDED, matching PQS: Vessel.cs 5680-5760, 5998-6011) and should read the same peak; not flown as a control. Suggested gate for FW-6 (lane change, not made here): require `hand-back ground placement decision=(Placed|WithinTolerance) shipPid=[0-9]+ sit=LANDED ` and bound the settle line by drift only (forbid `ship after the far watch verdict=Moved \S+ \S+ driftM=([2-9]|[1-9][0-9]+)\.`), leaving the speed half ungated for a clamp-held ship; if the product verdict itself should know about clamps, that is an owner decision (for example waive the speed bound, keep the 2 m drift bound, for a ship with a `PermanentGroundContact` part), not a looser 0.5 m/s limit. An optional stock control: the same runway Kerbal X with no far watch, rails-warped and unpacked once, read through the same trace.
+
+Not to do meanwhile: do not change the 0.5 m/s limit and do not loosen FW-9 or FW-14.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): fixed and flown green (FW-9 / FW-14 / FW-15, 2026-11-29); the open question is answered by the cause the fix names, so measurement (2) is not needed.
+
+---
+
+## ~~FAR-WATCH-W-OVERLAP-COPIES~~: W during a far watch never offers an overlap-loop copy [FILED 2026-11-28 by code reading, branch `far-watch-lanes`; FIXED 2026-11-28 for a looped mission (W goes to its newest copy first), branch `far-watch-gaps`; FIXED 2026-12-01 for a plain one-recording overlap loop, branch `far-watch-w-overlap`, lane FW-30 not flown yet; owner ruling 2026-11-28 (design 13 #30)]
+
+The ruling: a new copy launched during a far watch joins the W cycle list. `CycleToNextWatchable` walked the committed recordings' primary ghosts only, never the overlap copies, so no copy of a plain overlap loop (one recording looping with a period shorter than itself, not a mission loop unit) joined it; the mission's own newest-copy step (`TryCycleToNewerMissionCopyInFarWatch`) reads loop units only.
+
+Fix: W in a settled far follow runs a second step after the mission step and before today's list (`WatchModeController.TryCycleToNewerOverlapCopyInFarWatch`, in `WatchModeController.FarWatchOverlapCopy.cs`). It enumerates the watched recording's live copies per cycle (the slot's and every overlap copy; the boundary secondary, an ended held copy and a copy with no cycle are not live) and takes the newest copy newer than the watched one (pure `FarWatchOverlapCopyW.TryPickNewerCopy`, the same copy the mission step offers). The copy is built and placed (`TryPrepareTransferCopy`), its range is read from the ship and routed through the W buttons' decision (`ParsekFlight.DecideFarWatchRequestForLoopCopy` -> `FarWatchController.DecideWatchRequest` with the copy not the watched one): within the 200 km near range of the ship on its body a hand-back and the near watch on it (`HandBackThenNearWatch`; the near watch resumes on the recording's slot copy, which is that copy), far a follow switch (`TryMoveWatchToMissionCopy`, then the far watch's `follow re-keyed to another loop copy`); a refusal takes the key and moves nothing. With no newer copy, a mission unit, no settled follow or a copy not ready, W walks today's list as before. One Info line per W that found a copy: `W in far watch: newer copy of the overlap loop rec=#N id=... watchedCycle= newerCycle= liveCopies= distToShipKm= onShipBody= decision= step=`. xUnit `FarWatchOverlapCopyWTests` (the enumeration, the candidate step, the routing through `FarWatchDecisions.DecideWatchRequest` and the W body order). Like the mission step it offers only the newest copy, so with three or more copies flying an intermediate copy is never on the W list.
+
+Lane FW-30 (`FW-30-far-watch-w-overlap-copies`) on the derived host `kerbin-splashdown-overlap-loop` (`kerbin-splashdown-recorded` with W1's Kerbal X looping alone every 600 s, `harness/tools/build_kerbin_splashdown_overlap_loop.py`): the ship is the pad debris, a far start on copy 2 about 300 km out, a W to copy 3 about 275 km from the ship (FollowInFarWatch) and a W to copy 4 launched beside the ship (HandBackThenNearWatch, the near watch on it). First flight `2026-12-01_2108` INVALID, a lane error: the first host looped `refly-a-recorded`'s pod tip, which the load sweep `SanitizeNonLoopableLoopPlayback` un-loops (a pure orbital coast is not loopable), so no ghost was drawn and the far start was refused `ghost-not-resolvable`. Not flown green yet.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): lane FW-30 LIVE-PROVEN `2026-12-02_1627`; nothing left.
+
+---
+
+## ~~PARTPARITY-FX-INSTRUMENT-2026-11-23~~: what the FX sweeps found about their own instrument [FILED 2026-11-23 from PP-7, PP-8 and PP-9; FIXED 2026-11-23 on branch `fx-instrument` except the two open lines, the C# half flown 2026-11-23 on PP-5 to PP-10; three gate blockers FIXED 2026-11-24 on branch `pp7-arm`, PP-7 armed and flown 2026-11-27 (`2026-11-27_2025` / `_2042`); low (tooling); CLOSED 2026-12-11, owner ruling]
+
+CLOSED 2026-12-11, owner ruling (thread "List remaining red and yellow parity items"): the last open line (Waterfall flare and beam of a lit lamp counted, not measured, on a plate case) is minor and ignored.
+
+The numbers behind each fix are in design E.4, "FX instrument fixes". The C# half flew on PP-7 `2026-11-23_1732`, PP-9 `_1749` and PP-8 `_1811`: no setup fault on any of them (`stripLight1` plate error -> pass on all three; `telescopicLadderBay` on the modded installs excluded, 165 -> 164 cases), `fx-not-plateaued` 10 -> 1 (PP-7), 10 -> 6 (PP-9) and 10 -> 7 (PP-8), `fx.layers` read after the warm-up, and every control ok. The air real-vs-real control at 16 samples a side read the Flea's far / side width 0.973 / 1.033 (PP-10) and 1.008 / 0.951 (PP-5), line 1.30: no INVALID(parity-controls) on the three air lanes. Sweep seconds, now against before: PP-7 897 / 906, PP-9 1198 / 1243, PP-8 1218 / 1254.
+
+- ~~Plate sized from the spot angle.~~ FIXED (`PlateSizeM`, the smaller of the cone and the range). `stripLight1` (`spotAngle` 170) gets an 89 m plate at 3 m, so the real side lights 1.1 % (stock) or 0.5 % (ReStock) of it, under the 2 % floor: setup fault `plate-not-lit` on every install, though real and ghost agree (0 px). 
+- ~~No Light behind the ModuleLight.~~ FIXED (`fx-no-light`). `telescopicLadderBay` on ReStock has no `Light` behind its `ModuleLight` (`real[]` on the settle line), so its plate case is always `plate-not-lit`.
+- ~~Convergence.~~ FIXED in the judge: the cap is per entry, and every capped fail that a settled entry, the body or the structure carried stands (PP-7 17, PP-9 64, PP-8 14 cases and 53 would-be moved `warn` to `fail`, nothing else moved). `Samples` stays 16: 32 would cost 7 to 12 minutes a lane and leave most of it. `fx-unsettled` capped a fail to warn on 70 of 165 cases on PP-9 (67 under the weak-core rule), 70 of 165 on PP-8 (would-be verdicts included) and 17 of 128 on PP-7: ReStock's particles are sparse and large, so 16 samples per view do not settle length and width within 10 %. A fail under the cap read `warn`.
+- ~~Read too early.~~ FIXED (read after the warm-up; the judged missing / extra lists keep their read). `fx.layers` is read before the ghosts' emitters have a material, so KSPParticleEmitter flames are listed under `smoke` there (PARTPARITY-FX-AIR-FIRST-READINGS-2026-11-23, Instrument); the measures classify each frame. The inventory's `size` and `speed` (`fxDiffers`) come from the same call, so read them with that in mind.
+- ~~The 8 s cap.~~ FIXED for the long lifetimes (the cap follows the longest particle lifetime, 45 s more on PP-7, under 10 s on the others); the sparse ones stay tagged by design. `fx-not-plateaued` on 10 cases of each sweep: long-lived SRB smoke (Clydesdale, Pollux, Thoroughbred) and the Twin-Boar family pass the 8 s cap.
+- OPEN. Plate cases write no FX entry, so the Waterfall flare and beam renderers the sidecar lists in a lit lamp's `flame` layer (design E.6, `spotlight1` on PP-8) are not measured, only counted.
+- ~~A plate case read `unmeasured` against its own baseline.~~ FIXED 2026-11-24 (`pp7-arm`). It photographs one view, `plate`, with both routes' measures written and stable (0 px on all 15 in two runs), but `unmeasured_reason` owed it the four body views of the manifest. It owes its plate now, and its `colorBlobPx` drifts like any other's. The Waterfall flare line above is another matter and stays.
+- ~~A layer empty on both sides, core and envelope, was judged `pass`.~~ FIXED 2026-11-24 (`pp7-arm`): such an entry reads `empty`, and a baselined case whose baseline drew that layer is `unmeasured` (INVALID), as a lost view is. So are a compare value that went null and an extra effect the split-half rule holds at `warn`, unless the baseline shows them. PP-7 has 648 empty smoke entries (vacuum), the same ones in three runs.
+- ~~An FX fail had no band.~~ FIXED 2026-11-24 (`pp7-arm`): the baseline stores a band per entry and measure, capped or not, and a standing fail reds only past it; a fail stands only when both sample halves repeat it, in every case, not only in one with an unsettled entry; and a fail that rule caps is `unmeasured` far past its band. The numbers are in design Appendix F.
+- ~~A skipped weak layer (design E.4, weak cores) reads `pass` on its own entry; the case's `fx-weak-core:*` flag is what says it was skipped.~~ FIXED: the entry reads `skipped`.
+- ~~The real-vs-real controls compared 8 samples a side with 8.~~ FIXED (16 a side, flown on PP-5, PP-6 and PP-10): the air one read 1.264 and 1.345 on the Flea's far flame width against itself (line 1.30), so `2026-11-23_1201` was INVALID on it. If it still crosses at 16 a side, the lanes PP-5 / PP-6 (second label) and PP-10 read INVALID(parity-controls) now and then and the subject or the far view's width must be re-decided.
+- OPEN (found 2026-11-24, `parity-noise`). A grey flame's hue is its 8-bit rounding: ReStock `omsEngine` at 30 % reads mean colours (25.3, 25.0, 24.4) and (25.1, 24.7, 23.9), chromaticity 0.003 apart (line 0.06) and hue L1 0.71 to 0.85 on every view and route, PP-9 `2026-11-23_1749` and `2026-11-24_0735`. A judge rule was built and dropped in review: the sidecar's colours are the core's, the histogram the whole envelope's, so "both sides grey" cannot tell a grey flame from a grey core with a coloured fringe (real tiles of 21 other views, their ghost's fringe painted orange, went `fail` to `warn`). What works is per pixel: a pixel whose channels lie within two levels has no hue, in `PartParityFxMetrics.HueBin` and its Python mirror, with the histogram's fixture and every FX baseline re-pinned. Left red.
+- OPEN, read again after GHOST-SMOKE-RIDES-ACTIVE-VESSEL. `liquidEngineLV-T91`'s orbit smoke is 20 to 36 px long: direction 52 deg on cores of 162 / 141 px (PP-9 `2026-11-24_0735` 30 %, event side-a) and lateral -4.6 px / direction -24 deg on the start route at full. Named noise in design E.4; left red.
+- OPEN. The cross-section offset of small RCS puffs is noise at its fail line (0.1 of the nozzle box): one ghost against a second one of the same case fails it on 4 to 6 of 19 ReStock rcs cases (0.107 to 0.425). Re-pin it from the reading runs, not from one case.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): closed by the owner ruling of 2026-12-11 recorded above; PP-7 green `2026-12-11_1238`.
+
+---
+
+## ~~END-SPAWN-SCENE-LANES-2026-11-17~~: lanes for end-of-recording spawns in the Tracking Station and at the Space Center, and a placement check on the existing end-spawn lanes [FILED 2026-11-17 (the end-of-recording spawn audit). FLOWN 2026-11-17 (runner run `spawn-flight-2026-11-18`): KSS-1 LIVE-PROVEN, EVA-15 / SEAT-2 re-flown green, TSS-1..3, KSS-2 and SS-1 re-pinned on spec errors; ~~re-flights owed~~ RE-FLOWN GREEN 2026-11-20 (runner run `tip-spawn-reflight-2026-11-20` + TSS-1 serially after a re-host): all five LIVE-PROVEN, every batch pinned whole. AUTHORED 2026-11-17, branch `wip/spawnlanes1`, harness and test-generator code only; first flights done 2026-11-17, re-flights done 2026-11-20]
+
+Five new lanes, all `tier = "operator"`, tag `pending-flight`, one `RunTests LeafVesselPlacement`
+step each (loose interim batch pin, `INTERIM_PIN_IDS`):
+
+- `TSS-1-rover-delivery-ts-max-warp` (scope 1a, `pad-runway-pair`): a live 30 s rover drive
+  committed and Rewound-to-Launch, its Landed end crossed by an uncapped Tracking Station warp
+  (completion line pins `maxRate=100000`): one handoff spawn, placement checked in the Tracking
+  Station, and the same pid (no second rover) after a FLIGHT load focused on it.
+- `TSS-2-mun-orbit-end-ts` (scope 1b, `mun-park-kerbalx`): a 65 s Mun-orbit coast committed and
+  rewound, its Orbiting end paid by the Tracking Station on the recorded terminal orbit.
+- `TSS-3-two-deliveries-same-spot-ts` (scope 1c, `gloops-airshow` + the new preset `spawn-stack`):
+  authored EXPECTED RED on SPAWN-TS-STACK-NO-DE-OVERLAP (above), now its regression lane (fixed).
+- `KSS-1-mun-lander-ksc-end-spawn` (scope 2a, B13's flight on `b2-lko-craft`): a Kerbin-launched
+  Mun landing, rewound, its Landed-on-the-Mun end spawned at the Space Center (the live proof of
+  KSC-END-SPAWN-SKIPS-OFF-KERBIN's fix).
+- `KSS-2-orbit-deferred-ksc-then-ts` (scope 2b, `eva2-lko-crewed`): an LKO coast end deferred at
+  the Space Center (nothing spawned) and paid on the next Tracking Station visit.
+
+Scope 3: `EVA-15` and `SS-1` gained a final `RunTests LeafVesselPlacement` step, `SEAT-2` one right
+after its spawn (before the switch, whose committed-tree restore clears the recording's spawn
+pid); loose interim batch pins until re-flown. Each pin was checked against what the lane's last
+green flight proves (EVA-15: both Orbital spawns in its required tokens; SS-1: both vessels in its
+armed census, the synthetic Situation Hopper carrying no `TerminalPosition`, so unsupported;
+SEAT-2: the one recording's spawn pid in its `seat2-spawned` mark). WITHDRAWN from `EVA-10`: in its
+re-flight `2026-11-17_1735` the rewind KEEPS the fixture recording `06f15e8c...` as committed history
+with spawn pid 2708531065, and the stock Kerbal X the lane launches from the SPH takes that same
+craft-baked pid on Kerbin (`launchfromeditor complete ... pid=2708531065`); whether a later
+reconcile clears that stamp is not readable from the log, and if it does not, the cell (which
+matches by bare pid) compares a Mun terminal position against a Kerbin runway vessel and FAILS a
+lane green today. Proposal (C#, not built): guid-gate the cell's pid match through
+`VesselLaunchIdentity` the way spawn adoption is. Not changed, and why: LAB-7 and MINE-2 / MINE-9 (their spawns
+come through `TimeJump`, a different path), RSC-1 (its synthetic leaves carry no
+`TerminalPosition`, so the cell reads them unsupported), RSC-3, the AST lanes (walkback spawns
+are moved on purpose), the stationary MINE rovers (the vessel never left its spot).
+
+Test-generator support: `RecordingBuilder.WithTerminalPosition` and `ScenarioWriter` writing it, the
+preset `spawn-stack` (`SyntheticRecordingTests.InjectSpawnStack`, wired in `hlib.INJECTED_RECORDINGS`,
+`run.py` and `scripts/inject-recordings.ps1`).
+
+~~Proposal: a vertical verdict in `LeafVesselPlacement`~~ (built 2026-11-17, branch
+`wip/spawnfix3`, REPORT-ONLY). The cell checked a Landed / Splashed leaf by surface distance only,
+so a vessel buried or floating a few metres read ok. Each Landed / Splashed leaf now also logs
+`LeafPlacement height: rec=... terminal=... body=... altM=... refM=... deltaM=... floorM=...
+heightVerdict=ok|below-surface|above-surface|below-sea-floor|off-recorded-depth|unsupported` (pure
+`LeafVesselPlacement.CompareHeight`: Landed against `body.TerrainAltitude(lat, lon, true)`, bad
+1 m under or 10 m over it; Splashed against its RECORDED depth per the owner ruling of 2026-11-17
+(TIP-SPAWN-PLACEMENT S1), bad 1 m under the sea floor or 10 m off that depth), and one
+`LeafPlacement height summary: scene=... checked= ok= bad= unsupported=` line. Its own prefix and
+token: the pinned `LeafPlacement summary:` line, the `LeafPlacement: ... verdict=` rows and the
+cell's pass / fail are unchanged (no new `[InGameTest]`), and none of the 25 committed specs that
+run the cell has a pattern matching the new lines (checked by script). Caveats: the live altitude
+is the vessel's reference point, not its lowest part, and the terrain is PQS only (a vessel on the
+pad or a building reads high). To gate a lane on it, pin
+`LeafPlacement height: [^\r\n]*heightVerdict=(?!ok)` as forbidden after a reading run.
+
+~~First flights owed~~ FLOWN 2026-11-17 (runner run `spawn-flight-2026-11-18`, Debug DLL sha256
+prefix bd950021 from main 64c68379; read on branch `wip/spawnread`):
+- GREEN: `KSS-1` `2026-11-17_2336` (1279 s, LIVE-PROVEN, KSC-END-SPAWN-SKIPS-OFF-KERBIN's
+  Kerbin-start re-flight), `EVA-15` `_2310` and `SEAT-2` `_2311` re-flown; batches pinned whole.
+- `SS-1` `_2309` PARSEK-FAIL(save-structure), SPEC: every token matched, but the batch restored
+  the load-time save (`Batch baseline: restored campaign persistent.sfs ... later FlushAndQuit
+  saves are suppressed`), so the armed census read spawnedVessels 0. A `SaveGame` now runs
+  before the batch (VB-1's shape).
+- `TSS-1` `_2328` / `_2329_a2` INVALID(driver-gate), SPEC: `drivevessel rejected
+  reason=drivevessel-not-on-surface vessel=rover fuel 0 situation=PRELAUNCH`. New savepatch
+  liveState key `situation = "LANDED"` (PRELAUNCH -> LANDED only, `sit` line only) in the
+  staged copy.
+- `TSS-2` `_2330` INVALID(driver-unresolved-handle), SPEC: the mark named `rec1spawned` and the
+  commit makes one recording; rec0 only, count exact 1, the handoff pid tied to the mark.
+- `TSS-3` `_2333` PARSEK-FAIL, SPEC, every defect token green (>= 10 m apart, the de-overlap
+  line, placement 2/2 in FLIGHT): a 200,000 s warp tops at 10,000x (`maxRate=10000`; the ends
+  are crossed on the climb, so no lane crosses a LANDED end at 100,000x yet), and the FLIGHT
+  visit on Stack Probe A continues its committed tree in a new segment (count 3, by design,
+  `TryRestoreCommittedTreeForSpawnedActiveVessel ... (continues in new segment`).
+- `KSS-2` `_2336` PARSEK-FAIL on one token, SPEC: the Tracking Station paid the spawn on its
+  first handoff tick inside the load, 0.12 s before the `kss2-ts` mark the token was anchored
+  on; re-anchored on the load's `loadgame start ... requestedScene=TrackingStation` line.
+~~Re-fly order: SS-1, TSS-2, KSS-2, TSS-3, TSS-1 (all short), each re-pin read off its own log.~~
+RE-FLOWN 2026-11-20 (runner run `tip-spawn-reflight-2026-11-20`, 2 slots, Debug DLL sha256 prefix
+72189e6d from main c11d6cde2; read on branch `tip-spawn-flights`), each PASS attempt 1, each
+LeafVesselPlacement batch `total=1 passed=1 failed=0 skipped=0`, pinned whole, out of
+`INTERIM_PIN_IDS`, tag `flown` (SS-1 is nightly, untagged), status rows Live-proven:
+- `SS-1` `2026-11-20_2149` (153 s): both spawns, the census green after the new `SaveGame`.
+- `TSS-2` `_2153` (193 s): the handoff pid on the mark's rec0, placement ok at the Mun.
+- `KSS-2` `_2154` (205 s): deferred at the Space Center, paid in the Tracking Station.
+- `TSS-3` `_2157` (173 s): both probes >= 10 m from anything (2852 m / 2845 m), placement 2/2
+  in FLIGHT (distM 0.1 / 14.9), the live proof of SPAWN-TS-STACK-NO-DE-OVERLAP.
+- `TSS-1` `2026-11-20_2240` (227 s, serial `run.py`), its fifth flight. Flights 2-4 were
+  INVALID(driver-verdict-mismatch), each with its retry, the recorded drive moving nothing:
+  `_2157` / `_2159_a2` on `pad-runway-pair` (4.6 m; that rover, commanded from a stack probe
+  core, never drove in any lane), re-hosted on `miner-rover-landed` (RVC-1's rover);
+  `_2232` / `_2234_a2` 0.0 m (no reference part in the save, so `PartAction controlfrom` on
+  the probe core, as RVC-1 does); `_2236` / `_2237_a2` still 0.0 m with the control point
+  applied. The fifth flight added a 1x `WarpToUT` to UT 60 before the drive and moved 518.3 m.
+OBSERVATION, no product change: a DriveVessel issued ~1.5-2 s after a FLIGHT load did not move
+on two hosts (`pad-runway-pair`'s rover 4.6 m at 0.19 m/s, `miner-rover-landed`'s 0.0 m with
+its control point set, startUT 32.62); on `miner-rover-landed` a 1x wait to UT 60 (RVC-1's first
+drive time) fixed it (518.3 m at up to 25.09 m/s); `pad-runway-pair` was not re-tried with the
+wait. Not explained; a drive lane waits first (TSS-1 header). Filed here as an observation,
+not a defect.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): all five lanes live-proven; the EVA-10 pid guid-gate is an optional proposal for a cell EVA-10 no longer runs, not owed work.
+
+---
+
+## ~~HC-2-CREW-REPORT-BIOME-EDGE: HC-2 reds when the pad science reads the Shores biome~~ [FILED 2026-11-10 from the wave-2b overnight flights (refactor branch `claude/project-thread-bkwmrr` at bad9258e7), run `2026-11-10_0016_HC-2-hard-career-earn-spend` PARSEK-FAIL(expectations); 174 of 175 lanes green. FIXED 2026-11-10, branch `refactor-hc2-biome` (spec only, not re-flown); harness (spec), low; the product end state is right]
+
+**What is true.** The launch pad sits on the Kerbin LaunchPad / Shores biome edge. In the red
+flight the crew report was captured as `crewReport@KerbinSrfLandedShores` instead of
+`...LaunchPad`, with the same amount, increment, total and gain multiplier. Every other required
+token in the run matched, including the final funds, science and reputation pools, so the ledger
+end state is exactly the one the spec predicts.
+
+**Fixed.** `harness/scenarios/HC-2-hard-career-earn-spend.toml` now accepts
+`KerbinSrfLanded(?:LaunchPad|Shores)` for both pad captures (crew report and goo), and still
+pins every value. Any other biome stays red. One re-fly confirms.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): re-flown green, latest HC-2 PASS `2026-12-13_0652` (nightly).
+
+---
+
+## ~~FLG-1-SAME-FRAME-PLANT-AND-PICKUP: FLG-1 reds when the replayed plant and pick-up land in one frame~~ [FILED 2026-11-08 from the wave-2 overnight flights (refactor branch at f28324df0), run `2026-11-08_0248_FLG-1-pickup-rewind` PARSEK-FAIL(expectations); the re-fly `2026-11-08_0442` PASSED. FIXED 2026-11-10, branch `refactor-flg1-spec` (spec only, offline-proven, not re-flown); harness (spec), low; the product end state is right]
+
+**What is true.** The recorded plant is at ut=33.84 and the pick-up at ut=33.90, 0.06 s apart.
+`GhostPlaybackLogic.ApplyFlagEvents` applies recorded pick-ups BEFORE plants by design (its
+comment: a walk past both must not plant a flag only to take it down again). In the red flight
+one replay frame passed both UTs: the pick-up tombstoned the spot and took down 0 flags, then
+the plant was skipped with `Flag replay skipped ... removed by the player at ut=33.90`. No flag
+stood afterwards, which is the ruled end state (owner ruling 2026-11-04). In the green flight the
+frames split the two UTs, so the plant spawned and the pick-up took down 1 flag.
+
+**Fix (spec).** FLG-1 requires the plant-then-take-down chain and forbids every
+`Flag replay skipped` line, so it depends on frame timing. Accept either chain: the existing one,
+or a pick-up line naming the same flag followed by a skip whose `removed ... at ut=` equals the
+recorded pick-up UT, and keep forbidding a skip with an earlier removal UT and any second
+`Spawned flag vessel` after the take-down. A cheaper alternative is to space the plant and the
+pick-up further apart in the lane's act (a dwell of a few seconds before `PickUpFlag`).
+
+**Fixed.** `harness/scenarios/FLG-1-pickup-rewind.toml` now accepts either chain after the
+rewind mark: `Spawned flag vessel` then `took down 1 standing flag(s)`, or a replayed pick-up
+that `took down 0` followed by `Flag replay skipped: '<same flag>' ... at ut=<the pick-up's ut>`
+(regex back-references; both lines print the one double with "R", so equality is byte-equal).
+Three forbidden patterns replace the old one: a skip before any replayed pick-up (the live
+tombstone survived the rewind), a skip after one that names another flag, body or UT, and a
+replayed plant followed by `took down 0` (the take-down missed the flag, which stays standing).
+A plant after the take-down stays forbidden. Proof: 18 synthetic logs through
+`hlib.evaluate_expectations` (both chains green, every other shape red); one re-fly confirms.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): re-flown green, latest FLG-1 PASS `2026-12-13_0336` (nightly).
+
+---
+
+## ~~MINING-ISRU-UNTESTED-END-TO-END~~: no fixture or lane mines ore or runs an ISRU [FILED 2026-10-06 from the coverage-extension research, branch `ccr-77f23eb2-dbqh6i`. MOSTLY COVERED since 2026-10-17 by the `miner-rover-*` fixtures and 11 committed MINE lanes (see Progress below); MINE-4 LIVE-PROVEN 2026-11-07 as `MINE-4-rover-docked-origin-route-rewind` on the scripted `miner-rover-relay` (`2026-11-07_1209`, PASS attempt 1; its flights found and fixed ROUTE-MIDTREE-ORIGIN-EDGE-ONE-FRAME-LATE, ROUTE-SOURCE-EPOCH-PENDING-AT-CREATE and ROUTE-TRANSPORT-RESPAWN-NOT-EXCLUDED); the lab lane XS-5 is covered by LAB-7 / LAB-9a / LAB-9b / LAB-10 / LAB-10b (live-proven 2026-10-19); MINE-0 (S1.9 `2026-11-07_0023`), MINE-5a (`2026-11-07_0022`) and MINE-5b (`2026-11-07_0448`) LIVE-PROVEN; harness / fixture]
+
+Converters are exercised only through a FuelCell (H38, GS-6); drill and ISRU ghosts are built
+from prefabs (H37) and rendered without a running loop (S1.9); harvest-route analysis runs on a
+synthetic tree (HV-1); `LogisticsHarvestRuntimeTests.HarvestCapture_CatchUpOnLoad` skips
+everywhere (needs a drill landed on ore); `FixResourceConverterTimestamps` has no test at any
+layer; no fixture contains a drill, an ISRU, an ore tank, a scanner or Ore; the coverage registry
+has no converter value. Mission actions cannot deploy drills: `set_converters` starts / stops converter processes but
+only flips a harvester's `active` flag, and `set_deployables` skips harvesters.
+
+Fix: MINE-0..MINE-5 in the roadmap register - converter events on the drill / ISRU showcases;
+the `minmus-miner-landed` forge (part definitions harvested from a live VAB session) and a
+record / mine / ISRU / commit / Rewind-to-Launch / spawn lane with a saveParse check of the
+spawned vessel's Ore against the recording's end snapshot; the jump-policy lane; a mining-base
+docked-origin route across a rewind; a live-drill harvest-origin route; GS-6 revision 3 with an
+ISRU aboard. The two questions it raised are ruled (2026-10-06): cap harvest-origin routes
+(HARVEST-ROUTE-PLAUSIBILITY-CAP) and ledger resource-scan unlocks (RESOURCE-SCAN-UNLOCKS-NOT-LEDGERED).
+
+Progress 2026-10-17 (branch `claude/lab-isru-drill-coverage-5oq37h`): the fixture now exists.
+V built and flew a mining rover by hand ("Mining Rover RC", Kerbin, 2 km from the pad), and
+`harness/tools/build_miner_rover_landed.py` derives `miner-rover-landed` from its VESSEL node
+(tanks emptied, ReStock modules stripped, plus an orbiting `Observer Probe` as a FLIGHT host
+after a rewind). The seam can now drive the parts: `PartAction` gained `deploy`, `retract`,
+`startconverter` / `stopconverter` (with `converter=`), `experiment`, `labprocess`,
+`labtransmit`, `inspect` and `all=true`. `MINE-2-rover-mine-rewind-warp-jump` (MINE-2 and
+MINE-3 in one flight, on Kerbin instead of Minmus) records an hour of mining, commits, rewinds
+to launch and checks the spawned rover's tanks against its end snapshot after a warp and after
+a FLIGHT time jump. First flight 2026-10-17 (`2026-10-17_1207`, both attempts) INVALID, no
+Parsek defect: deploy, startconverter and inspect all worked, but the spec missed RC-6's
+StopRecording after CommitTree (CommitTree re-takes the committed tree for the still-active
+rover, so the rewind was refused `recording-active`), and with the rover's radiators off every
+1200 K part (four RTGs, four wheels, two batteries) exploded about 28 minutes into the rails
+warp while packed, inferred overheat (stock `ModuleCoreHeat.MoveCoreEnergyToRadiators` counts
+only radiators with `IsCooling` set). Fixed in the spec and the fixture (radiators on); LIVE-PROVEN
+on the second flight `2026-10-17_1242` (PASS attempt 1, both spawns `snapshotMatch=true`). Still open: MINE-0, MINE-4, MINE-5, GS-6r3, a lab lane (XS-5), and
+`HarvestCapture_CatchUpOnLoad` on a host with a drill on ore.
+
+Program 2026-10-17 (owner ask: cover every drill and ISRU idea): the lane plan is
+`docs/dev/research/mining-isru-test-program-2026-10-17.md` (MINE-6..MINE-15 plus MINE-4 / MINE-5,
+built from V's own manual flight). First of them: `MINE-9-rover-real-spawn-and-loaded-jump`
+(Real Spawn Control, a TimeJump with the spawned miner loaded, and a spawn after a jump past
+the end) on the new fixture `miner-rover-watched`: LIVE-PROVEN `2026-10-17_1343` on its third
+flight; its first found RSC-REWIND-TARGET-NEVER-LISTED and SPAWN-AFTER-JUMP-CATCHES-UP-THE-JUMP.
+`MINE-6-rover-manual-flight-replay` (V's flight step for step: mid-warp ISRU and radiator
+toggles, Space Center exit, the watched replay to the spawn): first flight `2026-10-17_1348`
+INVALID, found IDLE-ON-PAD-DISCARDS-A-STATIONARY-MINER, and answered the open question: an ISRU
+toggled during rails warp on the landed rover is recorded at the toggle UT (every edge about
+10 ms after its packed press), so an on-and-off inside one warp is not lost.
+
+Progress 2026-11-06 (branch `mine5`, nothing flown yet):
+- MINE-0: the `Drill Junior`, `Drill-O-Matic` and `ISRU` part showcases nest a
+  ConverterActivated / ConverterDeactivated pair in every deploy span
+  (`BuildPartShowcaseRecording` `innerOnEvent`; xUnit `AssertNestedConverterCycles`), and S1.9
+  pins `apply family=ConverterActivated|ConverterDeactivated surface=converter-loop ...
+  applied=[1-9]` and `Converter loops driven` on one of the three. S1.9 must re-fly.
+- GS-6 revision 3 is CLOSED by MINE-6 rather than by a sweep-craft revision: its live-proven
+  flights (`2026-10-17_1431_a2`, re-pinned `2026-10-24_1006`) gate `apply family=ConverterActivated
+  surface=converter-loop ... applied=[1-9]` and `Converter loops driven` on the miner's ghost,
+  the "converter loop live on a flight ghost" GS6-CONVERTER-LOOP-NEEDS-AN-ANIMATION-GROUP-PART-ABOARD
+  asked for.
+- `HarvestCapture_CatchUpOnLoad`'s body now runs on a drill on ore: it moved into a shared core
+  (`RunCatchUpOnLoad`, the Logistics declaration unchanged so `total=47` holds) that the new
+  isolated `MiningHarvest` category calls on lane `MINE-5a-rover-live-drill-harvest-cap`
+  (`miner-rover-landed`, drills deployed by the lane). Two test-side fixes on the way: the cell
+  picks the `ModuleResourceHarvester` before any `BaseDrill` (each stock drill part also carries a
+  `ModuleAsteroidDrill`, which activates and mines nothing with no asteroid aboard), and its
+  provocation warp goes through the settle + HIGH-mode helper (a bare `SetRate` in LOW mode
+  never packs). The same lane's second cell is the plausibility-cap measurement
+  (HARVEST-ROUTE-PLAUSIBILITY-CAP).
+- MINE-5's ROUTE half (and MINE-4) is blocked on hardware, not on Parsek: a route's delivery is a
+  connection window, produced only by a docking-port or claw couple (`RouteProofCapture`).
+  The miner rover has neither, no fixture has a landed Ore depot it could dock to, and no seam
+  verb or mission docks two landed vessels (`DriveVessel` throttles straight with no steering;
+  the kRPC dock missions are orbital). Needed: a craft pair V builds as he built the rover (the
+  miner with a forward docking port or a claw, and a landed depot with a matching port and an Ore
+  tank, parked in line within a straight drive), then a lane that mines, drives in, docks,
+  transfers, undocks, commits, creates the route (`RouteCommand create`) and dispatches it.
+
+Progress 2026-11-07 (branch `mine4`; MINE-5b LIVE-PROVEN `2026-11-07_0448`): the craft pair is SCRIPTED instead of
+built by hand, and MINE-5's route half is lane `MINE-5b-rover-dock-depot-harvest-route`.
+- Fixture `miner-rover-depot` (`harness/tools/build_miner_rover_depot.py`, gated by
+  `harness/lib/test_miner_rover_depot.py`): `miner-rover-landed` with a `dockingPort3` stacked on
+  the miner's free front adapter node (+y, the driving direction; port state Ready, derived
+  ids), plus an `Ore Depot` at index 2: the ported miner without its four drills, turned 180
+  degrees about its ground normal and placed 1.5 m face to face ahead (root lat / lon / alt and
+  `srfRelRotation` derived from the decompiled ProtoVessel placement, committed as literals). The
+  miner is heavier with the same vessel type, so it is the dominant side of the dock.
+- Seam: `DriveVessel untilDocked=true maxSpeed=<m/s>` drives until stock couples one of the
+  vessel's Ready ports (`onPartCouple`), the throttle cut above maxSpeed; no couple in `seconds`
+  is ERROR `drivevessel-did-not-dock` (a fast driver INVALID). `PartAction button=transfer
+  part= resource= [partPid=]` moves a resource from every other part of the vessel into one
+  named part (the stock docked-vessel transfer; total unchanged); `partPid=` picks one of several
+  same-named parts on any button.
+- The lane: half an hour of mining at 100x, the drive and dock, the transfer, the undock (Ore
+  conserved at each step through ReadVesselResources sums), commit, `SealSlot`, `RouteCommand
+  create` (gated `eligible=True`, `harvest origin`, `harvestOrigin=1`), `send-once`, a TimeJump,
+  and the depot's Ore read above its pre-route amount. First-flight watch items are in the spec
+  header (dock geometry, wheel drive direction, the mined amount on 3 EC/s of RTGs, the cap line).
+- First flight 2026-11-07 (two attempts, head e1d07eb): drive, dock, transfer and undock all
+  worked; the route create refused the tree on the product defect HARVEST-WINDOW-EDGE-FRAME (fixed,
+  branch `harvest-gain-gap`). The drills did not slow on 3 EC/s (3.06 Ore is the full rate over the
+  ~1740 s window). Re-flight owed on a DLL carrying the fix.
+
+Progress 2026-11-07 (branch `claude/project-thread-1ckuhv`; MINE-4 LIVE-PROVEN `2026-11-07_1209`):
+- Fixture `miner-rover-relay` (`harness/tools/build_miner_rover_relay.py`, gated by
+  `harness/lib/test_miner_rover_relay.py`): `miner-rover-depot` with a second `dockingPort3` on
+  the bottom node of the miner's fuel tank (facing back), the depot's Ore full (150), the
+  miner's fuel tank full as ballast (it stays the dominant vessel of every dock), and an empty
+  `Ore Silo` (the depot re-identified, same heading as the miner) 4 m behind, ports facing.
+- Lane `MINE-4-rover-docked-origin-route-rewind`: the miner docks the depot, loads 75 Ore,
+  undocks, backs into the silo, unloads and undocks; the route created from that run is the
+  first live mid-tree docked origin (`midTreeOrigin=1`). The same flight carries IR-9 (the
+  miner docked back to the silo as a visitor while a cycle delivers) and IR-7 (a
+  Rewind-to-Launch of the route's own tree); see INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): every item of the plan is covered: MINE-0, MINE-2, MINE-4, MINE-5a / 5b and MINE-6 to MINE-16 committed and green in the nightly, the lab by LAB-7 / 9a / 9b / 10 / 10b, GS-6r3 closed by MINE-6.
+
+---
+
+## ~~HARNESS-FLIGHT-WALL-TIME~~: auto-flights spend ~40% of their mission wall time idle at 1x [FILED 2026-10-01, branch `flight-efficiency`. MEASURED; the warp-policy fix is a separate session]
+
+MEASURED 2026-10-12/13 (daily + operator tiers on main `7cbe594c0`, 181 lanes, 189 attempt runs):
+12.1 h of wall. Longest: B20 4,655 s, B21 3,045 s, B19 2,950 s, V24W 2,868 s, B22 2,247 s, B30
+1,763 s, B16 1,536 s, BDOCK-2 1,299 s. Daily lanes are boot-bound (kspBoot ~24 s mean, KSPCF
+FastLoader and the ModuleManager cache already active; preLaunch ~6 s, verifiers ~8 s). Operator
+mission wall 34,927 s: idle at 1x 9,895 s, recoverable 4,640 s (low-warp 2,144 s, of which B20's
+coast 1,315 s; waiting-for-node 1,963 s, of which the B19 / B20 / B21 park round-out ~1,773 s,
+tried and dropped below), by design 6,064 s.
+
+`harness/tools/flight_efficiency.py` (pure core `harness/lib/flighteff.py`, contract in its
+docstring and `harness/README.md` "Flight efficiency") now measures where a run's wall time
+goes. Over the 2026-10-01 nightly runs 39% of mission wall was 1x with a static orbit outside
+the atmosphere; over all 165 mission runs in every worktree's results, 38%. The largest
+recoverable causes: MechJeb NodeExecutor node waits (B11 CAPTURE-BURN ~600 s, TRANSFER-BURN
+30-100 s on most B lanes, BDOCK RENDEZVOUS; with autowarp on, the executor warps only to
+600 s before ignition and then holds 1x until the craft is within 1 deg AND turning slower
+than 0.001 rad/s, decompiled MechJeb2 2.15.1 `StateWarpAlign` / `AlignedAndSettled`), the
+1x PARK dwells (`parkDwellSeconds` of game time, ~170 s each, 1x by design so the recording
+carries parked coverage), B4's DEORBIT retrograde slew at 1x
+(~340 s per run; `apErr` is the autopilot pointing error, so rails warp cannot help it), and
+the m3 HOLD-* observation windows (deliberate). The mission warp policy itself is being
+changed in a separate session; re-run the tool over the next nightly to measure that fix.
+
+- [x] Re-measure after the warp-policy change lands (`--since <date> --json-out`). Measured
+  2026-10-03 with the policy-aware analyzer (schema 2: `physicsWarp` bucket, `byDesign`
+  totals, 4x targets for PARK / kx COAST). #1958 (capture holds, PARK / COAST 4x physics
+  warp): B11 mission wall 1,275 s (`2026-10-01_1231`) -> 668 s (`2026-10-01_1926`);
+  recoverable 618 s -> 14 s, with PARK now ~42 s of physics warp and 0 recoverable and the
+  capture wait's last ~133 s before the node by design. #1964 (BDOCK rendezvous holds):
+  BDOCK-1 mission wall 2,115 s (`2026-09-30_1732`) -> 1,487 s (`2026-10-02_2011`),
+  RENDEZVOUS recoverable 1,178 s -> 329 s; BDOCK-2 1,475 s (`2026-09-23_1704`) -> 1,022 s
+  (`2026-10-02_2037`). Over every worktree's results (845 runs, 197 with a mission log) the
+  old analyzer reported 30,196 s recoverable; the policy-aware one reports 18,712 s
+  recoverable plus 9,978 s by design (DEORBIT slew 2,266 s, the HOLD-* dwells 2,611 s,
+  node waits 5,100 s). The largest recoverable rows are now pre-#1964 BDOCK RENDEZVOUS
+  waits, B22's outcome-sensitive CIRCULARIZE node wait (~590 s per run, policy undecided)
+  and pre-#1958 CAPTURE-BURN waits.
+- [x] B22's CIRCULARIZE node wait: owner ruling 2026-10-03 keeps it recoverable and
+  outcome-sensitive in the analyzer. Backlog target: a verification flight before any warp
+  there (~590 s per run). Now a hold behind the default-off b5 key `circularizeNodeWaitWarp`
+  (branch `b5-circ-node-wait`, stacked on `coast-native-lead`): the CAPTURE node-wait hold
+  (`_b5_node_wait_begin` / `_b5_node_wait_step`) extended to the park round-out hand-off,
+  declined when the executor is not observed idle, the park is rails-illegal, or the warp
+  budget is spent; transfer nodes stay un-held. Only B22 opts in. The analyzer counts the
+  wait inside the lead (120 s + 5 s + half burn) as by design only in a visit whose own
+  `node-wait:` line printed its half burn; the rest stays recoverable and outcome-sensitive.
+  Re-fly proof 2026-10-03_1157 (with the coast lead): the hold warped to ut 2564.7 (node
+  2687.2, half burn 2.5 s) and released on arrival; trim ap 769,667 m (unheld runs 769,661 /
+  769,650); CIRCULARIZE wall 626 s -> 108 s; mission wall 2,767 s (2026-10-01_2235) ->
+  2,156 s; same 20-phase list, corrections 124.10 / 73.25 m/s (unheld 124.10 / 72.73-72.81),
+  Jool park ap 584,389 km (unheld 584,339 / 584,320 km, about 0.01%).
+- [x] BDOCK decisions (owner ruling 2026-10-03, resolved in the analyzer). STATION-ASCENT /
+  INT-ASCENT node waits are by design (the same MechJeb ascent as MJ-ASCENT; BDOCK engages
+  `ACTION_MJ_ENGAGE_ASCENT` on both legs). The RENDEZVOUS wait is by design from the hold's
+  warp target minus the 15 s early cancel (`RV_WARP_ARRIVAL_TOLERANCE_SECONDS`), the target
+  read from the hold's own `warp_to_ut` line for that node (a ca-clamped target is already
+  earlier); a declined hold uses its `node-wait:` text, a pre-hold run the constants
+  (nodeUt - 135 s). BDOCK-1 `2026-10-02_2011`: RENDEZVOUS recoverable 329 s -> 0 (329 s by
+  design), STATION-ASCENT 140 s and INT-ASCENT 87 s -> by design, run recoverable 595 s ->
+  37 s (DOCK coasts). Pre-#1964 `2026-09-30_1732`: RENDEZVOUS 1,178 s -> 874 s recoverable
+  (284 s by design: the last 135 s before each of four nodes). Every worktree's results:
+  recoverable 18,712 s -> 14,450 s, by design 9,996 s -> 14,141 s; the top recoverable rows
+  are now the pre-#1964 BDOCK-1 / BDOCK-2 RENDEZVOUS waits (3,499 s / 1,338 s), B22
+  CIRCULARIZE (1,183 s) and pre-#1958 CAPTURE-BURN waits.
+- [x] Coast native lead (branch `coast-native-lead`): two default-off b5 `missionParams`.
+  `soiNativeLeadSeconds` moves the coast's native warp stop (and the approach clamp's lead)
+  closer to the SOI boundary than `soiLeadSeconds`, floored at 120 s + 4 x
+  `RAILS_WARP_RATES[approachMaxWarpFactor]` (rejected at spec load below it);
+  `triggerNativeLeadSeconds` keeps the time-mode correction-trigger native warp armed to
+  that many seconds before the trigger instead of `soiLeadSeconds`. Opted in on B26
+  (400 / 30) and B22 (10,000 / 30); every other lane is unchanged. Re-fly proof: B26
+  2026-10-03_1055 vs _0956 mission wall 707 s -> 596 s, same 20-phase list, corrections
+  63.72 / 11.63 m/s (was 63.72 / 11.67), Vall park 170,812 x 167,552 m (was 170,547 x
+  167,279; the two pre-change runs differ by ~980 m). B22 2026-10-03_1106 vs 2026-10-01_2235
+  coast wall 368 s -> 315 s, corrections 124.10 / 72.73 (was 124.10 / 72.81), Jool park
+  within 19 km of 584,339 km.
+- [ ] Opt B30 (armed 2026-10-14, see the coast-lead-b5 item below; B29: dropped, next item) into the coast native lead (and `circularizeNodeWaitWarp` where the
+  lane has a park round-out node), then re-fly both and compare against their last runs:
+  phase list, correction dv, arrival periapsis, capture and park. Last-run recoverable per
+  the analyzer: B30 `2026-10-01_1009` ~740 s (capture 468 s and PARK 125 s are already fixed
+  by #1958; coast low-warp ~117 s is the new target), B29 `2026-10-01_0933` ~345 s (coast
+  low-warp ~199 s). Size each lead per lane: soiNativeLeadSeconds >= 120 s + 4 x
+  `RAILS_WARP_RATES[approachMaxWarpFactor]`. About 1.5 h of machine time; coordinate the
+  machine lock with the other sessions before provisioning. Queued 2026-10-03 (operator: no
+  more flights for now).
+- [x] ~~B29 coast native lead~~ DROPPED 2026-10-12 (operator ruling: measure variance first,
+  drop if main repeats). Opted in with B22's values (`soiNativeLeadSeconds` 10,000,
+  `triggerNativeLeadSeconds` 30), B29 `2026-10-11_1701` saved 207 s of mission wall
+  (2,023 -> 1,816 s) with identical corrections (1.97 / 21.00 m/s) but a Kerbin arrival
+  periapsis of 119.7 km and park pe 118.4 km. Plain main flew 102.1 km / 100.8 km
+  (`2026-10-11_1239`) and again 101.6 km / 100.3 km (`2026-10-12_0504`), so main varies by
+  ~0.5 km and the opt-in shifted the outcome by ~17 km. Not explained by the arrival-quality
+  round's timing alone: main's two runs planned it 60 s apart (ut 60,363,980 / 60,363,920)
+  and landed 0.5 km apart, the opt-in planned it at 60,364,000. Kept from the branch: the
+  b29 schema max for both keys raised from 3,600 to 1,000,000 (B29's floor is 4,120, so the
+  old max made every legal value unloadable). Open: find what the opt-in changes on B29's
+  final approach before retrying, and `_b5_native_warp` (`harness/missions/lib/mlib.py`
+  ~13469) re-issuing on +-200 s / +2,000 s SOI-estimate flips (~26 s of re-ramp on B29's
+  Jool exit).
+- [x] ~~B19 / B20 / B21 park round-out hold~~ DROPPED 2026-10-13 (the B29 rule). The 2026-10-12
+  operator tier measured ~590 s of 1x CIRCULARIZE node wait on each (the largest recoverable rows
+  after B20's coast). Opted into `circularizeNodeWaitWarp` on branch `repin-duna-rocket`, the
+  confirm re-flights saved ~520 s each (B19 2,950 -> 2,410 s, B20 4,655 -> 4,135 s, B21 3,045
+  -> 2,535 s) and matched main to the metre through the park trim and ORBIT (B19 trim ap
+  769,645 vs 769,648 m), but every arrival then diverged: the transfer node moved 3-33 s and
+  the parks read Dres ap 850,661 m (main `2026-10-12_1149` 1,051,483 m; 1,110 km in 2026-08),
+  Moho 396,037 m (main `_1259` 428,433 m), Eeloo 10,482,265 m (main `_1431` 10,621,342 m).
+  Main's own run-to-run spread on these lanes is not measured, so the outcome is not shown
+  unchanged and the key stays on B22 only. Open: two more plain-main flights per lane would
+  say whether those parks are inside main's spread (about 3 h of machine time).
+- [x] Coast native lead + latched-approach native warp, measured against plain-main variance
+  (2026-10-13/14, branch `coast-native-lead-2`, owner gate: keep an opt-in only where the arrival
+  stays inside main's own spread). New default-off b5 key `approachLatchNativeWarp`: on the
+  latched target-SOI approach with a blind clock (`tts=nan`, which B19-B21 read for most of the
+  approach), native-warp to the remembered entry UT minus the native lead instead of holding the
+  rails cap for the whole window. Plain-main parks (park apoapsis): B19 1,051,483 / 1,051,512 m
+  (`2026-10-12_1149`, `2026-10-13_1624`); B20 428,433 / 444,354 / 496,511 m (`_1259`,
+  `2026-10-13_1713`, `_2137`); B21 10,621,342 / 9,699,388 / 12,791,382 m (`_1431`, `_1533`,
+  `_2046`). Opt-in flights: B21 (coast lead 4,200 s + `circularizeNodeWaitWarp`, the owner's B21-only
+  park-skip ruling; the latch key was armed but never fired, so it is left unarmed) `2026-10-14_0039` 11,593,287 m, corrections 166.79 / 5.79
+  m/s against main's 166.80 / 5.52 and 166.79 / 5.43, wall 3,045 -> 2,448 s: KEPT. B19 (coast
+  lead) `2026-10-13_2351` 942,969 m (second correction 15.97 vs 14.03 / 14.26), wall -110 s:
+  DROPPED. B20 (coast lead 600 s + latch) `2026-10-13_2255` 381,492 m and `2026-10-14_0154`
+  543,562 m, wall ~4,650 -> ~3,355 s: DROPPED (both outside main's spread; the mean matches, the
+  spread widens, so an owner may revisit). `approachLatchNativeWarp` never fired in ANY flight
+  (0 `approach:native-held` lines on B19 / B20 / B21): the native lead already covers the
+  blind frames and `blind_soi_hold` keeps an in-flight warp, so the key ships default-off and
+  unarmed, unit-tested only. B19's 29 m main spread shows the faster coast moves
+  WHEN the late correction fires, so the arrival genuinely changes, not only its noise.
+- [x] ~~Coast native lead armed on B20, B28 and B30~~ (owner ruling 2026-10-14, branch
+  `coast-lead-b5`; new bar "tests pass and we still catch bugs" replaces the outcome-unchanged
+  gate). `soiNativeLeadSeconds` (value / mlib floor / soiLeadSeconds): B20 600 / 520 / 100,000,
+  B28 400 / 320 / 3,000, B30 400 / 320 / 3,000. The confirm flight B25 `2026-10-14_1726` (lead
+  400) went MISSION-ASSERT-FAIL, Laythe pe -152 km: the native warp ran from tts 473,306 to
+  tts 400, straight past the arrival re-correction window (600-3,600 s), where the unarmed
+  `2026-10-12_1620` re-corrected at tts ~2,517 to pe 71 km. Fix: `mlib.coast_soi_arrival_lead`
+  lifts an armed lead to min(soiLeadSeconds, 3,480) while that round can still fire (rounds
+  done, corrections on, an extra left, SOI clock not naming another body); non-target
+  crossings keep the short lead. That leaves B23 / B24 / B25 / B33 / B34 / B35 (start in the
+  target parent's orbit, so the target approach is their only crossing) nothing to save, so
+  they are NOT armed. B20's two greens at 600 skipped the window too (likely its 381,492 /
+  543,562 m parks against main's 428-497 km); its Moho approach now stops at 3,480. B26
+  (400) changes on its Vall approach (3,000 while an extra is left). B21 / B22 unchanged.
+  Not armed anywhere: `approachLatchNativeWarp`, `circularizeNodeWaitWarp` (B21-only),
+  `triggerNativeLeadSeconds`. Confirmed green 2026-10-14 on the arrival-window rule: B20
+  `2026-10-14_1851` (3,381 s vs plain main 4,135-4,678 s), B28 `_1834` (338 s vs 390 s), B30
+  `_1805` (1,719 s vs 1,763 s), B26 `_1839` (679 s vs 635 s; its Vall arrival re-correction
+  window is now reachable).
+- [x] Optional refresh re-flies of the b5 lanes last flown before #1958: B24, B33, B34, B35,
+  B25, B28, B23 and B12. Done by the 2026-10-11 nightly and 2026-10-12 operator tiers: each
+  MISSION-OK, analyzer recoverable now 51-108 s per lane (B24 108, B34 57, B35 / B25 56, B33
+  54, B28 51); B33 needed the count window above, everything else green.
+- [x] The run corpus survives worktree removal (HARNESS-RESULTS-ARCHIVE, branch
+  `harness-results-archive`). The ~860-run corpus measured above lived in the worktrees'
+  gitignored `harness/results/` and was lost when those worktrees were removed. `run.py` now
+  copies each attempt's result / status / mission JSONs, mission stdout, its scenario's
+  block of the harness log (gzipped, so a nightly does not store N growing log copies) and
+  gzipped KSP.log to `<umbrella>/automation/results-archive/<runId>/` with a `manifest.json`
+  (worktree, git HEAD, deployed dll sha256, sizes), verdict-neutral, opt-out
+  `PARSEK_HARNESS_NO_ARCHIVE=1`; `flight_efficiency.py` reads the archive by default (gzip
+  KSP.log), and `tools/archive_results.py --from <results-dir>` back-fills surviving
+  snapshots. About 0.4 MB per run (10 flown runs measured), no pruning. Contract:
+  `harness/README.md` "The machine-wide results archive".
+- [x] WarpToUT 1x tail (branch `warptout-tail-trim`). Audit
+  2026-10-11: the selector kept the bottom rung only while `rate * 2.5` game-s remained, so
+  every capped rails warp ended on 12.2-12.3 s of 1x (AP-1 x2, CN-2, CN-3) and a physics warp
+  on ~5 s (PWR 4.8 s); downshifts to a non-zero rung used stock's eased ramp (CN-3's 5x
+  stretch read 9.9x). Fix: the bottom rung alone (rails 5x, physics 2x) uses a 0.5 s floor
+  (`TestCommandWarpToUT.BottomRungMinRealSeconds`; tail 2.5 / 1.0 game-s) and every
+  downshift is instant (`ShouldSetRateInstantly`); `maxRate=1` waits never leave 1x. CN-3 and
+  OC-1 go from `maxRate=10` to 50 (GhostHide hides ghosts only above 50x). Expected from the
+  ladder arithmetic: about 8 s per capped rails warp (15 s -> 7 s from 25 game-s out) and 2 s
+  per physics warp; the nightly has 7 such rails warps and 14 physics ones, so about 85 s per
+  nightly, plus about 38 s on CN-3 (warp ~64 s -> ~27 s) and 9 s on OC-1 (~28 s -> ~19 s).
+  Flight proof on the branch (build sha 5d34c86d): AP-1 `2026-10-11_1657` PASS, its two
+  WarpToUT steps 20.2 -> 12.7 s and 32.2 -> 26.7 s against the same day's main run, attitude
+  counts unchanged (resolvedLines 971 / floor 400, surface 254 / 100); CN-3 and OC-1 PASS at
+  maxRate 50. The per-tier total is still to be read off the next nightly.
+- [x] Three analyzer over-counts (branch `flighteff-accuracy`; a 2026-10-11 archive read
+  found them inflating "recoverable"). (1) Native warp_to ramp: inside a native `warp_to`
+  (telemetry `warpTo=` ahead of ut) the target is capped at the best stock rails rate at
+  most seconds left / 2 (`NATIVE_WARP_RAMP_SECONDS`), so KSP's own step-down near the
+  target is `warped`, not low warp; machine rails with no `warpTo=` is unchanged. (2)
+  MechJeb executor settle: an un-held waiting-for-node stretch (no `node-wait:` line in the
+  visit) that ends in the executor's own rails warp, with no machine warp command, is by
+  design. (3) BDOCK DOCK phase: MechJeb's docking autopilot at `dockSpeedMetersPerSec`, by
+  design on the bdock / sdock / rdock machines. Archive 2026-10-11, recoverable before ->
+  after: B7 45.0 -> 1.1 s, B15 93.5 -> 5.1 s (CIRCULARIZE 40.9 s now by design), BDOCK-1
+  69.5 -> 0.0 s (69.4 s now by design), B29 242.9 -> 205.5 s (the machine x1000 coast
+  clamp keeps its 194.5 s; only native-only runs dropped, 31.6 s). Every 2026-10-11 run:
+  596.5 -> 272.8 s recoverable, 2,069 -> 2,180 s by design. `ci9_tip_dock` (tdock) delegates
+  the same DOCK phase but stays outside the scope, like the rendezvous lead.
+
+- [x] Nightly tier measured 2026-10-11/12 on main (88ee0a32e, with #2017 / #2075 / #2069; worktree
+  `Parsek-flight-efficiency`, paused twice at lane boundaries for another session): all 190
+  lanes flown, 186 PASS, 1 KILLED (H69 boot hang, fixed by #2078's watchdog), 3 PARSEK-FAIL
+  (HC-2-ROLLOUT-CHARGE-NOT-RECORDED, L2 teardown NRE, S4.2 recorder-start race; see those
+  entries). Tier wall 9.2 h over the 189 lanes with an analyzed log: missions 5.3 h with 471 s
+  recoverable left; outside missions 3.9 h = KSP boot 1.2 h (24.4 s per lane), seam steps 1.5 h
+  (real work: RunTests, WarpToUT, LoadGame), post-quit verifiers 0.6 h (12.0 s), pre-launch
+  0.25 h, seam gaps 4 min (1.3 s per lane, was 13.7 s before #2017). The 15 longest lanes are
+  45% of the tier (B29 2,039 s, V1-map-dwell 1,440 s, B14 1,431 s, BDOCK-1 1,393 s, B13
+  1,235 s, B4 1,112 s, B15 1,014 s). Further cuts are structural and need operator rulings:
+  shorten the dwell lanes, share flights between overlapping lanes, or move long lanes out of
+  nightly.
+- [x] ~~Pipelined post-quit verification~~ (owner ruling 2026-10-14, branch `pipelined-verify`). After KSP exits, a lane spent ~10.4 s mean (postQuitTail)
+  in the verifiers, collect-logs, snapshot, artifacts and result writes before the next lane's
+  ~25 s boot began. `run.py` now copies the lane's post-quit inputs (KSP.log, results file,
+  render manifest, ModuleManager logs, the produced save, this run's screenshots, Player.log)
+  into `results/.verify-private/<runId>/` and runs all of that on a worker over the copy while
+  the next lane stages and boots; one lane in post-quit work at a time, lock / stage / launch
+  serial. Same verdicts and records (fake-KSP smoke flies one selection both ways and diffs
+  every result); a retry now flies one lane later. Review follow-up: the next lane's zombie
+  preflight waits up to 180 s for a killed predecessor's KSP instead of refusing it busy; a
+  raising worker is an INVALID(post-quit-error) row; Ctrl-C / an exception closes every open
+  scenario; the copy-set test is an AST walk of the post-quit call graph (13 reviewer mutations, 12 red; a
+  conditional-expression alias of the instance root is the one known miss). Opt out:
+  `PARSEK_HARNESS_SERIAL_VERIFY=1` or `--serial-verify`. Contract: `design-autotest-harness-core.md` "Pipelined post-quit
+  verification". MEASURED 2026-10-14, the daily tier (27 lanes) flown back to back from this
+  branch: serial (`--serial-verify`) 1,425 s, pipelined 1,242 s, 183 s (13%, ~6.8 s per lane)
+  saved, all 27 lanes PASS both ways. At that rate a ~200-lane nightly saves ~20 min.
+- [x] Shared flights, owner ruling B 2026-10-14 on
+  `docs/dev/research/harness-dwell-and-shared-flight-audit-2026-10-14.md` (the four SAFE
+  rows), branch `shared-flight-merges`: GS-4 into GS-9, B2 into PWR-2, CL-1 into CL-2 (nightly)
+  and CL-3 into CL-4 (operator). Each absorbed lane flew a prefix of its host's flight; its
+  gating expectations and `[dimensionsCovered]` claims moved onto the host and the spec was
+  deleted (384 -> 380 scenarios). Every moved gate was evaluated offline against the host's
+  latest archived run and holds (GS-9 `2026-10-11_1542`, PWR-2 `2026-10-12_0741`, CL-2
+  `2026-10-11_1443`, CL-4 `2026-10-12_1813`). Saves about 750 s per nightly tier run and
+  64 s per operator pass. Cost accepted by the ruling: coarser failure attribution (a red in
+  the host's own extension also reds the absorbed claims).
+- [x] ~~Confirm-fly the four merged hosts on their merged specs~~: all PASS on 2026-10-14 -
+  GS-9 `2026-10-14_1744` (492 s), PWR-2 `2026-10-14_1737` (299 s), CL-2 `2026-10-14_1742`
+  (168 s), CL-4 `2026-10-14_1753` (67 s); host walls unchanged from their prior runs.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): the one unchecked box is done (B30 armed 2026-10-14, confirmed green `2026-10-14_1805`; B29 dropped by ruling); the remaining variance notes were dropped by the 2026-10-14 ruling ("tests pass and we still catch bugs").
+
+---
+
+## ~~ARCH-MODULE-FOLDERS: 540 source files sat in the root of Source/Parsek, placed in modules only by name rules~~ [FILED 2026-11-14 from the refactor plan item 18 (B8). DONE 2026-11-14 on branch `item18-folder-move` (pure renames, IL-proven; module map identical; xUnit, arch and harness suites; addon creation order changed, checked harmless and pinned)]
+
+**What was true.** 709 of the 1,249 `.cs` files sat in module folders; the other 540 sat in
+the root of `Source/Parsek`, and `scripts/arch/modules.toml` placed them with 63 prefix
+rules (regexes over the file name, many listing names one by one) beside 13 folder rules, so a
+file's module could be read only from that file.
+
+**Fix.** `scripts/refactor/move_to_module_folders.py` asks archview's own `assign_module`
+which module each root file belongs to and `git mv`s it to `Source/Parsek/<Module>/` (sorted,
+re-runnable; `--check`, `--dry-run`; it refuses a taken target, a case-only clash and two
+files with one target, and places a root file a merge of an older main brings in by that
+main's rules). The rename commit is 540 R100 renames: Config 3, Controllers 110, Core 8,
+Crew 16, Display 1, GameActions 17, Ghost 95, GuiTree 5, Harness 5, LogIO 5, Logistics 5,
+MapRender 3, Missions 27, Patches 4, Recording 116, Rendering 1, Rewind 69, SwitchIntent 6,
+TestCommands 2, Trajectory 19, UI 23. `modules.toml` is now one folder rule per module (26,
+no exceptions); a root `.cs` file is an error (archview prints `ERROR root-level source
+file`, `RealTreeSmokeTests` and `ModuleFolderLayoutTests` red). The path readers followed:
+the test source gates (module-folder literals; the partial-class readers resolve the family
+folder through `PartialClassSourceFiles.FamilyDir`), the harness source-sync cells, the
+allowlists and grep gates, and the docs that name paths. A folder-prefix allowlist entry keeps exactly
+the files it exempted before the move: the UI-complexity-mode gate exempts `Source/Parsek/UI/`,
+which the move filled with 22 non-window files (`ResourceBudget.cs`, the `StockUi*` family,
+`CurrencyReservationOverlay.cs`, ...), so `scripts/ui-complexity-mode-audit-allowlist.txt`
+lists each as a `!` entry that keeps it scanned (the pwsh gate and the managed mirror both read
+`!`; a `!` entry naming no file reds; `GrepAuditTests.UiComplexityMode_ProbeInAFileTheFolderMoveBroughtIntoUi_IsRed`
+plants a mode read into three of them and red-checks it).
+
+**Proof.** The module of every file before and after is identical (1,249 files, 0 unplaced);
+the knot, residue and canary pins did not move. `il_compare.py` over the Debug DLL built
+before and after in the same worktree path (main 24abf0dba checked out detached, then the
+branch with main merged): 4,007 types, 24,748 fields, 26,824 methods, 0 differences (the
+file is 8,192 bytes larger: the TypeDef table follows file order, which re-encodes the type
+tokens inside signature blobs).
+
+**What the move did change: type order.** The compiler emits TypeDef rows in source file
+order, and `Assembly.GetTypes()` returns them in row order, so the move reordered the types.
+KSP's `AddonLoader.StartAddons` creates `[KSPAddon]` components in `GetTypes()` order, so the
+creation order of Parsek's 19 addons changed (for example, in FLIGHT the pass was
+CurrencyReservationOverlay, GuiTreeRecorderPump, ParsekFlight and is now ParsekFlight,
+GuiTreeRecorderPump, CurrencyReservationOverlay; in the Instantly pass ParsekHarmony now runs
+before MapRenderProbe, PostFlightDialogLogHost, ParsekToolbarRegistration and those two).
+Checked pair by pair, none can matter: the Awakes that moved only subscribe GameEvents (each
+shared event keeps its subscribers' relative order: `onLevelWasLoaded` WarpToTimeConsumer <
+ParsekTestCommandAddon < polyline Driver, `onGameSceneSwitchRequested` MapRenderProbe <
+RenderCompositionRecorder), Starts run after every Awake of the pass, the overlay's hover box is
+not a window so Parsek's IMGUI windows still draw above it (it now draws over ParsekFlight's
+non-window markers and labels, which overlap only at the stock currency widget), the GUI-tree
+pump only flushes in LateUpdate, the Harmony patch order (153 `HarmonyPatch` rows) is
+identical, the in-game test order is sorted by name, and ParsekScenario is the one
+ScenarioModule. What moves: a few start-up log lines print in another order, and in a game
+where Parsek is inert the FLIGHT inert line names `ParsekFlight.Start` instead of
+`CurrencyReservationOverlay.Start`. No `GUI.depth` restore was needed.
+`KspAddonCreationOrderTests` pins the creation order (reflection-only: `GetTypes()` plus
+`GetCustomAttributesData()`), so a later rename that reorders it reds with that warning.
+
+**Left as it was.** `LoadReconcilePolicy.KnownLoadInitiators` keys four initiators by the
+bare name they had in the root (`ParsekScenario.cs`, `RewindLauncher.cs`, `RewindInvoker.cs`,
+`RevertInterceptor.cs`); the move changed no file's text, so `LoadReconcileWiringGateTests`
+maps a scanned path to its bare name when the table keys it that way. Re-keying them by
+module path is a one-line follow-up per entry. The archived docs and dated research notes
+keep the paths they were written with, and so do the three design docs with committed PDFs
+(`docs/parsek-*-design.md`), until their PDFs are next rebuilt.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): done; re-keying `KnownLoadInitiators` by module path is optional (the gate maps paths today).
+
+---
+
+## ~~Dev - Logistics in-game tests: auto-spawn unloaded vessel (no manual second craft)~~
+
+The 7 logistics FLIGHT in-game tests (origin-debit / pickup / multi-stop delivery,
+`InGameTests/Logistics*RuntimeTests.cs`) need a live FLIGHT active vessel. The
+LOADED-path tests use the ActiveVessel directly - a fueled PRELAUNCH pad rocket
+satisfies them after `WaitForActiveVesselUnpack` (they check `loaded && !packed` +
+an LF tank; no test rejects PRELAUNCH on `vessel.situation`, so no relaxation was
+needed). The UNLOADED-path tests need a SEPARATE on-rails (unloaded) vessel with
+LiquidFuel and used to SKIP whenever the save had none, forcing the player to
+hand-place a second vessel.
+
+Maintainer-chosen design: "use my pad rocket + auto-spawn the rest". New shared
+fixture `InGameTests/Helpers/UnloadedFuelVesselFixture.cs`:
+`EnsureUnloadedLiquidFuelVessel(minStoredLf, minFreeCapacity, result)` (coroutine)
+(a) reuses any suitable pre-existing unloaded vessel (fast path, behavior-identical
+for saves that already have one); else (b) snapshots the ActiveVessel via
+`FlightRecorder.TryBackupSnapshot`, rewrites its LiquidFuel RESOURCE amounts via the
+pure `AdjustSnapshotLiquidFuel` (>= minStoredLf stored, >= minFreeCapacity free,
+flowState forced True) and spawns a FRESH-identity copy (preserveIdentity:false ->
+regenerated pid, no collision) into a high (~250 km) parking ORBIT far from the
+active vessel via `VesselSpawner.SpawnAtPosition(..., orbitOverride)` so KSP keeps
+it on-rails / unloaded; (c) waits a bounded number of frames for the spawn to
+register in `FlightGlobals.Vessels` AND settle unloaded, resolving by the returned
+pid; (d) on any failure leaves `result.Vessel == null` so the caller falls back to
+the existing `InGameAssert.Skip` (never worse than before). Cleanup: a SPAWNED
+vessel is removed via `Vessel.Die()` + protoVessels drop in the test's finally
+(`UnloadedFuelVesselFixture.Cleanup`); the batch baseline restore is the backstop.
+Rewired tests: `OriginDebit_UnloadedOriginVessel_WritesProtoSnapshot`,
+`OriginDebit_UnloadedDebit_SurvivesKspSaveRoundTrip`,
+`MultiStop_UnloadedEndpoint_DeliversAtBothDocks`,
+`PickupDebit_UnloadedEndpointVessel_WritesProtoSnapshot` (the per-suite
+`TryFindUnloaded*` finders were folded into the fixture). The
+inventory-pickup tests are unchanged (no unloaded variant; an unloaded inventory
+fixture would need a stored cargo part the pad rocket may lack). Pure piece unit-
+tested in `Source/Parsek.Tests/UnloadedFuelVesselFixtureTests.cs`. Test-infra only
+(no user-facing CHANGELOG line).
+
+**LIVE validation DONE (2026-07-10 sweep, `logs/2026-07-10_1935_ingame-test-sweep`):**
+the full FLIGHT Run All + Isolated pass ran every rewired Logistics test green except
+`Escrow_CompetingRouteSeesReservation_Holds`, which failed on a STALE ASSERTION, not
+production: the test still pinned the pre-M6 physical hold token prefix (`source:`)
+while the gate correctly emits the M6 escrow-legibility token
+(`source-reserved:<pid>:<name>:<resource>:<reservingRoute>`, PR #1233 - the test was
+written on the M4b branch in parallel and never updated). Fixed on branch
+`fix-escrow-ingame-token`: the assertion now pins the M6 escrow contract (the
+`source-reserved:` prefix - this scenario is escrow-caused by construction - plus the
+pid and the reserving route A as the final token segment, with the two test route ids
+given prefixes distinct within `RouteIds.Short`'s 8 chars so the pin can tell A from
+B; both previously truncated to the same `ingame-e`). Test-only; re-verify with one
+isolated re-run of the test in FLIGHT.
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): the escrow test runs in the Logistics isolated lane H38-logistics-isolated, latest PASS `2026-12-13_0943`; nothing left.
+
+---
+
+## ~~TODO — Performance & Optimization~~
+
+### T61. Continue Phase 11.5 recording storage shrink work
+
+The first five storage slices are in place: representative fixture coverage, `v1` section-authoritative `.prec` sidecars, alias-mode ghost snapshot dedupe, header-dispatched binary `v2` `.prec` sidecars, exact sparse `v3` defaults for stable per-point body/career fields, and lossless header-dispatched `Deflate` compression for `_vessel.craft` / `_ghost.craft` snapshot sidecars with legacy-text fallback. Current builds also keep a default-on readable `.txt` mirror path for `.prec` / `_vessel.craft` / `_ghost.craft` so binary-comparison debugging can happen without unpacking the authoritative files first.
+
+Remaining high-value work should stay measurement-gated and follow `docs/dev/done/plans/phase-11-5-recording-storage-optimization.md`:
+
+- any further snapshot-side work now has to clear a higher bar: `.prec` and `_ghost.craft` are already roughly equal buckets after compression, and `_vessel.craft` is small, so "focus on snapshots next" only applies if a future corpus shifts the split back toward snapshots
+- keep the readable mirror path strictly diagnostic: authoritative load/save stays on `.prec` / `.craft`, mirror failures stay non-fatal, and stale mirrors should continue to reconcile cleanly on flag changes
+- only pursue intra-save snapshot dedupe or any custom binary snapshot schema if a future rebaseline against a larger / more vessel-heavy corpus shows a meaningful measured win
+- additional sparse payload work only where exact reconstruction and real byte wins are proven
+- post-commit, error-bounded trajectory thinning only after the format wins are re-measured
+- snapshot-only hydration salvage must keep the loaded disk trajectory authoritative; if pending-tree data is used to heal bad snapshot sidecars, it should restore only snapshot state, not overwrite trajectory/timing with future in-memory data
+- out-of-band `incrementEpoch=false` sidecar writes still rely on the existing `.sfs` epoch and staged per-file replacement; if we ever need crash-proof mixed-generation detection there, add a sidecar-set commit marker/manifest instead of pretending the current epoch gate can prove it
+- any further snapshot-side work should preserve current alias semantics, keep the missing-only ghost fallback contract, keep partial-write rollback safety intact, and stay covered by sidecar/load diagnostics
+
+**Priority:** Current Phase 11.5 follow-on work — measurement-gated guidance for future shrink work rather than active tasks
+
+Closed 2026-12-14 (archive check before the 1.0.5 cut): the recorder size / format step shipped (PR #2976, 2026-12-09); T61 was guidance, not a task.
