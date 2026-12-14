@@ -3413,6 +3413,11 @@ namespace Parsek
             // Preserve camera mode across chain transfers — user's V toggle should stick
             var preservedCameraMode = currentCameraMode;
             bool preservedModeOverride = userModeOverride;
+            // The altitude zone carries across a chain transfer: the next segment continues
+            // the same flight, so only a real crossing on it switches the mode (7.7).
+            WatchAltitudeZone preservedZone = watchAltitudeZone;
+            string preservedZoneBody = watchAltitudeZoneBody;
+            bool? preservedSuborbital = watchAltitudeSuborbital;
 
             // The session keeps following the vessel it started on across the transfer.
             string preservedIdentityGuid = watchedIdentityGuid;
@@ -3441,6 +3446,9 @@ namespace Parsek
             savedCameraHeading = preservedHeading;
             currentCameraMode = preservedCameraMode;
             userModeOverride = preservedModeOverride;
+            watchAltitudeZone = preservedZone;
+            watchAltitudeZoneBody = preservedZoneBody;
+            watchAltitudeSuborbital = preservedSuborbital;
             suppressAutoModeAfterChainTransfer = !preservedModeOverride;
             hasRememberedFreeCameraState = preservedHasRememberedFreeCameraState;
             rememberedFreeCameraState = preservedFreeCameraState;

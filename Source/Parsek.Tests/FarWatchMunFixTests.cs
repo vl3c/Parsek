@@ -432,6 +432,13 @@ namespace Parsek.Tests
             int change = step.IndexOf("ChangeWatchCameraMode(state, next, byPlayer: false);", System.StringComparison.Ordinal);
             Assert.True(unchanged >= 0 && change > unchanged, "the mode changes only after a zone change");
             Assert.Contains("ResetWatchAltitudeZone();", step);
+            // A chain transfer exits and re-enters the watch; the zone must survive it, or the
+            // crossing that happens at a seam (MRW-5's ascent ends at 70 km) never switches.
+            string transfer = Body(src, "internal bool TransferWatchToNextSegment(");
+            int exit = transfer.IndexOf("ExitWatchMode(skipCameraRestore: true);", System.StringComparison.Ordinal);
+            int keep = transfer.IndexOf("WatchAltitudeZone preservedZone = watchAltitudeZone;", System.StringComparison.Ordinal);
+            int put = transfer.IndexOf("watchAltitudeZone = preservedZone;", System.StringComparison.Ordinal);
+            Assert.True(keep >= 0 && exit > keep && put > exit, "the transfer carries the altitude zone");
         }
 
         // ---------------------------------------------------------------- helpers
