@@ -6,6 +6,11 @@ All notable changes to Parsek are documented here.
 
 ## 1.0.5
 
+### Main menu
+
+- **The main menu shows Parsek's version under the game and DLC versions,** for example
+  "1.0.5 Parsek", in the same lettering.
+
 ### Space Center and career
 
 - **After a rewind you can research, buy parts, upgrade or repair earlier than the timeline,**
