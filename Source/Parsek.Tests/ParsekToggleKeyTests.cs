@@ -119,12 +119,12 @@ namespace Parsek.Tests
         // ---- the binding ----
 
         [Fact]
-        public void Default_IsP_WithNoSecondary()
+        public void Default_IsY_WithNoSecondary()
         {
             KeyBinding b = ParsekKeyBindings.CreateDefault();
-            Assert.Equal(KeyCode.P, b.primary.code);
+            Assert.Equal(KeyCode.Y, b.primary.code);
             Assert.True(b.secondary.isNone);
-            Assert.Equal("P/None", ParsekKeyBindings.Describe(b));
+            Assert.Equal("Y/None", ParsekKeyBindings.Describe(b));
         }
 
         [Fact]
@@ -154,11 +154,11 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(false, null, null, "P", "None", false)]   // default, never stored: nothing written
-        [InlineData(false, null, null, "Y", "None", true)]    // first change: written
-        [InlineData(false, null, null, "P", "K", true)]       // a secondary added: written
-        [InlineData(true, "Y", "None", "Y", "None", false)]   // unchanged: nothing written
-        [InlineData(true, "Y", "None", "P", "None", true)]    // back to default after a change: written
+        [InlineData(false, null, null, "Y", "None", false)]   // default, never stored: nothing written
+        [InlineData(false, null, null, "K", "None", true)]    // first change: written
+        [InlineData(false, null, null, "Y", "K", true)]       // a secondary added: written
+        [InlineData(true, "K", "None", "K", "None", false)]   // unchanged: nothing written
+        [InlineData(true, "K", "None", "Y", "None", true)]    // back to default after a change: written
         public void ShouldStore_WritesOnlyAChange(bool stored, string sp, string ss, string p, string s, bool expected)
         {
             Assert.Equal(expected, ParsekKeyBindings.ShouldStore(stored, sp, ss, p, s));
@@ -192,20 +192,20 @@ namespace Parsek.Tests
             string path = NewTempSettingsPath();
             ParsekSettingsPersistence.SetFilePathOverrideForTesting(path);
             ParsekKeyBindings.EnsureLoaded();
-            ParsekKeyBindings.TOGGLE_MENUS = Binding(KeyCode.Y, KeyCode.F8);
+            ParsekKeyBindings.TOGGLE_MENUS = Binding(KeyCode.K, KeyCode.F8);
 
             ParsekKeyBindings.Persist("test");
 
             Assert.True(File.Exists(path));
-            Assert.Contains(logLines, l => l.Contains("[ToggleKey]") && l.Contains("Parsek menus key saved: Y/F8"));
+            Assert.Contains(logLines, l => l.Contains("[ToggleKey]") && l.Contains("Parsek menus key saved: K/F8"));
 
             // A new session reads it back.
             ParsekSettingsPersistence.ForgetLoadedStateForTesting();
             ParsekKeyBindings.ResetForTesting();
             KeyBinding loaded = ParsekKeyBindings.Current;
-            Assert.Equal(KeyCode.Y, loaded.primary.code);
+            Assert.Equal(KeyCode.K, loaded.primary.code);
             Assert.Equal(KeyCode.F8, loaded.secondary.code);
-            Assert.Contains(logLines, l => l.Contains("[ToggleKey]") && l.Contains("Parsek menus key loaded: Y/F8"));
+            Assert.Contains(logLines, l => l.Contains("[ToggleKey]") && l.Contains("Parsek menus key loaded: K/F8"));
         }
 
         [Fact]
@@ -224,21 +224,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ResetToDefault_ThenPersist_StoresP()
+        public void ResetToDefault_ThenPersist_StoresY()
         {
             string path = NewTempSettingsPath();
             ParsekSettingsPersistence.SetFilePathOverrideForTesting(path);
             ParsekKeyBindings.EnsureLoaded();
-            ParsekKeyBindings.TOGGLE_MENUS = Binding(KeyCode.Y);
+            ParsekKeyBindings.TOGGLE_MENUS = Binding(KeyCode.K);
             ParsekKeyBindings.Persist("test");
 
             ParsekKeyBindings.ResetToDefault("test-reset");
             ParsekKeyBindings.Persist("test");
 
             Assert.True(ParsekSettingsPersistence.TryGetStoredToggleMenusKey(out string p, out string s));
-            Assert.Equal("P", p);
+            Assert.Equal("Y", p);
             Assert.Equal("None", s);
-            Assert.Contains(logLines, l => l.Contains("[ToggleKey]") && l.Contains("reset to the default P"));
+            Assert.Contains(logLines, l => l.Contains("[ToggleKey]") && l.Contains("reset to the default Y"));
         }
 
         [Fact]

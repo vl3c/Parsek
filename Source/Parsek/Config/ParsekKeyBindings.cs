@@ -33,9 +33,11 @@ namespace Parsek
         /// <summary>The stock key group the row sits under.</summary>
         internal const string GroupTitle = "Parsek";
 
-        /// <summary>The default key: P (owner ruling 2026-12-14). Stock KSP 1.12.5 binds P
-        /// only to the EVA "Deploy Parachute" key (<c>GameSettings.EVA_ChuteDeploy</c>).</summary>
-        internal const KeyCode DefaultPrimary = KeyCode.P;
+        /// <summary>The default key: Y. Decompiled KSP 1.12.5 binds no <c>GameSettings</c> key to
+        /// Y and reads it only as Ctrl+Y / Cmd+Y redo in the VAB / SPH and the mission editor
+        /// (<c>EditorLogic</c>, <c>MissionEditorLogic</c>), scenes with no Parsek window. P was
+        /// rejected: it is stock's EVA parachute key (owner, 2026-12-14).</summary>
+        internal const KeyCode DefaultPrimary = KeyCode.Y;
 
         /// <summary>
         /// Opens and closes the Parsek menus. Public static because stock's Settings screen

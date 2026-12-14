@@ -27,7 +27,7 @@ All notable changes to Parsek are documented here.
 
 ### Timeline, Missions and Recordings
 
-- **P opens and closes the Parsek windows** like the toolbar button; change the key in KSP's
+- **Y opens and closes the Parsek windows** like the toolbar button; change the key in KSP's
   main menu Settings > Input. (PARSEK-MENUS-KEY)
 - **The Timeline shows the funds and science you could spend at each row's time,** in two
   tight columns after the date (repeats left blank); its dates drop their commas.

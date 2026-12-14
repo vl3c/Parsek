@@ -4,10 +4,10 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
 SURFACE CHANGE 2026-12-14, the Parsek menus key (owner request 2026-12-14, todo PARSEK-MENUS-KEY):
-a keyboard key, P by default, opens and closes the Parsek windows in FLIGHT, MAPVIEW and
+a keyboard key, Y by default (owner 2026-12-14: not P, stock's EVA parachute key), opens and closes the Parsek windows in FLIGHT, MAPVIEW and
 SPACECENTER as the toolbar button does (`ParsekToggleKeyInput.Decide`: ignored with no toolbar
 button, while a text field has keyboard focus, with the pause menu open, with the UI hidden by F2,
-and while an EVA kerbal flies when the key is also stock's EVA parachute key, which is P by
+and while an EVA kerbal flies when the player set it to stock's EVA parachute key, P by
 default). It is set in the stock main-menu Settings, Input page that holds Toggle UI: one group
 "Parsek" with one stock key row "Show/Hide Parsek" (`Patches/StockInputSettingsPatches.cs` adds it
 to stock's own `SettingsInput.inputSettings` before the page builds, and points the row's accessor

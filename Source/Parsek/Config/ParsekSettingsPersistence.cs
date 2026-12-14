@@ -98,7 +98,7 @@ namespace Parsek
         // both null = the default spot. Set and cleared together, never one alone.
         private static float? storedWatchOverlayX;
         private static float? storedWatchOverlayY;
-        // The Parsek menus key, each side as stock KeyCodeExtended text ("P", "None");
+        // The Parsek menus key, each side as stock KeyCodeExtended text ("Y", "None");
         // both null = never bound by the player (the default key). Set together.
         private static string storedToggleMenusKeyPrimary;
         private static string storedToggleMenusKeySecondary;
