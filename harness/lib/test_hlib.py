@@ -1286,7 +1286,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 73 / 4 after FrameProbe, an ADDITION by one: the map icons step 12 cost check.
         # 74 / 4 after CheatTeleport, an ADDITION by one: a player's Set Orbit teleport
         # through the teleport test mode's confirm dialog (CHEAT-2).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 74)
+        # 75 / 4 after MenusKey, an ADDITION by one: the Parsek menus key pressed as a real
+        # key, rebound and read (KEY-1 / KEY-2).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 75)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -11536,6 +11538,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LSD-0-station-meeting-reading.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch claude/project-thread-9scy1x, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 1 on bdock-recorded: loop tree 2 through MissionConfig and read the report-only StationMeeting line (meeting point, live pass, miss, move limit, class, bias, residuals); owed: the first flight",
         "LSD-1-looped-dock-live-station.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, re-pinned the same day against the committed bdock-relative-recorded, flown green 2026-12-11_2228 before its seam gate and LIVE-PROVEN 2026-12-11_2348 with it, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-relative-recorded: loop tree 55111233 and fly one cycle through the dock with the live station approach (lead skew, hand-over onto the live station, final on the port), gating the plan, the three stretches, dock-under-100-m and after-dock hide lines; the lock may read the undock-re-keyed station Gone (header); the dock line gates maxSeamJump under 5000 m",
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
+        "KEY-1-menus-key-flight-ksc.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, never flown, tag `pending-flight`), NOT debt; todo PARSEK-MENUS-KEY on b1-pad-craft: the Parsek menus key pressed as a real key (MenusKey op=press, a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input) opening and closing the windows in flight, map view and at the Space Center, another key opening nothing, and a rebind through stock's settings save moving the key; owed: the first flight, which first proves the posted-key mechanism",
+        "KEY-2-menus-key-eva-parachute.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, never flown, tag `pending-flight`), NOT debt; todo PARSEK-MENUS-KEY (owner ruling 2026-12-14) on EVA-4's flight: the menus key bound to P and pressed while the EVA kerbal falls, stock deploying the chute and Parsek skipping the press (SkipEvaParachute); owed: the first flight",
         "LSD-5-route-start-station-moved.toml": "tier=operator by the calibration discipline (authored 2026-12-13 on branch claude/route-trim-lanes-2, never flown, tag `pending-flight`), NOT debt; owner ruling R14, todo LOOPED-DOCK-LIVE-STATION plan step 7 (the origin half) on the new host station-pair-lko: a mid-tree docked origin route at Station A, one sent run, then the route activated and Station A pushed off its orbit by its own Sepratron (seam PartAction activate), gating the origin reading Moved, the paused message and the blocked crossing with its RouteHeld row; owed: the first flight",
         "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
         "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
@@ -19785,6 +19789,112 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn("cheatteleport-confirm-arg-invalid",
                       v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "1"})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+
+
+class MenusKeySourceSyncTests(unittest.TestCase):
+    """`MenusKey`. Reads OUTSIDE harness/: the verb, the arg keys, the ops and the refusal and
+    error reasons (IN ORDER) of the comment-stripped TestCommands/TestCommandMenusKey.cs, the
+    press key ranges of its virtual-key map, and the applier's real key path (a posted key
+    message read back through Unity's input, a bind through stock's own settings save), so the
+    pre-launch validator cannot drift from what the seam answers."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# MenusKey tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandMenusKey.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.MENUSKEY_VERB, text)
+        self.assertIn('internal const string OpKey = "%s";' % hlib.MENUSKEY_OP_KEY, text)
+        self.assertIn('internal const string KeyKey = "%s";' % hlib.MENUSKEY_KEY_KEY, text)
+        self.assertIn('internal const string PrimaryKey = "%s";' % hlib.MENUSKEY_PRIMARY_KEY, text)
+        self.assertIn('internal const string SecondaryKey = "%s";' % hlib.MENUSKEY_SECONDARY_KEY, text)
+        self.assertEqual(("press", "bind", "status"), hlib.MENUSKEY_OPS)
+        self.assertIn('internal const string PressOp = "press";', text)
+        self.assertIn('internal const string BindOp = "bind";', text)
+        self.assertIn('internal const string StatusOp = "status";', text)
+        self.assertEqual((hlib.MENUSKEY_OP_KEY, hlib.MENUSKEY_KEY_KEY, hlib.MENUSKEY_PRIMARY_KEY,
+                          hlib.MENUSKEY_SECONDARY_KEY), hlib.MENUSKEY_ARG_KEYS)
+        self.assertEqual(list(hlib.MENUSKEY_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.MENUSKEY_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.MENUSKEY_REASONS:
+            if "-arg-" in reason:
+                self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+            else:
+                self.assertEqual("driver-gate", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        for reason in hlib.MENUSKEY_ERROR_REASONS:
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_press_keys_are_the_c_sharp_virtual_key_ranges(self):
+        text = self._source("TestCommands", "TestCommandMenusKey.cs")
+        # The three ranges TryMapVirtualKey maps, and nothing else.
+        self.assertIn("c >= (int)KeyCode.A && c <= (int)KeyCode.Z", text)
+        self.assertIn("c >= (int)KeyCode.Alpha0 && c <= (int)KeyCode.Alpha9", text)
+        self.assertIn("c >= (int)KeyCode.F1 && c <= (int)KeyCode.F12", text)
+        self.assertEqual(26 + 10 + 12, len(hlib.MENUSKEY_PRESS_KEYS))
+        for key in ("A", "Z", "Alpha0", "Alpha9", "F1", "F12", "Y", "P", "K"):
+            self.assertIn(key, hlib.MENUSKEY_PRESS_KEYS)
+        for key in ("F13", "Space", "y", "None", "Keypad1"):
+            self.assertNotIn(key, hlib.MENUSKEY_PRESS_KEYS)
+
+    def test_the_applier_presses_a_real_key_and_binds_through_stock(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.MenusKey.cs")
+        native = self._source("TestCommands", "MenusKeyNative.cs")
+        self.assertIn("OwnProcessWindowFinder.FindOwnWindow(", applier)
+        self.assertIn("MenusKeyNative.PostKey(hwnd, vk, scan, keyUp: false)", applier)
+        self.assertIn("keyUp: true", applier)
+        self.assertIn("Input.GetKeyDown(code) || Input.GetKey(code)", applier)
+        self.assertIn("ParsekKeyBindings.TOGGLE_MENUS = binding;", applier)
+        self.assertIn("GameSettings.SaveSettings();", applier)
+        self.assertIn("PostMessage(", native)
+        self.assertIn("internal const uint WmKeyDown = 0x0100;", native)
+        self.assertIn("internal const uint WmKeyUp = 0x0101;", native)
+        # A key posted down never outlives its command.
+        addon = self._source("TestCommands", "ParsekTestCommandAddon.cs")
+        clear = addon[addon.index("private void ClearTwoPhase()"):]
+        self.assertIn("ResetMenusKeyState();", clear[:clear.index("\n        }\n")])
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.MENUSKEY_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_menus_key_step
+        self.assertEqual([], v(0, {"op": "status"}))
+        self.assertEqual([], v(0, {"op": "press", "key": "Y"}))
+        self.assertEqual([], v(0, {"op": "press", "key": "F12"}))
+        self.assertEqual([], v(0, {"op": "bind", "primary": "K"}))
+        self.assertEqual([], v(0, {"op": "bind", "primary": "Y", "secondary": "None"}))
+        self.assertIn("menuskey-op-arg-missing", v(0, {"key": "Y"})[0])
+        self.assertIn("menuskey-op-arg-invalid", v(0, {"op": "toggle"})[0])
+        self.assertIn("menuskey-key-arg-missing", v(0, {"op": "press"})[0])
+        for bad in ("y", "Space", "None", "89", "F13"):
+            with self.subTest(key=bad):
+                self.assertIn("menuskey-key-arg-invalid", v(0, {"op": "press", "key": bad})[0])
+        self.assertIn("menuskey-primary-arg-missing", v(0, {"op": "bind"})[0])
+        self.assertIn("menuskey-primary-arg-invalid", v(0, {"op": "bind", "primary": "None"})[0])
+        self.assertIn("menuskey-primary-arg-invalid", v(0, {"op": "bind", "primary": "K,L"})[0])
+        self.assertIn("menuskey-secondary-arg-invalid",
+                      v(0, {"op": "bind", "primary": "K", "secondary": ""})[0])
+        errs = v(0, {"op": "status", "key": "Y"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+        errs = v(0, {"op": "press", "key": "Y", "primary": "K"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
 

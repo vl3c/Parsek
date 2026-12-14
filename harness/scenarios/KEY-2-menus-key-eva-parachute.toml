@@ -1,0 +1,100 @@
+schema = 1
+id = "KEY-2-menus-key-eva-parachute"
+tier = "operator"
+# THE PARSEK MENUS KEY ON AN EVA KERBAL WHEN IT IS ALSO STOCK'S PARACHUTE KEY (todo
+# PARSEK-MENUS-KEY, owner ruling 2026-12-14).
+#
+# While a kerbal on EVA is flown and the Parsek menus key is also stock's Deploy Parachute
+# key (EVA_ChuteDeploy, P by default), stock keeps the key: the parachute opens and the
+# Parsek windows do not (ParsekToggleKeyInput reason SkipEvaParachute). This lane binds the
+# menus key to P through stock's own settings save, presses P as a real key while the kerbal
+# falls (`MenusKey op=press` posts WM_KEYDOWN / WM_KEYUP to KSP's own window, Windows only),
+# and reads both halves: stock's chute deploy (the recorder's
+# `Part event: ParachuteSemiDeployed 'kerbalEVA` line) and Parsek's skip.
+#
+# HOST: EVA-4-atmo-chute's flight, reused as it stands (fixture, mission, parameters and
+# the EvaExit step), up to the moment EVA-4 hands the chute to EvaChuteDeploy. Here the
+# key press deploys it instead; EvaChuteDeploy cannot follow (it refuses a chute that is
+# no longer stowed), so the lane does not wait for the landing: it watches 8 s of the
+# descent at 1x for the semi-deploy line, binds Y back and commits the tree mid-air.
+#
+# NEVER FLOWN. Every expectation is written from the code and from EVA-4's flights, not
+# measured here. The recording count is EVA-4's tree shape (the pod's launch recording,
+# the pod after the EVA and the kerbal) and assumes a mid-air commit keeps it.
+description = "The Parsek menus key bound to P and pressed as a real key while an EVA kerbal falls: stock deploys the kerbal's parachute and the Parsek windows stay closed."
+instanceProfile = "stock-minimal"
+tags = ["ui", "menus-key", "eva", "chute", "KEY-2", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "eva4_atmo_chute"
+
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "true" },  expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { phase = "mission",                                                    expect = "MISSION-OK", budget = 900 },
+  { cmd = "EvaExit",        args = { release = "true", minStandoffMeters = "30", standoffFloorAltMeters = "500" }, expect = "OK", budget = 120 },
+  { cmd = "MenusKey",       args = { op = "bind", primary = "P" },        expect = "OK" },
+  { cmd = "MenusKey",       args = { op = "press", key = "P" }, label = "pressp", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${pressp.ut+8}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MenusKey",       args = { op = "status" },                     expect = "OK" },
+  { cmd = "MenusKey",       args = { op = "bind", primary = "Y" },        expect = "OK" },
+  { cmd = "StopRecording",                                                expect = "OK" },
+  { cmd = "CommitTree",                                                   expect = "OK" },
+  { cmd = "FlushAndQuit",                                                 expect = "OK" },
+]
+
+[driver.missionParams]
+throttle              = 1.0
+apoapsisWindowMeters  = { min = 6000, max = 30000 }
+craftChuteArmMaxRateMps       = 30
+craftChuteFullDeployAltMeters = 2500
+evaWindowMaxAltMeters = 2100
+evaWindowMinAltMeters = 700
+evaMaxDescentRateMps  = 25
+ascentTimeoutSeconds  = 90
+coastTimeoutSeconds   = 180
+descentTimeoutSeconds = 240
+
+[dimensionsCovered]
+D5  = ["eva-branch"]          # asserted: "Tree branch created: type=EVA"
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required  = ["Recording started",
+             "Tree branch created: type=EVA",
+             "evaexit complete",
+             "\\[Parsek\\]\\[INFO\\]\\[ToggleKey\\] Parsek menus key saved: P/None reason=stock-settings-save",
+             "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] menuskey bind key=P/None stored=P/None",
+             "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] menuskey press key=P seen=true frames=[0-9]+ menus=closed scene=FLIGHT",
+             "\\[Parsek\\]\\[VERBOSE\\]\\[ToggleKey\\] Parsek menus key ignored: scene=FLIGHT key=P/None reason=SkipEvaParachute",
+             "Part event: ParachuteSemiDeployed 'kerbalEVA",
+             "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] menuskey status key=P/None menus=closed scene=FLIGHT stored=P/None",
+             "\\[Parsek\\]\\[INFO\\]\\[ToggleKey\\] Parsek menus key saved: Y/None reason=stock-settings-save",
+             "Recording stopped",
+             "committree committed=true"]
+forbidden = ["\\[Parsek\\]\\[ERROR\\]",
+             "Parsek menus key pressed: ",
+             "Failed to apply patch (AddParsekRowPatch|ParsekRowAccessorPatch|SaveParsekKeyPatch|ResetParsekKeyPatch)"]
+
+[runtime]
+budgetSeconds = 1920
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

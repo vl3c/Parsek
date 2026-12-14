@@ -790,6 +790,12 @@ the updates below record how each verb arrived.
 > `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
 > Full contract below (`#### MemoryProbe`).
 
+> Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
+> table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
+> pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
+> rebound as stock's Settings Apply rebinds it, and read (todo PARSEK-MENUS-KEY, lanes KEY-1 /
+> KEY-2). Full contract below (`#### MenusKey`).
+
 > Update (CheatTeleport, 2026-12-08): one ADDITIVE verb, `CheatTeleport op=orbit body= sma=
 > [confirm=]`, taking the table to **74 implemented / 4 reserved** (FrameProbe took it to 73). A player's Set Orbit teleport
 > through the teleport test mode's player scope and intercept, so its confirm dialog opens as for
@@ -6012,6 +6018,54 @@ call is made before it, as a mod's would be). SINGLE-PHASE: once the call return
 bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
 (`from` / `to` the active vessel's main body before and after the call).
 
+#### MenusKey (additive; the Parsek menus key pressed as a real key, rebound, read)
+
+`cmd=MenusKey op=press key=<KeyCode> | op=bind primary=<KeyCode> [secondary=<KeyCode|None>] |
+op=status`, `RequiresGameLoaded`, world-mutating (todo PARSEK-MENUS-KEY, lanes KEY-1 / KEY-2).
+The menus key's contract is its READ (the host's `KeyBinding.GetKeyDown`, its skip rules and
+every stock reader of the same key), so the verb presses the key the way a keyboard does instead
+of calling the toggle. A key is a `KeyCode` member NAME, exact and case-sensitive (a number or a
+comma list is refused).
+
+**op=press** (TWO-PHASE, default 60 s budget, Windows only). `key=` must be A-Z, Alpha0-Alpha9 or
+F1-F12 (virtual keys 0x41-0x5A, 0x30-0x39, 0x70-0x7B; `TestCommandMenusKey.TryMapVirtualKey`).
+The applier finds KSP's own top-level window by pid (`OwnProcessWindowFinder.FindOwnWindow`) and
+posts `WM_KEYDOWN` with `wParam` the virtual key and `lParam` repeat count 1 plus the scan code
+from `MapVirtualKey` (`MenusKeyNative`); posting takes no focus. Each Update it reads
+`Input.GetKeyDown(code) || Input.GetKey(code)`; once the key reads held, or after 120 polls, it
+posts `WM_KEYUP` (previous-state and transition bits set), then waits at most 120 polls for the
+key to read released. A key posted down is always posted up again, by the poll or by
+`ClearTwoPhase` (`ResetMenusKeyState`). OK payload `op key vk seen=true frames releaseFrames
+menus=open|closed binding scene` (`menus` the scene host's main window after the press, `frames`
+the polls to the key-down read). ERROR `menuskey-key-not-seen` when Unity never read the key
+(the lane then reds plainly instead of reading as a press Parsek ignored), `menuskey-key-not-
+released` when it never read the release. Line `menuskey press key= seen= frames= menus= scene=
+[reason=]` (Info on OK, Error otherwise).
+
+**op=bind** (SINGLE-PHASE): builds a binding from `primary=` (not `None`) and `secondary=`
+(absent is `None`), assigns it to `ParsekKeyBindings.TOGGLE_MENUS` (the field stock's Settings
+row writes) and calls stock's `GameSettings.SaveSettings()`, whose Parsek postfix stores the key
+(`Parsek menus key saved: K/None reason=stock-settings-save`, only when the stored value
+changes), exactly as Settings Apply does. OK `op=bind key=<P/S> stored=<P/S or ->`; line
+`menuskey bind key= stored=`.
+
+**op=status** (SINGLE-PHASE, read-only): OK `op=status key=<binding> menus=open|closed scene=
+stored=<P/S or ->`; line `menuskey status key= menus= scene= stored=`.
+
+**Refusals** (REJECTED, Warn `menuskey rejected reason=`): `menuskey-op-arg-missing`,
+`-op-arg-invalid`, `-key-arg-missing`, `-key-arg-invalid`, `-primary-arg-missing`,
+`-primary-arg-invalid`, `-secondary-arg-invalid` (the spec's fault, `driver-arg`),
+`menuskey-wrong-scene` (press and status run only in FLIGHT, map view included, and at the Space
+Center, the scenes whose host reads the key; no scene requirement kind names exactly those two,
+so the dispatcher row is `RequiresGameLoaded` and the executor refuses), `menuskey-not-windows`,
+`menuskey-window-not-found` (`driver-gate`); ERROR `menuskey-post-failed` when the key-down post
+failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
+`MenusKeyNative`, xUnit `TestCommandMenusKeyTests`, mirrored by `MenusKeySourceSyncTests`
+(`MENUSKEY_REASONS`, `MENUSKEY_PRESS_KEYS`, `validate_menus_key_step`).
+
+**Unproven:** whether Unity's legacy input reads a posted (not sent) key message on every build
+the harness flies, focused or not; the first KEY-1 flight answers it.
+
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
 **Why.** Owner ruling 2026-10-24: a kerbal leaving an external command seat ends as a vehicle and
@@ -6759,6 +6813,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `Recover` | 120 s | TWO-PHASE, the `ExitToSpaceCenter` size: stock's save, the Space Center load and the 8-frame delay before `VesselRetrieval.recoverVessels`; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
 | `CheatTeleport` | 240 s | TWO-PHASE with `confirm=1`: the return save's write, the entry reload's flight start, stock's PostInit and the unpack wait (at most 10 s); unmeasured; NOT a `DEFERRED_SEAM_VERB` |
+| `MenusKey` | (default) 60 s | TWO-PHASE for `op=press` only: at most 120 polls for the key-down read and 120 for the release, a few frames when the post lands; the completion answers ERROR `menuskey-key-not-seen` / `-key-not-released` before the budget runs out; NOT a `DEFERRED_SEAM_VERB` |
 | `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |

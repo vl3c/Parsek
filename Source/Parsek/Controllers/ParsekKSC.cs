@@ -413,7 +413,7 @@ namespace Parsek
             // there is any committed recording to play back.
             ParsekUI.ApplyPendingUiComplexityModeIfAny();
 
-            // The Parsek menus key (stock Settings > Input, default P), ahead of every
+            // The Parsek menus key (stock Settings > Input, default Y), ahead of every
             // early-out below: it works whether or not anything plays back.
             HandleParsekMenusKey();
 

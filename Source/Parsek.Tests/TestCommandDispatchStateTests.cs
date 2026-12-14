@@ -89,6 +89,7 @@ namespace Parsek.Tests
             public void PlaceBeside(ParsedCommand cmd) => Calls.Add("PlaceBeside");
             public void CleanVessel(ParsedCommand cmd) => Calls.Add("CleanVessel");
             public void CheatTeleport(ParsedCommand cmd) => Calls.Add("CheatTeleport");
+            public void MenusKey(ParsedCommand cmd) => Calls.Add("MenusKey");
             public void DumpMapGeometry(ParsedCommand cmd) => Calls.Add("DumpMapGeometry");
             public void MapCamera(ParsedCommand cmd) => Calls.Add("MapCamera");
             public void PartParitySweep(ParsedCommand cmd) => Calls.Add("PartParitySweep");
@@ -258,6 +259,9 @@ namespace Parsek.Tests
         [InlineData("CleanVessel", "RequiresFlight")]
         // CheatTeleport teleports the active vessel in FLIGHT.
         [InlineData("CheatTeleport", "RequiresFlight")]
+        // MenusKey: any loaded game; press / status refuse outside FLIGHT and the Space
+        // Center in the executor (menuskey-wrong-scene).
+        [InlineData("MenusKey", "RequiresGameLoaded")]
         // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); FLIGHT with
         // the map closed is the executor's typed REJECTED (map-view-closed).
         [InlineData("DumpMapGeometry", "RequiresMapScene")]
@@ -348,6 +352,7 @@ namespace Parsek.Tests
             fake.PlaceBeside(cmd);
             fake.CleanVessel(cmd);
             fake.CheatTeleport(cmd);
+            fake.MenusKey(cmd);
 
             // One interface method per implemented v1 verb, no more, no less.
             var interfaceMethods = typeof(ITestCommandExecutor).GetMethods();

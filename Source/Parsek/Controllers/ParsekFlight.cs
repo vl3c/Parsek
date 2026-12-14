@@ -3422,7 +3422,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The Parsek menus key (stock Settings > Input, default P): a press does what a click
+        /// The Parsek menus key (stock Settings > Input, default Y): a press does what a click
         /// on the toolbar button does. Opening goes through the button so its icon follows;
         /// closing takes the main window's Close path, which closes every Parsek window and
         /// turns the button off.
