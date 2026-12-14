@@ -169,6 +169,8 @@ All notable changes to Parsek are documented here.
   message why; orbits, transfers and resting ghosts warp at any rate. (WATCH-WARP-CAP)
 - **The watch camera holds steady:** it no longer spins with the ship, Horizon stays level, Free
   stays on the stars, and it turns to a new SOI's body. (REWATCH-CAMERA-FRAME-SWINGS)
+- **The watch camera no longer turns by itself after launch;** it goes to Free above the air or
+  high over an airless moon, and back to Horizon on the way down. (WATCH-CAMERA-MOVES-BY-ITSELF)
 - **A rewatch moves on to the next mission vessel still flying** after a countdown, and ends only
   when none is left; a crash plays its explosion first. (REWATCH-WHOLE-MISSION-END)
 - **In a rewatch [ and ] step to the next / previous mission vessel,** dropping warp to 1x first;

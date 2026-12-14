@@ -3560,8 +3560,6 @@ namespace Parsek
         internal static (int newIndex, string newId) ComputeWatchIndexAfterDelete(
             int watchedIndex, string watchedId, int deletedIndex, List<Recording> recordings) =>
             WatchModeController.ComputeWatchIndexAfterDelete(watchedIndex, watchedId, deletedIndex, recordings);
-        internal static bool ShouldAutoHorizonLock(bool hasAtmosphere, double atmosphereDepth, double altitude) =>
-            WatchModeController.ShouldAutoHorizonLock(hasAtmosphere, atmosphereDepth, altitude);
         internal static bool ShouldUseSurfaceRelativeWatchHeading(
             bool hasAtmosphere, double atmosphereDepth, double altitude) =>
             WatchModeController.ShouldUseSurfaceRelativeWatchHeading(

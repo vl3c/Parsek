@@ -7,16 +7,6 @@ namespace Parsek
         // === Horizon-locked camera mode — pure static methods ===
 
         /// <summary>
-        /// Determines whether the camera should auto-select horizon-locked mode
-        /// based on altitude relative to the body's atmosphere or surface threshold.
-        /// </summary>
-        internal static bool ShouldAutoHorizonLock(bool hasAtmosphere, double atmosphereDepth, double altitude)
-        {
-            return DistanceThresholds.GhostFlight.ShouldAutoHorizonLock(
-                hasAtmosphere, atmosphereDepth, altitude);
-        }
-
-        /// <summary>
         /// Atmospheric watch mode should follow surface-relative prograde.
         /// Outside the atmosphere, preserve the existing playback/inertial heading.
         /// </summary>

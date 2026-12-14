@@ -562,9 +562,7 @@ namespace Parsek.Tests
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 289);
+                WatchAltitudeZone.Descent);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, result);
         }
@@ -575,9 +573,7 @@ namespace Parsek.Tests
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 71000);
+                WatchAltitudeZone.Above);
 
             Assert.Equal(WatchCameraMode.Free, result);
         }
@@ -588,9 +584,7 @@ namespace Parsek.Tests
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: true,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 150);
+                WatchAltitudeZone.Descent);
 
             Assert.Equal(WatchCameraMode.Free, result);
         }
@@ -601,16 +595,12 @@ namespace Parsek.Tests
             WatchCameraMode aboveAtmosphere = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 71000,
+                WatchAltitudeZone.Above,
                 preserveMode: true);
             WatchCameraMode belowAtmosphere = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 250,
+                WatchAltitudeZone.Descent,
                 preserveMode: true);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, aboveAtmosphere);
@@ -619,25 +609,18 @@ namespace Parsek.Tests
             WatchCameraMode normalAutoMode = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 71000,
+                WatchAltitudeZone.Above,
                 preserveMode: false);
             Assert.Equal(WatchCameraMode.Free, normalAutoMode);
         }
 
         [Fact]
-        public void ShouldRunAutomaticWatchCameraModeSelection_SuppressedAfterChainTransfer()
+        public void ResolveSwitchCameraMode_AirlessLowOrbit_StartsFree()
         {
-            Assert.True(WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(
-                userModeOverride: false,
-                suppressAutoModeAfterChainTransfer: false));
-            Assert.False(WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(
-                userModeOverride: true,
-                suppressAutoModeAfterChainTransfer: false));
-            Assert.False(WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(
-                userModeOverride: false,
-                suppressAutoModeAfterChainTransfer: true));
+            Assert.Equal(WatchCameraMode.Free, WatchModeController.ResolveSwitchCameraMode(
+                WatchCameraMode.HorizonLocked, userModeOverride: false, WatchAltitudeZone.LowOrbit));
+            Assert.Equal(WatchCameraMode.Free, WatchModeController.ResolveSwitchCameraMode(
+                WatchCameraMode.HorizonLocked, userModeOverride: false, WatchAltitudeZone.Unknown));
         }
 
         [Fact]
@@ -658,9 +641,7 @@ namespace Parsek.Tests
 
             WatchCameraTransitionState result = WatchModeController.PrepareFreshWatchCameraState(
                 currentState,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 289);
+                WatchAltitudeZone.Descent);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, result.Mode);
             Assert.Equal(WatchMode.EntryDistance, result.Distance);
@@ -685,9 +666,7 @@ namespace Parsek.Tests
 
             WatchCameraTransitionState result = WatchModeController.PrepareFreshWatchCameraState(
                 currentState,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 71000);
+                WatchAltitudeZone.Above);
 
             Assert.Equal(WatchCameraMode.Free, result.Mode);
             Assert.Equal(WatchMode.EntryDistance, result.Distance);
