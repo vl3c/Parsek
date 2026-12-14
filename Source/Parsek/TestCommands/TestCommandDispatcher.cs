@@ -354,6 +354,8 @@ namespace Parsek.TestCommands
         void CleanVessel(ParsedCommand cmd);
         // ----- CheatTeleport (a player Set Orbit teleport through the teleport test mode's dialog) -----
         void CheatTeleport(ParsedCommand cmd);
+        // ----- MenusKey (the Parsek menus key pressed as a real key, rebound, read) -----
+        void MenusKey(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -842,6 +844,11 @@ namespace Parsek.TestCommands
                 ["CleanVessel"] = VerbSceneRequirement.RequiresFlight,
                 // CheatTeleport: RequiresFlight, the Set Orbit page teleports the active vessel.
                 ["CheatTeleport"] = VerbSceneRequirement.RequiresFlight,
+                // MenusKey: RequiresGameLoaded (no kind names FLIGHT or the Space Center
+                // alone); the executor refuses press / status outside those two scenes
+                // (menuskey-wrong-scene). Default 60 s budget: a press answers within a few
+                // frames, at most twice TestCommandMenusKey's 120-frame poll limit.
+                ["MenusKey"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the

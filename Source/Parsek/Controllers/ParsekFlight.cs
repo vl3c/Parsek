@@ -1432,13 +1432,16 @@ namespace Parsek
 
             toolbarControl = gameObject.AddComponent<ToolbarControl>();
             toolbarControl.AddToAllToolbars(
-                () => { showUI = true; },
+                // A show reopens the layout the last hide remembered (ParsekWindowLayout).
+                () => ShowParsekWindowsFromToolbar(),
                 // The toolbar button closes the main window like its Close button, so every
-                // Parsek window closes with it. Skipped when the main window was already
-                // closed: CloseMainWindow's SetFalse fires this callback too.
+                // Parsek window closes with it, remembering the layout for the next show.
+                // Skipped when the main window was already closed: CloseMainWindow's SetFalse
+                // fires this callback too.
                 () =>
                 {
                     bool wasShown = showUI;
+                    if (wasShown) ui?.RememberLayout("toolbar", windowRect);
                     showUI = false;
                     if (wasShown) ui?.CloseAllSubWindows("toolbar");
                 },
@@ -1455,6 +1458,7 @@ namespace Parsek
                 if (toolbarControl != null) toolbarControl.SetFalse();
             };
             ui.MainWindowId = GetInstanceID;
+            ParsekWindowsHost.Register(this, HideParsekWindows, ShowParsekWindows);
         }
 
         void Update()
@@ -1797,6 +1801,7 @@ namespace Parsek
             RecordingStore.CommittedRecordingInserted -= OnCommittedRecordingInserted;
             PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("ParsekFlight destroyed");
 
+            ParsekWindowsHost.Unregister(this);
             if (toolbarControl != null)
             {
                 ParsekLog.Info("Flight", "OnDestroy: destroying toolbar control");
@@ -3422,7 +3427,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The Parsek menus key (stock Settings > Input, default P): a press does what a click
+        /// The Parsek menus key (stock Settings > Input, default Y): a press does what a click
         /// on the toolbar button does. Opening goes through the button so its icon follows;
         /// closing takes the main window's Close path, which closes every Parsek window and
         /// turns the button off.
@@ -3434,16 +3439,67 @@ namespace Parsek
                 return;
             bool wasShown = showUI;
             if (wasShown)
-            {
-                if (ui != null) ui.CloseAllWindows("key");
-                else showUI = false;
-            }
+                HideParsekWindows("key");
             else
             {
-                toolbarControl.SetTrue(true);
+                showViaForLayout = "key";
+                try { toolbarControl.SetTrue(true); }
+                finally { showViaForLayout = null; }
                 if (!showUI) showUI = true;
             }
             ParsekToggleKeyInput.LogToggle("FLIGHT", wasShown, showUI);
+        }
+
+        // The show path's name in the layout log: "key" while the menus key presses the
+        // toolbar button, "toolbar" for a click.
+        private string showViaForLayout;
+
+        /// <summary>
+        /// The toolbar button's show (a click, or the menus key pressing it): raises the main
+        /// window and reopens the layout the last hide remembered. Only when it was hidden,
+        /// so a repeated show never reopens anything.
+        /// </summary>
+        private void ShowParsekWindowsFromToolbar()
+        {
+            bool wasShown = showUI;
+            showUI = true;
+            if (!wasShown && ui != null)
+                ui.RestoreRememberedLayout(showViaForLayout ?? "toolbar", ref windowRect);
+        }
+
+        /// <summary>
+        /// Hides the Parsek windows the way the menus key does: remembers the layout, then
+        /// closes the main window and every Parsek window with it. False when they were not
+        /// shown (nothing remembered, nothing closed).
+        /// </summary>
+        internal bool HideParsekWindows(string via)
+        {
+            if (!showUI)
+                return false;
+            if (ui != null)
+            {
+                ui.RememberLayout(via, windowRect);
+                ui.CloseAllWindows(via);
+            }
+            else
+                showUI = false;
+            if (showUI)
+                ParsekLog.Warn(ParsekWindowLayout.Tag, "Parsek windows hide did not close the main window: via=" + (via ?? "unknown"));
+            return true;
+        }
+
+        /// <summary>Shows the Parsek windows the way the menus key does (the toolbar button's
+        /// own path), reopening the remembered layout. False when they were already shown
+        /// or the scene has no toolbar button.</summary>
+        internal bool ShowParsekWindows(string via)
+        {
+            if (showUI || toolbarControl == null)
+                return false;
+            showViaForLayout = via;
+            try { toolbarControl.SetTrue(true); }
+            finally { showViaForLayout = null; }
+            if (!showUI) showUI = true;
+            return true;
         }
 
         // F2 (stock's onHideUI / onShowUI): the rewatch overlay hides with the game's UI.

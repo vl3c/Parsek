@@ -1116,6 +1116,17 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     vessel on the timeline and the recorder sees it; single-phase OK `op= body= sma=
     #     vessel= from= to= ut=`; confirm=1 refused.
     "CheatTeleport",
+    # ADDITIVE (74 -> 75 implemented, reserved unchanged at 4), todo PARSEK-MENUS-KEY:
+    #   MenusKey op=press key=<KeyCode: A-Z, Alpha0-Alpha9, F1-F12> | op=bind
+    #     primary=<KeyCode> [secondary=<KeyCode|None>] | op=status, any scene with a loaded
+    #     game (press / status refuse outside FLIGHT and the Space Center,
+    #     menuskey-wrong-scene). press is TWO-PHASE, 60 s, Windows only: WM_KEYDOWN /
+    #     WM_KEYUP posted to KSP's own window, OK `op=press key= vk= seen=true frames=
+    #     releaseFrames= menus=open|closed binding= scene=` once Unity read the key down and
+    #     up, ERROR menuskey-key-not-seen when it never did. bind sets the binding and calls
+    #     stock's GameSettings.SaveSettings (OK `op=bind key= stored=`); status reads (OK
+    #     `op=status key= menus= scene= stored=`). World-mutating.
+    "MenusKey",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1803,6 +1814,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # CheatTeleport writes the return save, reloads the flight off the timeline and moves the
     # active vessel into a new orbit.
     "CheatTeleport": TAIL_ROLE_WORLD_MUTATING,
+    # MenusKey stores a setting (op=bind) and posts a key stock also reads (op=press: P
+    # deploys an EVA kerbal's parachute).
+    "MenusKey": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2070,6 +2084,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # CheatTeleport is `recording`: its OK is "the teleport test mode replayed the teleport
     # off the timeline", a Parsek claim, never a mission outcome.
     "CheatTeleport": POST_MISSION_ROLE_RECORDING,
+    # MenusKey is `recording`: its OK is "Unity read the key, and the Parsek menus are open /
+    # closed after it", a Parsek claim, never a mission outcome.
+    "MenusKey": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -6261,6 +6278,90 @@ CHEATTELEPORT_ERROR_REASONS: Tuple[str, ...] = (
 )
 
 
+# MenusKey: mirrored from TestCommands/TestCommandMenusKey.cs (MenusKeySourceSyncTests).
+# `op=press key=` | `op=bind primary= [secondary=]` | `op=status`; a key is a KeyCode member
+# NAME (case-sensitive), press takes only A-Z, Alpha0-Alpha9 and F1-F12.
+MENUSKEY_VERB = "MenusKey"
+MENUSKEY_OP_KEY = "op"
+MENUSKEY_KEY_KEY = "key"
+MENUSKEY_PRIMARY_KEY = "primary"
+MENUSKEY_SECONDARY_KEY = "secondary"
+MENUSKEY_OPS: Tuple[str, ...] = ("press", "bind", "status")
+MENUSKEY_ARG_KEYS: Tuple[str, ...] = ("op", "key", "primary", "secondary")
+MENUSKEY_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
+    "press": ("op", "key"),
+    "bind": ("op", "primary", "secondary"),
+    "status": ("op",),
+}
+MENUSKEY_PRESS_KEYS: Tuple[str, ...] = (
+    tuple(chr(c) for c in range(ord("A"), ord("Z") + 1))
+    + tuple("Alpha%d" % d for d in range(10))
+    + tuple("F%d" % f for f in range(1, 13)))
+MENUSKEY_REASONS: Tuple[str, ...] = (
+    "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
+    "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
+    "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",
+    "menuskey-secondary-arg-invalid", "menuskey-wrong-scene",
+    "menuskey-not-windows", "menuskey-window-not-found",
+    "menuskey-post-failed",
+)
+MENUSKEY_ERROR_REASONS: Tuple[str, ...] = (
+    "menuskey-key-not-seen", "menuskey-key-not-released",
+)
+
+
+def _menus_key_name_shape_ok(raw: str) -> bool:
+    """A KeyCode member name can only be letters and digits starting with a letter; the C#
+    side checks membership (``Enum.IsDefined``), which the harness cannot."""
+    return bool(raw) and raw[0].isalpha() and raw.isalnum() and raw.isascii()
+
+
+def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``MenusKey`` step: ``op=press|bind|status`` REQUIRED;
+    press REQUIRES ``key=`` from ``MENUSKEY_PRESS_KEYS``; bind REQUIRES ``primary=`` (a key name,
+    not ``None``) and takes an optional ``secondary=``; no key another op reads."""
+    errors: List[str] = []
+    op = step_args.get(MENUSKEY_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "menuskey-op-arg-missing" % (index, MENUSKEY_OP_KEY, MENUSKEY_VERB))
+        return errors
+    op = str(op)
+    if op not in MENUSKEY_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "menuskey-op-arg-invalid" % (index, MENUSKEY_OP_KEY, op, ", ".join(MENUSKEY_OPS)))
+        return errors
+    if op == "press":
+        key = step_args.get(MENUSKEY_KEY_KEY)
+        if key is None or str(key) == "":
+            errors.append("driver.steps[%d].args.%s: op=press REQUIRES it; the seam answers "
+                          "REJECTED menuskey-key-arg-missing" % (index, MENUSKEY_KEY_KEY))
+        elif str(key) not in MENUSKEY_PRESS_KEYS:
+            errors.append("driver.steps[%d].args.%s: %r is not a key op=press can post (A-Z, "
+                          "Alpha0-Alpha9, F1-F12); the seam answers REJECTED menuskey-key-arg-invalid"
+                          % (index, MENUSKEY_KEY_KEY, key))
+    elif op == "bind":
+        primary = step_args.get(MENUSKEY_PRIMARY_KEY)
+        if primary is None or str(primary) == "":
+            errors.append("driver.steps[%d].args.%s: op=bind REQUIRES it; the seam answers "
+                          "REJECTED menuskey-primary-arg-missing" % (index, MENUSKEY_PRIMARY_KEY))
+        elif str(primary) == "None" or not _menus_key_name_shape_ok(str(primary)):
+            errors.append("driver.steps[%d].args.%s: %r is not a key name other than None; the "
+                          "seam answers REJECTED menuskey-primary-arg-invalid"
+                          % (index, MENUSKEY_PRIMARY_KEY, primary))
+        secondary = step_args.get(MENUSKEY_SECONDARY_KEY)
+        if secondary is not None and not _menus_key_name_shape_ok(str(secondary)):
+            errors.append("driver.steps[%d].args.%s: %r is not a key name (None included); the "
+                          "seam answers REJECTED menuskey-secondary-arg-invalid"
+                          % (index, MENUSKEY_SECONDARY_KEY, secondary))
+    known = MENUSKEY_ARG_KEYS_BY_OP[op]
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
+                      "ignored" % (index, MENUSKEY_VERB, op, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
     non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
@@ -10231,6 +10332,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
             if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
                 continue
+            # MenusKey reads its own `op=` (press|bind|status); validate_menus_key_step checks it.
+            if cmd == MENUSKEY_VERB and arg_key in MENUSKEY_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -10308,6 +10412,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_clean_vessel_step(i, step_args))
         elif cmd == CHEATTELEPORT_VERB:
             errors.extend(validate_cheat_teleport_step(i, step_args))
+        elif cmd == MENUSKEY_VERB:
+            errors.extend(validate_menus_key_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -15195,6 +15301,20 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cheatteleport-sma-below-surface": "driver-gate",
     "cheatteleport-refused": "driver-gate",
     "cheatteleport-not-intercepted": "driver-gate",
+    # MenusKey: a malformed arg is the SPEC's fault; the wrong scene, a non-Windows host, no
+    # game window or a refused post is a live state the press would not act in
+    # (MenusKeySourceSyncTests).
+    "menuskey-op-arg-missing": "driver-arg",
+    "menuskey-op-arg-invalid": "driver-arg",
+    "menuskey-key-arg-missing": "driver-arg",
+    "menuskey-key-arg-invalid": "driver-arg",
+    "menuskey-primary-arg-missing": "driver-arg",
+    "menuskey-primary-arg-invalid": "driver-arg",
+    "menuskey-secondary-arg-invalid": "driver-arg",
+    "menuskey-wrong-scene": "driver-gate",
+    "menuskey-not-windows": "driver-gate",
+    "menuskey-window-not-found": "driver-gate",
+    "menuskey-post-failed": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -16100,6 +16220,10 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
+    "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
+    "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",
+    "menuskey-secondary-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",

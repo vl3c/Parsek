@@ -462,6 +462,16 @@ default = "process"
 reason = "the Esc key's window order: draw frames and front ranks keyed by IMGUI window id; a window not drawn within OpenMaxFrameAge frames reads as closed, so no load or scene change needs to clear it"
 
 [[type]]
+name = "Parsek.ParsekWindowLayout"
+default = "process"
+reason = "the Parsek window layout a hide remembered per scene host (flight, Space Center), used up by the next show; a player's window arrangement, not save state, so no load clears it"
+
+[[type]]
+name = "Parsek.ParsekWindowsHost"
+default = "scene"
+reason = "the scene host (ParsekFlight / ParsekKSC) that owns the Parsek windows, registered when it builds its toolbar button and unregistered in its OnDestroy"
+
+[[type]]
 name = "Parsek.ParsekKeyBindings"
 default = "process"
 reason = "the Parsek menus key binding, install-wide like stock's own GameSettings bindings: read once from settings.cfg, written by the stock Settings screen; a load never resets it"
