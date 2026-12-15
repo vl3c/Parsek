@@ -114,7 +114,12 @@ namespace Parsek
         private float stillRefPitch, stillRefHdg;
         private Transform stillRefTarget;
         private WatchCameraMode stillRefMode;
-        private int cameraSetPointFrame = -10;
+        private int cameraSetPointFrame = FarWatchCameraCarry.NoSetPointFrame;
+
+        // The far watch's mode ease under way (7.7): V or stock's rule on the ghost changed the
+        // watch camera mode, the drone's frame flipped at once and the view eases in it.
+        private WatchCameraEaseState modeEase;
+        private Transform modeEaseTarget;
 
         // The camera as the last LateUpdate left it, for a V press: the near watch's own toggle
         // restore moves the camera before the far watch sees the press.
@@ -153,6 +158,7 @@ namespace Parsek
             soiSwingLastBody = null;
             soiLastOffsetValid = false;
             soiSwingActive = false;
+            StopModeEase("new-far-watch");
         }
 
         /// <summary>
@@ -208,6 +214,7 @@ namespace Parsek
                 {
                     ParsekLog.Info(CameraTag, "far watch camera frame released to stock: autoMode=" + stockMode
                         + (running ? " (no ghost watched)" : " (far watch not running)"));
+                    StopModeEase("frame-released");
                 }
                 droneFrameHoldActive = false;
                 lastHeldDroneFrameKey = null;
@@ -235,9 +242,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A V press during a far watch that holds the drone's frame (7.7, owner 2026-12-13): the
-        /// held frame follows the mode (HorizonLocked the ghost's horizon, Free the stars), and each
-        /// mode keeps its own angles in its frame. The angles the player leaves (as the last
+        /// A watch camera mode change (a V press, or stock's rule on the ghost) during a far watch
+        /// that holds the drone's frame (7.7, owner 2026-12-13): the held frame follows the mode
+        /// (HorizonLocked the ghost's horizon, Free the stars), and each mode keeps its own angles
+        /// in its frame. The frame flips at once and the view eases from the one on screen to the
+        /// new mode's angles over stock's blend time (owner 2026-12-14 21:24Z,
+        /// <see cref="WatchCameraModeEase"/>). The angles the player leaves (as the last
         /// LateUpdate left them: the near watch's toggle restore has moved the camera by now) are
         /// kept for mode <paramref name="from"/>; mode <paramref name="to"/> gets the angles the
         /// player last had in it, else the view on screen read in its frame (Free) or that view's
@@ -271,6 +281,13 @@ namespace Parsek
             float fromPitch = sampled ? viewSamplePitch : cam.camPitch;
             float fromHdg = sampled ? viewSampleHdg : cam.camHdg;
             float dist = sampled ? viewSampleDist : cam.Distance;
+            // A mode ease under way: the mode left keeps the view it was going to.
+            if (modeEase.Active && modeEase.ToMode == from)
+            {
+                fromPitch = modeEase.ToPitch;
+                fromHdg = modeEase.ToHdg;
+            }
+            StopModeEase("mode-changed");
             if (from == WatchCameraMode.HorizonLocked)
             {
                 toggleViewLockedValid = true;
@@ -290,9 +307,10 @@ namespace Parsek
             Vector3 lastOffset = soiLastOffsetValid ? soiLastOffset
                 : (pivot != null ? cam.transform.position - pivot.position : Vector3.zero);
             float onScreenPitch = cam.camPitch, onScreenHdg = cam.camHdg, onScreenDist;
-            bool onScreen = !remembered && FarWatchCameraCarry.TryDecomposeOffset(
+            bool viewRead = FarWatchCameraCarry.TryDecomposeOffset(
                 FlightGlobals.GetFoR(toFrame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS),
                 lastOffset, out onScreenPitch, out onScreenHdg, out onScreenDist);
+            bool onScreen = !remembered && viewRead;
             float toPitch, toHdg;
             FarWatchCameraCarry.ToggleTargetAngles(remembered,
                 to == WatchCameraMode.HorizonLocked ? toggleViewLockedPitch : toggleViewFreePitch,
@@ -303,19 +321,35 @@ namespace Parsek
             if (cam.mode == FlightCamera.Modes.AUTO && cam.autoMode != autoFor)
                 cam.autoMode = autoFor;
             // Stock blends between frames when its AUTO mode changes; the angles are written for
-            // the new frame, so the blend is skipped.
+            // the new frame, so the frame blend is skipped and the view eases in the new frame
+            // from the one on screen to the new mode's angles instead.
             SetFrameBlendDone(cam);
-            cam.camPitch = toPitch;
-            cam.camHdg = toHdg;
+            bool eased = viewRead && !WatchCameraModeEase.IsNegligible(onScreenPitch, onScreenHdg, toPitch, toHdg);
+            float sharpness = cam.orientationSharpness;
+            if (eased)
+            {
+                modeEase = WatchCameraModeEase.Start(ReadRealtimeCore(), WatchCameraModeEase.EaseSeconds(sharpness),
+                    from, to, onScreenPitch, onScreenHdg, toPitch, toHdg, host.WatchCameraModeChangeByPlayerForFarWatch ? "toggle" : "orbit");
+                modeEaseTarget = cam.Target;
+                cam.camPitch = onScreenPitch;
+                cam.camHdg = onScreenHdg;
+            }
+            else
+            {
+                cam.camPitch = toPitch;
+                cam.camHdg = toHdg;
+            }
             MarkCameraSetPoint();
             if (dist > 0f && !float.IsNaN(dist) && !float.IsInfinity(dist))
                 cam.SetDistance(dist);
             viewSampleValid = false;
             ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
-                "far watch camera mode toggle: from={0} to={1} frame={9} view={2} fromSource={3} fromPitch={4:F1} fromHdg={5:F1} toPitch={6:F1} toHdg={7:F1} dist={8:F1} applied=True",
+                "far watch camera mode toggle: from={0} to={1} frame={9} view={2} fromSource={3} fromPitch={4:F1} fromHdg={5:F1} toPitch={6:F1} toHdg={7:F1} dist={8:F1} applied=True eased={10}",
                 from, to, remembered ? "remembered" : (onScreen ? "on-screen" : "default"), sampled ? "last-frame" : "camera",
                 fromPitch * Mathf.Rad2Deg, fromHdg * Mathf.Rad2Deg, toPitch * Mathf.Rad2Deg, toHdg * Mathf.Rad2Deg, dist,
-                FarWatchCameraCarry.FrameToken(toFrame)));
+                FarWatchCameraCarry.FrameToken(toFrame), eased));
+            if (eased)
+                ParsekLog.Info(CameraTag, WatchCameraModeEase.FormatStartLine(modeEase, sharpness, true));
             return true;
         }
 
@@ -340,6 +374,7 @@ namespace Parsek
             if (cam.mode == FlightCamera.Modes.AUTO && cam.autoMode != autoFor)
                 cam.autoMode = autoFor;
             SetFrameBlendDone(cam);
+            StopModeEase("carry");
             Quaternion f = FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS);
             if (!FarWatchCameraCarry.TryDecomposeOffset(f, worldOffset, out pitchRad, out hdgRad, out dist))
                 return false;
@@ -622,6 +657,7 @@ namespace Parsek
                         + fromBody + " to=" + bodyName);
                     return;
                 }
+                StopModeEase("soi-turn");
                 soiSwingActive = true;
                 soiSwingStartReal = ReadRealtimeCore();
                 soiSwingFrom = dir;
@@ -659,6 +695,7 @@ namespace Parsek
         {
             TickHoldStartCarry();
             TickSoiCameraSwing();
+            TickModeEase();
             SampleCameraView();
             TickStillCheck();
             if (!cameraCheckPending)
@@ -704,6 +741,69 @@ namespace Parsek
             soiLastOffsetValid = soiLastOffset.sqrMagnitude > 1e-6f;
         }
 
+        /// <summary>
+        /// Once per frame: the far watch's mode ease writes this frame's angles (each write a set
+        /// point), and stops, keeping the view where it is, when the hold, the watch or the target
+        /// changed under it, the player turns the camera, or something else turned it.
+        /// </summary>
+        private void TickModeEase()
+        {
+            if (!modeEase.Active)
+                return;
+            FlightCamera cam = FlightCamera.fetch;
+            string stop = null;
+            if (cam == null)
+                stop = "no-camera";
+            else if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost)
+                stop = "hold-ended";
+            else if (host.WatchCameraModeForFarWatch != modeEase.ToMode)
+                stop = "mode-changed";
+            else if (cam.Target != modeEaseTarget)
+                stop = "retarget";
+            else if (ReadPlayerCameraInputCore())
+                stop = "player-input";
+            else if (WatchCameraModeEase.MovedByOther(modeEase, cam.camPitch, cam.camHdg))
+                stop = "moved";
+            if (stop != null)
+            {
+                StopModeEase(stop);
+                cameraSetPointFrame = FarWatchCameraCarry.SetPointFrameAfterModeEaseStop(
+                    stop == "moved", cameraSetPointFrame, ReadFrameCountCore());
+                return;
+            }
+            float now = ReadRealtimeCore();
+            float p, h;
+            bool done = WatchCameraModeEase.Tick(ref modeEase, now, out p, out h);
+            cam.camPitch = p;
+            cam.camHdg = h;
+            MarkCameraSetPoint();
+            if (done)
+            {
+                modeEaseTarget = null;
+                ParsekLog.Verbose(CameraTag, WatchCameraModeEase.FormatDoneLine(modeEase, now, true));
+            }
+        }
+
+        private void StopModeEase(string reason)
+        {
+            if (!modeEase.Active)
+                return;
+            modeEase.Active = false;
+            modeEaseTarget = null;
+            ParsekLog.Info(CameraTag, WatchCameraModeEase.FormatStoppedLine(modeEase, ReadRealtimeCore(), reason, true));
+        }
+
+        /// <summary>The angles the mode ease under way is going to for <paramref name="mode"/>; false with none.</summary>
+        internal bool TryGetModeEaseTarget(WatchCameraMode mode, out float pitchRad, out float hdgRad)
+        {
+            pitchRad = hdgRad = 0f;
+            if (!modeEase.Active || modeEase.ToMode != mode)
+                return false;
+            pitchRad = modeEase.ToPitch;
+            hdgRad = modeEase.ToHdg;
+            return true;
+        }
+
         /// <summary>Parsek wrote the camera's angles this frame: a set point, not a drift.</summary>
         private void MarkCameraSetPoint()
         {
@@ -718,18 +818,14 @@ namespace Parsek
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static bool ReadPlayerCameraInputCore()
         {
-            if (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2)
-                || Math.Abs(Input.GetAxis("Mouse ScrollWheel")) > 0f)
-                return true;
-            return GameSettings.CAMERA_ORBIT_UP.GetKey() || GameSettings.CAMERA_ORBIT_DOWN.GetKey()
-                || GameSettings.CAMERA_ORBIT_LEFT.GetKey() || GameSettings.CAMERA_ORBIT_RIGHT.GetKey()
-                || GameSettings.ZOOM_IN.GetKey() || GameSettings.ZOOM_OUT.GetKey();
+            return WatchCameraInput.IsPlayerTurningOrZooming();
         }
 
         /// <summary>
         /// The still check (7.7, owner 2026-12-14): once set, the held far watch's camera keeps its
-        /// angles in the held frame until a set point (a V press, an automatic mode switch, a new
-        /// target, the SOI turn, a carry Parsek writes, a frame of the player's camera input). A turn of more than
+        /// angles in the held frame until a set point (a V press, an automatic mode switch and its
+        /// ease, a new target, the SOI turn, a carry Parsek writes, a frame of the player's camera
+        /// input; <see cref="FarWatchCameraCarry.IsStillCheckSetPoint"/>). A turn of more than
         /// <see cref="FarWatchCameraCarry.StillDriftDeg"/> from the last set point with none
         /// between is logged and becomes the new
         /// reference.
@@ -744,10 +840,9 @@ namespace Parsek
             }
             WatchCameraMode mode = host.WatchCameraModeForFarWatch;
             int frame = ReadFrameCountCore();
-            bool setPoint = !stillRefValid || soiSwingActive || holdStartCarryPending
-                || ReadPlayerCameraInputCore()
-                || frame - cameraSetPointFrame <= 1
-                || cam.Target != stillRefTarget || mode != stillRefMode;
+            bool setPoint = FarWatchCameraCarry.IsStillCheckSetPoint(stillRefValid, soiSwingActive,
+                holdStartCarryPending, modeEase.Active, ReadPlayerCameraInputCore(), frame, cameraSetPointFrame,
+                cam.Target != stillRefTarget || mode != stillRefMode);
             if (!setPoint)
             {
                 float dPitch = (cam.camPitch - stillRefPitch) * Mathf.Rad2Deg;

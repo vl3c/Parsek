@@ -2280,6 +2280,14 @@ namespace Parsek
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
         internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
+
+        /// <summary>The angles the far watch's mode ease under way is going to, for mode
+        /// <paramref name="mode"/> (7.7); false with no such ease.</summary>
+        internal bool TryGetFarWatchModeEaseTarget(WatchCameraMode mode, out float pitchRad, out float hdgRad)
+        {
+            pitchRad = hdgRad = 0f;
+            return farWatch != null && farWatch.IsRunning && farWatch.TryGetModeEaseTarget(mode, out pitchRad, out hdgRad);
+        }
         /// <summary>The far watch is a Mission Rewatch's (design-mission-rewatch.md 5.4).</summary>
         internal bool IsRewatchForWatch => farWatch != null && farWatch.IsRewatch;
         internal bool IsFarWatchFollowingSettledForWatch =>
@@ -2299,6 +2307,8 @@ namespace Parsek
         internal void PressWatchCameraModeKeyForSeam() { if (watchMode.IsWatchingGhost) watchMode.ToggleCameraMode(); }
         internal string WatchCameraModeNameForFarWatch => watchMode.IsWatchingGhost ? watchMode.CurrentWatchCameraModeForFarWatch.ToString() : "none";
         internal bool WatchCameraUserOverrideForFarWatch => watchMode.UserModeOverrideForFarWatch;
+        /// <summary>Whether the watch camera's mode change under way is the player's V press (else stock's rule on the ghost).</summary>
+        internal bool WatchCameraModeChangeByPlayerForFarWatch => watchMode.LastModeChangeByPlayerForFarWatch;
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
