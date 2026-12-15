@@ -320,6 +320,20 @@ namespace Parsek
             return clamped ? min : targetAltitude;
         }
 
+        /// <summary>
+        /// The altitude an unwritten follow tick holds the drone at: where it stands, but never
+        /// under the ground plus the drone's terrain floor (<see cref="TerrainFloorMeters"/>
+        /// for a drone standing still, as a landed ghost's follow writes). Stock has already moved
+        /// the drone along its arc this tick, kilometres into the ground at a high warp.
+        /// </summary>
+        internal static double UnwrittenHoldAltitude(double altitudeM, double terrainM, bool overOcean,
+            double gravity, double tickGameSeconds)
+        {
+            bool raised;
+            return ClampAltitudeToFloor(altitudeM, terrainM, overOcean,
+                TerrainFloorMeters(0.0, tickGameSeconds, gravity), out raised);
+        }
+
         // ------------------------------------------------------------------ validation (pure)
 
         /// <summary>

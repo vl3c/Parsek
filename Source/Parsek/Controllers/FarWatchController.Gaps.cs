@@ -497,7 +497,7 @@ namespace Parsek
             double fallSeconds = FarWatchGapDecisions.SecondsToFall(clearance, vUp, g);
             double tickSeconds = TimeWarp.CurrentRate * Time.fixedDeltaTime;
             bool hold = FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisAboveGround, fallSeconds, tickSeconds);
-            double heldAltitude = FarWatchGapDecisions.UnwrittenHoldAltitude(altitude, terrain, body.ocean, g, tickSeconds);
+            double heldAltitude = CameraDrone.UnwrittenHoldAltitude(altitude, terrain, body.ocean, g, tickSeconds);
             ParsekLog.InfoRateLimited(DroneTag, "unwritten-follow-" + why + "-" + hold, string.Format(ic,
                 "follow tick wrote nothing why={0} held={1} rec=#{2} body={3} clearanceM={4:F0} periapsisAboveGroundM={5:F0} fallS={6:F1} heldClearanceM={7:F0}",
                 why, hold, index, body.bodyName, clearance, periapsisAboveGround, fallSeconds,

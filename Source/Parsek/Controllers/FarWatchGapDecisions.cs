@@ -440,20 +440,6 @@ namespace Parsek
             return !(fallSeconds > Math.Max(UnwrittenFollowFallSeconds, 2.0 * tickGameSeconds));
         }
 
-        /// <summary>
-        /// The altitude an unwritten follow tick holds the drone at: where it stands, but never
-        /// under the ground plus the drone's terrain floor (<see cref="CameraDrone.TerrainFloorMeters"/>
-        /// for a drone standing still, as a landed ghost's follow writes). Stock has already moved
-        /// the drone along its arc this tick, kilometres into the ground at a high warp.
-        /// </summary>
-        internal static double UnwrittenHoldAltitude(double altitudeM, double terrainM, bool overOcean,
-            double gravity, double tickGameSeconds)
-        {
-            bool raised;
-            return CameraDrone.ClampAltitudeToFloor(altitudeM, terrainM, overOcean,
-                CameraDrone.TerrainFloorMeters(0.0, tickGameSeconds, gravity), out raised);
-        }
-
         /// <summary>Seconds of free fall to the ground from a clearance and a vertical speed; 0 at or under it.</summary>
         internal static double SecondsToFall(double clearanceM, double verticalSpeed, double gravity)
         {

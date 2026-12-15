@@ -492,14 +492,14 @@ namespace Parsek.Tests
         public void UnwrittenHold_NeverStandsUnderTheFloor(double altitudeM, double terrainM, bool ocean, double g,
             double tickS, double expectedM)
         {
-            Assert.Equal(expectedM, FarWatchGapDecisions.UnwrittenHoldAltitude(altitudeM, terrainM, ocean, g, tickS), 5);
+            Assert.Equal(expectedM, CameraDrone.UnwrittenHoldAltitude(altitudeM, terrainM, ocean, g, tickS), 5);
         }
 
         [Fact]
         public void UnwrittenHold_TakesItsAltitudeFromTheFloor()
         {
             string hold = Body(Read("Controllers/FarWatchController.Gaps.cs"), "private void HoldUnwrittenFollow(");
-            int altitude = hold.IndexOf("FarWatchGapDecisions.UnwrittenHoldAltitude(", StringComparison.Ordinal);
+            int altitude = hold.IndexOf("CameraDrone.UnwrittenHoldAltitude(", StringComparison.Ordinal);
             int set = hold.IndexOf("SetHoldPoint(body, body.GetWorldSurfacePosition(lat, lon, heldAltitude));", StringComparison.Ordinal);
             int write = hold.LastIndexOf("WriteHoldPoint();", StringComparison.Ordinal);
             Assert.True(altitude >= 0 && altitude < set && set < write);
