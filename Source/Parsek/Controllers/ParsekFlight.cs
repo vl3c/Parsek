@@ -2277,6 +2277,9 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>The engine keeps the ended watched ghost drawn at its end spot (a mission line's end).</summary>
+        internal bool IsWatchedLineEndHeldForFarWatch(int index) => engine != null && engine.IsUnitLineEndHeld(index);
+
         internal bool IsLoopUnitMemberForFarWatch(int index) => engine != null && engine.IsLoopUnitMember(index);
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).

@@ -3703,8 +3703,10 @@ namespace Parsek
             GhostPlaybackState state = null;
             bool hasState = rec != null && host.engine != null
                 && host.engine.TryGetGhostState(index, out state) && state != null && state.ghost != null;
-            bool held = hasState && (watch.IsInWatchEndHold
+            bool slotHeld = rec != null && (watch.IsInWatchEndHold
                 || (host.policy != null && host.policy.heldGhosts.ContainsKey(index)));
+            UpdateWatchedEndOrbitMapHold(index, rec, slotHeld, currentUT);
+            bool held = hasState && slotHeld;
             if (!held)
             {
                 ReleaseWatchedHoldGhost(currentUT, "no-hold");
@@ -3817,6 +3819,65 @@ namespace Parsek
                 interpolatedRot = h.SurfaceRelativeRotation,
             });
             LogWatchedHoldGhostAltitude(index, rec.RecordingId, "body-fixed", h.Body.name, h.Alt, currentUT);
+        }
+
+        /// <summary>
+        /// Starts, keeps and releases the map side of the watched hold
+        /// (<see cref="WatchedEndOrbitMapHold"/>). It does not wait for the ghost's mesh: an
+        /// unloaded ghost still has its icon. The orbit is the one
+        /// <see cref="UpdateWatchedHoldGhost"/> draws the ghost on, read through the same resolver.
+        /// </summary>
+        private void UpdateWatchedEndOrbitMapHold(int index, Recording rec, bool slotHeld, double currentUT)
+        {
+            if (host.policy == null)
+                return;
+            WatchedEndOrbitMapHold hold = host.policy.WatchedEndOrbitMapHold;
+            bool pastEnd = slotHeld && currentUT > rec.EndUT;
+            bool wanted = WatchedEndOrbitMapHold.IsWanted(slotHeld, pastEnd,
+                pastEnd && FarWatchGapDecisions.EndsWithVesselFlyingOn(rec.TerminalStateValue)
+                    && UnfinishedClearOrbitFor(rec),
+                slotHeld && GhostMapPresence.IsLoopReplayIndex(index, rec, host.policy.CurrentLoopUnitsForPresence));
+            switch (WatchedEndOrbitMapHold.DecideStep(hold, wanted, rec != null ? rec.RecordingId : null))
+            {
+                case WatchedEndOrbitMapHold.Step.Start:
+                    OrbitSegment segment;
+                    string source;
+                    if (!ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
+                            out segment, out _, out source, allowUnfinishedClearOrbit: true))
+                    {
+                        ParsekLog.VerboseRateLimited("Policy", "watched-end-orbit-map-none-" + rec.RecordingId,
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Watched end orbit not held on the map: #{0} id={1} no end orbit ({2})",
+                                index, rec.RecordingId, source ?? "(none)"), 5.0);
+                        return;
+                    }
+                    host.policy.WatchedEndOrbitMapHold = new WatchedEndOrbitMapHold
+                    {
+                        RecordingId = rec.RecordingId,
+                        Index = index,
+                        EndUT = rec.EndUT,
+                        Segment = segment,
+                        Source = source,
+                    };
+                    ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                        "Watched end orbit held on the map: #{0} \"{1}\" id={2} terminal={3} orbit={4} body={5} ut={6:F1} endUT={7:F1}",
+                        index, rec.VesselName, rec.RecordingId, rec.TerminalStateValue?.ToString() ?? "(none)",
+                        source, segment.bodyName ?? "(none)", currentUT, rec.EndUT));
+                    return;
+                case WatchedEndOrbitMapHold.Step.Keep:
+                    hold.Index = index;
+                    return;
+                case WatchedEndOrbitMapHold.Step.Release:
+                    if (!hold.Released)
+                        ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                            "Watched end orbit released on the map: id={0} ut={1:F1} held={2} pastEnd={3}",
+                            hold.RecordingId, currentUT, slotHeld, pastEnd));
+                    hold.Released = true;
+                    return;
+                case WatchedEndOrbitMapHold.Step.Forget:
+                    host.policy.WatchedEndOrbitMapHold = null;
+                    return;
+            }
         }
 
         private void CaptureWatchedHoldPose(Recording rec, GameObject ghost, int index)

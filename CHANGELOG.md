@@ -204,8 +204,8 @@ All notable changes to Parsek are documented here.
   edits are greyed instead of lost at the end. (REWATCH-REAL-SHIPS-UNTOUCHABLE)
 - **In a rewatch's map, Tab puts the camera back on the watched vessel,** and a ghost's menu no
   longer offers Set As Target. (REWATCH-MAP-TAB-RECENTER)
-- **A watched ship in orbit no longer freezes over the ground** between two recordings of its
-  flight or at a dock, and a watch at high warp no longer ends early.
+- **A watched ship in orbit no longer freezes over the ground or loses its map icon** between two
+  recordings, at a dock or between loop copies, and a watch at high warp no longer ends early.
 - **A rewatch no longer ends when a watched kerbal places a ground experiment;** it goes on until
   the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **Warping a rewatch past a dock and undock no longer leaves the camera behind,** and a Profile

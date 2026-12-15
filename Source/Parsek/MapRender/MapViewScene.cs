@@ -40,7 +40,8 @@ namespace Parsek.MapRender
             VesselPidLookupScope.Begin();
             try
             {
-                GhostMapPresence.UpdateFlightMapGhostLifecycle(currentUT, policy.CurrentLoopUnitsForPresence);
+                GhostMapPresence.UpdateFlightMapGhostLifecycle(currentUT, policy.CurrentLoopUnitsForPresence,
+                    policy.WatchedEndOrbitMapHold);
             }
             finally
             {

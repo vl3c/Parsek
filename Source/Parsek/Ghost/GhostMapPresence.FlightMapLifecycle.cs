@@ -157,7 +157,8 @@ namespace Parsek
         /// 3. Updates existing ProtoVessel orbits (segment-based and state-vector-based)
         /// </summary>
         internal static void UpdateFlightMapGhostLifecycle(
-            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits)
+            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            WatchedEndOrbitMapHold watchedEndOrbitHold = null)
         {
             // Mission-loop span clock: the same per-frame LoopUnitSet the flight engine drives the
             // ghost MESHES with (engine.CurrentLoopUnits). The Tracking Station and KSC map drivers
@@ -168,6 +169,7 @@ namespace Parsek
             // the unchanged live UT with shift 0, so non-looping behavior is byte-identical.
 
             RefreshGhostProtoNamesIfDisplayNamesMoved("flight");
+            ServeWatchedEndOrbitHold(watchedEndOrbitHold, currentUT);       // before any pass can remove it
             RunFlightMapDeferredCreatePass(currentUT, loopUnits);            // Pass 1 (always runs)
             RunFlightMapPlacedModePass(currentUT, loopUnits);                // Placed mode (always runs)
             RunFlightLoopKeptMapVesselSweep(loopUnits);                     // kept loop vessels (always runs)

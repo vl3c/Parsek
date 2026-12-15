@@ -3656,6 +3656,9 @@ namespace Parsek
 
             // Switch watch mode: exit old (preserving camera position), enter new. A segment
             // transfer keeps the watch, so a far watch survives it and re-keys to the new segment.
+            // The continuation takes the watch, so an end spawn's countdown only stops: the exit
+            // below would otherwise make the spawn's hand-off and arm the far watch to leave for it.
+            InterruptEndCountdown(WatchEndCountdown.InterruptedAutoFollow);
             exitingForWatchSwitch = true;
             try
             {
