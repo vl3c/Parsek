@@ -454,6 +454,39 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure (6.4): an unlisted file (path in the save folder) that no visit writes, so the
+        /// save was played on after it: a recording's own trajectory file, because nothing
+        /// records in a visit and the recordings there before it are listed; or a save in the
+        /// folder's root, because quicksaves are refused in a visit. Parsek's own temporary
+        /// root saves (<c>parsek_...</c>, the rewind's launch save among them) are no evidence.
+        /// </summary>
+        internal static bool IsPlayedOnEvidence(string path)
+        {
+            string p = RewatchRestorePlan.Norm(path);
+            int slash = p.LastIndexOf('/');
+            string name = p.Substring(slash + 1);
+            if (slash < 0)
+                return name.EndsWith(".sfs", StringComparison.OrdinalIgnoreCase)
+                    && !name.StartsWith("parsek_", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(p.Substring(0, slash), "Parsek/Recordings", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith(".prec", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Pure (6.4): whether a listed file of the recorded size that could not be read (or whose
+        /// copy could not) still holds the entry's content, from its date alone, which needs no
+        /// open: the recorded date means yes. With no recorded date (a marker older than the
+        /// key) a date before the visit means yes. The restore reads the file again before it
+        /// trusts this near the visit's start, so a wrong yes is found there.
+        /// </summary>
+        internal static bool IsUnreadableFileUnchanged(RewatchFileEntry m, RewatchFileEntry c, long startedUtcTicks)
+        {
+            if (m == null || c == null || m.Size != c.Size)
+                return false;
+            return m.MTimeUtcTicks > 0 ? c.MTimeUtcTicks == m.MTimeUtcTicks : c.MTimeUtcTicks < startedUtcTicks;
+        }
+
+        /// <summary>
         /// Pure (6.4): the folder is still the visit's when every LISTED file the plan would put
         /// back (resized or with other content) was last written at or after the visit started.
         /// A missing file carries no time and does not count against it. A file the marker does
@@ -462,14 +495,16 @@ namespace Parsek
         /// holds only for a marker of <see cref="RewatchMarker.CurrentRecoveryRule"/>: with any
         /// other <paramref name="recoveryRule"/> such a file means no, because the build that
         /// wrote the marker skipped on it without a trace, and the player may have gone on
-        /// playing that save since.
+        /// playing that save since. For the same reason such a marker also says no when the
+        /// folder holds a file only play after the visit makes (<see cref="IsPlayedOnEvidence"/>).
         /// </summary>
         internal static bool IsFolderStillTheVisits(RewatchRestorePlan plan, IList<RewatchFileEntry> current,
             long startedUtcTicks, int recoveryRule)
         {
             if (plan == null)
                 return false;
-            if (recoveryRule != RewatchMarker.CurrentRecoveryRule && plan.LeftAlone.Count > 0)
+            if (recoveryRule != RewatchMarker.CurrentRecoveryRule
+                && (plan.LeftAlone.Count > 0 || plan.Delete.Exists(IsPlayedOnEvidence)))
                 return false;
             var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
             if (current != null)

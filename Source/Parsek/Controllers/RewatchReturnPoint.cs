@@ -7,6 +7,12 @@ using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
+    /// <summary>The return point's own copy misses a file or holds it at another size: it cannot put the folder back.</summary>
+    internal sealed class RewatchCopyDamagedException : IOException
+    {
+        internal RewatchCopyDamagedException(string message) : base(message) { }
+    }
+
     /// <summary>
     /// The return point (design-mission-rewatch.md 5.2, 6.2, 6.4): a byte copy of the save
     /// folder and a phased marker under <c>GameData/Parsek/PluginData/Rewatch/&lt;folder&gt;/</c>.
@@ -270,6 +276,12 @@ namespace Parsek
 
         private const int CompareBufferBytes = 1 << 16;
 
+        // The recovery's wait for a file another program holds (6.4): per file, and for the
+        // whole pass, so a folder full of locked files holds the main menu under a second.
+        private const int UnreadableAttemptsPerFile = 4;
+        private const int UnreadableRetriesPerPass = 12;
+        private const int UnreadableRetryMs = 60;
+
         /// <summary>
         /// The two files hold the same bytes (same length, then every byte compared). A plain
         /// read and compare, far cheaper than a hash under Mono's managed SHA-1 (11.19).
@@ -317,9 +329,9 @@ namespace Parsek
             string copy = Path.Combine(copyDir, m.Path);
             var fi = new FileInfo(copy);
             if (!fi.Exists)
-                throw new IOException("return point copy missing path=" + m.Path);
+                throw new RewatchCopyDamagedException("return point copy missing path=" + m.Path);
             if (fi.Length != m.Size)
-                throw new IOException(string.Format(ic, "return point copy resized path={0} recorded={1} copy={2}",
+                throw new RewatchCopyDamagedException(string.Format(ic, "return point copy resized path={0} recorded={1} copy={2}",
                     m.Path, m.Size, fi.Length));
             return copy;
         }
@@ -331,6 +343,10 @@ namespace Parsek
         /// compared byte for byte with its copy, which must exist with the recorded size (a
         /// copy missing or resized throws, the return point is damaged and the restore keeps
         /// the marker). Counts what it hashed and compared for the summary line.
+        /// With <see cref="JudgeUnreadableFrom"/> (the recovery's decision) a file that cannot be
+        /// read, on either side, is tried again for a moment and then judged by size and date:
+        /// another program holding one file open for a second must not decide the player's save.
+        /// Without it (the restore) the read failure is thrown.
         /// </summary>
         internal sealed class ContentCheck
         {
@@ -340,6 +356,11 @@ namespace Parsek
             internal long HashedBytes;
             internal int ComparedFiles;
             internal long ComparedBytes;
+            /// <summary>The visit's start, to judge an unreadable file by its date; null throws instead.</summary>
+            internal long? JudgeUnreadableFrom;
+            internal int Unreadable;
+            internal string FirstUnreadable;
+            private int retriesLeft = UnreadableRetriesPerPass;
 
             internal ContentCheck(string saveDir, string pointDir)
             {
@@ -348,6 +369,33 @@ namespace Parsek
             }
 
             internal bool SameAsReturnPoint(RewatchFileEntry m, RewatchFileEntry c)
+            {
+                if (JudgeUnreadableFrom == null)
+                    return ReadAndCompare(m, c);
+                for (int attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        return ReadAndCompare(m, c);
+                    }
+                    catch (Exception ex) when (!(ex is RewatchCopyDamagedException)
+                        && (ex is IOException || ex is UnauthorizedAccessException))
+                    {
+                        if (attempt < UnreadableAttemptsPerFile && retriesLeft > 0)
+                        {
+                            retriesLeft--;
+                            System.Threading.Thread.Sleep(UnreadableRetryMs);
+                            continue;
+                        }
+                        Unreadable++;
+                        if (FirstUnreadable == null)
+                            FirstUnreadable = m.Path + " (" + ex.GetType().Name + ")";
+                        return RewatchRecovery.IsUnreadableFileUnchanged(m, c, JudgeUnreadableFrom.Value);
+                    }
+                }
+            }
+
+            private bool ReadAndCompare(RewatchFileEntry m, RewatchFileEntry c)
             {
                 string cur = Path.Combine(saveDir, c.Path);
                 if (!string.IsNullOrEmpty(m.Sha1))
@@ -358,9 +406,10 @@ namespace Parsek
                     return string.Equals(c.Sha1, m.Sha1, StringComparison.OrdinalIgnoreCase);
                 }
                 string copy = CopyPathChecked(copyDir, m);
+                bool equal = FilesEqual(cur, copy);
                 ComparedFiles++;
                 ComparedBytes += c.Size;
-                return FilesEqual(cur, copy);
+                return equal;
             }
         }
 
@@ -413,13 +462,15 @@ namespace Parsek
 
         /// <summary>
         /// The recovery's full compare (6.4): every listed file present with its recorded size
-        /// has its content checked (no size and time prefilter), then the plan. Throws on I/O.
+        /// has its content checked (no size and time prefilter; a file that cannot be read is
+        /// judged by size and date), then the plan. Throws <see cref="RewatchCopyDamagedException"/>
+        /// on a damaged copy, and on a folder that cannot be listed.
         /// </summary>
         internal static RewatchRestorePlan PlanFull(string saveDir, string pointDir, RewatchMarker marker,
             out List<RewatchFileEntry> current, out ContentCheck check)
         {
             current = ListFolder(saveDir, hash: false);
-            check = new ContentCheck(saveDir, pointDir);
+            check = new ContentCheck(saveDir, pointDir) { JudgeUnreadableFrom = marker.StartedUtcTicks };
             Dictionary<string, bool> same = CheckContent(marker.Files, current, long.MinValue, check, null, null, null);
             return RewatchRestorePlan.Compute(marker.Files, current, long.MinValue, SameFrom(same),
                 visitStartedUtcTicks: marker.StartedUtcTicks);
@@ -693,11 +744,22 @@ namespace Parsek
                     outcome.Ok = true;
                     return outcome;
                 }
-                string copy = Path.Combine(pointDir, CopyDirName);
-                if (Directory.Exists(copy))
-                    Directory.Delete(copy, true);
-                Discard(pointDir, "restored");
+                // The save is back and the marker says so: a copy that cannot be deleted now
+                // (another program holds one of its files) is swept at the next start.
                 outcome.Ok = true;
+                try
+                {
+                    string copy = Path.Combine(pointDir, CopyDirName);
+                    if (Directory.Exists(copy))
+                        Directory.Delete(copy, true);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(RewatchDecisions.Tag, "Return restore: the copy could not be deleted folder=" + folder + " "
+                        + ex.GetType().Name + ": " + ex.Message + "; the next start sweeps it");
+                    return outcome;
+                }
+                Discard(pointDir, "restored");
                 return outcome;
             }
             catch (Exception ex)

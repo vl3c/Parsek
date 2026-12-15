@@ -141,17 +141,28 @@ namespace Parsek
                             marker.RecoveryRule);
                         ParsekLog.Verbose(Tag, "recovery: compared folder=" + folder + " differing=" + (plan.Restore.Count + plan.Delete.Count)
                             + " hashed=" + check.HashedFiles + " compared=" + check.ComparedFiles
-                            + " recoveryRule=" + marker.RecoveryRule.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            + " unreadable=" + check.Unreadable + " recoveryRule=" + marker.RecoveryRule.ToString(System.Globalization.CultureInfo.InvariantCulture)
                             + " stillTheVisits=" + stillTheVisits
                             + " leftAlone=" + plan.LeftAlone.Count + " first=" + plan.FirstLeftAlone());
+                        if (check.Unreadable > 0)
+                            ParsekLog.Warn(Tag, "recovery: folder=" + folder + " files that could not be read=" + check.Unreadable
+                                + " first=" + check.FirstUnreadable + "; judged by size and date");
+                    }
+                    catch (RewatchCopyDamagedException ex)
+                    {
+                        // A damaged copy cannot put the folder back: keep it. Final like every
+                        // skip: the player may play on from here.
+                        ParsekLog.Warn(Tag, "recovery: folder=" + folder + " compare failed " + ex.GetType().Name + ": " + ex.Message
+                            + "; the copy is kept and nothing is restored");
+                        RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, "copy-damaged");
+                        continue;
                     }
                     catch (Exception ex)
                     {
-                        // A damaged copy (missing or resized) cannot put the folder back: keep it.
-                        // Final like every skip: the player may play on from here.
-                        ParsekLog.Warn(Tag, "recovery: folder=" + folder + " compare failed " + ex.GetType().Name + ": " + ex.Message
-                            + "; the copy is kept and nothing is restored");
-                        RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, "compare-failed");
+                        // Nothing is known about the folder: it could not even be listed. No
+                        // reason to give an unfinished visit up.
+                        ParsekLog.Warn(Tag, "recovery: folder=" + folder + " could not be compared " + ex.GetType().Name + ": "
+                            + ex.Message + "; nothing is restored, the next start tries again");
                         continue;
                     }
                 }

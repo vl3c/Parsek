@@ -926,6 +926,8 @@ namespace Parsek.Tests
             DateTime started;
             string save = MakeCrashedVisit("rv0", out root, out started);
             StripRecoveryRule(Path.Combine(root, "rv0"));
+            string recordings = Path.Combine(save, "Parsek", "Recordings");
+            File.Move(Path.Combine(recordings, "visit.prec"), Path.Combine(recordings, "visit.pann"));
             Assert.Equal(1, RunRecoveryAs("this-process", root));
             Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
         }
@@ -1142,6 +1144,177 @@ namespace Parsek.Tests
             Assert.Equal("Parsek C1-20261215-210405",
                 RewatchReturnPoint.KeptNameFor("Parsek C1", new DateTime(2026, 12, 15, 21, 4, 5, DateTimeKind.Utc).Ticks));
             Assert.Equal("a-00010101-000000", RewatchReturnPoint.KeptNameFor("a", -5));
+        }
+
+        // Another program's handle on one file. False where the platform lets others read it anyway.
+        private static FileStream HoldOpen(string path)
+        {
+            var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            try
+            {
+                using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) { }
+                held.Dispose();
+                return null;
+            }
+            catch (IOException)
+            {
+                return held;
+            }
+        }
+
+        // catches: one file held open for a moment at the start after a crash (a sync or backup
+        // tool, the old game still closing) read as a damaged return point and given up for good.
+        // The file itself, or the return point's copy of it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Recovery_AnUnchangedFileSomeoneHoldsOpenDoesNotStopTheRestore(bool holdTheCopy)
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("lk1", out root, out started);
+            string rel = Path.Combine("Parsek", "Recordings", "r1.prec");
+            using (FileStream held = HoldOpen(holdTheCopy ? Path.Combine(root, "lk1", "copy", rel) : Path.Combine(save, rel)))
+            {
+                if (held == null) return;
+                Assert.Equal(1, RunRecoveryAs("p2", root));
+            }
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Contains(logLines, l => l.Contains("recovery: compared folder=lk1") && l.Contains(" unreadable=1 "));
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewatch]")
+                && l.Contains("files that could not be read=1 first=Parsek/Recordings/r1.prec (IOException)"));
+            Assert.DoesNotContain(logLines, l => l.Contains("skip is final"));
+            // A copy that could not be deleted is swept later, and never restored a second time.
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 50 }");
+            Assert.Equal(0, RunRecoveryAs("p3", root));
+            Assert.Equal("GAME { UT = 50 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.False(Directory.Exists(Path.Combine(root, "lk1")));
+        }
+
+        // A file the visit rewrote, held open at one start: that start cannot restore it and says
+        // so, and the next one puts the save back (the review's case).
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Recovery_AChangedFileSomeoneHoldsOpenIsPutBackAtTheNextStart(bool holdTheCopy)
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("lk2", out root, out started);
+            string persistent = Path.Combine(save, "persistent.sfs");
+            using (FileStream held = HoldOpen(holdTheCopy ? Path.Combine(root, "lk2", "copy", "persistent.sfs") : persistent))
+            {
+                if (held == null) return;
+                Assert.Equal(0, RunRecoveryAs("p2", root));
+            }
+            Assert.Equal("GAME { UT = 5 }", File.ReadAllText(persistent));
+            Assert.True(RewatchReturnPoint.MarkerExists(root, "lk2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("skip is final"));
+            Assert.Equal(1, RunRecoveryAs("p3", root));
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(persistent));
+        }
+
+        // An unlisted file is judged by its date alone: an old one held open is left alone, and
+        // one the visit made that cannot be deleted yet is retried at the next start.
+        [Fact]
+        public void Recovery_AnUnlistedFileSomeoneHoldsOpenNeverGivesThePointUp()
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("lk3", out root, out started);
+            string own = Path.Combine(save, "my notes.txt");
+            File.WriteAllText(own, "mine");
+            File.SetLastWriteTimeUtc(own, started.AddDays(-30));
+            string made = Path.Combine(save, "Parsek", "Recordings", "visit.prec");
+            using (FileStream a = HoldOpen(own))
+            using (FileStream b = HoldOpen(made))
+            {
+                if (a == null || b == null) return;
+                RunRecoveryAs("p2", root);
+            }
+            Assert.DoesNotContain(logLines, l => l.Contains("skip is final"));
+            RunRecoveryAs("p3", root);
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal("mine", File.ReadAllText(own));
+            Assert.False(File.Exists(made));
+        }
+
+        // A listed file put there with a date before the visit is a reason to skip even when it
+        // cannot be read: its date says it.
+        [Fact]
+        public void Recovery_AnOlderListedFileSomeoneHoldsOpenStillSkips()
+        {
+            string root; DateTime started;
+            string save = MakeSkippedCase("lk4", out root, out _, out started);
+            string persistent = Path.Combine(save, "persistent.sfs");
+            File.WriteAllText(persistent, "GAME { UT = 7 }");
+            File.SetLastWriteTimeUtc(persistent, started.AddDays(-2));
+            using (FileStream held = HoldOpen(persistent))
+            {
+                if (held == null) return;
+                Assert.Equal(0, RunRecoveryAs("p2", root));
+            }
+            Assert.Equal("GAME { UT = 7 }", File.ReadAllText(persistent));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=lk4 reason=folder-changed"));
+        }
+
+        // started 100, recorded 50: the recorded date, or none recorded and one before the visit.
+        [Theory]
+        [InlineData(50L, 50L, 1L, true)]
+        [InlineData(50L, 49L, 1L, false)]
+        [InlineData(50L, 51L, 1L, false)]
+        [InlineData(50L, 200L, 1L, false)]
+        [InlineData(50L, 50L, 2L, false)]
+        [InlineData(0L, 99L, 1L, true)]
+        [InlineData(0L, 100L, 1L, false)]
+        [InlineData(0L, 99L, 2L, false)]
+        public void Recovery_AnUnreadableFileIsJudgedBySizeAndDate(long recorded, long now, long size, bool unchanged)
+        {
+            Assert.Equal(unchanged, RewatchRecovery.IsUnreadableFileUnchanged(
+                F("f", 1, null, mtime: recorded), F("f", size, null, mtime: now), 100));
+        }
+
+        // What a visit never writes: a new recording's trajectory head, a named save in the root.
+        [Theory]
+        [InlineData("Parsek/Recordings/abc.prec", true)]
+        [InlineData("parsek\\recordings\\ABC.PREC", true)]
+        [InlineData("quicksave.sfs", true)]
+        [InlineData("My Save.SFS", true)]
+        [InlineData("parsek_rw_4f0297.sfs", false)]
+        [InlineData("parsek_career_start.sfs", false)]
+        [InlineData("Parsek_TempRP_rp1.sfs", false)]
+        [InlineData("parsek_rw_4f0297.loadmeta", false)]
+        [InlineData("persistent.sfs.tmp", false)]
+        [InlineData("Backup/persistent (1).sfs", false)]
+        [InlineData("Parsek/RewindPoints/rp.sfs", false)]
+        [InlineData("Parsek/Recordings/abc.prec.txt", false)]
+        [InlineData("Parsek/Recordings/abc.prec.tmp", false)]
+        [InlineData("Parsek/Recordings/_versions/abc.prec", false)]
+        [InlineData("Parsek/Recordings/_quarantine/2026-12-05/abc.prec", false)]
+        public void Recovery_PlayedOnEvidenceIsWhatNoVisitWrites(string path, bool evidence)
+        {
+            Assert.Equal(evidence, RewatchRecovery.IsPlayedOnEvidence(path));
+        }
+
+        // catches: 1.0.4 skipped on a LISTED old file, the player went on, and every file is newer
+        // than the visit by now: only what they made since tells. A marker of this build is never
+        // judged by it.
+        [Theory]
+        [InlineData("Parsek/Recordings/newflight.prec", true, false)]
+        [InlineData("quicksave.sfs", true, false)]
+        [InlineData("quicksave.sfs", false, true)]
+        [InlineData("Parsek/Recordings/newflight.prec", false, true)]
+        [InlineData("parsek_rw_4f0297.sfs", true, true)]
+        public void Recovery_AnOlderMarkerSkipsOnAFileMadeByPlayAfterTheVisit(string made, bool olderMarker, bool restored)
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("rv3", out root, out started);
+            File.Delete(Path.Combine(save, "Parsek", "Recordings", "visit.prec"));
+            if (olderMarker)
+                StripRecoveryRule(Path.Combine(root, "rv3"));
+            string persistent = Path.Combine(save, "persistent.sfs");
+            File.WriteAllText(persistent, "GAME { UT = 999 }");
+            File.WriteAllText(Path.Combine(save, made), "played on");
+            Assert.Equal(restored ? 1 : 0, RunRecoveryAs("next", root));
+            Assert.Equal(restored ? "GAME { UT = 1 }" : "GAME { UT = 999 }", File.ReadAllText(persistent));
+            Assert.Equal(!restored, File.Exists(Path.Combine(save, made)));
         }
 
         // The ordinary leave follows the same rule: an old file that appeared in the visit stays.

@@ -333,14 +333,13 @@ namespace Parsek.Tests
             File.Delete(Copy(point, 1));
             Rewrite(Rec(save, 1));
             Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
-            // Final like every skip (6.4): a compare that fails once and works at a later start
-            // would restore over what was played in between.
+            // Final like every skip (6.4).
             string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("e8", entry.StartedUtcTicks));
             Assert.Equal(RewatchMarkerPhase.Skipped, RewatchReturnPoint.ReadMarker(kept).Phase);
             Assert.True(File.Exists(Copy(kept, 2)));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("recovery: folder=e8 compare failed")
                 && l.Contains("the copy is kept and nothing is restored"));
-            Assert.Contains(logLines, l => l.Contains("skip is final folder=e8 reason=compare-failed recorded=marker"));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=e8 reason=copy-damaged recorded=marker"));
         }
 
         // ------------------------------------------------------------------ the preparing message (5.2)
