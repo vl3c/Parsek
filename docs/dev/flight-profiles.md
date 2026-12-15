@@ -414,7 +414,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
 | Kerbin | 562 | 145 | 491 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +123 |
-| Mun | 90 | 15 | 80 | RW 24, V 8, FW 6, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +24 |
+| Mun | 91 | 15 | 81 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, TP 4, SOI 3, CT 2 +24 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -458,7 +458,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Kerbin | 562 | 132 | 61 | 19 | 188 | 291 | 336 | 23 | 62 | 226 | 33 | - |
-| Mun | 90 | 38 | 12 | 7 | 25 | 58 | 68 | - | 20 | 57 | 1 | 1 |
+| Mun | 91 | 39 | 12 | 7 | 26 | 59 | 69 | - | 20 | 57 | 1 | 1 |
 | Minmus | 16 | - | - | - | 2 | 4 | 8 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
 | Eve | 12 | - | - | - | 4 | 3 | - | - | 6 | 4 | 1 | - |
@@ -761,8 +761,8 @@ Lanes per family (rows) per timeline operation (columns).
 | RealSpawn | 14 | CI 6, MINE 4, VN 4 |
 | RenameVessel | 14 | VN 14 |
 | GoToTrackingStation | 13 | RFF 6, RLH 4, LF 2, LS 1 |
-| DumpMapGeometry | 10 | TP 9, WL 1 |
-| MapCamera | 10 | TP 9, WL 1 |
+| DumpMapGeometry | 11 | TP 9, FW 1, WL 1 |
+| MapCamera | 11 | TP 9, FW 1, WL 1 |
 | AlarmJump | 9 | FLY 2, AJ 1, ASR 1, FW 1, LS 1, MRW 1, S 1, SAVE 1 |
 | DriveVessel | 9 | MINE 3, RVR 2, RS 1, RSF 1, RVC 1, TSS 1 |
 | RevertToLaunch | 9 | IR 2, FAR 1, LAB 1, REV 1, RW 1, SR 1, STR 1, VN 1 |
@@ -1389,7 +1389,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-2-far-follow-hand-back | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-11-30 |
 | FW-20-far-watch-ingame-category | operator | refly-a-recorded | seam | Kerbin | warp | FarWatch | LIVE-PROVEN 2026-11-28 |
 | FW-21-marker-menu-watch | operator | cs-career-mun2 | seam | Kerbin, Mun | warp, scene-change | - | LIVE-PROVEN 2026-11-29 |
-| FW-22-watch-coasts-to-later-recording | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-11-30 |
+| FW-22-watch-coasts-to-later-recording | operator | eva2-lko-crewed | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-11-30 |
 | FW-23-far-watch-predicted-tail-rendered | operator | refly-a-recorded-replay-scope | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-30 |
 | FW-24-watch-coasts-to-switch-child | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp +2 | - | LIVE-PROVEN 2026-11-30 |
 | FW-25-far-watch-snap-back-unsafe-ship | operator | kerbin-splashdown-pod-snapback | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
