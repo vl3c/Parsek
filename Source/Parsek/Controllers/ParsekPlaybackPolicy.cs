@@ -1938,6 +1938,10 @@ namespace Parsek
         /// </summary>
         internal GhostPlaybackLogic.LoopUnitSet CurrentLoopUnitsForPresence => engine.CurrentLoopUnits;
 
+        /// <summary>The watched ghost's end-orbit hold for the same driver, or null. The playback
+        /// host's <c>UpdateWatchedEndOrbitMapHold</c> owns it.</summary>
+        internal WatchedEndOrbitMapHold WatchedEndOrbitMapHold;
+
         /// <summary>
         /// Pure gate for the rate-limited map-orbit reseed pass (warp-aware). Proceeds when the real-time
         /// timer has elapsed (the steady-state path), when the clock jumped, when a tracked ghost's head
@@ -2646,6 +2650,7 @@ namespace Parsek
             heldGhosts.Clear();
             continuationCoasts.Clear();
             ghostlessSpawnRetries.Clear();
+            WatchedEndOrbitMapHold = null;
             GhostMapPresence.ClearFlightMapPresenceState();
         }
 
@@ -2665,6 +2670,7 @@ namespace Parsek
             heldGhosts.Clear();
             continuationCoasts.Clear();
             ghostlessSpawnRetries.Clear();
+            WatchedEndOrbitMapHold = null;
             GhostMapPresence.ClearFlightMapPresenceState();
             ParsekLog.Info("Policy", "ParsekPlaybackPolicy disposed and unsubscribed from 8 engine events");
         }

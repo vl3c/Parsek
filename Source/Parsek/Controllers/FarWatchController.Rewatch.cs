@@ -364,20 +364,33 @@ namespace Parsek
         /// A rewatch tick with no follow target (the watched ghost is gone, or watch mode lost it,
         /// while the session counts down; design-mission-rewatch.md 11.21): keep the drone at its
         /// hold point the way the far watch's own hold does (<see cref="WriteHoldPoint"/>), so the
-        /// camera never falls with a free drone during the countdown.
+        /// camera never falls with a free drone during the countdown. A drone whose own orbit clears
+        /// the body cannot fall: it coasts on.
         /// </summary>
         private void HoldRewatchDroneWithoutTarget(string why)
         {
             bool inertial = pastEndHeldRecordingId != null && pastEndHold == FarWatchEndSpawnHold.Inertial;
             FarWatchLostTargetHold step = FarWatchGapDecisions.DecideRewatchLostTargetHold(rewatch,
-                drone != null && drone.mainBody != null && !destroyingDrone, surfaceHeld, inertial);
+                drone != null && drone.mainBody != null && !destroyingDrone, surfaceHeld, inertial,
+                IsDroneOnClearOrbit());
             if (step == FarWatchLostTargetHold.None)
+            {
+                if (rewatch && drone != null && !destroyingDrone && rewatchLostTargetHeldId != ghostRecordingId)
+                {
+                    rewatchLostTargetHeldId = ghostRecordingId;
+                    ParsekLog.Info(DroneTag, string.Format(CultureInfo.InvariantCulture,
+                        "rewatch drone held with no follow target why={0} rec={1} hold=coast body={2} altM={3:F0} pastEndHold={4} session={5}",
+                        why, ghostRecordingId ?? "(null)", drone.mainBody != null ? drone.mainBody.bodyName : "(none)",
+                        drone.mainBody != null ? drone.mainBody.GetAltitude(drone.GetWorldPos3D()) : double.NaN,
+                        inertial, RewatchSession.State));
+                }
                 return;
+            }
             bool set = step == FarWatchLostTargetHold.SetAndWriteHold;
             if (set)
                 SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
             WriteHoldPoint();
-            if (rewatchLostTargetHeldId != ghostRecordingId)
+            if (set || rewatchLostTargetHeldId != ghostRecordingId)
             {
                 rewatchLostTargetHeldId = ghostRecordingId;
                 ParsekLog.Info(DroneTag, string.Format(CultureInfo.InvariantCulture,
