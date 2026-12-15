@@ -617,12 +617,11 @@ namespace Parsek.Tests
         {
             Fixture f = TwoSectionFixture(30000.0, 30000.0);
             Recording rec = RecordingOf(f.Sections);
-            var without = ShadowRenderDriver.ChainSignatureKey.Of(rec, 0.0, 1.0, -1);
             var zero = ShadowRenderDriver.ChainSignatureKey.Of(rec, 0.0, 1.0, -1, 0);
             var one = ShadowRenderDriver.ChainSignatureKey.Of(rec, 0.0, 1.0, -1, 1);
 
-            Assert.True(without.Matches(zero));
-            Assert.False(without.Matches(one));
+            Assert.True(zero.Matches(ShadowRenderDriver.ChainSignatureKey.Of(rec, 0.0, 1.0, -1, 0)));
+            Assert.False(zero.Matches(one));
         }
 
         [Fact]

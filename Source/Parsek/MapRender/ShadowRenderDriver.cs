@@ -858,12 +858,6 @@ namespace Parsek.MapRender
                 WindowIndex = windowIndex;
             }
 
-            internal static ChainSignatureKey Of(
-                IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex)
-            {
-                return Of(traj, wStart, wEnd, windowIndex, 0);
-            }
-
             /// <summary>
             /// The key with <paramref name="bridgeCount"/> unrecorded coast bridges counted with
             /// the recorded orbit segments (0 reads exactly as the recording alone).
