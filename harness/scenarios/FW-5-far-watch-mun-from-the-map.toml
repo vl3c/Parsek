@@ -45,7 +45,8 @@ id = "FW-5-far-watch-mun-from-the-map"
 #      added 2026-12-16): the ship's camera is saved with its zoom from before the map, not the
 #      150000 m stock parks the flight camera at; the first map close shows the ghost at the zoom
 #      the takeover carried (the ship view's, as for a far start from the flight view) at once; and
-#      the watch, ended in the flight view, leaves the ship's camera at its own zoom.
+#      the watch, ended in the flight view, leaves the ship's camera at its own zoom. FLOWN GREEN
+#      2026-12-16, `2026-12-15_2324` (30.0 saved, shown and restored).
 #
 # NOT COVERED (owed elsewhere): the ghost leaving the Mun again (the loop's cycle 1 ends
 # in Mun orbit); the hand-back at the Mun (the ghost parks far from the ship's orbit

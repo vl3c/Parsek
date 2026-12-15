@@ -39,7 +39,8 @@ id = "FW-36-icon-menu-watch"
 #      and the watch's end gives it back (`restored to ..., distance=` the same number, never
 #      150000; the archived flights before the fix all read 150000.0). The first map close of that
 #      watch shows the ghost at the entry framing distance, 50 m, at once: `Watch camera view
-#      after the map: ... distance=50.0>50.0 ... cameraAt=50`, a screenshot with it.
+#      after the map: ... distance=50.0>50.0 ... cameraAt=50`, a screenshot with it. FLOWN GREEN
+#      2026-12-16, `2026-12-15_2321` (read and restored 30.0).
 #
 # NOT COVERED: a far watch from the icon menu (FW-5 pins the far start's zoom), a greyed entry, a real pointer hit test (the
 # seam skips only that), Focus and Set As Target, the menu's dismissals.
