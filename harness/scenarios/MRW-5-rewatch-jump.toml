@@ -51,13 +51,17 @@ id = "MRW-5-rewatch-jump"
 #      FREE <-> ORBITAL (`far watch camera frame kept across a stock change`, which only stock's
 #      per-frame FlightCamera.LateUpdate call can log), while the held frame never changes
 #      (the frame stock picked when the hold began stays; no V press in the lane).
-#   6. The camera stays where it is set, and switches mode at the altitude boundary
+#   6. The camera stays where it is set, and switches mode by stock's camera rule
 #      (design-far-watch.md 7.7, todo WATCH-CAMERA-MOVES-BY-ITSELF, owner rulings 2026-12-14):
-#      the rewatch starts in Horizon on the pad; the long jump carries the ghost above 70 km
-#      (`Watch camera switched at the altitude boundary: from=HorizonLocked to=Free`) and back
-#      down on its suborbital reentry (`from=Free to=HorizonLocked zone=Above>Descent`), both in
-#      the far watch; between set points the held camera never turns (`far watch camera moved
-#      with no set point` forbidden; the lane has no mouse), and no V press is made.
+#      the rewatch starts in Horizon on the pad; the long jump carries the ghost into orbit,
+#      whose periapsis clears Kerbin's air (`Watch camera switched by orbit: from=HorizonLocked
+#      to=Free class=...>Orbital`), and back down, where its periapsis drops into the thick air
+#      or it lands (`from=Free to=HorizonLocked class=...>Surface`), both in the far watch;
+#      between set points the held camera never turns (`far watch camera moved with no set
+#      point` forbidden; the lane has no mouse), and no V press is made. RE-PINNED 2026-12-14
+#      for the stock rule (owner ruling 21:24Z, which replaced the altitude boundary at 70 km),
+#      FLOWN GREEN 2026-12-14 (was owed a flight): the deorbit to a 25 km periapsis sits near stock's 0.01 atm limit, so the
+#      back switch may come at the deorbit burn or later in the reentry.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: B4's flight is the host's mission (no fixture can carry the launch save, and no
@@ -171,9 +175,9 @@ required = [
   # own pick flips under it during the long jump (orbit, then the descent) without moving it.
   "\\[CameraFollow\\] far watch camera frame held: watchMode=(Free|HorizonLocked) autoMode=(FREE|ORBITAL) stockAutoMode=[A-Z]+ startFrame=(FREE|ORBITAL) startCarry=(True|False)",
   "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=FREE>ORBITAL .*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=ORBITAL>FREE .*?\\[Rewatch\\] Jump arrived",
-  # The altitude boundary switch (item 6): up through 70 km to Free, down on the suborbital
-  # reentry to Horizon, both in the far watch, before the long jump arrives.
-  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=HorizonLocked to=Free zone=Descent>Above altM=[0-9]+ boundaryM=70000 [^\\n]*body=Kerbin farWatch=True.*?\\[CameraFollow\\] Watch camera switched at the altitude boundary: from=Free to=HorizonLocked zone=Above>Descent altM=[0-9]+ boundaryM=70000 [^\\n]*body=Kerbin farWatch=True.*?\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9]",
+  # The stock-rule switch (item 6): into orbit to Free, back into the air to Horizon, both in
+  # the far watch, before the long jump arrives.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[CameraFollow\\] Watch camera switched by orbit: from=HorizonLocked to=Free class=(?:Unknown|Surface)>Orbital [^\\n]*body=Kerbin farWatch=True.*?\\[CameraFollow\\] Watch camera switched by orbit: from=Free to=HorizonLocked class=(?:Unknown|Orbital)>Surface [^\\n]*body=Kerbin farWatch=True.*?\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9]",
   "\\[CameraFollow\\] far watch camera mode toggle: from=HorizonLocked to=Free ",
 ]
 forbidden = [
@@ -194,6 +198,8 @@ forbidden = [
   # The held camera never turns between set points (item 6), there is no V press, and the
   # hold never throws.
   "far watch camera moved with no set point",
+  # Nothing turns the camera under an ease either (the lane has no mouse).
+  "Watch camera mode ease stopped: reason=moved",
   "Watch camera mode toggled to",
   "far watch camera frame patch threw",
 ]

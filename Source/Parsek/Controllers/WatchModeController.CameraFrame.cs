@@ -14,7 +14,10 @@ namespace Parsek
     /// watches a ghost, the frame follows the watch camera mode, the far watch's rule: Horizon
     /// the planet-level frame (FREE), Free the star-fixed frame (ORBITAL), except near the
     /// ground at the ghost, where Free keeps the planet-level frame as stock does. A frame
-    /// change writes the view in the new frame with no blend.
+    /// change under the camera writes the view in the new frame with no blend; a watch camera
+    /// mode change (V, or stock's rule on the ghost) applies the new frame at once and eases the
+    /// view from the one on screen to the mode's over stock's blend time
+    /// (<see cref="WatchCameraModeEase"/>).
     /// </summary>
     internal partial class WatchModeController
     {
@@ -25,6 +28,9 @@ namespace Parsek
         private FlightCamera.Modes nearHeldMode;
         private bool nearForLerpLookedUp;
         private FieldInfo nearForLerpField;
+        // The near watch's mode ease under way and the camera target it belongs to.
+        private WatchCameraEaseState nearModeEase;
+        private Transform nearModeEaseTarget;
 
         /// <summary>Pure: the near watch holds the camera frame while it watches a ghost from the
         /// player's ship (the active vessel) and no far watch runs (that one holds the drone's).</summary>
@@ -130,13 +136,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// After a watch camera mode change (V, or the altitude choice) in a near watch: the frame
-        /// of the new mode is applied at once with no blend; a mode the player had used keeps the
-        /// angles just restored for it, one used for the first time keeps the view on screen
-        /// (<paramref name="viewOffset"/>, read before the change).
+        /// After a watch camera mode change (V, or stock's rule on the ghost) in a near watch: the
+        /// frame of the new mode is applied at once with no frame blend; a mode the player had used
+        /// eases from the view on screen (<paramref name="viewOffset"/>, read before the change) to
+        /// the angles just restored for it, one used for the first time keeps the view on screen.
         /// </summary>
         private void PlaceNearWatchViewAfterModeChange(bool remembered, bool hasViewOffset, Vector3 viewOffset,
-            string context)
+            WatchCameraMode fromMode, string context)
         {
             if (!nearFrameHoldActive || (host != null && host.IsFarWatchRunningForWatch))
                 return;
@@ -150,21 +156,119 @@ namespace Parsek
             nearFrameCarryPending = false;
             float p = cam.camPitch, h = cam.camHdg;
             bool applied;
+            bool eased = false;
             if (remembered || !hasViewOffset)
             {
                 cam.autoMode = held;
                 SetNearForLerpDone(cam);
                 applied = true;
+                if (hasViewOffset)
+                    eased = TryStartNearModeEase(cam, viewOffset, fromMode, context);
             }
             else
             {
                 applied = WriteNearWatchViewInHeldFrame(cam, viewOffset, out p, out h);
             }
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
-                "Watch camera frame follows the mode: context={0} mode={1} autoMode={2}>{3} view={4} pitch={5:F1} hdg={6:F1} applied={7}",
+                "Watch camera frame follows the mode: context={0} mode={1} autoMode={2}>{3} view={4} pitch={5:F1} hdg={6:F1} applied={7} eased={8}",
                 context, currentCameraMode, before, held,
                 remembered ? "remembered" : (hasViewOffset ? "on-screen" : "as-is"),
-                p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, applied));
+                p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, applied, eased));
+        }
+
+        /// <summary>
+        /// Starts the near watch's mode ease: from the view on screen read in the held frame to the
+        /// angles the camera holds now (the new mode's). False when the two are the same view or
+        /// the view cannot be read; the camera then keeps the new mode's angles.
+        /// </summary>
+        private bool TryStartNearModeEase(FlightCamera cam, Vector3 viewOffset, WatchCameraMode fromMode, string context)
+        {
+            Quaternion frame = FlightGlobals.GetFoR(nearHeldMode == FlightCamera.Modes.ORBITAL
+                ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH);
+            float startPitch, startHdg, dist;
+            if (!FarWatchCameraCarry.TryDecomposeOffset(frame, viewOffset, out startPitch, out startHdg, out dist))
+                return false;
+            float endPitch = cam.camPitch, endHdg = cam.camHdg;
+            if (WatchCameraModeEase.IsNegligible(startPitch, startHdg, endPitch, endHdg))
+                return false;
+            float sharpness = cam.orientationSharpness;
+            nearModeEase = WatchCameraModeEase.Start(RealtimeNow(), WatchCameraModeEase.EaseSeconds(sharpness),
+                fromMode, currentCameraMode, startPitch, startHdg, endPitch, endHdg, context);
+            nearModeEaseTarget = cam.Target;
+            cam.camPitch = startPitch;
+            cam.camHdg = startHdg;
+            ParsekLog.Info("CameraFollow", WatchCameraModeEase.FormatStartLine(nearModeEase, sharpness, false));
+            return true;
+        }
+
+        /// <summary>
+        /// Once per watch frame: the near watch's mode ease writes this frame's angles, and stops
+        /// (keeping the view where it is) when the watch, the frame hold, the mode or the target
+        /// changed under it, the player turns the camera, or something else turned it.
+        /// </summary>
+        private void TickNearModeEase()
+        {
+            if (!nearModeEase.Active)
+                return;
+            FlightCamera cam = FlightCamera.fetch;
+            string stop = null;
+            if (cam == null)
+                stop = "no-camera";
+            else if (!IsWatchingGhost)
+                stop = "watch-ended";
+            else if (host != null && host.IsFarWatchRunningForWatch)
+                stop = "far-watch";
+            else if (!nearFrameHoldActive || cam.mode != FlightCamera.Modes.AUTO)
+                stop = "frame-released";
+            else if (currentCameraMode != nearModeEase.ToMode)
+                stop = "mode-changed";
+            else if (cam.Target != nearModeEaseTarget)
+                stop = "retarget";
+            else if (WatchCameraInput.IsPlayerTurningOrZooming())
+                stop = "player-input";
+            else if (WatchCameraModeEase.MovedByOther(nearModeEase, cam.camPitch, cam.camHdg))
+                stop = "moved";
+            if (stop != null)
+            {
+                StopNearModeEase(stop, log: true);
+                return;
+            }
+            float now = RealtimeNow();
+            float p, h;
+            bool done = WatchCameraModeEase.Tick(ref nearModeEase, now, out p, out h);
+            cam.camPitch = p;
+            cam.camHdg = h;
+            if (done)
+            {
+                nearModeEaseTarget = null;
+                ParsekLog.Verbose("CameraFollow", WatchCameraModeEase.FormatDoneLine(nearModeEase, now, false));
+            }
+        }
+
+        private void StopNearModeEase(string reason, bool log)
+        {
+            if (!nearModeEase.Active)
+                return;
+            nearModeEase.Active = false;
+            nearModeEaseTarget = null;
+            if (log)
+                ParsekLog.Info("CameraFollow", WatchCameraModeEase.FormatStoppedLine(nearModeEase, RealtimeNow(), reason, false));
+        }
+
+        /// <summary>
+        /// The angles a mode ease under way (the near watch's, else the far watch's) is going to
+        /// for mode <paramref name="mode"/>: the view that mode keeps.
+        /// </summary>
+        private bool TryGetModeEaseTarget(WatchCameraMode mode, out float pitchRad, out float hdgRad)
+        {
+            pitchRad = hdgRad = 0f;
+            if (nearModeEase.Active && nearModeEase.ToMode == mode)
+            {
+                pitchRad = nearModeEase.ToPitch;
+                hdgRad = nearModeEase.ToHdg;
+                return true;
+            }
+            return host != null && host.TryGetFarWatchModeEaseTarget(mode, out pitchRad, out hdgRad);
         }
 
         private bool WriteNearWatchViewInHeldFrame(FlightCamera cam, Vector3 offset, out float pitchRad, out float hdgRad)

@@ -216,6 +216,40 @@ namespace Parsek
             return dPitchDeg < -StillDriftDeg || Math.Abs(dHdgDeg) > StillDriftDeg;
         }
 
+        /// <summary>
+        /// The still check's set point (7.7): no reference yet, the SOI turn, the hold's start
+        /// carry, a mode ease under way (each of its frames writes the angles on purpose), the
+        /// player's camera input, a write Parsek made this frame or the last, or a new target or
+        /// mode. Once an ease ends nothing of it is left: the next move with none of these is drift.
+        /// </summary>
+        internal static bool IsStillCheckSetPoint(bool refValid, bool soiTurn, bool holdStartCarry,
+            bool modeEaseActive, bool playerInput, int frame, int setPointFrame, bool targetOrModeChanged)
+        {
+            return !refValid || soiTurn || holdStartCarry || modeEaseActive || playerInput
+                || frame - setPointFrame <= 1
+                || targetOrModeChanged;
+        }
+
+        /// <summary>A set point frame no frame is within one frame of: no grace left.</summary>
+        internal const int NoSetPointFrame = -10;
+
+        /// <summary>
+        /// The set point frame after a mode ease stops. A stop for a turn something else wrote
+        /// (<c>moved</c>) is not a set point: the ease marked the frame before as one, and the
+        /// still check runs in the same frame right after the stop, so without this it would take
+        /// the moved view as its new reference within the one-frame grace and never log the move.
+        /// The grace is cleared, so the still check measures from the ease's last write (its
+        /// reference from that frame) and logs the turn. A set point marked this very frame by
+        /// another write stays one; every other stop keeps the grace (its cause is its own set
+        /// point or ends the check).
+        /// </summary>
+        internal static int SetPointFrameAfterModeEaseStop(bool movedByOther, int setPointFrame, int frame)
+        {
+            if (movedByOther && setPointFrame < frame)
+                return NoSetPointFrame;
+            return setPointFrame;
+        }
+
         /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>
         internal const float SoiSwingElevationDeg = 70f;
 
