@@ -152,15 +152,28 @@ namespace Parsek
             return liveRate > rates[allowedIndex] * 1.001f + 0.001f;
         }
 
-        /// <summary>The highest rung at or under <see cref="CapRate"/> (0 for a missing ladder).</summary>
+        /// <summary>
+        /// The cap's rung: the one nearest <see cref="CapRate"/> by ratio, the lower one on a tie
+        /// (0 for a missing ladder). On stock's ladder that is 100x itself; on a modded ladder with
+        /// no 100x step (BetterTimeWarp's five-step 1, 5, 25, 125, ...) it is 125x, not 25x.
+        /// </summary>
         internal static int CapIndex(IList<float> rates)
         {
             int cap = 0;
             if (rates == null)
                 return 0;
+            double best = double.MaxValue;
             for (int k = 1; k < rates.Count; k++)
-                if (rates[k] > 0.0 && rates[k] <= CapRate)
+            {
+                if (!(rates[k] > 0.0))
+                    continue;
+                double distance = Math.Abs(Math.Log(rates[k] / CapRate));
+                if (distance < best - 1e-9)
+                {
+                    best = distance;
                     cap = k;
+                }
+            }
             return cap;
         }
 

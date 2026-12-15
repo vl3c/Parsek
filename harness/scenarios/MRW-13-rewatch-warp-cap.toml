@@ -10,7 +10,10 @@ id = "MRW-13-rewatch-warp-cap"
 # from branch claude/project-thread-il5qn6 at ea3fe7402). RE-FLOWN GREEN `2026-12-13_2113` at 8abd777a2
 # (the next-piece look-ahead; DLL 99846feb).
 # CAP LOWERED TO 100x 2026-12-15 (owner, 17:24Z: 1000x is too fast for these cinematic stretches);
-# the pins read the granted rung as digits, so they hold at either cap; re-flown on the change.
+# the pins read the granted rung as digits, so they hold at either cap. This copy (c1-career) runs
+# BetterTimeWarp's five-step ladder (1, 5, 25, 125, ...), which has no 100x step: at the strict
+# "at or under 100x" rule the cap granted 25x (`2026-12-15_1738` PASS, and the touchdown jump was
+# held by it, capHeld=3); the cap is the rung nearest 100x since, 125x here.
 # AUTHORED 2026-12-13 (todo WATCH-WARP-CAP, docs/dev/design-far-watch.md 8.6; owner requests
 # 2026-12-13 19:03Z - 19:12Z: cap watch / rewatch warp at 1000x while the ghost flies in an
 # atmosphere, is suborbital, drives or walks, and around docking, undocking, EVA exits and
@@ -27,8 +30,9 @@ id = "MRW-13-rewatch-warp-cap"
 #   1. The cap's stretches are built from the watched recording (`stretches built`).
 #   2. Manual warp (the WarpToUT verb presses TimeWarp.SetRate the way the warp keys do, at up
 #      to 100000x, from 10 s before the circularization burn): the first request above the cap
-#      (100x) is refused while the ghost is on its suborbital path (`refused a request ... granted=100x`)
-#      and the message posts (`message posted text="Cannot warp faster than 100x ..."`).
+#      (100x, the nearest rung: 125x on this copy's ladder) is refused while the ghost is on its
+#      suborbital path (`refused a request ... granted=125x`) and the message posts
+#      (`message posted text="Cannot warp faster than 125x ..."`).
 #   3. Once the burn has lifted the orbit out of the atmosphere the same warp runs at 10000x or
 #      more (`warptout progress ... rate=10000`; the `warptout rate` line prints the live rate
 #      before stock's ease, so it never shows the new rung): an orbit is never capped.
@@ -120,7 +124,7 @@ required = [
   # The cap's stretches, built from the watched recording.
   "\\[WatchWarpCap\\] watch warp cap stretches built rec=[0-9a-f]+ vessel=\"[^\"\\n]*\" stretches=[1-9][0-9]* ",
   "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762\\.44 [^\\n]*errS=-?0\\.[0-9]+ ",
-  # The manual warp on the suborbital coast: refused above the cap rung (100x on the stock ladder), with the message.
+  # The manual warp on the suborbital coast: refused above the cap rung (100x on the stock ladder, 125x on this copy's), with the message.
   "\\[WatchWarpCap\\] watch warp cap refused a request requested=[0-9]{5,}x granted=[0-9]{1,4}x message=True rec=[0-9a-f]+ now=Suborbital ",
   "\\[WatchWarpCap\\] watch warp cap message posted text=\"Cannot warp faster than [0-9]{1,4}x while [^\"\\n]+ is on a suborbital path\" ",
   "\\[TestCommands\\] warptout rate requested=[0-9]+ applied=[0-9]+ rate=[0-9]{1,4}(\\.[0-9]+)? [^\\n]*clamped=true",

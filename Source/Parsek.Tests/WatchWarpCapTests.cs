@@ -169,13 +169,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CapIndex_IsTheHighestRungAtOrUnder100x()
+        public void CapIndex_IsTheRungNearest100x()
         {
             Assert.Equal(100.0, WatchWarpCap.CapRate);
             Assert.Equal(4, WatchWarpCap.CapIndex(StockRates));
             Assert.Equal(4, WatchWarpCap.CapIndex(new[] { 1f, 5f, 10f, 50f, 100f, 1000f, 10000f, 100000f, 1000000f }));
             Assert.Equal(2, WatchWarpCap.CapIndex(new[] { 1f, 10f, 100f, 10000f }));
+            // BetterTimeWarp's five-step ladder has no 100x: 125x, not a 25x crawl.
+            Assert.Equal(3, WatchWarpCap.CapIndex(new[] { 1f, 5f, 25f, 125f, 625f, 3125f, 15625f, 78125f }));
+            // A tie by ratio takes the lower rung.
             Assert.Equal(1, WatchWarpCap.CapIndex(new[] { 1f, 10f, 1000f, 10000f }));
+            Assert.Equal(1, WatchWarpCap.CapIndex(new[] { 1f, 2f }));
+            Assert.Equal(0, WatchWarpCap.CapIndex(new[] { 1f }));
             Assert.Equal(0, WatchWarpCap.CapIndex(null));
         }
 
