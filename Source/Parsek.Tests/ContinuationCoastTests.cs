@@ -174,6 +174,40 @@ namespace Parsek.Tests
                 (lat, lon, alt) => UnrecordedCoastBridge.SurfaceYup(lat, lon, alt, rot.Radius), out Vector3d recorded));
             Assert.InRange((pos - recorded).magnitude, 0.0, 50.0);
 
+            // A stored orbit older than a later burn (a docked recording keeps its last segment
+            // from before the rendezvous) gives way to the last frames; a stored orbit from after
+            // the burn, or with no burn after it, is kept.
+            rec.TerminalStateValue = TerminalState.Docked;
+            rec.TerminalOrbitBody = "Mun";
+            rec.TerminalOrbitSemiMajorAxis = 260000.0;
+            rec.TerminalOrbitEccentricity = 0.01;
+            rec.TerminalOrbitEpoch = 3402000.0;
+            rec.TrackSections.Insert(0, new TrackSection
+            {
+                environment = SegmentEnvironment.ExoPropulsive, referenceFrame = ReferenceFrame.Absolute,
+                startUT = 3402855.0, endUT = 3402861.84, frames = new List<TrajectoryPoint>(),
+            });
+            Assert.True(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false,
+                out OrbitSegment afterBurn, out _, out source, allowUnfinished: true, bodiesForEndConic: bodies));
+            Assert.Equal("end-frames", source);
+            Assert.Equal(seg.semiMajorAxis, afterBurn.semiMajorAxis);
+            // With no body to lift the frames with, the old orbit is refused, not used.
+            Assert.False(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false,
+                out _, out _, out source, allowUnfinished: true, bodiesForEndConic: name => null));
+            Assert.StartsWith("terminal-orbit-before-burn end-frames=", source);
+            // Copied from a segment that outlasts the burn: still the end's orbit.
+            rec.OrbitSegments.Add(new OrbitSegment { bodyName = "Mun", startUT = 3402862.0, endUT = 3402900.0,
+                epoch = 3402000.0, semiMajorAxis = 260000.0, eccentricity = 0.01 });
+            Assert.False(ParsekPlaybackPolicy.IsStoredOrbitOlderThanItsEnd(rec));
+            rec.OrbitSegments.Clear();
+            rec.TerminalOrbitEpoch = 3402912.0;
+            Assert.True(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false,
+                out _, out _, out source, allowUnfinished: true, bodiesForEndConic: bodies));
+            Assert.Equal("terminal-orbit", source);
+            rec.TrackSections.RemoveAt(0);
+            rec.TerminalStateValue = null;
+            rec.TerminalOrbitBody = null;
+
             // An orbiting end, a landed last section and frames that stop short all refuse.
             Assert.False(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false,
                 out _, out _, out _, bodiesForEndConic: bodies));
