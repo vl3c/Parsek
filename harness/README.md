@@ -2924,6 +2924,9 @@ step-level key `relaunchAfter`:
 - The next step must be a `LoadGame` of the staged save (the next boot's handshake);
   `relaunchAfter` is refused on a mission-phase step, the last step, a step that expects
   anything but `OK`, and an `autorun` driver.
+- `relaunchOldFile = "<path inside the save folder>"` on the same step (optional): between
+  the boots run.py writes a small file there, dated 30 days back (lane MRW-4: a file that is
+  not the rewatch's). Never over an existing file; only plain relative paths.
 
 Between the boots run.py moves `KSP.log` / `Player.log` aside (`KSP.boot1.log`), launches
 again exactly as the first time (same env, args, launch spacing, window handling) and

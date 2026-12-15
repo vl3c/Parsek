@@ -32162,6 +32162,16 @@ class RelaunchStepTests(unittest.TestCase):
                    "expect": "OK"}
         self.assertEqual([], self._errors([self.LOAD, self._abandon(), literal, self.QUIT]))
 
+    def test_the_old_file_key_is_a_plain_relative_path_on_a_relaunch_step(self):
+        ok = self._abandon(relaunchOldFile="Parsek/Recordings/old.prec")
+        self.assertEqual([], self._errors([self.LOAD, ok, self.LOAD, self.QUIT]))
+        for bad in ("", "/abs", "../up", "a/../b", "a\\b", "C:/x", "a//b", "a/", 3, None):
+            errs = self._errors([self.LOAD, self._abandon(relaunchOldFile=bad), self.LOAD,
+                                 self.QUIT])
+            self.assertTrue(any("plain relative path" in e for e in errs), (bad, errs))
+        errs = self._errors([dict(self.LOAD, relaunchOldFile="x.txt"), self.QUIT])
+        self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
+
     def test_mission_steps_and_autorun_are_refused(self):
         mission = {"phase": "mission", "expect": "MISSION-OK", "relaunchAfter": "kill"}
         errs = self._errors([self.LOAD, mission, self.LOAD, self.QUIT])

@@ -126,7 +126,8 @@ namespace Parsek
                         RewatchRestorePlan plan = RewatchReturnPoint.PlanFull(saveDir, pointDir, marker, out current, out check);
                         stillTheVisits = RewatchRecovery.IsFolderStillTheVisits(plan, current, marker.StartedUtcTicks);
                         ParsekLog.Verbose(Tag, "recovery: compared folder=" + folder + " differing=" + (plan.Restore.Count + plan.Delete.Count)
-                            + " hashed=" + check.HashedFiles + " compared=" + check.ComparedFiles + " stillTheVisits=" + stillTheVisits);
+                            + " hashed=" + check.HashedFiles + " compared=" + check.ComparedFiles + " stillTheVisits=" + stillTheVisits
+                            + " leftAlone=" + plan.LeftAlone.Count + " first=" + plan.FirstLeftAlone());
                     }
                     catch (Exception ex)
                     {

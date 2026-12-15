@@ -276,7 +276,8 @@ namespace Parsek
             current = ListFolder(saveDir, hash: false);
             check = new ContentCheck(saveDir, pointDir);
             Dictionary<string, bool> same = CheckContent(marker.Files, current, long.MinValue, check, null, null, null);
-            return RewatchRestorePlan.Compute(marker.Files, current, long.MinValue, SameFrom(same));
+            return RewatchRestorePlan.Compute(marker.Files, current, long.MinValue, SameFrom(same),
+                visitStartedUtcTicks: marker.StartedUtcTicks);
         }
 
         // ------------------------------------------------------------------ prepare (5.2 steps 3-4)
@@ -393,6 +394,8 @@ namespace Parsek
             internal int Deleted;
             internal int Unchanged;
             internal int BackupMissing;
+            /// <summary>Files not in the return point and older than the visit, still in place after the restore.</summary>
+            internal int LeftAlone;
             /// <summary>Listed files the size and time prefilter vouched for (not hashed).</summary>
             internal int StatOnly;
             internal int HashedFiles;
@@ -409,8 +412,9 @@ namespace Parsek
         /// prefilter cannot vouch for (<see cref="RewatchRestorePlan.NeedsHash"/>; a byte
         /// comparison with the copy, or a hash against an older marker's entry digest,
         /// <see cref="ContentCheck"/>), plan; copy back what is missing or differs (each source
-        /// copy must have its recorded size), delete what the marker does not list (a listed
-        /// <c>Backup/</c> name that is gone is a Warn only); verify: every file copied back is
+        /// copy must have its recorded size), delete what the marker does not list and the visit
+        /// wrote (an older extra is left alone; a listed <c>Backup/</c> name that is gone is a
+        /// Warn only); verify: every file copied back is
         /// checked again against the copy, every other file listed again by size and time (and
         /// checked again when the prefilter does not vouch for it and it changed since the plan);
         /// on a clean verify phase Restored, then (with <paramref name="discardOnSuccess"/>) the
@@ -448,7 +452,8 @@ namespace Parsek
                 for (int i = 0; i < current.Count; i++)
                     planStat[RewatchRestorePlan.Norm(current[i].Path)] = current[i];
                 Dictionary<string, bool> planSame = CheckContent(marker.Files, current, trustBefore, check, null, null, null);
-                RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current, trustBefore, SameFrom(planSame));
+                RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current, trustBefore, SameFrom(planSame),
+                    visitStartedUtcTicks: marker.StartedUtcTicks);
                 string copyDir = Path.Combine(pointDir, CopyDirName);
                 for (int i = 0; i < plan.Restore.Count; i++)
                 {
@@ -500,7 +505,9 @@ namespace Parsek
                     if (!copiedBack.Contains(kv.Key))
                         verifySame[kv.Key] = kv.Value;
                 RewatchRestorePlan verifyPlan = RewatchRestorePlan.Compute(marker.Files, after, trustBefore,
-                    SameFrom(verifySame), copiedBack);
+                    SameFrom(verifySame), copiedBack, marker.StartedUtcTicks);
+                // Counted after the restore, so the number says the files are still there.
+                outcome.LeftAlone = verifyPlan.LeftAlone.Count;
                 outcome.Verified = verifyPlan.Restore.Count == 0 && verifyPlan.Delete.Count == 0;
                 outcome.StatOnly = plan.StatOnly;
                 outcome.HashedFiles = check.HashedFiles;
@@ -508,10 +515,14 @@ namespace Parsek
                 outcome.ComparedFiles = check.ComparedFiles;
                 outcome.ComparedBytes = check.ComparedBytes;
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(ic,
-                    "{0} folder={1} restored={2} deleted={3} unchanged={4} verified={5} statOnly={6} hashed={7} hashedBytes={8} compared={9} comparedBytes={10} ms={11}",
+                    "{0} folder={1} restored={2} deleted={3} unchanged={4} verified={5} statOnly={6} hashed={7} hashedBytes={8} compared={9} comparedBytes={10} ms={11} leftAlone={12}",
                     logPrefix ?? "Return restore", folder, outcome.Restored, outcome.Deleted, outcome.Unchanged,
                     outcome.Verified, outcome.StatOnly, check.HashedFiles, check.HashedBytes, check.ComparedFiles,
-                    check.ComparedBytes, sw.ElapsedMilliseconds));
+                    check.ComparedBytes, sw.ElapsedMilliseconds, outcome.LeftAlone));
+                if (outcome.LeftAlone > 0)
+                    ParsekLog.Info(RewatchDecisions.Tag, string.Format(ic,
+                        "restore left alone folder={0} files={1}: not in the return point and older than the visit, first={2}",
+                        folder, outcome.LeftAlone, verifyPlan.FirstLeftAlone()));
                 if (outcome.Restored + outcome.Deleted > 0)
                     ParsekLog.Verbose(RewatchDecisions.Tag, "restore first changed paths: " + plan.FirstChanged());
                 if (!outcome.Verified)

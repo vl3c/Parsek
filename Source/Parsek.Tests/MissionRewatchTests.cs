@@ -166,34 +166,58 @@ namespace Parsek.Tests
         public void RewindWait_EntersOnlyAtTheSettledRewoundSpaceCenter()
         {
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(false, false, false, false, false, 0, 1.0));
+                RewatchDecisions.DecideRewind(false, false, false, false, false, 0, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(true, true, true, false, false, 50, 1.0));
+                RewatchDecisions.DecideRewind(true, true, true, false, false, 50, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(true, true, false, true, false, 50, 1.0));
+                RewatchDecisions.DecideRewind(true, true, false, true, false, 50, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(true, true, false, false, true, 50, 1.0));
+                RewatchDecisions.DecideRewind(true, true, false, false, true, 50, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(true, true, false, false, false, RewatchDecisions.RewoundSceneSettleFrames - 1, 1.0));
+                RewatchDecisions.DecideRewind(true, true, false, false, false, RewatchDecisions.RewoundSceneSettleFrames - 1, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Enter,
-                RewatchDecisions.DecideRewind(true, true, false, false, false, RewatchDecisions.RewoundSceneSettleFrames, 1.0));
+                RewatchDecisions.DecideRewind(true, true, false, false, false, RewatchDecisions.RewoundSceneSettleFrames, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.AbortScene,
-                RewatchDecisions.DecideRewind(true, false, false, false, false, 50, 1.0));
+                RewatchDecisions.DecideRewind(true, false, false, false, false, 50, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.AbortTimeout,
-                RewatchDecisions.DecideRewind(false, false, true, false, false, 0, RewatchDecisions.RewindTimeoutSeconds));
+                RewatchDecisions.DecideRewind(true, true, true, false, false, 50, RewatchDecisions.RewindTimeoutSeconds, 130.0));
         }
+
+        // catches: the loading screen before the rewound scene counted against the 120 s (a
+        // modded install whose Space Center takes over two minutes to load), and the bound lost
+        // when the scene never loads.
+        [Fact]
+        public void RewindWatchdog_CountsFromTheRewoundScenesLoadAndStaysBounded()
+        {
+            // A 200 s loading screen, then a settled Space Center: the flight start is asked for.
+            Assert.Equal(RewatchRewindStep.Enter, RewatchDecisions.DecideRewind(true, true, false, false, false,
+                RewatchDecisions.RewoundSceneSettleFrames, 0.5, 200.5));
+            Assert.Equal(RewatchRewindStep.Wait, RewatchDecisions.DecideRewind(true, true, true, false, false, 50,
+                RewatchDecisions.RewindTimeoutSeconds - 0.1, 1000.0));
+            // Not loaded yet: the time since the (never set) load is not read.
+            Assert.Equal(RewatchRewindStep.Wait, RewatchDecisions.DecideRewind(false, false, true, false, false, 0,
+                9999.0, RewatchDecisions.RewindOuterTimeoutSeconds - 0.1));
+            Assert.Equal(RewatchRewindStep.AbortTimeout, RewatchDecisions.DecideRewind(false, false, true, false, false, 0,
+                0.0, RewatchDecisions.RewindOuterTimeoutSeconds));
+        }
+
 
         [Fact]
         public void EnteringWatchdog_AbortsOnAnotherSceneOrAfter60SecondsFromTheFlightsLoad()
         {
-            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, true, 59.9, 1000));
-            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, true, 60.0, 60));
-            Assert.Equal(RewatchEnteringCheck.AbortScene, RewatchDecisions.DecideEntering(true, false, 0.0, 0));
+            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, true, 59.9, 600, 1000));
+            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, true, 60.0, RewatchDecisions.EnteringTimeoutMinFrames, 60));
+            Assert.Equal(RewatchEnteringCheck.AbortScene, RewatchDecisions.DecideEntering(true, false, 0.0, 0, 0));
+            // 60 s passed in a stall before stock's frame-counted first save: not yet.
+            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, true, 600.0,
+                RewatchDecisions.EnteringTimeoutMinFrames - 1, 600));
+            // Four times stock's FlightDriver.framesBeforeInitialSave (15).
+            Assert.True(RewatchDecisions.EnteringTimeoutMinFrames >= 4 * 15);
             // The loading screen before the flight's own load never counts...
-            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, false, 600.0,
+            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, false, 600.0, 600,
                 RewatchDecisions.EnteringOuterTimeoutSeconds - 0.1));
             // ...but a flight that never loads is bounded from Entering's start.
-            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, false, 0,
+            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, false, 0, 0,
                 RewatchDecisions.EnteringOuterTimeoutSeconds));
         }
 
@@ -564,6 +588,61 @@ namespace Parsek.Tests
             Assert.False(RewatchRecovery.IsFolderStillTheVisits(plan, current, 100));
         }
 
+        // The table of design-mission-rewatch.md 6.4, one row per cell: the visit started at 100,
+        // the listed file was recorded at 50 with content "x".
+        [Theory]
+        // listed, missing now
+        [InlineData(true, null, null, "restore", true)]
+        // listed, same content (any date)
+        [InlineData(true, "x", 50L, "unchanged", true)]
+        [InlineData(true, "x", 99L, "unchanged", true)]
+        [InlineData(true, "x", 200L, "unchanged", true)]
+        // listed, other content, written in the visit
+        [InlineData(true, "q", 200L, "restore", true)]
+        [InlineData(true, "q", 100L, "restore", true)]
+        // listed, other content, written before the visit: the folder is not the visit's
+        [InlineData(true, "q", 99L, "restore", false)]
+        // not listed, written in the visit
+        [InlineData(false, "q", 200L, "delete", true)]
+        [InlineData(false, "q", 100L, "delete", true)]
+        // not listed, older than the visit
+        [InlineData(false, "q", 99L, "left-alone", true)]
+        public void Recovery_TheFileTable(bool isListed, string nowContent, long? nowTime, string expected, bool stillVisits)
+        {
+            var marker = new List<RewatchFileEntry> { F("keep", 1, "k", mtime: 10) };
+            if (isListed) marker.Add(F("f", 1, "x", mtime: 50));
+            var current = new List<RewatchFileEntry> { F("keep", 1, "k", mtime: 10) };
+            if (nowContent != null) current.Add(F("f", 1, nowContent, mtime: nowTime.Value));
+            RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker, current, visitStartedUtcTicks: 100);
+            Assert.Equal(expected == "restore", plan.Restore.Contains("f"));
+            Assert.Equal(expected == "unchanged", plan.Unchanged.Contains("f"));
+            Assert.Equal(expected == "delete", plan.Delete.Contains("f"));
+            Assert.Equal(expected == "left-alone", plan.LeftAlone.Contains("f"));
+            Assert.Equal(stillVisits, RewatchRecovery.IsFolderStillTheVisits(plan, current, 100));
+        }
+
+        // The table's Backup/ rows: a listed name is never compared or put back; a new backup
+        // follows the same rule as any other unlisted file.
+        [Fact]
+        public void Recovery_TheFileTable_BackupRows()
+        {
+            var listedBackup = new RewatchFileEntry { Path = "Backup/old.sfs", IsBackupName = true };
+            var marker = new List<RewatchFileEntry> { listedBackup, new RewatchFileEntry { Path = "Backup/gone.sfs", IsBackupName = true } };
+            var current = new List<RewatchFileEntry>
+            {
+                F("Backup/old.sfs", 7, "changed", mtime: 20),
+                F("Backup/new.sfs", 1, "n", mtime: 200),
+                F("Backup/copied.sfs", 1, "n", mtime: 20),
+            };
+            RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker, current, visitStartedUtcTicks: 100);
+            Assert.Empty(plan.Restore);
+            Assert.Equal(new[] { "Backup/old.sfs" }, plan.Unchanged.ToArray());
+            Assert.Equal(new[] { "Backup/gone.sfs" }, plan.BackupMissing.ToArray());
+            Assert.Equal(new[] { "Backup/new.sfs" }, plan.Delete.ToArray());
+            Assert.Equal(new[] { "Backup/copied.sfs" }, plan.LeftAlone.ToArray());
+            Assert.True(RewatchRecovery.IsFolderStillTheVisits(plan, current, 100));
+        }
+
         // ------------------------------------------------------------------ return point I/O
 
         private string MakeSave(string name)
@@ -658,6 +737,103 @@ namespace Parsek.Tests
             Assert.Contains(screenMessages, m => m == RewatchRecoveryAddon.RecoveryMessage);
             // The message is logged with its posted flag (lane MRW-4 pins it).
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Recovery message shown folder=c4 posted=True frames=2"));
+        }
+
+        // A crashed visit's save on disk: entered 5 minutes ago, every entry file older than that.
+        private string MakeCrashedVisit(string name, out string root, out DateTime started)
+        {
+            string save = MakeSave(name);
+            root = Path.Combine(tempDir, "Rewatch");
+            started = DateTime.UtcNow.AddMinutes(-5);
+            foreach (string f in Directory.GetFiles(save, "*", SearchOption.AllDirectories))
+                File.SetLastWriteTimeUtc(f, started.AddDays(-1));
+            var marker = new RewatchMarker
+            {
+                SaveFolder = name,
+                ProcessSessionId = "crashed-process",
+                StartedUtcTicks = started.Ticks,
+            };
+            Assert.Null(RewatchReturnPoint.Prepare(save, Path.Combine(root, name), marker, null));
+            // The visit's own writes: the rewound game, and a new sidecar.
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 5 }");
+            File.WriteAllText(Path.Combine(save, "Parsek", "Recordings", "visit.prec"), "visit");
+            return save;
+        }
+
+        // catches: a file moved in the visit (the collector's quarantine, a replaced head filed
+        // in _versions) keeps its old time, read as "the folder changed before the visit": the
+        // save stayed rewound and Rewatch stayed greyed for good. A player's own old file is
+        // left where it is.
+        [Fact]
+        public void Recovery_AFileMovedInTheVisitOrAnOldExtraDoesNotStopTheRestoreAndIsNeverDeleted()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("c7", out root, out started);
+            string recordings = Path.Combine(save, "Parsek", "Recordings");
+            string quarantine = Path.Combine(recordings, "_quarantine", "2026-12-15");
+            Directory.CreateDirectory(quarantine);
+            File.Move(Path.Combine(recordings, "r1.prec"), Path.Combine(quarantine, "r1.prec"));
+            string own = Path.Combine(save, "my notes.txt");
+            File.WriteAllText(own, "mine");
+            File.SetLastWriteTimeUtc(own, started.AddDays(-30));
+
+            int restored = RewatchRecoveryAddon.RunRecovery(root, "this-process", false,
+                f => Path.Combine(tempDir, "saves", f), null);
+
+            Assert.Equal(1, restored);
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal("trajectory", File.ReadAllText(Path.Combine(recordings, "r1.prec")));
+            Assert.False(File.Exists(Path.Combine(recordings, "visit.prec")));
+            Assert.Equal("trajectory", File.ReadAllText(Path.Combine(quarantine, "r1.prec")));
+            Assert.Equal("mine", File.ReadAllText(own));
+            Assert.False(Directory.Exists(Path.Combine(root, "c7")));
+            Assert.Contains(logLines, l => l.Contains("Recovered unfinished rewatch folder=c7 restored=2 deleted=1 unchanged=1 verified=True")
+                && l.Contains(" leftAlone=2"));
+            Assert.Contains(logLines, l => l.Contains("restore left alone folder=c7 files=2") && l.Contains("my notes.txt"));
+            Assert.Contains(logLines, l => l.Contains("recovery: compared folder=c7") && l.Contains("stillTheVisits=True leftAlone=2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("changed before the visit started"));
+        }
+
+        // catches: the relaxed rule letting a listed file that another tool put there with an
+        // older date be overwritten: that folder is not the visit's, nothing is touched.
+        [Fact]
+        public void Recovery_AListedFileChangedBeforeTheVisitStillSkipsAndTouchesNothing()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("c8", out root, out started);
+            string listed = Path.Combine(save, "Parsek", "Recordings", "r1.prec");
+            File.WriteAllText(listed, "from a backup");
+            File.SetLastWriteTimeUtc(listed, started.AddDays(-2));
+
+            int restored = RewatchRecoveryAddon.RunRecovery(root, "this-process", false,
+                f => Path.Combine(tempDir, "saves", f), null);
+
+            Assert.Equal(0, restored);
+            Assert.Equal("from a backup", File.ReadAllText(listed));
+            Assert.Equal("GAME { UT = 5 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.True(File.Exists(Path.Combine(save, "Parsek", "Recordings", "visit.prec")));
+            Assert.True(Directory.Exists(Path.Combine(root, "c8", "copy")));
+            Assert.Contains(logLines, l => l.Contains("recovery: folder=c8 changed before the visit started"));
+        }
+
+        // The ordinary leave follows the same rule: an old file that appeared in the visit stays.
+        [Fact]
+        public void ReturnPoint_RestoreLeavesAnOldExtraAlone()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("c9", out root, out started);
+            string own = Path.Combine(save, "Ships.zip");
+            File.WriteAllText(own, "mine");
+            File.SetLastWriteTimeUtc(own, started.AddTicks(-TimeSpan.TicksPerSecond));
+            RewatchReturnPoint.RestoreOutcome outcome = RewatchReturnPoint.Restore(save, Path.Combine(root, "c9"), "Return restore");
+            Assert.True(outcome.Ok);
+            Assert.True(outcome.Verified);
+            Assert.Equal(1, outcome.LeftAlone);
+            Assert.Equal(1, outcome.Deleted);
+            Assert.Equal("mine", File.ReadAllText(own));
         }
 
         // catches: the recovery's screen message posted from the addon's Awake, where stock's
@@ -859,7 +1035,7 @@ namespace Parsek.Tests
 
             RewatchSession.OnScenarioLoad(GameScenes.FLIGHT, null);
             now = 259f;
-            RewatchSession.Tick();
+            TickFrames(RewatchDecisions.EnteringTimeoutMinFrames);
             Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
             now = 260f;
             RewatchSession.Tick();
@@ -1002,7 +1178,7 @@ namespace Parsek.Tests
             float now = 0f;
             RewatchSession.RealtimeForTesting = () => now;
             RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
-            now = (float)RewatchDecisions.RewindTimeoutSeconds + 1f;
+            now = (float)RewatchDecisions.RewindOuterTimeoutSeconds + 1f;
             RewatchSession.Tick();
             RunQueuedRestore();
             Assert.Equal(RewatchState.Restoring, RewatchSession.State);
@@ -1068,12 +1244,82 @@ namespace Parsek.Tests
             RewatchSession.Leave(RewatchLeaveReason.Seam);
             Assert.Equal(0, restoreCalls);
             now = (float)RewatchDecisions.EnteringTimeoutSeconds;
-            RewatchSession.Tick();
+            TickFrames(RewatchDecisions.EnteringTimeoutMinFrames);
             RunQueuedRestore();
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("the deferral is overridden (flightLoaded=True)"));
             Assert.Equal(1, restoreCalls);
             Assert.Equal(1, coldReturns);
             Assert.Equal(RewatchState.Returning, RewatchSession.State);
+        }
+
+        private static void TickFrames(int frames)
+        {
+            for (int i = 0; i < frames; i++)
+                RewatchSession.Tick();
+        }
+
+        // catches: a stall over 60 s inside the few frames between the flight's load and stock's
+        // frame-counted first save (a PC sleep, a long hitch) overriding the deferral, so the
+        // restore ran first and that save then wrote the rewound game over the restored one.
+        [Fact]
+        public void EnteringTimeout_AStallBeforeTheFirstSaveNeverRestoresBeforeIt()
+        {
+            UseRestore(true);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Entering, "t1", "r1");
+            RewatchSession.SetFlightInitialSavePendingForTesting(true, ownFlightLoadExpected: false);
+            RewatchSession.OnScenarioLoad(GameScenes.FLIGHT, null);
+            TickFrames(5);
+            now = 4000f;
+            TickFrames(15);
+            RunQueuedRestore();
+            Assert.Equal(0, restoreCalls);
+            Assert.Equal(RewatchState.Entering, RewatchSession.State);
+            Assert.DoesNotContain(logLines, l => l.Contains("the deferral is overridden"));
+            // Still bounded: a flight that never gets ready is put back once the frames ran.
+            TickFrames(RewatchDecisions.EnteringTimeoutMinFrames);
+            RunQueuedRestore();
+            Assert.Equal(1, restoreCalls);
+        }
+
+        // catches: the rewind wait aborting on the first frame of a Space Center whose loading
+        // screen took longer than the watchdog, on every try.
+        [Fact]
+        public void RewindWait_ALongLoadingScreenDoesNotAbortTheRewatch()
+        {
+            UseRestore(true);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
+            now = 200f;
+            RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER, null);
+            Assert.Contains(logLines, l => l.Contains("rewound scene loaded scene=SPACECENTER loadS=200.0; watchdog 120 s from now"));
+            TickFrames(RewatchDecisions.RewoundSceneSettleFrames - 1);
+            Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
+            Assert.Equal(RewatchState.Rewinding, RewatchSession.State);
+            now = 200f + (float)RewatchDecisions.RewindTimeoutSeconds;
+            RewatchSession.Tick();
+            RunQueuedRestore();
+            Assert.Single(logLines.Where(l => l.Contains("Aborted phase=Rewinding reason=timeout")));
+            Assert.Equal(1, restoreCalls);
+        }
+
+        [Fact]
+        public void RewindWait_ASceneThatNeverLoadsIsStillBounded()
+        {
+            UseRestore(true);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
+            now = (float)RewatchDecisions.RewindOuterTimeoutSeconds - 1f;
+            RewatchSession.Tick();
+            Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
+            now = (float)RewatchDecisions.RewindOuterTimeoutSeconds;
+            RewatchSession.Tick();
+            RunQueuedRestore();
+            Assert.Contains(logLines, l => l.Contains("Aborted phase=Rewinding reason=timeout"));
+            Assert.Equal(1, restoreCalls);
         }
 
         [Fact]

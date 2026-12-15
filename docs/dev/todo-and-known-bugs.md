@@ -21,6 +21,22 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-RECOVERY-OLD-FILE-SKIPS~~: after a crash in a rewatch the save could stay rewound and Rewatch stay greyed for good [FILED and FIXED 2026-12-15 from the code review of the watch / rewatch code (finding B1), branch `watch-review-rewatch-lifecycle`; rewatch, save safety, 1.0.5]
+
+The main-menu recovery gave the whole save up when any file that differed, or was not in the return point, was dated before the visit. A file moved keeps its old date, and Parsek moves files in a visit: the file collector (it ran at the visit's flight load when its 10 minutes were over; every archived lane was saved by `rate-limited`) and a replaced sidecar filed in `_versions/`. Nothing ever cleared the marker after that. Not seen in a player's log.
+
+Fix: the collector does not run while a rewatch is active (`Collection skipped reason=rewatch`); a file that is not in the return point and is older than the visit is left alone, never deleted and no reason to skip, at a leave and at a recovery (`leftAlone=<n>`); a LISTED file that differs with an older date still skips. The full table and the other places that keep an old time: design-mission-rewatch.md 6.4. Tests `MissionRewatchTests.Recovery_*`, `ParsekFileCollectorTests.RunAtLoad_SkipsWhileARewatchIsActive_AndRunsAtItsColdReturn`; lane MRW-4 now writes an old file into the save between its two boots (owed: its flight).
+
+## ~~REWATCH-ENTRY-TIMEOUT-COUNTS-LOADING~~: a rewatch aborted on an install whose Space Center takes over two minutes to load [FILED and FIXED 2026-12-15 from the same review (finding B2); rewatch, 1.0.5]
+
+The 120 s watchdog of the rewind wait counted from the press, loading screen included, so the first frame of a slow Space Center aborted, every time. Fix: it counts from the rewound scene's own load, as the flight's does; a scene that never loads is bounded at 300 s from the rewind's start. Tests `RewindWatchdog_CountsFromTheRewoundScenesLoadAndStaysBounded`, `RewindWait_*`.
+
+## ~~REWATCH-ENTRY-STALL-BEFORE-FIRST-SAVE~~: a minute-long stall as the rewatch's flight starts could leave the rewound save on disk [FILED and FIXED 2026-12-15 from the same review (finding B3); theoretical, never seen; rewatch, save safety, 1.0.5]
+
+Decompiled: `FlightDriver.PostInit` waits 15 frames from its Awake, writes `persistent`, then fires flight ready. The Entering timeout was real time only, so a stall over 60 s inside those frames (a PC sleep) restored the folder first and stock's save then wrote the rewound game over it. Fix: the timeout also needs 60 frames since the flight's load. Test `EnteringTimeout_AStallBeforeTheFirstSaveNeverRestoresBeforeIt`.
+
+Finding B4 of the review (a `[` / `]` step during the next-ship countdown always waits the full 3 s) was NOT reproduced: `NotePlayerMemberStep` reads the far watch's followed id, which moves only in the far watch's own follow tick (`RekeyToWatchedRecording`), after the step, so the wait ends at that tick (test `S8_PlayersStepDuringTheCount_DropsIt_TheApproachRestartsOnTheNewShip`). No change.
+
 ## ~~REWATCH-CLOSE-ZOOM-SCREEN-BREAKS~~: at the end of an Eve landing rewatch the whole screen broke when the camera zoomed in on the landed probe [FILED and FIXED 2026-12-15 from the owner's Steam rewatch of "Eve 3 - PL" (logs `logs/flights/2026-12-15_1921_steam-eve-landing-zoom`), branch `eve-landing-zoom` (1.0.5); xUnit `FlightCameraRigSourceGateTests`; lane MRW-11 (new contract line); rewatch, mods, medium]
 
 Seen: grey sea reflections over the whole picture as soon as the camera was closer than about 38 m, right again when it backed off; nothing in the log. Reproduced on steam-mirror with the same save at 35, 30, 25, 20, 15, 8, 4 and 2 m, never at 40 m or more.

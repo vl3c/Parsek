@@ -174,6 +174,13 @@ namespace Parsek
         internal readonly List<string> Delete = new List<string>();
         internal readonly List<string> Unchanged = new List<string>();
         internal readonly List<string> BackupMissing = new List<string>();
+        /// <summary>
+        /// Files the marker does not list whose last write time lies before the visit's start:
+        /// never deleted (6.2). A move or a copy made in the visit keeps the old time
+        /// (File.Move, File.Copy), but so does a file the visit did not create, and the two
+        /// cannot be told apart.
+        /// </summary>
+        internal readonly List<string> LeftAlone = new List<string>();
         /// <summary>Listed files judged unchanged by size and last write time alone (never hashed).</summary>
         internal int StatOnly;
 
@@ -228,7 +235,9 @@ namespace Parsek
         /// <summary>
         /// Pure (6.2): each marker file missing, resized or differing is copied back; a same
         /// file is left alone; a listed <c>Backup/</c> name that is gone is a Warn only; each
-        /// current file the marker does not list is deleted. Paths compare case-blind.
+        /// current file the marker does not list is deleted when it was last written at or after
+        /// <paramref name="visitStartedUtcTicks"/> and left alone when it is older (the default
+        /// leaves nothing alone). Paths compare case-blind.
         /// With <paramref name="trustBefore"/> (the size and time prefilter, 11.16) a current
         /// file that carries no hash is unchanged when <see cref="IsStatTrusted"/> holds; the
         /// default trusts nothing. A file whose content must be decided (present, the recorded
@@ -242,7 +251,7 @@ namespace Parsek
         /// </summary>
         internal static RewatchRestorePlan Compute(IList<RewatchFileEntry> marker, IList<RewatchFileEntry> current,
             long trustBefore = long.MinValue, Func<RewatchFileEntry, RewatchFileEntry, bool> sameContent = null,
-            ICollection<string> contentRequired = null)
+            ICollection<string> contentRequired = null, long visitStartedUtcTicks = long.MinValue)
         {
             var plan = new RewatchRestorePlan();
             var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
@@ -287,10 +296,17 @@ namespace Parsek
                 }
             }
             foreach (var kv in cur)
-                if (!listed.Contains(kv.Key))
+            {
+                if (listed.Contains(kv.Key))
+                    continue;
+                if (kv.Value.MTimeUtcTicks < visitStartedUtcTicks)
+                    plan.LeftAlone.Add(kv.Key);
+                else
                     plan.Delete.Add(kv.Key);
+            }
             plan.Restore.Sort(StringComparer.OrdinalIgnoreCase);
             plan.Delete.Sort(StringComparer.OrdinalIgnoreCase);
+            plan.LeftAlone.Sort(StringComparer.OrdinalIgnoreCase);
             return plan;
         }
 
@@ -305,6 +321,17 @@ namespace Parsek
             var all = new List<string>();
             all.AddRange(Restore);
             all.AddRange(Delete);
+            return First(all, max);
+        }
+
+        /// <summary>The first five left-alone paths for the log line.</summary>
+        internal string FirstLeftAlone(int max = 5)
+        {
+            return First(LeftAlone, max);
+        }
+
+        private static string First(List<string> all, int max)
+        {
             if (all.Count > max) all = all.GetRange(0, max);
             return all.Count == 0 ? "-" : string.Join(",", all.ToArray());
         }
@@ -403,9 +430,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure (6.4): the folder is still the visit's when every file the plan would change
-        /// (a resized, rehashed or extra file) was last written at or after the visit started.
-        /// A missing file carries no time and does not count against it.
+        /// Pure (6.4): the folder is still the visit's when every LISTED file the plan would put
+        /// back (resized or with other content) was last written at or after the visit started.
+        /// A missing file carries no time and does not count against it. A file the marker does
+        /// not list never counts either: one with an older time is left alone by the restore, and
+        /// the visit itself makes such files (a moved or copied file keeps its old time).
         /// </summary>
         internal static bool IsFolderStillTheVisits(RewatchRestorePlan plan, IList<RewatchFileEntry> current, long startedUtcTicks)
         {
@@ -416,12 +445,10 @@ namespace Parsek
                 for (int i = 0; i < current.Count; i++)
                     if (current[i] != null && !string.IsNullOrEmpty(current[i].Path))
                         cur[RewatchRestorePlan.Norm(current[i].Path)] = current[i];
-            var changed = new List<string>(plan.Restore);
-            changed.AddRange(plan.Delete);
-            for (int i = 0; i < changed.Count; i++)
+            for (int i = 0; i < plan.Restore.Count; i++)
             {
                 RewatchFileEntry c;
-                if (!cur.TryGetValue(changed[i], out c))
+                if (!cur.TryGetValue(plan.Restore[i], out c))
                     continue;
                 if (c.MTimeUtcTicks < startedUtcTicks)
                     return false;
