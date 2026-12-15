@@ -115,6 +115,7 @@ namespace Parsek
         private Transform stillRefTarget;
         private WatchCameraMode stillRefMode;
         private int cameraSetPointFrame = FarWatchCameraCarry.NoSetPointFrame;
+        private int playerCameraInputFrame = FarWatchCameraCarry.NoSetPointFrame;
 
         // The far watch's mode ease under way (7.7): V or stock's rule on the ghost changed the
         // watch camera mode, the drone's frame flipped at once and the view eases in it.
@@ -181,7 +182,7 @@ namespace Parsek
             {
                 if (state != FarWatchState.Following || followJumpPending)
                     return stockMode;
-                freeNearGround = FarWatchCameraCarry.IsNearGroundForFree(v.radarAltitude, false);
+                freeNearGround = FarWatchCameraCarry.IsNearGroundForFree(ReadHeightForFree(v), false);
                 FlightCamera.Modes startHeld;
                 FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, freeNearGround, out startHeld);
                 droneFrameHoldActive = true;
@@ -194,13 +195,14 @@ namespace Parsek
             }
             if (droneFrameHoldActive)
             {
-                bool near = FarWatchCameraCarry.IsNearGroundForFree(v.radarAltitude, freeNearGround);
+                double heightM = ReadHeightForFree(v);
+                bool near = FarWatchCameraCarry.IsNearGroundForFree(heightM, freeNearGround);
                 if (near != freeNearGround)
                 {
                     freeNearGround = near;
                     ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
                         "far watch camera Free near the ground: nearGround={0} radarAltM={1:F0} watchMode={2}",
-                        near, v.radarAltitude, watchMode));
+                        near, heightM, watchMode));
                     // In Free the frame changes here: the view on screen is carried into it.
                     if (watchMode == WatchCameraMode.Free)
                         holdStartCarryPending = true;
@@ -239,6 +241,19 @@ namespace Parsek
                 lastStockDroneFrameKey = stockMode.ToString();
             }
             return held;
+        }
+
+        /// <summary>The height <see cref="FarWatchCameraCarry.HeightForFree"/> gives for the drone and the watched ghost.</summary>
+        private double ReadHeightForFree(Vessel drone)
+        {
+            GhostPlaybackState ghost = host.WatchedGhostStateForFarWatch(host.WatchedRecordingIndex);
+            CelestialBody body = drone.mainBody;
+            if (ghost == null || body == null
+                || !string.Equals(ghost.lastInterpolatedBodyName, body.bodyName, StringComparison.Ordinal))
+                return drone.radarAltitude;
+            double maxTerrain = body.pqsController != null
+                ? body.pqsController.radiusMax - body.pqsController.radius : 0.0;
+            return FarWatchCameraCarry.HeightForFree(drone.radarAltitude, ghost.lastInterpolatedAltitude, maxTerrain);
         }
 
         /// <summary>
@@ -351,6 +366,30 @@ namespace Parsek
             if (eased)
                 ParsekLog.Info(CameraTag, WatchCameraModeEase.FormatStartLine(modeEase, sharpness, true));
             return true;
+        }
+
+        /// <summary>
+        /// The watch's entry framing was written again in another mode by the ghost's first class
+        /// reading: the held frame of that mode applies at once with no blend and no ease, no
+        /// mode keeps a view from before it, and a rewatch still under its curtain writes the pad
+        /// framing again (which also counts the curtain's frames from here).
+        /// </summary>
+        internal void PlaceEntryView()
+        {
+            StopModeEase("entry-framing");
+            toggleViewFreeValid = toggleViewLockedValid = false;
+            viewSampleValid = false;
+            FlightCamera cam = FlightCamera.fetch;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (cam == null || active == null || !CameraDrone.Is(active))
+                return;
+            if (cam.mode == FlightCamera.Modes.AUTO)
+                cam.autoMode = FlightCamera.GetAutoModeForVessel(active);
+            SetFrameBlendDone(cam);
+            holdStartCarryPending = false;
+            MarkCameraSetPoint();
+            if (rewatchPadFramed && !curtainLifted)
+                ApplyRewatchPadFraming();
         }
 
         /// <summary>
@@ -758,12 +797,17 @@ namespace Parsek
                 stop = "hold-ended";
             else if (host.WatchCameraModeForFarWatch != modeEase.ToMode)
                 stop = "mode-changed";
-            else if (cam.Target != modeEaseTarget)
-                stop = "retarget";
-            else if (ReadPlayerCameraInputCore())
+            else if (WatchCameraInput.IsPlayerTurning())
                 stop = "player-input";
             else if (WatchCameraModeEase.MovedByOther(modeEase, cam.camPitch, cam.camHdg))
-                stop = "moved";
+                stop = cam.Target != modeEaseTarget ? "retarget" : "moved";
+            else if (cam.Target != modeEaseTarget)
+            {
+                // The next recorded segment took over mid-ease with the view kept: the ease goes
+                // on, or the camera would stay part way between the two views.
+                modeEaseTarget = cam.Target;
+                ParsekLog.Info(CameraTag, WatchCameraModeEase.FormatContinuedLine(modeEase, ReadRealtimeCore(), true));
+            }
             if (stop != null)
             {
                 StopModeEase(stop);
@@ -840,8 +884,10 @@ namespace Parsek
             }
             WatchCameraMode mode = host.WatchCameraModeForFarWatch;
             int frame = ReadFrameCountCore();
+            if (ReadPlayerCameraInputCore())
+                playerCameraInputFrame = frame;
             bool setPoint = FarWatchCameraCarry.IsStillCheckSetPoint(stillRefValid, soiSwingActive,
-                holdStartCarryPending, modeEase.Active, ReadPlayerCameraInputCore(), frame, cameraSetPointFrame,
+                holdStartCarryPending, modeEase.Active, frame - playerCameraInputFrame <= 1, frame, cameraSetPointFrame,
                 cam.Target != stillRefTarget || mode != stillRefMode);
             if (!setPoint)
             {

@@ -222,12 +222,16 @@ namespace Parsek
                 stop = "frame-released";
             else if (currentCameraMode != nearModeEase.ToMode)
                 stop = "mode-changed";
-            else if (cam.Target != nearModeEaseTarget)
-                stop = "retarget";
-            else if (WatchCameraInput.IsPlayerTurningOrZooming())
+            else if (WatchCameraInput.IsPlayerTurning())
                 stop = "player-input";
             else if (WatchCameraModeEase.MovedByOther(nearModeEase, cam.camPitch, cam.camHdg))
-                stop = "moved";
+                stop = cam.Target != nearModeEaseTarget ? "retarget" : "moved";
+            else if (cam.Target != nearModeEaseTarget)
+            {
+                // The next segment took over (ResumeModeEaseAfterTransfer kept the view).
+                nearModeEaseTarget = cam.Target;
+                ParsekLog.Info("CameraFollow", WatchCameraModeEase.FormatContinuedLine(nearModeEase, RealtimeNow(), false));
+            }
             if (stop != null)
             {
                 StopNearModeEase(stop, log: true);
@@ -243,6 +247,54 @@ namespace Parsek
                 nearModeEaseTarget = null;
                 ParsekLog.Verbose("CameraFollow", WatchCameraModeEase.FormatDoneLine(nearModeEase, now, false));
             }
+        }
+
+        /// <summary>What a segment transfer keeps of a mode ease under way: the camera's angles at
+        /// the transfer, and the near watch's ease itself (the far watch's lives in its controller).</summary>
+        private struct WatchModeEaseCarry
+        {
+            public bool Active;
+            public float PitchRad, HdgRad;
+            public WatchCameraEaseState NearEase;
+            public Transform NearTarget;
+        }
+
+        /// <summary>
+        /// Before a segment transfer: takes the near watch's ease out of the watch, so the exit and
+        /// the re-target do not end it, and reads the angles the camera has now.
+        /// </summary>
+        private WatchModeEaseCarry TakeModeEaseForTransfer()
+        {
+            var carry = default(WatchModeEaseCarry);
+            FlightCamera cam = FlightCamera.fetch;
+            float p, h;
+            if (cam == null || !TryGetModeEaseTarget(currentCameraMode, out p, out h))
+                return carry;
+            carry.Active = true;
+            carry.PitchRad = cam.camPitch;
+            carry.HdgRad = cam.camHdg;
+            carry.NearEase = nearModeEase;
+            carry.NearTarget = nearModeEaseTarget;
+            nearModeEase.Active = false;
+            return carry;
+        }
+
+        /// <summary>
+        /// After the transfer's re-target: the camera gets the angles back that it had (with the
+        /// map open the transfer wrote the ones from before the map) and the ease goes on from
+        /// them. The next tick finds the new target and logs the continued line.
+        /// </summary>
+        private void ResumeModeEaseAfterTransfer(WatchModeEaseCarry carry)
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            if (!carry.Active || cam == null)
+                return;
+            cam.camPitch = carry.PitchRad;
+            cam.camHdg = carry.HdgRad;
+            if (!carry.NearEase.Active)
+                return;
+            nearModeEase = carry.NearEase;
+            nearModeEaseTarget = carry.NearTarget;
         }
 
         private void StopNearModeEase(string reason, bool log)

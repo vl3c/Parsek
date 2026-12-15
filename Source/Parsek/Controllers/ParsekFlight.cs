@@ -3396,6 +3396,15 @@ namespace Parsek
             farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);
         }
 
+        /// <summary>The watch's entry framing was written again by its first reading: the far watch
+        /// takes it as its first view (7.7).</summary>
+        internal void PlaceFarWatchEntryView()
+        {
+            if (farWatch == null || !farWatch.IsRunning)
+                return;
+            farWatch.PlaceEntryView();
+        }
+
         /// <summary>
         /// Mission Rewatch (design-mission-rewatch.md 5.4): the far watch adopts the rewatch
         /// flight's drone with no ship. The session reaches the far watch only through here.

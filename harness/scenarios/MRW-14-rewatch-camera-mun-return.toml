@@ -107,6 +107,10 @@ required = [
   "\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 [^\\n]*errS=-?0\\.[0-9]+ ",
   "Watch camera mode toggled to Free \\(user override\\)",
   "Watch camera mode toggled to HorizonLocked \\(user override\\)",
+  # 0. The rewatch opens on the pad in Horizon with stock's pad view held: no mode switch and
+  # no ease on arrival (todo REWATCH-PAD-CAMERA-EASES-AT-START).
+  "\\[CameraFollow\\] far watch camera carry: at=rewatch-pad [^\\n]*frame=SRF_NORTH watchMode=HorizonLocked [^\\n]*applied=True",
+  "\\[CameraFollow\\] far watch camera carry check: at=rewatch-pad frames=[0-9]+ [^\\n]*distM=30\\.0 deltaDeg=[0-9]\\.[0-9]+",
   # 1. The ride: Jebediah to his board, the lander to its dock.
   "\\[Rewatch\\] Jump follow start row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 [^\\n]*watchedLine=c3e5cd8b4fbf487bb6276da03140f7c8 [^\\n]*why=ride-to-join ride=c3e5cd8b4fbf487bb6276da03140f7c8>beeaaeebf04449a0935f2cf2ed1aa4eb@340016[0-9]\\.[0-9]>3cabd17eb6f04a53bf878bb902e88e16@340285[0-9]\\.[0-9] rideFrom=c3e5cd8b4fbf487bb6276da03140f7c8 [^\\n]*settle=none",
   "\\[Rewatch\\] Jump follow done row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 line=3cabd17eb6f04a53bf878bb902e88e16 ",

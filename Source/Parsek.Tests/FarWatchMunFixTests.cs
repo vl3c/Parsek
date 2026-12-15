@@ -447,6 +447,21 @@ namespace Parsek.Tests
             int handback = step.IndexOf("if (from == WatchOrbitClass.Unknown && watchOrbitFirstReadingKeepsMode)", StringComparison.Ordinal);
             int defer = step.IndexOf("if (from == WatchOrbitClass.Unknown && (soiTurn || bodyChanged))", StringComparison.Ordinal);
             Assert.True(handback >= 0 && defer > handback, "the hand-back keep comes before any first-reading switch");
+            // A watch entered before the class could be read places the entry framing on the first
+            // reading, never an ease; a V press in between is the player's set point.
+            string fresh = Body(src, "private WatchOrbitClass ReadFreshWatchOrbitClass(");
+            Assert.Contains("WatchCameraOrbitSwitch.ClassifyByHeight(reading.Altitude,", fresh);
+            string enter = Body(src, "internal void EnterWatchMode(int index)");
+            Assert.Contains("watchEntryClassUnread = !switching && ReadFreshWatchOrbitClass(gs) == WatchOrbitClass.Unknown;", enter);
+            Assert.True(step.IndexOf("PlaceEntryFramingInMode(state, to);", StringComparison.Ordinal) > handback);
+            string place0 = Body(src, "private void PlaceEntryFramingInMode(");
+            Assert.Contains("host.PlaceFarWatchEntryView();", place0);
+            Assert.DoesNotContain("ModeEase", place0);
+            string change0 = Body(src, "private void ChangeWatchCameraMode(");
+            Assert.Contains("watchEntryClassUnread = false;", change0);
+            string entryView = Body(Read("Controllers/FarWatchController.CameraCarry.cs"), "internal void PlaceEntryView()");
+            Assert.Contains("if (rewatchPadFramed && !curtainLifted)", entryView);
+            Assert.Contains("ApplyRewatchPadFraming();", entryView);
             // The near watch's mode ease runs every watch frame, and a mode change remembers the
             // view the ease is going to.
             Assert.Contains("TickNearModeEase();", update);
