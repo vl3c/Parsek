@@ -13,7 +13,8 @@ id = "MRW-13-rewatch-warp-cap"
 # the pins read the granted rung as digits, so they hold at either cap. This copy (c1-career) runs
 # BetterTimeWarp's five-step ladder (1, 5, 25, 125, ...), which has no 100x step: at the strict
 # "at or under 100x" rule the cap granted 25x (`2026-12-15_1738` PASS, and the touchdown jump was
-# held by it, capHeld=3); the cap is the rung nearest 100x since, 125x here.
+# held by it, capHeld=3); the cap is the rung nearest 100x since, 125x here: `2026-12-15_1835` PASS
+# (265 s, DLL c407be85 at 0951893; granted=125x, the touchdown jump held, capHeld=2).
 # AUTHORED 2026-12-13 (todo WATCH-WARP-CAP, docs/dev/design-far-watch.md 8.6; owner requests
 # 2026-12-13 19:03Z - 19:12Z: cap watch / rewatch warp at 1000x while the ghost flies in an
 # atmosphere, is suborbital, drives or walks, and around docking, undocking, EVA exits and
