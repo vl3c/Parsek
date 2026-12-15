@@ -465,35 +465,20 @@ namespace Parsek
             return vn;
         }
 
-        /// <summary>Colliders and renderers off, parts hardened (the inert twin of the ghost marker's).</summary>
+        /// <summary>
+        /// Colliders and renderers off, parts hardened (the inert twin of the ghost marker's). A
+        /// rewatch adopts a drone that already carries the flight camera, whose rig is left alone.
+        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void MakeInert(Vessel v, string context)
         {
             if (v == null || v.parts == null) return;
-            int colliders = 0, renderers = 0;
-            for (int i = 0; i < v.parts.Count; i++)
-            {
-                Part p = v.parts[i];
-                if (p == null) continue;
-                Collider[] cs = p.GetComponentsInChildren<Collider>(true);
-                for (int c = 0; c < cs.Length; c++)
-                {
-                    if (cs[c] == null || !cs[c].enabled) continue;
-                    cs[c].enabled = false;
-                    colliders++;
-                }
-                Renderer[] rs = p.GetComponentsInChildren<Renderer>(true);
-                for (int r = 0; r < rs.Length; r++)
-                {
-                    if (rs[r] == null || !rs[r].enabled) continue;
-                    rs[r].enabled = false;
-                    renderers++;
-                }
-            }
+            int colliders, renderers, cameraKept;
+            GhostMapPresence.DisableOwnCollidersAndRenderers(v, out colliders, out renderers, out cameraKept);
             int parts = GhostMapPresence.HardenGhostVesselPartPhysics(v, "CameraDrone." + context);
             ParsekLog.Info(Tag, string.Format(ic,
-                "drone made inert pid={0} context={1} parts={2} collidersDisabled={3} renderersDisabled={4}",
-                v.persistentId, context ?? "(none)", parts, colliders, renderers));
+                "drone made inert pid={0} context={1} parts={2} collidersDisabled={3} renderersDisabled={4} cameraKept={5}",
+                v.persistentId, context ?? "(none)", parts, colliders, renderers, cameraKept));
         }
 
         /// <summary>The module names on the live drone, for the build contract check.</summary>

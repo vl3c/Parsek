@@ -204,6 +204,8 @@ All notable changes to Parsek are documented here.
   the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down
   with the camera in the ground. (REWATCH-STEP-LANDED-GHOST-CAMERA)
+- **Zooming in close in a rewatch no longer turns the screen grey** with the Deferred and
+  Scatterer visual mods. (REWATCH-CLOSE-ZOOM-SCREEN-BREAKS)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
   installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
 - **A far watch on a looped mission no longer flicks the camera away for a moment** near a
