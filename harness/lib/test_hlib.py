@@ -11536,6 +11536,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-6-rewatch-jump-minmus.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `minmus3-c1` (V's Minmus III lander from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). Mission Rewatch jumps by Profile row to non-consecutive moments, a stop on the row's x, a passed row refused; careerCompare",
         "MRW-13-rewatch-warp-cap.toml": "tier=operator by MECHANISM, NOT debt (LIVE-PROVEN 2026-12-13_2053, tag `flown`): MRW-6's host, the operator-local fixture `minmus3-c1` (V's Minmus III lander, never committed), so a cadence tier would red everywhere as INVALID(staging). The watch warp cap in a Mission Rewatch: a manual warp refused above 1000x on the suborbital coast with the message, free in orbit, a Profile jump planned around the descent; careerCompare (todo WATCH-WARP-CAP)",
         "MRW-14-rewatch-camera-mun-return.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14 on branch watch-camera-zone-first, tag `flown`): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch jump from Jebediah on the Mun to the ship's parachutes rides his board and the lander's dock, and the watch camera's Horizon / Free switches on the way; careerCompare",
+        "MRW-15-rewatch-coast-bridge-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14, todo REWATCH-COAST-THROUGH-BODY): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), the one recording known to carry an unrecorded on-rails hole (7675375c), so a cadenced tier cannot fly it",
         "LSD-0-station-meeting-reading.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch claude/project-thread-9scy1x, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 1 on bdock-recorded: loop tree 2 through MissionConfig and read the report-only StationMeeting line (meeting point, live pass, miss, move limit, class, bias, residuals); owed: the first flight",
         "LSD-1-looped-dock-live-station.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, re-pinned the same day against the committed bdock-relative-recorded, flown green 2026-12-11_2228 before its seam gate and LIVE-PROVEN 2026-12-11_2348 with it, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-relative-recorded: loop tree 55111233 and fly one cycle through the dock with the live station approach (lead skew, hand-over onto the live station, final on the port), gating the plan, the three stretches, dock-under-100-m and after-dock hide lines; the lock may read the undock-re-keyed station Gone (header); the dock line gates maxSeamJump under 5000 m",
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
@@ -15226,6 +15227,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-13-rewatch-warp-cap",
         # The jump's ride to a dock and the watch camera's mode switches: the save comes back as it was.
         "MRW-14-rewatch-camera-mun-return",
+        # The coast bridge over a recording's orbit hole, in a rewatch: the save comes back as it was.
+        "MRW-15-rewatch-coast-bridge-mun",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
@@ -16270,7 +16273,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:561"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:793"),
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:808"),
              ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2703")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
@@ -25127,6 +25130,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # MRW-14, 2026-12-14. V's Mun 9 flight staged from his career (`mun9-c1`); its subject
         # is the rewatch jump's ride to a dock, the watch camera's mode and careerCompare.
         "MRW-14-rewatch-camera-mun-return.toml",
+        # MRW-15, 2026-12-14. V's Mun 9 flight (`mun9-c1`), staged from his career; its subject
+        # is the coast bridge over 7675375c's orbit hole and careerCompare.
+        "MRW-15-rewatch-coast-bridge-mun.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):
