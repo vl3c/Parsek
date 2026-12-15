@@ -734,6 +734,7 @@ namespace Parsek
                     ResetGhostAppearanceTracking(state);
                 }
                 DestroyAllOverlapGhosts(i);
+                DropEndedUnbuiltGhostAtWarp(i, traj, f, ctx, state);
                 CountFrameSkip(GhostPlaybackSkipReason.WarpHidden);
                 return;
             }
@@ -844,6 +845,38 @@ namespace Parsek
             // which re-evaluates it after FireDeferredFrameEvents in this same frame.
             ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state,
                 chainNextIndex, continuationHasActiveGhost);
+        }
+
+        /// <summary>
+        /// Whether a warp-hidden slot holds a ghost that was never drawn and never will be: its
+        /// state has no mesh, the clock is past its recording's end and the policy holds nothing on it. Pure.
+        /// </summary>
+        internal static bool ShouldDropEndedUnbuiltGhostAtWarp(bool hasGhostState, bool hasMesh,
+            double currentUT, double endUT, bool ghostHeld)
+        {
+            return hasGhostState && !hasMesh && currentUT > endUT && !ghostHeld;
+        }
+
+        /// <summary>
+        /// The warp hide returns before the past-end cleanup, so a recording the clock crossed
+        /// while its mesh was still being built would keep its state for the whole warp. A watch's
+        /// end hold reads that state as the next ghost to follow and waits for a mesh nothing
+        /// builds any more, past the recordings that fly now (todo REWATCH-STUCK-ON-SKIPPED-PIECE).
+        /// The completion event is left to the past-end step, which runs once the hide lifts.
+        /// </summary>
+        private void DropEndedUnbuiltGhostAtWarp(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
+            FrameContext ctx, GhostPlaybackState state)
+        {
+            if (!ShouldDropEndedUnbuiltGhostAtWarp(state != null, HasLoadedGhostVisuals(state),
+                    ctx.currentUT, traj.EndUT, IsGhostHeld != null && IsGhostHeld(i)))
+                return;
+            ParsekLog.Verbose("Engine",
+                "warp hide: dropped ghost #" + i.ToString(CultureInfo.InvariantCulture)
+                + " \"" + (traj.VesselName ?? "?") + "\": its recording ended before its mesh was built, endUT="
+                + traj.EndUT.ToString("F1", CultureInfo.InvariantCulture)
+                + " ut=" + ctx.currentUT.ToString("F1", CultureInfo.InvariantCulture)
+                + " warp=" + ctx.warpRate.ToString("F0", CultureInfo.InvariantCulture) + "x");
+            DestroyGhost(i, traj, f, reason: "ended unbuilt under the warp hide");
         }
 
         /// <summary>

@@ -74,7 +74,7 @@ namespace Parsek
 
             return DebrisRelativePlaybackPolicy.ShouldRetireOutsideAuthoredRelativeCoverage(
                     traj, playbackUT, out diagnostic)
-                && !TryCoverSectionMissByPredictedTail(traj, playbackUT, ref diagnostic);
+                && !TryCoverSectionMiss(traj, playbackUT, ref diagnostic);
         }
 
         /// <summary>
@@ -82,21 +82,27 @@ namespace Parsek
         /// tail is authored coverage, so a miss there is not a retirement. True (and the
         /// diagnostic renamed <see cref="DebrisRelativePlaybackPolicy.CoveredByPredictedTailReason"/>)
         /// only when no section covers the UT and <see cref="IsInAcceptedPredictedTail"/> does.
-        /// Pure.
+        /// A coast bridge over an unrecorded hole between two sections answers the same way: the
+        /// positioner draws the ghost on it there, and the map draws its orbit.
         /// </summary>
-        private static bool TryCoverSectionMissByPredictedTail(
+        private static bool TryCoverSectionMiss(
             IPlaybackTrajectory traj,
             double playbackUT,
             ref DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic)
         {
-            if (!DebrisRelativePlaybackPolicy.IsSectionMissAPredictedTailMayCover(diagnostic)
-                || !IsInAcceptedPredictedTail(traj, playbackUT))
-            {
+            if (!DebrisRelativePlaybackPolicy.IsSectionMissAPredictedTailMayCover(diagnostic))
                 return false;
+            if (IsInAcceptedPredictedTail(traj, playbackUT))
+            {
+                diagnostic.Reason = DebrisRelativePlaybackPolicy.CoveredByPredictedTailReason;
+                return true;
             }
-
-            diagnostic.Reason = DebrisRelativePlaybackPolicy.CoveredByPredictedTailReason;
-            return true;
+            if (CoastBridgePlayback.TryGetBridgeAtUT(traj, playbackUT, out OrbitSegment _, out int _))
+            {
+                diagnostic.Reason = DebrisRelativePlaybackPolicy.CoveredByCoastBridgeReason;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -229,7 +235,7 @@ namespace Parsek
                     traj,
                     playbackUT,
                     out diagnostic)
-                && !TryCoverSectionMissByPredictedTail(traj, playbackUT, ref diagnostic);
+                && !TryCoverSectionMiss(traj, playbackUT, ref diagnostic);
         }
 
         private bool TryPositionRelativeSectionAtPlaybackUT(
