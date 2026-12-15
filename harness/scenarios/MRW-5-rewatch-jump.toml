@@ -60,7 +60,7 @@ id = "MRW-5-rewatch-jump"
 #      between set points the held camera never turns (`far watch camera moved with no set
 #      point` forbidden; the lane has no mouse), and no V press is made. RE-PINNED 2026-12-14
 #      for the stock rule (owner ruling 21:24Z, which replaced the altitude boundary at 70 km),
-#      OWED A FLIGHT: the deorbit to a 25 km periapsis sits near stock's 0.01 atm limit, so the
+#      FLOWN GREEN 2026-12-14 (was owed a flight): the deorbit to a 25 km periapsis sits near stock's 0.01 atm limit, so the
 #      back switch may come at the deorbit burn or later in the reentry.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):

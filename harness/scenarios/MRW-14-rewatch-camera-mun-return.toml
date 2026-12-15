@@ -48,7 +48,7 @@ id = "MRW-14-rewatch-camera-mun-return"
 #
 # RE-PINNED 2026-12-14 for the stock rule (owner ruling 21:24Z: the automatic switch follows
 # stock's FlightCamera.GetAutoModeForVessel and eases like stock's; the altitude-boundary
-# lines are gone). OWED A FLIGHT on the new lines: the Mun escape burn itself (an open path
+# lines are gone). FLOWN GREEN 2026-12-14 (was owed a flight) on the new lines: the Mun escape burn itself (an open path
 # under half the Mun's radius reads Surface by stock's rule) may switch Horizon and back to Free
 # before the SOI change; the ordered pin allows any lines between.
 #
