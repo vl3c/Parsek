@@ -42,6 +42,8 @@ namespace Parsek
         internal const string ReasonGhostRetired = "ghost-retired";
         internal const string ReasonLoopUnitLeft = "loop-unit-left";
         internal const string ReasonReFlySuppressed = "refly-suppressed";
+        /// <summary>The old watch ended for a switch to another ghost and the new one did not start.</summary>
+        internal const string ReasonSwitchFailed = "switch-failed";
         /// <summary>
         /// The near watch ends because its ghost became a real vessel (the far watch's end reason
         /// is <see cref="FarWatchEndReason.GhostSpawned"/>): the camera stays on the player's

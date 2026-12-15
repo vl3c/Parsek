@@ -1,0 +1,169 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
+namespace Parsek
+{
+    /// <summary>What moved the map camera's focus since the watch last looked (design-far-watch.md 12.1).</summary>
+    internal enum WatchMapFocusMove
+    {
+        /// <summary>The focus is where it was.</summary>
+        None,
+        /// <summary>First look since the map opened or the watch moved to another ghost.</summary>
+        Baseline,
+        /// <summary>The focus came onto the watched vessel: its ghost's icon, or the camera drone.</summary>
+        OntoWatched,
+        /// <summary>The game or Parsek moved it: the focused object is gone, the ship changed, an icon was hidden.</summary>
+        Automatic,
+        /// <summary>The camera drone's switch took the focus away from what the player had picked.</summary>
+        TakenByDroneSwitch,
+        /// <summary>The player picked something else.</summary>
+        Player,
+    }
+
+    /// <summary>
+    /// The player's own map focus during a watch (todo WATCH-MAP-FOCUS-PULLED-BACK): once the player
+    /// focuses something other than the watched vessel, a pending map focus restore is dropped and a
+    /// hand-over to the next segment does not take the map back. The focus is the watch's again when
+    /// the player focuses the watched vessel, closes the map, or asks for another ghost (Watch, W, a
+    /// rewatch's [ and ]).
+    /// </summary>
+    internal partial class WatchModeController
+    {
+        private bool playerHoldsMapFocus;
+        private bool mapFocusSeen;
+        private MapObject lastSeenMapFocus;
+        private bool lastSeenMapFocusIsVessel;
+        private uint lastSeenMapFocusActivePid;
+        private int lastSeenAutomaticMapFocusMoves;
+
+        /// <summary>Who moved the map focus. A move nothing else explains is the player's.</summary>
+        internal static WatchMapFocusMove ClassifyMapFocusMove(
+            bool seenBefore, bool focusChanged, bool playerHolds, bool lastFocusGone,
+            bool activeVesselChanged, bool activeIsDrone, bool parsekMovedIt, bool onWatchedVessel)
+        {
+            if (!seenBefore)
+                return WatchMapFocusMove.Baseline;
+            if (!focusChanged)
+                return WatchMapFocusMove.None;
+            // Stock focuses the vessel it switches to, so the far watch's takeover moves the map too.
+            if (playerHolds && !lastFocusGone && activeVesselChanged && activeIsDrone)
+                return WatchMapFocusMove.TakenByDroneSwitch;
+            if (onWatchedVessel)
+                return WatchMapFocusMove.OntoWatched;
+            if (lastFocusGone || activeVesselChanged || parsekMovedIt)
+                return WatchMapFocusMove.Automatic;
+            return WatchMapFocusMove.Player;
+        }
+
+        /// <summary>Whether the player holds the map focus after <paramref name="move"/>.</summary>
+        internal static bool PlayerHoldsMapFocusAfter(bool playerHolds, WatchMapFocusMove move)
+        {
+            switch (move)
+            {
+                case WatchMapFocusMove.Player:
+                    return true;
+                case WatchMapFocusMove.OntoWatched:
+                case WatchMapFocusMove.Automatic:
+                    return false;
+                default:
+                    return playerHolds;
+            }
+        }
+
+        private void ResetMapFocusHold()
+        {
+            playerHoldsMapFocus = false;
+            mapFocusSeen = false;
+            lastSeenMapFocus = null;
+        }
+
+        /// <summary>
+        /// One look at the map focus: each watch frame with the map open, and right before a
+        /// hand-over ends the old segment. Answers whether the player holds the focus.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TrackPlayerMapFocus()
+        {
+            PlanetariumCamera camera = MapView.MapIsEnabled ? PlanetariumCamera.fetch : null;
+            if (camera == null)
+            {
+                ResetMapFocusHold();
+                return false;
+            }
+            MapObject focus = camera.target;
+            Vessel active = GetActiveVesselSafe();
+            uint activePid = active != null ? active.persistentId : 0u;
+            bool activeIsDrone = active != null && CameraDroneIdentity.IsDrone(active.persistentId, active.id);
+            uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(watchedRecordingIndex);
+            Vessel focusVessel = focus != null ? focus.vessel : null;
+            bool onWatched = focusVessel != null
+                && ((ghostPid != 0 && focusVessel.persistentId == ghostPid)
+                    || (activeIsDrone && ReferenceEquals(focusVessel, active)));
+            int automaticMoves = GhostMapPresence.AutomaticMapFocusMoves;
+            WatchMapFocusMove move = ClassifyMapFocusMove(
+                seenBefore: mapFocusSeen,
+                focusChanged: !ReferenceEquals(focus, lastSeenMapFocus),
+                playerHolds: playerHoldsMapFocus,
+                lastFocusGone: IsMapFocusGone(lastSeenMapFocus, lastSeenMapFocusIsVessel),
+                activeVesselChanged: activePid != lastSeenMapFocusActivePid,
+                activeIsDrone: activeIsDrone,
+                parsekMovedIt: automaticMoves != lastSeenAutomaticMapFocusMoves,
+                onWatchedVessel: onWatched);
+            if (move == WatchMapFocusMove.TakenByDroneSwitch)
+            {
+                camera.SetTarget(lastSeenMapFocus);
+                focus = camera.target;
+                ParsekLog.Info("GhostMap", string.Format(CultureInfo.InvariantCulture,
+                    "Map focus put back on the player's pick '{0}' after the camera drone's switch (recIndex={1})",
+                    DescribeMapObject(focus), watchedRecordingIndex));
+            }
+            bool holds = PlayerHoldsMapFocusAfter(playerHoldsMapFocus, move);
+            if (holds != playerHoldsMapFocus || move == WatchMapFocusMove.Player)
+                ParsekLog.Info("GhostMap", string.Format(CultureInfo.InvariantCulture,
+                    "Map focus is {0} now: move={1} focus='{2}' (recIndex={3} restorePending={4})",
+                    holds ? "the player's" : "the watch's", move, DescribeMapObject(focus),
+                    watchedRecordingIndex, pendingMapFocusRestore));
+            playerHoldsMapFocus = holds;
+            mapFocusSeen = true;
+            lastSeenMapFocus = focus;
+            lastSeenMapFocusIsVessel = focus != null && focus.vessel != null;
+            lastSeenMapFocusActivePid = activePid;
+            lastSeenAutomaticMapFocusMoves = automaticMoves;
+            return holds;
+        }
+
+        /// <summary>The object the map was focused on no longer exists (a vessel that died or was removed).</summary>
+        private static bool IsMapFocusGone(MapObject focus, bool wasVessel)
+        {
+            if (focus == null)
+                return true;
+            return wasVessel && (focus.vessel == null || focus.vessel.state == Vessel.State.DEAD);
+        }
+
+        /// <summary>
+        /// The watch went on to another ghost by itself: the map focus the player held before the old
+        /// watch ended (its reset drops the flag) stays the player's, so the restore the new watch
+        /// arms is dropped instead of taking the map.
+        /// </summary>
+        internal void KeepMapFocusAcrossHandOver(bool playerHeld)
+        {
+            if (!playerHeld)
+                return;
+            playerHoldsMapFocus = true;
+            ParsekLog.Info("GhostMap", string.Format(CultureInfo.InvariantCulture,
+                "Map focus stays the player's across the hand-over to recIndex={0}", watchedRecordingIndex));
+        }
+
+        /// <summary>Drops a restore that is ready while the player holds the map focus. True when it did.</summary>
+        internal bool DropMapFocusRestoreForPlayer(string ghostName)
+        {
+            if (!playerHoldsMapFocus)
+                return false;
+            pendingMapFocusRestore = false;
+            ParsekLog.Info("GhostMap", string.Format(CultureInfo.InvariantCulture,
+                "Map focus restore to watched ghost '{0}' dropped: the player focused something else (recIndex={1})",
+                ghostName, watchedRecordingIndex));
+            return true;
+        }
+    }
+}
