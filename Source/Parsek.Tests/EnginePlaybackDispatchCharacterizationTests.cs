@@ -53,6 +53,7 @@ namespace Parsek.Tests
         {
             GhostRenderTrace.ForceEnabledForTesting = false;
             GhostRenderTrace.FrameCounterOverrideForTesting = null;
+            GhostPlaybackEngine.MeshTraceUTOverrideForTesting = null;
             GhostRenderTrace.Reset();
             GhostPlaybackLogic.ResetForTesting();
             ParsekLog.ResetTestOverrides();
@@ -442,6 +443,8 @@ namespace Parsek.Tests
             for (int i = 0; i < 3; i++)
                 engine.ghostStates[i] = new GhostPlaybackState();
             engine.IsGhostHeld = i => i == 2;
+            // The drop traces the destroyed mesh, whose clock read throws on mono.
+            GhostPlaybackEngine.MeshTraceUTOverrideForTesting = () => 150;
             var ctx = new FrameContext { currentUT = 150, warpRate = 100f, protectedIndex = -1 };
             int processed = 0;
             for (int i = 0; i < 3; i++)

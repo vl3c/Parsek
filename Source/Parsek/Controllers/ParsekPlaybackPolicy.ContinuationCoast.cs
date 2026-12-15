@@ -221,7 +221,8 @@ namespace Parsek
         /// the end spawn would use, whose attitude is encoded from the ghost's end pose. Only an
         /// orbiting end coasts: any other end keeps today's end behaviour. With
         /// <paramref name="allowUnfinished"/> (the watch holds only) an end whose vessel flies on
-        /// (<see cref="FarWatchGapDecisions.EndsWithVesselFlyingOn"/>) coasts too, and one that stores no orbit takes
+        /// (<see cref="FarWatchGapDecisions.EndsWithVesselFlyingOn"/>) coasts too, and one that stores no orbit,
+        /// or stores one older than its last burn (<see cref="IsStoredOrbitOlderThanItsEnd"/>), takes
         /// the conic of its last recorded frames
         /// (<see cref="CoastBridgePlayback.TryBuildEndConic"/>).
         /// </summary>
@@ -251,9 +252,10 @@ namespace Parsek
                     return true;
                 }
             }
-            if (string.IsNullOrEmpty(rec.TerminalOrbitBody))
+            bool stale = unfinished && IsStoredOrbitOlderThanItsEnd(rec);
+            if (stale || string.IsNullOrEmpty(rec.TerminalOrbitBody))
             {
-                source = "no-terminal-orbit";
+                source = stale ? "terminal-orbit-before-burn" : "no-terminal-orbit";
                 if (!unfinished)
                     return false;
                 string conicReason;
@@ -288,6 +290,30 @@ namespace Parsek
             encodeEndAttitude = true;
             source = "terminal-orbit";
             return true;
+        }
+
+        /// <summary>
+        /// Pure: the stored terminal orbit is not the one the recording ends on: a burn, air or
+        /// ground comes after it. An ending that is not Orbiting takes its last orbit segment as
+        /// the terminal orbit whatever was flown since (a rendezvous before a dock), so a hold on
+        /// it would move the ghost kilometres off its end. An orbit captured at the end carries
+        /// its own later epoch; one copied from the last segment holds to that segment's end.
+        /// </summary>
+        internal static bool IsStoredOrbitOlderThanItsEnd(Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.TerminalOrbitBody))
+                return false;
+            double validUT = rec.TerminalOrbitEpoch;
+            if (rec.OrbitSegments != null && rec.OrbitSegments.Count > 0)
+            {
+                OrbitSegment last = rec.OrbitSegments[
+                    RecordingEndpointResolver.LastEndingOrbitSegmentIndex(rec.OrbitSegments)];
+                if (last.epoch == rec.TerminalOrbitEpoch
+                    && last.semiMajorAxis == rec.TerminalOrbitSemiMajorAxis
+                    && last.endUT > validUT)
+                    validUT = last.endUT;
+            }
+            return ParsekFlight.TryGetOrbitChangeAfterSegment(rec, validUT, out _);
         }
 
         /// <summary>
