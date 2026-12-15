@@ -373,7 +373,7 @@ namespace Parsek
 
         /// <summary>
         /// The follow target this tick: the trajectory at the watch clock for the slot's copy, the
-        /// drawn position of an older copy, or a body-fixed hold of the drone's spot during a hold. Restarts the velocity sample
+        /// drawn position of an older copy, or the drone's own hold (<see cref="HoldForLoopCopy"/>). Restarts the velocity sample
         /// when the follow moved to another copy. False when the tick writes nothing.
         /// </summary>
         private bool TryResolveFollowTarget(int index, Recording rec, double playbackUT, out Vector3d world,
@@ -405,6 +405,7 @@ namespace Parsek
             FarWatchFollowSource src = FarWatchGapDecisions.ChooseFollowSource(watchedCycle, slotCycle, olderDrawn, ownClock);
             if (src != lastFollowSource)
             {
+                loopCopyCoast = null;
                 ParsekLog.Info(Tag, FarWatchGapDecisions.FormatFollowSourceLine(lastFollowSource, src, index,
                     watchedCycle, slotCycle));
                 lastFollowSource = src;
@@ -429,15 +430,7 @@ namespace Parsek
             switch (src)
             {
                 case FarWatchFollowSource.HoldLast:
-                    // A hold between copies (the watched copy ended, often on the ground): the
-                    // drone holds its spot body-fixed, because a packed drone left on its last
-                    // Kepler arc beside a landed ghost falls into the terrain (6.3, 6.4).
-                    if (drone != null && drone.mainBody != null)
-                    {
-                        if (!surfaceHeld)
-                            SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
-                        WriteHoldPoint();
-                    }
+                    HoldForLoopCopy(index, rec, watchedCycle == FarWatchGapDecisions.HoldCycle);
                     return false;
                 case FarWatchFollowSource.DrawnCopy:
                     // The drawn transform moves once per rendered frame, and a floating-origin
@@ -455,6 +448,53 @@ namespace Parsek
                     // unturned, a body rotation away from where the engine draws it (FW-5).
                     return host.Positioner.TryResolvePlaybackWorldPosition(index, rec, host.WatchedGhostStateForFarWatch(index), playbackUT, out world);
             }
+        }
+
+        // The loop copy hold under way coasts on the drone's own orbit (nothing is written): its
+        // betweenCopies value, null when there is none. A copy that stops being drawn and then ends
+        // is chosen for again, because only the end reads the recording's ending.
+        private bool? loopCopyCoast;
+
+        /// <summary>
+        /// The watched copy is over, or an older copy is not drawn
+        /// (<see cref="FarWatchGapDecisions.ChooseLoopCopyHold"/>). A body-fixed hold is written each
+        /// tick, because a packed drone left on its last Kepler arc beside a landed ghost falls into
+        /// the terrain (6.3, 6.4); an inertial one writes nothing. Chosen once per hold.
+        /// </summary>
+        private void HoldForLoopCopy(int index, Recording rec, bool betweenCopies)
+        {
+            if (drone == null || drone.mainBody == null)
+                return;
+            if (!surfaceHeld && loopCopyCoast != betweenCopies)
+            {
+                TerminalState? terminal = rec.TerminalStateValue;
+                bool unfinishedOnClearOrbit = betweenCopies && FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal)
+                    && ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out _);
+                bool ghostAtEndSpot = host.IsWatchedLineEndHeldForFarWatch(index);
+                bool clearOrbit = IsDroneOnClearOrbit();
+                FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChooseLoopCopyHold(
+                    betweenCopies, terminal, unfinishedOnClearOrbit, ghostAtEndSpot, clearOrbit);
+                loopCopyCoast = hold == FarWatchEndSpawnHold.Inertial ? betweenCopies : (bool?)null;
+                if (loopCopyCoast == null)
+                    SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
+                ParsekLog.Info(DroneTag, FarWatchGapDecisions.FormatLoopCopyHoldLine(hold, betweenCopies, terminal,
+                    ghostAtEndSpot, clearOrbit, index, rec.RecordingId, drone.mainBody.bodyName,
+                    drone.mainBody.GetAltitude(drone.GetWorldPos3D())));
+            }
+            if (surfaceHeld)
+                WriteHoldPoint();
+        }
+
+        /// <summary>
+        /// The orbit the drone is on now clears its body's atmosphere (or surface) with the margin of
+        /// <see cref="ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit"/>: left alone, it never falls.
+        /// </summary>
+        private bool IsDroneOnClearOrbit()
+        {
+            Orbit orbit = drone != null ? drone.orbit : null;
+            CelestialBody body = orbit != null ? orbit.referenceBody : null;
+            return body != null && ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(null, true,
+                orbit.semiMajorAxis, orbit.eccentricity, body.Radius, body.atmosphere ? body.atmosphereDepth : 0.0);
         }
 
         // The follow on a predicted (finalizer) tail: the segment it is on, and the samples there.

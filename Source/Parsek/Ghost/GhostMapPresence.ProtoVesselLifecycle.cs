@@ -1253,11 +1253,7 @@ namespace Parsek
                 return;
             ApplyOrbitToVessel(vessel, terminalSegment,
                 string.Format(ic, "recording #{0} continuation park", recordingIndex), 0.0);
-            ghostOrbitBounds.Remove(pid);
-            ghostBodyFrameOrbitBounds.Remove(pid);
-            ghostOrbitLoopShiftedPids.Remove(pid);
-            ghostOrbitEpochShift.Remove(pid);
-            ghostIconDrivePropagation.Remove(pid);
+            DropStoredOrbitWindow(pid);
             ParsekLog.Info(Tag, string.Format(ic,
                 "Map vessel parked on its terminal orbit {11}: rec={0} idx={1} pid={2} " +
                 "body={3} sma={4:F0} ecc={5:F4} effUT={6:F2} endUT={7:F2} takeoverUT={8:F2} takeover={9} orbit={10}",
