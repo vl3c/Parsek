@@ -432,6 +432,28 @@ namespace Parsek.Tests
             Assert.True(engine.PendingCompletedEventsForTesting[0].PastEffectiveEnd);
         }
 
+        // catches: a recording the clock crossed at 100x before its ghost was built keeping its state
+        // for the whole warp, so a watch's end hold waited on it (REWATCH-STUCK-ON-SKIPPED-PIECE).
+        [UnityEntryFact]
+        public void PlaybackEntry_WarpHidden_DropsAnEndedUnbuiltGhost_KeepsALiveOrHeldOne()
+        {
+            var engine = NewEngine();
+            var trajs = new List<IPlaybackTrajectory> { Traj("u0", 100, 115), Traj("u1", 100, 400), Traj("u2", 100, 115) };
+            for (int i = 0; i < 3; i++)
+                engine.ghostStates[i] = new GhostPlaybackState();
+            engine.IsGhostHeld = i => i == 2;
+            var ctx = new FrameContext { currentUT = 150, warpRate = 100f, protectedIndex = -1 };
+            int processed = 0;
+            for (int i = 0; i < 3; i++)
+                engine.UpdatePlaybackEntry(i, trajs[i], Flags("u" + i, trajs[i].EndUT), trajs, ctx, true, true, ref processed);
+
+            Assert.False(engine.ghostStates.ContainsKey(0));
+            Assert.True(engine.ghostStates.ContainsKey(1));
+            Assert.True(engine.ghostStates.ContainsKey(2));
+            Assert.Contains(transcript, l => l.Contains("warp hide: dropped ghost #0 \"V-u0\""));
+            Assert.Empty(engine.PendingCompletedEventsForTesting);
+        }
+
         [UnityEntryFact]
         public void CompletePlaybackFrame_DeliversDeferredEventsBeforeTheUnityClockRead()
         {

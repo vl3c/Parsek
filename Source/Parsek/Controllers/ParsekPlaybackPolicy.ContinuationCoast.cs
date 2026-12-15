@@ -219,17 +219,22 @@ namespace Parsek
         /// orbit segment keeps that segment (the endpoint was drawn from it, so the coast starts
         /// where the ghost ended, with the segment's own attitude); otherwise the terminal orbit
         /// the end spawn would use, whose attitude is encoded from the ghost's end pose. Only an
-        /// orbiting end coasts: any other end keeps today's end behaviour.
+        /// orbiting end coasts: any other end keeps today's end behaviour. With
+        /// <paramref name="allowUnfinished"/> (the watch holds only) an end whose vessel flies on
+        /// (<see cref="FarWatchGapDecisions.EndsWithVesselFlyingOn"/>) coasts too, and one that stores no orbit takes
+        /// the conic of its last recorded frames
+        /// (<see cref="CoastBridgePlayback.TryBuildEndConic"/>).
         /// </summary>
         internal static bool TryChooseContinuationCoastSegment(
             Recording rec, bool endsOnOrbitSegment,
             out OrbitSegment segment, out bool encodeEndAttitude, out string source,
-            bool allowUnfinished = false)
+            bool allowUnfinished = false,
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodiesForEndConic = null)
         {
             segment = default(OrbitSegment);
             encodeEndAttitude = false;
             source = null;
-            bool unfinished = allowUnfinished && rec != null && !rec.TerminalStateValue.HasValue;
+            bool unfinished = allowUnfinished && rec != null && FarWatchGapDecisions.EndsWithVesselFlyingOn(rec.TerminalStateValue);
             if (rec == null || (rec.TerminalStateValue != TerminalState.Orbiting && !unfinished))
             {
                 source = "terminal-not-orbiting";
@@ -249,7 +254,17 @@ namespace Parsek
             if (string.IsNullOrEmpty(rec.TerminalOrbitBody))
             {
                 source = "no-terminal-orbit";
-                return false;
+                if (!unfinished)
+                    return false;
+                string conicReason;
+                if (!CoastBridgePlayback.TryBuildEndConic(rec, out segment, out conicReason, bodiesForEndConic))
+                {
+                    source += " end-frames=" + conicReason;
+                    return false;
+                }
+                encodeEndAttitude = true;
+                source = "end-frames";
+                return true;
             }
             var terminal = new OrbitSegment
             {
@@ -293,7 +308,7 @@ namespace Parsek
             segment = default(OrbitSegment);
             encodeEndAttitude = false;
             source = null;
-            if (allowUnfinishedClearOrbit && rec != null && !rec.TerminalStateValue.HasValue)
+            if (allowUnfinishedClearOrbit && rec != null && FarWatchGapDecisions.EndsWithVesselFlyingOn(rec.TerminalStateValue))
             {
                 string evidence;
                 if (!EndsUnfinishedOnClearOrbit(rec, out evidence))
@@ -358,8 +373,9 @@ namespace Parsek
         internal const double UnfinishedEndOrbitMinClearanceM = 1000.0;
 
         /// <summary>
-        /// Pure: a recording with no ending (an unfinished piece whose vessel goes on in a later
-        /// recording, the gap between them flown on rails) that ends on a closed orbit whose
+        /// Pure: a recording whose vessel flies on (<see cref="FarWatchGapDecisions.EndsWithVesselFlyingOn"/>; above
+        /// all an unfinished piece whose vessel goes on in a later
+        /// recording, the gap between them flown on rails) that ends on an orbit or a flyby arc whose
         /// periapsis clears the atmosphere (or the surface) by
         /// <see cref="UnfinishedEndOrbitMinClearanceM"/>. A watch held past such an end coasts on
         /// that orbit, as for an orbiting end, instead of standing still over the ground
@@ -368,10 +384,13 @@ namespace Parsek
         internal static bool IsUnfinishedEndOnClearOrbit(TerminalState? terminal, bool hasOrbit,
             double semiMajorAxis, double eccentricity, double bodyRadius, double atmosphereTopM)
         {
-            if (terminal.HasValue || !hasOrbit)
+            if (!FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal) || !hasOrbit)
                 return false;
-            if (!(semiMajorAxis > 0) || double.IsInfinity(semiMajorAxis)
-                || !(eccentricity >= 0) || !(eccentricity < 1) || !(bodyRadius > 0))
+            // A flyby arc (eccentricity above 1, negative semi-major axis) has a low point too.
+            bool closed = semiMajorAxis > 0 && eccentricity >= 0 && eccentricity < 1;
+            bool flyby = semiMajorAxis < 0 && eccentricity > 1;
+            if (!(closed || flyby) || double.IsInfinity(semiMajorAxis) || double.IsInfinity(eccentricity)
+                || !(bodyRadius > 0))
                 return false;
             double top = atmosphereTopM > 0 && !double.IsInfinity(atmosphereTopM) ? atmosphereTopM : 0;
             double periapsisAlt = semiMajorAxis * (1.0 - eccentricity) - bodyRadius;
@@ -391,7 +410,7 @@ namespace Parsek
                 evidence = "no-recording";
                 return false;
             }
-            if (rec.TerminalStateValue.HasValue)
+            if (!FarWatchGapDecisions.EndsWithVesselFlyingOn(rec.TerminalStateValue))
             {
                 evidence = "terminal-set";
                 return false;
@@ -545,7 +564,7 @@ namespace Parsek
                 reason = "end-orbit";
                 return WatchedHoldPlacement.EndOrbit;
             }
-            if (!terminal.HasValue && unfinishedOnClearOrbit)
+            if (FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal) && unfinishedOnClearOrbit)
             {
                 reason = "end-orbit-unfinished";
                 return WatchedHoldPlacement.EndOrbit;

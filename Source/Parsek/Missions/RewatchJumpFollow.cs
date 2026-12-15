@@ -84,6 +84,11 @@ namespace Parsek
         /// <summary>Real seconds a taken hand-over may wait for the far watch to follow it.</summary>
         internal const double RekeyTimeoutRealSeconds = 3.0;
         /// <summary>
+        /// Real seconds the watch may stay on an ended recording of the right line before the follow
+        /// moves it: the watch's own auto-follow takes a seam within a few frames when it can.
+        /// </summary>
+        internal const double EndedPieceRealSeconds = 1.0;
+        /// <summary>
         /// Real seconds at 1x on the new vessel before the warp starts, when a fresh jump first moves
         /// the watch to another branch (owner, 2026-12-11: "switch and settle for 2.. 3.. 5 second
         /// before starting the warp so the scene and vessel have time to load").
@@ -179,6 +184,13 @@ namespace Parsek
             }
             int pick = covering >= 0 ? covering : (started >= 0 ? started : first);
             return pick >= 0 ? line.Pieces[pick].RecordingId : null;
+        }
+
+        /// <summary>The piece of <paramref name="line"/> whose own span holds the clock, or null.</summary>
+        internal static string CoveringPieceAt(RewatchMemberLine line, double nowUT)
+        {
+            string piece = PieceAt(line, nowUT);
+            return piece != null && PieceCovers(line, piece, nowUT) ? piece : null;
         }
 
         // The piece's own span holds the clock (an open span holds it).
@@ -357,6 +369,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The watch is on the pick's line but on a recording of it that has ended while another one
+        /// flies now: at high warp the clock can cross the recording the watch's own auto-follow
+        /// waits for, and the camera stays on the ended ghost (todo REWATCH-STUCK-ON-SKIPPED-PIECE).
+        /// </summary>
+        internal static bool WatchedPieceEnded(IList<RewatchMemberLine> lines, RewatchFollowPick pick,
+            string watchedRecordingId, string watchedLineId, double nowUT)
+        {
+            if (!pick.Known || pick.InGap || lines == null || double.IsNaN(nowUT)
+                || string.IsNullOrEmpty(pick.RecordingId) || string.IsNullOrEmpty(watchedRecordingId)
+                || string.Equals(pick.RecordingId, watchedRecordingId, StringComparison.Ordinal)
+                || !string.Equals(watchedLineId, pick.LineId, StringComparison.Ordinal))
+                return false;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (lines[i] == null || !string.Equals(lines[i].LineId, pick.LineId, StringComparison.Ordinal))
+                    continue;
+                for (int k = 0; k < lines[i].Pieces.Count; k++)
+                    if (string.Equals(lines[i].Pieces[k].RecordingId, watchedRecordingId, StringComparison.Ordinal))
+                        return IsFinite(lines[i].Pieces[k].EndUT) && nowUT > lines[i].Pieces[k].EndUT;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// One Update of the follow. A watch already on the pick's line keeps it, and once the jump
         /// arrived on the row's own line the follow is done. A hand-over waiting for the far watch
         /// waits. Otherwise the watch goes to the pick's piece: every Update while the jump runs (the
@@ -366,16 +402,22 @@ namespace Parsek
         /// with the watch still elsewhere, the follow gives up and the watch stays where it is.
         /// The arrival UT (NaN while the jump runs or when unknown) sets that grace: the follow
         /// waits <see cref="ArrivedGraceSeconds"/> past the later of the arrival and the target
-        /// line's start, never less.
+        /// line's start, never less. A watch on an ended recording of the pick's line
+        /// (<paramref name="endedPieceRealS"/>, the real seconds of <see cref="WatchedPieceEnded"/>,
+        /// NaN = not so) is not done: after <see cref="EndedPieceRealSeconds"/> it is handed over
+        /// like one on another line.
         /// </summary>
         internal static RewatchFollowStep DecideTick(RewatchFollowPick pick, string watchedLineId, bool jumpRunning,
-            double nowUT, double arrivedUT, bool awaitingRekey, double realSinceLastAttempt, int failedTransfers)
+            double nowUT, double arrivedUT, bool awaitingRekey, double realSinceLastAttempt, int failedTransfers,
+            double endedPieceRealS = double.NaN)
         {
             if (!pick.Known || string.IsNullOrEmpty(pick.RecordingId))
                 return RewatchFollowStep.GiveUp;
             bool onLine = string.Equals(watchedLineId, pick.LineId, StringComparison.Ordinal);
-            if (onLine)
+            if (onLine && double.IsNaN(endedPieceRealS))
                 return !jumpRunning && pick.OnTargetLine ? RewatchFollowStep.Done : RewatchFollowStep.Keep;
+            if (onLine && endedPieceRealS < EndedPieceRealSeconds)
+                return RewatchFollowStep.Keep;
             if (awaitingRekey)
                 return RewatchFollowStep.Wait;
             if (!jumpRunning)

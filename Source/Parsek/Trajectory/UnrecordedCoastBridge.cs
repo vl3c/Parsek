@@ -80,6 +80,7 @@ namespace Parsek
         internal const string DeclinePeriapsisBelowSurface = "periapsis-below-surface";
         internal const string DeclineResidualTooLarge = "residual-too-large";
         internal const string DeclineNextPairUnresolved = "next-pair-unresolved";
+        internal const string DeclineFramesEndEarly = "frames-end-before-the-recording";
 
         /// <summary>The body constants a bridge needs.</summary>
         internal struct BridgeBody
@@ -348,6 +349,81 @@ namespace Parsek
             double lat = latDeg * (Math.PI / 180.0);
             double lon = lonDeg * (Math.PI / 180.0);
             return new Vector3d(r * Math.Cos(lat) * Math.Cos(lon), r * Math.Sin(lat), r * Math.Cos(lat) * Math.Sin(lon));
+        }
+
+        /// <summary>
+        /// The conic a recording's vessel is on at its last recorded frames, for an end that
+        /// stores no orbit (a short physics-only piece: neither an orbit segment nor a terminal
+        /// orbit). Same lift and stored element frame as a bridge, with no far side to check.
+        /// The last section must be in space and reach <paramref name="endUT"/>; a Relative
+        /// section is read through its body-fixed shadow. Whether the conic clears the body is
+        /// the caller's question.
+        /// </summary>
+        internal static bool TryBuildEndConic(
+            List<TrackSection> sections, double endUT, Func<string, BridgeBody?> bodies,
+            out OrbitSegment segment, out string reason)
+        {
+            segment = default(OrbitSegment);
+            reason = null;
+            if (sections == null || sections.Count == 0)
+            {
+                reason = DeclineSingleFrame;
+                return false;
+            }
+            TrackSection last = sections[sections.Count - 1];
+            if (!IsSpaceEnvironment(last.environment))
+            {
+                reason = DeclineNotExo;
+                return false;
+            }
+            List<TrajectoryPoint> frames = last.referenceFrame == ReferenceFrame.Absolute ? last.frames
+                : last.referenceFrame == ReferenceFrame.Relative ? last.bodyFixedFrames
+                : null;
+            if (frames == null || frames.Count < 2)
+            {
+                reason = DeclineSingleFrame;
+                return false;
+            }
+            TrajectoryPoint previous = frames[frames.Count - 2];
+            TrajectoryPoint tail = frames[frames.Count - 1];
+            if (!(Math.Abs(endUT - tail.ut) <= MinHoleSeconds))
+            {
+                reason = DeclineFramesEndEarly;
+                return false;
+            }
+            if (string.IsNullOrEmpty(tail.bodyName)
+                || !string.Equals(previous.bodyName, tail.bodyName, StringComparison.Ordinal))
+            {
+                reason = DeclineBodyChange;
+                return false;
+            }
+            BridgeBody? maybeBody = bodies != null ? bodies(tail.bodyName) : null;
+            if (!maybeBody.HasValue || !TrajectoryMath.BoundaryFrame.IsUsable(maybeBody.Value.Rotation))
+            {
+                reason = DeclineBodyUnavailable;
+                return false;
+            }
+            TrajectoryMath.BoundaryFrame.BodyRotation rot = maybeBody.Value.Rotation;
+            if (!TryLiftPair(previous, tail, rot, maybeBody.Value.InverseRotThresholdAltitude,
+                    (lat, lon, alt) => SurfaceYup(lat, lon, alt, rot.Radius),
+                    out Vector3d pos, out Vector3d vel, out reason))
+            {
+                reason = reason ?? DeclineConicInvalid;
+                return false;
+            }
+            if (!TwoBodyOrbit.TryCreate(pos, vel, rot.GravParameter, tail.ut, out TwoBodyOrbit orbit))
+            {
+                reason = DeclineConicInvalid;
+                return false;
+            }
+            segment = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, tail.bodyName, endUT, endUT);
+            if (!TrajectoryMath.HasUsableOrbitSegmentElements(segment))
+            {
+                segment = default(OrbitSegment);
+                reason = DeclineConicInvalid;
+                return false;
+            }
+            return true;
         }
 
         internal static bool IsSpaceEnvironment(SegmentEnvironment environment)

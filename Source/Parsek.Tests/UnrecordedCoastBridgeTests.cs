@@ -451,6 +451,33 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("handed a re-aimed segment override"));
         }
 
+        // A decoupled lander or probe is drawn on the bridge like any other ship; a hole whose
+        // bridge is declined, and the hole's far side, keep their old answer.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ParentAnchoredChild_InsideABridgedHole_IsNotRetired(bool bridged)
+        {
+            Fixture f = TwoSectionFixture(30000.0, 30000.0);
+            if (!bridged)
+                f.Sections[0].frames.RemoveRange(0, f.Sections[0].frames.Count - 1);
+            Recording rec = RecordingOf(f.Sections);
+            rec.ParentAnchorRecordingId = "parent";
+            double midHole = 0.5 * (f.HoleStart + f.HoleEnd);
+            Assert.Equal(bridged, CoastBridgePlayback.TryGetBridgeAtUT(rec, midHole, Bodies, out _, out _));
+
+            bool retired = GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
+                rec, midHole, out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic);
+
+            Assert.Equal(!bridged, retired);
+            if (bridged)
+                Assert.Equal(DebrisRelativePlaybackPolicy.CoveredByCoastBridgeReason, diagnostic.Reason);
+            Assert.Equal(!bridged, GhostPlaybackEngine.ShouldSkipRecordedRelativeResolverForAuthoredFrameGap(
+                rec, midHole, out _));
+            Assert.True(GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
+                rec, rec.TrackSections[1].endUT + 100.0));
+        }
+
         [Fact]
         public void NonRecordingTrajectory_GetsNoBridge()
         {

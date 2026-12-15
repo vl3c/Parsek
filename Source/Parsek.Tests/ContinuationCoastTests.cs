@@ -113,6 +113,81 @@ namespace Parsek.Tests
                 rec, endsOnOrbitSegment: false, out _, out _, out _, allowUnfinished: true));
         }
 
+        private static TrajectoryPoint MunFrame(double ut, double lat, double lon, double alt, float vx, float vy, float vz)
+        {
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = "Mun",
+                rotation = new UnityEngine.Quaternion(0f, 0f, 0f, 1f),
+                velocity = new UnityEngine.Vector3(vx, vy, vz),
+            };
+        }
+
+        // catches: REWATCH-STUCK-ON-SKIPPED-PIECE, the Mun standing still under the watched ship
+        // (owner, 2026-12-15). The two last frames of the owner's "Mun 9 - CL2" docked piece
+        // 798e505c (60 s, no orbit segment, no terminal orbit); the conic is checked against the
+        // last recorded frame of the next piece 58d40871, 14.7 s later.
+        [Fact]
+        public void ChooseSegment_UnfinishedEndWithNoStoredOrbit_TakesTheConicOfItsLastFrames()
+        {
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = name => name != "Mun"
+                ? (UnrecordedCoastBridge.BridgeBody?)null
+                : new UnrecordedCoastBridge.BridgeBody
+                {
+                    Rotation = UnrecordedCoastBridgeTests.MunRotation(),
+                    InverseRotThresholdAltitude = 60000.0,
+                };
+            Recording rec = Ended("a", 3402852.6, 3402912.0);
+            rec.TerminalStateValue = null;
+            rec.TerminalOrbitBody = null;
+            rec.OrbitSegments.Clear();
+            rec.TrackSections.Clear();
+            var section = new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 3402861.84, endUT = 3402912.0,
+                frames = new List<TrajectoryPoint>
+                {
+                    MunFrame(3402910.581772842, -0.1937355567636205, -166.80954857763305, 31191.073719571054,
+                        179.988083f, -0.247608349f, -489.176117f),
+                    MunFrame(3402911.9617728433, -0.19381380702450773, -166.63129473656784, 31197.584694385732,
+                        181.498489f, -0.241920322f, -488.6015f),
+                },
+            };
+            rec.TrackSections.Add(section);
+
+            Assert.True(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false,
+                out OrbitSegment seg, out bool encode, out string source, allowUnfinished: true, bodiesForEndConic: bodies));
+            Assert.Equal("end-frames", source);
+            Assert.True(encode);
+            Assert.True(ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(null, true,
+                seg.semiMajorAxis, seg.eccentricity, 200000.0, 0.0));
+
+            TrajectoryMath.BoundaryFrame.BodyRotation rot = UnrecordedCoastBridgeTests.MunRotation();
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                seg, rot.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            const double laterUT = 3402926.661772857;
+            orbit.GetStateAtUT(laterUT, out Vector3d pos, out _);
+            Assert.True(UnrecordedCoastBridge.TryLiftPosition(
+                MunFrame(laterUT, -0.19452584846938384, -164.73314129236218, 31267.324402285536, 0f, 0f, 0f), rot,
+                (lat, lon, alt) => UnrecordedCoastBridge.SurfaceYup(lat, lon, alt, rot.Radius), out Vector3d recorded));
+            Assert.InRange((pos - recorded).magnitude, 0.0, 50.0);
+
+            // An orbiting end, a landed last section and frames that stop short all refuse.
+            Assert.False(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false,
+                out _, out _, out _, bodiesForEndConic: bodies));
+            section.environment = SegmentEnvironment.SurfaceStationary;
+            rec.TrackSections[0] = section;
+            Assert.False(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false,
+                out _, out _, out string landed, allowUnfinished: true, bodiesForEndConic: bodies));
+            Assert.Equal("no-terminal-orbit end-frames=side-not-in-space", landed);
+            section.environment = SegmentEnvironment.ExoBallistic;
+            rec.TrackSections[0] = section;
+            Assert.False(UnrecordedCoastBridge.TryBuildEndConic(rec.TrackSections, 3402990.0, bodies, out _, out string early));
+            Assert.Equal(UnrecordedCoastBridge.DeclineFramesEndEarly, early);
+        }
+
         [Theory]
         // sma, ecc, radius, atmosphereTop, expected
         [InlineData(80774.85, 0.0079, 60000.0, 0.0, true)]       // Minmus 9 - CL at 20 km (the playtest)
@@ -121,13 +196,16 @@ namespace Parsek.Tests
         [InlineData(680000.0, 0.0, 600000.0, 70000.0, true)]     // 80 km over Kerbin
         [InlineData(665000.0, 0.0, 600000.0, 70000.0, false)]    // 65 km: in the atmosphere
         [InlineData(900000.0, 0.4, 600000.0, 70000.0, false)]    // periapsis 540 km radius: suborbital
-        [InlineData(900000.0, 1.2, 600000.0, 70000.0, false)]    // escape
+        [InlineData(900000.0, 1.2, 600000.0, 70000.0, false)]    // signs that do not agree
+        [InlineData(-230838.0, 2.0, 200000.0, 0.0, true)]        // a Mun arrival, 30.8 km low point
+        [InlineData(-230838.0, 1.5, 200000.0, 0.0, false)]       // the same arrival aimed at the ground
         [InlineData(0.0, 0.0, 600000.0, 70000.0, false)]
         [InlineData(double.NaN, 0.0, 600000.0, 70000.0, false)]
         public void UnfinishedEnd_ClearOrbit_TruthTable(double sma, double ecc, double radius, double top, bool expected)
         {
             Assert.Equal(expected, ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(null, true, sma, ecc, radius, top));
-            Assert.False(ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(TerminalState.Docked, true, sma, ecc, radius, top));
+            Assert.False(ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(TerminalState.Landed, true, sma, ecc, radius, top));
+            Assert.Equal(expected, ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(TerminalState.Docked, true, sma, ecc, radius, top));
             Assert.False(ParsekPlaybackPolicy.IsUnfinishedEndOnClearOrbit(null, false, sma, ecc, radius, top));
         }
 

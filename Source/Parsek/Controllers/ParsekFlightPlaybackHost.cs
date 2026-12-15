@@ -3720,7 +3720,8 @@ namespace Parsek
             bool placedThisFrame = HasGhostPosEntryThisFrame(state.ghost);
             string reason;
             bool pastEnd = currentUT > rec.EndUT;
-            bool unfinishedOnClearOrbit = pastEnd && !rec.TerminalStateValue.HasValue
+            bool unfinishedOnClearOrbit = pastEnd
+                && FarWatchGapDecisions.EndsWithVesselFlyingOn(rec.TerminalStateValue)
                 && UnfinishedClearOrbitFor(rec);
             WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
                 true, pastEnd, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
