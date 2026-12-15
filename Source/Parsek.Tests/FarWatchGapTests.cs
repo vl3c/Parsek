@@ -450,7 +450,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain("surfaceHeld = false;", resolve);
             string hold = Body(gaps, "private void HoldUnwrittenFollow(");
             int decide = hold.IndexOf("FarWatchGapDecisions.DecideUnwrittenFollowHold(", StringComparison.Ordinal);
-            int set = hold.IndexOf("SetHoldPoint(body, pos);", StringComparison.Ordinal);
+            int set = hold.IndexOf("SetHoldPoint(body, ", StringComparison.Ordinal);
             Assert.True(decide >= 0 && decide < set);
         }
 
@@ -475,6 +475,45 @@ namespace Parsek.Tests
         {
             Assert.Equal(expected, FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisM,
                 FarWatchGapDecisions.SecondsToFall(clearanceM, vUp, g), tickS));
+        }
+
+        // catches: the drone held where stock has already carried it this tick, which beside a landed
+        // ghost at a high warp is far under the ground.
+        [Theory]
+        // Landed ghost, 1x: 20 m up stays 20 m up; a few mm of fall are taken back.
+        [InlineData(3020.0, 3000.0, false, 1.63, 0.02, 3020.000326)]
+        [InlineData(3500.0, 3000.0, false, 1.63, 0.02, 3500.0)]
+        // 100x (2 s a tick) and 10,000x (200 s a tick, 32 km of fall): the floor, 1 km at most.
+        [InlineData(3016.0, 3000.0, false, 1.63, 2.0, 3023.26)]
+        [InlineData(-29600.0, 3000.0, false, 1.63, 200.0, 4000.0)]
+        [InlineData(-29600.0, -1200.0, false, 1.63, 200.0, -200.0)]
+        // Over an ocean the floor stands on the sea.
+        [InlineData(-29600.0, -1200.0, true, 9.81, 200.0, 1000.0)]
+        public void UnwrittenHold_NeverStandsUnderTheFloor(double altitudeM, double terrainM, bool ocean, double g,
+            double tickS, double expectedM)
+        {
+            Assert.Equal(expectedM, FarWatchGapDecisions.UnwrittenHoldAltitude(altitudeM, terrainM, ocean, g, tickS), 5);
+        }
+
+        [Fact]
+        public void UnwrittenHold_TakesItsAltitudeFromTheFloor()
+        {
+            string hold = Body(Read("Controllers/FarWatchController.Gaps.cs"), "private void HoldUnwrittenFollow(");
+            int altitude = hold.IndexOf("FarWatchGapDecisions.UnwrittenHoldAltitude(", StringComparison.Ordinal);
+            int set = hold.IndexOf("SetHoldPoint(body, body.GetWorldSurfacePosition(lat, lon, heldAltitude));", StringComparison.Ordinal);
+            int write = hold.LastIndexOf("WriteHoldPoint();", StringComparison.Ordinal);
+            Assert.True(altitude >= 0 && altitude < set && set < write);
+        }
+
+        // catches: the seed tick (no previous sample, so no write) after a hold letting the drone fall.
+        [Fact]
+        public void SeedTick_WritesTheHoldPointWhileOneIsHeld()
+        {
+            string follow = Body(Read("Controllers/FarWatchController.cs"), "private void TickFollow()").Replace("\r\n", "\n");
+            int seed = follow.IndexOf("if (FarWatchDecisions.ShouldSeedFollowSample(followSampled))", StringComparison.Ordinal);
+            int held = follow.IndexOf("if (surfaceHeld)\n                    WriteHoldPoint();", StringComparison.Ordinal);
+            int leave = follow.IndexOf("return;", seed, StringComparison.Ordinal);
+            Assert.True(seed >= 0 && seed < held && held < leave, $"seed={seed} held={held} return={leave}");
         }
 
         [Fact]

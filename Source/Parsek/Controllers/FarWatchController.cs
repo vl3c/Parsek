@@ -1519,7 +1519,8 @@ namespace Parsek
             {
                 // The watch's first follow tick has no previous sample, so its velocity would be
                 // only the body's rotation: keep the sample and write from the next tick, which
-                // has a real finite difference (the drone coasts one tick beside the ship).
+                // has a real finite difference. The drone coasts that tick beside the ship, or keeps
+                // its hold point: on its arc it would fall the tick, kilometres at a high warp.
                 followSampled = true;
                 prevR = r;
                 prevUT = ut;
@@ -1532,6 +1533,8 @@ namespace Parsek
                     "follow seeded body={0} droneBody={1} hop={2} rec=#{3}; the first write follows next tick",
                     body.bodyName, droneBody ?? "(none)",
                     FarWatchDecisions.IsCrossBodyWrite(droneBody, body.bodyName), index));
+                if (surfaceHeld)
+                    WriteHoldPoint();
                 return;
             }
             // vSrf reads the follow body's own rotation; the finite difference is corrected by

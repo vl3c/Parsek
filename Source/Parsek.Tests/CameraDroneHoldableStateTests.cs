@@ -184,6 +184,56 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: an open orbit just above escape speed that stock holds at the write and loses on
+        // the next tick (NaN, the vessel is destroyed). At any tick length the hyperbolic solve fails
+        // up to |1 - e^2| = 4.8e-7, so the floor for an open orbit is above that; the ticks here are
+        // 1x, 1,000x, 10,000x and 100,000x.
+        [Theory]
+        [InlineData(13000.0, 8289449.8)]        // Gilly
+        [InlineData(200000.0, 6.5138398e10)]    // Mun
+        [InlineData(600000.0, 3.5316e12)]       // Kerbin
+        [InlineData(6000000.0, 2.82528e14)]     // Jool
+        public void EveryValidState_SurvivesTheNextTick_AtAnyWarp(double radius, double mu)
+        {
+            double circular = Math.Sqrt(mu / radius);
+            var up = new Vector3d(0.6, 0.0, 0.8);
+            var side = new Vector3d(0.48, 0.8, -0.36);
+            CelestialBody body = TestBodyRegistry.CreateBody("B", radius, mu);
+            int lost = 0, coasted = 0;
+            string first = null;
+            for (int i = 0; i <= 120; i++)
+            {
+                double energy = Math.Pow(10.0, -5.6 + 5.6 * i / 120.0);
+                for (int k = 0; k <= 40; k++)
+                {
+                    double share = Math.Pow(10.0, -12.0 + 11.0 * k / 40.0);
+                    foreach (double v2 in new[] { 2.0 + energy, 2.0 - energy })
+                    foreach (double direction in new[] { 1.0, -1.0 })
+                    {
+                        Vector3d r = up * radius;
+                        Vector3d v = side * (Math.Sqrt(share) * circular)
+                            + up * (direction * Math.Sqrt(v2 - share) * circular);
+                        CameraDrone.MakeHoldable(r, ref v, mu);
+                        if (CameraDrone.ValidateState(r, v, radius, mu) != CameraDroneStateCheck.Valid)
+                            continue;
+                        foreach (double tick in new[] { 0.02, 20.0, 200.0, 2000.0 })
+                        {
+                            var orbit = new Orbit();
+                            orbit.UpdateFromStateVectors(r, v, body, UT);
+                            orbit.UpdateFromUT(UT + tick);
+                            coasted++;
+                            if (!double.IsNaN(orbit.pos.magnitude) && !double.IsNaN(orbit.vel.magnitude))
+                                continue;
+                            lost++;
+                            first = first ?? $"tick={tick} v2={v2:R} share={share:R} direction={direction}";
+                        }
+                    }
+                }
+            }
+            Assert.True(lost == 0, $"lost={lost} of {coasted} first: {first}");
+            Assert.True(coasted > 70000, $"coasted={coasted}");
+        }
+
         // Garbage stays refused, and is never "repaired" into a write.
         [Fact]
         public void Garbage_IsStillRejected()
@@ -238,14 +288,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RequiredGap_GrowsOnlyForAnOpenOrbitNearEscape()
+        public void RequiredGap_IsLargerForAnOpenOrbit()
         {
-            Assert.Equal(1e-8, CameraDrone.RequiredEccentricityGap(-2.0));
-            Assert.Equal(1e-8, CameraDrone.RequiredEccentricityGap(-1e-5));
-            Assert.Equal(1e-8, CameraDrone.RequiredEccentricityGap(1e-5));
-            Assert.InRange(CameraDrone.RequiredEccentricityGap(0.001), 5e-8, 2e-7);
-            Assert.InRange(CameraDrone.RequiredEccentricityGap(0.1), 1e-5, 1.2e-5);
-            Assert.InRange(CameraDrone.RequiredEccentricityGap(5.0), 1e-5, 1.2e-5);
+            Assert.Equal(CameraDrone.MinBoundEccentricityGap, CameraDrone.RequiredEccentricityGap(-2.0));
+            Assert.Equal(CameraDrone.MinBoundEccentricityGap, CameraDrone.RequiredEccentricityGap(-1e-5));
+            Assert.Equal(CameraDrone.MinOpenEccentricityGap, CameraDrone.RequiredEccentricityGap(1e-5));
+            Assert.Equal(CameraDrone.MinOpenEccentricityGap, CameraDrone.RequiredEccentricityGap(5.0));
         }
     }
 }

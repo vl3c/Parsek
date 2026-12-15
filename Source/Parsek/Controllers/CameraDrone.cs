@@ -43,13 +43,18 @@ namespace Parsek
         /// </summary>
         internal const double ParabolicEnergyBand = 2e-6;
         /// <summary>
-        /// The least <c>|1 - e^2|</c> a written state may have. Stock's element round trip places
-        /// a vessel to about <c>1e-15 r / |1 - e^2|</c>, so this keeps it within centimetres; at 0
-        /// (no sideways speed at all) the semi-major axis or the anomaly is NaN.
+        /// The least <c>|1 - e^2|</c> a written bound orbit may have. Stock's element round trip
+        /// places a vessel to about <c>1e-15 r / |1 - e^2|</c>, so this keeps it within
+        /// centimetres; at 0 (no sideways speed at all) the semi-major axis or the anomaly is NaN.
         /// </summary>
-        internal const double MinEccentricityGap = 1e-8;
-        /// <summary>The longest first step stock's hyperbolic Kepler solve may take (its sinh overflows to NaN past 710).</summary>
-        internal const double MaxHyperbolicSolveStep = 300.0;
+        internal const double MinBoundEccentricityGap = 1e-8;
+        /// <summary>
+        /// The same for an open orbit, whose hyperbolic Kepler solve in stock overflows to NaN when
+        /// e is too near 1 for where the vessel is on it, at the write or ticks later. Measured on
+        /// stock's <c>Orbit</c> from Gilly to the Sun over ticks of 0.02 s to 20,000 s, it fails
+        /// up to 4.8e-7, whatever the body and the tick.
+        /// </summary>
+        internal const double MinOpenEccentricityGap = 1e-6;
 
         /// <summary>
         /// The stock part modules the strutCube carries (KOSNameTag is a mod's module and is
@@ -399,21 +404,10 @@ namespace Parsek
             return h * h / (Length(r) * mu);
         }
 
-        /// <summary>
-        /// The least <c>|1 - e^2|</c> (which is <c>|energy| * sideways share</c>) stock holds at
-        /// this energy. An open orbit needs more near escape: stock's hyperbolic solve starts near
-        /// <c>2M</c> and steps by about <c>M / (e - 1)</c>, which must stay short of the overflow.
-        /// </summary>
+        /// <summary>The least <c>|1 - e^2|</c> (which is <c>|energy| * sideways share</c>) stock holds at this energy.</summary>
         internal static double RequiredEccentricityGap(double energyFromEscape)
         {
-            if (!(energyFromEscape > 0.0))
-                return MinEccentricityGap;
-            // cosh E = 1 + r / |a|, and r / |a| is the energy, for an orbit with e near 1.
-            double e = Math.Log(1.0 + energyFromEscape + Math.Sqrt(energyFromEscape * (2.0 + energyFromEscape)));
-            double m = e < 0.01 ? e * e * e / 6.0 : Math.Sinh(e) - e;
-            // From M = 1 / (2 step) on, the solve's own start keeps the step short at any e.
-            m = Math.Min(m, 1.0 / (2.0 * MaxHyperbolicSolveStep));
-            return Math.Max(MinEccentricityGap, 2.0 * m / MaxHyperbolicSolveStep);
+            return energyFromEscape > 0.0 ? MinOpenEccentricityGap : MinBoundEccentricityGap;
         }
 
         internal static double Eccentricity(Vector3d r, Vector3d v, double mu)

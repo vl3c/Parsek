@@ -471,7 +471,7 @@ namespace Parsek
         /// <summary>
         /// A follow tick that writes no state (no ghost position, no body, a state stock cannot
         /// hold): a drone about to fall into the ground on its last arc is held where it stands,
-        /// as a hold between loop copies does, until a follow write resumes; any other coasts on
+        /// never under the terrain floor, as a hold between loop copies does, until a follow write resumes; any other coasts on
         /// (pure <see cref="FarWatchGapDecisions.DecideUnwrittenFollowHold"/>).
         /// </summary>
         private void HoldUnwrittenFollow(string why, int index)
@@ -485,21 +485,26 @@ namespace Parsek
             }
             CelestialBody body = drone.mainBody;
             Vector3d pos = drone.GetWorldPos3D();
-            double terrain = SafeTerrain(body, body.GetLatitude(pos), body.GetLongitude(pos));
+            double lat = body.GetLatitude(pos);
+            double lon = body.GetLongitude(pos);
+            double altitude = body.GetAltitude(pos);
+            double terrain = SafeTerrain(body, lat, lon);
             double ground = body.ocean ? Math.Max(0.0, terrain) : terrain;
-            double clearance = body.GetAltitude(pos) - ground;
+            double clearance = altitude - ground;
             double vUp = Vector3d.Dot(drone.orbit.vel, drone.orbit.pos.normalized);
             double g = body.gravParameter / Math.Max(1.0, drone.orbit.pos.sqrMagnitude);
             double periapsisAboveGround = drone.orbit.PeA - ground;
             double fallSeconds = FarWatchGapDecisions.SecondsToFall(clearance, vUp, g);
-            bool hold = FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisAboveGround, fallSeconds,
-                TimeWarp.CurrentRate * Time.fixedDeltaTime);
+            double tickSeconds = TimeWarp.CurrentRate * Time.fixedDeltaTime;
+            bool hold = FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisAboveGround, fallSeconds, tickSeconds);
+            double heldAltitude = FarWatchGapDecisions.UnwrittenHoldAltitude(altitude, terrain, body.ocean, g, tickSeconds);
             ParsekLog.InfoRateLimited(DroneTag, "unwritten-follow-" + why + "-" + hold, string.Format(ic,
-                "follow tick wrote nothing why={0} held={1} rec=#{2} body={3} clearanceM={4:F0} periapsisAboveGroundM={5:F0} fallS={6:F1}",
-                why, hold, index, body.bodyName, clearance, periapsisAboveGround, fallSeconds), 5.0);
+                "follow tick wrote nothing why={0} held={1} rec=#{2} body={3} clearanceM={4:F0} periapsisAboveGroundM={5:F0} fallS={6:F1} heldClearanceM={7:F0}",
+                why, hold, index, body.bodyName, clearance, periapsisAboveGround, fallSeconds,
+                hold ? heldAltitude - ground : double.NaN), 5.0);
             if (!hold)
                 return;
-            SetHoldPoint(body, pos);
+            SetHoldPoint(body, body.GetWorldSurfacePosition(lat, lon, heldAltitude));
             WriteHoldPoint();
         }
 
