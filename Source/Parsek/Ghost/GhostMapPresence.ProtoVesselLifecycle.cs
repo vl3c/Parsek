@@ -2327,31 +2327,57 @@ namespace Parsek
         {
             if (v == null) return;
             int parts = HardenGhostVesselPartPhysics(v, logContext);
-            int colliders = 0;
-            int renderers = 0;
-            if (v.parts != null)
+            int colliders, renderers, cameraKept;
+            DisableOwnCollidersAndRenderers(v, out colliders, out renderers, out cameraKept);
+            LogGhostVesselMadeInert(v.persistentId, v.vesselName, parts, colliders, renderers, logContext);
+        }
+
+        /// <summary>
+        /// Disables every enabled collider and renderer under the vessel's parts, except what hangs
+        /// under the flight camera: stock parents the camera to the vessel (or ghost) it looks at,
+        /// and mods parent helper renderers to the camera (Deferred's forward quad, without which
+        /// Scatterer paints the ocean over the whole screen; todo REWATCH-CLOSE-ZOOM-SCREEN-BREAKS).
+        /// <paramref name="cameraKept"/> counts the enabled ones left alone.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void DisableOwnCollidersAndRenderers(
+            Vessel v, out int colliders, out int renderers, out int cameraKept)
+        {
+            colliders = 0;
+            renderers = 0;
+            cameraKept = 0;
+            if (v == null || v.parts == null) return;
+            for (int i = 0; i < v.parts.Count; i++)
             {
-                for (int i = 0; i < v.parts.Count; i++)
+                Part p = v.parts[i];
+                if (p == null) continue;
+                Collider[] cs = p.GetComponentsInChildren<Collider>(true);
+                for (int c = 0; c < cs.Length; c++)
                 {
-                    Part p = v.parts[i];
-                    if (p == null) continue;
-                    Collider[] cs = p.GetComponentsInChildren<Collider>(true);
-                    for (int c = 0; c < cs.Length; c++)
-                    {
-                        if (cs[c] == null || !cs[c].enabled) continue;
-                        cs[c].enabled = false;
-                        colliders++;
-                    }
-                    Renderer[] rs = p.GetComponentsInChildren<Renderer>(true);
-                    for (int r = 0; r < rs.Length; r++)
-                    {
-                        if (rs[r] == null || !rs[r].enabled) continue;
-                        rs[r].enabled = false;
-                        renderers++;
-                    }
+                    if (cs[c] == null || !cs[c].enabled) continue;
+                    if (IsUnderFlightCamera(cs[c].transform)) { cameraKept++; continue; }
+                    cs[c].enabled = false;
+                    colliders++;
+                }
+                Renderer[] rs = p.GetComponentsInChildren<Renderer>(true);
+                for (int r = 0; r < rs.Length; r++)
+                {
+                    if (rs[r] == null || !rs[r].enabled) continue;
+                    if (IsUnderFlightCamera(rs[r].transform)) { cameraKept++; continue; }
+                    rs[r].enabled = false;
+                    renderers++;
                 }
             }
-            LogGhostVesselMadeInert(v.persistentId, v.vesselName, parts, colliders, renderers, logContext);
+        }
+
+        /// <summary>True for an object on the flight camera's own rig (its pivot and below).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool IsUnderFlightCamera(Transform t)
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            if (t == null || cam == null) return false;
+            Transform pivot = cam.GetPivot();
+            return t.IsChildOf(pivot != null ? pivot : cam.transform);
         }
 
         internal static void LogGhostVesselMadeInert(

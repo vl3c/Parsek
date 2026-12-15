@@ -298,6 +298,8 @@ namespace Parsek
                 if (filterActiveInHierarchy && !mf.gameObject.activeInHierarchy) continue;
                 // A lamp's Waterfall flare and beam are light, not hull: no sheath over them.
                 if (IsUnderWaterfallFx(mf.transform, null)) continue;
+                // A watched ghost carries the flight camera, and mods hang helper quads on it.
+                if (GhostMapPresence.IsUnderFlightCamera(mf.transform)) continue;
                 MeshRenderer mr = mf.GetComponent<MeshRenderer>();
                 if (mr == null) continue;
                 shellMeshes.Add(new FireShellMesh { mesh = mf.sharedMesh, transform = mf.transform, renderer = mr });

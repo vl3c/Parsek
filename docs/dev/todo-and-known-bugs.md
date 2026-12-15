@@ -21,6 +21,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-CLOSE-ZOOM-SCREEN-BREAKS~~: at the end of an Eve landing rewatch the whole screen broke when the camera zoomed in on the landed probe [FILED and FIXED 2026-12-15 from the owner's Steam rewatch of "Eve 3 - PL" (logs `logs/flights/2026-12-15_1921_steam-eve-landing-zoom`), branch `eve-landing-zoom` (1.0.5); xUnit `FlightCameraRigSourceGateTests`; lane MRW-11 (new contract line); rewatch, mods, medium]
+
+Seen: grey sea reflections over the whole picture as soon as the camera was closer than about 38 m, right again when it backed off; nothing in the log. Reproduced on steam-mirror with the same save at 35, 30, 25, 20, 15, 8, 4 and 2 m, never at 40 m or more.
+
+Cause (Parsek's): `CameraDrone.MakeInert` switched off every renderer found under the drone's parts. When a rewatch adopts the drone, stock has already parented the flight camera to it, and the Deferred mod keeps a helper quad (`Deferred/DummyForwardShader`) under `Camera 00` so that Unity's forward opaque stage always runs on the camera's own target. The adopt switched that quad off (`context=rewatch-adopt renderersDisabled=1`). With no other forward object in view (the close-up), Scatterer's ocean pass then tested against an empty depth buffer and drew the sea over everything. Putting any forward-shaded object in view at 15 m made the picture right again.
+
+Fix: the drone and the loaded ghost marker share `GhostMapPresence.DisableOwnCollidersAndRenderers`, which leaves everything on the flight camera's rig alone (`IsUnderFlightCamera`) and logs the count as `cameraKept=`. The reentry sheath's mesh list skips the rig too, because a decouple on a watched ghost rebuilds that list with the camera under the ghost (read from the code, not seen in play).
+
 ## ~~CI-RUNNER-TMP-FILLS-MEMORY~~: the PC's CI runners ran out of memory because every unit-test run left 60 MB in /tmp [FILED and FIXED 2026-12-15, branch `ci/runner-tmp-cleanup`; CI only, no mod change; low]
 
 On PR #3249 the `tests (xUnit)` job hit its 30 minute limit while still compiling, then on the next try the runner lost contact with GitHub; `parsek-pc-2` had been down since 2026-12-12 (`oom-kill`). Cause: each runner service has a private `/tmp` (`PrivateTmp=yes`), which in that WSL distro is memory, and xunit leaves a shadow copy of the test output there on every run. About 30 runs left 1.8 GB and 2.1 GB on the two live runners, counted against the service's 6 GB `MemoryHigh` and filling the swap. The owner restarted WSL, which emptied them.
