@@ -508,10 +508,74 @@ namespace Parsek.Tests
             Assert.Contains("droneFrameHoldStartFrame = stockMode;", hook);
             Assert.Contains("holdStartCarryPending = stockMode != startHeld;", hook);
             Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, freeNearGround, out held)", hook);
-            Assert.Contains("FarWatchCameraCarry.IsNearGroundForFree(v.radarAltitude, freeNearGround)", hook);
+            Assert.Contains("FarWatchCameraCarry.IsNearGroundForFree(heightM, freeNearGround)", hook);
+            Assert.DoesNotContain("radarAltitude", hook);
+            Assert.Contains("FarWatchCameraCarry.HeightForFree(drone.radarAltitude, ghost.lastInterpolatedAltitude, maxTerrain)",
+                FarWatchSource.Body(ctl, "private double ReadHeightForFree("));
             Assert.Contains("holdStartCarryPending = true;", hook);
             Assert.Contains("if (!isDrone)\n                return stockMode;", hook.Replace("\r\n", "\n"));
             Assert.Contains("return stockMode;", hook);
+        }
+
+        // catches: the star-fixed frame dropped and taken again every frame on the way out of
+        // Kerbin's SOI (V's Steam rewatch 2026-12-15: the drone's radar altitude read -244564,
+        // 119770, -19994, ... m at 20,000x and up, and the view jumped with each flip).
+        [Theory]
+        [InlineData(-244564.0, 80000000.0, 6768.0, false)]
+        [InlineData(119770.0, 80000000.0, 6768.0, false)]
+        [InlineData(1500.0, 1500.0, 6768.0, true)]
+        [InlineData(1500.0, 7500.0, 6768.0, true)]
+        [InlineData(1500.0, 9300.0, 6768.0, false)]
+        [InlineData(1500.0, 0.0, 0.0, true)]
+        [InlineData(1500.0, double.NaN, 6768.0, true)]
+        public void FreeNearGround_AHighGhostIsNeverNearTheGround_WhateverTheRadarReads(
+            double radar, double ghostAlt, double maxTerrain, bool near)
+        {
+            double h = FarWatchCameraCarry.HeightForFree(radar, ghostAlt, maxTerrain);
+            Assert.Equal(near, FarWatchCameraCarry.IsNearGroundForFree(h, false));
+            Assert.Equal(near, FarWatchCameraCarry.IsNearGroundForFree(h, true));
+        }
+
+        // catches: a mode ease cut short part way, so the camera stayed between two views (V's
+        // Steam rewatch 2026-12-15: at a segment handoff the Horizon view stopped at -17 deg, and
+        // a click on the F jump's window ended an ease). The next segment goes on with the ease;
+        // only a turn of the camera ends it.
+        [Fact]
+        public void ModeEase_GoesOnOverASegmentHandoff_AndOnlyAPlayersTurnEndsIt()
+        {
+            foreach (string[] site in new[]
+            {
+                new[] { "FarWatchController.CameraCarry.cs", "private void TickModeEase()", "modeEaseTarget" },
+                new[] { "WatchModeController.CameraFrame.cs", "private void TickNearModeEase()", "nearModeEaseTarget" },
+            })
+            {
+                string tick = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", site[0])), site[1]);
+                Assert.Contains("stop = cam.Target != " + site[2] + " ? \"retarget\" : \"moved\";", tick);
+                Assert.Contains(site[2] + " = cam.Target;", tick);
+                Assert.Contains("WatchCameraInput.IsPlayerTurning()", tick);
+                Assert.DoesNotContain("IsPlayerTurningOrZooming", tick);
+            }
+            string input = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchCameraInput.cs"));
+            string turning = FarWatchSource.Body(input, "internal static bool IsPlayerTurning()");
+            Assert.DoesNotContain("GetMouseButton(0)", turning);
+            Assert.DoesNotContain("ScrollWheel", turning);
+            Assert.Contains("CameraMouseLook.MouseLocked", turning);
+        }
+
+        // catches: the zoom lost at a map exit (stock sets its 30 m start distance).
+        [Theory]
+        [InlineData(30.0, 47.6f, true)]
+        [InlineData(30.0, 30.0f, false)]
+        [InlineData(double.NaN, 47.6f, true)]
+        [InlineData(30.0, 0f, false)]
+        [InlineData(30.0, float.NaN, false)]
+        public void MapExit_RestoresTheZoomFromBeforeTheMap(double stock, float before, bool expected)
+        {
+            Assert.Equal(expected, WatchModeController.ShouldRestoreZoomAfterMap(stock, before));
+            string track = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")),
+                "private void TrackWatchMapViewCamera()");
+            Assert.True(track.IndexOf("RestoreZoomAfterMap(cam, live,", System.StringComparison.Ordinal)
+                < track.IndexOf("lastFlightViewCameraState = state;", System.StringComparison.Ordinal));
         }
 
         // catches: the near watch showing one frame for both modes (V 2026-12-13: "all this
@@ -572,7 +636,7 @@ namespace Parsek.Tests
             Assert.Contains("MarkCameraSetPoint();", write);
             string still = FarWatchSource.Body(ctl, "private void TickStillCheck()");
             Assert.Contains("FarWatchCameraCarry.IsStillCheckSetPoint(stillRefValid, soiSwingActive,", still);
-            Assert.Contains("holdStartCarryPending, modeEase.Active, ReadPlayerCameraInputCore(), frame, cameraSetPointFrame,", still);
+            Assert.Contains("holdStartCarryPending, modeEase.Active, frame - playerCameraInputFrame <= 1, frame, cameraSetPointFrame,", still);
             Assert.Contains("cam.Target != stillRefTarget || mode != stillRefMode", still);
             string sample2 = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
             Assert.True(sample2.IndexOf("TickModeEase();", System.StringComparison.Ordinal)

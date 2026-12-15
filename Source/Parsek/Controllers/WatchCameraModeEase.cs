@@ -146,6 +146,14 @@ namespace Parsek
             return FarWatchCameraCarry.IsStillDrift(dPitchDeg, dHdgDeg);
         }
 
+        /// <summary>The one line of an ease that goes on over a new camera target (the next segment).</summary>
+        internal static string FormatContinuedLine(WatchCameraEaseState ease, float nowReal, bool farWatch)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Watch camera mode ease continued on the next segment: from={0} to={1} elapsed={2:F2} context={3} farWatch={4}",
+                ease.FromMode, ease.ToMode, nowReal - ease.StartReal, ease.Context ?? "?", farWatch);
+        }
+
         internal static string FormatStartLine(WatchCameraEaseState ease, float stockSharpness, bool farWatch)
         {
             return string.Format(CultureInfo.InvariantCulture,

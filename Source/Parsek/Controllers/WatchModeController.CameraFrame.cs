@@ -222,12 +222,16 @@ namespace Parsek
                 stop = "frame-released";
             else if (currentCameraMode != nearModeEase.ToMode)
                 stop = "mode-changed";
-            else if (cam.Target != nearModeEaseTarget)
-                stop = "retarget";
-            else if (WatchCameraInput.IsPlayerTurningOrZooming())
+            else if (WatchCameraInput.IsPlayerTurning())
                 stop = "player-input";
             else if (WatchCameraModeEase.MovedByOther(nearModeEase, cam.camPitch, cam.camHdg))
-                stop = "moved";
+                stop = cam.Target != nearModeEaseTarget ? "retarget" : "moved";
+            else if (cam.Target != nearModeEaseTarget)
+            {
+                // As in a far watch: the next segment kept the view, so the ease goes on.
+                nearModeEaseTarget = cam.Target;
+                ParsekLog.Info("CameraFollow", WatchCameraModeEase.FormatContinuedLine(nearModeEase, RealtimeNow(), false));
+            }
             if (stop != null)
             {
                 StopNearModeEase(stop, log: true);

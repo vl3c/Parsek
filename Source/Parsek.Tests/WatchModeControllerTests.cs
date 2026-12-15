@@ -615,12 +615,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ResolveSwitchCameraMode_OrbitOrUnknown_StartsFree()
+        public void ResolveSwitchCameraMode_UnreadClass_KeepsTheMode_AFreshWatchStartsFree()
         {
-            Assert.Equal(WatchCameraMode.Free, WatchModeController.ResolveSwitchCameraMode(
-                WatchCameraMode.HorizonLocked, userModeOverride: false, WatchOrbitClass.Orbital));
-            Assert.Equal(WatchCameraMode.Free, WatchModeController.ResolveSwitchCameraMode(
+            Assert.Equal(WatchCameraMode.HorizonLocked, WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked, userModeOverride: false, WatchOrbitClass.Unknown));
+            Assert.Equal(WatchCameraMode.Free, WatchModeController.PrepareFreshWatchCameraState(
+                default(WatchCameraTransitionState), WatchOrbitClass.Unknown).Mode);
         }
 
         [Fact]

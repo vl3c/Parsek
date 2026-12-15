@@ -120,6 +120,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The height above the ground <see cref="IsNearGroundForFree"/> reads in a far watch.
+        /// Stock's radar altitude of the drone is the live reading near the ground, but under very
+        /// high warp the drone and the body are a tick apart and it swings by hundreds of km (V's
+        /// Steam rewatch 2026-12-15, leaving Kerbin for Eve at 20,000x and up: -245 km, +120 km,
+        /// -280 km on successive frames), so Free flipped frames every frame and the view with it.
+        /// A ghost whose own recorded altitude clears the body's highest terrain by the leave
+        /// height is not near the ground whatever the radar says.
+        /// </summary>
+        internal static double HeightForFree(double radarAltitudeM, double ghostAltitudeM, double maxTerrainM)
+        {
+            double clear = ghostAltitudeM - (maxTerrainM > 0.0 ? maxTerrainM : 0.0);
+            return clear > FreeNearGroundLeaveM && !double.IsInfinity(clear) ? clear : radarAltitudeM;
+        }
+
+        /// <summary>
         /// The ghost's local horizon at <paramref name="pivotWorld"/>: up from the body's centre,
         /// north along the body's spin axis in the tangent plane, east = up x north. False when
         /// the pivot is at the centre or on the axis line.
@@ -219,7 +234,8 @@ namespace Parsek
         /// <summary>
         /// The still check's set point (7.7): no reference yet, the SOI turn, the hold's start
         /// carry, a mode ease under way (each of its frames writes the angles on purpose), the
-        /// player's camera input, a write Parsek made this frame or the last, or a new target or
+        /// player's camera input this frame or the last (stock's camera applies a frame's mouse
+        /// after this check reads it), a write Parsek made this frame or the last, or a new target or
         /// mode. Once an ease ends nothing of it is left: the next move with none of these is drift.
         /// </summary>
         internal static bool IsStillCheckSetPoint(bool refValid, bool soiTurn, bool holdStartCarry,

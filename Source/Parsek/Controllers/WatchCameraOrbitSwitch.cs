@@ -104,6 +104,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The class of a ghost whose velocity is not read yet (the frame a watch enters it), from
+        /// its height alone. A closed orbit's periapsis is never above the ghost, so under sea
+        /// level or in air of stock's limit pressure or more the class is Surface whatever the
+        /// velocity turns out to be. Anywhere else the height decides nothing: Unknown.
+        /// </summary>
+        internal static WatchOrbitClass ClassifyByHeight(double altitude, Func<double, double> pressureAtmAt)
+        {
+            if (double.IsNaN(altitude) || double.IsInfinity(altitude))
+                return WatchOrbitClass.Unknown;
+            if (altitude < 0.0)
+                return WatchOrbitClass.Surface;
+            double pressure = pressureAtmAt != null ? pressureAtmAt(altitude) : 0.0;
+            return pressure >= StockPressureLimitAtm ? WatchOrbitClass.Surface : WatchOrbitClass.Unknown;
+        }
+
+        /// <summary>
         /// The class this frame from the last one: an unreadable reading keeps it; a change is
         /// taken only when the reading still says so with the periapsis and the altitude moved
         /// <see cref="MarginMeters"/> back toward the last class (<see cref="MarginMeters"/>).
@@ -137,18 +153,37 @@ namespace Parsek
         internal const float HoldSeconds = 0.5f;
 
         /// <summary>
+        /// The hold under time warp above <see cref="LongHoldAboveWarp"/>. There a whole capture
+        /// fits in a couple of real seconds: V's Steam rewatch 2026-12-15 went Free, Horizon,
+        /// Free, Horizon in 4 s around the Mun (Horizon lasted 2.05 s, and 1.65 s at Minmus), each
+        /// switch undone before its 2 s ease had ended. A class that does not outlast the ease is
+        /// not shown; the one the ghost settles in is.
+        /// </summary>
+        internal const float WarpHoldSeconds = 2.5f;
+
+        /// <summary>The warp rate above which <see cref="WarpHoldSeconds"/> applies.</summary>
+        internal const float LongHoldAboveWarp = 10f;
+
+        /// <summary>The hold an ordinary change needs at this frame's warp rate.</summary>
+        internal static float HoldSecondsAt(float warpRate)
+        {
+            return warpRate > LongHoldAboveWarp ? WarpHoldSeconds : HoldSeconds;
+        }
+
+        /// <summary>
         /// The confirmed class's step with the hold (<see cref="HoldSeconds"/>):
         /// <paramref name="confirmed"/> is the class the camera follows, <paramref name="stepped"/>
         /// this frame's <see cref="StepClass"/> from it. A first reading (confirmed Unknown) and a
         /// landed reading change the class at once; any other change starts a hold and confirms
-        /// on a reading of the new class once it has held <see cref="HoldSeconds"/> of real time;
+        /// on a reading of the new class once it has held <paramref name="holdSeconds"/>
+        /// (<see cref="HoldSecondsAt"/>) of real time;
         /// a reading of the confirmed class in between cancels it; an unreadable reading keeps
         /// the hold as it is. Returns the outcome; the caller takes <paramref name="stepped"/> as
         /// the new class on Confirmed and Immediate only. <paramref name="heldSeconds"/> is the
         /// time the change held (Holding, Cancelled, Confirmed), else 0.
         /// </summary>
         internal static WatchOrbitHoldOutcome StepHold(ref WatchOrbitClassHold hold, WatchOrbitClass confirmed,
-            WatchOrbitClass stepped, bool landed, bool readable, float nowReal, out float heldSeconds)
+            WatchOrbitClass stepped, bool landed, bool readable, float nowReal, float holdSeconds, out float heldSeconds)
         {
             heldSeconds = 0f;
             if (!readable || stepped == WatchOrbitClass.Unknown)
@@ -178,7 +213,7 @@ namespace Parsek
             }
             heldSeconds = nowReal - hold.SinceReal;
             // A NaN clock never confirms: the hold waits for a readable time.
-            if (heldSeconds >= HoldSeconds)
+            if (heldSeconds >= holdSeconds)
             {
                 hold = default(WatchOrbitClassHold);
                 return WatchOrbitHoldOutcome.Confirmed;
@@ -273,12 +308,12 @@ namespace Parsek
         }
 
         internal static string FormatHoldCancelledLine(WatchOrbitClass confirmed, WatchOrbitClass dropped,
-            WatchCameraMode mode, double heldSeconds, double eccentricity, double periapsisAltitude, double altitude,
-            string bodyName)
+            WatchCameraMode mode, double heldSeconds, double holdSeconds, double eccentricity, double periapsisAltitude,
+            double altitude, string bodyName)
         {
             return string.Format(CultureInfo.InvariantCulture,
                 "Watch camera orbit class change cancelled: {0}>{1} dropped after heldS={2} (hold {3}s), reading {0} again mode={4} ecc={5} peAltM={6} altM={7} body={8}",
-                confirmed, dropped, Num(heldSeconds, "F2"), HoldSeconds.ToString("F2", CultureInfo.InvariantCulture),
+                confirmed, dropped, Num(heldSeconds, "F2"), Num(holdSeconds, "F2"),
                 mode, Num(eccentricity, "F3"), Num(periapsisAltitude, "F0"), Num(altitude, "F0"), bodyName ?? "?");
         }
     }
