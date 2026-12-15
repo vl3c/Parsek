@@ -6,8 +6,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The watch warp cap (design-far-watch.md 8.6, owner rulings 2026-12-13): which stretches of
-    /// a watched recording are held at 1000x, the stepped slowdown before one, the message, and
+    /// The watch warp cap (design-far-watch.md 8.6, owner rulings 2026-12-13, 100x since 2026-12-15):
+    /// which stretches of a watched recording are held at 100x, the stepped slowdown before one, the message, and
     /// the Profile jump under the cap.
     /// </summary>
     [Collection("Sequential")]
@@ -169,11 +169,13 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CapIndex_IsTheHighestRungAtOrUnder1000x()
+        public void CapIndex_IsTheHighestRungAtOrUnder100x()
         {
-            Assert.Equal(5, WatchWarpCap.CapIndex(StockRates));
-            Assert.Equal(5, WatchWarpCap.CapIndex(new[] { 1f, 5f, 10f, 50f, 100f, 1000f, 10000f, 100000f, 1000000f }));
+            Assert.Equal(100.0, WatchWarpCap.CapRate);
+            Assert.Equal(4, WatchWarpCap.CapIndex(StockRates));
+            Assert.Equal(4, WatchWarpCap.CapIndex(new[] { 1f, 5f, 10f, 50f, 100f, 1000f, 10000f, 100000f, 1000000f }));
             Assert.Equal(2, WatchWarpCap.CapIndex(new[] { 1f, 10f, 100f, 10000f }));
+            Assert.Equal(1, WatchWarpCap.CapIndex(new[] { 1f, 10f, 1000f, 10000f }));
             Assert.Equal(0, WatchWarpCap.CapIndex(null));
         }
 
@@ -188,25 +190,30 @@ namespace Parsek.Tests
         public void AllowedRateIndex_InsideAStretch_IsTheCap()
         {
             var w = new WatchWarpCapWindow { Now = WatchWarpCapReason.InAtmosphere, SecondsToCap = 0.0 };
-            Assert.Equal(5, WatchWarpCap.AllowedRateIndex(w, StockRates, 0.02));
+            Assert.Equal(4, WatchWarpCap.AllowedRateIndex(w, StockRates, 0.02));
         }
 
         [Fact]
         public void AllowedRateIndex_BeforeAStretch_StepsDownOneRungAtATime()
         {
-            // Far ahead: any rate. Then 10000x for about a second (10000 game s), then the cap.
+            // Far ahead: any rate. Then 10000x for about a second (10000 game s), 1000x for about
+            // a second (1000 game s), then the cap (100x).
             Assert.Equal(7, Allowed(1.0e6));
             Assert.Equal(6, Allowed(5000.0));
-            // The last 10000x frame (200 game s at a 0.02 s tick) never crosses the start.
-            Assert.Equal(6, Allowed(500.0));
+            // The last 10000x frame (200 game s at a 0.02 s tick) leaves the 1000x second.
+            Assert.Equal(6, Allowed(1200.0));
+            Assert.Equal(5, Allowed(1100.0));
             Assert.Equal(5, Allowed(150.0));
-            Assert.Equal(5, Allowed(0.5));
+            // The last 1000x frame (20 game s at a 0.02 s tick) never crosses the start.
+            Assert.Equal(5, Allowed(20.0));
+            Assert.Equal(4, Allowed(19.0));
+            Assert.Equal(4, Allowed(0.5));
             int last = 7;
             for (double s = 1.0e6; s > 1.0; s *= 0.9)
             {
                 int now = Allowed(s);
                 Assert.True(now <= last, "the allowed rung only falls as the stretch nears");
-                Assert.True(now >= 5, "never below the cap");
+                Assert.True(now >= 4, "never below the cap");
                 last = now;
             }
         }
@@ -488,19 +495,19 @@ namespace Parsek.Tests
         public void Message_ReadsLikeStocks()
         {
             var inAir = new WatchWarpCapWindow { Now = WatchWarpCapReason.InAtmosphere, SecondsToCap = 0.0 };
-            Assert.Equal("Cannot warp faster than 1000x while Kerbal X is flying in the atmosphere",
-                WatchWarpCap.FormatMessage(1000f, "Kerbal X", inAir));
+            Assert.Equal("Cannot warp faster than 100x while Kerbal X is flying in the atmosphere",
+                WatchWarpCap.FormatMessage(100f, "Kerbal X", inAir));
             var low = new WatchWarpCapWindow { Now = WatchWarpCapReason.LowFlight, NowBody = "Mun", SecondsToCap = 0.0 };
-            Assert.Equal("Cannot warp faster than 1000x while Lander is flying low over Mun",
-                WatchWarpCap.FormatMessage(1000f, "Lander", low));
+            Assert.Equal("Cannot warp faster than 100x while Lander is flying low over Mun",
+                WatchWarpCap.FormatMessage(100f, "Lander", low));
             var ahead = new WatchWarpCapWindow { Next = WatchWarpCapReason.InAtmosphere, SecondsToCap = 5000.0 };
             Assert.Equal("Cannot warp faster than 10000x: Kerbal X enters the atmosphere soon",
                 WatchWarpCap.FormatMessage(10000f, "Kerbal X", ahead));
             var board = new WatchWarpCapWindow { Now = WatchWarpCapReason.Boarding, SecondsToCap = 0.0 };
-            Assert.Equal("Cannot warp faster than 1000x while a kerbal is boarding",
-                WatchWarpCap.FormatMessage(1000f, "Jeb", board));
-            Assert.Equal("Cannot warp faster than 1000x while the watched vessel is moving on the surface",
-                WatchWarpCap.FormatMessage(1000f, null,
+            Assert.Equal("Cannot warp faster than 100x while a kerbal is boarding",
+                WatchWarpCap.FormatMessage(100f, "Jeb", board));
+            Assert.Equal("Cannot warp faster than 100x while the watched vessel is moving on the surface",
+                WatchWarpCap.FormatMessage(100f, null,
                     new WatchWarpCapWindow { Now = WatchWarpCapReason.MovingOnSurface, SecondsToCap = 0.0 }));
         }
 
@@ -523,7 +530,7 @@ namespace Parsek.Tests
             int free = RewatchJumpDrive.SelectRateIndex(now, target, double.NaN, double.NaN, StockRates, 7, 0.02);
             int capped = RewatchJumpDrive.SelectRateIndex(now, target, double.NaN, 0.0, StockRates, 7, 0.02);
             Assert.Equal(7, free);
-            Assert.Equal(5, capped);
+            Assert.Equal(4, capped);
             Assert.Equal(free, RewatchJumpDrive.SelectRateIndex(now, target, double.NaN, StockRates, 7, 0.02));
         }
 
@@ -539,7 +546,7 @@ namespace Parsek.Tests
                 rung = RewatchJumpDrive.SelectRateIndex(now, target, double.NaN, capStart - now, StockRates, 7, dt);
                 now += StockRates[rung] * dt;
             }
-            Assert.True(rung <= 5, "the cap holds when the stretch starts, rung=" + rung);
+            Assert.True(rung <= 4, "the cap holds when the stretch starts, rung=" + rung);
         }
 
         [Fact]
@@ -564,7 +571,7 @@ namespace Parsek.Tests
             };
             RewatchJumpTickResult r = RewatchJumpDrive.DecideTick(i);
             Assert.Equal(RewatchJumpStep.SetRate, r.Step);
-            Assert.Equal(5, r.RateIndex);
+            Assert.Equal(4, r.RateIndex);
             Assert.True(r.Instant);
 
             // The default inputs (no cap ahead) leave the jump at its rung.

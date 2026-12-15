@@ -178,7 +178,7 @@ All notable changes to Parsek are documented here.
 
 - **Pressing Rewatch hides the Parsek windows first,** so they no longer stand frozen on screen
   while it loads; Y brings them back after it.
-- **While you watch a ghost, warp stops at 1000x as it takes off, lands, drives or docks,** with a
+- **While you watch a ghost, warp stops at 100x as it takes off, lands, drives or docks,** with a
   message why; orbits, transfers and resting ghosts warp at any rate. (WATCH-WARP-CAP)
 - **The watch camera holds steady:** it no longer spins with the ship, Horizon stays level, Free
   stays on the stars, and it turns to a new SOI's body. (REWATCH-CAMERA-FRAME-SWINGS)
