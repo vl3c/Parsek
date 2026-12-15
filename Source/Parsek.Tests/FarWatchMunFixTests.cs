@@ -372,8 +372,10 @@ namespace Parsek.Tests
             Assert.Contains("\"continuation-taken-over\"", arm);
             string lifecycle = Read("Ghost/GhostMapPresence.ProtoVesselLifecycle.cs");
             string parkBody = Body(lifecycle, "internal static void ParkRetainedGhostOnTerminalOrbit(");
-            Assert.Contains("ghostOrbitBounds.Remove(pid);", parkBody);
-            Assert.Contains("ghostBodyFrameOrbitBounds.Remove(pid);", parkBody);
+            Assert.Contains("DropStoredOrbitWindow(pid);", parkBody);
+            string drop = Body(Read("Ghost/GhostMapPresence.WatchedEndOrbit.cs"), "private static void DropStoredOrbitWindow(");
+            Assert.Contains("ghostOrbitBounds.Remove(pid);", drop);
+            Assert.Contains("ghostBodyFrameOrbitBounds.Remove(pid);", drop);
         }
 
         // ---------------------------------------------------------------- camera
