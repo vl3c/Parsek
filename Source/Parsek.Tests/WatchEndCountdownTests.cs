@@ -278,6 +278,21 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a continuation taking the watch during an end spawn's countdown, whose exit gives
+        // no reason, read as a watch exit: the spawn's hand-off ran while the watch went on.
+        [Fact]
+        public void TransferToTheNextSegment_StopsTheCountdownBeforeItsExit()
+        {
+            Assert.Equal(WatchEndCountdownInterrupt.CompleteHandOff,
+                WatchEndCountdown.DecideOnInterrupt(true, true, WatchEndWarp.NearReasonToken(null)));
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            string transfer = FarWatchSource.Body(watch, "internal bool TransferWatchToNextSegment(");
+            int deferred = transfer.IndexOf("return false;", StringComparison.Ordinal);
+            int stop = transfer.IndexOf("InterruptEndCountdown(WatchEndCountdown.InterruptedAutoFollow);", StringComparison.Ordinal);
+            int exit = transfer.IndexOf("ExitWatchMode(skipCameraRestore: true);", StringComparison.Ordinal);
+            Assert.True(deferred >= 0 && stop > deferred && exit > stop, "the countdown stops after the checks and before the exit");
+        }
+
         [Fact]
         public void ExitWatchModeAndFarRequestEnd_RouteThroughTheHandOff()
         {
