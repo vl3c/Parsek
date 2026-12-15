@@ -464,10 +464,20 @@ namespace Parsek
             return rewatch && sessionEnding;
         }
 
+        /// <summary>
+        /// Pure: a recording whose vessel flies on in another recording: no ending (an unfinished
+        /// piece), or an ending that joins it to another vessel (Docked, Boarded).
+        /// </summary>
+        internal static bool EndsWithVesselFlyingOn(TerminalState? terminal)
+        {
+            return !terminal.HasValue || terminal.Value == TerminalState.Docked
+                || terminal.Value == TerminalState.Boarded;
+        }
+
         internal static FarWatchEndSpawnHold ChoosePastEndHold(TerminalState? terminal,
             bool unfinishedOnClearOrbit = false)
         {
-            if (!terminal.HasValue && unfinishedOnClearOrbit)
+            if (EndsWithVesselFlyingOn(terminal) && unfinishedOnClearOrbit)
                 return FarWatchEndSpawnHold.Inertial;
             return terminal.HasValue && terminal.Value == TerminalState.Orbiting
                 ? FarWatchEndSpawnHold.Inertial

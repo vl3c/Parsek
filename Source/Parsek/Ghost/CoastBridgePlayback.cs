@@ -240,6 +240,23 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// <see cref="UnrecordedCoastBridge.TryBuildEndConic"/> over a recording's own sections
+        /// and end, with live bodies unless <paramref name="bodies"/> is given. Never stored.
+        /// </summary>
+        internal static bool TryBuildEndConic(Recording rec, out OrbitSegment segment, out string reason,
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = null)
+        {
+            segment = default(OrbitSegment);
+            if (rec == null)
+            {
+                reason = "no-recording";
+                return false;
+            }
+            return UnrecordedCoastBridge.TryBuildEndConic(
+                rec.TrackSections, rec.EndUT, bodies ?? LiveBodies, out segment, out reason);
+        }
+
         private static UnrecordedCoastBridge.BridgeBody? ResolveLiveBody(string bodyName)
         {
             if (string.IsNullOrEmpty(bodyName))

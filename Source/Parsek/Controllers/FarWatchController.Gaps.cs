@@ -709,10 +709,11 @@ namespace Parsek
                 pastEndMinAltM = double.NaN;
                 TerminalState? terminal = rec.TerminalStateValue;
                 string clearOrbitEvidence = null;
-                bool unfinishedOnClearOrbit = !terminal.HasValue
+                bool fliesOn = FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal);
+                bool unfinishedOnClearOrbit = fliesOn
                     && ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out clearOrbitEvidence);
                 FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChoosePastEndHold(terminal, unfinishedOnClearOrbit);
-                if (!terminal.HasValue)
+                if (fliesOn)
                     ParsekLog.Info(Tag, string.Format(ic,
                         "past-end hold of an unfinished recording: onClearOrbit={0} rec=#{1} id={2} evidence={3}",
                         unfinishedOnClearOrbit, index, rec.RecordingId, clearOrbitEvidence ?? "(none)"));

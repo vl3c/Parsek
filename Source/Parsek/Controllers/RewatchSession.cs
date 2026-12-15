@@ -254,7 +254,7 @@ namespace Parsek
                 DropNextShip("end-request-" + reason, true);
             }
             else if (state == RewatchState.Watching && reason == RewatchLeaveReason.MissionEnded
-                && (HoldEndForJumpFollow() || TryNextShipOnFarWatchEnd()))
+                && (HoldEndForJumpFollow() || HoldEndForLostWatch() || TryNextShipOnFarWatchEnd()))
                 return;
             RewatchEndRequestStep step = RewatchDecisions.DecideEndRequest(state, reason);
             switch (step)
@@ -1744,6 +1744,7 @@ namespace Parsek
             ClearJump();
             ClearEndApproach();
             ClearNextShip();
+            ResetLostWatch();
         }
 
         /// <summary>
