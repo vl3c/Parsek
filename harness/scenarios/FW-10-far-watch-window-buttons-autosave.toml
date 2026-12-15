@@ -100,6 +100,10 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   # 1. The Recordings table's W on the coast member.
   { cmd = "FarWatch", args = { op = "start", index = "1", via = "recordings" }, expect = "OK", budget = 120 },
+  # The map opened and closed over the watched ghost: the zoom from before it comes back
+  # (todo WATCH-CAMERA-TRANSITIONS-2026-12-15, stock's map exit sets its 30 m).
+  { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
   # 2a. The Timeline's LAUNCH row W (index 0, the ascent piece): resolves to the coast piece.
   { cmd = "FarWatch", args = { op = "start", index = "0", via = "timeline" }, expect = "OK", budget = 120 },
@@ -129,6 +133,7 @@ count = { min = 1, max = 12 }
 
 [expectations.logContracts]
 required = [
+  "\\[CameraFollow\\] Watch camera zoom restored after the map: ",
   "startloopplayback initiated:",
   "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
   # 1. Recordings.
