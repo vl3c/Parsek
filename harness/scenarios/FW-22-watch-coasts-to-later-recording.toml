@@ -112,8 +112,8 @@ id = "FW-22-watch-coasts-to-later-recording"
 # TrimBoringTail cut A to 432.9 (the rails tail is boring), so the far start at 440 found no
 # ghost. The segment path of the map hold is proven by xUnit (`FarWatchMunFixTests`) only.
 #
-# 2026-12-16 (branch `watch-review-watch-state`, todo WATCH-MAP-FOCUS-PULLED-BACK; NOT FLOWN ON
-# THIS EXTENSION YET): whose the map focus is across a hand-over, in the two acts that cross B's
+# 2026-12-16 (branch `watch-review-watch-state`, todo WATCH-MAP-FOCUS-PULLED-BACK; flown
+# green `2026-12-15_2244`): whose the map focus is across a hand-over, in the two acts that cross B's
 # start watched.
 #   Act 1, THE PLAYER'S FOCUS STAYS: the leg to 1215 is cut at 1150; there the map opens (the
 #   watch focuses A's ghost), then `MapCamera focus=Mun` presses stock's own
@@ -142,7 +142,7 @@ id = "FW-22-watch-coasts-to-later-recording"
 #     flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-11-30 (2026-11-30_1109, todo WATCH-END-CONTINUATION-COAST); map focus extension of 2026-12-16 (todo WATCH-MAP-FOCUS-PULLED-BACK: the near watch's map focused on the Mun stays there across the hand-over, the far watch's moves to the next ghost) not flown yet. On eva2-lko-crewed Kerbal X is recorded (A, 424-470) and committed, then recorded again after a gap (B, 1200-1230) into a second tree, so B's commit supersedes A's end spawn; Rewind-to-Launch on A's tree, then four reloads of the rewound save: a near watch of A from the probe beside it, a far watch of A from the pad, nobody watching from the probe, and a far watch left mid-gap followed by a 100x leg from the pad. A's ghost must coast past its end on its orbit, the watch must be handed to B at B's start with no exit in between, the unwatched ghost must stay drawn and be handed over, and the warp-hidden ghost must come back below 50x."
+description = "LIVE-PROVEN 2026-11-30 (2026-11-30_1109, todo WATCH-END-CONTINUATION-COAST); map focus extension of 2026-12-16 (todo WATCH-MAP-FOCUS-PULLED-BACK: the near watch's map focused on the Mun stays there across the hand-over, the far watch's moves to the next ghost) flown green 2026-12-15_2244. On eva2-lko-crewed Kerbal X is recorded (A, 424-470) and committed, then recorded again after a gap (B, 1200-1230) into a second tree, so B's commit supersedes A's end spawn; Rewind-to-Launch on A's tree, then four reloads of the rewound save: a near watch of A from the probe beside it, a far watch of A from the pad, nobody watching from the probe, and a far watch left mid-gap followed by a 100x leg from the pad. A's ghost must coast past its end on its orbit, the watch must be handed to B at B's start with no exit in between, the unwatched ghost must stay drawn and be handed over, and the warp-hidden ghost must come back below 50x."
 instanceProfile = "stock-minimal"
 tags = ["FW-22", "far-watch", "watch-mode", "continuation", "terminal-spawn-superseded",
         "rewind-to-launch", "warp-ghost-hide", "kerbin", "sandbox", "flown"]

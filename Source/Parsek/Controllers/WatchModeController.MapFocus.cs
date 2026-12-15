@@ -78,6 +78,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A watch that ends inside a rewatch visit (the wreck hold after a crash) keeps the focus
+        /// state: the jump to the mission's next ship reads it (<see cref="TrackPlayerMapFocus"/>
+        /// there also judges a move made in between). A fresh watch entry clears it.
+        /// </summary>
+        private void EndMapFocusHoldOnReset()
+        {
+            bool inRewatch = !ReferenceEquals(host, null) && host.IsRewatchForWatch;
+            if (!ShouldKeepMapFocusHoldOnReset(inRewatch, exitingForWatchSwitch))
+            {
+                ResetMapFocusHold();
+                return;
+            }
+            if (playerHoldsMapFocus)
+                ParsekLog.Info("GhostMap",
+                    "Map focus stays the player's after the watch's end: the rewatch goes on to its next ship");
+        }
+
+        internal static bool ShouldKeepMapFocusHoldOnReset(bool inRewatch, bool exitingForSwitch) =>
+            inRewatch && !exitingForSwitch;
+
+        /// <summary>
         /// One look at the map focus: each watch frame with the map open, and right before a
         /// hand-over ends the old segment. Answers whether the player holds the focus.
         /// </summary>

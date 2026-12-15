@@ -1907,6 +1907,7 @@ namespace Parsek
                     $"pitch={WatchMode.EntryPitchDegrees.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"hdg={WatchMode.EntryHeadingDegrees.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"distance={WatchMode.EntryDistance.ToString("F1", CultureInfo.InvariantCulture)}");
+                ResetMapFocusHold();
             }
             if (switching && hasSwitchCameraState)
             {
@@ -2378,7 +2379,7 @@ namespace Parsek
             lastMapViewEnabled = false;
             pendingMapFocusRestore = false;
             ensureGhostOrbitRenderersAttempted = false;
-            ResetMapFocusHold();
+            EndMapFocusHoldOnReset();
         }
 
         /// <summary>

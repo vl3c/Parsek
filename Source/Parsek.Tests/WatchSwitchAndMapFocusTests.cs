@@ -181,6 +181,70 @@ namespace Parsek.Tests
             Assert.False((bool)Field("playerHoldsMapFocus").GetValue(watch));
         }
 
+        // After a crash in a rewatch the wreck hold ends the watch before the jump to the next ship.
+        // catches: that end forgetting the player's focus; and the mirrors, an explicit switch
+        // inside the visit or an end outside a visit keeping it.
+        [Theory]
+        [InlineData(true, false, true)]
+        [InlineData(true, true, false)]
+        [InlineData(false, false, false)]
+        [InlineData(false, true, false)]
+        public void WatchEnd_InARewatch_KeepsThePlayersFocusForTheNextShip(bool rewatch, bool switching, bool kept)
+        {
+            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            var far = (FarWatchController)FormatterServices.GetUninitializedObject(typeof(FarWatchController));
+            typeof(FarWatchController).GetField("rewatch", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(far, rewatch);
+            host.farWatch = far;
+            var watch = new WatchModeController(host);
+            watch.KeepMapFocusAcrossHandOver(playerHeld: true);
+            Field("mapFocusSeen").SetValue(watch, true);
+            Field("exitingForWatchSwitch").SetValue(watch, switching);
+
+            watch.FinalizeAutomaticExitForTesting();
+
+            Assert.Equal(kept, (bool)Field("playerHoldsMapFocus").GetValue(watch));
+            Assert.Equal(kept, (bool)Field("mapFocusSeen").GetValue(watch));
+            Assert.Equal(kept, logLines.Exists(l => l.Contains("Map focus stays the player's after the watch's end")));
+        }
+
+        // catches: the jump to the rewatch's next ship not carrying the focus, or carrying one the
+        // entry's own reset has cleared; and a fresh watch inheriting a focus from a rewatch's gap.
+        [Fact]
+        public void RewatchJump_CarriesTheFocus_AndAFreshEntryForgetsIt()
+        {
+            string jump = WatchBody("internal bool TransferRewatchToRecording(string recordingId, string via = \"next-ship\")");
+            Assert.Contains("{ bool playerHeldMapFocus = TrackPlayerMapFocus(); host.EnterWatchMode(idx); "
+                + "if (IsWatchingGhost && watchedRecordingIndex == idx) KeepMapFocusAcrossHandOver(playerHeldMapFocus); }", jump);
+
+            string enter = WatchBody("internal void EnterWatchMode(int index)");
+            int fresh = enter.IndexOf("Watch camera capture (fresh-entry-source)", StringComparison.Ordinal);
+            int reset = enter.IndexOf("ResetMapFocusHold(); } if (switching && hasSwitchCameraState)", StringComparison.Ordinal);
+            int start = enter.IndexOf("if (!TryStartWatchSession(", StringComparison.Ordinal);
+            Assert.True(fresh >= 0 && reset > fresh && start > reset, $"fresh={fresh} reset={reset} start={start}");
+        }
+
+        // The live look needs the map camera, so its wiring is read from the source.
+        // catches: a dead focus or a move Parsek made read as the player's pick (the look passing a
+        // constant, or not remembering what it saw), and the drone's takeover keeping the map.
+        [Fact]
+        public void TrackPlayerMapFocus_FeedsEveryInput_AndPutsThePickBack()
+        {
+            string track = FarWatchSource.Body(Squash(FarWatchSource.Strip(
+                FarWatchSource.Read("Controllers", "WatchModeController.MapFocus.cs"))), "private bool TrackPlayerMapFocus()");
+            Assert.Contains("MapObject focus = camera.target;", track);
+            Assert.Contains("int automaticMoves = GhostMapPresence.AutomaticMapFocusMoves;", track);
+            Assert.Contains("ClassifyMapFocusMove( seenBefore: mapFocusSeen, "
+                + "focusChanged: !ReferenceEquals(focus, lastSeenMapFocus), playerHolds: playerHoldsMapFocus, "
+                + "lastFocusGone: IsMapFocusGone(lastSeenMapFocus, lastSeenMapFocusIsVessel), "
+                + "activeVesselChanged: activePid != lastSeenMapFocusActivePid, activeIsDrone: activeIsDrone, "
+                + "parsekMovedIt: automaticMoves != lastSeenAutomaticMapFocusMoves, onWatchedVessel: onWatched);", track);
+            Assert.Contains("if (move == WatchMapFocusMove.TakenByDroneSwitch) { camera.SetTarget(lastSeenMapFocus); "
+                + "focus = camera.target;", track);
+            Assert.Contains("playerHoldsMapFocus = holds; mapFocusSeen = true; lastSeenMapFocus = focus; "
+                + "lastSeenMapFocusIsVessel = focus != null && focus.vessel != null; lastSeenMapFocusActivePid = activePid; "
+                + "lastSeenAutomaticMapFocusMoves = automaticMoves;", track);
+        }
+
         // catches: the focus read after the exit that forgets it, the keep set before that exit, or
         // the drop placed after the camera has already moved.
         [Fact]
