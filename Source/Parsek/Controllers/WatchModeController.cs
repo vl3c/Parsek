@@ -3579,6 +3579,9 @@ namespace Parsek
             // The session keeps following the vessel it started on across the transfer.
             string preservedIdentityGuid = watchedIdentityGuid;
 
+            // A mode ease under way goes on over the next segment (7.7), so the exit must not end it.
+            WatchModeEaseCarry easeCarry = TakeModeEaseForTransfer();
+
             // Switch watch mode: exit old (preserving camera position), enter new. A segment
             // transfer keeps the watch, so a far watch survives it and re-keys to the new segment.
             exitingForWatchSwitch = true;
@@ -3624,6 +3627,7 @@ namespace Parsek
                     logContext: "segment-apply");
             if (!restoredTransferCameraState)
                 ApplyCameraTarget(gs);
+            ResumeModeEaseAfterTransfer(easeCarry);
             RememberCurrentWatchCameraState();
             if (FlightCamera.fetch?.transform?.parent != null && gs.cameraPivot != null)
                 FlightCamera.fetch.transform.parent.position = gs.cameraPivot.position;

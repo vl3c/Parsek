@@ -555,6 +555,23 @@ namespace Parsek.Tests
                 Assert.Contains("WatchCameraInput.IsPlayerTurning()", tick);
                 Assert.DoesNotContain("IsPlayerTurningOrZooming", tick);
             }
+            // The transfer's exit and re-target both end a near ease, so it is taken out before the
+            // exit and put back after the re-target, before the mode's view is remembered.
+            string transfer = FarWatchSource.Body(
+                FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")),
+                "internal bool TransferWatchToNextSegment(");
+            int last = -1;
+            foreach (string step in new[]
+            {
+                "= TakeModeEaseForTransfer();", "ExitWatchMode(skipCameraRestore: true);",
+                "TryApplySwitchedWatchCameraState(", "ResumeModeEaseAfterTransfer(easeCarry);",
+                "RememberCurrentWatchCameraState();",
+            })
+            {
+                int at = transfer.IndexOf(step, System.StringComparison.Ordinal);
+                Assert.True(at > last, step);
+                last = at;
+            }
             string input = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchCameraInput.cs"));
             string turning = FarWatchSource.Body(input, "internal static bool IsPlayerTurning()");
             Assert.DoesNotContain("GetMouseButton(0)", turning);
