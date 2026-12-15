@@ -64,7 +64,7 @@ SURFACE CHANGE 2026-12-13, the watch warp cap message (owner request 2026-12-13 
 notification like stock does about why warping faster is not allowed"; `docs/dev/design-far-watch.md`
 8.6): one screen message joins (3.14, **107** producers, was 106): while a ghost is watched, a warp
 request the watch warp cap lowers, or a warp it lowers when a capped stretch starts, posts `Cannot
-warp faster than 1000x while <vessel> is flying in the atmosphere` (or the stretch's other reason,
+warp faster than 100x while <vessel> is flying in the atmosphere` (or the stretch's other reason,
 or `...: <vessel> enters the atmosphere soon` before one) in stock's own warp-message place and
 form, replacing its previous copy (`WatchWarpCapController.PostMessage`, text from
 `WatchWarpCap.FormatMessage`), one per refused request or lowering, never for a Parsek warp step
@@ -1987,7 +1987,7 @@ one per confirmed `Update` in its confirm dialog, 3.12); it posts on a press tha
 because the owner asked for a notification on the press itself (with the confirm that is only a
 world that changed while the dialog stood: a preview that changes nothing offers only `Close`).
 One has joined (107, 2026-12-13, owner request, `docs/dev/design-far-watch.md` 8.6): the watch
-warp cap message `Cannot warp faster than 1000x while <vessel> is ...`
+warp cap message `Cannot warp faster than 100x while <vessel> is ...`
 (`WatchWarpCapController.PostMessage`), one per warp request the cap refuses or per lowering when
 a capped stretch starts, replacing its previous copy.
 
