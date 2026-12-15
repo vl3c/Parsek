@@ -143,6 +143,34 @@ namespace Parsek.Tests
             Assert.Equal(-1, next);
         }
 
+        // Fails if: warp crosses the merged vessel's short first recording before its ghost is
+        // built and the watch does not reach the recording the merged vessel flies on in, for a
+        // merge that kept the partner's pid as for one that kept the ship's.
+        [Theory]
+        [InlineData(StationPid)]
+        [InlineData(ShipPid)]
+        public void Dock_MergedFirstPieceSkipped_FollowsTheMergedVesselOn(uint mergedPid)
+        {
+            var trees = DockTree(out var committed, mergedPid);
+            committed[2].ChainId = "c";
+            committed[2].ChainIndex = 0;
+            Recording second = Rec("merged2", mergedPid, 400, 415);
+            second.ChainId = "c";
+            second.ChainIndex = 1;
+            Recording third = Rec("merged3", mergedPid, 415, 900);
+            third.ChainId = "c";
+            third.ChainIndex = 2;
+            committed.Add(second);
+            committed.Add(third);
+            // The dock, then the chain: each skipped row is stepped over.
+            Assert.Equal(3, GhostPlaybackLogic.FindNextWatchTarget(committed[0], committed, trees, idx => idx == 3));
+            Assert.Equal(4, GhostPlaybackLogic.FindNextWatchTarget(committed[0], committed, trees, idx => idx == 4));
+            Assert.Equal(4, GhostPlaybackLogic.FindNextWatchTarget(committed[2], committed, trees, idx => idx == 4));
+            // The nearest live row wins.
+            Assert.Equal(3, GhostPlaybackLogic.FindNextWatchTarget(committed[2], committed, trees, idx => idx >= 3));
+            Assert.Equal(-1, GhostPlaybackLogic.FindNextWatchTarget(committed[4], committed, trees, idx => true));
+        }
+
         private const string ShipGuid = "11111111111111111111111111111111";
         private const string StationGuid = "22222222222222222222222222222222";
         private const string FreshShipGuid = "33333333333333333333333333333333";

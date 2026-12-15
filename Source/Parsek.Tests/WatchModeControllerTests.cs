@@ -319,6 +319,64 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: V's Steam rewatch 2026-12-15 (logs/2026-12-15_2151_mun-landing-rewatch-break):
+        // the hold's next ghost went away unbuilt and the camera stayed frozen for the rest of the
+        // 30 s deferred wait; or a hold that never waited for a ghost cut too.
+        [Fact]
+        public void ProcessWatchEndHoldTimer_AwaitedGhostGone_CutsTheHoldToThreeSeconds()
+        {
+            RecordingStore.ResetForTesting();
+            var lines = new List<string>();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            var previousRealtimeNow = WatchModeController.RealtimeNow;
+            WatchModeController.RealtimeNow = () => 10f;
+            try
+            {
+                var bp = new BranchPoint
+                {
+                    Id = "bp1", Type = BranchPointType.EVA, ChildRecordingIds = new List<string> { "next" }
+                };
+                var tree = new RecordingTree { Id = "tree1", TreeName = "T", BranchPoints = new List<BranchPoint> { bp } };
+                var root = MakeRecording("root", 100, treeId: tree.Id, childBranchPointId: bp.Id);
+                var next = MakeRecording("next", 100, treeId: tree.Id);
+                tree.Recordings[root.RecordingId] = root;
+                tree.Recordings[next.RecordingId] = next;
+                RecordingStore.AddCommittedTreeForTesting(tree);
+                RecordingStore.AddCommittedInternal(root);
+                RecordingStore.AddCommittedInternal(next);
+
+                var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+                var engine = new GhostPlaybackEngine(null);
+                engine.ghostStates[0] = new GhostPlaybackState();
+                const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+                typeof(ParsekFlight).GetField("engine", Private).SetValue(host, engine);
+                var controller = new WatchModeController(host);
+                typeof(WatchModeController).GetField("watchedRecordingIndex", Private).SetValue(controller, 0);
+                typeof(WatchModeController).GetField("watchedRecordingId", Private).SetValue(controller, root.RecordingId);
+                FieldInfo until = typeof(WatchModeController).GetField("watchEndHoldUntilRealTime", Private);
+                MethodInfo tick = typeof(WatchModeController).GetMethod("ProcessWatchEndHoldTimer", Private);
+
+                // The failed hand-over sets the flag (TransferWatchToNextSegment is not enterable here).
+                FieldInfo waits = typeof(WatchModeController).GetField("watchEndHoldWaitsForTarget", Private);
+                controller.StartWatchHold(40f);
+                waits.SetValue(controller, true);
+                tick.Invoke(controller, null);
+                Assert.Equal(10f + WatchModeController.LostTargetHoldSeconds, (float)until.GetValue(controller));
+                Assert.Contains(lines, l => l.Contains("[CameraFollow]") && l.Contains("Watch hold cut for #0"));
+
+                controller.StartWatchHold(40f);
+                tick.Invoke(controller, null);
+                Assert.Equal(40f, (float)until.GetValue(controller));
+            }
+            finally
+            {
+                WatchModeController.RealtimeNow = previousRealtimeNow;
+                RecordingStore.ResetForTesting();
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
         // The debris exclusion on its own, on the branch type that DOES allow a
         // different-PID fallback (a breakup branch is blocked one rule earlier, so it
         // cannot witness this term). Control arm: the same child, not flagged debris,
@@ -422,15 +480,19 @@ namespace Parsek.Tests
             }
         }
 
-        [Fact]
-        public void ProcessWatchEndHoldTimer_PendingActivationUTReached_AddsPostActivationGrace()
+        // The second row: a wait past the hold's 45 s cap (the pause menu) keeps the 2 s margin.
+        [Theory]
+        [InlineData(5f, 10f, 7f)]
+        [InlineData(60f, 45f, 62f)]
+        public void ProcessWatchEndHoldTimer_PendingActivationUTReached_AddsPostActivationGrace(
+            float now, float holdMax, float expectedUntil)
         {
             RecordingStore.ResetForTesting();
             ParsekLog.SuppressLogging = true;
             var previousRealtimeNow = WatchModeController.RealtimeNow;
             var previousCurrentUTNow = WatchModeController.CurrentUTNow;
             var previousCurrentWarpRateNow = WatchModeController.CurrentWarpRateNow;
-            WatchModeController.RealtimeNow = () => 5f;
+            WatchModeController.RealtimeNow = () => now;
             WatchModeController.CurrentUTNow = () => 150.0;
             WatchModeController.CurrentWarpRateNow = () => 1f;
 
@@ -463,7 +525,7 @@ namespace Parsek.Tests
 
                 var holdMaxField = typeof(WatchModeController).GetField("watchEndHoldMaxRealTime",
                     BindingFlags.Instance | BindingFlags.NonPublic);
-                holdMaxField.SetValue(controller, 10f);
+                holdMaxField.SetValue(controller, holdMax);
 
                 var pendingActivationField = typeof(WatchModeController).GetField("watchEndHoldPendingActivationUT",
                     BindingFlags.Instance | BindingFlags.NonPublic);
@@ -474,7 +536,7 @@ namespace Parsek.Tests
                 bool handled = (bool)processMethod.Invoke(controller, null);
 
                 Assert.True(handled);
-                Assert.Equal(7f, (float)holdUntilField.GetValue(controller));
+                Assert.Equal(expectedUntil, (float)holdUntilField.GetValue(controller));
                 Assert.True(double.IsNaN((double)pendingActivationField.GetValue(controller)));
                 Assert.Equal(0, watchedRecordingIndexField.GetValue(controller));
                 Assert.True(engine.ghostStates.ContainsKey(0));
