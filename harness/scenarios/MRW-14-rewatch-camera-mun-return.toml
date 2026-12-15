@@ -46,7 +46,7 @@ id = "MRW-14-rewatch-camera-mun-return"
 #   4. The held far watch camera never moves with no set point.
 #   5. A mode switch eases (`Watch camera mode ease started:` in the far watch).
 #   6. The watch warp cap reads the lander's descent start from the path recorded beside the
-#      ship (added 2026-12-15, flight owed; before it the line had no `firstUT=`).
+#      ship (added 2026-12-15, flown green `2026-12-15_2253`; before it the line had no `firstUT=`).
 #
 # RE-PINNED 2026-12-14 for the stock rule (owner ruling 21:24Z: the automatic switch follows
 # stock's FlightCamera.GetAutoModeForVessel and eases like stock's; the altitude-boundary
