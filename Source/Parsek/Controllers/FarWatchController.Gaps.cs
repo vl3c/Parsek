@@ -421,11 +421,6 @@ namespace Parsek
             }
             if (pastEndHeldRecordingId != null)
                 ReleasePastEndHold(index, rec, playbackUT);
-            if (src != FarWatchFollowSource.HoldLast && surfaceHeld)
-            {
-                surfaceHeld = false;
-                ParsekLog.Verbose(DroneTag, string.Format(ic, "follow resumed; the hold point is released rec=#{0}", index));
-            }
             switch (src)
             {
                 case FarWatchFollowSource.HoldLast:
@@ -453,8 +448,59 @@ namespace Parsek
                     // The watched copy's state carries the engine's loop turn-back stamp: without
                     // it a looping ghost's body-fixed stretch on an orbit-only body resolves
                     // unturned, a body rotation away from where the engine draws it (FW-5).
-                    return host.Positioner.TryResolvePlaybackWorldPosition(index, rec, host.WatchedGhostStateForFarWatch(index), playbackUT, out world);
+                    if (host.Positioner.TryResolvePlaybackWorldPosition(index, rec, host.WatchedGhostStateForFarWatch(index), playbackUT, out world))
+                        return true;
+                    HoldUnwrittenFollow("no-position", index);
+                    return false;
             }
+        }
+
+        /// <summary>
+        /// The first follow write after a hold releases the hold point. Not before it: a tick that
+        /// resolves no writable state in between keeps the drone at the point instead of letting
+        /// it fall a tick and holding lower each time.
+        /// </summary>
+        private void ReleaseHoldOnFollowWrite(int index)
+        {
+            if (!surfaceHeld)
+                return;
+            surfaceHeld = false;
+            ParsekLog.Verbose(DroneTag, string.Format(ic, "follow resumed; the hold point is released rec=#{0}", index));
+        }
+
+        /// <summary>
+        /// A follow tick that writes no state (no ghost position, no body, a state stock cannot
+        /// hold): a drone about to fall into the ground on its last arc is held where it stands,
+        /// as a hold between loop copies does, until a follow write resumes; any other coasts on
+        /// (pure <see cref="FarWatchGapDecisions.DecideUnwrittenFollowHold"/>).
+        /// </summary>
+        private void HoldUnwrittenFollow(string why, int index)
+        {
+            if (drone == null || destroyingDrone || drone.mainBody == null || drone.orbit == null)
+                return;
+            if (surfaceHeld)
+            {
+                WriteHoldPoint();
+                return;
+            }
+            CelestialBody body = drone.mainBody;
+            Vector3d pos = drone.GetWorldPos3D();
+            double terrain = SafeTerrain(body, body.GetLatitude(pos), body.GetLongitude(pos));
+            double ground = body.ocean ? Math.Max(0.0, terrain) : terrain;
+            double clearance = body.GetAltitude(pos) - ground;
+            double vUp = Vector3d.Dot(drone.orbit.vel, drone.orbit.pos.normalized);
+            double g = body.gravParameter / Math.Max(1.0, drone.orbit.pos.sqrMagnitude);
+            double periapsisAboveGround = drone.orbit.PeA - ground;
+            double fallSeconds = FarWatchGapDecisions.SecondsToFall(clearance, vUp, g);
+            bool hold = FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisAboveGround, fallSeconds,
+                TimeWarp.CurrentRate * Time.fixedDeltaTime);
+            ParsekLog.InfoRateLimited(DroneTag, "unwritten-follow-" + why + "-" + hold, string.Format(ic,
+                "follow tick wrote nothing why={0} held={1} rec=#{2} body={3} clearanceM={4:F0} periapsisAboveGroundM={5:F0} fallS={6:F1}",
+                why, hold, index, body.bodyName, clearance, periapsisAboveGround, fallSeconds), 5.0);
+            if (!hold)
+                return;
+            SetHoldPoint(body, pos);
+            WriteHoldPoint();
         }
 
         // The follow on a predicted (finalizer) tail: the segment it is on, and the samples there.
