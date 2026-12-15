@@ -206,8 +206,8 @@ All notable changes to Parsek are documented here.
   the mission ends. (REWATCH-ENDS-AT-PLACED-GROUND-PART)
 - **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down
   with the camera in the ground. (REWATCH-STEP-LANDED-GHOST-CAMERA)
-- **If the game crashes during a rewatch, the next start puts your save back** even when old files
-  were moved in its folder meanwhile. (REWATCH-RECOVERY-OLD-FILE-SKIPS)
+- **If the game crashes in a rewatch, the next start puts your save back** even if old files moved in
+  its folder, and Rewatch no longer stays greyed after it. (REWATCH-RECOVERY-OLD-FILE-SKIPS)
 - **A rewatch no longer gives up on installs whose Space Center takes over two minutes to load.**
   (REWATCH-ENTRY-TIMEOUT-COUNTS-LOADING)
 - **Zooming in close in a rewatch no longer turns the screen grey** with the Deferred and

@@ -17,6 +17,8 @@ namespace Parsek
     {
         internal const string MarkerFileName = "rewatch-marker.cfg";
         internal const string CopyDirName = "copy";
+        /// <summary>The sibling of the return points' root where a point the recovery gave up is kept (6.4); nothing reads it.</summary>
+        internal const string KeptDirName = "RewatchKept";
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
         /// <summary>Test seam: the directory that holds every return point (null = the game's).</summary>
@@ -44,9 +46,14 @@ namespace Parsek
             return Path.Combine(root, folder ?? "");
         }
 
+        /// <summary>
+        /// The folder's return point has a marker, in place or still under a write's temp or
+        /// backup name: a new visit may not start over it.
+        /// </summary>
         internal static bool MarkerExists(string root, string folder)
         {
-            return File.Exists(Path.Combine(PointDirFor(root, folder), MarkerFileName));
+            string dir = PointDirFor(root, folder);
+            return Directory.Exists(dir) && Directory.GetFiles(dir, MarkerFileName + "*").Length > 0;
         }
 
         // ------------------------------------------------------------------ marker I/O
@@ -54,21 +61,52 @@ namespace Parsek
         internal static void WriteMarker(string pointDir, RewatchMarker marker)
         {
             Directory.CreateDirectory(pointDir);
-            string path = Path.Combine(pointDir, MarkerFileName);
-            string tmp = path + ".tmp";
             var root = new ConfigNode();
             root.AddNode(marker.ToNode());
-            if (File.Exists(tmp))
-                File.Delete(tmp);
-            root.Save(tmp);
+            // The old marker must survive until the new one is in place: a point with no marker
+            // is swept at the next start, and its copy may be the only one of the player's game.
+            FileIOUtils.SafeWriteConfigNode(root, Path.Combine(pointDir, MarkerFileName), RewatchDecisions.Tag);
+        }
+
+        /// <summary>
+        /// Puts back a marker file that a stopped write left missing (6.4), before anything
+        /// decides by its absence. The swap's own backup is restored by the safe write's sweep.
+        /// A lone temp file is what a build that deleted the marker before its move left: it is
+        /// then complete, and it is taken when the point had reached the restore or was given
+        /// up. Any other lone temp belongs to an entry the visit never followed, and is swept.
+        /// Throws when a marker may be there but cannot be put back: the caller then keeps the
+        /// point as it is.
+        /// </summary>
+        internal static void RecoverMarkerFile(string pointDir)
+        {
+            string path = Path.Combine(pointDir, MarkerFileName);
             if (File.Exists(path))
-                File.Delete(path);
+                return;
+            FileIOUtils.SweepStaleSafeWriteTemp(path, RewatchDecisions.Tag);
+            string tmp = path + FileIOUtils.SafeWriteTempSuffix;
+            if (File.Exists(path))
+                return;
+            if (Directory.GetFiles(pointDir, MarkerFileName + FileIOUtils.SwapBackupExtensionPrefix + "*").Length > 0)
+                throw new IOException("only the marker's swap backup is there");
+            if (!File.Exists(tmp))
+                return;
+            RewatchMarker m = ReadMarkerFile(tmp);
+            if (m == null && Directory.Exists(Path.Combine(pointDir, CopyDirName)))
+                throw new IOException("the marker's temp file is unreadable beside a copy");
+            if (m == null || (m.Phase != RewatchMarkerPhase.Restoring && m.Phase != RewatchMarkerPhase.Skipped))
+                return;
             File.Move(tmp, path);
+            ParsekLog.Warn(RewatchDecisions.Tag, "marker put back from an interrupted write dir="
+                + Path.GetFileName(pointDir) + " phase=" + m.Phase);
         }
 
         internal static RewatchMarker ReadMarker(string pointDir)
         {
-            string path = Path.Combine(pointDir, MarkerFileName);
+            return ReadMarkerFile(Path.Combine(pointDir, MarkerFileName));
+        }
+
+        private static RewatchMarker ReadMarkerFile(string path)
+        {
             if (!File.Exists(path))
                 return null;
             try
@@ -80,6 +118,113 @@ namespace Parsek
             {
                 ParsekLog.Warn(RewatchDecisions.Tag, "marker unreadable file=" + Path.GetFileName(Path.GetDirectoryName(path)) + "/" + MarkerFileName
                     + " " + ex.GetType().Name);
+                return null;
+            }
+        }
+
+        // ------------------------------------------------------------------ a final skip (6.4)
+
+        /// <summary>The note in the save folder that stands for the marker's Skipped phase when the marker could not be written.</summary>
+        internal static string SkipNotePath(string saveDir, long startedUtcTicks)
+        {
+            return Path.Combine(Path.Combine(saveDir, "Parsek"), "rewatch-skipped-" + startedUtcTicks.ToString(ic) + ".txt");
+        }
+
+        /// <summary>The recovery gave this return point up at some start: by its marker, or by the note in the save folder.</summary>
+        internal static bool IsSkipped(string saveDir, RewatchMarker marker)
+        {
+            return marker != null && (marker.Phase == RewatchMarkerPhase.Skipped
+                || File.Exists(SkipNotePath(saveDir, marker.StartedUtcTicks)));
+        }
+
+        /// <summary>
+        /// Gives a return point up for good (6.4): no later start restores from it, whatever the
+        /// folder holds then, and it is never deleted. The marker's phase is written first, then
+        /// the whole directory is moved out of the return points' root under its own name, so
+        /// the save can be rewatched again; a crash between the two leaves the phase, and the
+        /// next start only moves. When the marker cannot be written a note in the save folder
+        /// stands for it: going on playing needs that folder writable, so a save that can be
+        /// played on can also record the skip. Returns the kept directory's name, or null while
+        /// it is still in the root. Never throws.
+        /// </summary>
+        internal static string GiveUp(string saveDir, string pointDir, RewatchMarker marker, string reason)
+        {
+            string recorded = null;
+            if (marker.Phase == RewatchMarkerPhase.Skipped)
+                recorded = "marker";
+            else
+            {
+                RewatchMarkerPhase was = marker.Phase;
+                try
+                {
+                    marker.Phase = RewatchMarkerPhase.Skipped;
+                    WriteMarker(pointDir, marker);
+                    recorded = "marker";
+                }
+                catch (Exception ex)
+                {
+                    marker.Phase = was;
+                    ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skip could not be written to the marker folder="
+                        + Path.GetFileName(pointDir) + " " + ex.GetType().Name + ": " + ex.Message);
+                    recorded = WriteSkipNote(saveDir, marker.StartedUtcTicks) ? "note" : null;
+                }
+            }
+            string kept = MoveToKept(pointDir, marker.StartedUtcTicks);
+            string line = "recovery: skip is final folder=" + Path.GetFileName(pointDir) + " reason=" + reason
+                + " recorded=" + (recorded ?? "none") + " keptAs=" + (kept ?? "-");
+            if (recorded == null && kept == null)
+                ParsekLog.Warn(RewatchDecisions.Tag, line + ": nothing could be written; the next start judges the folder again");
+            else
+                ParsekLog.Info(RewatchDecisions.Tag, line);
+            return kept;
+        }
+
+        private static bool WriteSkipNote(string saveDir, long startedUtcTicks)
+        {
+            try
+            {
+                string path = SkipNotePath(saveDir, startedUtcTicks);
+                if (!File.Exists(path))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    File.WriteAllText(path, "recoverySkipped startedUtcTicks=" + startedUtcTicks.ToString(ic));
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skip note could not be written "
+                    + ex.GetType().Name + ": " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>The kept directory's name: the save folder's and the visit's start (UTC).</summary>
+        internal static string KeptNameFor(string folder, long startedUtcTicks)
+        {
+            long t = Math.Max(DateTime.MinValue.Ticks, Math.Min(DateTime.MaxValue.Ticks, startedUtcTicks));
+            return folder + "-" + new DateTime(t, DateTimeKind.Utc).ToString("yyyyMMdd-HHmmss", ic);
+        }
+
+        // One rename on the same volume, so the point is whole in one place or the other.
+        private static string MoveToKept(string pointDir, long startedUtcTicks)
+        {
+            try
+            {
+                string full = Path.GetFullPath(pointDir).TrimEnd('\\', '/');
+                string keptRoot = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(full)), KeptDirName);
+                Directory.CreateDirectory(keptRoot);
+                string name = KeptNameFor(Path.GetFileName(full), startedUtcTicks);
+                string target = name;
+                for (int n = 2; Directory.Exists(Path.Combine(keptRoot, target)) || File.Exists(Path.Combine(keptRoot, target)); n++)
+                    target = name + "-" + n.ToString(ic);
+                Directory.Move(full, Path.Combine(keptRoot, target));
+                return target;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skipped return point could not be moved aside dir="
+                    + Path.GetFileName(pointDir) + " " + ex.GetType().Name + ": " + ex.Message + "; the next start tries again");
                 return null;
             }
         }
@@ -355,6 +500,7 @@ namespace Parsek
             try
             {
                 marker.Phase = RewatchMarkerPhase.Copying;
+                marker.RecoveryRule = RewatchMarker.CurrentRecoveryRule;
                 marker.Files.Clear();
                 WriteMarker(pointDir, marker);
                 string saved = entrySave != null ? entrySave() : null;
@@ -436,6 +582,12 @@ namespace Parsek
                 return outcome;
             }
             string folder = marker.SaveFolder ?? Path.GetFileName(saveDir);
+            if (IsSkipped(saveDir, marker))
+            {
+                outcome.Problem = "recovery-skipped";
+                ParsekLog.Error(RewatchDecisions.Tag, "Return restore refused: the recovery gave this return point up folder=" + folder);
+                return outcome;
+            }
             try
             {
                 marker.Phase = RewatchMarkerPhase.Restoring;

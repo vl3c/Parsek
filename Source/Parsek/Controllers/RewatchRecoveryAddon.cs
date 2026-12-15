@@ -104,12 +104,25 @@ namespace Parsek
             {
                 string pointDir = dirs[i];
                 string folder = Path.GetFileName(pointDir);
+                try
+                {
+                    RewatchReturnPoint.RecoverMarkerFile(pointDir);
+                }
+                catch (Exception ex)
+                {
+                    // Its marker is there but not in place: "no marker" would delete the copy.
+                    ParsekLog.Warn(Tag, "recovery: folder=" + folder + " marker not put back " + ex.GetType().Name + ": "
+                        + ex.Message + "; kept, nothing is restored");
+                    continue;
+                }
                 bool markerPresent = File.Exists(Path.Combine(pointDir, RewatchReturnPoint.MarkerFileName));
                 RewatchMarker marker = markerPresent ? RewatchReturnPoint.ReadMarker(pointDir) : null;
                 RewatchMarkerPhase phase = marker != null ? marker.Phase : RewatchMarkerPhase.Unknown;
                 string saveDir = saveDirFor(marker != null && !string.IsNullOrEmpty(marker.SaveFolder)
                     ? marker.SaveFolder : folder);
                 bool folderExists = Directory.Exists(saveDir);
+                if (RewatchReturnPoint.IsSkipped(saveDir, marker))
+                    phase = RewatchMarkerPhase.Skipped;
                 bool stillTheVisits = false;
                 // A marker this process wrote is left to the session whatever the folder holds
                 // (RewatchRecovery.Decide), so only another process's marker is compared.
@@ -124,16 +137,21 @@ namespace Parsek
                         List<RewatchFileEntry> current;
                         RewatchReturnPoint.ContentCheck check;
                         RewatchRestorePlan plan = RewatchReturnPoint.PlanFull(saveDir, pointDir, marker, out current, out check);
-                        stillTheVisits = RewatchRecovery.IsFolderStillTheVisits(plan, current, marker.StartedUtcTicks);
+                        stillTheVisits = RewatchRecovery.IsFolderStillTheVisits(plan, current, marker.StartedUtcTicks,
+                            marker.RecoveryRule);
                         ParsekLog.Verbose(Tag, "recovery: compared folder=" + folder + " differing=" + (plan.Restore.Count + plan.Delete.Count)
-                            + " hashed=" + check.HashedFiles + " compared=" + check.ComparedFiles + " stillTheVisits=" + stillTheVisits
+                            + " hashed=" + check.HashedFiles + " compared=" + check.ComparedFiles
+                            + " recoveryRule=" + marker.RecoveryRule.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            + " stillTheVisits=" + stillTheVisits
                             + " leftAlone=" + plan.LeftAlone.Count + " first=" + plan.FirstLeftAlone());
                     }
                     catch (Exception ex)
                     {
                         // A damaged copy (missing or resized) cannot put the folder back: keep it.
+                        // Final like every skip: the player may play on from here.
                         ParsekLog.Warn(Tag, "recovery: folder=" + folder + " compare failed " + ex.GetType().Name + ": " + ex.Message
                             + "; the copy is kept and nothing is restored");
+                        RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, "compare-failed");
                         continue;
                     }
                 }
@@ -169,6 +187,10 @@ namespace Parsek
                     case RewatchRecoveryAction.SkipFolderChanged:
                         ParsekLog.Warn(Tag, "recovery: folder=" + folder
                             + " changed before the visit started; the copy is kept and nothing is restored");
+                        RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, "folder-changed");
+                        break;
+                    case RewatchRecoveryAction.AlreadySkipped:
+                        RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, "skipped-earlier");
                         break;
                     case RewatchRecoveryAction.LeaveToSession:
                         ParsekLog.Info(Tag, "recovery: folder=" + folder + " phase=" + phase
