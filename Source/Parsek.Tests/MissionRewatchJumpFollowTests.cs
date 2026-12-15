@@ -670,6 +670,78 @@ namespace Parsek.Tests
             Assert.NotEqual(RewatchState.Watching, RewatchSession.State);
         }
 
+        // catches: V's Steam rewatch 2026-12-15: the watch sat on an ended recording of the row's
+        // own line, the follow read it as arrived (or never moved it), and the visit ended mid-jump.
+        [Fact]
+        public void DecideTick_WatchOnAnEndedPieceOfTheLine_HandsOverAfterOneSecond()
+        {
+            RewatchFollowPick pick = RewatchJumpFollow.Resolve(lines, "L-R", 1500.0);
+            Assert.True(RewatchJumpFollow.WatchedPieceEnded(lines, pick, "rec-r1", "L-R", 1500.0));
+            Assert.False(RewatchJumpFollow.WatchedPieceEnded(lines, pick, "rec-r2", "L-R", 1500.0));
+            Assert.False(RewatchJumpFollow.WatchedPieceEnded(lines, pick, "rec-b", "L-B", 1500.0));
+            Assert.False(RewatchJumpFollow.WatchedPieceEnded(lines, pick, null, "L-R", 1500.0));
+            Assert.False(RewatchJumpFollow.WatchedPieceEnded(lines,
+                RewatchJumpFollow.Resolve(lines, "L-R", 1060.0), "rec-r1", "L-R", 1060.0));
+
+            Assert.Equal(RewatchFollowStep.Keep,
+                RewatchJumpFollow.DecideTick(pick, "L-R", true, 1500.0, double.NaN, false, double.NaN, 0, 0.5));
+            Assert.Equal(RewatchFollowStep.Transfer,
+                RewatchJumpFollow.DecideTick(pick, "L-R", true, 1500.0, double.NaN, false, double.NaN, 0, 1.0));
+            Assert.Equal(RewatchFollowStep.Wait,
+                RewatchJumpFollow.DecideTick(pick, "L-R", true, 1500.0, double.NaN, true, double.NaN, 0, 1.0));
+            // After the arrival: not done while ended, then handed over, then given up.
+            Assert.Equal(RewatchFollowStep.Keep,
+                RewatchJumpFollow.DecideTick(pick, "L-R", false, 1500.0, 1500.0, false, double.NaN, 0, 0.5));
+            Assert.Equal(RewatchFollowStep.Transfer,
+                RewatchJumpFollow.DecideTick(pick, "L-R", false, 1501.0, 1500.0, false, double.NaN, 0, 1.5));
+            Assert.Equal(RewatchFollowStep.GiveUp,
+                RewatchJumpFollow.DecideTick(pick, "L-R", false, 1511.0, 1500.0, false, double.NaN, 0, 11.0));
+        }
+
+        [Fact]
+        public void Jump_WatchStuckOnAnEndedPieceOfTheRowLine_MovesOn_AndHoldsTheMissionEnd()
+        {
+            Watching();
+            ut = 1200.0;
+            watched = "rec-r1";
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest
+            {
+                RowKey = "late-r", Label = "Late", RowUT = 1990.0, TargetUT = 1980.0, LeadSeconds = 10.0,
+                Source = "profile", LineId = "L-R",
+            }));
+            Frame();
+            RewatchSession.RequestEnd(RewatchLeaveReason.MissionEnded);
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.True(Logged("End request reason=MissionEnded held"));
+            for (int f = 0; f < 200000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+                Frame();
+            for (int f = 0; f < 100; f++)
+                Frame();
+            Assert.Equal("rec-r2", transfers.Single().Item1);
+            Assert.Equal("rec-r2", watched);
+            Assert.True(Logged("the watch is on an ended recording of its line watched=rec-r1 pick=rec-r2"));
+            Assert.True(Logged("Jump follow done row=late-r line=L-R watched=rec-r2"));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.False(Logged("End request reason=MissionEnded released"));
+        }
+
+        // catches: an end on the row's line with nothing further flying held for good.
+        [Fact]
+        public void MissionEnd_OnTheRowLineWithNoOtherPieceFlying_IsNotHeld()
+        {
+            Watching();
+            ut = 1500.0;
+            watched = "rec-r2";
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest
+            {
+                RowKey = "late-r", Label = "Late", RowUT = 1990.0, TargetUT = 1980.0, LeadSeconds = 10.0,
+                Source = "profile", LineId = "L-R",
+            }));
+            Frame();
+            RewatchSession.RequestEnd(RewatchLeaveReason.MissionEnded);
+            Assert.False(Logged("End request reason=MissionEnded held"));
+        }
+
         // ------------------------------------------------------------------ the seam's vessel=
 
         // catches: vessel= read without to=, or a missing / doubled name picked silently.
