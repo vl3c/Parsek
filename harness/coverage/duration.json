@@ -3282,16 +3282,6 @@
         "2026-12-01T21:02:01Z": 649.0
       }
     },
-    "MRW-6-rewatch-jump-minmus": {
-      "last": 262.0,
-      "lastVsP50": 1.0,
-      "n": 1,
-      "p50": 262.0,
-      "p95": 262.0,
-      "samples": {
-        "2026-12-15T17:54:30Z": 262.0
-      }
-    },
     "MRW-7-rewatch-eva-past-placed-part": {
       "last": 201.0,
       "lastVsP50": 1.0,
