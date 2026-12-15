@@ -59,5 +59,15 @@ fi
 echo "== Running tests under mono ($RUNNER)"
 # -parallel none: the suite has [Collection("Sequential")] classes sharing
 # static state; serial execution keeps mono runs deterministic (~30s total).
+#
+# A temp folder of its own for the run, deleted on exit: xunit leaves a ~60 MB
+# shadow copy of the output in the temp folder every time, and on the PC's CI
+# runners /tmp is memory counted against the runner's limit, so 30 runs of
+# leftovers starved the compiler (todo CI-RUNNER-TMP-FILLS-MEMORY). In a CI job
+# it sits under RUNNER_TEMP, which is on disk and which the runner empties at
+# every job, so a killed job's leftovers go too. No `exec`: the trap needs the
+# shell to outlive mono.
+RUN_TMP="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/parsek-xunit.XXXXXX")"
+trap 'rm -rf "$RUN_TMP"' EXIT
 cd "$OUT"
-exec mono "$RUNNER" Parsek.Tests.dll -parallel none "$@"
+TMPDIR="$RUN_TMP" mono "$RUNNER" Parsek.Tests.dll -parallel none "$@"
