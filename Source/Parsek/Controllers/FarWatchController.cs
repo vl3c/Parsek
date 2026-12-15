@@ -2392,13 +2392,20 @@ namespace Parsek
             cam.SetTargetVessel(ship);
             if (shipCameraSaved)
             {
+                // The ship's own AUTO mode with its frame blend finished, or stock's next LateUpdate
+                // blends from the drone's held frame and reads the angles back over the saved ones.
+                if (cam.mode == FlightCamera.Modes.AUTO)
+                {
+                    cam.autoMode = FlightCamera.GetAutoModeForVessel(ship);
+                    SetFrameBlendDone(cam);
+                }
                 cam.SetDistance(shipCameraDistance);
                 cam.camPitch = shipCameraPitchDeg * Mathf.Deg2Rad;
                 cam.camHdg = shipCameraHeadingDeg * Mathf.Deg2Rad;
             }
             ParsekLog.Info(CameraTag, string.Format(ic,
-                "far-watch hand-back camera restored onto the ship saved={0} shipPid={1}",
-                shipCameraSaved, ship.persistentId));
+                "far-watch hand-back camera restored onto the ship saved={0} shipPid={1} autoMode={2}",
+                shipCameraSaved, ship.persistentId, cam.autoMode));
         }
 
         /// <summary>

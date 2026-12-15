@@ -252,6 +252,9 @@ required = [
   # The map closed over the watched ghost puts back the watch's own zoom, not stock's 30 m
   # (todo WATCH-CAMERA-TRANSITIONS-2026-12-15, added 2026-12-15).
   "Watch camera zoom restored after the map: rec=#[0-9]+ distance=50\\.0 stockDistance=30\\.0",
+  # And the same pitch and heading with it, the camera already in its place some frames after the
+  # exit (todo WATCH-MAP-EXIT-LOSES-VIEW, added 2026-12-15, not yet flown).
+  "Watch camera view after the map: rec=#[0-9]+ mode=Free [^\\n]*distance=50\\.0>50\\.0 turnDeg=0\\.0 cameraAt=(?:49|50)\\.[0-9] changed=none",
   # ADDED 2026-12-04 (RE-AIMED block in the header). The near watch's own entry line
   # (`WatchModeController`, tag CameraFollow) with the distance its gate read, pinned to
   # 100.0-199.9 km: inside the 200 km entry range, and far enough that the sibling is not

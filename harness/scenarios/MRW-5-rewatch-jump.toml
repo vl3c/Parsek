@@ -58,16 +58,25 @@ id = "MRW-5-rewatch-jump"
 #      to=Free class=...>Orbital`), and back down, where its periapsis drops into the thick air
 #      or it lands (`from=Free to=HorizonLocked class=...>Surface`), both in the far watch;
 #      between set points the held camera never turns (`far watch camera moved with no set
-#      point` forbidden; the lane has no mouse), and no V press is made. RE-PINNED 2026-12-14
+#      point` forbidden; the lane has no mouse), and no V press is made before the arrival. RE-PINNED 2026-12-14
 #      for the stock rule (owner ruling 21:24Z, which replaced the altitude boundary at 70 km),
 #      FLOWN GREEN 2026-12-14 (was owed a flight): the deorbit to a 25 km periapsis sits near stock's 0.01 atm limit, so the
 #      back switch may come at the deorbit burn or later in the reentry.
+#   7. The map opened and closed during the watch keeps the view (design-far-watch.md 7.7, todo
+#      WATCH-MAP-EXIT-LOSES-VIEW, owner report 2026-12-15 20:41Z). ADDED 2026-12-15, NOT YET
+#      FLOWN: after the long jump's arrival, M and back in Horizon, then V (`Rewatch op=probe
+#      check=vkey`, the lane's one press) and M and back in Free. Some frames after each exit
+#      `Watch camera view after the map:` compares the pitch, heading, zoom and mode with the ones
+#      before the map opened: `turnDeg=0.0 ... changed=none`. The zoom here is 30 m, stock's own
+#      after a map, so this lane proves the angles; RF-8 (near watch, 50 m) proves the zoom too.
+#      Free is in its near-ground (horizon) frame at that point of the descent.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: B4's flight is the host's mission (no fixture can carry the launch save, and no
 #     shorter committed mission gives three chain pieces ending on the ground).
-#   2 no idle waits: the jumps are the waits; one 5 s explicit-UT WarpToUT at 1x.
-#   3 minimal dwells: 5 s at 1x after the arrival.
+#   2 no idle waits: the jumps are the waits; explicit-UT WarpToUT at 1x to 11 s after the arrival.
+#   3 minimal dwells: 11 s at 1x after the arrival (the two map toggles and one 2 s mode ease),
+#     about 19 s before the splashdown.
 #   4/5 not applicable (no burn, no coast of the lane's own).
 #   6 fail fast: retry "none" (the flight is B4's, flown green; a red here is the rewatch's).
 #   7 tight windows: errS pinned under 1 s, the long jump above 10x across at least one seam.
@@ -90,8 +99,8 @@ mission = "b4_reentry"
 
 # `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
 # Budget arithmetic: LoadGame 240 + mission 1900 + ExitToSpaceCenter 120 + SaveGame 120 +
-# Rewatch start 300 + two jumps 240 each + WarpToUT 60 + Rewatch stop 300 + SaveGame 120 +
-# the inert steps = about 3700; runtime 4200.
+# Rewatch start 300 + two jumps 240 each + six WarpToUT 60 + the V probe 60 + two EnterMapView 60 +
+# Rewatch stop 300 + SaveGame 120 + the inert steps = about 4200; runtime 4700.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
@@ -108,8 +117,18 @@ steps = [
   # The long jump: the watched line's last moment (the touchdown, 30 s before it), across the seams.
   { cmd = "Rewatch",           args = { op = "jump", to = "last" },       label = "j2",    expect = "OK", budget = 240 },
   { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
-  # 1x after the arrival: the far watch keeps following.
+  # 1x after the arrival: the far watch keeps following. M and back in Horizon, V, M and back in Free.
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+1}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+3}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "ExitMapView",                                                                   expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+5}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },   label = "v1",    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+8}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+10}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "ExitMapView",                                                                   expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+11}", maxRate = "1" },              expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
   { cmd = "SaveGame",          args = { name = "mrw5-after" },                             expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
@@ -179,6 +198,9 @@ required = [
   # the far watch, before the long jump arrives.
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[CameraFollow\\] Watch camera switched by orbit: from=HorizonLocked to=Free class=(?:Unknown|Surface)>Orbital [^\\n]*body=Kerbin farWatch=True.*?\\[CameraFollow\\] Watch camera switched by orbit: from=Free to=HorizonLocked class=(?:Unknown|Orbital)>Surface [^\\n]*body=Kerbin farWatch=True.*?\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9]",
   "\\[CameraFollow\\] far watch camera mode toggle: from=HorizonLocked to=Free ",
+  # The map opened and closed keeps the view (item 7), in Horizon and, after the V press, in Free.
+  "(?s)\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9].*?Watch camera map entry: rec=#[0-9]+ farWatch=True mode=HorizonLocked .*?Watch camera view after the map: rec=#[0-9]+ mode=HorizonLocked [^\\n]*distance=30\\.0>30\\.0 turnDeg=0\\.0 cameraAt=(?:29|30)\\.[0-9] changed=none",
+  "(?s)\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9].*?Watch camera mode toggled to Free \\(user override\\).*?Watch camera map entry: rec=#[0-9]+ farWatch=True mode=Free .*?Watch camera view after the map: rec=#[0-9]+ mode=Free [^\\n]*distance=30\\.0>30\\.0 turnDeg=0\\.0 cameraAt=(?:29|30)\\.[0-9] changed=none.*?\\[Rewatch\\] Leave reason=Seam",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
@@ -195,17 +217,17 @@ forbidden = [
   "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
   "\\[Rewatch\\] Leave deferred reason=",
   "\\[Rewatch\\] Scene load refused",
-  # The held camera never turns between set points (item 6), there is no V press, and the
-  # hold never throws.
+  # The held camera never turns between set points (item 6), there is no V press before the
+  # long jump arrives, and the hold never throws.
   "far watch camera moved with no set point",
   # Nothing turns the camera under an ease either (the lane has no mouse).
   "Watch camera mode ease stopped: reason=moved",
-  "Watch camera mode toggled to",
+  "Watch camera mode toggled to [\\s\\S]*?\\[Rewatch\\] Jump arrived ",
   "far watch camera frame patch threw",
 ]
 
 [runtime]
-budgetSeconds = 4200
+budgetSeconds = 4700
 
 [retry]
 policy = "none"

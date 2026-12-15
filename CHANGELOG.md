@@ -184,8 +184,12 @@ All notable changes to Parsek are documented here.
   stays on the stars, and it turns to a new SOI's body. (REWATCH-CAMERA-FRAME-SWINGS)
 - **The watch camera no longer turns by itself;** like stock's, it eases to the stars once the
   orbit clears the air and back to the horizon when it drops in. (WATCH-CAMERA-MOVES-BY-ITSELF)
-- **Closing the map while you watch a ghost keeps your zoom;** it no longer goes back to 30 m.
-  (WATCH-CAMERA-TRANSITIONS-2026-12-15)
+- **Closing the map while you watch a ghost keeps your zoom and the view's angle,** also when the
+  watch changed mode or moved to another ghost meanwhile. (WATCH-MAP-EXIT-LOSES-VIEW)
+- **The watch camera no longer turns when a looped ghost starts again,** and a [ or ] step eases
+  to the view you last had in the new mode. (WATCH-RETARGET-TURNS-VIEW)
+- **Ending a watch gives your ship's camera back at the angle you left it.**
+  (WATCH-EXIT-LEAVES-HELD-FRAME)
 - **A rewatch moves on to the next mission vessel still flying** after a countdown, and ends only
   when none is left; a crash plays its explosion first. (REWATCH-WHOLE-MISSION-END)
 - **In a rewatch [ and ] step to the next / previous mission vessel,** dropping warp to 1x first;

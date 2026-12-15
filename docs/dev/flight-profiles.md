@@ -745,9 +745,9 @@ Lanes per family (rows) per timeline operation (columns).
 | EnterWatchMode | 42 | V 11, FW 10, GA 2, GGH 2, WL 2, AP 1, FAR 1, GUI 1, LDL 1, LH 1 +10 |
 | ExportRenderManifest | 42 | V 39, B 1, FAR 1, H 1 |
 | KscMarkerRecover | 38 | RW 18, RLH 5, RSQ 4, CT 2, WTT 2, CI 1, CPR 1, CRP 1, EVA 1, RS 1 +2 |
-| EnterMapView | 33 | TP 7, FW 6, V 3, GUI 2, MRW 2, RF 2, SLM 2, GS 1, H 1, KEY 1, LF 1 +5 |
+| EnterMapView | 34 | TP 7, FW 6, MRW 3, V 3, GUI 2, RF 2, SLM 2, GS 1, H 1, KEY 1, LF 1 +5 |
+| ExitMapView | 32 | FW 16, GUI 2, MRW 2, RF 2, V 2, GS 1, H 1, KEY 1, LF 1, MAPBR 1 +3 |
 | ReadVesselResources | 32 | MINE 14, IR 5, LAB 3, RVR 3, AST 1, CI 1, LSD 1, RC 1, RCN 1, RLH 1 +1 |
-| ExitMapView | 31 | FW 16, GUI 2, RF 2, V 2, GS 1, H 1, KEY 1, LF 1, MAPBR 1, MRW 1 +3 |
 | FarWatch | 31 | FW 31 |
 | SimulateStockSwitchClick | 29 | FLY 4, S 4, EVA 3, RLH 3, CI 2, MINE 2, ASR 1, FAR 1, FW 1, GS 1 +7 |
 | DumpGuiTree | 27 | GUI 26, RSC 1 |

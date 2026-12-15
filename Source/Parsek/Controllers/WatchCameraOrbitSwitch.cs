@@ -276,6 +276,28 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// Watch frames after a fresh entry in which the ghost's first reading may still place the
+        /// entry framing again (MRW-14's flight of 2026-12-15 read it 0.13 s after the entry).
+        /// </summary>
+        internal const int EntryFramingFrames = 30;
+
+        /// <summary>
+        /// Why the entry framing may no longer be placed again while the ghost's class is unread,
+        /// or null while it may. A reading can be missing for a minute and more: a ghost on
+        /// recorded points more than <see cref="GhostSurfaceVelocity.MaxBracketSeconds"/> apart
+        /// has no velocity. Under the rewatch's entry curtain nothing is on screen yet, so the
+        /// framing stays open.
+        /// </summary>
+        internal static string EntryFramingCloseReason(int framesUnread, bool playerInput, bool curtainDrawn)
+        {
+            if (curtainDrawn)
+                return null;
+            if (playerInput)
+                return "player-input";
+            return framesUnread > EntryFramingFrames ? "late" : null;
+        }
+
         /// <summary>The mode a fresh watch starts in: HorizonLocked on a Surface path, else Free.</summary>
         internal static WatchCameraMode EntryMode(WatchOrbitClass cls)
         {

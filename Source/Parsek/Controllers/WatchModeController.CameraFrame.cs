@@ -22,6 +22,7 @@ namespace Parsek
     internal partial class WatchModeController
     {
         private bool nearFrameHoldActive;
+        private bool nearFrameReleasing; // the watch exit reads stock's own AUTO mode
         private bool nearFreeNearGround;
         private bool nearFrameCarryPending;
         private string lastNearHeldKey;
@@ -47,7 +48,7 @@ namespace Parsek
         internal FlightCamera.Modes ResolveNearWatchAutoMode(Vessel v, FlightCamera.Modes stockMode)
         {
             bool farRunning = host != null && host.IsFarWatchRunningForWatch;
-            if (!NearWatchHoldsFrame(IsWatchingGhost, farRunning, v != null && v.isActiveVessel))
+            if (nearFrameReleasing || !NearWatchHoldsFrame(IsWatchingGhost, farRunning, v != null && v.isActiveVessel))
             {
                 if (nearFrameHoldActive && v != null && v.isActiveVessel)
                 {
@@ -113,6 +114,9 @@ namespace Parsek
             nearFrameCarryPending = false;
             if (ReadNearForLerp(cam) >= 1f)
                 return; // a camera carry already wrote the view in this frame
+            // The ease's angles are the old frame's; the carried view is the set point, as in the
+            // far watch's TryWriteCarriedView.
+            StopNearModeEase("carry", log: true);
             Transform pivot = cam.GetPivot();
             if (pivot == null)
                 return;
@@ -149,6 +153,7 @@ namespace Parsek
             FlightCamera cam = FlightCamera.fetch;
             if (cam == null || cam.mode != FlightCamera.Modes.AUTO)
                 return;
+            RefreshNearGroundForFree();
             FlightCamera.Modes held = ResolveNearHeldMode();
             FlightCamera.Modes before = nearHeldMode;
             nearHeldMode = held;
@@ -280,9 +285,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// After the transfer's re-target: the camera gets the angles back that it had (with the
-        /// map open the transfer wrote the ones from before the map) and the ease goes on from
-        /// them. The next tick finds the new target and logs the continued line.
+        /// After the transfer's re-target: the camera gets the angles back that it had and the
+        /// ease goes on from them. The next tick finds the new target and logs the continued line.
         /// </summary>
         private void ResumeModeEaseAfterTransfer(WatchModeEaseCarry carry)
         {
@@ -337,6 +341,74 @@ namespace Parsek
             cam.camPitch = pitchRad;
             cam.camHdg = hdgRad;
             return true;
+        }
+
+        /// <summary>
+        /// At a mode change the near-ground answer is read again for the ghost the camera is on
+        /// now: after a step to another ghost the last one is the old ghost's, and stock's next
+        /// read would flip the frame under the ease just started.
+        /// </summary>
+        private void RefreshNearGroundForFree()
+        {
+            double height = ReadWatchPivotHeightAboveGround();
+            bool near = FarWatchCameraCarry.IsNearGroundForFree(height, nearFreeNearGround);
+            if (near == nearFreeNearGround)
+                return;
+            nearFreeNearGround = near;
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch camera Free near the ground: nearGround={0} heightM={1:F0} mode={2} at=mode-change",
+                near, height, currentCameraMode));
+        }
+
+        /// <summary>
+        /// The near watch gives the camera back to the ship: the frame hold ends, the camera gets
+        /// stock's own AUTO mode for the active vessel and its frame blend is finished, so the
+        /// saved angles written next stay. Stock's LateUpdate starts a blend when the AUTO mode
+        /// changes and then reads the angles back from where the camera stands, every frame of it.
+        /// </summary>
+        private void ReleaseNearFrameForExit(FlightCamera cam, Vessel active, string context)
+        {
+            if (cam == null || active == null || cam.mode != FlightCamera.Modes.AUTO
+                || (host != null && host.IsFarWatchRunningForWatch)) // its hand-back places the ship's camera
+                return;
+            FlightCamera.Modes before = cam.autoMode;
+            nearFrameReleasing = true;
+            try
+            {
+                cam.autoMode = FlightCamera.GetAutoModeForVessel(active);
+            }
+            finally
+            {
+                nearFrameReleasing = false;
+            }
+            SetNearForLerpDone(cam);
+            ParsekLog.Info("CameraFollow", "Watch camera frame given back before the saved angles: autoMode="
+                + before + ">" + cam.autoMode + " context=" + (context ?? "(none)"));
+        }
+
+        /// <summary>The flight camera pivot's world rotation; false with no camera.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool TryReadCameraPivotRotation(out Quaternion rotation)
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            Transform pivot = cam != null ? cam.GetPivot() : null;
+            rotation = pivot != null ? pivot.rotation : Quaternion.identity;
+            return pivot != null;
+        }
+
+        /// <summary>
+        /// Puts the pivot's world rotation back after a re-target: stock re-parents the pivot onto
+        /// the new target and turns it by the difference of the two targets' rotations until its
+        /// next LateUpdate, and the new ghost's first reading, earlier in that frame, reads the
+        /// view on screen from it.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteCameraPivotRotation(Quaternion rotation)
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            Transform pivot = cam != null ? cam.GetPivot() : null;
+            if (pivot != null)
+                pivot.rotation = rotation;
         }
 
         /// <summary>Height of the camera pivot (the ghost) above the ground or sea below it; NaN when unknown.</summary>
