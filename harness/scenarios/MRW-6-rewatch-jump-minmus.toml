@@ -148,6 +148,10 @@ required = [
   "\\[Rewatch\\] Jump refused reason=jump-target-passed row=event:aeeec27038ea49be9bbe2cba35a61067:Liftoff:520155\\.53 ",
   # The jumps in order: two arrivals, the stop, two more arrivals, the refusal.
   "(?s)\\[Rewatch\\] Jump arrived row=event:[^\\n]*:Burn:520762\\.44 .*?\\[Rewatch\\] Jump arrived row=event:[^\\n]*:SoiEntry:.*?\\[Rewatch\\] Jump cancelled reason=profile-stop .*?\\[Rewatch\\] Jump arrived row=burns:.*?\\[Rewatch\\] Jump arrived row=event:[^\\n]*:Touchdown:.*?\\[Rewatch\\] Jump refused reason=jump-target-passed ",
+  # The rewatch opens on the pad in Horizon with stock's pad view held, no switch and no ease on
+  # arrival (todo REWATCH-PAD-CAMERA-EASES-AT-START).
+  "\\[CameraFollow\\] far watch camera carry: at=rewatch-pad [^\\n]*frame=SRF_NORTH watchMode=HorizonLocked [^\\n]*applied=True",
+  "\\[CameraFollow\\] far watch camera carry check: at=rewatch-pad frames=[0-9]+ [^\\n]*distM=30\\.0 deltaDeg=[0-9]\\.[0-9]+",
   "\\[Rewatch\\] seam: Profile window closed ",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
@@ -167,6 +171,11 @@ forbidden = [
   "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
   "\\[Rewatch\\] Leave deferred reason=",
   "\\[Rewatch\\] Scene load refused",
+  # Free's ground test on an impossible height: the 5.9 day coast in Minmus orbit read -39.7 km
+  # and flipped the camera's frame frame by frame (run 2026-12-15_1743, todo
+  # WATCH-CAMERA-TRANSITIONS-2026-12-15).
+  "far watch camera Free near the ground: nearGround=True radarAltM=-[0-9]{3,} ",
+  "far watch camera moved with no set point",
 ]
 
 [runtime]
