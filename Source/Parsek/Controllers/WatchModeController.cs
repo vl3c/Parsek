@@ -114,6 +114,10 @@ namespace Parsek
         private float savedCameraHeading;
         private float watchEndHoldUntilRealTime = -1;  // non-looped end hold timer
         private float watchEndHoldMaxRealTime = -1;
+        // The hold found a next ghost that had no mesh yet; when that ghost goes away the hold is
+        // cut to LostTargetHoldSeconds instead of running out its deferred-transfer length.
+        private bool watchEndHoldWaitsForTarget;
+        internal const float LostTargetHoldSeconds = 3f;
         private double watchEndHoldPendingActivationUT = double.NaN;
         private int lineageProtectionRecordingIndex = -1; // post-watch debris visibility root
         private string lineageProtectionRecordingId;
@@ -3473,8 +3477,9 @@ namespace Parsek
                 watchedIdentityGuid);
 
             if (result >= 0)
-                ParsekLog.Info("Watch", $"FindNextWatchTarget: found target at index {result} " +
-                    $"(watchedIdentity={(watchedIdentityGuid ?? "unknown")})");
+                ParsekLog.InfoRateLimited("Watch", $"find-next-watch-found-{currentIndex}-{result}",
+                    $"FindNextWatchTarget: found target at index {result} " +
+                    $"(watchedIdentity={(watchedIdentityGuid ?? "unknown")})", 5.0);
 
             return result;
         }
@@ -3523,9 +3528,6 @@ namespace Parsek
                 ? committed[watchedRecordingIndex].VesselName : "?";
             string newName = committed[nextIndex].VesselName;
 
-            ParsekLog.Info("CameraFollow",
-                $"Auto-following: #{watchedRecordingIndex} \"{oldName}\" -> #{nextIndex} \"{newName}\"");
-
             // The continuation ghost spawn lags the chain-end detection by
             // one or two physics frames, so this deferral path is the normal
             // transient state, not a fault — log at rate-limited Verbose.
@@ -3537,6 +3539,9 @@ namespace Parsek
                 LogAutoFollowDeferred(nextIndex, committed[nextIndex].RecordingId);
                 return false;
             }
+
+            ParsekLog.Info("CameraFollow",
+                $"Auto-following: #{watchedRecordingIndex} \"{oldName}\" -> #{nextIndex} \"{newName}\"");
 
             // Preserve original camera state across the transition
             // (ExitWatchMode clears these, but we want Backspace to restore to the original vessel)
@@ -4044,6 +4049,7 @@ namespace Parsek
                     }
                     else
                     {
+                        watchEndHoldWaitsForTarget = true;
                         ParsekLog.VerboseRateLimited("CameraFollow",
                             $"watch-hold-transfer-deferred-{idx}-{nextTarget}",
                             $"Watch hold transfer deferred: #{idx} \u2192 #{nextTarget} " +
@@ -4072,12 +4078,14 @@ namespace Parsek
                 }
 
                 watchEndHoldPendingActivationUT = double.NaN;
+                // Whatever the hold's age: a wait longer than its real-time cap (low warp, the
+                // pause menu) would otherwise end on the frame the continuation starts.
                 float postActivationGraceUntil = RealtimeNow() + WatchMode.PendingPostActivationGraceSeconds;
-                if (watchEndHoldMaxRealTime > 0f)
-                    postActivationGraceUntil = Mathf.Min(postActivationGraceUntil, watchEndHoldMaxRealTime);
                 if (watchEndHoldUntilRealTime < postActivationGraceUntil)
                     watchEndHoldUntilRealTime = postActivationGraceUntil;
             }
+
+            CutHoldWhenItsTargetWentAway(idx);
 
             // Hold expired -- no continuation found, destroy and exit
             if (RealtimeNow() >= watchEndHoldUntilRealTime)
@@ -4106,6 +4114,26 @@ namespace Parsek
 
             // Still in hold period -- don't process further (ghost is frozen at final pos)
             return true;
+        }
+
+        /// <summary>
+        /// The hold waited for a ghost that has gone without being drawn (its recording ended
+        /// first, at high warp) and no other continuation flies: the rest of the long
+        /// deferred-transfer wait would only freeze the camera, so it ends within
+        /// <see cref="LostTargetHoldSeconds"/>. A countdown keeps its own length.
+        /// </summary>
+        private void CutHoldWhenItsTargetWentAway(int idx)
+        {
+            if (!watchEndHoldWaitsForTarget)
+                return;
+            watchEndHoldWaitsForTarget = false;
+            float until = RealtimeNow() + LostTargetHoldSeconds;
+            if (IsEndCountdownRunning || watchEndHoldUntilRealTime <= until)
+                return;
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch hold cut for #{0}: the ghost it waited for is gone and no continuation flies, holdUntilRealTime={1:F1} was {2:F1}",
+                idx, until, watchEndHoldUntilRealTime));
+            watchEndHoldUntilRealTime = until;
         }
 
         /// <summary>
@@ -5091,6 +5119,7 @@ namespace Parsek
             watchEndHoldUntilRealTime = holdUntilRealTime;
             watchEndHoldMaxRealTime = holdMaxRealTime > 0f ? holdMaxRealTime : holdUntilRealTime;
             watchEndHoldPendingActivationUT = pendingActivationUT;
+            watchEndHoldWaitsForTarget = false;
             ParsekLog.Info("CameraFollow",
                 $"Watch hold timer set: holdUntilRealTime={holdUntilRealTime:F1}" +
                 (double.IsNaN(pendingActivationUT)

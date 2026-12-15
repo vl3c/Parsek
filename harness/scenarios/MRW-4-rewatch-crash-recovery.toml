@@ -55,7 +55,7 @@ id = "MRW-4-rewatch-crash-recovery"
 #      `changed before the visit started` (forbidden below) and gave the save up; now it is
 #      left in place (`leftAlone=` non-zero, `restore left alone ... first=mrw4-old-extra.txt`) and
 #      the rest is put back. Flown green with this step: `2026-12-15_2117` PASS
-#      attempt 1 (505 s wall, `leftAlone=1`).
+#      attempt 1 (505 s wall, `leftAlone=1`) and `2026-12-15_2231` PASS attempt 1 (594 s).
 #   3. The save boot 2 loads equals the save before the entry (careerCompare mrw4-ref vs
 #      mrw4-after, gating), and saving works after the recovery.
 #

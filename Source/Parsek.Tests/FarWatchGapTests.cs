@@ -218,6 +218,8 @@ namespace Parsek.Tests
         public void PastEndHold_UnfinishedOnAClearOrbit_IsInertial()
         {
             Assert.Equal(FarWatchEndSpawnHold.Inertial, FarWatchGapDecisions.ChoosePastEndHold(null, true));
+            Assert.Equal(FarWatchEndSpawnHold.Inertial, FarWatchGapDecisions.ChoosePastEndHold(TerminalState.Docked, true));
+            Assert.Equal(FarWatchEndSpawnHold.BodyFixed, FarWatchGapDecisions.ChoosePastEndHold(TerminalState.Docked, false));
             Assert.Equal(FarWatchEndSpawnHold.BodyFixed, FarWatchGapDecisions.ChoosePastEndHold(null, false));
             Assert.Equal(FarWatchEndSpawnHold.BodyFixed, FarWatchGapDecisions.ChoosePastEndHold(TerminalState.Landed, true));
         }

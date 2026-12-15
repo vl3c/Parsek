@@ -751,6 +751,71 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("NextShip none source=far-watch-end step=EndRewatch why=no-other-vessel"));
         }
 
+        // The capsule's flight in two recordings, the watched one ended, the second flying.
+        private void CapsuleFliesOnInASecondPiece()
+        {
+            TwoShips();
+            List<RewatchMemberLine> lines = MissionLines();
+            lines[0].RecordingIds.Add("rec-capsule-2");
+            lines[0].Pieces.Add(new RewatchMemberPiece { RecordingId = "rec-capsule", StartUT = 60000.0, EndUT = 65000.0 });
+            lines[0].Pieces.Add(new RewatchMemberPiece { RecordingId = "rec-capsule-2", StartUT = 65000.0, EndUT = EndUT });
+            lineEnd = Line(EndUT, "ends-recovered", lines);
+            Watching();
+            ut = 65100.0;
+        }
+
+        // catches (todo REWATCH-STUCK-ON-SKIPPED-PIECE): a lost watch read as the ship's end while
+        // another recording of the ship still flies, so the rewatch ended or jumped to another ship.
+        [Fact]
+        public void LostWatch_TheShipFliesOnInAnotherRecording_TheCameraGoesThere_NoEnd()
+        {
+            CapsuleFliesOnInASecondPiece();
+            warpIndex = 4;
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            // The far watch repeats its end every frame.
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Assert.True(RewatchSession.LostWatchActive);
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.Equal(RewatchNextShipPhase.None, RewatchSession.NextShipPhase);
+            // Its ghost is not built at first.
+            transferTakes = false;
+            Run(() => transfers.Count >= 2);
+            Assert.Equal(0, warpIndex);
+            transferTakes = true;
+            Run(() => !RewatchSession.LostWatchActive);
+            Assert.Equal("rec-capsule-2", watched);
+            Assert.All(transfers, id => Assert.Equal("rec-capsule-2", id));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.Empty(screenMessages);
+            Assert.Equal(1, logLines.Count(l => l.Contains("the watch was lost but its ship still flies watched=rec-capsule flying=rec-capsule-2")));
+            Assert.Contains(logLines, l => l.Contains("Lost watch found again from=rec-capsule to=rec-capsule-2"));
+        }
+
+        // catches: a hand-over that never takes holding the rewatch forever.
+        [Fact]
+        public void LostWatch_NeverFoundAgain_TheEndRunsAfterTheRetries()
+        {
+            CapsuleFliesOnInASecondPiece();
+            transferTakes = false;
+            float start = realNow;
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Run(() => !RewatchSession.LostWatchActive);
+            Assert.InRange(realNow - start, RewatchSession.LostWatchRealSeconds - 0.1, RewatchSession.LostWatchRealSeconds + 0.5);
+            Assert.Contains(logLines, l => l.Contains("Lost watch not found again from=rec-capsule flying=rec-capsule-2"));
+            Assert.Equal(RewatchNextShipPhase.Counting, RewatchSession.NextShipPhase);
+        }
+
+        // catches: the end held although the ship's last recording is the watched one or is over.
+        [Fact]
+        public void LostWatch_NoOtherRecordingFlies_TheEndRunsAtOnce()
+        {
+            CapsuleFliesOnInASecondPiece();
+            ut = EndUT + 1.0;
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Assert.False(RewatchSession.LostWatchActive);
+            Assert.Equal(RewatchNextShipPhase.Counting, RewatchSession.NextShipPhase);
+        }
+
         // catches (S8): a player's [ ] during the count losing to the countdown.
         [Fact]
         public void S8_PlayersStepDuringTheCount_DropsIt_TheApproachRestartsOnTheNewShip()
