@@ -1,5 +1,6 @@
 """Unit tests for the CI helper scripts: scripts/ci_pick_runner.py (where the C#
-jobs run) and scripts/ci_unittest_shard.py (how the harness suite splits).
+jobs run), scripts/ci_unittest_shard.py (how the harness suite splits) and the
+temp folder of scripts/cloud-test.sh.
 
 Run by the `arch` job of .github/workflows/tests.yml:
     python3 -m unittest discover -s scripts -p 'test_ci_*.py' -q
@@ -7,6 +8,7 @@ Run by the `arch` job of .github/workflows/tests.yml:
 
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -141,6 +143,47 @@ class ShardTests(unittest.TestCase):
             code, _out, err = self._run(["-s", tmp, "-t", tmp, "--shard", "9/9", "-q"])
         self.assertEqual(code, 2)
         self.assertIn("selected no tests", err)
+
+
+@unittest.skipIf(os.name == "nt", "runs the bash script with stub dotnet / mono programs")
+class CloudTestTempFolderTests(unittest.TestCase):
+    """xunit leaves a shadow copy of the test output in the temp folder on every
+    run; on the PC's CI runners /tmp is memory (todo CI-RUNNER-TMP-FILLS-MEMORY)."""
+
+    def _run(self, root, mono_exit):
+        def put(rel, text="", mode=0o644):
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+            os.chmod(path, mode)
+
+        here = os.path.dirname(os.path.abspath(__file__))
+        os.makedirs(os.path.join(root, "repo", "scripts"))
+        shutil.copy(os.path.join(here, "cloud-test.sh"), os.path.join(root, "repo", "scripts"))
+        os.makedirs(os.path.join(root, "repo", "Source", "Parsek.Tests", "bin", "Debug", "net472"))
+        put("ksp/KSP_x64_Data/Managed/Assembly-CSharp.dll")
+        put("home/.nuget/packages/xunit.runner.console/2.4.2/tools/net472/xunit.console.exe")
+        put("bin/dotnet", "#!/bin/sh\nexit 0\n", 0o755)
+        put("bin/mono", "#!/bin/sh\nmkdir \"$TMPDIR/shadow\" && echo \"$TMPDIR\" > \"%s/tmpdir.txt\"\nexit %d\n"
+            % (root, mono_exit), 0o755)
+        job_temp = os.path.join(root, "job-temp")
+        os.makedirs(job_temp)
+        env = dict(os.environ, KSPDIR=os.path.join(root, "ksp"), HOME=os.path.join(root, "home"),
+                   RUNNER_TEMP=job_temp, PATH=os.path.join(root, "bin") + os.pathsep + os.environ["PATH"])
+        env.pop("CLOUD_TEST_BUILD_ONLY", None)
+        done = subprocess.run(["bash", os.path.join(root, "repo", "scripts", "cloud-test.sh")],
+                              env=env, capture_output=True, text=True)
+        with open(os.path.join(root, "tmpdir.txt"), encoding="utf-8") as fh:
+            return done.returncode, fh.read().strip(), job_temp
+
+    def test_the_run_gets_its_own_temp_folder_and_leaves_nothing(self):
+        for mono_exit in (0, 3):
+            with self.subTest(mono_exit=mono_exit), tempfile.TemporaryDirectory() as root:
+                code, used, job_temp = self._run(root, mono_exit)
+                self.assertEqual(code, mono_exit)
+                self.assertEqual(os.path.dirname(used), job_temp)
+                self.assertEqual(os.listdir(job_temp), [])
 
 
 if __name__ == "__main__":
