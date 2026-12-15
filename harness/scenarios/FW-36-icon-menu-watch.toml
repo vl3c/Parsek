@@ -33,7 +33,15 @@ id = "FW-36-icon-menu-watch"
 #   3. Reopened while watching, the same entry reads `Stop Watching` and its press stops the
 #      watch (the helper's stop line, watch mode exited, N -> -1).
 #
-# NOT COVERED: a far watch from the icon menu, a greyed entry, a real pointer hit test (the
+#   4. A watch started with the map open (todo WATCH-STARTED-IN-MAP-HAS-NO-ZOOM, finding C2h, added
+#      2026-12-16): with the map open stock's flight camera reads 150000 m, so the ship's zoom is
+#      the one from before the map (`Ship camera zoom read with the map open: ... from=before-map`)
+#      and the watch's end gives it back (`restored to ..., distance=` the same number, never
+#      150000; the archived flights before the fix all read 150000.0). The first map close of that
+#      watch shows the ghost at the entry framing distance, 50 m, at once: `Watch camera view
+#      after the map: ... distance=50.0>50.0 ... cameraAt=50`, a screenshot with it.
+#
+# NOT COVERED: a far watch from the icon menu (FW-5 pins the far start's zoom), a greyed entry, a real pointer hit test (the
 # seam skips only that), Focus and Set As Target, the menu's dismissals.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
@@ -71,6 +79,11 @@ steps = [
   # The click on the ghost's stock icon: the menu stands for the ghost when it answers.
   { cmd = "FarWatch", args = { op = "iconmenu", tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "im", expect = "OK" },
   { cmd = "FarWatch", args = { op = "iconwatch" }, expect = "OK" },
+  # The first map close of a watch started with the map open (item 4).
+  { cmd = "ExitMapView", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+16}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "fw36-first-map-close" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # Reopened while watching: the same entry now reads Stop Watching and ends the watch.
   { cmd = "FarWatch", args = { op = "iconmenu", index = "${im.index}" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "iconwatch" }, expect = "OK" },
@@ -99,8 +112,12 @@ required = [
   "\\[CameraFollow\\] Exiting watch mode for recording #[0-9]+ ",
   "\\[GhostMap\\] Ghost '[^']+' watch stopped via icon menu \\(recIndex=[0-9]+\\)",
   "farwatch icon watch pressed index=([0-9]+) label=Stop Watching watched=\\1->-1 ",
+  # 4. The ship's zoom from before the map, the entry zoom at the first map close, and the ship's back.
+  "(?s)Ship camera zoom read with the map open: context=watch-entry distance=([0-9]{1,3}\\.[0-9]) liveDistance=150000\\.0 from=before-map.*?FlightCamera\\.SetTargetVessel restored to [^\\n]*, distance=\\1(?![0-9])",
+  "(?s)Watch camera map exit: rec=#[0-9]+ farWatch=False [^\\n]*lastFlightViewDistance=none.*?Watch camera view after the map: rec=#[0-9]+ [^\\n]*distance=50\\.0>50\\.0 turnDeg=0\\.0 cameraAt=(?:49|50)\\.[0-9] changed=none",
 ]
 forbidden = [
+  "FlightCamera\\.SetTargetVessel restored to [^\\n]*, distance=150000\\.0",
   "farwatch rejected reason=",
   "farwatch icon menu error reason=",
   "farwatch icon click threw",

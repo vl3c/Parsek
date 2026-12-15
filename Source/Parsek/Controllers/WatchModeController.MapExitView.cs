@@ -12,7 +12,8 @@ namespace Parsek
     /// to 30 m, reads the AUTO mode again with no frame blend and parks the camera 150 km out, from
     /// where it glides back for about a second. The same angles read in another frame (Free
     /// crossing its near-ground line with the map open) point elsewhere, and any reader of the view
-    /// on screen during the glide takes 150 km for the zoom.
+    /// on screen during the glide takes 150 km for the zoom. While the map is open FlightCamera.Distance
+    /// is that parked 150 km, never a zoom anyone chose.
     /// </summary>
     internal partial class WatchModeController
     {
@@ -20,7 +21,7 @@ namespace Parsek
         private struct MapOpenView
         {
             public bool Valid;
-            public float PitchRad, HdgRad;
+            public float PitchRad, HdgRad, Distance;
             public FlightCamera.Modes AutoMode;
             public Transform Target;
             public WatchCameraMode Mode;
@@ -37,20 +38,101 @@ namespace Parsek
         private bool mapPlayerTurned;
         private int framesSinceMapClosed = -1;
 
-        /// <summary>End of LateUpdate with the map open, after every Parsek writer of the angles.</summary>
+        // The zoom the flight view last had on a ship, for a watch started with the map open.
+        private Vessel shipZoomVessel;
+        private float shipZoom;
+
+        /// <summary>
+        /// End of LateUpdate, after every Parsek writer of the angles: the watch's view with the
+        /// map open, the ship's zoom with it closed.
+        /// </summary>
         internal void SampleMapOpenView()
         {
             mapOpenView.Valid = false;
-            if (!IsWatchingGhost || !ReadMapViewEnabledCore())
-                return;
             FlightCamera cam = FlightCamera.fetch;
             if (cam == null)
                 return;
+            if (!ReadMapViewEnabledCore())
+            {
+                NoteShipZoom(cam);
+                return;
+            }
+            if (!IsWatchingGhost)
+                return;
             mapOpenView = new MapOpenView
             {
-                Valid = true, PitchRad = cam.camPitch, HdgRad = cam.camHdg, AutoMode = cam.autoMode,
+                Valid = true, PitchRad = cam.camPitch, HdgRad = cam.camHdg, Distance = cam.Distance, AutoMode = cam.autoMode,
                 Target = cam.Target, Mode = currentCameraMode,
             };
+        }
+
+        private void NoteShipZoom(FlightCamera cam)
+        {
+            Vessel v = cam.targetMode == FlightCamera.TargetMode.Vessel ? cam.vesselTarget : null;
+            if (v == null || CameraDrone.Is(v))
+                return;
+            shipZoomVessel = v;
+            shipZoom = cam.Distance;
+        }
+
+        /// <summary>
+        /// The zoom a watch gives back to <paramref name="ship"/> when it ends: the camera's, or
+        /// with the map open the one from before the map, else the one stock's map exit sets.
+        /// </summary>
+        internal float ReadShipZoom(FlightCamera cam, Vessel ship, string context)
+        {
+            if (!ReadMapViewEnabledCore())
+                return cam.Distance;
+            bool known = ship != null && shipZoomVessel == ship && shipZoom > 0f;
+            float zoom = known ? shipZoom : StockMapExitZoom(cam, ship);
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Ship camera zoom read with the map open: context={0} distance={1:F1} liveDistance={2:F1} from={3}",
+                context, zoom, cam.Distance, known ? "before-map" : "stock-map-exit"));
+            return zoom;
+        }
+
+        /// <summary>Stock's zoom after a map exit (MapView.exitMapView, FlightCamera.AdjustDistanceToFit).</summary>
+        private static float StockMapExitZoom(FlightCamera cam, Vessel ship)
+        {
+            if (ship == null || ship.parts == null || ship.rootPart == null)
+                return cam.startDistance;
+            Vector3 size = ShipConstruction.CalculateCraftSize(ship.parts, ship.rootPart);
+            return Math.Max(cam.startDistance, KSPCameraUtil.GetDistanceToFit(size, cam.FieldOfView)
+                * cam.vesselSwitchBackoffFOVFactor + cam.vesselSwitchBackoffPadding);
+        }
+
+        /// <summary>
+        /// The first map close of a watch that has had no flight view (started, or handed back,
+        /// with the map open): the view the watch wrote with the map open is the one to show.
+        /// </summary>
+        private void TakeMapOpenViewAsFirst(FlightCamera cam)
+        {
+            bool sampled = mapOpenView.Valid;
+            viewBeforeMapValid = true;
+            viewBeforeMapPitch = (sampled ? mapOpenView.PitchRad : cam.camPitch) * Mathf.Rad2Deg;
+            viewBeforeMapHdg = (sampled ? mapOpenView.HdgRad : cam.camHdg) * Mathf.Rad2Deg;
+            viewBeforeMapDistance = FirstFlightViewZoom(sampled, mapOpenView.Distance, cam.maxDistance);
+            viewBeforeMapTarget = cam.Target;
+            viewBeforeMapMode = currentCameraMode;
+        }
+
+        /// <summary>Pure: the zoom the watch wrote with the map open, or the entry framing's when that is stock's parked distance.</summary>
+        internal static float FirstFlightViewZoom(bool sampled, float mapOpenDistance, float parkedDistance)
+        {
+            return sampled && mapOpenDistance > 0f && mapOpenDistance < parkedDistance
+                ? mapOpenDistance : WatchMode.EntryDistance;
+        }
+
+        /// <summary>
+        /// A near watch started with the map open: the parked camera goes to the entry view at once,
+        /// because a hand-over to or from the far watch carries the view from where the camera stands.
+        /// </summary>
+        private void PlaceEntryViewUnderMap()
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam == null || !ReadMapViewEnabledCore() || (host != null && host.IsFarWatchRunningForWatch))
+                return;
+            PlaceCameraAtItsDistance(cam, cam.camPitch, cam.camHdg);
         }
 
         /// <summary>The map opened: the last flight view is what closing it must show again.</summary>
@@ -75,9 +157,9 @@ namespace Parsek
         private void PlaceViewAfterMap(FlightCamera cam)
         {
             float stockPitch = cam.camPitch, stockHdg = cam.camHdg;
-            bool sampled = mapOpenView.Valid && mapOpenView.Target == cam.Target && mapOpenView.Mode == currentCameraMode;
-            float p = sampled ? mapOpenView.PitchRad : stockPitch;
-            float h = sampled ? mapOpenView.HdgRad : stockHdg;
+            float p, h;
+            bool sampled = ChooseAnglesAfterMap(mapOpenView.Valid, mapOpenView.Target == cam.Target,
+                mapOpenView.Mode == currentCameraMode, mapOpenView.PitchRad, mapOpenView.HdgRad, stockPitch, stockHdg, out p, out h);
             FlightCamera.Modes before = sampled ? mapOpenView.AutoMode : cam.autoMode;
             mapAnglesWritten = Math.Abs(p * Mathf.Rad2Deg - viewBeforeMapPitch) > 0.05f
                 || Math.Abs(Mathf.DeltaAngle(h * Mathf.Rad2Deg, viewBeforeMapHdg)) > 0.05f;
@@ -99,6 +181,20 @@ namespace Parsek
                 watchedRecordingIndex, currentCameraMode, p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, cam.Distance,
                 stockPitch * Mathf.Rad2Deg, stockHdg * Mathf.Rad2Deg, before, cam.autoMode, carried,
                 sampled ? "map-open" : "camera"));
+        }
+
+        /// <summary>
+        /// Pure: the angles of the last frame with the map open, unless the target or the mode
+        /// changed since. Stock's own are only the fallback: a new AUTO mode at the exit starts its
+        /// frame blend, which writes the angles back from the parked camera before the watch reads them.
+        /// </summary>
+        internal static bool ChooseAnglesAfterMap(bool valid, bool sameTarget, bool sameMode,
+            float mapOpenPitch, float mapOpenHdg, float stockPitch, float stockHdg, out float pitchRad, out float hdgRad)
+        {
+            bool sampled = valid && sameTarget && sameMode;
+            pitchRad = sampled ? mapOpenPitch : stockPitch;
+            hdgRad = sampled ? mapOpenHdg : stockHdg;
+            return sampled;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

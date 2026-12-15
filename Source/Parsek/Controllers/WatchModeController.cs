@@ -1447,9 +1447,12 @@ namespace Parsek
                     lastFlightViewCameraState.Distance, currentCameraMode));
                 if (mapOn)
                     NoteViewBeforeMap(cam);
-                if (!mapOn && cam != null && hasLastFlightViewCameraState)
+                if (!mapOn && cam != null)
                 {
-                    RestoreZoomAfterMap(cam, live, lastFlightViewCameraState.Distance);
+                    if (!hasLastFlightViewCameraState)
+                        TakeMapOpenViewAsFirst(cam);
+                    RestoreZoomAfterMap(cam, live, hasLastFlightViewCameraState
+                        ? lastFlightViewCameraState.Distance : viewBeforeMapDistance);
                     PlaceViewAfterMap(cam);
                 }
             }
@@ -2017,7 +2020,7 @@ namespace Parsek
             {
                 DisarmPostExitCameraProbe();
                 savedCameraVessel = FlightGlobals.ActiveVessel;
-                savedCameraDistance = FlightCamera.fetch.Distance;
+                savedCameraDistance = ReadShipZoom(FlightCamera.fetch, savedCameraVessel, "watch-entry");
                 // Internal convention: store pitch/hdg in degrees (see TryCaptureCurrentFlightCameraState).
                 savedCameraPitch = FlightCamera.fetch.camPitch * Mathf.Rad2Deg;
                 savedCameraHeading = FlightCamera.fetch.camHdg * Mathf.Rad2Deg;
@@ -2071,6 +2074,8 @@ namespace Parsek
                     $"targetPos={(watchTarget != null ? FormatVector3ForLogs(watchTarget.position) : "?")} " +
                     $"targetBasis={(watchTarget != null ? FormatRotationBasisForLogs(watchTarget.rotation) : "basis=?")}");
             }
+            if (!switching)
+                PlaceEntryViewUnderMap();
             RememberCurrentWatchCameraState();
             watchEntryClassUnread = !switching && ReadFreshWatchOrbitClass(gs) == WatchOrbitClass.Unknown;
             watchEntryUnreadFrames = 0;

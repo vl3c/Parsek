@@ -736,7 +736,7 @@ Lanes per family (rows) per timeline operation (columns).
 | UiAction | 82 | GUI 28, VN 11, RLH 9, RFF 6, KB 4, RW 4, RSC 3, EVA 2, LF 2, TL 2 +10 |
 | KscAction | 76 | RW 21, L 10, CS 7, RSQ 5, KB 4, PADX 3, QL 3, STR 3, CT 2, GUI 2 +13 |
 | InvokeRewind | 75 | RF 25, QL 6, RB 5, RW 5, S 5, CI 4, VN 3, LAB 2, RFK 2, RFN 2 +15 |
-| CaptureScreenshot | 67 | GUI 28, TP 9, KB 4, RSC 3, WL 3, FW 2, GGH 2, L 2, RW 2, TL 2, KD 1 +9 |
+| CaptureScreenshot | 71 | GUI 28, TP 9, FW 4, KB 4, RSC 3, WL 3, GGH 2, L 2, RW 2, TL 2 +12 |
 | EvaExit | 64 | EVA 20, CX 4, RW 4, SEAT 4, MRW 3, RF 3, RLH 3, FLG 2, GGH 2, QL 2 +16 |
 | AnswerMergeDialog | 59 | RF 18, S 5, CI 4, QL 4, RW 4, RB 2, RFK 2, RFN 2, RFQ 2, AJ 1 +15 |
 | SealSlot | 50 | RVR 19, IR 7, H 5, GUI 3, MINE 3, RF 3, RS 2, AST 1, LSD 1, QL 1 +5 |
@@ -746,7 +746,7 @@ Lanes per family (rows) per timeline operation (columns).
 | ExportRenderManifest | 42 | V 39, B 1, FAR 1, H 1 |
 | KscMarkerRecover | 38 | RW 18, RLH 5, RSQ 4, CT 2, WTT 2, CI 1, CPR 1, CRP 1, EVA 1, RS 1 +2 |
 | EnterMapView | 34 | TP 7, FW 6, MRW 3, V 3, GUI 2, RF 2, SLM 2, GS 1, H 1, KEY 1, LF 1 +5 |
-| ExitMapView | 32 | FW 16, GUI 2, MRW 2, RF 2, V 2, GS 1, H 1, KEY 1, LF 1, MAPBR 1 +3 |
+| ExitMapView | 34 | FW 18, GUI 2, MRW 2, RF 2, V 2, GS 1, H 1, KEY 1, LF 1, MAPBR 1 +3 |
 | ReadVesselResources | 32 | MINE 14, IR 5, LAB 3, RVR 3, AST 1, CI 1, LSD 1, RC 1, RCN 1, RLH 1 +1 |
 | FarWatch | 31 | FW 31 |
 | SimulateStockSwitchClick | 29 | FLY 4, S 4, EVA 3, RLH 3, CI 2, MINE 2, ASR 1, FAR 1, FW 1, GS 1 +7 |

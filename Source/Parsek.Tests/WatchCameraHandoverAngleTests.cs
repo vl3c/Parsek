@@ -168,16 +168,68 @@ namespace Parsek.Tests
             finally { System.Globalization.CultureInfo.CurrentCulture = saved; }
         }
 
+        // catches: the angles stock holds at the exit written instead of the map-open ones. A new
+        // AUTO mode there starts stock's frame blend, which reads them back off the parked camera.
+        [Fact]
+        public void MapExit_WritesTheMapOpenAngles_NotStocks()
+        {
+            float p, h;
+            Assert.True(WatchModeController.ChooseAnglesAfterMap(true, true, true, 0.2f, 1.1f, -0.7f, 2.4f, out p, out h));
+            Assert.Equal(0.2f, p);
+            Assert.Equal(1.1f, h);
+            foreach (var c in new[] { new[] { false, true, true }, new[] { true, false, true }, new[] { true, true, false } })
+            {
+                Assert.False(WatchModeController.ChooseAnglesAfterMap(c[0], c[1], c[2], 0.2f, 1.1f, -0.7f, 2.4f, out p, out h));
+                Assert.Equal(-0.7f, p);
+                Assert.Equal(2.4f, h);
+            }
+        }
+
+        // catches: the first map close of a watch started with the map open showing stock's 30 m,
+        // or the 150 km stock parks the camera at.
+        [Theory]
+        [InlineData(true, 50f, 50f)]
+        [InlineData(true, 84.7f, 84.7f)]
+        [InlineData(true, 150000f, 50f)]
+        [InlineData(true, float.NaN, 50f)]
+        [InlineData(true, 0f, 50f)]
+        [InlineData(false, 84.7f, 50f)]
+        public void MapExit_FirstFlightView_TakesTheZoomTheWatchWrote(bool sampled, float mapOpen, float expected)
+        {
+            Assert.Equal(expected, WatchModeController.FirstFlightViewZoom(sampled, mapOpen, 150000f));
+        }
+
+        // catches: the ship's zoom read off the camera while the map has it parked 150 km out, so
+        // the watch's end leaves the ship's camera there (archived FW-21, FW-36, FW-5).
+        [Fact]
+        public void SourceGate_ShipZoomIsNeverTheParkedOne()
+        {
+            string src = Read("WatchModeController.cs");
+            string exit = Read("WatchModeController.MapExitView.cs");
+            Assert.Contains("savedCameraDistance = ReadShipZoom(FlightCamera.fetch, savedCameraVessel,", src);
+            Assert.DoesNotContain("savedCameraDistance = FlightCamera.fetch.Distance;", src);
+            string far = Body(Read("FarWatchController.cs"), "private void SaveShipCamera()");
+            Assert.Contains("dist = host.ReadShipZoomForFarWatch(cam, ship);", far);
+            Assert.DoesNotContain("cam.Distance", far);
+            InOrder(Body(exit, "internal float ReadShipZoom("), "if (!ReadMapViewEnabledCore())", "return cam.Distance;",
+                "shipZoomVessel == ship", "known ? shipZoom : StockMapExitZoom(cam, ship)");
+            // Only with the map closed, and only off a real ship.
+            InOrder(Body(exit, "internal void SampleMapOpenView()"), "if (!ReadMapViewEnabledCore())", "NoteShipZoom(cam);",
+                "return;", "if (!IsWatchingGhost)");
+            InOrder(Body(exit, "private void NoteShipZoom("), "FlightCamera.TargetMode.Vessel", "CameraDrone.Is(v)", "shipZoom = cam.Distance;");
+        }
+
         [Fact]
         public void SourceGate_MapExitWiring()
         {
             string src = Read("WatchModeController.cs");
             string exit = Read("WatchModeController.MapExitView.cs");
             InOrder(Body(src, "private void TrackWatchMapViewCamera()"),
-                "NoteViewBeforeMap(cam);", "RestoreZoomAfterMap(cam, live,", "PlaceViewAfterMap(cam);",
+                "NoteViewBeforeMap(cam);", "if (!mapOn && cam != null)", "if (!hasLastFlightViewCameraState)", "TakeMapOpenViewAsFirst(cam);",
+                "RestoreZoomAfterMap(cam, live,", "viewBeforeMapDistance);", "PlaceViewAfterMap(cam);",
                 "TickViewAfterMapCheck(cam, mapOn);", "lastFlightViewCameraState = state;");
             InOrder(Body(exit, "private void PlaceViewAfterMap("),
-                "TryReframeBetweenAutoModes(", "cam.camPitch = p;", "cam.camHdg = h;", "SetNearForLerpDone(cam);",
+                "ChooseAnglesAfterMap(", "TryReframeBetweenAutoModes(", "cam.camPitch = p;", "cam.camHdg = h;", "SetNearForLerpDone(cam);",
                 "nearFrameCarryPending = false;", "host.NoteViewPlacedAfterMapForWatch();", "PlaceCameraAtItsDistance(");
             Assert.Contains("cam.SetDistanceImmediate(cam.Distance);", exit);
             // After the far watch's eases and turns wrote the frame's angles.
@@ -214,7 +266,15 @@ namespace Parsek.Tests
             string enter = Body(src, "internal void EnterWatchMode(int index)");
             InOrder(enter, "TryReadCameraPivotRotation(out switchPivotRotation)",
                 "ResolveSwitchCameraStateForGhost(switchCameraState, gs, preserveMode: true)",
-                "WriteCameraPivotRotation(switchPivotRotation)");
+                "WriteCameraPivotRotation(switchPivotRotation)", "if (!switching)", "PlaceEntryViewUnderMap();");
+
+            // A step to another ghost: the near-ground answer is the new ghost's before the held
+            // frame is picked, or stock's next read flips the frame under the ease just started.
+            InOrder(Body(frame, "private void PlaceNearWatchViewAfterModeChange("),
+                "RefreshNearGroundForFree();", "held = ResolveNearHeldMode();", "TryStartNearModeEase(");
+            // The far watch's twin: the flip in the toggle's own read owes no carry, which would stop the ease.
+            InOrder(Body(Read("FarWatchController.CameraCarry.cs"), "internal bool ApplyWatchCameraModeToggle("),
+                "GetAutoModeForVessel(active)", "holdStartCarryPending = false;", "WatchCameraModeEase.Start(");
 
             // The ship's own frame, blend done, before the saved angles are written.
             InOrder(Body(src, "private void RestoreCameraAfterWatchExit("),
@@ -262,9 +322,14 @@ namespace Parsek.Tests
             {
                 if (src[i] == '{') depth++;
                 else if (src[i] == '}' && --depth == 0)
-                    return src.Substring(start, i - start + 1);
+                    return WithoutCommentLines(src.Substring(start, i - start + 1));
             }
-            return src.Substring(start);
+            return WithoutCommentLines(src.Substring(start));
+        }
+
+        private static string WithoutCommentLines(string code)
+        {
+            return string.Join("\n", Array.FindAll(code.Split('\n'), l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));
         }
     }
 }

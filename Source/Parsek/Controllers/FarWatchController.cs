@@ -2365,7 +2365,7 @@ namespace Parsek
             FarWatchShipCameraSource source = FarWatchReturnChecks.ChooseShipCameraSource(watchEntry, liveOnShip);
             if (source == FarWatchShipCameraSource.LiveCamera)
             {
-                dist = cam.Distance;
+                dist = host.ReadShipZoomForFarWatch(cam, ship);
                 pitchDeg = cam.camPitch * Mathf.Rad2Deg;
                 hdgDeg = cam.camHdg * Mathf.Rad2Deg;
             }

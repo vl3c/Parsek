@@ -63,8 +63,8 @@ id = "MRW-5-rewatch-jump"
 #      FLOWN GREEN 2026-12-14 (was owed a flight): the deorbit to a 25 km periapsis sits near stock's 0.01 atm limit, so the
 #      back switch may come at the deorbit burn or later in the reentry.
 #   7. The map opened and closed during the watch keeps the view (design-far-watch.md 7.7, todo
-#      WATCH-MAP-EXIT-LOSES-VIEW, owner report 2026-12-15 20:41Z). ADDED 2026-12-15, NOT YET
-#      FLOWN: after the long jump's arrival, M and back in Horizon, then V (`Rewatch op=probe
+#      WATCH-MAP-EXIT-LOSES-VIEW, owner report 2026-12-15 20:41Z). ADDED 2026-12-15, FLOWN
+#      GREEN `2026-12-15_2202`: after the long jump's arrival, M and back in Horizon, then V (`Rewatch op=probe
 #      check=vkey`, the lane's one press) and M and back in Free. Some frames after each exit
 #      `Watch camera view after the map:` compares the pitch, heading, zoom and mode with the ones
 #      before the map opened: `turnDeg=0.0 ... changed=none`. The zoom here is 30 m, stock's own
@@ -119,16 +119,20 @@ steps = [
   { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
   # 1x after the arrival: the far watch keeps following. M and back in Horizon, V, M and back in Free.
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+1}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-horizon-before-map" }, expect = "OK" },
   { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+3}", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "ExitMapView",                                                                   expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+5}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-horizon-after-map" }, expect = "OK" },
   { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },   label = "v1",    expect = "OK", budget = 60 },
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+8}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-free-before-map" }, expect = "OK" },
   { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+10}", maxRate = "1" },              expect = "OK", budget = 60 },
   { cmd = "ExitMapView",                                                                   expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+11}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-free-after-map" }, expect = "OK" },
   { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
   { cmd = "SaveGame",          args = { name = "mrw5-after" },                             expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },

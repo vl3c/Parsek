@@ -196,6 +196,7 @@ steps = [
   { cmd = "RecordingState",                                                       expect = "OK" },
   { cmd = "RecordingState",                                                       expect = "OK" },
   { cmd = "RecordingState",                                                       expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf8-before-map" }, expect = "OK" },
   { cmd = "EnterMapView",                                                         expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                       expect = "OK" },
   { cmd = "RecordingState",                                                       expect = "OK" },
@@ -207,6 +208,7 @@ steps = [
   { cmd = "RecordingState",                                                       expect = "OK" },
   { cmd = "ExitMapView",                                                          expect = "OK" },
   { cmd = "RecordingState",                                                       expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf8-after-map" }, expect = "OK" },
   # The session is concluded rather than abandoned, so the run leaves a save a later lane
   # can read and the merge tail is exercised once more on this host.
   { cmd = "AnswerMergeDialog", args = { choice = "merge" },                       expect = "OK", budget = 120 },
@@ -253,7 +255,8 @@ required = [
   # (todo WATCH-CAMERA-TRANSITIONS-2026-12-15, added 2026-12-15).
   "Watch camera zoom restored after the map: rec=#[0-9]+ distance=50\\.0 stockDistance=30\\.0",
   # And the same pitch and heading with it, the camera already in its place some frames after the
-  # exit (todo WATCH-MAP-EXIT-LOSES-VIEW, added 2026-12-15, not yet flown).
+  # exit (todo WATCH-MAP-EXIT-LOSES-VIEW, added 2026-12-15, flown green
+  # `2026-12-15_2225`).
   "Watch camera view after the map: rec=#[0-9]+ mode=Free [^\\n]*distance=50\\.0>50\\.0 turnDeg=0\\.0 cameraAt=(?:49|50)\\.[0-9] changed=none",
   # ADDED 2026-12-04 (RE-AIMED block in the header). The near watch's own entry line
   # (`WatchModeController`, tag CameraFollow) with the distance its gate read, pinned to
