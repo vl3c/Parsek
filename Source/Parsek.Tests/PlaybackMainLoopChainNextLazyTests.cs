@@ -129,6 +129,30 @@ namespace Parsek.Tests
             }, transcript);
         }
 
+        /// <summary>Todo SEAM-DOUBLE-GHOST: the loop's own cleanup asks whether the next piece's ghost is
+        /// drawn, not whether it is built: one still in its first-frame hide leaves the old ghost up.</summary>
+        [UnityEntryFact]
+        public void EndedSlot_KeepsItsGhostWhileTheContinuationIsHidden_AndFreesItWhenItIsShown()
+        {
+            var trajs = new List<IPlaybackTrajectory> { Traj("h0", 100, 1000), Traj("c1", 1000, 2000) };
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+            engine.IsGhostHeld = idx => false;
+            engine.MarkCompletionFiredForTesting(0);
+            engine.ghostStates[0] = new GhostPlaybackState { ghost = FakeLoadedGhost(), vesselName = "V-h0" };
+            engine.ghostStates[1] = new GhostPlaybackState
+                { ghost = FakeLoadedGhost(), deferVisibilityUntilPlaybackSync = true };
+
+            RunEntry(engine, 0, trajs, Flags("h0", 2000), Ctx(1000.02));
+            Assert.True(engine.HasGhost(0));
+            RunEntry(engine, 0, trajs, Flags("h0", 2000), Ctx(1000.04));
+            Assert.True(engine.HasGhost(0));
+
+            engine.ghostStates[1].deferVisibilityUntilPlaybackSync = false;
+            RunEntry(engine, 0, trajs, Flags("h0", 2000), Ctx(1000.06));
+            Assert.False(engine.HasGhost(0));
+        }
+
         [UnityEntryFact]
         public void InRangeSlot_StillResolvesTheContinuation_AndIsShadowedByIt()
         {
