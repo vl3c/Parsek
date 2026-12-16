@@ -27,6 +27,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 "orchestrator: every node OnSave writes is produced by a covered type's own codec",
             ["Parsek.LiveVesselSnapshot"] =
                 "SaveOrbitToNode writes a stock ORBIT node for a spawn, which stock KSP reads, not Parsek",
+            ["Parsek.FileIOUtils"] =
+                "file I/O only: SaveConfigNodeInPlace writes the node it is handed and owns no persisted fields",
         };
 
         private static readonly string[] Prefixes = { "Save", "Load", "Serialize", "Deserialize", "TryLoad" };
