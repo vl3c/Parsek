@@ -725,6 +725,8 @@ Not tried yet:
   `launchedFrom` field.
 - **CustomBarnKit, Strategia, Contract Configurator** - untested with the career ledger (todo T43).
 - **Physics range mods** - the ghost map vessel guard is not checked on a modded install.
+- **Planet packs, other star systems and interstellar engines** - ranked for later analysis
+  (2026-12-16, nothing built): [`docs/dev/plans/planet-mod-support-priority.md`](dev/plans/planet-mod-support-priority.md).
 
 ---
 
