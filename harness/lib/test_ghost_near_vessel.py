@@ -62,7 +62,7 @@ class GhostPairBowTests(unittest.TestCase):
             self.spec = tomllib.load(fh)
         self.item = dict(self.spec["expectations"]["logContracts"][ghostbow.KEY][0], fromUT=self.START)
 
-    def _log(self, dip, push=0.0, pairs=11, ghost="bce61cff83dd"):
+    def _log(self, dip, push=0.0, pairs=11, ghost="bce61cff83dd494ab21f6b6cb130b41d"):
         # 30 lines a second: a slow drift, an optional long push, and the chord's dip per pair.
         out = []
         for i in range(int(pairs * 3.0 * 30) + 1):
@@ -73,8 +73,8 @@ class GhostPairBowTests(unittest.TestCase):
         return "\n".join(out)
 
     def _judge(self, text):
-        return hlib.evaluate_expectations(
-            {"logContracts": {ghostbow.KEY: [self.item]}}, 0, text).mismatches
+        return list(hlib.evaluate_expectations(
+            {"logContracts": {ghostbow.KEY: [self.item]}}, 0, text).mismatches)
 
     def test_the_bob_is_red_and_the_curve_with_a_real_push_is_green(self):
         self.assertEqual([], self._judge(self._log(0.0, push=0.53)))
