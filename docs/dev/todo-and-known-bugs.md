@@ -46,6 +46,38 @@ Left as is:
 - The vessel pid cache is still dropped at the start of each frame. It is a set cleared and refilled in place, so it makes no garbage, and no single event was found that covers every way `FlightGlobals.Vessels` and the ghost map vessel set change, so keeping it across frames could not be shown correct.
 - The freeze itself is not proven gone: the numbers above are the pass in a test host, not a frame in KSP.
 
+## ~~GHOST-REMOVAL-LEAKS~~: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, flown red and green in H36; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
+
+Unity does not free a material, mesh or texture with the GameObject that draws it. Each builder kept (or did not keep) its own list of what to free.
+
+- B1, confirmed by reading every `new Material` / `.material` / `new Mesh` / `new Texture2D` site: the heat, clip heat, rest-state, nozzle glow, light, colour changer, painted-variant and stretched ReStock line copies were on no list, so every rebuild of a ghost (loop, zone, rewind, hand-over) left them behind. Space Center ghosts also left the Waterfall light, smoke tint and fairing mesh copies. The sphere fallback and the fake parachute freed a fresh copy made by reading `Renderer.material` and left the one they drew with.
+- B2, confirmed by reading: `DestroyGhostResources` freed `state.materials`, the smoke tint copy among them, before it detached the live smoke to hang on for 8 s.
+- B6, confirmed in a log: the "FX placement" line shared its rate-limit key (`ghost-build-<part>`) with the "FX parent align" line written just before it. The 2026-12-16 Steam log holds 46 align lines and 0 placement lines.
+
+Fix: `GhostAssetOwner` (`Ghost/GhostAssetOwner.cs`), a component on the ghost root, holds every material, mesh and texture made for that ghost and destroys them in its `OnDestroy`, so every way a ghost goes frees them and no removal path keeps a list. Only registered copies are ever destroyed, never a prefab or session-cached one. What leaves or comes back on its own (smoke left to linger, a held part, a fake parachute, dust, jetpack puff, explosion pieces) has its own owner; `DetachAndLingerParticleSystems` hands the trail the material it draws with, which is freed when the trail ends. Each per-part build diagnostic has its own rate-limit key.
+
+Gates: `GhostAssetOwnershipGateTests` reads the IL of Parsek.dll and reds on any production method that makes such an asset itself and is not on its keyed list (session caches and makers whose caller registers the result), and pins the attach and hand-over order and that a fairing shell's meshes are registered where they are made; `GhostBuildDiagnosticKeyTests`. Live: three `PlaybackFidelity` cells in `InGameTests/GhostRemovalLeakInGameTests.cs` (H36, `total=11`): the count of live materials, meshes and textures over 50 rebuilds (the ghost carries a closed fairing), the lingering smoke's material while it hangs and after it ends, and the materials of a ghost kerbal's held part when the hold ends. They use only members that exist before the fix, so the same file reds on an unfixed build.
+
+Looked at and not changed, because they do not reproduce:
+
+- B4 (`explosionFired` kept across `ClearLoadedVisualReferences`): relied on. A loop in its pause window that reloads must hide the parts again without a second explosion; a loop restart and a watch reset clear the flag.
+- B5 (engine / RCS infos of a part that draws nothing): no part gets there. The part sweeps built 797 stock and 1548 modded part ghosts, each "1/1 parts with visuals", and 300 archived runs and the 2026-12-16 Steam log hold no "no mesh" line.
+- B7 (a child emitter that keeps creating particles): `KSPParticleEmitter` switches its own particle system's emission off when it wakes, and Parsek never switches it on again.
+
+Flown 2026-12-16 on stock-minimal, one attempt each, the same test file in both builds. Unfixed is main 0df7ca53fa plus that file (`2026-12-16_2104`, PARSEK-FAIL `total=11 passed=8 failed=3`, only these three cells red); fixed is 3a85a60b90 (`2026-12-16_2106`, PASS `total=11 passed=11`).
+
+- 50 rebuilds of the nine-part ghost: live materials 5957 -> 6507 (+550, 11 per ghost) unfixed, 5924 -> 5924 fixed. Meshes -1 and textures 0 in both: main already freed a fairing shell's meshes on this removal path, so no flight showed the mesh count red. The proof there is the IL check, which reds with either shell builder's registration removed, and the cell's demand that the ghost has a shell (2 meshes).
+- Smoke left behind (turboJet): its material gone at once unfixed; fixed, drawn with it until the trail ended, then freed.
+- Held part (noseCone, BlackAndWhite): its 1 material left behind after the hold ended unfixed, 0 left fixed, and still alive while the part was drawn off its ghost.
+
+---
+
+## CODEC-GOLDEN-TEST-INTERMITTENT: one ledger codec test fails now and then in a full xUnit run [FILED 2026-12-16; OPEN, cause unknown; tests, low]
+
+`GameActionCodecGoldenTests.Write_IsTheExactPinnedKeyValueSequence` failed in full runs on 2026-12-01, 2026-12-12 and 2026-12-16 (branches of unrelated work) and passes when run alone. Not looked into.
+
+---
+
 ## ~~REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM~~: a rewind or Re-Fly could fail to start because another program was reading its fresh save copy [FILED and FIXED 2026-12-16 from two failed 1.0.5 release test runs, branch `fix-rewind-save-lock-retry` (1.0.5); xUnit `FileIOUtilsInPlaceSaveTests`; rewind, small]
 
 What: Rewind-to-Launch and Re-Fly copy a save to the saves root and rewrite it in place a moment later. Stock `ConfigNode.Save` opens the file with `FileShare.None`, so a reader that another program has on the fresh copy fails the open with a sharing violation. In the game the rewind then does not start, with only an Error line in KSP.log. Not seen in a player log; found because the full xUnit suite lost one test in each of two runs (`ReFlySaveScrubTests`, `RewindLoggingTests`), and console logs under `logs/console` carry the same exception since 2026-12-05.

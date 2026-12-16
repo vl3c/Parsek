@@ -127,6 +127,8 @@ namespace Parsek
             }
 
             var root = new GameObject(rootName);
+            // Attached while the root is active, so its OnDestroy runs even for a ghost never shown.
+            GhostAssetOwner.Attach(root);
             root.SetActive(false);
 
             return new PendingGhostVisualBuild
@@ -1043,21 +1045,16 @@ namespace Parsek
             {
                 Material[] slots = renderers[r].sharedMaterials;
                 if (slots == null || slots.Length == 0 || slots[0] == null) continue;
-                var clone = new Material(slots[0]);
-                bool any = false;
+                Material clone = null;
                 for (int t = 0; t < data.stretchTextures.Length; t++)
                 {
                     string property = data.stretchTextures[t];
-                    if (string.IsNullOrEmpty(property) || !clone.HasProperty(property)) continue;
+                    if (string.IsNullOrEmpty(property) || !slots[0].HasProperty(property)) continue;
+                    if (clone == null) clone = GhostAssetOwner.CopyMaterial(slots[0], renderers[r]);
                     clone.SetTextureScale(property, scale);
                     clone.SetTextureOffset(property, offset);
-                    any = true;
                 }
-                if (!any)
-                {
-                    Object.Destroy(clone);
-                    continue;
-                }
+                if (clone == null) continue;
                 slots[0] = clone;
                 renderers[r].materials = slots;
                 written++;
@@ -2054,7 +2051,8 @@ namespace Parsek
                 Shader shader = Shader.Find("KSP/Emissive/Diffuse");
                 if (shader != null)
                 {
-                    Material mat = new Material(shader);
+                    GhostAssetOwner.Attach(ghost);
+                    Material mat = GhostAssetOwner.NewMaterial(shader, ghost.transform);
                     mat.color = color;
                     mat.SetColor("_EmissiveColor", color);
                     renderer.material = mat;

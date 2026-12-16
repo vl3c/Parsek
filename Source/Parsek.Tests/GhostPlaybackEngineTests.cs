@@ -3366,7 +3366,6 @@ namespace Parsek.Tests
                 fidelityReduced = true,
                 distanceLodReduced = true,
                 simplified = true,
-                materials = new List<Material>(),
                 partTree = new Dictionary<uint, List<uint>> { [1] = new List<uint> { 2, 3 } },
                 logicalPartIds = new HashSet<uint> { 1, 2, 3 },
                 engineInfos = new Dictionary<ulong, EngineGhostInfo> { [1] = new EngineGhostInfo() },
@@ -3391,7 +3390,6 @@ namespace Parsek.Tests
             Assert.NotNull(state.partTree);
             Assert.NotNull(state.logicalPartIds);
             Assert.Contains(2u, state.logicalPartIds);
-            Assert.Null(state.materials);
             Assert.Null(state.engineInfos);
             Assert.Null(state.rcsInfos);
             Assert.Null(state.audioInfos);

@@ -27,6 +27,9 @@ namespace Parsek
             var col = canopy.GetComponent<Collider>();
             if (col != null) col.enabled = false;
 
+            // Its own owner: a canopy goes and comes back while its ghost lives on.
+            GhostAssetOwner.Attach(canopy);
+
             // Scale: wide and flat (parachute dome shape)
             canopy.transform.SetParent(partTransform, false);
             canopy.transform.localPosition = new Vector3(0f, 4f, 0f); // above the part
@@ -39,7 +42,7 @@ namespace Parsek
                 Shader shader = Shader.Find("KSP/Emissive/Diffuse");
                 if (shader != null)
                 {
-                    Material mat = new Material(shader);
+                    Material mat = GhostAssetOwner.NewMaterial(shader, canopy.transform);
                     mat.color = new Color(1f, 0.6f, 0.2f, 1f);
                     mat.SetColor("_EmissiveColor", new Color(1f, 0.6f, 0.2f, 0.3f));
                     renderer.material = mat;

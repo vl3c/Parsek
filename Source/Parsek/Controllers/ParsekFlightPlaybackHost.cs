@@ -23,7 +23,6 @@ namespace Parsek
         /// <summary>Above this altitude, skip the per-frame terrain clamp (no terrain risk in flight).</summary>
         const double TerrainClampAltitudeLimit = 10000;
 
-        private List<Material> previewGhostMaterials = new List<Material>();
 
         private GhostPlaybackState previewGhostState;
 
@@ -801,15 +800,6 @@ namespace Parsek
 
             if (previewGhostState != null)
             {
-                if (previewGhostState.materials != null)
-                {
-                    for (int i = 0; i < previewGhostState.materials.Count; i++)
-                    {
-                        if (previewGhostState.materials[i] != null)
-                            UnityEngine.Object.Destroy(previewGhostState.materials[i]);
-                    }
-                }
-
                 if (previewGhostState.engineInfos != null)
                 {
                     foreach (var info in previewGhostState.engineInfos.Values)
@@ -826,21 +816,9 @@ namespace Parsek
                                 UnityEngine.Object.Destroy(info.particleSystems[i].gameObject);
                 }
 
-                host.engine.DestroyReentryFxResources(previewGhostState.reentryFxInfo);
-
                 GhostPlaybackLogic.DestroyAllFakeCanopies(previewGhostState);
                 previewGhostState = null;
             }
-            else if (previewGhostMaterials != null)
-            {
-                // Sphere fallback path — no GhostPlaybackState
-                for (int i = 0; i < previewGhostMaterials.Count; i++)
-                {
-                    if (previewGhostMaterials[i] != null)
-                        UnityEngine.Object.Destroy(previewGhostMaterials[i]);
-                }
-            }
-            previewGhostMaterials.Clear();
             previewRecording = null;
             ParsekFlight.ClearPreviewRecordingForTailLift();
 

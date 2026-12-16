@@ -384,7 +384,7 @@ namespace Parsek
                 srcPartLocalPos, srcPartLocalRot, srcFxTransform.forward, srcFxTransform.up,
                 ghostPartLocalPos, ghostPartLocalRot, ghostFxParent.forward, ghostFxParent.up);
 
-            ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"fx-parent-align-{partName}",
                 $"    [DIAG] FX parent align '{partName}' midx={moduleIndex} " +
                 $"type={fxKind} transform='{transformName}' {diagnostic} " +
                 $"srcLocalRot={srcFxTransform.localRotation.eulerAngles} parentLocalRot={ghostFxParent.localRotation.eulerAngles}", 60.0);
@@ -455,7 +455,7 @@ namespace Parsek
                 fxPartLocalPos, fxPartLocalRot, fxTransform.forward, fxTransform.up);
 
             string safeAssetName = string.IsNullOrEmpty(fxAssetName) ? "<none>" : fxAssetName;
-            ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"fx-placement-{partName}",
                 $"    [DIAG] FX placement '{partName}' midx={moduleIndex} " +
                 $"type={fxKind} transform='{transformName}' asset='{safeAssetName}' " +
                 $"cfgOffset={configuredLocalOffset} cfgRot={configuredLocalRotation.eulerAngles} hasCfgRot={hasConfiguredLocalRotation} " +
