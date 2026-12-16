@@ -10,7 +10,8 @@ Not released yet.
 
 ### Space Center and career
 
-- **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.
+- **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
+  a reserved kerbal is also freed on time while you are in flight.
 
 ## 1.0.5
 
