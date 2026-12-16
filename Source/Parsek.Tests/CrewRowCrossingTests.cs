@@ -341,6 +341,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void APatchAFlightTreeDeferred_IsMadeAtTheFirstRowAfterTheTreeIsGone()
+        {
+            CareerSaveFixture.Reset();
+            Career(() =>
+            {
+                Funds(90.0, 500f);
+                Flight("a", Jeb, 100.0, 400.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 200.0, 400.0, KerbalEndState.Recovered);
+                Flight("c", Jeb, 300.0, 400.0, KerbalEndState.Recovered);
+            });
+            bool recording = true;
+            GameStateRecorder.HasActiveUncommittedTreeProviderForTesting = () => recording;
+            var run = new FlightClockRun();
+            run.LoadAt(50.0);
+            run.Frame(90.0);
+            run.Frame(100.0);
+            recording = false;
+            run.Frame(200.0);
+            run.Frame(300.0);
+            Assert.Equal(new[] { 90.0, 200.0 }, run.Recalculated);
+            Assert.Equal(new[] { 100.0, 300.0 }, run.Passed);
+        }
+
+        [Fact]
         public void PoolMoved_ReadsTheLastPatch()
         {
             var reference = new StockPoolReferenceState(StockPool.Funds);

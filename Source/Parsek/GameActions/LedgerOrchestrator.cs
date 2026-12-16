@@ -221,6 +221,9 @@ namespace Parsek
         // A commit walk inside OnLoad left its KSP patch to the load's own walk; see
         // RecalculateAndPatchAfterCommit and PayOwedLoadCommitPatch.
         private static bool loadCommitPatchOwed;
+        // The last recalculation left the game unpatched (a flight tree was open); see
+        // ClockPassesCrewRowsOnly.
+        private static bool lastPatchDeferred;
 
         private const double InitialResourceBaselineMaxUtSeconds = 1.0;
 
@@ -389,6 +392,7 @@ namespace Parsek
             committedFutureActionIdsAtLastPatch.Clear();
             committedFutureSnapshotValid = false;
             loadCommitPatchOwed = false;
+            lastPatchDeferred = false;
         }
 
         /// <summary>Reset all state for testing.</summary>
@@ -431,6 +435,7 @@ namespace Parsek
             committedFutureSnapshotValid = false;
             clockAdvanceRecalcInProgress = false;
             loadCommitPatchOwed = false;
+            lastPatchDeferred = false;
             ParsekLog.Verbose(Tag, "ResetForTesting: all state cleared");
         }
 

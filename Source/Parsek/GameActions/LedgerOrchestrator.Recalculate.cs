@@ -642,6 +642,7 @@ namespace Parsek
                         deadlineClockUT,
                         reFlyDiscard);
             }
+            lastPatchDeferred = !string.IsNullOrEmpty(patchDeferralReason);
             timing.Mark(RecalculationPhase.Patch);
 
             // #391 / cutoff-cache follow-up: rebuild committedScienceSubjects from
@@ -1951,11 +1952,13 @@ namespace Parsek
                 return ResolveRescueFlightEndUT(Ledger.Actions, rescue, IsCommittedRowRecording, recordingInfo);
             }, row => kerbalsModule != null
                 && kerbalsModule.ReachedAssignmentLeavesSlots(row.KerbalName, currentUT));
-            // A patch at this clock would file the difference as a stock pool adjustment dated
-            // here. While a flight tree defers the patch there is none to make.
-            if (why == null && GetKspPatchDeferralReason() == null
-                && KspStatePatcher.LivePoolsMovedSinceLastPatch())
-                why = "a stock pool moved since the last patch";
+            // While a flight tree defers the patch there is none to make here. Otherwise this
+            // clock's patch would bring the game up to a walk that could not patch, and file a
+            // pool that moved as a stock pool adjustment dated here.
+            if (why == null && GetKspPatchDeferralReason() == null)
+                why = lastPatchDeferred ? "the last patch was deferred"
+                    : KspStatePatcher.LivePoolsMovedSinceLastPatch() ? "a stock pool moved since the last patch"
+                    : null;
             ParsekLog.Verbose(Tag,
                 "Flight clock crossing: window=(" +
                 afterUT.ToString("R", CultureInfo.InvariantCulture) + ", " +
