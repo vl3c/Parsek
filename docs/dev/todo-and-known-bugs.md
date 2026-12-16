@@ -21,6 +21,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## SWITCH-LINK-LOST-AT-COMMIT: flying on with a ship from a saved mission leaves the saved recording without its link to the new one [FILED 2026-12-17, found by lane FW-24 while it was flown for `hitch-flags-garbage`; not caused by it]
+
+What: `FW-24-watch-coasts-to-switch-child` is red on one required line, `IsContinuationOwnershipLeaf: recording A ... switch-continuation branch point`. The watch itself works in all three acts: the ghost coasts and hands over, and every other pattern matches. Red on plain main c56d94b1c6 (run 2026-12-16_2332) and on the branch (run 2026-12-16_2311); last green 2026-12-03_2132.
+
+Why: the player flies on with a ship of a committed mission (Tracking Station Fly). The live tree is a copy of the committed one, and the live copy of the old recording gets the new `ChildBranchPointId`. At the commit `TreeCommitService.AppendLaterFlightsOfVersion4Rows` (#3060, 2026-12-06) keeps the committed old recording whole in place of the live copy (`keptWhole=1`), so the `VesselSwitchContinuation` branch point names the old recording as its parent, but the old recording no longer names the branch point. The produced save of 2026-12-16_2311 holds exactly that pair.
+
+Effect: not yet proven beyond the missing line. To check first: the end spawn of the kept recording, the Re-Fly slot tip, the parent chosen for a third flight of the same ship, and the Missions rows.
+
+Fix (decided, own PR on branch `switch-link-at-commit`): at that commit the kept recording takes the link, only when it has none and only to the branch point that names it as parent; nothing else of it changes. The same rule at load for saves that already hold the pair.
+
+---
+
 ## ~~PLAYBACK-FLAGS-GARBAGE-PER-FRAME~~: the playback flags pass built about 0.8 MB of garbage per frame in a 404-recording career [FILED and FIXED 2026-12-16 from the owner's Steam play log of 2026-12-16 (logs on the owner's PC, `logs/steam-play/2026-12-16_mun-horizon`), branch `hitch-flags-garbage` (1.0.6); xUnit `PlaybackFlagsPassAllocationTests`; not flown; playback, garbage, performance, medium]
 
 Seen: short freezes in flight that line up with garbage collections (KSP's mono stops the game for a whole collection). The per-frame pass `ParsekFlightPlaybackHost.ComputePlaybackFlags` runs over every committed recording, dormant ones included, and allocated for each of them.
