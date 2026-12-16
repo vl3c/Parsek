@@ -658,7 +658,7 @@ namespace Parsek
             }
 
             ParsekLog.VerboseRateLimited("GhostVisual",
-                $"fx-baseline-{partName}-{moduleIndex}",
+                $"fx-baseline-captured-{partName}-{moduleIndex}",
                 $"FX magnitude baselines: '{partName}' midx={moduleIndex} " +
                 $"emitters={capturedEmitters}/{emitters?.Count ?? 0} " +
                 $"systems={baselineSink?.Count ?? 0}", 30.0);

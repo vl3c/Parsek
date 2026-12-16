@@ -132,7 +132,7 @@ namespace Parsek
             }
 
             if (changed > 0)
-                ParsekLog.VerboseRateLimited("GhostVisual", $"smoke-fade-{state.vesselName}",
+                ParsekLog.VerboseRateLimited("GhostVisual", $"smoke-fade-changed-{state.vesselName}",
                     $"Smoke trail fade: ghost \"{state.vesselName}\" body={state.lastInterpolatedBodyName} " +
                     $"alt={state.lastInterpolatedAltitude.ToString("F0", CultureInfo.InvariantCulture)} " +
                     $"density={density.ToString("G4", CultureInfo.InvariantCulture)} " +

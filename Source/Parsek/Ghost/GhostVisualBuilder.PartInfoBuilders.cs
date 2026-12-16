@@ -753,7 +753,7 @@ namespace Parsek
                 return null;
             }
 
-            ParsekLog.VerboseRateLimited("GhostVisual", $"break-subtree-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"break-subtree-resolved-{partName}",
                 $"    Deployable '{partName}' pid={persistentId}: break subtree '{breakName}' " +
                 $"resolved from {resolvedFrom}", 30.0);
             return ghostBreak;

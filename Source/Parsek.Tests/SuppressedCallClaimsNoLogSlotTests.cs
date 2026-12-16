@@ -61,6 +61,8 @@ namespace Parsek.Tests
                 "VerboseRateLimited", "VerboseRateLimitedFactory",
                 "VerboseRateLimitedComposed", "VerboseRateLimitedComposedState",
                 "VerboseOnChange", "VerboseOnChangeFactory", "VerboseOnChangeComposedState",
+                "VerboseRateLimitedInterpolated", "VerboseRateLimitedInterpolatedKey",
+                "VerboseOnChangeInterpolated", "VerboseOnChangeInterpolatedKeys",
                 "TryClaimRateLimitSlot",
             })
                 yield return new object[] { h };
@@ -74,9 +76,22 @@ namespace Parsek.Tests
             const string sub = "UnitTest";
             const string key = "k";
             const string state = "s1";
+            int one = 1;
             Func<string> factory = () => { factoryCalls++; return text; };
             switch (helper)
             {
+                case "VerboseRateLimitedInterpolated":
+                    ParsekLog.VerboseRateLimited(sub, key, $"{factory()}");
+                    break;
+                case "VerboseRateLimitedInterpolatedKey":
+                    ParsekLog.VerboseRateLimited(sub, $"k{one}", $"{factory()}");
+                    break;
+                case "VerboseOnChangeInterpolated":
+                    ParsekLog.VerboseOnChange(sub, key, state, $"{factory()}");
+                    break;
+                case "VerboseOnChangeInterpolatedKeys":
+                    ParsekLog.VerboseOnChange(sub, $"k{one}", $"s{one}", $"{factory()}");
+                    break;
                 case "InfoRateLimited": ParsekLog.InfoRateLimited(sub, key, text); break;
                 case "WarnRateLimited": ParsekLog.WarnRateLimited(sub, key, text); break;
                 case "VerboseRateLimited": ParsekLog.VerboseRateLimited(sub, key, text); break;
