@@ -423,7 +423,7 @@ First real `parity_regen.py run` (2026-12-11, PC): it flew PP-1, PP-2, PP-3, PP-
 - The sea crash (SCR-1), decoupler force (DCF-1), shroud and fire cap rigs have no committed seam verb or lane, and FXC-2 is not built, so their pictures on `p9-y-flights` are the only copy.
 - Deleting the regenerable media is deferred to a later owner call; `parity_regen.py media` lists what is safe.
 
-## ~~MISSION-RENAME-HOVER-SAYS-USED-NAME-REFUSED~~: the Missions tab title hover still says a name in use is refused, but a mission may take any name [FILED 2026-12-11 from the docs sync of the recent rulings; FIXED 2026-12-14, branch `claude/project-thread-4tv4iv` (1.0.6); xUnit `GuiWordingPItemsTests.P9_RenameHovers_StateTheFolderNameRules`; Missions, wording, low]
+## ~~MISSION-RENAME-HOVER-SAYS-USED-NAME-REFUSED~~: the Missions tab title hover still says a name in use is refused, but a mission may take any name [FILED 2026-12-11 from the docs sync of the recent rulings; FIXED 2026-12-14, branch `claude/project-thread-4tv4iv` (1.0.5); xUnit `GuiWordingPItemsTests.P9_RenameHovers_StateTheFolderNameRules`; Missions, wording, low]
 
 What the player sees: hovering a mission title in the Missions tab reads "Double-click to rename (a name in use, or one with = { }, is refused)." (`MissionsWindowUI.MissionHeaderRenameHoverOriginal`). Since PR #3068 (folders by id, owner rule B of 2026-12-07) `MissionGroupLink.RenameMissionGroup` refuses only an empty or invalid name; a used name is taken and only the folder is numbered (`Name #2`). `GuiWordingPItemsTests` pins the words "in use", and `docs/dev/design-gui-inventory.md` row P9 quotes the hover, so the fix rewords the constant, the test and that row together.
 

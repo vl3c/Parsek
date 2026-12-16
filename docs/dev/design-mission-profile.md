@@ -17,6 +17,10 @@ from committed fixtures). Inputs: `docs/dev/research/mission-profile-foundation-
 `MissionStructureListBuilder`), a web survey of real mission profiles (section 13), and two design
 reviews (Opus and Fable, 2026-11-22, section 15).
 
+Owner ruling (Vlad, 2026-12-16): the graphic profile (P4) will not be built; the text profile is
+useful enough and no further Mission Profile work is planned, so P2 to P4 are dropped (roadmap
+Phase 17).
+
 ## 0. Owner request and the UI-surface exception
 
 Owner request (Vlad, 2026-11-22): "it will be in the Missions window, a button to the left of Log

@@ -4,13 +4,6 @@ All notable changes to Parsek are documented here.
 
 ---
 
-## 1.0.6
-
-### Missions
-
-- **The mission title hover no longer says a name in use is refused:** a mission can take any
-  name. (MISSION-RENAME-HOVER-SAYS-USED-NAME-REFUSED)
-
 ## 1.0.5
 
 ### Main menu
@@ -55,6 +48,8 @@ All notable changes to Parsek are documented here.
   you can warp to in a rewatch. (FLAG-PLANT-EVENTS)
 - **A mission can take any name:** if a folder already has it, the folder becomes "Name #2" and the
   mission keeps the typed name. Parsek 1.0.4 shows such a save with no folders. (FOLDERS-BY-ID)
+- **The mission title hover no longer says a name in use is refused:** a mission can take any
+  name. (MISSION-RENAME-HOVER-SAYS-USED-NAME-REFUSED)
 - **The Recordings tab has no hand-made folders any more:** each mission keeps its own, and an
   older save's are folded back into them. (MANUAL-FOLDERS-REMOVED)
 - **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
