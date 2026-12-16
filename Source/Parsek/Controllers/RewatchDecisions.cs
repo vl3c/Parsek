@@ -157,9 +157,18 @@ namespace Parsek
         /// </summary>
         internal const double CountdownSeconds = 10.0;
         internal const double EnteringTimeoutSeconds = 60.0;
+        /// <summary>
+        /// Frames the visit's flight must also have run before the Entering timeout: stock writes
+        /// the flight's first save by frame count (<c>FlightDriver.framesBeforeInitialSave</c>,
+        /// 15), so a long stall right after the load can pass 60 s before that save.
+        /// </summary>
+        internal const int EnteringTimeoutMinFrames = 60;
         /// <summary>The Entering bound when the visit's flight never loads, counted from Entering's start.</summary>
         internal const double EnteringOuterTimeoutSeconds = 300.0;
+        /// <summary>The Rewinding bound, counted from the rewound Space Center's own load.</summary>
         internal const double RewindTimeoutSeconds = 120.0;
+        /// <summary>The Rewinding bound when the rewound scene never loads, counted from the rewind's start.</summary>
+        internal const double RewindOuterTimeoutSeconds = 300.0;
         /// <summary>Frames the rewound Space Center runs before the flight start is requested.</summary>
         internal const int RewoundSceneSettleFrames = 10;
         internal const long DiskHeadroomBytes = 200L * 1024L * 1024L;
@@ -304,17 +313,23 @@ namespace Parsek
         /// The Rewinding wait at the rewound Space Center (5.3): enter once the rewind's own
         /// deferred work is done (the rewind flag, the UT adjustment, the resource patch) and
         /// the scene ran <see cref="RewoundSceneSettleFrames"/> frames; a scene other than the
-        /// Space Center, or the timeout, aborts.
+        /// Space Center, or the timeout, aborts. The timeout is <see cref="RewindTimeoutSeconds"/>
+        /// of real time from the rewound scene's own load (its OnLoad), so the loading screen
+        /// never counts; a scene that never loads is bounded by
+        /// <see cref="RewindOuterTimeoutSeconds"/> from the rewind's start.
         /// </summary>
         internal static RewatchRewindStep DecideRewind(bool sceneLoaded, bool sceneIsSpaceCenter, bool rewinding,
             bool utAdjustmentPending, bool resourceAdjustmentInProgress, int framesInScene,
-            double elapsedRealSeconds)
+            double secondsSinceSceneLoad, double secondsSinceRewindStart)
         {
             if (sceneLoaded && !sceneIsSpaceCenter)
                 return RewatchRewindStep.AbortScene;
-            if (elapsedRealSeconds >= RewindTimeoutSeconds)
+            if (!sceneLoaded)
+                return secondsSinceRewindStart >= RewindOuterTimeoutSeconds
+                    ? RewatchRewindStep.AbortTimeout : RewatchRewindStep.Wait;
+            if (secondsSinceSceneLoad >= RewindTimeoutSeconds)
                 return RewatchRewindStep.AbortTimeout;
-            if (!sceneLoaded || rewinding || utAdjustmentPending || resourceAdjustmentInProgress)
+            if (rewinding || utAdjustmentPending || resourceAdjustmentInProgress)
                 return RewatchRewindStep.Wait;
             return framesInScene >= RewoundSceneSettleFrames ? RewatchRewindStep.Enter : RewatchRewindStep.Wait;
         }
@@ -323,20 +338,21 @@ namespace Parsek
         /// The Entering watchdog (4): a scene other than FLIGHT loaded after the flight start was
         /// requested, or the drone was not adopted within <see cref="EnteringTimeoutSeconds"/>
         /// of real time counted from the flight's own load (its OnLoad), so the loading screen
-        /// never counts; a flight that never loads is bounded by
+        /// never counts, and at least <see cref="EnteringTimeoutMinFrames"/> frames after it; a
+        /// flight that never loads is bounded by
         /// <see cref="EnteringOuterTimeoutSeconds"/> from Entering's start. Either timeout means
         /// the flight start's first save is long past or never coming, so its abort restores
         /// at once (it overrides a deferred leave).
         /// </summary>
         internal static RewatchEnteringCheck DecideEntering(bool otherSceneLoaded, bool flightLoaded,
-            double secondsSinceFlightLoad, double secondsSinceEnteringStart)
+            double secondsSinceFlightLoad, int framesSinceFlightLoad, double secondsSinceEnteringStart)
         {
             if (otherSceneLoaded)
                 return RewatchEnteringCheck.AbortScene;
             if (!flightLoaded)
                 return secondsSinceEnteringStart >= EnteringOuterTimeoutSeconds
                     ? RewatchEnteringCheck.AbortTimeout : RewatchEnteringCheck.Wait;
-            if (secondsSinceFlightLoad >= EnteringTimeoutSeconds)
+            if (secondsSinceFlightLoad >= EnteringTimeoutSeconds && framesSinceFlightLoad >= EnteringTimeoutMinFrames)
                 return RewatchEnteringCheck.AbortTimeout;
             return RewatchEnteringCheck.Wait;
         }

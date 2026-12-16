@@ -3130,10 +3130,30 @@ def _maybe_stop_after_unmet_step(result: "DriveResult", step_id: str, verb: str,
                               "subkind": subkind}
 
 
+def plant_old_file(save_dir: str, rel_path: str,
+                   logger: "HarnessLogger") -> bool:
+    """Write the `relaunchOldFile` of a relaunch step into the run save with an old last
+    write time (hlib.RELAUNCH_OLD_FILE_AGE_SECONDS ago). False, and nothing written, when the
+    save folder is missing or the file already exists."""
+    path = os.path.join(save_dir, *rel_path.split("/"))
+    if not os.path.isdir(save_dir) or os.path.exists(path):
+        logger.warn("Relaunch", "old file NOT planted path=%s (%s)"
+                    % (path, "it exists" if os.path.exists(path) else "no save folder"))
+        return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(hlib.RELAUNCH_OLD_FILE_TEXT)
+    stamp = time.time() - hlib.RELAUNCH_OLD_FILE_AGE_SECONDS
+    os.utime(path, (stamp, stamp))
+    logger.info("Relaunch", "planted an old file between the boots path=%s ageDays=%.0f"
+                % (path, hlib.RELAUNCH_OLD_FILE_AGE_SECONDS / 86400.0))
+    return True
+
+
 def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, verb: str,
                             proc, instance_dir: str, runtime: "Runtime",
                             logger: "HarnessLogger", run_start: float, run_budget: float,
-                            hold: bool, relaunch_fn):
+                            hold: bool, relaunch_fn, save_dir: str):
     """End the boot a met `relaunchAfter` step closed, then start the next one on the SAME
     install. Mode "exit": wait (bounded by hlib.RELAUNCH_EXIT_WAIT_SECONDS and the run
     budget) for the game's own exit; past the bound the tree is killed (KILLED, scope
@@ -3190,6 +3210,9 @@ def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, ver
                                 "stopping the drive" % (boot, exit_code))
         return None
     moved = set_aside_boot_logs(instance_dir, boot, logger)
+    old_file = step.get(hlib.RELAUNCH_OLD_FILE_KEY)
+    if old_file:
+        plant_old_file(save_dir, old_file, logger)
     new_proc, new_watch = relaunch_fn()
     result.boots = boot + 1
     result.proc = new_proc
@@ -3506,7 +3529,9 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             relaunched = _relaunch_between_boots(result, step, step_id, verb, proc,
                                                  instance_dir, runtime, logger, run_start,
                                                  run_budget, hold_plan is not None,
-                                                 relaunch_fn)
+                                                 relaunch_fn,
+                                                 os.path.join(instance_dir, "saves",
+                                                              run_save_name))
             if relaunched is None:
                 return result
             proc, boot_watch = relaunched

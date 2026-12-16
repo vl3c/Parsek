@@ -1769,6 +1769,12 @@ attempt may run KSP more than once on the SAME install, staged once.
   `OK`, the last step, a next step other than a `LoadGame` of the staged save
   (`${runSave}` or the runSaveName), and an `autorun` driver (its env hook would fire the
   batch at every boot).
+- **An old file between the boots.** The optional companion key `relaunchOldFile` on the same
+  step (2026-12-15, MRW-4) names a plain relative path inside the run save; `run.plant_old_file`
+  writes a small file there once the boot's process is down, with a last write time
+  `hlib.RELAUNCH_OLD_FILE_AGE_SECONDS` (30 days) in the past, the shape of a file moved during
+  the previous boot. It is the one thing written between the boots, and never over an existing
+  file.
 - **Between the boots.** `drive_seam` (`_relaunch_between_boots`) moves the finished
   boot's `KSP.log` / `Player.log` aside as `KSP.boot<N>.log` / `Player.boot<N>.log` and
   relaunches through the attempt's own launch path (same exe, env, args, launch spacing,

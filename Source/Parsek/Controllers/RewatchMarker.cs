@@ -12,6 +12,12 @@ namespace Parsek
         Ready,
         Restoring,
         Restored,
+        /// <summary>
+        /// The recovery gave this return point up (6.4): final, never restored from, never
+        /// deleted. A build that does not know the name reads Unknown, which it keeps and
+        /// never restores either.
+        /// </summary>
+        Skipped,
     }
 
     /// <summary>One file of the save folder as the return point lists it.</summary>
@@ -45,11 +51,20 @@ namespace Parsek
         internal const string NodeName = "REWATCH_MARKER";
         internal const string FileNodeName = "FILE";
 
+        /// <summary>
+        /// The recovery rule a marker written by this build is judged by: an unlisted file older
+        /// than the visit does not count (6.4). A marker with no key, or with a number this build
+        /// does not know, is judged by the older, stricter rule: such a file means skip.
+        /// </summary>
+        internal const int CurrentRecoveryRule = 2;
+
         internal RewatchMarkerPhase Phase = RewatchMarkerPhase.Unknown;
         internal string SaveFolder;
         internal string ProcessSessionId;
         internal long StartedUtcTicks;
         internal string MissionTreeId;
+        /// <summary>Key <c>recoveryRule</c>, additive: set when the return point is made, kept as read after; 0 = absent.</summary>
+        internal int RecoveryRule;
         internal readonly List<RewatchFileEntry> Files = new List<RewatchFileEntry>();
 
         internal ConfigNode ToNode()
@@ -62,6 +77,8 @@ namespace Parsek
             n.AddValue("startedUtcTicks", StartedUtcTicks.ToString(ic));
             if (!string.IsNullOrEmpty(MissionTreeId))
                 n.AddValue("missionTree", MissionTreeId);
+            if (RecoveryRule != 0)
+                n.AddValue("recoveryRule", RecoveryRule.ToString(ic));
             for (int i = 0; i < Files.Count; i++)
             {
                 RewatchFileEntry f = Files[i];
@@ -106,6 +123,9 @@ namespace Parsek
             if (long.TryParse(n.GetValue("startedUtcTicks"), NumberStyles.Integer, ic, out ticks))
                 m.StartedUtcTicks = ticks;
             m.MissionTreeId = n.GetValue("missionTree");
+            int rule;
+            if (int.TryParse(n.GetValue("recoveryRule"), NumberStyles.Integer, ic, out rule))
+                m.RecoveryRule = rule;
             ConfigNode[] files = n.GetNodes(FileNodeName);
             for (int i = 0; i < files.Length; i++)
             {
@@ -174,6 +194,13 @@ namespace Parsek
         internal readonly List<string> Delete = new List<string>();
         internal readonly List<string> Unchanged = new List<string>();
         internal readonly List<string> BackupMissing = new List<string>();
+        /// <summary>
+        /// Files the marker does not list whose last write time lies before the visit's start:
+        /// never deleted (6.2). A move or a copy made in the visit keeps the old time
+        /// (File.Move, File.Copy), but so does a file the visit did not create, and the two
+        /// cannot be told apart.
+        /// </summary>
+        internal readonly List<string> LeftAlone = new List<string>();
         /// <summary>Listed files judged unchanged by size and last write time alone (never hashed).</summary>
         internal int StatOnly;
 
@@ -228,7 +255,9 @@ namespace Parsek
         /// <summary>
         /// Pure (6.2): each marker file missing, resized or differing is copied back; a same
         /// file is left alone; a listed <c>Backup/</c> name that is gone is a Warn only; each
-        /// current file the marker does not list is deleted. Paths compare case-blind.
+        /// current file the marker does not list is deleted when it was last written at or after
+        /// <paramref name="visitStartedUtcTicks"/> and left alone when it is older (the default
+        /// leaves nothing alone). Paths compare case-blind.
         /// With <paramref name="trustBefore"/> (the size and time prefilter, 11.16) a current
         /// file that carries no hash is unchanged when <see cref="IsStatTrusted"/> holds; the
         /// default trusts nothing. A file whose content must be decided (present, the recorded
@@ -242,7 +271,7 @@ namespace Parsek
         /// </summary>
         internal static RewatchRestorePlan Compute(IList<RewatchFileEntry> marker, IList<RewatchFileEntry> current,
             long trustBefore = long.MinValue, Func<RewatchFileEntry, RewatchFileEntry, bool> sameContent = null,
-            ICollection<string> contentRequired = null)
+            ICollection<string> contentRequired = null, long visitStartedUtcTicks = long.MinValue)
         {
             var plan = new RewatchRestorePlan();
             var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
@@ -287,10 +316,17 @@ namespace Parsek
                 }
             }
             foreach (var kv in cur)
-                if (!listed.Contains(kv.Key))
+            {
+                if (listed.Contains(kv.Key))
+                    continue;
+                if (kv.Value.MTimeUtcTicks < visitStartedUtcTicks)
+                    plan.LeftAlone.Add(kv.Key);
+                else
                     plan.Delete.Add(kv.Key);
+            }
             plan.Restore.Sort(StringComparer.OrdinalIgnoreCase);
             plan.Delete.Sort(StringComparer.OrdinalIgnoreCase);
+            plan.LeftAlone.Sort(StringComparer.OrdinalIgnoreCase);
             return plan;
         }
 
@@ -305,6 +341,17 @@ namespace Parsek
             var all = new List<string>();
             all.AddRange(Restore);
             all.AddRange(Delete);
+            return First(all, max);
+        }
+
+        /// <summary>The first five left-alone paths for the log line.</summary>
+        internal string FirstLeftAlone(int max = 5)
+        {
+            return First(LeftAlone, max);
+        }
+
+        private static string First(List<string> all, int max)
+        {
             if (all.Count > max) all = all.GetRange(0, max);
             return all.Count == 0 ? "-" : string.Join(",", all.ToArray());
         }
@@ -321,8 +368,10 @@ namespace Parsek
         SweepNoFolder,
         /// <summary>An unfinished visit: put the folder back.</summary>
         Restore,
-        /// <summary>The folder changed before the visit started: Warn, keep the copy, do nothing.</summary>
+        /// <summary>The folder changed before the visit started: Warn, keep the copy, give the point up for good.</summary>
         SkipFolderChanged,
+        /// <summary>An earlier start gave this point up: never judged again, only moved aside if it still is not.</summary>
+        AlreadySkipped,
         /// <summary>
         /// The marker was written by this process: never restored here (design 6.4 limits the
         /// recovery to another process's marker); the session owns it, and when its restore
@@ -382,6 +431,8 @@ namespace Parsek
             {
                 case RewatchMarkerPhase.Restored:
                     return RewatchRecoveryAction.Sweep;
+                case RewatchMarkerPhase.Skipped:
+                    return RewatchRecoveryAction.AlreadySkipped;
                 case RewatchMarkerPhase.Copying:
                     if (sessionActiveInProcess && string.Equals(markerProcessSessionId, thisProcessSessionId, StringComparison.Ordinal))
                         return RewatchRecoveryAction.LeaveToSession;
@@ -403,25 +454,67 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure (6.4): the folder is still the visit's when every file the plan would change
-        /// (a resized, rehashed or extra file) was last written at or after the visit started.
-        /// A missing file carries no time and does not count against it.
+        /// Pure (6.4): an unlisted file (path in the save folder) that no visit writes, so the
+        /// save was played on after it: a recording's own trajectory file, because nothing
+        /// records in a visit and the recordings there before it are listed; or a save in the
+        /// folder's root, because quicksaves are refused in a visit. Parsek's own temporary
+        /// root saves (<c>parsek_...</c>, the rewind's launch save among them) are no evidence.
         /// </summary>
-        internal static bool IsFolderStillTheVisits(RewatchRestorePlan plan, IList<RewatchFileEntry> current, long startedUtcTicks)
+        internal static bool IsPlayedOnEvidence(string path)
+        {
+            string p = RewatchRestorePlan.Norm(path);
+            int slash = p.LastIndexOf('/');
+            string name = p.Substring(slash + 1);
+            if (slash < 0)
+                return name.EndsWith(".sfs", StringComparison.OrdinalIgnoreCase)
+                    && !name.StartsWith("parsek_", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(p.Substring(0, slash), "Parsek/Recordings", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith(".prec", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Pure (6.4): whether a listed file of the recorded size that could not be read (or whose
+        /// copy could not) still holds the entry's content, from its date alone, which needs no
+        /// open: the recorded date means yes. With no recorded date (a marker older than the
+        /// key) a date before the visit means yes. The restore reads the file again before it
+        /// trusts this near the visit's start, so a wrong yes is found there.
+        /// </summary>
+        internal static bool IsUnreadableFileUnchanged(RewatchFileEntry m, RewatchFileEntry c, long startedUtcTicks)
+        {
+            if (m == null || c == null || m.Size != c.Size)
+                return false;
+            return m.MTimeUtcTicks > 0 ? c.MTimeUtcTicks == m.MTimeUtcTicks : c.MTimeUtcTicks < startedUtcTicks;
+        }
+
+        /// <summary>
+        /// Pure (6.4): the folder is still the visit's when every LISTED file the plan would put
+        /// back (resized or with other content) was last written at or after the visit started.
+        /// A missing file carries no time and does not count against it. A file the marker does
+        /// not list never counts either: one with an older time is left alone by the restore, and
+        /// the visit itself makes such files (a moved or copied file keeps its old time). That
+        /// holds only for a marker of <see cref="RewatchMarker.CurrentRecoveryRule"/>: with any
+        /// other <paramref name="recoveryRule"/> such a file means no, because the build that
+        /// wrote the marker skipped on it without a trace, and the player may have gone on
+        /// playing that save since. For the same reason such a marker also says no when the
+        /// folder holds a file only play after the visit makes (<see cref="IsPlayedOnEvidence"/>).
+        /// </summary>
+        internal static bool IsFolderStillTheVisits(RewatchRestorePlan plan, IList<RewatchFileEntry> current,
+            long startedUtcTicks, int recoveryRule)
         {
             if (plan == null)
+                return false;
+            if (recoveryRule != RewatchMarker.CurrentRecoveryRule
+                && (plan.LeftAlone.Count > 0 || plan.Delete.Exists(IsPlayedOnEvidence)))
                 return false;
             var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
             if (current != null)
                 for (int i = 0; i < current.Count; i++)
                     if (current[i] != null && !string.IsNullOrEmpty(current[i].Path))
                         cur[RewatchRestorePlan.Norm(current[i].Path)] = current[i];
-            var changed = new List<string>(plan.Restore);
-            changed.AddRange(plan.Delete);
-            for (int i = 0; i < changed.Count; i++)
+            for (int i = 0; i < plan.Restore.Count; i++)
             {
                 RewatchFileEntry c;
-                if (!cur.TryGetValue(changed[i], out c))
+                if (!cur.TryGetValue(plan.Restore[i], out c))
                     continue;
                 if (c.MTimeUtcTicks < startedUtcTicks)
                     return false;
