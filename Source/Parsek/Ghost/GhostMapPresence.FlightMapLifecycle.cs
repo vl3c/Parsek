@@ -247,8 +247,9 @@ namespace Parsek
         // Pass 1 — deferred create. Always runs (no gate). Creates deferred ProtoVessels for ghosts
         // that just entered an orbital segment OR for physics-only recordings that crossed the
         // state-vector threshold. Body relocated verbatim from the former inline pass.
+        // onlyIndex >= 0 works on that pending entry alone.
         private static void RunFlightMapDeferredCreatePass(
-            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits)
+            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, int onlyIndex = -1)
         {
             // 1. Create deferred ProtoVessels for ghosts that just entered an orbital segment
             //    OR for physics-only recordings that crossed the state-vector threshold.
@@ -260,6 +261,8 @@ namespace Parsek
                 foreach (var kvp in flightPendingMapVessels)
                 {
                     int idx = kvp.Key;
+                    if (onlyIndex >= 0 && idx != onlyIndex)
+                        continue;
                     PendingMapVessel pending = kvp.Value;
                     IPlaybackTrajectory traj = pending.Trajectory;
 
@@ -1617,7 +1620,56 @@ namespace Parsek
             if (loopHide != LoopGhostHide.None && rec != null
                 && TryKeepLoopMemberMapVesselOnGhostDestroyed(index, rec, loopHide, loopUnits))
                 return;
+            if (loopHide == LoopGhostHide.None)
+                HandMapVesselToPendingChainSuccessor(index, committed, loopUnits);
             HandleFlightGhostDestroyedMapPresenceCore(index, vesselPid, "ghost-destroyed");
+        }
+
+        /// <summary>
+        /// A chain piece's ghost goes in the frame its next piece's ghost appears, before the
+        /// per-frame pass runs. A next piece that had no map source at its start waits in the
+        /// pending queue for that pass, so its turn is taken now, while the chain's map vessel is
+        /// still there to be re-pointed (icon, target and focus survive). With still no source the
+        /// vessel goes with the ended piece.
+        /// </summary>
+        private static void HandMapVesselToPendingChainSuccessor(
+            int index, IReadOnlyList<Recording> committed, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (flightPendingMapVessels.Count == 0
+                || !vesselsByRecordingIndex.TryGetValue(index, out Vessel vessel) || vessel == null)
+                return;
+            int successor = FindPendingChainSuccessor(index, flightPendingMapVessels.Keys, committed);
+            if (successor < 0)
+                return;
+            uint pid = vessel.persistentId;
+            RunFlightMapDeferredCreatePass(CurrentUTNow(), loopUnits, onlyIndex: successor);
+            bool moved = !vesselsByRecordingIndex.ContainsKey(index);
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Chain map vessel at the end of piece #{0}: pid={1} next piece #{2} pending, {3}",
+                index, pid, successor, moved ? "handed over" : "no map source yet, the vessel goes"));
+        }
+
+        /// <summary>PURE: the nearest later piece of the ended piece's chain that waits for a map
+        /// vessel, or -1.</summary>
+        internal static int FindPendingChainSuccessor(
+            int endedIndex, IEnumerable<int> pendingIndices, IReadOnlyList<Recording> committed)
+        {
+            if (pendingIndices == null || committed == null || endedIndex < 0 || endedIndex >= committed.Count)
+                return -1;
+            Recording ended = committed[endedIndex];
+            if (ended == null || string.IsNullOrEmpty(ended.ChainId))
+                return -1;
+            int best = -1;
+            foreach (int idx in pendingIndices)
+            {
+                Recording rec = idx >= 0 && idx < committed.Count ? committed[idx] : null;
+                if (rec == null || rec.ChainId != ended.ChainId || rec.ChainBranch != ended.ChainBranch
+                    || rec.ChainIndex <= ended.ChainIndex)
+                    continue;
+                if (best < 0 || rec.ChainIndex < committed[best].ChainIndex)
+                    best = idx;
+            }
+            return best;
         }
 
         /// <summary>

@@ -325,5 +325,79 @@ namespace Parsek.Tests
             Assert.Equal(1, GhostMapPresence.flightChainMapOwner["chain-a"]);
             Assert.Contains(logLines, l => l.Contains("Chain map vessel re-point waits: #0 for #1 still in its loop window chain=chain-a"));
         }
+
+        // ---------- a next piece that had no map source at its start ----------
+
+        private static Recording PlainChainMember(string id, int chainIndex, double startUT, double endUT)
+        {
+            Recording rec = ChainMember(id, chainIndex, startUT, endUT);
+            rec.LoopPlayback = false;
+            return rec;
+        }
+
+        private void SeamWithPendingNextPiece(double nowUT, out Recording next)
+        {
+            Recording ended = PlainChainMember("ended", 0, 100.0, 200.0);
+            next = PlainChainMember("next", 1, 200.0, 300.0);
+            RecordingStore.AddCommittedInternal(ended);
+            RecordingStore.AddCommittedInternal(next);
+            GhostMapPresence.TrackRecordingGhostVesselForTesting(0, MakeVessel(4242u));
+            GhostMapPresence.flightChainMapOwner["chain-a"] = 0;
+            GhostMapPresence.flightPendingMapVessels[1] =
+                new GhostMapPresence.PendingMapVessel(next, false, null);
+            GhostMapPresence.CurrentUTNow = () => nowUT;
+        }
+
+        [UnityEntryFact]
+        public void EndedPiece_HandsItsMapVesselToTheWaitingNextPiece()
+        {
+            SeamWithPendingNextPiece(200.1, out _);
+
+            GhostMapPresence.HandleFlightGhostDestroyedMapPresence(
+                0, LoopGhostHide.None, GhostPlaybackLogic.LoopUnitSet.Empty);
+
+            Assert.Equal(4242u, GhostMapPresence.GetGhostVesselPidForRecording(1));
+            Assert.Equal(0u, GhostMapPresence.GetGhostVesselPidForRecording(0));
+            Assert.Equal(1, GhostMapPresence.flightChainMapOwner["chain-a"]);
+            Assert.Empty(GhostMapPresence.flightPendingMapVessels);
+            Assert.Contains(logLines, l => l.Contains(
+                "Chain map vessel at the end of piece #0: pid=4242 next piece #1 pending, handed over"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[GhostMap] destroy:"));
+        }
+
+        [UnityEntryFact]
+        public void EndedPiece_WhoseNextPieceHasNoSourceYet_LosesItsMapVesselAsBefore()
+        {
+            SeamWithPendingNextPiece(200.1, out Recording next);
+            next.Points.Clear();
+
+            GhostMapPresence.HandleFlightGhostDestroyedMapPresence(
+                0, LoopGhostHide.None, GhostPlaybackLogic.LoopUnitSet.Empty);
+
+            Assert.Equal(0u, GhostMapPresence.GetGhostVesselPidForRecording(0));
+            Assert.Equal(0u, GhostMapPresence.GetGhostVesselPidForRecording(1));
+            Assert.True(GhostMapPresence.flightPendingMapVessels.ContainsKey(1));
+            Assert.Contains(logLines, l => l.Contains("next piece #1 pending, no map source yet, the vessel goes"));
+        }
+
+        [Fact]
+        public void FindPendingChainSuccessor_TakesTheNearestLaterPieceOfTheSameChain()
+        {
+            Recording otherChain = PlainChainMember("o", 1, 200.0, 300.0);
+            otherChain.ChainId = "chain-b";
+            Recording otherBranch = PlainChainMember("p", 1, 200.0, 300.0);
+            otherBranch.ChainBranch = 1;
+            var list = new List<Recording>
+            {
+                PlainChainMember("a", 0, 0.0, 100.0), PlainChainMember("b", 1, 100.0, 200.0),
+                PlainChainMember("c", 2, 200.0, 300.0), PlainChainMember("d", 3, 300.0, 400.0),
+                otherChain, otherBranch,
+            };
+
+            Assert.Equal(2, GhostMapPresence.FindPendingChainSuccessor(1, new[] { 3, 2, 0 }, list));
+            Assert.Equal(-1, GhostMapPresence.FindPendingChainSuccessor(2, new[] { 0, 1, 2 }, list));
+            Assert.Equal(-1, GhostMapPresence.FindPendingChainSuccessor(0, new[] { 4, 5, 99 }, list));
+            Assert.Equal(-1, GhostMapPresence.FindPendingChainSuccessor(9, new[] { 1 }, list));
+        }
     }
 }

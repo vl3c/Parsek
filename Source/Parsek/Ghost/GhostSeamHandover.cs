@@ -173,8 +173,6 @@ namespace Parsek
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private int listVersion = int.MinValue;
 
-        internal int Count => entries.Count;
-
         /// <summary>Drops every answer when the committed list changed since the last call;
         /// true when it did.</summary>
         internal bool SyncToListVersion(int version)

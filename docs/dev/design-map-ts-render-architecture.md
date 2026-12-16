@@ -1255,7 +1255,10 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   is tracked under the new index and chain owner, the new member's source is applied as a mode
   switch (Placed, conic or state vector), `RefreshGhostProtoNamesAndTypes("chain-repoint")` runs
   once, and one Info `Chain map vessel re-pointed:` line is written. A loop replay, or a source a
-  create would refuse, keeps the remove and create (`RemoveAndCreate`). Tracking Station: the live
+  create would refuse, keeps the remove and create (`RemoveAndCreate`). A new member with no source
+  at its start waits in `flightPendingMapVessels`; when the earlier member's ghost is destroyed, the
+  waiting one's create is tried first, while the vessel is still there to move
+  (`HandMapVesselToPendingChainSuccessor`). Tracking Station: the live
   resolves (lifecycle create, startup create, Placed refresh) pass `oneOwnerPerChain`, so a chain
   member past its own end whose later member took the vessel over
   (`TryDecideSuccessorTookOverPastEnd`) resolves `None` with `chain-continued` instead of borrowing

@@ -192,9 +192,9 @@ namespace Parsek.Tests
             Assert.True(now);
 
             Assert.False(memo.SyncToListVersion(1));
-            Assert.Equal(1, memo.Count);
+            Assert.True(memo.TryGet("b", other, b, out _));
             Assert.True(memo.SyncToListVersion(2));
-            Assert.Equal(0, memo.Count);
+            Assert.False(memo.TryGet("b", other, b, out _));
             Assert.False(memo.Resolve("b", null, b, compare, out now));
         }
 
@@ -473,6 +473,60 @@ namespace Parsek.Tests
             Assert.True(s.HandOver());
             Assert.Same(glow, s.New.reentryFxInfo);
             Assert.Null(s.Old.reentryFxInfo);
+        }
+
+        /// <summary>The frame of slot 1 ends where its spawn is done and its zone is asked for.</summary>
+        private sealed class StopAfterSpawn : IGhostPositioner
+        {
+            public ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state, IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
+                => throw new OperationCanceledException();
+            public void InterpolateAndPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx) { }
+            public void InterpolateAndPositionRelative(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx, RelativeSectionPlaybackTarget target) { }
+            public bool TryPositionFromBodyFixedPrimary(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, RelativeSectionPlaybackTarget target, out double a, out double b) { a = b = double.NaN; return false; }
+            public void PositionAtPoint(int index, IPlaybackTrajectory traj, GhostPlaybackState state, TrajectoryPoint point) { }
+            public void PositionAtSurface(int index, IPlaybackTrajectory traj, GhostPlaybackState state) { }
+            public void PositionFromOrbit(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut) { }
+            public void PositionLoop(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx) { }
+            public bool TryResolveExplosionAnchorPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, out Vector3 world) { world = default(Vector3); return false; }
+        }
+
+        /// <summary>The loop's own order in the seam frame, nothing planted: slot 0 finds its end,
+        /// slot 1 spawns and takes the ghost, and the step after the events frees slot 0.</summary>
+        [UnityEntryFact]
+        public void TheLoopItself_EndsThePieceHandsTheGhostOver_AndFreesTheOldSlot()
+        {
+            Seam s = MakeSeam(predecessorEnded: false);
+            var engine = new GhostPlaybackEngine(new StopAfterSpawn())
+            {
+                DestroyGhostResourcesOverrideForTesting = s.Engine.DestroyGhostResourcesOverrideForTesting,
+                ResolveSeamHandoverPair = s.Engine.ResolveSeamHandoverPair,
+                ReplayHandedOverGhostOverrideForTesting = (i, t, st, ut) => { },
+                ResolveChainNextIndex = i => i == 0 ? 1 : -1,
+                IsGhostHeld = i => false,
+                ResolvePlaybackDistanceOverride = (i, t, st, ut) => 100.0,
+                ResolvePlaybackActiveVesselDistanceOverride = (i, t, st, ut) => 100.0,
+            };
+            engine.ghostStates[0] = s.Old;
+            var trajs = new List<IPlaybackTrajectory> { s.A, s.B };
+            var ctx = new FrameContext { currentUT = 200.02, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 };
+            int processed = 0;
+
+            engine.UpdatePlaybackEntry(0, s.A, new TrajectoryPlaybackFlags { recordingId = "a", chainEndUT = 300.0 },
+                trajs, ctx, suppressGhosts: false, suppressVisualFx: true, ref processed);
+            Assert.Same(s.Ghost, engine.ghostStates[0].ghost);
+            Assert.Throws<OperationCanceledException>(() => engine.UpdatePlaybackEntry(1, s.B,
+                new TrajectoryPlaybackFlags { recordingId = "b", chainEndUT = 300.0, isChainSeamSuccessor = true },
+                trajs, ctx, suppressGhosts: false, suppressVisualFx: true, ref processed));
+
+            Assert.Contains(logLines, l => l.Contains("Ghost seam #0->#1") && l.Contains("handed over"));
+            Assert.Same(s.Ghost, engine.ghostStates[1].ghost);
+            Assert.Null(s.Old.ghost);
+
+            engine.ghostStates[1].deferVisibilityUntilPlaybackSync = false; // what drawing it does
+            engine.RunStalePastEndCleanupsAfterCompletionDelivery(200.02);
+            Assert.False(engine.HasGhost(0));
+            Assert.Same(s.Ghost, engine.ghostStates[1].ghost);
+            Assert.DoesNotContain(s.Ghost, s.DestroyedGhosts);
         }
 
         [Fact]
