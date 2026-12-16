@@ -135,12 +135,18 @@ namespace Parsek.Tests.Analyzer
             ParsekLog.ResetRateLimitsForTesting();
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.ClockOverrideForTesting = () => 1000.0;
+            var loadedIds = new HashSet<string>(Ledger.Actions.Select(a => a.ActionId));
             foreach (double ut in clocks)
             {
                 var lines = new List<string>();
                 ParsekLog.TestSinkForTesting = line => lines.Add(RecalculationTimingText.Strip(line));
                 Cross(ut);
                 List<string> state = CareerStateDump.Capture();
+                // A row the recalculation itself adds (a seed) gets a random id: named by place.
+                for (int i = 0; i < Ledger.Actions.Count; i++)
+                    if (!loadedIds.Contains(Ledger.Actions[i].ActionId))
+                        state = state.ConvertAll(l => l.Replace(Ledger.Actions[i].ActionId, "added row " + i.ToString(IC)));
+                state.Sort(StringComparer.Ordinal);
                 report.AppendLine(string.Format(IC,
                     "digest ut={0:R} lines={1} chars={2} sha256={3} stateLines={4} stateSha256={5}",
                     ut, lines.Count, lines.Sum(l => l.Length), Digest(lines), state.Count, Digest(state)));
