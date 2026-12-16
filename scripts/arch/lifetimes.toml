@@ -1205,6 +1205,12 @@ default = "scene"
 reason = "the frame number of a rewatch return's scene request: valid for that one frame only, cleared by the first FixedUpdate of a later frame"
 
 [[type]]
+name = "Parsek.RelativeAnchorResolver"
+reason = "the anchor resolver's per-frame diagnostics"
+[type.fields]
+liveBindLogKeys = "process: log keys cached by (focus id, anchor id); a key is the same text in every save"
+
+[[type]]
 name = "Parsek.RelativeAnchorCoastArc"
 reason = "which line each Relative section was measured from, derived from the recording"
 [type.fields]

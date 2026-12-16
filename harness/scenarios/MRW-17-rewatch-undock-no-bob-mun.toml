@@ -15,19 +15,22 @@ id = "MRW-17-rewatch-undock-no-bob-mun"
 #
 # WHAT IT READS:
 #   1. `[GhostNearVessel] sample ghostRec=bce61cff...` once per frame from the lander's spawn to
-#      UT 3403003: the drawn ghost minus the real lander, radial / along / cross. The size of the
-#      swing is read by harness/tools/ghost_near_vessel.py (a regex cannot): about 1.3 m radial
-#      before the fix, under 0.05 m after it.
+#      UT 3403050, at 1x to 3403003 and at 10x after it: the drawn ghost minus the real lander,
+#      radial / along / cross. The size of the swing is read by harness/tools/ghost_near_vessel.py
+#      (a regex cannot). Flown 2026-12-16: each 3 s pair bowed 1.31 m on the DLL before the fix
+#      (2026-12-16_1935) and 0.000 m with it (2026-12-16_2002). The tool's one number over the
+#      whole log is larger (1.62 and 0.48 m): the ship pushes with RCS from 3403004.64, and the pair
+#      before that push keeps the straight line.
 #   2. op=stop restores the folder and careerCompare is clean.
 #
-# Fast-lane checklist: one host, one jump 17 s before the undock, 63 s at 1x (a warp would
-# thin the frames the reading needs), retry none, tier operator (local fixture).
+# Fast-lane checklist: one host, one jump 17 s before the undock, 63 s at 1x (a warp thins the
+# frames the reading needs) and 5 s real at 10x, retry none, tier operator (local fixture).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch over the undock in the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): after the lander's recording ends it is a real vessel 5 m from the command ship's ghost; the lane writes the ghost's offset from it every frame for 36 s (harness/tools/ghost_near_vessel.py reads the swing: about 1.3 m before the coast arc, under 0.05 m with it); op=stop restores the folder and careerCompare is clean."
+description = "Mission Rewatch over the undock in the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): after the lander's recording ends it is a real vessel 5 m from the command ship's ghost; the lane writes the ghost's offset from it every frame, 36 s at 1x and 47 s at 10x (harness/tools/ghost_near_vessel.py reads the swing: each 3 s pair bowed 1.31 m before the coast arc, 0.000 m with it); op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-17", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
-        "operator-local-fixture", "ghost-motion", "pending-flight"]
+        "operator-local-fixture", "ghost-motion", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/mun9-c1"
@@ -38,7 +41,7 @@ craft              = []
 kind = "seam"
 
 # Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + jump 300 + the 1x wait 180
-# + Rewatch stop 420 + SaveGame 120 = about 1860; runtime 2400.
+# + the 10x wait 120 + Rewatch stop 420 + SaveGame 120 = about 1980; runtime 2400.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },

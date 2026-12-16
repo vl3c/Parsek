@@ -386,30 +386,35 @@ namespace Parsek
             FrameProviderForTesting = null;
         }
 
+        // The decision line runs on every anchor resolve: its key is built once per pair, its text
+        // only when it prints.
+        private static readonly Dictionary<(string focus, string anchor), string> liveBindLogKeys =
+            new Dictionary<(string focus, string anchor), string>();
+
+        private static readonly Func<(string focus, string anchor, uint pid, double ut, bool bound), string>
+            FormatLiveBindDecision = s =>
+                "relative-anchor-live-bind: focusRecordingId=" + s.focus
+                + " anchorRecordingId=" + s.anchor
+                + " anchorPid=" + s.pid.ToString(CultureInfo.InvariantCulture)
+                + (s.bound ? " source=live ut=" : " source=recorded reason=no-launch-matched-live ut=")
+                + FormatDoubleR(s.ut);
+
         private static void LogLiveAnchorBindDecision(
             RelativeAnchorResolverContext context,
             Recording recording,
             double ut,
             bool bound)
         {
-            // Runs on every anchor resolve: build neither the key nor the text when nothing prints.
-            if (!ParsekLog.IsVerboseEnabled)
-                return;
             string anchorRecordingId = recording.RecordingId ?? "(none)";
             string focus = context.FocusRecordingId ?? "(none)";
-            ParsekLog.VerboseRateLimited(
-                "Anchor",
-                "relative-anchor-live-bind|" + focus + "|" + anchorRecordingId,
-                bound
-                    ? "relative-anchor-live-bind: focusRecordingId=" + focus
-                        + " anchorRecordingId=" + anchorRecordingId
-                        + " anchorPid=" + recording.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
-                        + " source=live ut=" + FormatDoubleR(ut)
-                    : "relative-anchor-live-bind: focusRecordingId=" + focus
-                        + " anchorRecordingId=" + anchorRecordingId
-                        + " anchorPid=" + recording.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
-                        + " source=recorded reason=no-launch-matched-live ut=" + FormatDoubleR(ut),
-                5.0);
+            if (!liveBindLogKeys.TryGetValue((focus, anchorRecordingId), out string key))
+            {
+                key = ParsekLog.ComposeKey("Anchor", "relative-anchor-live-bind|" + focus + "|" + anchorRecordingId);
+                liveBindLogKeys[(focus, anchorRecordingId)] = key;
+            }
+            ParsekLog.VerboseRateLimitedComposed(
+                "Anchor", key, (focus, anchorRecordingId, recording.VesselPersistentId, ut, bound),
+                FormatLiveBindDecision, 5.0);
         }
 
         // Post-controlled-child-extension: this predicate is semantically "does the

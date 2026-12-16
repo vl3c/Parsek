@@ -626,7 +626,9 @@ namespace Parsek.Tests
             List<TrajectoryPoint> frames = Coast();
             Recording lander = Lander(frames, anchorWasAGhostOnItsLine: false);
             RecordingStore.AddCommittedTreeForTesting(TreeOf(Mothership(frames), lander));
-            ParsekLog.VerboseOverrideForTesting = false;
+            // The player's default is verbose logging on; nothing prints again inside its interval.
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.ClockOverrideForTesting = () => 1024.0;
             var positioner = new ParsekFlightGhostPositioner(null);
             double ut = frames[3].ut + 0.5 * Step;
             bool resolved = true;
