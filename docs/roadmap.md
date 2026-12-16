@@ -27,14 +27,13 @@ numbers become the 1.0 baseline, every later build loads every 1.0+ save, and th
 repair code is gone (older test saves load best effort). Policy:
 [`docs/dev/design-save-format-policy.md`](dev/design-save-format-policy.md).
 
-The latest release is **v1.0.4** (2026-12-04). The next release is **1.0.5**: its work is merged
-to main and listed under `## 1.0.5` in the CHANGELOG, and it is not released yet (the version
-files read 1.0.4 until the release is cut). 1.1.0 is kept for multiplayer. Every release loads
+The latest release is **v1.0.5** (2026-12-16); its changes are listed under `## 1.0.5` in the
+CHANGELOG. The next release is **1.0.6**. 1.1.0 is kept for multiplayer. Every release loads
 every save from 0.10.7 on. Parsek depends on Harmony, ClickThroughBlocker and ToolbarControl;
 Module Manager is no longer listed, since Parsek ships no Module Manager patches.
 
 State on 2026-12-16: every single-player phase of this roadmap through Phase 13 (supply routes)
-is shipped, and the public releases 1.0.0 to 1.0.4 are out (CKAN since 1.0.0). What is left for
+is shipped, and the public releases 1.0.0 to 1.0.5 are out (CKAN since 1.0.0). What is left for
 single player before multiplayer is finishing work, tracked in
 [`docs/dev/todo-and-known-bugs.md`](dev/todo-and-known-bugs.md): open defects, fixes that so far
 have only unit tests, and play testing of the late game. Owner rulings (V, 2026-12-16): the
@@ -505,14 +504,14 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Mission Profile sections** - legs run from orbit to orbit, descents read back from the landing, and the Recordings table groups a vessel's rows under the same sections.
 - **Rewind and fast-forward** - milestones, flight counts, records and debris come back as they were; saving is faster in a long career.
 
-### 1.0.5 - merged to main, not released yet
+### v1.0.5 - Station Loops and Whole-Mission Rewatch
 
 - **Career after a rewind** - research, part purchases, upgrades and repairs can be made earlier than the timeline has them; mission and mod rewards are kept once; open contracts no longer hold back funds.
 - **Going back keeps the later world** - a Rewind to Launch or a Re-Fly keeps the ships, debris and flags flown later, and a ship an older flight docked to, boarded or took a part from is a ghost after a rewind to before it.
 - **Smaller saves** - new flights take about a third of the disk space, launch saves and Re-Fly points about a tenth.
 - **Rows fixed at the commit** - new flights split at every maneuver that changes the orbit, and a committed flight's rows no longer change.
 - **Map and Tracking Station** - a ghost keeps one stock map icon for its whole life, and its map lines follow the Mission Profile's sections.
-- **Watching** - the watch camera holds steady, warp stops at 100x while a watched ghost takes off, lands or docks, and a rewatch steps through the mission's vessels with [ and ].
+- **Watching** - the watch camera holds steady and turns smoothly between Horizon and Free, warp stops at 100x while a watched ghost takes off, lands or docks, and a rewatch steps through the mission's vessels with [ and ].
 - **Supply routes and loops** - a route can be trimmed to the legs it repeats and can start at a station the ship docked to and left, a route row has a Watch button, and a looped flight to a station docks with the real one.
 - **Windows** - Y shows and hides the Parsek windows and they reopen where they stood; the Timeline shows spendable funds and science per row and folds repeated rows; the Recordings tab's hand-made folders are gone and each mission keeps its own.
 - **Cheats and other mods** - debug-menu cheats are booked on the timeline, a cheat teleport takes the game off the timeline first, and a stage StageRecovery recovers ends recovered.
@@ -674,7 +673,7 @@ Phase 14: Cooperative Async Multiplayer (DEPRECATED 2026-11-14, not planned)
     │  (archived design: docs/dev/done/design-coop-async-multiplayer.md)
     │
     ▼
-v1.0.0 - v1.0.4: public releases (CKAN); 1.0.5 merged to main, not released
+v1.0.0 - v1.0.5: public releases (CKAN)
     │  Phase 17 text Mission Profile, Mission Rewatch, far ghost watch,
     │  map lines by section, smaller saves; single-player finishing work
     │

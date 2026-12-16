@@ -17,7 +17,7 @@ namespace Parsek
     /// change under the camera writes the view in the new frame with no blend; a watch camera
     /// mode change (V, or stock's rule on the ghost) applies the new frame at once and eases the
     /// view from the one on screen to the mode's over stock's blend time
-    /// (<see cref="WatchCameraModeEase"/>).
+    /// (<see cref="WatchCameraModeEase"/>; the up direction through <see cref="WatchCameraRollEase"/>).
     /// </summary>
     internal partial class WatchModeController
     {
@@ -25,6 +25,7 @@ namespace Parsek
         private bool nearFrameReleasing; // the watch exit reads stock's own AUTO mode
         private bool nearFreeNearGround;
         private bool nearFrameCarryPending;
+        private bool nearFrameCarryEasesRoll; // a near-ground flip under the watch, not its start
         private string lastNearHeldKey;
         private FlightCamera.Modes nearHeldMode;
         private bool nearForLerpLookedUp;
@@ -77,7 +78,10 @@ namespace Parsek
             {
                 bool frameChanges = starting ? stockMode != held : held != nearHeldMode;
                 if (frameChanges)
+                {
                     nearFrameCarryPending = true;
+                    nearFrameCarryEasesRoll = !starting;
+                }
                 ParsekLog.Info("CameraFollow", "Watch camera frame held: mode=" + currentCameraMode
                     + " autoMode=" + held + " stockAutoMode=" + stockMode + " start=" + starting
                     + " carry=" + frameChanges);
@@ -120,6 +124,8 @@ namespace Parsek
             Transform pivot = cam.GetPivot();
             if (pivot == null)
                 return;
+            if (nearFrameCarryEasesRoll)
+                ArmWatchCameraRoll("near-ground");
             float p, h;
             bool applied = WriteNearWatchViewInHeldFrame(cam, cam.transform.position - pivot.position, out p, out h);
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
