@@ -300,7 +300,7 @@ namespace Parsek
             result.SidecarEpochsRefreshed =
                 RefreshRecordingSidecarEpochsForTempSave(root, sfsPath, out sidecarSkipped);
             result.SidecarEpochRefreshSkipped = sidecarSkipped;
-            root.Save(sfsPath);
+            FileIOUtils.SaveConfigNodeInPlace(root, sfsPath, InvokeTag);
             result.Applied = true;
 
             ParsekLog.Info(InvokeTag,
