@@ -69,24 +69,41 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(-69.4, 58.0)] // stock's default Horizon view over an equatorial orbit (MRW-14)
-        [InlineData(-66.1, -46.0)] // the owner's log, 2026-12-16 18:36:46
-        [InlineData(-89.0, 120.0)]
-        public void HorizonToFree_StockRaisesThePitch_TheRollStillEases(double starPitch, double rollDeg)
+        [InlineData(60.0, 90.0)]
+        [InlineData(30.0, 40.0)]
+        [InlineData(11.5, 26.1)] // MRW-14 2026-12-16, a V press onto a remembered view in the same frame
+        public void ATurnBetweenTwoLevelViews_IsNotEased(double pitch, double headingChange)
         {
-            // Stock's first write in the star frame raises the pitch to its own limit, -0.95 rad.
-            Quaternion before = Axis(Vector3.up, 40.0) * Axis(Vector3.right, starPitch) * WatchCameraRollEase.Roll((float)rollDeg);
-            Quaternion after = Axis(Vector3.up, 40.0) * Axis(Vector3.right, -0.95 / D);
+            // Both views are level in one frame: only the line of sight turns, so there is no roll to ease.
+            Quaternion before = Axis(Vector3.right, pitch);
+            Quaternion after = Axis(Vector3.up, headingChange) * Axis(Vector3.right, pitch);
+            WatchCameraRollEaseState ease = WatchCameraRollEase.Arm(before * Vector3.forward, before * Vector3.up, 0f, 2f, "toggle");
+            Assert.Equal("new-view", WatchCameraRollEase.Begin(ref ease, after * Vector3.forward, after * Vector3.up, out _));
+            Assert.False(ease.Active || ease.Pending);
+        }
+
+        [Fact]
+        public void ASmallStepOfTheSight_StaysOutOfTheRoll()
+        {
+            Quaternion before = Axis(Vector3.right, -69.8) * WatchCameraRollEase.Roll(58f);
+            Quaternion after = Axis(Vector3.right, -64.8);
             WatchCameraRollEaseState ease = WatchCameraRollEase.Arm(before * Vector3.forward, before * Vector3.up, 0f, 2f, "orbit");
             Assert.Null(WatchCameraRollEase.Begin(ref ease, after * Vector3.forward, after * Vector3.up, out float jump));
-            double step = -0.95 / D - starPitch;
-            Assert.Equal(step, jump, 1);
-            Assert.Equal(rollDeg, ease.RollDeg, 1);
-            // The first frame turns the picture by the pitch step alone, with no roll in it.
-            Quaternion first = after * WatchCameraRollEase.Roll(WatchCameraRollEase.Tick(ref ease, 0f));
-            Assert.True(Gap(ease.FromUp, first * Vector3.up) < 0.1f);
-            double total = 2.0 * Math.Acos(Math.Min(1.0, Math.Abs(Quaternion.Dot(before, first)))) / D;
-            Assert.Equal(step, total, 0);
+            Assert.Equal(5.0, jump, 1);
+            Assert.Equal(58.0, ease.RollDeg, 1);
+        }
+
+        [Fact]
+        public void AWatchSwitch_CarriesTheRoll()
+        {
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            int start = watch.IndexOf("Switching watch from #", StringComparison.Ordinal);
+            int take = watch.LastIndexOf("WatchCameraRollEaseState rollCarry = rollEase;", start, StringComparison.Ordinal);
+            int exit = watch.IndexOf("ExitWatchMode(skipCameraRestore: true);", start, StringComparison.Ordinal);
+            int failed = watch.IndexOf("ResumeWatchCameraRoll(rollCarry, viewKept: false);", exit, StringComparison.Ordinal);
+            int pivot = watch.IndexOf("WriteCameraPivotRotation(switchPivotRotation);", failed, StringComparison.Ordinal);
+            int resume = watch.IndexOf("ResumeWatchCameraRoll(rollCarry, restoredSwitchCameraState);", pivot, StringComparison.Ordinal);
+            Assert.True(take >= 0 && take < start && start < exit && exit < failed && failed < pivot && pivot < resume);
         }
 
         [Fact]

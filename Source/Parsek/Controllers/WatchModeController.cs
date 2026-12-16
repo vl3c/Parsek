@@ -1963,6 +1963,10 @@ namespace Parsek
             float preservedCameraDistance = savedCameraDistance;
             float preservedCameraPitch = savedCameraPitch;
             float preservedCameraHeading = savedCameraHeading;
+            // The switch keeps the view on screen, so a roll running out goes on over the next
+            // ghost (7.7), as in a segment transfer: the exit below must not end it.
+            WatchCameraRollEaseState rollCarry = rollEase;
+            rollEase = default(WatchCameraRollEaseState);
             if (switching)
             {
                 ParsekLog.Info("CameraFollow", $"Switching watch from #{watchedRecordingIndex} to #{index} \"{committed[index].VesselName}\"");
@@ -1979,6 +1983,7 @@ namespace Parsek
 
             if (!TryStartWatchSession(index, rec, gs, out gs))
             {
+                ResumeWatchCameraRoll(rollCarry, viewKept: false);
                 // #895 regression guard. When switching, the block above already
                 // ran ExitWatchMode(skipCameraRestore: true), so FlightCamera is
                 // still pointed at the PREVIOUS ghost's transform. If that ghost
@@ -2065,6 +2070,7 @@ namespace Parsek
                     logContext: "switch-apply");
             if (hasSwitchPivotRotation)
                 WriteCameraPivotRotation(switchPivotRotation);
+            ResumeWatchCameraRoll(rollCarry, restoredSwitchCameraState);
             bool restoredFreshEntryCameraState = !switching
                 && TryApplySwitchedWatchCameraState(
                     gs,

@@ -153,6 +153,8 @@ forbidden = [
   # 5b. No switch turns the picture in one frame.
   "Watch camera roll ease started: [^\\n]*upStepDeg=(?:[3-9]|[1-9][0-9]+)\\.",
   "Watch camera roll ease ended: reason=new-view [^\\n]*context=orbit",
+  # A watch switch mid-ease carries the roll on (the 2026-12-16_1708 flight dropped it 0.76 s in).
+  "Watch camera roll ease ended: reason=(?:watch-reset|watch-start|switch-view-lost) [^\\n]*context=orbit",
   # 1. Never the ship's pre-dock piece (the switch the owner saw, before the dock).
   "\\[Rewatch\\] Jump follow switch to=7675375cb66d4f3b822e10f936393575 ",
   "\\[Rewatch\\] Jump follow gave up",

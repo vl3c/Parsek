@@ -32,12 +32,11 @@ namespace Parsek
         internal const float NegligibleDeg = 0.5f;
 
         /// <summary>
-        /// A line of sight that jumped by more than this is a new view: its roll is not eased. Stock
-        /// raises a pitch under its own limit (<c>FlightCamera.minPitch</c>, -54.4 degrees) in the
-        /// first write in the new frame, which moves the sight by up to 35.6 degrees; the default
-        /// Horizon view over an equatorial orbit reads -69.4 against the stars, a 15 degree step.
+        /// A line of sight that jumped by more than this is a new view: its roll is not eased. A
+        /// mode change keeps the sight (under 1 degree live); past a few degrees the roll measured
+        /// between the two views is mostly the turn itself and would tilt a level picture.
         /// </summary>
-        internal const float MaxViewJumpDeg = 45f;
+        internal const float MaxViewJumpDeg = 10f;
 
         /// <summary>The last view on screen may be this many frames old (the map closes the flight camera).</summary>
         internal const int MaxSampleAgeFrames = 1;

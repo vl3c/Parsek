@@ -42,6 +42,14 @@ namespace Parsek
             rollEase = default(WatchCameraRollEaseState);
         }
 
+        /// <summary>A roll taken over a watch switch goes on while the view is the same, else it ends here.</summary>
+        private void ResumeWatchCameraRoll(WatchCameraRollEaseState carried, bool viewKept)
+        {
+            rollEase = carried;
+            if (!viewKept)
+                StopWatchCameraRoll("switch-view-lost");
+        }
+
         /// <summary>After stock's <c>FlightCamera.UpdateCameraTransform</c>: adds the roll left and keeps the view shown.</summary>
         internal void OnStockCameraTransformWritten(FlightCamera cam)
         {
