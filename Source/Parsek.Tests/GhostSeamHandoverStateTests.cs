@@ -1,0 +1,483 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using UnityEngine;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// What a seam hand-over (todo SEAM-GHOST-HANDOVER) does with every field of the ghost state
+    /// and of the per-part infos it holds: one row a field. A field added later without a row turns
+    /// <see cref="EveryStateField_HasADecision"/> or <see cref="EveryPartInfoField_HasADecision"/>
+    /// red, because a field nobody decided on is how a handed-over ghost keeps something of the
+    /// piece before. The Unity half of the same rows is the in-game category GhostSeamHandover.
+    /// </summary>
+    [Collection("Sequential")]
+    public class GhostSeamHandoverStateTests : IDisposable
+    {
+        internal enum Decision
+        {
+            // The object, a reference bound to it, or a flag that says what is already applied to it.
+            Carry,
+            // The successor's state keeps the default a new state has.
+            Reset,
+            // Set again from the successor's own recording by the spawn, the reset or the engine.
+            Derive,
+        }
+
+        private static readonly Dictionary<string, Decision> StateFields = new Dictionary<string, Decision>
+        {
+            { "vesselName", Decision.Derive },
+            { "recordingId", Decision.Derive },
+            { "ghost", Decision.Carry },
+            { "materials", Decision.Carry },
+            { "playbackIndex", Decision.Reset },
+            { "kscPlaybackFrameSourceKey", Decision.Reset },
+            { "partEventIndex", Decision.Reset },
+            { "loopPartMaskCursor", Decision.Reset },
+            { "loopPartMaskGeneration", Decision.Reset },
+            { "loopCycleIndex", Decision.Reset },
+            { "fallClockOffsetUT", Decision.Reset },
+            { "recordedEndCopy", Decision.Reset },
+            { "endedCopyHeld", Decision.Reset },
+            { "endedCopyWaitFrames", Decision.Reset },
+            { "endedCopyHiddenMesh", Decision.Reset },
+            { "meshSpawnTraced", Decision.Reset },
+            { "isBoundaryOverlapSecondary", Decision.Reset },
+            { "bodyFixedShiftSeconds", Decision.Reset },
+            { "loopTurnBackBodies", Decision.Reset },
+            { "loopTurnBackLiveUT", Decision.Reset },
+            { "loopReplayOffsetSeconds", Decision.Reset },
+            { "partTree", Decision.Derive },
+            { "decoupleSnapshot", Decision.Derive },
+            { "decoupleTopology", Decision.Derive },
+            { "lastDecoupleBurstPid", Decision.Reset },
+            { "lastDecoupleBurstUT", Decision.Reset },
+            { "lastDecoupleBurstFrame", Decision.Reset },
+            { "logicalPartIds", Decision.Derive },
+            { "parachuteInfos", Decision.Carry },
+            { "parachuteGrowthFloorUT", Decision.Reset },
+            { "parachuteEventsApplied", Decision.Reset },
+            { "jettisonInfos", Decision.Carry },
+            { "engineInfos", Decision.Carry },
+            { "rcsInfos", Decision.Carry },
+            { "audioInfos", Decision.Carry },
+            { "audioMuted", Decision.Carry },
+            { "audioPaused", Decision.Derive },
+            { "atmosphereFactor", Decision.Carry },
+            { "cachedAudioBody", Decision.Carry },
+            { "cachedAudioBodyName", Decision.Carry },
+            { "roboticInfos", Decision.Carry },
+            { "deployableInfos", Decision.Carry },
+            { "wheelDamageInfos", Decision.Carry },
+            { "activeDeployableTransitions", Decision.Carry },
+            { "endMarkedDeploySchedule", Decision.Reset },
+            { "endMarkedDeployScheduleSource", Decision.Reset },
+            { "endMarkedDeployScheduleCount", Decision.Reset },
+            { "endMarkedHorizonSource", Decision.Reset },
+            { "endMarkedHorizonSeconds", Decision.Reset },
+            { "roboticNextEventIndex", Decision.Reset },
+            { "roboticNextEventIndexSource", Decision.Reset },
+            { "roboticNextEventIndexCount", Decision.Reset },
+            { "roboticSegmentsArmed", Decision.Reset },
+            { "synthesizedMotionInfos", Decision.Carry },
+            { "prevSynthRotation", Decision.Reset },
+            { "prevSynthUT", Decision.Reset },
+            { "smoothedAngularVelocity", Decision.Reset },
+            { "prevGroundHeading", Decision.Reset },
+            { "prevGroundHeadingUT", Decision.Reset },
+            { "smoothedHeadingRateDegPerSec", Decision.Reset },
+            { "launchDustInfo", Decision.Carry },
+            { "launchDustLogSignature", Decision.Reset },
+            { "launchDustLogKind", Decision.Reset },
+            { "splashInfo", Decision.Reset },
+            { "splashWaterDeathPids", Decision.Reset },
+            { "evaJetpackDeployed", Decision.Reset },
+            { "evaJetpackThrusting", Decision.Reset },
+            { "evaRagdoll", Decision.Reset },
+            { "evaJetpackPlumeInfo", Decision.Carry },
+            { "evaJetpackPlumeUnavailable", Decision.Carry },
+            { "heatInfos", Decision.Carry },
+            { "nozzleGlows", Decision.Derive },
+            { "nozzlePoses", Decision.Derive },
+            { "nozzleGlowStartUT", Decision.Derive },
+            { "lightInfos", Decision.Carry },
+            { "lightPlaybackStates", Decision.Derive },
+            { "waterfallAirLightFxCount", Decision.Carry },
+            { "colorChangerInfos", Decision.Carry },
+            { "fairingInfos", Decision.Carry },
+            { "snapshotBaselines", Decision.Carry },
+            { "compoundPartInfos", Decision.Carry },
+            { "fakeCanopies", Decision.Carry },
+            { "reentryFxInfo", Decision.Carry },
+            { "reentryFxPendingBuild", Decision.Derive },
+            { "reentryMpb", Decision.Carry },
+            { "explosionFired", Decision.Reset },
+            { "pauseHidden", Decision.Reset },
+            { "rcsSuppressed", Decision.Carry },
+            { "visualFxSuppressed", Decision.Carry },
+            { "fidelityReduced", Decision.Reset },
+            { "distanceLodReduced", Decision.Carry },
+            { "fidelityDisabledRenderers", Decision.Carry },
+            { "simplified", Decision.Reset },
+            { "deferVisibilityUntilPlaybackSync", Decision.Derive },
+            { "anchorRetiredThisFrame", Decision.Derive },
+            { "positionedThisFrame", Decision.Derive },
+            { "cameraPivot", Decision.Carry },
+            { "horizonProxy", Decision.Carry },
+            { "pendingVisualBuild", Decision.Reset },
+            { "pendingSpawnLifecycle", Decision.Derive },
+            { "pendingSpawnFlags", Decision.Derive },
+            { "lastInterpolatedVelocity", Decision.Reset },
+            { "lastInterpolatedSurfaceVelocity", Decision.Reset },
+            { "lastInterpolatedSurfaceVelocitySource", Decision.Reset },
+            { "lastInterpolatedStockSurfaceSpeed", Decision.Reset },
+            { "lastInterpolatedStockSpeedChord", Decision.Reset },
+            { "lastInterpolatedBodyName", Decision.Reset },
+            { "lastInterpolatedAltitude", Decision.Reset },
+            { "smokeDensityBodyName", Decision.Carry },
+            { "smokeDensityAltitude", Decision.Carry },
+            { "smokeDensity", Decision.Carry },
+            { "engineAir", Decision.Carry },
+            { "engineAirSerial", Decision.Carry },
+            { "wheelGroundContact", Decision.Reset },
+            { "lastValidHorizonForward", Decision.Carry },
+            { "currentZone", Decision.Reset },
+            { "lastDistance", Decision.Reset },
+            { "lastRenderDistance", Decision.Reset },
+            { "flagEventIndex", Decision.Reset },
+            { "heldPartSamples", Decision.Reset },
+            { "heldPartSamplesSource", Decision.Reset },
+            { "heldPartSamplesSourceCount", Decision.Reset },
+            { "heldPartVisual", Decision.Carry },
+            { "heldPartVisualPart", Decision.Reset },
+            { "heldPartVisualVariant", Decision.Reset },
+            { "heldPartBuildFailed", Decision.Reset },
+            { "heldPartShownSampleUT", Decision.Reset },
+            { "hadVisibleRenderersLastFrame", Decision.Reset },
+            { "appearanceCount", Decision.Reset },
+            { "initialRelativeActivationHiddenPrimed", Decision.Reset },
+            { "initialRelativeActivationHiddenFramesRemaining", Decision.Reset },
+            { "spawnedAtChainSeam", Decision.Derive },
+            { "spawnedAtSeatDismount", Decision.Derive },
+            { "heldDismountKerbalPartPid", Decision.Derive },
+        };
+
+        // Built = never written after the build; Reset = back at its default after
+        // ResetHandedOverNumbers; Restored = back at its built value (cells below); Restart = the
+        // nozzle re-bind starts it again; Carry = describes what is applied to the object;
+        // BehindFlag = read only behind a flag that is reset; LogOnce = only words or a log line's
+        // timing; InGame = reset by a Unity write, pinned by the in-game equality cells.
+        private static readonly Dictionary<Type, string> PartInfoFields = new Dictionary<Type, string>
+        {
+            { typeof(EngineGhostInfo), "currentPower:Reset thrustFraction:Carry thrustAirSerial:Carry thrustThrottle:Carry partPersistentId:Built moduleIndex:Built partName:Built fxSource:Built effectsNodeSystemCount:Built supplementSystemCount:Built legacySystemCount:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built fxRules:Built engine:Built usesThrustFraction:Built smokeTrailFades:Built surfaceFx:Built" },
+            { typeof(RcsGhostInfo), "currentPower:Reset nozzleMask:Reset recordedNozzles:Built partPersistentId:Built moduleIndex:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built emissionScale:Built speedScale:Built fxRules:Built activeNozzles:Built maskUsable:Built mappedNozzleMask:Built kspEmitterNozzles:Built fxRuleNozzles:Built particleThrusters:Built" },
+            { typeof(AudioGhostInfo), "currentPower:Reset partPersistentId:Built moduleIndex:Built selectionOrder:Built priorityClass:Built audioSource:Built clip:Built volumeCurve:Built pitchCurve:Built" },
+            { typeof(RoboticGhostInfo), "currentValue:Reset active:Reset lastUpdateUT:Reset hasSegment:Reset steeringAngleDegrees:Reset segStartUT:BehindFlag segStartValue:BehindFlag segEndUT:BehindFlag segEndValue:BehindFlag followerReposeLogged:LogOnce rotorSpinLogged:LogOnce interpolationLogged:LogOnce partPersistentId:Built moduleIndex:Built moduleName:Built servoTransform:Built axisLocal:Built stowedPos:Built stowedRot:Built visualMode:Built poseAngleOffsetDegrees:Built spawnValue:Built hasSnapshotBaseline:Built wheelRadius:Built servoAttachConfig:Built hasSnapshotGeometryPose:Built snapshotGeometryPos:Built snapshotGeometryRot:Built followers:Built transformConstraints:Built nestedServos:Built pistonSlaves:Built pistonBaseLocalPos:Built" },
+            { typeof(DeployableGhostInfo), "transitionActive:Reset transitionDurationSeconds:Reset transitionEventUT:Reset transitionStartUT:BehindFlag transitionStartFraction:BehindFlag transitionTargetFraction:BehindFlag clipLengthSeconds:Restored surfaceClipAngleDeg:Restored builtSurfaceDeployedRots:Reset builtSurfaceClipLengthSeconds:BehindFlag builtSurfaceClipAngleDeg:BehindFlag deployFraction:InGame currentDeployed:InGame breakSubtreeHidden:InGame partPersistentId:Built transforms:Built lookAtConstraints:Built colors:Built breakSubtreeRoot:Built extendMotionSeconds:Built retractMotionSeconds:Built surfaceComposition:Built snapsOnEvent:Built" },
+            { typeof(WheelDamageGhostInfo), "damaged:InGame partPersistentId:Built damagedTransforms:Built undamagedTransforms:Built" },
+            { typeof(GimbalGhostInfo), "currentDeflection:Reset lookAtDeflection:InGame partPersistentId:Built gimbalTransforms:Built neutralRotations:Built gimbalRangeDegrees:Built lookAtConstraints:Built" },
+            { typeof(ControlSurfaceGhostInfo), "currentDeflection:Reset partPersistentId:Built surfaceTransforms:Built neutralRotations:Built rangeDegrees:Built ignorePitch:Built ignoreYaw:Built ignoreRoll:Built" },
+            { typeof(SunTrackingGhostInfo), "currentAngleDegrees:Reset hasAimed:Reset partPersistentId:Built pivotTransform:Built neutralRotation:Built axisLocal:Built" },
+            { typeof(ConverterLoopGhostInfo), "active:InGame activeSinceUT:InGame partPersistentId:Built transforms:Built clipLengthSeconds:Built followsDeploy:Built" },
+            { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built" },
+            { typeof(LightGhostInfo), "level:InGame lensFlareWritten:InGame lensFlareWrittenOn:InGame partPersistentId:Built lights:Built lensMaterials:Built lensOnColor:Built flareMaterials:Built stockDriven:Built onIntensities:Built brightenSpeed:Built dimSpeed:Built animationDim:Built waterfallFx:Built" },
+            { typeof(ColorChangerGhostInfo), "peakCharIntensity:Reset partPersistentId:Built shaderProperty:Built isCabinLight:Built isAblationChar:Built materials:Built throttleGlow:Built throttleGlowUnder:Built" },
+            { typeof(HeatGhostInfo), "partPersistentId:Built transforms:Built materialStates:Built nozzleGlows:Built throttleGlowsOnly:Built heatClipMissing:Built" },
+            { typeof(JettisonGhostInfo), "shroudHidden:InGame partPersistentId:Built jettisonTransforms:Built spawnHiddenTransforms:Built partName:Built carrierAttachIndex:Built carrierPartPersistentId:Built carriedTransforms:Built carriedShroudNames:Built" },
+            { typeof(ParachuteGhostInfo), "canopyAimStage:InGame canopyAimSeeded:InGame canopyAimWorldRot:BehindFlag canopyAimUT:BehindFlag canopyAimLastSource:BehindFlag growthStage:InGame growthStartUT:InGame growthProgress:InGame partPersistentId:Built canopyTransform:Built capTransform:Built deployedCanopyScale:Built deployedCanopyPos:Built deployedCanopyRot:Built semiDeployedCanopyScale:Built semiDeployedCanopyPos:Built semiDeployedCanopyRot:Built semiDeployedSampled:Built stowedCanopyScale:Built stowedCanopyPos:Built stowedCanopyRot:Built canopyBones:Built partTransform:Built aimCanopy:Built invertCanopy:Built rotationSpeedDegPerSec:Built spreadAngleDeg:Built symmetryCount:Built semiGrowth:Built deployedGrowth:Built" },
+            { typeof(FairingGhostInfo), "partPersistentId:Built fairingMeshObject:Built shellBuiltByStockPanels:Built shellMeshes:Built structureNodes:Built" },
+            { typeof(CompoundPartGhostInfo), "partPersistentId:Built targetPersistentId:Built partTransform:Built" },
+            { typeof(LaunchDustInfo), "lastIntensity:Carry terrain:Built water:Built terrainUnavailable:Built waterUnavailable:Built" },
+            { typeof(EvaJetpackPlumeInfo), "plumeObject:Built particles:Built material:Built generatedTexture:Built" },
+            { typeof(ReentryFxInfo), "lastIntensity:Carry aeroState:Carry lastInputs:Carry fullFireFrame:Carry lastSeenAeroRegime:Carry lastLoggedAeroRegime:LogOnce aeroRegimeChangesUnlogged:LogOnce regimeLogKey:LogOnce regimeLogKeyIdx:LogOnce intensityLogKey:LogOnce intensityLogKeyIdx:LogOnce sheathMaterialsLogged:LogOnce sheathLogKey:LogOnce sheathLogKeyIdx:LogOnce lastSheathDecision:LogOnce isolationArmed:Carry fireHiddenForIsolation:Carry combinedEmissionMesh:InGame fireShellMeshes:InGame generatedTexture:Built glowMaterials:Built allClonedMaterials:Built vesselLength:Built" },
+            { typeof(NozzleGlowInfo), "modulePowers:Restart initialLevel:Restored initialUT:Restored initialRamp:Restored basePower:Restored writtenBy:Restored builtValuesKept:Built builtLevel:Built builtRamp:Built builtUT:Built startLevel:Restart startRamp:Restart targetLevel:Restart startUT:Restart writtenLevel:Carry partPersistentId:Built moduleName:Built animationName:Built isRcs:Built moduleKeys:Built powerScale:Built approachRate:Built colors:Built vesselThrottleUnrecorded:Built vesselThrottle:Built isColorChanger:Built samples:Built under:Built setterOrder:Built rampOrder:Built ramps:Built rampRate:Built settledShowsScalar:Built pose:Built spin:Built" },
+        };
+
+        public GhostSeamHandoverStateTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        public void Dispose() => ParsekLog.ResetTestOverrides();
+
+        private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        private static FieldInfo[] FieldsOf(Type type) => type.GetFields(Instance);
+
+        private static string FieldName(FieldInfo f)
+            => f.Name.StartsWith("<", StringComparison.Ordinal) ? f.Name.Substring(1, f.Name.IndexOf('>') - 1) : f.Name;
+
+        private static object SentinelFor(Type type)
+        {
+            if (type == typeof(string)) return "sentinel";
+            if (type == typeof(bool)) return true;
+            if (type == typeof(object)) return new object();
+            if (type.IsEnum) return Enum.ToObject(type, 1);
+            if (type.IsPrimitive) return Convert.ChangeType(7, type, System.Globalization.CultureInfo.InvariantCulture);
+            if (type.IsArray) return Array.CreateInstance(type.GetElementType(), 1);
+            if (type.IsGenericType && typeof(IEnumerable).IsAssignableFrom(type)) return Activator.CreateInstance(type);
+            object boxed = FormatterServices.GetUninitializedObject(type);
+            if (type.IsValueType)
+            {
+                FieldInfo first = FieldsOf(type).FirstOrDefault(f => f.FieldType.IsPrimitive && f.FieldType != typeof(bool))
+                    ?? FieldsOf(type).FirstOrDefault(f => f.FieldType == typeof(bool));
+                first?.SetValue(boxed, SentinelFor(first.FieldType));
+            }
+            return boxed;
+        }
+
+        private static bool SameValue(object a, object b)
+            => a == null || b == null ? ReferenceEquals(a, b)
+                : a.GetType().IsValueType || a is string ? a.Equals(b) : ReferenceEquals(a, b);
+
+        /// <summary>A state whose every field differs from a new state's.</summary>
+        private static GhostPlaybackState FilledState()
+        {
+            var state = new GhostPlaybackState();
+            foreach (FieldInfo f in FieldsOf(typeof(GhostPlaybackState)))
+                f.SetValue(state, SentinelFor(f.FieldType));
+            return state;
+        }
+
+        [Fact]
+        public void EveryStateField_HasADecision()
+        {
+            var actual = FieldsOf(typeof(GhostPlaybackState)).Select(FieldName).OrderBy(n => n, StringComparer.Ordinal);
+            Assert.Equal(StateFields.Keys.OrderBy(n => n, StringComparer.Ordinal), actual);
+        }
+
+        [Fact]
+        public void EveryPartInfoField_HasADecision()
+        {
+            var problems = new List<string>();
+            foreach (var kvp in PartInfoFields)
+            {
+                var declared = new HashSet<string>(kvp.Value.Split(' ').Select(e => e.Split(':')[0]));
+                var actual = new HashSet<string>(FieldsOf(kvp.Key).Select(FieldName));
+                problems.AddRange(actual.Except(declared).Select(n => kvp.Key.Name + "." + n + " has no decision"));
+                problems.AddRange(declared.Except(actual).Select(n => kvp.Key.Name + "." + n + " is gone"));
+            }
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+
+        [Fact]
+        public void EveryPartInfoTypeOfTheState_IsInTheTable()
+        {
+            var held = new HashSet<Type>();
+            foreach (FieldInfo f in FieldsOf(typeof(GhostPlaybackState)))
+            {
+                if (StateFields[FieldName(f)] != Decision.Carry) continue;
+                Type t = f.FieldType;
+                while (t.IsGenericType) t = t.GetGenericArguments().Last();
+                if (t.IsClass && t.Namespace == "Parsek") held.Add(t);
+            }
+            // The baselines are read from the snapshot at build and never written again.
+            held.Remove(typeof(SnapshotPartBaseline));
+            Assert.Empty(held.Where(t => !PartInfoFields.ContainsKey(t)).Select(t => t.Name));
+        }
+
+        [Fact]
+        public void Move_CarriesWhatTheTableCarries_AndNothingElse()
+        {
+            GhostPlaybackState from = FilledState();
+            var before = FieldsOf(typeof(GhostPlaybackState)).ToDictionary(FieldName, f => f.GetValue(from));
+            var to = new GhostPlaybackState();
+            var fresh = new GhostPlaybackState();
+
+            GhostPlaybackLogic.MoveBuiltGhostForSeam(from, to);
+
+            var problems = new List<string>();
+            foreach (FieldInfo f in FieldsOf(typeof(GhostPlaybackState)))
+            {
+                string name = FieldName(f);
+                bool carried = StateFields[name] == Decision.Carry;
+                Assert.False(SameValue(before[name], f.GetValue(fresh)), name + ": the sentinel is the default");
+                if (!SameValue(f.GetValue(to), carried ? before[name] : f.GetValue(fresh)))
+                    problems.Add(name + (carried ? " was not carried" : " was carried"));
+            }
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+
+        [Fact]
+        public void Move_LeavesTheEndedPieceNoHoldOnTheGhost()
+        {
+            GhostPlaybackState from = FilledState();
+            GhostPlaybackLogic.MoveBuiltGhostForSeam(from, new GhostPlaybackState());
+
+            var held = new List<string>();
+            foreach (FieldInfo f in FieldsOf(typeof(GhostPlaybackState)))
+            {
+                Type t = f.FieldType;
+                bool bound = StateFields[FieldName(f)] == Decision.Carry && !t.IsValueType && t != typeof(string);
+                if ((bound || typeof(UnityEngine.Object).IsAssignableFrom(t)) && f.GetValue(from) != null)
+                    held.Add(FieldName(f));
+            }
+            Assert.Empty(held);
+            Assert.Null(from.partTree);
+            Assert.Null(from.decoupleSnapshot);
+            Assert.Null(from.logicalPartIds);
+        }
+
+        [Fact]
+        public void ResetNumbers_KeepsTheObjectFlags_AndTheRestIsANewState()
+        {
+            GhostPlaybackState from = FilledState();
+            var to = new GhostPlaybackState();
+            GhostPlaybackLogic.MoveBuiltGhostForSeam(from, to);
+            var moved = FieldsOf(typeof(GhostPlaybackState)).ToDictionary(FieldName, f => f.GetValue(to));
+
+            GhostPlaybackLogic.ResetHandedOverNumbers(to);
+
+            var problems = new List<string>();
+            foreach (FieldInfo f in FieldsOf(typeof(GhostPlaybackState)))
+            {
+                string name = FieldName(f);
+                if (name == "lightPlaybackStates" || name == "deferVisibilityUntilPlaybackSync") continue;
+                if (!SameValue(f.GetValue(to), moved[name])) problems.Add(name);
+            }
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+            Assert.NotNull(to.lightPlaybackStates);
+        }
+
+        [Fact]
+        public void ResetNumbers_PutsEveryResetPartFieldBackToItsDefault()
+        {
+            var state = new GhostPlaybackState
+            {
+                engineInfos = new Dictionary<ulong, EngineGhostInfo> { { 1, Filled<EngineGhostInfo>() } },
+                rcsInfos = new Dictionary<ulong, RcsGhostInfo> { { 1, Filled<RcsGhostInfo>() } },
+                audioInfos = new Dictionary<ulong, AudioGhostInfo> { { 1, Filled<AudioGhostInfo>() } },
+                roboticInfos = new Dictionary<ulong, RoboticGhostInfo> { { 1, Filled<RoboticGhostInfo>() } },
+                deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { 1, Filled<DeployableGhostInfo>() } },
+                colorChangerInfos = new Dictionary<uint, List<ColorChangerGhostInfo>>
+                { { 1, new List<ColorChangerGhostInfo> { Filled<ColorChangerGhostInfo>() } } },
+                synthesizedMotionInfos = new SynthesizedMotionGhostInfos
+                {
+                    gimbals = new List<GimbalGhostInfo> { Filled<GimbalGhostInfo>() },
+                    controlSurfaces = new List<ControlSurfaceGhostInfo> { Filled<ControlSurfaceGhostInfo>() },
+                    sunTrackers = new List<SunTrackingGhostInfo> { Filled<SunTrackingGhostInfo>() },
+                },
+            };
+
+            GhostPlaybackLogic.ResetHandedOverNumbers(state);
+
+            AssertResetFields(state.engineInfos[1], new EngineGhostInfo());
+            AssertResetFields(state.rcsInfos[1], new RcsGhostInfo());
+            AssertResetFields(state.audioInfos[1], new AudioGhostInfo());
+            AssertResetFields(state.roboticInfos[1], new RoboticGhostInfo());
+            AssertResetFields(state.deployableInfos[1], new DeployableGhostInfo());
+            AssertResetFields(state.colorChangerInfos[1][0], new ColorChangerGhostInfo());
+            AssertResetFields(state.synthesizedMotionInfos.gimbals[0], new GimbalGhostInfo());
+            AssertResetFields(state.synthesizedMotionInfos.controlSurfaces[0], new ControlSurfaceGhostInfo());
+            AssertResetFields(state.synthesizedMotionInfos.sunTrackers[0], new SunTrackingGhostInfo());
+        }
+
+        private static T Filled<T>() where T : new()
+        {
+            var info = new T();
+            foreach (FieldInfo f in FieldsOf(typeof(T)))
+                f.SetValue(info, SentinelFor(f.FieldType));
+            return info;
+        }
+
+        private static void AssertResetFields<T>(T actual, T fresh)
+        {
+            int reset = 0;
+            foreach (string entry in PartInfoFields[typeof(T)].Split(' '))
+            {
+                string[] parts = entry.Split(':');
+                if (parts[1] != "Reset") continue;
+                FieldInfo f = typeof(T).GetField(parts[0], Instance);
+                Assert.True(SameValue(f.GetValue(actual), f.GetValue(fresh)),
+                    typeof(T).Name + "." + parts[0] + " keeps the piece before: " + f.GetValue(actual));
+                reset++;
+            }
+            Assert.True(reset > 0, typeof(T).Name + " has no Reset row");
+        }
+
+        [Fact]
+        public void ResetNumbers_OneDefaultEntryALamp()
+        {
+            var state = new GhostPlaybackState
+            {
+                lightInfos = new Dictionary<uint, LightGhostInfo> { { 5, new LightGhostInfo() }, { 9, new LightGhostInfo() } },
+            };
+            GhostPlaybackLogic.ResetHandedOverNumbers(state);
+            Assert.Equal(new uint[] { 5, 9 }, state.lightPlaybackStates.Keys.OrderBy(k => k));
+            Assert.All(state.lightPlaybackStates.Values, p => Assert.False(p.isOn || p.blinkEnabled));
+        }
+
+        [Fact]
+        public void ResetNumbers_KeepsTheLiveEntryGlowAndDust()
+        {
+            var state = new GhostPlaybackState
+            {
+                reentryFxInfo = new ReentryFxInfo { lastIntensity = 0.6f },
+                launchDustInfo = new LaunchDustInfo { lastIntensity = 0.4f },
+            };
+            GhostPlaybackLogic.ResetHandedOverNumbers(state);
+            Assert.Equal(0.6f, state.reentryFxInfo.lastIntensity);
+            Assert.Equal(0.4f, state.launchDustInfo.lastIntensity);
+        }
+
+        [Theory]
+        [InlineData(true, true, false)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, true)]
+        [InlineData(false, false, false)]
+        public void ABuiltEntryEffect_IsNeverBuiltASecondTime(bool built, bool potential, bool pending)
+            => Assert.Equal(pending, GhostPlaybackEngine.NeedsReentryFxBuild(built, potential));
+
+        [Fact]
+        public void RecordedSurfaceDeflection_GoesBackToTheBuiltPose()
+        {
+            var built = new Quaternion(0.1f, 0.2f, 0.3f, 0.9f);
+            var rewritten = new Quaternion(0.5f, 0.5f, 0.5f, 0.5f);
+            var info = new DeployableGhostInfo
+            {
+                transforms = new List<DeployableTransformState> { new DeployableTransformState { deployedRot = rewritten } },
+                clipLengthSeconds = 4f,
+                surfaceClipAngleDeg = 40f,
+                builtSurfaceDeployedRots = new[] { built },
+                builtSurfaceClipLengthSeconds = 2f,
+                builtSurfaceClipAngleDeg = 20f,
+            };
+            var state = new GhostPlaybackState
+            { deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { 1, info } } };
+
+            GhostPlaybackLogic.ResetHandedOverNumbers(state);
+
+            Assert.True(built.Equals(info.transforms[0].deployedRot));
+            Assert.Equal(2f, info.clipLengthSeconds);
+            Assert.Equal(20f, info.surfaceClipAngleDeg);
+            Assert.Null(info.builtSurfaceDeployedRots);
+        }
+
+        [Fact]
+        public void NozzleGlow_ALaterBindStartsFromTheBuiltValues()
+        {
+            var glow = new NozzleGlowInfo { initialLevel = 0.7f, initialRamp = 0.3f, initialUT = 120.0 };
+            GhostPlaybackLogic.RestoreNozzleGlowBuiltValues(glow);
+            // What the first bind and the orphan auto-start do to it.
+            glow.initialLevel = 0f;
+            glow.initialRamp = 0f;
+            glow.initialUT = double.NaN;
+            glow.basePower = 1f;
+            glow.writtenBy = new NozzleGlowInfo();
+
+            GhostPlaybackLogic.RestoreNozzleGlowBuiltValues(glow);
+
+            Assert.Equal(0.7f, glow.initialLevel);
+            Assert.Equal(0.3f, glow.initialRamp);
+            Assert.Equal(120.0, glow.initialUT);
+            Assert.Equal(0f, glow.basePower);
+            Assert.Null(glow.writtenBy);
+        }
+    }
+}

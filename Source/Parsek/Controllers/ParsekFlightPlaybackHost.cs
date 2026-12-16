@@ -11,7 +11,7 @@ namespace Parsek
     // (claimed-vessel and blocked chain-tip) ghosts and the manual preview playback. ParsekFlight keeps
     // the Unity callbacks and their order, the committed-list notification handlers, the engine,
     // policy and watch-mode fields, and the policy callbacks; it reaches this host through PlaybackHost.
-    internal sealed class ParsekFlightPlaybackHost
+    internal sealed partial class ParsekFlightPlaybackHost
     {
         private readonly ParsekFlight host;
 
@@ -2165,6 +2165,8 @@ namespace Parsek
                 host.reFlySettlePoseLogActiveFrame = Time.frameCount;
                 LogReFlySettleActiveVesselPoseIfArmed("pre-engine", Time.frameCount);
             }
+
+            CompareSeamSnapshotsAhead(committed, RecordingStore.StateVersion);
 
             // Run engine rendering
             host.engine.UpdatePlayback(cachedTrajectories, flags, ctx);

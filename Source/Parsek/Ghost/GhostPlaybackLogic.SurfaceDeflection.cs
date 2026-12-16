@@ -81,6 +81,34 @@ namespace Parsek
             return Math.Abs(value) > MinRecordedSurfaceDeflectionDeg;
         }
 
+        private static void KeepBuiltSurfaceDeflection(DeployableGhostInfo info)
+        {
+            if (info.builtSurfaceDeployedRots != null) return;
+            int count = info.transforms != null ? info.transforms.Count : 0;
+            info.builtSurfaceDeployedRots = new Quaternion[count];
+            for (int i = 0; i < count; i++)
+                info.builtSurfaceDeployedRots[i] = info.transforms[i].deployedRot;
+            info.builtSurfaceClipLengthSeconds = info.clipLengthSeconds;
+            info.builtSurfaceClipAngleDeg = info.surfaceClipAngleDeg;
+        }
+
+        /// <summary>Puts back the deployed end and clip a recorded deflection rewrote, for a ghost
+        /// another recording's events are about to drive.</summary>
+        internal static void RestoreBuiltSurfaceDeflection(DeployableGhostInfo info)
+        {
+            if (info?.builtSurfaceDeployedRots == null) return;
+            for (int i = 0; info.transforms != null && i < info.transforms.Count
+                && i < info.builtSurfaceDeployedRots.Length; i++)
+            {
+                DeployableTransformState ts = info.transforms[i];
+                ts.deployedRot = info.builtSurfaceDeployedRots[i];
+                info.transforms[i] = ts;
+            }
+            info.clipLengthSeconds = info.builtSurfaceClipLengthSeconds;
+            info.surfaceClipAngleDeg = info.builtSurfaceClipAngleDeg;
+            info.builtSurfaceDeployedRots = null;
+        }
+
         /// <summary>
         /// Re-poses a surface info's deployed end from a deploy event's recorded signed
         /// deflection, the way stock composes it, and scales a fixed surface's clip to the
@@ -90,6 +118,7 @@ namespace Parsek
         internal static bool ApplyRecordedSurfaceDeflection(DeployableGhostInfo info, bool deployed, float value)
         {
             if (!ShouldApplyRecordedSurfaceDeflection(info, deployed, value)) return false;
+            KeepBuiltSurfaceDeflection(info);
             if (info.transforms != null)
             {
                 for (int i = 0; i < info.transforms.Count; i++)

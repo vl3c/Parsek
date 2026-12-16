@@ -12,7 +12,7 @@ namespace Parsek
     {
         private GhostVisualLoadStatus BuildGhostVisualsWithMetrics(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            bool resetCompletedEventDedup, bool forceImmediateBuild,
+            bool resetCompletedEventDedup, bool forceImmediateBuild, double playbackUT,
             out HeaviestSpawnBuildType buildType)
         {
             GhostVisualLoadStatus status = GhostVisualLoadStatus.Failed;
@@ -28,7 +28,8 @@ namespace Parsek
 
             try
             {
-                status = TryPopulateGhostVisuals(index, traj, state, forceImmediateBuild, out buildType);
+                status = TryPopulateGhostVisuals(
+                    index, traj, state, forceImmediateBuild, playbackUT, out buildType);
                 return status;
             }
             finally
@@ -58,14 +59,15 @@ namespace Parsek
                     frameHeaviestSpawnOtherTicks = otherTicks < 0 ? 0 : otherTicks;
                     frameHeaviestSpawnBuildType = buildType;
                 }
-                if (status == GhostVisualLoadStatus.CompletedThisCall)
+                if (status == GhostVisualLoadStatus.CompletedThisCall
+                    && buildType != HeaviestSpawnBuildType.SeamHandover)
                     DiagnosticsState.health.ghostBuildsThisSession++;
             }
         }
 
         private GhostVisualLoadStatus TryPopulateGhostVisuals(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            bool forceImmediateBuild, out HeaviestSpawnBuildType buildType)
+            bool forceImmediateBuild, double playbackUT, out HeaviestSpawnBuildType buildType)
         {
             buildType = HeaviestSpawnBuildType.None;
             // Bug #450: reset per-call sub-phase deltas so a prior (shorter-lived) spawn's
@@ -80,6 +82,14 @@ namespace Parsek
             if (state == null)
                 return GhostVisualLoadStatus.Failed;
             state.audioPaused = ghostAudioPaused;
+
+            // A chain seam: the ended piece's ghost is the same ship, already built.
+            if (forceImmediateBuild && state.spawnedAtChainSeam && state.pendingVisualBuild == null
+                && TryHandOverSeamGhost(index, traj, state, playbackUT))
+            {
+                buildType = HeaviestSpawnBuildType.SeamHandover;
+                return GhostVisualLoadStatus.CompletedThisCall;
+            }
 
             Color ghostColor = new Color(0.2f, 1f, 0.4f, 0.8f); // bright green-cyan
             GhostBuildResult buildResult = null;
@@ -100,7 +110,8 @@ namespace Parsek
                 buildSnapshotResolveStopwatch.Start();
                 snapshot = GhostVisualBuilder.GetGhostSnapshot(traj);
                 buildSnapshotResolveStopwatch.Stop();
-                lastSpawnSnapshotResolveTicks = buildSnapshotResolveStopwatch.ElapsedTicks - snapshotResolvePre;
+                // Added, not set: a refused seam hand-over spent its decision here.
+                lastSpawnSnapshotResolveTicks += buildSnapshotResolveStopwatch.ElapsedTicks - snapshotResolvePre;
             }
 
             // Bug #450 sub-phase 2: timeline build (the dominant suspect). Covers both the
@@ -206,7 +217,7 @@ namespace Parsek
             InitializeBuiltGhostVisuals(state, buildResult, traj);
             GhostVisualBuilder.AttachGhostAudioToWatchPivot(buildResult, state.cameraPivot);
             buildDictionariesStopwatch.Stop();
-            lastSpawnDictionariesTicks = buildDictionariesStopwatch.ElapsedTicks - dictionariesPre;
+            lastSpawnDictionariesTicks += buildDictionariesStopwatch.ElapsedTicks - dictionariesPre;
 
             // Bug #450 sub-phase 4: reentry FX. Bracket the ENTIRE reentry decision
             // (classification + build or skip) in a single window so the O(n)
@@ -348,8 +359,10 @@ namespace Parsek
             if (traj.IsDebris && GhostVisualBuilder.GetGhostSnapshot(traj) == null)
                 return GhostVisualLoadStatus.Failed;
 
+            seamSpawnNote = default(SeamSpawnNote);
+            seamSpawnStopwatch.Restart();
             GhostVisualLoadStatus status = BuildGhostVisualsWithMetrics(
-                index, traj, state, resetCompletedEventDedup, forceImmediateBuild,
+                index, traj, state, resetCompletedEventDedup, forceImmediateBuild, playbackUT,
                 out HeaviestSpawnBuildType buildType);
             if (status == GhostVisualLoadStatus.Pending)
             {
@@ -368,7 +381,10 @@ namespace Parsek
             if (status != GhostVisualLoadStatus.CompletedThisCall)
                 return status;
 
-            PrimeLoadedGhostForPlaybackUT(index, traj, state, playbackUT);
+            // A handed-over ghost is already at this UT, and stays shown.
+            if (buildType != HeaviestSpawnBuildType.SeamHandover)
+                PrimeLoadedGhostForPlaybackUT(index, traj, state, playbackUT);
+            LogSeamSpawn(index, traj, state);
             if (state.pendingSpawnLifecycle != PendingSpawnLifecycle.None)
                 FinalizePendingSpawnLifecycle(index, traj, state, playbackUT, buildType);
             else

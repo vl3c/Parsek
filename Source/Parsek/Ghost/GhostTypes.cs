@@ -425,6 +425,10 @@ namespace Parsek
         public SurfaceDeflectionComposition surfaceComposition;
         /// <summary>The deflection (degrees, unsigned) the current clip length was sized for.</summary>
         public float surfaceClipAngleDeg;
+        // The three values above and below a recorded deflection rewrites, as built (null = none did).
+        public Quaternion[] builtSurfaceDeployedRots;
+        public float builtSurfaceClipLengthSeconds;
+        public float builtSurfaceClipAngleDeg;
         /// <summary>
         /// True for a stock surface that reaches its deploy pose in one physics frame (a
         /// displaceVelocity prop / rotor blade, whose deploy angle is added straight onto the

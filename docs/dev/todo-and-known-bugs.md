@@ -21,6 +21,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; no flight yet, lanes SGH-1, SGH-2, MRW-14, FW-5 and FW-22 owed; ghosts, watch, medium]
+
+What: a chain seam spawns the next piece's ghost whole in one frame, so that the watched ship does not vanish. In the played career log of 2026-12-16 (17 watched piece changes) the eight largest cost 45.0, 42.3, 37.2, 27.6, 25.6, 18.1, 17.1 and 16.0 ms (pieces 0886b80f, 39ea3a0e, bde90954, b6a7dd24, bacae60c, 4659c0dd, de7c17eb, d11a40c8); in the one of them with a phase breakdown 44.65 of 45.01 ms is making parts.
+
+Why it is waste: the optimizer's split gives each piece a copy of the launch snapshot, so the second build makes the object the first one already is. Counted over the owner's save (404 recordings): 171 forced chain seams, 5504 parts; 155 of them (5322 parts, 97 percent) have byte-equal snapshots and nothing else against a hand-over. Over the 87 committed fixture saves: 53 seams, 48 qualify (3202 of 3553 parts).
+
+Fix: at the seam the next piece's ghost state takes the ended piece's object (`GhostPlaybackEngine.TryHandOverSeamGhost`), the object is put back to the look a fresh build starts from (`GhostPlaybackLogic.ResetHandedOverGhost`) and the next piece's own events are replayed on it, as on a fresh build. The ended piece keeps an empty slot, which the cleanup of SEAM-DOUBLE-GHOST removes in the same frame. The same root object moves, so what hangs on the root (its material, mesh and texture copies) stays with the drawn ghost, and a built reentry effect is carried and never built again (`NeedsReentryFxBuild`). Whether a pair qualifies is the pure `GhostSeamHandover.DecidePair` / `DecideLive`, one reason per refusal; every refusal, and a transfer that throws, builds the ghost as before. The snapshots are compared ahead of the seam, one pair a frame, once per pair of snapshot nodes and per version of the committed list (`GhostSeamSnapshotMemo`; 0.18 ms median, 1.6 ms at 91 parts). Every seam logs one line on the `Engine` tag: `Ghost seam #P->#S rec=... "name": handed over ms=...` or `built, reason=... ms=...`. No recording is changed.
+
+Found while the state was listed: a replayed control surface deflection wrote over the built pose of a deployable on the same part, and an engine nozzle took its first recorded glow as its built level. Both are now put back.
+
+Left out of this version, on purpose:
+- Seams with a gap or an overlap over 0.01 s: 8 small gaps (0.02 to 0.24 s, 94 parts) and 6 overlaps of debris (0.06 to 0.76 s, 60 parts) in the owner's save. The ghost would have to be held or moved back in time.
+- A piece whose predecessor carries an ending of its own (a later flight went on from a committed end): none in the owner's save, 4 pairs with 265 parts in the fixtures that pass every other check. What happened to the ship between the two flights is not in either piece.
+- A ghost that plays as a loop copy, is simplified by distance, or has exploded.
+
+Not built: the plan's PR 6 (spread the build of the next piece over the frames before the seam). After the hand-over it would cover 16 small cases, 182 parts, in the owner's save.
+
+Proof: the state table (carry, reset or derive for every field of `GhostPlaybackState`) is walked by reflection, so a field added without a decision is a red test. Meshes, materials, particles and sounds cannot run in xUnit: the in-game category compares a handed-over ghost with a fresh build there, on a made-up ship and on every qualifying seam of the loaded save.
+
 ## ~~SEAM-DOUBLE-GHOST~~: at a piece change the old ghost outlived the new one, for a frame or for the whole warp [FILED and FIXED 2026-12-16 from the ghost hitch report, branch `hitch-double-ghost` (1.0.6); xUnit `StalePastEndCleanupDeferralTests`; no flight yet, lanes MRW-14 and FW-5 owed; ghosts, watch, low]
 
 What: the optimizer cuts one flight into chain pieces, and each piece has its own ghost. In the played career log of 2026-12-16 (17 watched piece changes) the old piece's ghost was never freed in the frame that drew the new one: 13 times it went 0.026 s or more later, and under 100x warp four stayed 3.6, 8.2, 10.4 and 18.8 s (#304, spawned over at 18:34:36.6, was freed at 18:34:55.4 with #305 and #306, when the warp fell under 50x).

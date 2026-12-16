@@ -1668,6 +1668,7 @@ namespace Parsek
         }
 
         internal bool IsCompletionFiredForTesting(int index) => completedEventFired.Contains(index);
+        internal void MarkCompletionFiredForTesting(int index) => completedEventFired.Add(index);
 
         /// <summary>Has the slot's past-end completion fired (and not been re-armed by a rewind)?</summary>
         internal bool HasPastEndCompletionFired(int index) => completedEventFired.Contains(index);

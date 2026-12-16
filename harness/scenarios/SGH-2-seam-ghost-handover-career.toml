@@ -1,0 +1,77 @@
+schema = 1
+id = "SGH-2-seam-ghost-handover-career"
+# =====================================================================================
+# SGH-1 ON THE OWNER'S CAREER: EVERY PIECE CHANGE OF HIS RECORDED SHIPS, AND WHAT EACH ONE
+# COSTS HANDED OVER AND BUILT.
+#
+# AUTHORED 2026-12-16 (todo SEAM-GHOST-HANDOVER, branch `hitch-ghost-handover`). NEVER FLOWN.
+#
+# HOST: the operator-local fixture `mun9-c1` (MRW-14's host). Staged with
+#   python harness/tools/stage_local_fixture.py --from "<saves>/<his career>" --as mun9-c1
+# It carries all eight piece changes his log of 2026-12-16 measured at 16 to 45 ms: seven of
+# "Minmus 8 - CL2" (0886b80f, 39ea3a0e, b6a7dd24, bacae60c, d11a40c8, 4659c0dd, de7c17eb) and
+# one of "Eve 3 - PL" (bde90954). MRW-14's rewatch crosses six of them; no committed rewatch
+# crosses de7c17eb or the Eve one. This lane's save cell plays every qualifying seam of the
+# save in one sitting, with one engine that hands the ghost over and one that builds it, so the
+# two `Ghost seam` lines of one recording are its milliseconds after and before.
+#
+# The ghost numbers (#0->#1) are the two-piece rig's own; `rec=` names the recording. The
+# analyzer row is report-only for MRW-14's reason (his old recordings' findings).
+#
+# FAST-LANE CHECKLIST: SGH-1's. About 155 seams; the save cell stops by itself after 450 s (the
+# seam's RunTests cap is 540 s) and says how many it did not reach, which this lane pins at 0.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-16, never flown. SGH-1's in-game category on the operator-local fixture mun9-c1: every qualifying piece change of the owner's career hands its ghost over and matches a fresh build, and the eight that stalled his rewatch log their milliseconds both ways."
+instanceProfile = "c1-career"
+tags = ["SGH-2", "ghost-visual", "chain-handoff", "ingame-batch", "career", "operator-local-fixture", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/mun9-c1"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "GhostSeamHandover" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GhostSeamHandover scene=FLIGHT",
+  "\\[TestRunner\\] GhostSeamHandover: save pairs=[1-9][0-9]+ handedOver=[1-9][0-9]+ built=[0-9]+ notDrawn=0 refused=[0-9]+ notReached=0 seconds=[0-9]+ different=0",
+  # The eight slow piece changes of 2026-12-16, handed over.
+  "\\[Engine\\] Ghost seam #0->#1 rec=0886b80f [^\\n]*: handed over ms=[0-9.]+ ",
+  "\\[Engine\\] Ghost seam #0->#1 rec=39ea3a0e [^\\n]*: handed over ms=[0-9.]+ ",
+  "\\[Engine\\] Ghost seam #0->#1 rec=b6a7dd24 [^\\n]*: handed over ms=[0-9.]+ ",
+  "\\[Engine\\] Ghost seam #0->#1 rec=bacae60c [^\\n]*: handed over ms=[0-9.]+ ",
+  "\\[Engine\\] Ghost seam #0->#1 rec=d11a40c8 [^\\n]*: handed over ms=[0-9.]+ ",
+  "\\[Engine\\] Ghost seam #0->#1 rec=4659c0dd [^\\n]*: handed over ms=[0-9.]+ ",
+  "\\[Engine\\] Ghost seam #0->#1 rec=de7c17eb [^\\n]*: handed over ms=[0-9.]+ ",
+  "\\[Engine\\] Ghost seam #0->#1 rec=bde90954 [^\\n]*: handed over ms=[0-9.]+ ",
+]
+forbidden = [
+  "GhostSeamHandover difference rec=",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
