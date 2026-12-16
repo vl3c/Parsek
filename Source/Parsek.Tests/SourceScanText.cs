@@ -30,7 +30,9 @@ namespace Parsek.Tests
         /// (<c>core.autocrlf=true</c>) gets the same verdicts as a Linux one.
         /// </summary>
         internal static string NormalizeLineEndings(string source)
-            => source == null ? null : source.Replace("\r\n", "\n").Replace('\r', '\n');
+            => source == null ? null
+                : source.IndexOf('\r') < 0 ? source // the same instance, so the caches keyed by it hit
+                : source.Replace("\r\n", "\n").Replace('\r', '\n');
 
         /// <summary>A source file read with its line endings normalized
         /// (<see cref="NormalizeLineEndings"/>).</summary>
@@ -48,6 +50,26 @@ namespace Parsek.Tests
         internal static string StripCSharpComments(string source)
         {
             if (string.IsNullOrEmpty(source)) return source ?? string.Empty;
+            return Stripped.GetValue(source, s => new Derived(StripCSharpCommentsCore(s))).Text;
+        }
+
+        // Both transforms are pure, and the gates hand them the same text instance again and
+        // again (SourceTextCache keeps one instance per file and per joined partial class), so
+        // each result is kept for as long as its input instance lives.
+        private sealed class Derived
+        {
+            internal readonly string Text;
+            internal Derived(string text) { Text = text; }
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, Derived> Stripped =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, Derived>();
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, Derived> LiteralMasked =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, Derived>();
+
+        private static string StripCSharpCommentsCore(string source)
+        {
 
             // Length-preserving: every source character maps to one output character, so the
             // output starts as a copy and only the blanked characters are written.
@@ -123,6 +145,11 @@ namespace Parsek.Tests
         internal static string MaskStringLiteralContents(string source)
         {
             if (string.IsNullOrEmpty(source)) return source ?? string.Empty;
+            return LiteralMasked.GetValue(source, s => new Derived(MaskStringLiteralContentsCore(s))).Text;
+        }
+
+        private static string MaskStringLiteralContentsCore(string source)
+        {
 
             char[] buf = source.ToCharArray();
             int i = 0;

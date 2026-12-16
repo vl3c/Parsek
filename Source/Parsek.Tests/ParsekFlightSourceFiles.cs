@@ -108,9 +108,7 @@ namespace Parsek.Tests
         internal static string ReadAll(string parsekSourceDir)
         {
             string dir = PartialClassSourceFiles.FamilyDir(parsekSourceDir, "ParsekFlight.cs", ModuleFolder);
-            return string.Join("\n", Paths(dir)
-                .Concat(ServicePaths(dir))
-                .Select(SourceTextCache.ReadAllText));
+            return SourceTextCache.ReadJoined(Paths(dir).Concat(ServicePaths(dir)), "\n");
         }
 
         /// <summary>

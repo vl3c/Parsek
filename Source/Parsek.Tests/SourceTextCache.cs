@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Parsek.Tests
 {
@@ -56,6 +58,25 @@ namespace Parsek.Tests
             string full = Path.GetFullPath(path);
             if (!IsCacheable(full)) return File.ReadAllText(path);
             return Texts.GetOrAdd(full, p => File.ReadAllText(p));
+        }
+
+        private static readonly ConcurrentDictionary<string, string> Joins =
+            new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// <c>string.Join(separator, paths.Select(ReadAllText))</c>, with the same joined
+        /// instance handed back for the same paths when every one is cacheable, so the
+        /// identity-keyed caches of the text scanners (<see cref="SourceScanText"/>) hit for a
+        /// reader that joins a partial class's files.
+        /// </summary>
+        internal static string ReadJoined(IEnumerable<string> paths, string separator)
+        {
+            var full = new List<string>();
+            foreach (string path in paths) full.Add(Path.GetFullPath(path));
+            foreach (string p in full)
+                if (!IsCacheable(p)) return string.Join(separator, full.Select(ReadAllText));
+            string key = separator + "\0" + string.Join("\0", full);
+            return Joins.GetOrAdd(key, _ => string.Join(separator, full.Select(ReadAllText)));
         }
 
         /// <summary><see cref="File.ReadAllLines(string)"/>, read once per process for repository
