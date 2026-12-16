@@ -709,8 +709,8 @@ Done:
   ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
 - **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
   chutes (unit tests only so far, one in-game check owed).
-- **Time and rotation** - Better Time Warp, PersistentRotation; RemoteTech is detected and ghost
-  CommNet stands down.
+- **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
+  CommNet off, ghost CommNet stands down.
 - **Career** - rewards a mod pays are kept once across a rewind.
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, and `steam-mirror`, a copy of the
@@ -730,13 +730,13 @@ Not tried yet:
 
 ## Phase 17: Mission Profile (text profile shipped; graphic profile dropped)
 
-Status (2026-11-23): designed (`docs/dev/design-mission-profile.md`); P1a (recorded delta-v snapshots) built and live-proven, P1b (the phase analyzer, the Profile button and the Profile window, the text report below as a tree of phases and events) built on branch `mission-profile`, its census captures owed a flight; P2 (recorder orbit stamps), P3 (optimizer boundary layer) and P4 (the graphic profile) not started. Update (2026-12-11): P1 shipped in 1.0.3, and the section edges asked for on 2026-12-03 are built (burns at most 120 s apart are one maneuver, stays and legs, descents read back from the landing, the Rendezvous read back from the dock, an orbit measured from the flight path; design 4.8); the Recordings table groups each vessel's rows under the Profile's sections (4.9), the map and Tracking Station lines follow the sections (4.10), and split rule version 4 cuts new flights' rows at every maneuver that changes the kind of orbit, so they line up with the sections (`docs/dev/design-split-rule-v4.md`; old flights keep their rows). P2 to P4 remain not started.
+Status (2026-11-23): designed (`docs/dev/design-mission-profile.md`); P1a (recorded delta-v snapshots) built and live-proven, P1b (the phase analyzer, the Profile button and the Profile window, the text report below as a tree of phases and events) built on branch `mission-profile`, its census captures owed a flight; P2 (recorder orbit stamps), P3 (optimizer boundary layer) and P4 (the graphic profile) not started. Update (2026-12-11): P1 shipped in 1.0.3, and the section edges asked for on 2026-12-03 are built (burns at most 120 s apart are one maneuver, stays and legs, descents read back from the landing, the Rendezvous read back from the dock, an orbit measured from the flight path; design 4.8); the Recordings table groups each vessel's rows under the Profile's sections (4.9), the map and Tracking Station lines follow the sections (4.10), and split rule version 4 cuts new flights' rows at every maneuver that changes the kind of orbit, so they line up with the sections (`docs/dev/design-split-rule-v4.md`; old flights keep their rows). P2 to P4 were not started.
 
 Owner ruling (V, 2026-12-16): the graphic profile will not be built ("i like the text one its
 useful enough, no need to invest there more"). P4 is dropped; P2 and P3 stay unscheduled. The
 "later as a graph with visuals" part of the description below is kept as history only.
 
-Read every recording of a mission from launch to its last ending and produce a NASA / Apollo-style mission profile: first as a text report, later as a graph with visuals (a phase diagram of the flight path with numbered events, like the classic Apollo mission profile charts). Not designed yet; analysis comes first. Foundation notes from the 2026-11 recording split / merge review (why optimizer rows cannot be the profile elements, a recommended shared phase analyzer, vessel-line walker, recorder stamps and role table, orbit-kind model): `docs/dev/research/mission-profile-foundation-notes-2026-11-21.md`.
+Read every recording of a mission from launch to its last ending and produce a NASA / Apollo-style mission profile: first as a text report, later as a graph with visuals (a phase diagram of the flight path with numbered events, like the classic Apollo mission profile charts). (Written before the design; the text report is the shipped Profile window.) Foundation notes from the 2026-11 recording split / merge review (why optimizer rows cannot be the profile elements, a recommended shared phase analyzer, vessel-line walker, recorder stamps and role table, orbit-kind model): `docs/dev/research/mission-profile-foundation-notes-2026-11-21.md`.
 
 Typical contents of a real mission profile, all derivable from Parsek recordings:
 
