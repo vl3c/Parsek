@@ -1,0 +1,318 @@
+# Plan: a time warp delivers every supply route run that came due
+
+Status: PLAN rev 1, 2026-12-16, on main bdf17f1. Not built. Todo ROUTES-FINISH-1-0-6 item A1.
+Owner rulings of 2026-12-16 are binding (section 1). Section 8 lists what is still asked.
+
+## 0. Problem
+
+Today a time warp skips supply route runs. The route tick runs once per second of game time
+(`RouteTickClock`, `RouteOrchestrator.TickIntervalSec = 1`), which under warp is once per frame,
+and one frame at 100000x covers about 1700 s of game time:
+
+- A single-stop route fires ONCE per tick for the newest dock cycle that passed and snaps its
+  cursor forward (`RouteOrchestrator.LoopCrossings.cs`, `ProcessLoopRoute`, the comment "do NOT
+  replay each skipped cycle"; pinned by `RouteLoopDeliveryFireTests.WarpJump_FiresOnce_SnapsForward`).
+  A route that comes due three times in one frame delivers once.
+- A multi-stop route loops over owed cycles (`ProcessMultiStopCrossings`, at most
+  `MaxCatchUpCyclesPerTick = 32` passes), but each stop's owed crossing is already collapsed to the
+  newest passed cycle (`RouteLoopClock.TryGetOwedDockCrossing`), so in practice it also delivers
+  once per frame (the M5-1 comment in `ProcessMultiStopCrossings` says so; pinned by
+  `RouteMultiStopFireTests.WarpPastCyclesAndWindows_FiresEachDueWindowOnce_BumpsOnce`).
+- Under the inter-body residual cadence (`ReaimWindows`, every Nth window), a warp fires once for
+  the highest deliverable window (design 19.4 M5, "D5").
+- Design 10.7 calls this intended ("Delivered totals over a warp therefore depend on how far the
+  warp jumped, by design"). Measured in IR-6 (`2026-11-01_0029`): at 10000x a 50 s rover route
+  logged 176 `warp jump=` lines (2, 3 and 4 cycles per frame) over 690 fires.
+
+So the cargo a route moves depends on the warp speed, and two routes that feed each other (fuel
+in, ore out) give different totals at different speeds.
+
+## 1. Owner rulings (binding)
+
+- R1 (2026-12-16 12:14Z): "warping adds everything that was theoretically delivered in the time
+  interval", with one rule for every kind of route. Replaces design 10.7.
+- R2 (12:14Z): cargo must arrive at the moment the route's ship is seen to dock (todo A2). This plan
+  keeps the existing dock-phase timing (DEL-1 / DEL-2) and adds nothing to it.
+- R3 (12:14Z, todo A5): Pause then Activate restarts the schedule at the press; no backlog for the
+  paused time. A paused route was not due.
+- R4 (12:14Z, todo A4): instant docks (ROUTE-DOCKED-TIME-IN-RUN) are paused work elsewhere. Not
+  planned here; whoever resumes it reads this plan first, because both change how a run is counted.
+- R5 (12:54Z, card, todo C1): the Route History keeps one row per run when a catch-up covers a few
+  runs, and shows ONE summary row with exact totals when it covers many ("Runs 13 to 60: Delivered
+  19,200 LiquidFuel"). The threshold and wording are this plan's to propose (section 4.8). Accepted:
+  a single held run inside a summary is not listed on its own.
+- R6 (12:56Z, card, todo C2): a source that runs dry during a warp: "The run delivers nothing".
+  Each caught-up run is gated on what its source really holds at that run's time; a run with nothing
+  to take delivers nothing and counts as held. The stock rule of 2026-12-12 stands (a refinery makes
+  nothing while the player is away). Accepted: a long warp can leave a refinery-fed chain stalled,
+  and it only advances while the player visits the base. A mining-start route is not affected (it
+  delivers what its own flight mined).
+
+## 2. The rule, in player words
+
+Every run a route would have flown while time passed is flown, in time order, whatever the warp
+speed. Each run is checked at its own moment, as if the player had watched at 1x: a full
+destination takes nothing, an empty source sends nothing, a moved station holds the route, a linked
+partner must have finished its run. The totals after a warp are the same as after the same time at
+1x. Time the route was not running (paused, stopped on a lost endpoint, before it was created) owes
+nothing.
+
+## 3. Definitions
+
+- A route's RUN k is cycle k of its loop clock (the index `RouteLoopClock.TryGetRouteLoopState`
+  returns). A multi-stop run has one WINDOW per stop, each at that stop's recorded dock phase.
+- A window's INSTANT is the game UT at which the loop clock, as drawn, reaches that window's dock
+  phase in cycle k. It is the moment the ghost docks there (DEL-2), and it is the run's time for every
+  check and every row.
+- A window is OWED when its instant is at or before the tick's UT and its cursor has not passed it
+  (`Route.LastObservedLoopCycleIndex` for a single-stop route, `RouteStop.LastFiredCycleIndex` per
+  stop for a multi-stop route). These cursors already persist, so "owed" is never stored: it is
+  recomputed from the cursors and the clock at every tick, and it survives a save, a scene change
+  and a reload unchanged.
+- A CATCH-UP of a route is its runs flown while the game clock moves faster than 1x (stock warp,
+  physics warp, a Parsek time jump if Q1 says so), plus any runs still owed when the warp ends.
+
+## 4. Design
+
+### 4.1 A window's instant (the clock, inverted)
+
+New pure `RouteLoopClock.TryGetDockInstant(unit, recordedDockUT, cycle, loUT, hiUT, out double ut)`:
+
+- Flat unit with no loiter cuts, no schedule and no descent trigger (every v0 same-body route, and
+  every rover route): closed form, the same arithmetic `TryComputeSecondsToNextDockCrossing` already
+  uses (`PhaseAnchorUT + k * clampedCadence + (recordedDockUT - SpanStartUT)`).
+- Every other unit (relaunch schedule, re-aim loiter cuts, arrival holds, descent trigger): bisection
+  on `TryGetRouteLoopState` over `[loUT, hiUT]` for the first UT whose
+  `ComputeDockCycleIndex(...)` reaches `cycle`, to 1 ms or 60 steps. This reads exactly the clock the
+  ghost is drawn on, so no second clock can drift from the render (the trap
+  ROUTE-DELIVERY-CLOCK-OMITS-THE-HOLD-ARGS fell into).
+- Precondition, proven by tests: the dock cycle index is non-decreasing in UT for every unit kind.
+  The descent re-anchor is built never to drop below what the loiter showed
+  (`ResolveDescentDeliveryLoopUT`), and the inter-cycle tail parks at `SpanEndUT`. A property test
+  samples each unit kind and asserts it; a unit where it fails falls back to the tick UT for that
+  window and logs one Warn (fail-safe: the run is still flown, only its instant is approximate).
+- Cost: bisection runs only on inter-body and other non-flat units, whose runs are days to years
+  apart, so it is a handful of runs per warp.
+
+### 4.2 Which windows a route owes
+
+New pure `RouteOrchestrator.NextOwedWindow(route, unit, tickUT)` returns the earliest owed window
+(cycle, stop, instant) or none:
+
+- Single-stop: cycle `LastObservedLoopCycleIndex + 1`, owed when its instant is at or before
+  `tickUT` and the dock is inside the span (`IsDockUTInSpan`, unchanged).
+- Multi-stop: for each stop, cycle `LastFiredCycleIndex + 1`; the earliest instant wins, ties by
+  dock order. The existing cycle machinery (dispatch once at the cycle's first window, escrow for the
+  later windows, completion at the last dock, all-or-nothing at dispatch) is kept and is now fed one
+  window at a time instead of "every window of the lowest owed cycle".
+- The first-observation rule stays: a cursor of -1 (fresh route, Activate, cadence change, rewind
+  reset, endpoint rescan) owes only the NEWEST passed crossing, exactly as today. On the first tick
+  that sees -1 the cursor is seeded to "newest passed cycle minus one". This is what keeps R3 and the
+  equivalent cases free of a backlog: every place that restarts a route already sets -1 together
+  with a new anchor (`RestartLoopObservation`, `RouteCadence`, `RouteRewindClassifier`). Step 2
+  audits every `LastObservedLoopCycleIndex = -1` and every return to a ghost-driving status
+  (`TransitionTo(RouteStatus.Active, ...)`, eight sites today) so that no way back to running leaves
+  a stale cursor that would read as years of owed runs.
+- Runs owed only while running: a route that is not ghost-driving owes nothing and advances no
+  cursor (today's status gate). A HOLD is not a stop: held runs are still owed and are each checked
+  (they are cheap, section 4.4).
+
+### 4.3 The tick: one queue, in time order, across routes
+
+`RouteOrchestrator.Tick` keeps its pre-pass (escrow re-establish), its sort and its error isolation,
+and replaces the per-route loop-route call with a run queue:
+
+1. For every ghost-driving loop route, resolve its unit once (as today) and push its
+   `NextOwedWindow` into a small min-heap keyed by (instant, the existing tick order:
+   `CompareRoutesForTick`, i.e. priority, then id).
+2. Pop the earliest window and fly it with today's code, called with the window's INSTANT in place of
+   the tick UT: eligibility (`RouteDispatchEvaluator.CheckEligibility`), the hold row, the dispatch
+   and origin debit, the pickup, the delivery, the escrow, the armed-pause tail, the partner
+   alternation. Every row it writes carries the instant, so the Route History shows each run at its
+   own time and a later rewind retires exactly the runs after its cutoff.
+3. Ask that route for its next owed window and push it back. Repeat until the heap is empty or the
+   tick's budget (4.4) is spent.
+
+Because every check reads the state left by all earlier windows of all routes, a chain of routes
+gives the same totals at 1 s ticks and at one 1700 s tick. The non-loop legacy path
+(`!route.IsLoopRoute`; every route built since v0 is a loop route) keeps its own sequential catch-up
+and is not touched.
+
+What a window does NOT re-read at its own instant (accepted, logged in the design doc):
+- Stock processes on a LOADED endpoint (a converter running on a vessel near the player at warp) run
+  per frame, so within one frame all of them count as before the frame's runs. Unloaded endpoints
+  produce nothing (R6), so nothing differs there.
+- The loop unit is the one resolved at the tick. A unit rebuild (a station move, a cadence edit)
+  happens at the tick that sees it, as today.
+
+### 4.4 The bound per tick and the carry-over
+
+- Budget per tick: at most 64 windows and at most 4 ms (a `Stopwatch` read between windows), both
+  constants with one Verbose line when hit. What is left stays owed (the cursors lag) and the next
+  tick continues from the earliest window, still in time order. Nothing is dropped, and a save in
+  between saves the lagging cursors, so a reload continues the same backlog.
+- Today's `MaxCatchUpCyclesPerTick` per-route cap and its Warn go away (the queue replaces them).
+- Scale, for the record: a 50 s route at 100000x owes about 33 windows per frame, a 10 min route
+  about 3, a Kerbin-orbit route (one day or more) less than one. Long warps keep up in normal play;
+  a time jump of months with short routes drains over a few seconds after it (section 7, risk 1).
+- Held runs are cheap but not free (each reads the endpoints). When a route's run was held and no
+  window of any route touched that route's endpoints since, the next run of that route gets the same
+  verdict without a fresh read (an endpoint change counter on the tick, cleared every tick, so a
+  player action between frames is always seen). IR-6's phase C (about 1176 held runs at 10000x) is
+  the lane that measures it.
+
+### 4.5 What each run checks (unchanged gates, now per run)
+
+Exactly today's `CheckEligibility` order, at the window's instant: sources valid in ERS, every stop
+endpoint resolves, the station orbit hold (`RouteStationOrbitGate`), origin cargo (R6: a dry source
+is a held run), destination capacity (10.4: a full destination is a held run, no debit), the partner
+alternation last. A multi-stop cycle is gated once at dispatch (owner ruling 2026-10-25 and 10.13,
+unchanged); its later windows take what fits. `SkippedCycles` counts every held run, as today.
+
+### 4.6 Cases that change or need care
+
+- Residual cadence N on inter-body routes (19.4 M5): each window is decided on its own; a
+  deliverable window delivers, a modulo-skipped one advances the cursor only. D5 ("fire once for
+  the highest deliverable window") and the multi-stop M5-1 retarget are deleted, because nothing is
+  collapsed any more. Anchor adoption (D3) and the basis-flip re-baselines (D6) are kept as they are.
+- Linked round trips (section 9): each partner's run is gated at its own instant, so A, B, A, B holds
+  even when one frame covers both dock phases. The "accepted same-tick degeneracy" paragraph of
+  section 9 is deleted.
+- Armed pause and Send once: the run that honors the pause ends the route's run list for that tick
+  (the route stops being ghost-driving), as the multi-stop loop does today.
+- Loaded and unloaded endpoints (design 7.4): every window goes through the same delivery and debit
+  writers as today, so a loaded endpoint uses `Part.TransferResource` / the stock inventory API and an
+  unloaded one edits the snapshot, per run. Nothing is batched across runs at the writers.
+- Seen docking (R2, todo A2): at 1x nothing changes (one window per tick, within a second of the
+  ghost's dock). Under warp several runs land in one frame and only the last can be seen; their rows
+  carry their own instants.
+- Rewind, F9, Re-Fly, cold load: no change in kind. Rows are stamped with run instants that are
+  never after the tick UT, so a cutoff retires exactly the runs after it, and the reload continues
+  from the save's cursors.
+- Parsek time jump (`TimeJumpManager.ExecuteJump`, `Planetarium.SetUniversalTime`): with no other
+  change, the next tick sees every window of the jumped interval as owed and flies them all. Q1 asks
+  the owner to confirm; the alternative is to rebase every route's cursor at the jump.
+
+### 4.7 Storage: the run table
+
+Delivering every run makes the route event log grow with game time instead of with frames: a run
+writes two to four rows (Sent, origin debit, pickups, Delivered), each an `EVENT` node of a few
+hundred bytes, so a 10 minute rover route over one Kerbin year (about 15,000 runs) would add
+megabytes to the save. Folding is therefore needed for storage, not only for the History.
+
+- New route-only event type `RouteRunTable = 102` (route-only types start at 100; 100 and 101 are
+  taken). One row holds a route's consecutive COMPLETED runs of one catch-up: per run its cycle id,
+  instant, outcome (delivered, partial, held) and the amounts it moved per stop and per row kind,
+  delta-encoded against the run before it, plus the exact totals. A multi-stop cycle joins the table
+  only once its last window is done; a cycle in progress keeps its ordinary rows.
+- When: the first three runs of a catch-up are written as ordinary rows. The fourth run converts them
+  and itself into a table; later runs of the same catch-up are appended to it. The catch-up closes
+  (the next run starts ordinary rows again) when the route writes any other row (Paused, Activated,
+  Trimmed, Depot configuration, Stopped), when the warp is back at 1x with nothing owed, or when the
+  route's ordinary rows would be needed again (a rewind split, below).
+- One accessor reads a table back as the per-run rows it stands for
+  (`RouteEventLog.ExpandRunTable`, no allocation for the common counts), and every consumer that
+  needs runs reads through it: the rewind retire (`RouteEventRetire`: a table is split at the cutoff,
+  the later part retired and handed to `ChainTipRouteCargo.CaptureRetiredRouteCargo` as per-run rows,
+  so its per-row UT match is unchanged), the counter rebuild (`RouteRewindClassifier.ReconstructCycleCounters`),
+  the replay backstop (`IsDispatchAlreadyLogged`: a cycle id inside a table is logged), the window
+  retire on a save load inside a rewind window (`RetireUnheldWindowRows`), the ListHandles seam, the
+  Logistics window's last-delivery lines and flow display. Step 3 greps every `RouteEventLog.Events`
+  and `RowsForRoute` / `RowsForCycle` reader (15 files on main) and names each one's decision in the PR.
+- Save format: an additive event type, no bump (`docs/dev/design-save-format-policy.md`). An older
+  build drops the unknown rows at load (`RouteEventLog.LoadFrom` drops unreadable events), which on
+  a downgrade loses those runs' History rows only: cargo is in the vessels, cursors and counters are
+  on the route node. A golden round-trip test pins the node.
+- Size target: 10,000 identical runs under 50 KB in the save; pinned by a test.
+
+### 4.8 The Route History (R5)
+
+- A catch-up of 3 runs or fewer shows today's rows ("Run 13: Sent", "Run 13: Delivered ...").
+- More than 3: one row per catch-up and stop, at the instant of its last run:
+  `Runs 13 to 60: Delivered 19,200.0 LiquidFuel` (amount first, as every cargo text in the window),
+  with `, held 4 times` appended when runs inside it were held, `(cost 9,600.0 Ore)` when the origin
+  paid, and the Location / Vessel columns of that stop. A multi-stop route gets one such row per stop
+  that took or gave cargo, because one row cannot name several places. Pickups read
+  `Runs 13 to 60: Picked up ...`. Run numbers count dispatched runs only, as today (a held run has no
+  number).
+- The threshold and wording are proposed here; Q2 asks the owner to confirm the threshold.
+
+### 4.9 Logging
+
+- One Info line per tick that flew windows: `Route catch-up: flew N window(s) for M route(s)
+  ut=... first=... last=... held=H carried=C budget=hit|ok ms=...` (summary, not per run).
+- Per run: today's lines stay (`FIRED full cycle`, `BLOCKED kind=`, `dispatch fired`, `last dock
+  reached`), so the 15 specs that key on them keep reading them; each gains `runUT=`. The
+  `warp jump=` and `firing ONCE and snapping forward` lines are deleted; IR-6 / IR-6T are re-pinned
+  (section 6).
+- The table writer logs open / append-batch / close per catch-up (one line each, counts).
+
+## 5. Build steps
+
+Each step is its own PR with its own tests, CHANGELOG / todo / design doc lines in the same commit
+(CLAUDE.md "Documentation updates"), and one clean review before merge.
+
+1. Clock and owed windows (pure, no behaviour change): `TryGetDockInstant`, the monotonic property
+   test per unit kind, closed form equals bisection on flat units, `NextOwedWindow` with the -1
+   seeding rule. xUnit only.
+2. The run queue in the tick (the behaviour change): single-stop and multi-stop fed one window at a
+   time, rows and gates at the instant, D5 / M5-1 deleted, the budget and carry-over, the cursor-reset
+   audit. Tests: rewrite `WarpJump_FiresOnce_SnapsForward` and
+   `WarpPastCyclesAndWindows_FiresEachDueWindowOnce_BumpsOnce` to deliver every run; extend
+   `RouteTimelineFuzzerTests` with the invariant "same event log at 1 s ticks and at one big tick"
+   over random route sets, including a chain (route A fills the depot route B starts from) and a
+   linked pair; a destination that fills mid-warp (later runs held, no debit); a dry source mid-warp
+   (R6); the budget (65 windows owed: 64 now, 1 next tick, same totals); a reload in the middle of a
+   backlog; a cadence change, an Activate and a rewind reset owing no backlog. Design doc 10.7, 0.9,
+   9 and 19.4 M5 rewritten in the same commit; user guide "Supply routes" gains one sentence on warp;
+   one CHANGELOG entry (under 1.0.5 until the owner opens 1.0.6).
+3. The run table (storage): type 102, the fold rule, `ExpandRunTable`, every consumer from 4.7, the
+   codec, the golden and size tests, the rewind split test (cutoff inside a table: retired runs reach
+   the chain-tip capture one by one; counters rebuilt equal to an unfolded log).
+4. The Route History summary rows (`RouteHistoryBuilder`): threshold, wording, multi-stop per stop,
+   tests on the pure builder.
+5. Lanes on the PC (section 6), then the todo A1 entry closed.
+
+Steps 3 and 4 can be built in parallel after step 2. Step 2 is the risky one (shared tick, every
+route); it gets the full review.
+
+## 6. Lanes
+
+- IR-6 (re-pin, `rover-route-recorded`): phases A and B unchanged (one window per tick); phase C
+  now expects every run of the warp flown and held (`skippedCycles` equal to the runs in the
+  interval, computed from the measured period, not 688), no `warp jump=` line, the tank unchanged.
+- IR-6T (Tracking Station twin): same re-pin.
+- New IR-6b (same host, roomy destination): warp at 10000x over N runs with room for all of them;
+  the destination ends at start + N x 97.6 LiquidFuel and 3N inventory items, the Route History has
+  one summary row, the catch-up line shows `carried=0`. N is computed from the period before the
+  first flight (project speed rule 5).
+- A multi-stop warp lane on `rover-relay-c` (the RVR-22 host): every window of every run delivered.
+- IR-5 (Mun route) and H34 / H77 (inter-body) re-read: their counts may change if they warp across
+  more than one window; re-pin where they do.
+- A chain lane (route A feeds the depot route B starts from) only if the fuzzer leaves a doubt; no
+  committed host has two linked depots today.
+
+## 7. Risks
+
+1. Lag after a very long jump: a time jump of months with very short routes leaves a backlog that
+   drains over a few seconds after the jump, cargo arriving with rows dated at the right instants.
+   If a recording of an endpoint were committed during that drain, its snapshot would miss cargo
+   whose rows say it was delivered earlier (`ChainTipRouteCargo` matches by UT). The player cannot
+   fly during a warp, and the drain is seconds long; step 2 logs a Warn if a commit happens while a
+   backlog is open, so a real case is seen.
+2. The monotonic clock assumption (4.1): if a unit kind breaks it, those windows use the tick UT
+   (one Warn), so runs are still flown but their order across routes may be off by a frame.
+3. Per-run cost of loaded endpoints: `Part.TransferResource` per run is heavier than a snapshot edit;
+   the time budget caps it.
+4. Save growth before step 3 lands: steps 2 and 3 should ship in the same release.
+5. Downgrade to a build before step 3 drops folded rows (4.7): History only.
+
+## 8. Questions for the owner (asked on cards 2026-12-16)
+
+- Q1. Does Parsek's own time jump (Real Spawn Control's jump to a vessel's moment) deliver every run
+  in the skipped time, like a warp? Recommended: yes, the same rule; time passed either way.
+- Q2. How many runs of one catch-up keep their own rows before they become one summary row?
+  Recommended: 3.
+
+Settled and not asked again: R5 (summary row when many) and R6 (a dry source delivers nothing),
+answered on cards at 12:54Z and 12:56Z.
