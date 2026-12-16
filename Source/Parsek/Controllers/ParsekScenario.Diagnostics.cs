@@ -249,7 +249,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Writes OnSave timing to DiagnosticsState and logs a summary.
+        /// Writes OnSave timing to DiagnosticsState and logs a summary, with the garbage
+        /// collections since the previous OnSave and the managed heap in use (GcRateMeter).
         /// Called from the finally block of OnSave to ensure timing is captured
         /// even if an exception occurs during the save process.
         /// </summary>
@@ -265,7 +266,10 @@ namespace Parsek
             ParsekLog.Verbose("Diagnostics",
                 string.Format(CultureInfo.InvariantCulture,
                     "OnSave: {0}ms ({1} dirty of {2})",
-                    sw.ElapsedMilliseconds, dirtyCount, recordingCount));
+                    sw.ElapsedMilliseconds, dirtyCount, recordingCount)
+                + " " + DiagnosticsState.saveGcMeter.Read(
+                    Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency,
+                    GC.CollectionCount(0), GC.GetTotalMemory(false)));
         }
 
         private static void ScenarioLog(string message)

@@ -21,6 +21,31 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~PLAYBACK-FLAGS-GARBAGE-PER-FRAME~~: the playback flags pass built about 0.8 MB of garbage per frame in a 404-recording career [FILED and FIXED 2026-12-16 from the owner's Steam play log of 2026-12-16 (logs on the owner's PC, `logs/steam-play/2026-12-16_mun-horizon`), branch `hitch-flags-garbage` (1.0.6); xUnit `PlaybackFlagsPassAllocationTests`; not flown; playback, garbage, performance, medium]
+
+Seen: short freezes in flight that line up with garbage collections (KSP's mono stops the game for a whole collection). The per-frame pass `ParsekFlightPlaybackHost.ComputePlaybackFlags` runs over every committed recording, dormant ones included, and allocated for each of them.
+
+Measured by the test that now guards it, on mono 6.12 in Debug (the .NET Framework test host has no per-thread allocation counter, so on Windows the cells run the pass and check nothing about bytes), as bytes per frame before and after:
+
+- 400 synthetic dormant recordings: 829,520 -> 0.
+- The same 400 after a rewind, each ended at least once: 371,704 -> 0.
+- The owner's save of that day (404 recordings): 837,888 -> 856. After a rewind to its start: 82,232 -> 856.
+
+What allocated: a new flags array each frame; `skipReasonDetail` (a formatted sentence per skipped recording) and `segmentLabel` (a label per recording), which nothing in the mod read; the skip line's identity, key and message built before the on-change check dropped them; the timeline-inactive map rebuilt from scratch; the spawn gate's reason strings; `Guid.ToString("N")` and a normalizing copy of every launch guid compared; LINQ in the linked-old-tip check; the keys and closures of the pass's rate-limited summaries.
+
+Fix: the array is kept while the committed count holds and every element is written whole each pass, so a changed list shows nothing of the frame before; the two unread fields are gone; the log lines use the composed-key entry points of `ParsekLog` (same text, same on-change rule, same `| suppressed=N`); `EffectiveState.ComputeTimelineInactiveRecordingIds` answers the live lists from a cache keyed like the retired-ids cache plus the lists' identity and lengths; the reason and guid texts are memoized (bounded).
+
+In the same change:
+
+- The `OnSave: ...` line on the `Diagnostics` tag ends with `gc=N in S.Ss (R/min) managedHeap=XMB`: collections since the previous OnSave and the managed heap (`GcRateMeter`), so the next play log shows the rate over a flight.
+- `Ghost FX warp policy: ...` printed on every frame of a warp ramp (3,064 lines in that log). It now prints when what is drawn changes and when a rate holds for two frames; the text is unchanged.
+
+Left as is:
+
+- 856 bytes per frame remain on that save: one recording's `IsNonLeafInTree` safety-net line, formatted each frame and then dropped by the rate limit. A dropped log line still costs its string at that site, at `ShouldSuppressSpawnForChain`, the two keyed external-ghost lines, the Step-2 and predicted-tail lines and the rewind-suppression lift line; they belong to the logger change that follows.
+- The vessel pid cache is still dropped at the start of each frame. It is a set cleared and refilled in place, so it makes no garbage, and no single event was found that covers every way `FlightGlobals.Vessels` and the ghost map vessel set change, so keeping it across frames could not be shown correct.
+- The freeze itself is not proven gone: the numbers above are the pass in a test host, not a frame in KSP.
+
 ## ROUTES-FINISH-1-0-6: finish and prove supply routes as a complete game mechanic (the 1.0.6 work) [FILED 2026-12-16 from the owner's messages of 11:40Z and 12:14Z; OPEN, item A1 planned (`docs/dev/plans/plan-route-warp-catch-up.md`) and not built, build owed for C3, the rest is test flights and play; owner decisions of section C taken 2026-12-16; logistics, medium]
 
 What: the owner's scope for 1.0.6 (2026-12-16, 11:40Z): check and validate in practice the advanced supply route features: the route structure and trimming; complete routes that can be watched and that launch in the correct windows and at the correct intervals; delivery that is visually in step with the destination vessel. Plus whatever else is needed "so logistics / routes are fully finished and reliable". This entry is the one list for that work. No CHANGELOG section named 1.0.6 exists yet: 1.0.5 is unreleased, so entries keep going under 1.0.5 until the owner says otherwise.
