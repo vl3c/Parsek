@@ -15,6 +15,10 @@ Not released yet.
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 
+### Space Center and career
+
+- **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.
+
 ---
 
 ## 1.0.5

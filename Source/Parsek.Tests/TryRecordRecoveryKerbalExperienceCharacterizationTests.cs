@@ -141,7 +141,7 @@ namespace Parsek.Tests
                 }
             }
             foreach (string line in logLines)
-                sb.Append("log ").Append(GuidLike.Replace(line, "<guid>")).Append('\n');
+                sb.Append("log ").Append(GuidLike.Replace(RecalculationTimingText.Strip(line), "<guid>")).Append('\n');
         }
 
         private void Reset()
