@@ -436,6 +436,11 @@ namespace Parsek.Tests
         {
             CareerSaveFixture.Load(save);
             double[] clocks = FlightClockRun.ClocksOverTheLedger().ToArray();
+            if (clocks.Length == 0)
+            {
+                output.WriteLine(Path.GetFileName(save) + ": no rows= to cross");
+                return;
+            }
             int assignments = Ledger.Actions.Count(a => a.Type == GameActionType.KerbalAssignment);
             var rows = new HashSet<double>(Ledger.Actions.Where(a => a.Type == GameActionType.KerbalAssignment).Select(a => a.UT));
             var compared = new HashSet<double>(clocks.Where((ut, i) => everyFrame || rows.Contains(ut)

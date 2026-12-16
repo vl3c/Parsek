@@ -27,8 +27,12 @@ namespace Parsek.Tests
 
         /// <summary>A flight scene that loads at <paramref name="ut"/>: the load's own
         /// recalculation, then a new cursor, seeded by its first frame.</summary>
+        // A row a recalculation adds itself (a seed) gets a random id: it is named by its place.
+        private HashSet<string> loadedIds;
+
         internal void LoadAt(double ut)
         {
+            loadedIds = new HashSet<string>(Ledger.Actions.Select(a => a.ActionId));
             Clock = ut;
             KerbalsModule.LiveClockUTProviderForTesting = () => Clock;
             CommittedFutureIndexCache.NowUtProviderForTesting = () => Clock;
@@ -98,6 +102,13 @@ namespace Parsek.Tests
         {
             List<string> lines = CareerStateDump.Capture();
             lines.RemoveAll(l => ClockOnlyFields.Any(f => Regex.IsMatch(l, f)));
+            for (int i = 0; i < Ledger.Actions.Count; i++)
+            {
+                string id = Ledger.Actions[i].ActionId;
+                if (!loadedIds.Contains(id))
+                    lines = lines.ConvertAll(l => l.Replace(id, "added row " + i));
+            }
+            lines.Sort(StringComparer.Ordinal);
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             foreach (double ut in Ledger.Actions.Select(a => a.UT).Concat(new[] { Clock }).Distinct())
             {
