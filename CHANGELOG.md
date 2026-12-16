@@ -117,6 +117,8 @@ Not released yet.
   rewind** to before it, even if it ended recovered or lost. (SEALED-FATE-RULINGS-2026-11-30)
 - **Fast-forward and warp messages give the jump in years, days, hours and minutes,** not a
   long count of seconds, on the game's calendar.
+- **A rewind or Re-Fly no longer fails to start when another program is briefly reading its**
+  save file, such as a virus scanner. (REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM)
 
 ### Ghosts and ships that appear
 
