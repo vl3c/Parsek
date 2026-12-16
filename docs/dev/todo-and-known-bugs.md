@@ -31,7 +31,39 @@ Flown (MRW-17, `2026-12-16_1935` before, `2026-12-16_2002` after, both PASS): th
 
 Leave-one-out on the career (every three consecutive samples of a coast section, the middle one predicted from its two neighbours, 36300 triples): line median 0.083 m, p95 8.35 m; with the arc and its gate 0.004 m, p95 0.114 m. One triple of the 20265 on the arc is worse than the line, by 0.07 m (`0acec76a`, a 0.16 m/s2 push just after the held-out sample, which over the doubled gap reads as 7 percent of gravity; with the sample present the gate refuses that pair, and the next one dips 9 mm).
 
-Left open: a burn keeps the line. Samples under thrust are 0.28 s apart at the median but up to 3.0 s, and 1626 ExoPropulsive pairs in 84 career recordings dip more than 0.5 m (worst 63.8 m around the Sun; 7.5 m in `bce61cff`'s own departure burns). Candidate for a follow-up, measured offline only: the same Hermite with the RECORDED velocities turned about the body axis into today's axes. The turn comes from the pair itself (mean of its two velocities against its chord, as a surface or as an inertial velocity), and a pair is used only when the two then agree within 9 percent of the velocity change. Leave-one-out over 4468 thrust triples: line median 0.69 m, p95 60.9 m; candidate 0.006 m, p95 0.54 m, none of the 3981 it uses worse than the line. It leaves the pair that holds an engine cutoff on the line, which is the 7.5 m one.
+Left open: a burn keeps the line. Samples under thrust are 0.28 s apart at the median but up to 3.0 s, and 1626 ExoPropulsive pairs in 84 career recordings dip more than 0.5 m (worst 63.8 m around the Sun; up to 4.7 m in `bce61cff`'s own departure burns). Candidate for a follow-up, measured offline only: the same Hermite with the RECORDED velocities turned about the body axis into today's axes. The turn comes from the pair itself (mean of its two velocities against its chord, as a surface or as an inertial velocity), and a pair is used only when the two then agree within 9 percent of the velocity change. Leave-one-out over 4468 thrust triples: line median 0.69 m, p95 60.9 m; candidate 0.006 m, p95 0.54 m, none of the 3981 it uses worse than the line. It leaves the pair that holds that burn's engine cutoff on the line, about 3.6 m off (the engine runs for 0.59 s of its 1.60 s).
+
+## ~~GHOST-REMOVAL-LEAKS~~: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, flown red and green in H36; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
+
+Unity does not free a material, mesh or texture with the GameObject that draws it. Each builder kept (or did not keep) its own list of what to free.
+
+- B1, confirmed by reading every `new Material` / `.material` / `new Mesh` / `new Texture2D` site: the heat, clip heat, rest-state, nozzle glow, light, colour changer, painted-variant and stretched ReStock line copies were on no list, so every rebuild of a ghost (loop, zone, rewind, hand-over) left them behind. Space Center ghosts also left the Waterfall light, smoke tint and fairing mesh copies. The sphere fallback and the fake parachute freed a fresh copy made by reading `Renderer.material` and left the one they drew with.
+- B2, confirmed by reading: `DestroyGhostResources` freed `state.materials`, the smoke tint copy among them, before it detached the live smoke to hang on for 8 s.
+- B6, confirmed in a log: the "FX placement" line shared its rate-limit key (`ghost-build-<part>`) with the "FX parent align" line written just before it. The 2026-12-16 Steam log holds 46 align lines and 0 placement lines.
+
+Fix: `GhostAssetOwner` (`Ghost/GhostAssetOwner.cs`), a component on the ghost root, holds every material, mesh and texture made for that ghost and destroys them in its `OnDestroy`, so every way a ghost goes frees them and no removal path keeps a list. Only registered copies are ever destroyed, never a prefab or session-cached one. What leaves or comes back on its own (smoke left to linger, a held part, a fake parachute, dust, jetpack puff, explosion pieces) has its own owner; `DetachAndLingerParticleSystems` hands the trail the material it draws with, which is freed when the trail ends. Each per-part build diagnostic has its own rate-limit key.
+
+Gates: `GhostAssetOwnershipGateTests` reads the IL of Parsek.dll and reds on any production method that makes such an asset itself and is not on its keyed list (session caches and makers whose caller registers the result), and pins the attach and hand-over order and that a fairing shell's meshes are registered where they are made; `GhostBuildDiagnosticKeyTests`. Live: three `PlaybackFidelity` cells in `InGameTests/GhostRemovalLeakInGameTests.cs` (H36, `total=11`): the count of live materials, meshes and textures over 50 rebuilds (the ghost carries a closed fairing), the lingering smoke's material while it hangs and after it ends, and the materials of a ghost kerbal's held part when the hold ends. They use only members that exist before the fix, so the same file reds on an unfixed build.
+
+Looked at and not changed, because they do not reproduce:
+
+- B4 (`explosionFired` kept across `ClearLoadedVisualReferences`): relied on. A loop in its pause window that reloads must hide the parts again without a second explosion; a loop restart and a watch reset clear the flag.
+- B5 (engine / RCS infos of a part that draws nothing): no part gets there. The part sweeps built 797 stock and 1548 modded part ghosts, each "1/1 parts with visuals", and 300 archived runs and the 2026-12-16 Steam log hold no "no mesh" line.
+- B7 (a child emitter that keeps creating particles): `KSPParticleEmitter` switches its own particle system's emission off when it wakes, and Parsek never switches it on again.
+
+Flown 2026-12-16 on stock-minimal, one attempt each, the same test file in both builds. Unfixed is main 0df7ca53fa plus that file (`2026-12-16_2104`, PARSEK-FAIL `total=11 passed=8 failed=3`, only these three cells red); fixed is 3a85a60b90 (`2026-12-16_2106`, PASS `total=11 passed=11`).
+
+- 50 rebuilds of the nine-part ghost: live materials 5957 -> 6507 (+550, 11 per ghost) unfixed, 5924 -> 5924 fixed. Meshes -1 and textures 0 in both: main already freed a fairing shell's meshes on this removal path, so no flight showed the mesh count red. The proof there is the IL check, which reds with either shell builder's registration removed, and the cell's demand that the ghost has a shell (2 meshes).
+- Smoke left behind (turboJet): its material gone at once unfixed; fixed, drawn with it until the trail ended, then freed.
+- Held part (noseCone, BlackAndWhite): its 1 material left behind after the hold ended unfixed, 0 left fixed, and still alive while the part was drawn off its ghost.
+
+---
+
+## CODEC-GOLDEN-TEST-INTERMITTENT: one ledger codec test fails now and then in a full xUnit run [FILED 2026-12-16; OPEN, cause unknown; tests, low]
+
+`GameActionCodecGoldenTests.Write_IsTheExactPinnedKeyValueSequence` failed in full runs on 2026-12-01, 2026-12-12 and 2026-12-16 (branches of unrelated work) and passes when run alone. Not looked into.
+
+---
 
 ## ~~REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM~~: a rewind or Re-Fly could fail to start because another program was reading its fresh save copy [FILED and FIXED 2026-12-16 from two failed 1.0.5 release test runs, branch `fix-rewind-save-lock-retry` (1.0.5); xUnit `FileIOUtilsInPlaceSaveTests`; rewind, small]
 
@@ -106,6 +138,12 @@ Stock's map exit (decompiled `MapView.exitMapView`) writes no pitch or heading: 
 ## ~~WATCH-STARTED-IN-MAP-HAS-NO-ZOOM~~: a watch started with the map open left the ship's camera 150 km out, and its first map close glided in from there [FILED and FIXED 2026-12-16 from the review of PR #3258 (finding C2h), branch `watch-review-camera-angles` (1.0.5); design `docs/dev/design-far-watch.md` 7.7; xUnit `WatchCameraHandoverAngleTests`; lanes FW-36 (near, `2026-12-15_2321`) and FW-5 (far, `2026-12-15_2324`), extended and flown green; watch camera, medium]
 
 Stock's `MapView.enterMapView` sets the flight camera's distance to the map's, clamped to `maxDistance` (150000 m), and `exitMapView` puts it back to 30 m or the craft's fit. `EnterWatchMode` and the far watch's `SaveShipCamera` read `FlightCamera.Distance` as the ship's zoom, so a watch started from the map menu saved 150000 m: archived `2026-12-12_2351_FW-21` and `2026-12-13_0023_FW-36` log `SetTargetVessel restored to ..., distance=150000.0`, `2026-12-12_2349_FW-5` logs `far-watch saved the ship's camera source=LiveCamera dist=150000.0`. Ended in the map, stock's own exit hid it; with the map closed during the watch, the ship's camera went 150 km out. The same watch also had no flight view yet, so its first map close kept stock's zoom (30 m for the entry's 50) and stock's glide from 150 km, and so did the one after a hand-back under the map. Fix: the flight view's last zoom on the ship is kept every frame with the map closed and is the one saved (`ReadShipZoom`; with none for that ship, the zoom stock's map exit would set), and the first map close places the view the watch wrote with the map open (`TakeMapOpenViewAsFirst`). A near watch started under the map also puts the parked camera at its entry view, because a hand-over carries the view from where the camera stands. Not changed: a far start keeps the ship view's zoom and world direction, from the map as from the flight view.
+
+## CI-2-RECORDING-COUNT-STALE: the CI-2 lane expected 22 recording files and a flight now leaves 23 [FILED 2026-12-16 from run 2026-12-16_1930_CI-2-refly-claim-tip-pid, PARSEK-FAIL on `recordings.count 23 > max 22`; pin corrected, not yet flown on it]
+
+The count is of `.prec` files on disk. The produced save names 22 of the 23; the extra one is the short "Resumed spawn continues in a new segment" piece of Kerbal X, made before the lane's rewind, and no save in the run names it. The passing run of 2026-11-24 resumed that row in place; since PR 3142 a committed row of split rules 1 to 3 continues in a new segment instead. The rewind then abandons that flight and its files stay, because `ParsekFileCollector` skipped both passes (`refly-start`, then `rate-limited`). A later load should quarantine them (read from the code, not seen in this run).
+
+**Fix:** `recordings.count` pinned to 23 in the spec. Left: one flight on the new pin.
 
 ## WATCH-HANDOVER-IN-MAP-CLOSE-FRAME: a watch hand-over in the same frame the map closes may keep stock's view [FILED 2026-12-16 from the review of PR #3258, by trace, never seen; same on main before that PR; known and minor, no fix planned; watch camera, low]
 

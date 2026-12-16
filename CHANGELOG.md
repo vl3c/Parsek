@@ -10,8 +10,12 @@ Not released yet.
 
 ### Ghosts
 
+- **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
+  leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
 - **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
   orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
+
+---
 
 ## 1.0.5
 

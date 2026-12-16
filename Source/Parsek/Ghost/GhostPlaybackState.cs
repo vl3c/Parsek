@@ -28,7 +28,6 @@ namespace Parsek
         // is available (legacy / pending states with null traj).
         public string recordingId;
         public GameObject ghost;
-        public List<Material> materials;
         public int playbackIndex;
         public int kscPlaybackFrameSourceKey;
         public int partEventIndex;
@@ -337,7 +336,6 @@ namespace Parsek
         internal void ClearLoadedVisualReferences()
         {
             ghost = null;
-            materials = null;
             parachuteInfos = null;
             jettisonInfos = null;
             engineInfos = null;
@@ -359,17 +357,14 @@ namespace Parsek
             prevGroundHeading = Vector3.zero;
             prevGroundHeadingUT = double.NaN;
             smoothedHeadingRateDegPerSec = 0f;
-            // launchDustInfo holds Unity objects. GhostVisualBuilder.DestroyLaunchDust releases
-            // them from DestroyGhostResourcesWithMetrics BEFORE this runs, exactly as
-            // DestroyReentryFxResources does for reentryFxInfo - the child GameObject would go
-            // with the ghost, but the Material and the generated Texture2D would not.
+            // launchDustInfo holds Unity objects; GhostVisualBuilder.DestroyLaunchDust removed
+            // them in DestroyGhostResourcesWithMetrics before this runs.
             launchDustInfo = null;
             launchDustLogSignature = int.MinValue;
             launchDustLogKind = int.MinValue;
             splashInfo = null;
             splashWaterDeathPids = null;
-            // S4: same contract as launchDustInfo - DestroyEvaJetpackPlume has already released the
-            // Material and the generated Texture2D by the time this runs.
+            // S4: same contract as launchDustInfo (DestroyEvaJetpackPlume).
             evaJetpackPlumeInfo = null;
             evaJetpackPlumeUnavailable = false;
             evaJetpackDeployed = false;

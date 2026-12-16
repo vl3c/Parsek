@@ -193,16 +193,6 @@ namespace Parsek
             state.SetDecoupleSnapshot(snapshot);
             state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
 
-            if (builtFromSnapshot)
-            {
-                state.materials = new List<Material>();
-            }
-            else
-            {
-                var m = ghost.GetComponent<Renderer>()?.material;
-                state.materials = m != null ? new List<Material> { m } : new List<Material>();
-            }
-
             InitializeBuiltGhostVisuals(state, buildResult, traj);
             GhostVisualBuilder.AttachGhostAudioToWatchPivot(buildResult, state.cameraPivot);
             buildDictionariesStopwatch.Stop();
@@ -579,7 +569,7 @@ namespace Parsek
         /// calls it so its ghost cannot drift from what playback shows.
         ///
         /// <para>Preconditions, as the load path sets them: <c>state.ghost</c>,
-        /// <c>state.partTree</c>, <c>state.logicalPartIds</c> and <c>state.materials</c>
+        /// <c>state.partTree</c> and <c>state.logicalPartIds</c>
         /// filled; <c>state.cameraPivot</c> optional (the pivot recompute no-ops without it).
         /// Activation is not part of it: the load path keeps the ghost hidden until playback
         /// positions it and then runs <see cref="ActivateGhostVisualsIfNeeded"/>.</para>
