@@ -45,6 +45,8 @@ id = "MRW-14-rewatch-camera-mun-return"
 #      class afresh, so it is the first reading after the SOI turn or the drop into the air).
 #   4. The held far watch camera never moves with no set point.
 #   5. A mode switch eases (`Watch camera mode ease started:` in the far watch).
+#   5b. The picture's up direction eases with it: the first frame after the switch moves it by
+#      under 3 degrees of a large roll (todo WATCH-MODE-EASE-SNAPS-ROLL, 2026-12-16).
 #   6. The watch warp cap reads the lander's descent start from the path recorded beside the
 #      ship (added 2026-12-15, flown green `2026-12-15_2253`; before it the line had no `firstUT=`).
 #
@@ -122,6 +124,9 @@ required = [
   "\\[CameraFollow\\] Watch camera switched by orbit: from=Free to=HorizonLocked class=(?:Unknown|Orbital)>Surface [^\\n]*body=Kerbin farWatch=True",
   # 5. A switch eases in the far watch.
   "\\[CameraFollow\\] Watch camera mode ease started: from=\\w+ to=\\w+ [^\\n]*farWatch=True",
+  # 5b. The picture does not roll in one frame.
+  "\\[CameraFollow\\] Watch camera roll ease started: rollDeg=-?[1-9][0-9]+\\.[0-9] seconds=2\\.00 upStepDeg=[0-2]\\.[0-9] viewJumpDeg=[0-9]+\\.[0-9] context=orbit farWatch=True",
+  "\\[CameraFollow\\] Watch camera roll ease ended: reason=done ",
   # 6. The watch warp cap covers the lander's deorbit burn, flown beside the ship in a Relative
   # section (todo WATCH-WARP-CAP-RELATIVE-HOP): it starts near UT 3399376, not at the first
   # Absolute section, 3399402.7.
@@ -145,6 +150,9 @@ forbidden = [
   "far watch camera moved with no set point",
   # Nothing turns the camera under an ease either (the lane has no mouse).
   "Watch camera mode ease stopped: reason=moved",
+  # 5b. No switch turns the picture in one frame.
+  "Watch camera roll ease started: [^\\n]*upStepDeg=(?:[3-9]|[1-9][0-9]+)\\.",
+  "Watch camera roll ease ended: reason=new-view [^\\n]*context=orbit",
   # 1. Never the ship's pre-dock piece (the switch the owner saw, before the dock).
   "\\[Rewatch\\] Jump follow switch to=7675375cb66d4f3b822e10f936393575 ",
   "\\[Rewatch\\] Jump follow gave up",

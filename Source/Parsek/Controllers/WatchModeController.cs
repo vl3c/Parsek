@@ -2343,6 +2343,7 @@ namespace Parsek
             currentCameraMode = WatchCameraMode.Free; // the entry framing picks the mode by the orbit class
             ClearRememberedWatchCameraStates();
             StopNearModeEase("watch-start", log: true);
+            StopWatchCameraRoll("watch-start");
             lastLoggedHorizonVectorKey = null;
             ResetHorizonEase();
             // Reset the one-shot EnsureGhostOrbitRenderers latch on every watch
@@ -2416,6 +2417,7 @@ namespace Parsek
             ResetWatchOrbitClass();
             ClearRememberedWatchCameraStates();
             StopNearModeEase("watch-reset", log: true);
+            StopWatchCameraRoll("watch-reset");
             lastLoggedWatchTargetMismatch = null;
             lastLoggedWatchFocusKey = null;
             lastLoggedHorizonVectorKey = null;
@@ -3159,6 +3161,8 @@ namespace Parsek
             lastModeChangeByPlayer = byPlayer;
             Vector3 viewOffset = Vector3.zero;
             bool hasViewOffset = nearFrameHoldActive && TryReadNearWatchViewOffset(out viewOffset);
+            // The frame flips below with the line of sight kept; which way is up eases on its own (7.7).
+            ArmWatchCameraRoll(byPlayer ? "toggle" : "orbit");
             // The outgoing mode keeps the view an ease under way was going to (RememberCurrent...).
             RememberCurrentWatchCameraState();
             StopNearModeEase("mode-changed", log: true);
@@ -3414,6 +3418,7 @@ namespace Parsek
         {
             WatchCameraMode entered = currentCameraMode;
             lastModeChangeByPlayer = false;
+            StopWatchCameraRoll("entry-framing");
             ClearRememberedWatchCameraStates();
             lastLoggedHorizonVectorKey = null;
             TryApplySwitchedWatchCameraState(state,
@@ -3683,6 +3688,8 @@ namespace Parsek
 
             // A mode ease under way goes on over the next segment (7.7), so the exit must not end it.
             WatchModeEaseCarry easeCarry = TakeModeEaseForTransfer();
+            WatchCameraRollEaseState rollCarry = rollEase;
+            rollEase = default(WatchCameraRollEaseState);
             bool playerHeldMapFocus = TrackPlayerMapFocus();
 
             // Switch watch mode: exit old (preserving camera position), enter new. A segment
@@ -3735,6 +3742,7 @@ namespace Parsek
             if (!restoredTransferCameraState)
                 ApplyCameraTarget(gs);
             ResumeModeEaseAfterTransfer(easeCarry);
+            rollEase = rollCarry;
             RememberCurrentWatchCameraState();
             if (FlightCamera.fetch?.transform?.parent != null && gs.cameraPivot != null)
                 FlightCamera.fetch.transform.parent.position = gs.cameraPivot.position;

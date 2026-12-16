@@ -177,8 +177,8 @@ All notable changes to Parsek are documented here.
   message why; orbits, transfers and resting ghosts warp at any rate. (WATCH-WARP-CAP)
 - **The watch camera holds steady:** it no longer spins with the ship, Horizon stays level, Free
   stays on the stars, and it turns to a new SOI's body. (REWATCH-CAMERA-FRAME-SWINGS)
-- **The watch camera no longer turns by itself;** like stock's, it eases to the stars once the
-  orbit clears the air and back to the horizon when it drops in. (WATCH-CAMERA-MOVES-BY-ITSELF)
+- **The watch camera no longer turns by itself;** like stock's, it eases, tilt included, to the
+  stars once the orbit clears the air and back when it drops in. (WATCH-CAMERA-MOVES-BY-ITSELF)
 - **Opening and closing the map around a watch keeps the zoom and angle,** the ghost's and your
   ship's, also when the watch began in the map. (WATCH-MAP-EXIT-LOSES-VIEW)
 - **The watch camera no longer turns when a looped ghost starts again,** and a [ or ] step eases
