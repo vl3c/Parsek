@@ -371,6 +371,9 @@ namespace Parsek.Tests
                 else
                     Assert.NotNull(why);
             }
+            // The stock pool reference, which the game saves, never counts one either.
+            foreach (StockPool pool in Enum.GetValues(typeof(StockPool)))
+                Assert.False(StockPoolReference.IsPoolRow(pool, Row(GameActionType.KerbalAssignment, 150.0)));
         }
 
         [Fact]
