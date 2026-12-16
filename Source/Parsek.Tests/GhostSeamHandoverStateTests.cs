@@ -34,7 +34,6 @@ namespace Parsek.Tests
             { "vesselName", Decision.Derive },
             { "recordingId", Decision.Derive },
             { "ghost", Decision.Carry },
-            { "materials", Decision.Carry },
             { "playbackIndex", Decision.Reset },
             { "kscPlaybackFrameSourceKey", Decision.Reset },
             { "partEventIndex", Decision.Reset },
@@ -190,11 +189,11 @@ namespace Parsek.Tests
             { typeof(HeatGhostInfo), "partPersistentId:Built transforms:Built materialStates:Built nozzleGlows:Built throttleGlowsOnly:Built heatClipMissing:Built" },
             { typeof(JettisonGhostInfo), "shroudHidden:InGame partPersistentId:Built jettisonTransforms:Built spawnHiddenTransforms:Built partName:Built carrierAttachIndex:Built carrierPartPersistentId:Built carriedTransforms:Built carriedShroudNames:Built" },
             { typeof(ParachuteGhostInfo), "canopyAimStage:InGame canopyAimSeeded:InGame canopyAimWorldRot:BehindFlag canopyAimUT:BehindFlag canopyAimLastSource:BehindFlag growthStage:InGame growthStartUT:InGame growthProgress:InGame partPersistentId:Built canopyTransform:Built capTransform:Built deployedCanopyScale:Built deployedCanopyPos:Built deployedCanopyRot:Built semiDeployedCanopyScale:Built semiDeployedCanopyPos:Built semiDeployedCanopyRot:Built semiDeployedSampled:Built stowedCanopyScale:Built stowedCanopyPos:Built stowedCanopyRot:Built canopyBones:Built partTransform:Built aimCanopy:Built invertCanopy:Built rotationSpeedDegPerSec:Built spreadAngleDeg:Built symmetryCount:Built semiGrowth:Built deployedGrowth:Built" },
-            { typeof(FairingGhostInfo), "partPersistentId:Built fairingMeshObject:Built shellBuiltByStockPanels:Built shellMeshes:Built structureNodes:Built" },
+            { typeof(FairingGhostInfo), "partPersistentId:Built fairingMeshObject:Built shellBuiltByStockPanels:Built structureNodes:Built" },
             { typeof(CompoundPartGhostInfo), "partPersistentId:Built targetPersistentId:Built partTransform:Built" },
             { typeof(LaunchDustInfo), "lastIntensity:Carry terrain:Built water:Built terrainUnavailable:Built waterUnavailable:Built" },
-            { typeof(EvaJetpackPlumeInfo), "plumeObject:Built particles:Built material:Built generatedTexture:Built" },
-            { typeof(ReentryFxInfo), "lastIntensity:Carry aeroState:Carry lastInputs:Carry fullFireFrame:Carry lastSeenAeroRegime:Carry lastLoggedAeroRegime:LogOnce aeroRegimeChangesUnlogged:LogOnce regimeLogKey:LogOnce regimeLogKeyIdx:LogOnce intensityLogKey:LogOnce intensityLogKeyIdx:LogOnce sheathMaterialsLogged:LogOnce sheathLogKey:LogOnce sheathLogKeyIdx:LogOnce lastSheathDecision:LogOnce isolationArmed:Carry fireHiddenForIsolation:Carry combinedEmissionMesh:InGame fireShellMeshes:InGame generatedTexture:Built glowMaterials:Built allClonedMaterials:Built vesselLength:Built" },
+            { typeof(EvaJetpackPlumeInfo), "plumeObject:Built particles:Built" },
+            { typeof(ReentryFxInfo), "lastIntensity:Carry aeroState:Carry lastInputs:Carry fullFireFrame:Carry lastSeenAeroRegime:Carry lastLoggedAeroRegime:LogOnce aeroRegimeChangesUnlogged:LogOnce regimeLogKey:LogOnce regimeLogKeyIdx:LogOnce intensityLogKey:LogOnce intensityLogKeyIdx:LogOnce sheathMaterialsLogged:LogOnce sheathLogKey:LogOnce sheathLogKeyIdx:LogOnce lastSheathDecision:LogOnce isolationArmed:Carry fireHiddenForIsolation:Carry fireShellMeshes:InGame glowMaterials:Built vesselLength:Built" },
             { typeof(NozzleGlowInfo), "modulePowers:Restart initialLevel:Restored initialUT:Restored initialRamp:Restored basePower:Restored writtenBy:Restored builtValuesKept:Built builtLevel:Built builtRamp:Built builtUT:Built startLevel:Restart startRamp:Restart targetLevel:Restart startUT:Restart writtenLevel:Carry partPersistentId:Built moduleName:Built animationName:Built isRcs:Built moduleKeys:Built powerScale:Built approachRate:Built colors:Built vesselThrottleUnrecorded:Built vesselThrottle:Built isColorChanger:Built samples:Built under:Built setterOrder:Built rampOrder:Built ramps:Built rampRate:Built settledShowsScalar:Built pose:Built spin:Built" },
         };
 

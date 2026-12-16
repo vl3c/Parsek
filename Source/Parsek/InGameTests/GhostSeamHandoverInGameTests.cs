@@ -46,7 +46,8 @@ namespace Parsek.InGameTests
             IEnumerator run = ComparePair(a, b, result);
             while (run.MoveNext()) yield return run.Current;
             ParsekLog.Info("TestRunner", "GhostSeamHandover: synthetic goesOn=" + successorGoesOn
-                + " parts=" + parts + " handedOver=" + result.handedOver + " differences=" + result.differences.Count);
+                + " parts=" + parts + " handedOver=" + result.handedOver + " differences=" + result.differences.Count
+                + " ownedAssets=" + result.assetsAtSeam + "->" + result.assetsAfterSeam + " freed=" + result.assetsChecked);
             InGameAssert.IsTrue(result.drawn, "the first piece's ghost was never built");
             InGameAssert.IsTrue(result.handedOver, "the seam built a new ghost instead of handing the old one on");
             AssertSame(result, "synthetic pair");
@@ -162,6 +163,9 @@ namespace Parsek.InGameTests
             public bool samePivot;
             public double pivotMoved;
             public int blinks;
+            public int assetsAtSeam;
+            public int assetsAfterSeam;
+            public int assetsChecked;
             public readonly List<string> differences = new List<string>();
         }
 
@@ -173,6 +177,7 @@ namespace Parsek.InGameTests
             double after = Math.Min(b.EndUT, seam + 1.0);
             double first = Math.Min(after, seam + 0.02);
             Rig handed = null, built = null;
+            var owned = new List<UnityEngine.Object>();
             try
             {
                 handed = new Rig(a, b, handOver: true);
@@ -194,6 +199,9 @@ namespace Parsek.InGameTests
                 Transform pivot = handed.First.cameraPivot;
                 Vector3 pivotAt = pivot != null ? pivot.localPosition : Vector3.zero;
                 SeamBlinkProbe probe = old.AddComponent<SeamBlinkProbe>();
+                GhostAssetOwner owner = old.GetComponent<GhostAssetOwner>();
+                CollectOwned(old, owned);
+                result.assetsAtSeam = owned.Count;
                 handed.Frame(first);
                 built.Frame(first);
                 result.handedOver = handed.Second != null && ReferenceEquals(handed.Second.ghost, old);
@@ -202,6 +210,12 @@ namespace Parsek.InGameTests
                 result.pivotMoved = pivot != null ? (pivot.localPosition - pivotAt).magnitude : 0.0;
                 // An object destroyed this frame is still in the hierarchy until the next.
                 yield return null;
+                if (owner == null || !ReferenceEquals(old.GetComponent<GhostAssetOwner>(), owner))
+                    result.differences.Add("the asset owner of the ghost root did not cross the seam with it");
+                var ownedNow = new List<UnityEngine.Object>();
+                CollectOwned(old, ownedNow);
+                result.assetsAfterSeam = ownedNow.Count;
+                owned.AddRange(ownedNow);
                 GhostLookComparer.Compare(handed.Second, built.Second, "seam", result.differences);
 
                 double middle = first + (after - first) * 0.5;
@@ -213,12 +227,36 @@ namespace Parsek.InGameTests
                 yield return null;
                 GhostLookComparer.Compare(handed.Second, built.Second, "later", result.differences);
                 result.blinks = probe != null ? probe.disabled : -1;
+                // An asset freed while the ghost still owns it was freed by somebody else, and the
+                // owner would free it a second time.
+                ownedNow.Clear();
+                CollectOwned(old, ownedNow);
+                int gone = ownedNow.FindAll(asset => asset == null).Count;
+                if (gone > 0)
+                    result.differences.Add(gone + " of " + ownedNow.Count + " assets were freed while the ghost still owned them");
+                owned.AddRange(ownedNow);
             }
             finally
             {
                 handed?.Dispose();
                 built?.Dispose();
             }
+            // The ghost is gone: every copy it ever owned is freed, or went with smoke that lingers.
+            yield return null;
+            GhostAssetOwner[] living = UnityEngine.Object.FindObjectsOfType<GhostAssetOwner>();
+            var leaked = new HashSet<UnityEngine.Object>();
+            foreach (UnityEngine.Object asset in owned)
+                if (asset != null && !Array.Exists(living, o => o.Holds(asset))) leaked.Add(asset);
+            result.assetsChecked = new HashSet<UnityEngine.Object>(owned).Count;
+            if (leaked.Count > 0)
+                result.differences.Add(leaked.Count + " of " + result.assetsChecked
+                    + " material, mesh and texture copies outlived the handed-over ghost with no owner");
+        }
+
+        private static void CollectOwned(GameObject root, List<UnityEngine.Object> into)
+        {
+            foreach (GhostAssetOwner owner in root.GetComponentsInChildren<GhostAssetOwner>(true))
+                owner.CopyOwnedTo(into);
         }
 
         private sealed class SeamBlinkProbe : MonoBehaviour

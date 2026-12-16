@@ -601,8 +601,6 @@ namespace Parsek
         public bool stockPrefab;
         /// <summary>Where it came from, for the logs ("SurfaceFX", "WaterFX", "built").</summary>
         public string source;
-        public Material material;
-        public Texture2D generatedTexture;
         /// <summary>The strength last driven (stock's clamped sum of ScaledFX); 0 while stopped.</summary>
         public float fxScale;
         /// <summary>Whether the systems are emitting, so a stopped emitter is not stopped again every frame.</summary>
@@ -639,8 +637,6 @@ namespace Parsek
     {
         public GameObject plumeObject;
         public ParticleSystem particles;
-        public Material material;
-        public Texture2D generatedTexture;
     }
 
     /// <summary>
@@ -1100,8 +1096,6 @@ namespace Parsek
         // Null when the snapshot already shows the fairing deployed.
         public GameObject fairingMeshObject;
         public bool shellBuiltByStockPanels;
-        // Meshes the shell created (stock panels or the generated cone); destroyed with the ghost.
-        public List<Mesh> shellMeshes;
         // Stock ModuleStructuralNode objects of this part (the interstage truss and cap
         // plates), driven by the stock visibility rule. Null when the part has none.
         public List<FairingStructureNodeGhostInfo> structureNodes;
@@ -1141,13 +1135,8 @@ namespace Parsek
 
     internal class ReentryFxInfo
     {
-        // Never built since part parity P9 Y1 (stock's sheath replaced the particles); kept null
-        // until the destroy path that still names them drops them.
-        public Mesh combinedEmissionMesh;
-        public Texture2D generatedTexture;
         public List<FireShellMesh> fireShellMeshes; // the ghost meshes GhostAeroFxRenderer redraws
         public List<HeatMaterialState> glowMaterials = new List<HeatMaterialState>();
-        public List<Material> allClonedMaterials = new List<Material>();
         // Smoothed stock FxScalar, clamped to 0..1 (0 = no effect).
         public float lastIntensity;
         // Stock's thermal blend for the drive: 0 = condensation, 1 = reentry heat.

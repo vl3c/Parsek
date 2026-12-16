@@ -24,7 +24,6 @@ namespace Parsek
             to.ghost = from.ghost;
             to.cameraPivot = from.cameraPivot;
             to.horizonProxy = from.horizonProxy;
-            to.materials = from.materials;
             to.parachuteInfos = from.parachuteInfos;
             to.jettisonInfos = from.jettisonInfos;
             to.engineInfos = from.engineInfos;
