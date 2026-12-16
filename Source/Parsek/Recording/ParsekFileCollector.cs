@@ -119,11 +119,14 @@ namespace Parsek
         /// Pure: why an OnLoad collection is skipped, or null to run. A rewind, a Re-Fly start
         /// and a Discard Re-fly load hand memory's lists across a load the collector must not
         /// judge mid-flight; an open merge journal means memory is between two durable states.
+        /// During a Mission Rewatch the folder is put back at the end, so a collection there is
+        /// undone, and its moves keep the files' old times, which the crash recovery reads
+        /// (design-mission-rewatch.md 6.4); the visit's return is a Cold load and collects.
         /// In-session loads run at most once per <see cref="InSessionMinIntervalSeconds"/>.
         /// </summary>
         internal static string DecideSkipAtLoad(
             EarlyLoadKind kind, bool coldBranch, bool rewinding, bool journalOpen,
-            double nowSeconds, double lastRun)
+            double nowSeconds, double lastRun, bool rewatchActive = false)
         {
             if (rewinding || kind == EarlyLoadKind.PlainRewind)
                 return "rewind";
@@ -133,6 +136,8 @@ namespace Parsek
                 return "discard-refly";
             if (journalOpen)
                 return "journal-open";
+            if (rewatchActive)
+                return "rewatch";
             if (!coldBranch && !double.IsNaN(lastRun)
                 && nowSeconds - lastRun < InSessionMinIntervalSeconds)
                 return "rate-limited";
@@ -143,12 +148,13 @@ namespace Parsek
         /// OnLoad entry point, called after <c>LoadTimeSweep.Run</c> and
         /// <c>RewindPointReaper.ReapOrphanedRPs</c> so memory's lists are final.
         /// </summary>
-        internal static Result RunAtLoad(EarlyLoadKind kind, bool coldBranch, ParsekScenario scenario)
+        internal static Result RunAtLoad(EarlyLoadKind kind, bool coldBranch, ParsekScenario scenario,
+            bool rewatchActive = false)
         {
             string skip = DecideSkipAtLoad(
                 kind, coldBranch, RewindContext.IsRewinding,
                 !object.ReferenceEquals(scenario, null) && scenario.ActiveMergeJournal != null,
-                NowSeconds(), lastRunSeconds);
+                NowSeconds(), lastRunSeconds, rewatchActive);
             if (skip != null)
             {
                 ParsekLog.Verbose(Tag, $"Collection skipped reason={skip} load={kind} cold={coldBranch}");

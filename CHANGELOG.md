@@ -212,10 +212,16 @@ All notable changes to Parsek are documented here.
   jump then no longer ends the rewatch early. (REWATCH-STUCK-ON-SKIPPED-PIECE)
 - **Stepping a rewatch with [ or ] to a part placed on the ground** no longer shows it upside down
   with the camera in the ground. (REWATCH-STEP-LANDED-GHOST-CAMERA)
+- **If the game crashes in a rewatch, the next start puts your save back** even if old files
+  moved in it, and Rewatch no longer stays greyed. (REWATCH-RECOVERY-OLD-FILE-SKIPS)
+- **A rewatch no longer gives up on installs whose Space Center takes over two minutes to load.**
+  (REWATCH-ENTRY-TIMEOUT-COUNTS-LOADING)
 - **Zooming in close in a rewatch no longer turns the screen grey** with the Deferred and
   Scatterer visual mods. (REWATCH-CLOSE-ZOOM-SCREEN-BREAKS)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
   installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
+- **Watching a ghost parked near a pole of a slow-turning world, such as Moho or the Mun,** no
+  longer ends the watch or the rewatch. (FAR-WATCH-POLE-GHOST-ENDS-WATCH)
 - **A far watch on a looped mission no longer flicks the camera away for a moment** near a
   moon's surface stretch. (FW5-FOLLOW-TARGET-SKIPS-LOOP-TURN-BACK)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**

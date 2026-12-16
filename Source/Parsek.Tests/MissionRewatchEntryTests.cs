@@ -328,13 +328,18 @@ namespace Parsek.Tests
             string save = MakeFolder("e8", 6, 128, old);
             string root = Path.Combine(tempDir, "Rewatch");
             string point = Path.Combine(root, "e8");
-            Assert.Null(RewatchReturnPoint.Prepare(save, point, NewMarker("e8", "crashed", DateTime.UtcNow.AddMinutes(-1)), null));
+            RewatchMarker entry = NewMarker("e8", "crashed", DateTime.UtcNow.AddMinutes(-1));
+            Assert.Null(RewatchReturnPoint.Prepare(save, point, entry, null));
             File.Delete(Copy(point, 1));
             Rewrite(Rec(save, 1));
             Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
-            Assert.True(File.Exists(Path.Combine(point, RewatchReturnPoint.MarkerFileName)));
+            // Final like every skip (6.4).
+            string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("e8", entry.StartedUtcTicks));
+            Assert.Equal(RewatchMarkerPhase.Skipped, RewatchReturnPoint.ReadMarker(kept).Phase);
+            Assert.True(File.Exists(Copy(kept, 2)));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("recovery: folder=e8 compare failed")
                 && l.Contains("the copy is kept and nothing is restored"));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=e8 reason=copy-damaged recorded=marker"));
         }
 
         // ------------------------------------------------------------------ the preparing message (5.2)

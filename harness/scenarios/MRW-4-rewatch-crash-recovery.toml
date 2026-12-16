@@ -48,6 +48,14 @@ id = "MRW-4-rewatch-crash-recovery"
 #      (`Recovered unfinished rewatch folder=b1-pad-craft restored=<n> ... verified=True`;
 #      restored is non-zero by design: the rewind and the flight start write the save) and
 #      shows its one screen message (`Recovery message shown ... posted=True`).
+#   2b. (added 2026-12-15, todo REWATCH-RECOVERY-OLD-FILE-SKIPS) Between the boots run.py
+#      writes `mrw4-old-extra.txt` into the save folder, dated 30 days back
+#      (`relaunchOldFile`): a file that is not in the return point and is older than the
+#      visit, the shape a file moved in the visit has. Before the fix the recovery read it as
+#      `changed before the visit started` (forbidden below) and gave the save up; now it is
+#      left in place (`leftAlone=` non-zero, `restore left alone ... first=mrw4-old-extra.txt`) and
+#      the rest is put back. Flown green with this step: `2026-12-15_2117` PASS
+#      attempt 1 (505 s wall, `leftAlone=1`) and, on the final code, `2026-12-15_2331` PASS attempt 1 (488 s).
 #   3. The save boot 2 loads equals the save before the entry (careerCompare mrw4-ref vs
 #      mrw4-after, gating), and saving works after the recovery.
 #
@@ -98,7 +106,7 @@ steps = [
   # The start's OK is state=Watching with the drone adopted; status reads it once more.
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   # Boot 1 ends here: OK, then the game quits mid-rewatch keeping the return point.
-  { cmd = "Rewatch",           args = { op = "abandon" },                                  expect = "OK", relaunchAfter = "exit" },
+  { cmd = "Rewatch",           args = { op = "abandon" },                                  expect = "OK", relaunchAfter = "exit", relaunchOldFile = "mrw4-old-extra.txt" },
   # ---- boot 2: the recovery addon ran at the main menu before this LoadGame ----
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame",          args = { name = "mrw4-after" },                             expect = "OK", budget = 120 },
@@ -142,7 +150,9 @@ required = [
   "rewatch abandon: OK, then the game quits mid-rewatch",
   "\\[Rewatch\\] Quit state=[A-Za-z]+: the seam's abandon keeps the return point for the next start's recovery",
   # Boot 2: the recovery put the folder back, verified, and showed its one message.
-  "\\[Rewatch\\] Recovered unfinished rewatch folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
+  "\\[Rewatch\\] Recovered unfinished rewatch folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True[^\\n]* leftAlone=[1-9]",
+  # The old file run.py wrote between the boots stopped nothing and is still there.
+  "\\[Rewatch\\] restore left alone folder=b1-pad-craft files=[1-9][0-9]*: not in the return point and older than the visit, first=[^\\n]*mrw4-old-extra\\.txt",
   "\\[Rewatch\\] Recovery message shown folder=b1-pad-craft posted=True",
   # In this order: boot 1's entry and abandon, no Leave and no restore, boot 2's recovery
   # before its LoadGame's scene change to the Space Center.

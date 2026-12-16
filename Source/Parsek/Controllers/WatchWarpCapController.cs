@@ -187,6 +187,7 @@ namespace Parsek
                 return cachedIntervals;
             List<WatchWarpCapMoment> moments = CollectMoments(rec);
             cachedIntervals = WatchWarpCap.BuildIntervals(rec.TrackSections, rec.OrbitSegments, moments, BodyFor);
+            double firstUT = WatchWarpCap.FirstStretchUT(cachedIntervals);
             int nextStretches = 0;
             if (next != null)
             {
@@ -196,10 +197,10 @@ namespace Parsek
             }
             cachedKey = key;
             ParsekLog.Info(WatchWarpCap.Tag, string.Format(ic,
-                "watch warp cap stretches built rec={0} vessel=\"{1}\" stretches={2} moments={3} sections={4} next={5} nextStretches={6}",
+                "watch warp cap stretches built rec={0} vessel=\"{1}\" stretches={2} moments={3} sections={4} next={5} nextStretches={6} firstUT={7:F1}",
                 rec.RecordingId, rec.VesselName, cachedIntervals.Count - nextStretches, moments.Count,
                 rec.TrackSections != null ? rec.TrackSections.Count : 0,
-                next != null ? next.RecordingId : "none", nextStretches));
+                next != null ? next.RecordingId : "none", nextStretches, firstUT));
             return cachedIntervals;
         }
 

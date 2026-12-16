@@ -166,34 +166,58 @@ namespace Parsek.Tests
         public void RewindWait_EntersOnlyAtTheSettledRewoundSpaceCenter()
         {
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(false, false, false, false, false, 0, 1.0));
+                RewatchDecisions.DecideRewind(false, false, false, false, false, 0, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(true, true, true, false, false, 50, 1.0));
+                RewatchDecisions.DecideRewind(true, true, true, false, false, 50, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(true, true, false, true, false, 50, 1.0));
+                RewatchDecisions.DecideRewind(true, true, false, true, false, 50, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(true, true, false, false, true, 50, 1.0));
+                RewatchDecisions.DecideRewind(true, true, false, false, true, 50, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Wait,
-                RewatchDecisions.DecideRewind(true, true, false, false, false, RewatchDecisions.RewoundSceneSettleFrames - 1, 1.0));
+                RewatchDecisions.DecideRewind(true, true, false, false, false, RewatchDecisions.RewoundSceneSettleFrames - 1, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.Enter,
-                RewatchDecisions.DecideRewind(true, true, false, false, false, RewatchDecisions.RewoundSceneSettleFrames, 1.0));
+                RewatchDecisions.DecideRewind(true, true, false, false, false, RewatchDecisions.RewoundSceneSettleFrames, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.AbortScene,
-                RewatchDecisions.DecideRewind(true, false, false, false, false, 50, 1.0));
+                RewatchDecisions.DecideRewind(true, false, false, false, false, 50, 1.0, 1.0));
             Assert.Equal(RewatchRewindStep.AbortTimeout,
-                RewatchDecisions.DecideRewind(false, false, true, false, false, 0, RewatchDecisions.RewindTimeoutSeconds));
+                RewatchDecisions.DecideRewind(true, true, true, false, false, 50, RewatchDecisions.RewindTimeoutSeconds, 130.0));
         }
+
+        // catches: the loading screen before the rewound scene counted against the 120 s (a
+        // modded install whose Space Center takes over two minutes to load), and the bound lost
+        // when the scene never loads.
+        [Fact]
+        public void RewindWatchdog_CountsFromTheRewoundScenesLoadAndStaysBounded()
+        {
+            // A 200 s loading screen, then a settled Space Center: the flight start is asked for.
+            Assert.Equal(RewatchRewindStep.Enter, RewatchDecisions.DecideRewind(true, true, false, false, false,
+                RewatchDecisions.RewoundSceneSettleFrames, 0.5, 200.5));
+            Assert.Equal(RewatchRewindStep.Wait, RewatchDecisions.DecideRewind(true, true, true, false, false, 50,
+                RewatchDecisions.RewindTimeoutSeconds - 0.1, 1000.0));
+            // Not loaded yet: the time since the (never set) load is not read.
+            Assert.Equal(RewatchRewindStep.Wait, RewatchDecisions.DecideRewind(false, false, true, false, false, 0,
+                9999.0, RewatchDecisions.RewindOuterTimeoutSeconds - 0.1));
+            Assert.Equal(RewatchRewindStep.AbortTimeout, RewatchDecisions.DecideRewind(false, false, true, false, false, 0,
+                0.0, RewatchDecisions.RewindOuterTimeoutSeconds));
+        }
+
 
         [Fact]
         public void EnteringWatchdog_AbortsOnAnotherSceneOrAfter60SecondsFromTheFlightsLoad()
         {
-            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, true, 59.9, 1000));
-            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, true, 60.0, 60));
-            Assert.Equal(RewatchEnteringCheck.AbortScene, RewatchDecisions.DecideEntering(true, false, 0.0, 0));
+            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, true, 59.9, 600, 1000));
+            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, true, 60.0, RewatchDecisions.EnteringTimeoutMinFrames, 60));
+            Assert.Equal(RewatchEnteringCheck.AbortScene, RewatchDecisions.DecideEntering(true, false, 0.0, 0, 0));
+            // 60 s passed in a stall before stock's frame-counted first save: not yet.
+            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, true, 600.0,
+                RewatchDecisions.EnteringTimeoutMinFrames - 1, 600));
+            // Four times stock's FlightDriver.framesBeforeInitialSave (15).
+            Assert.True(RewatchDecisions.EnteringTimeoutMinFrames >= 4 * 15);
             // The loading screen before the flight's own load never counts...
-            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, false, 600.0,
+            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, false, 600.0, 600,
                 RewatchDecisions.EnteringOuterTimeoutSeconds - 0.1));
             // ...but a flight that never loads is bounded from Entering's start.
-            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, false, 0,
+            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, false, 0, 0,
                 RewatchDecisions.EnteringOuterTimeoutSeconds));
         }
 
@@ -467,6 +491,37 @@ namespace Parsek.Tests
             Assert.Null(back.Files[1].Sha1);
         }
 
+        // The key is additive: absent or unreadable reads 0 (the older rule), an unknown number is
+        // kept as read, and a marker rewritten by this build never gains the newer rule.
+        [Theory]
+        [InlineData(null, 0)]
+        [InlineData("", 0)]
+        [InlineData("abc", 0)]
+        [InlineData("2", 2)]
+        [InlineData("7", 7)]
+        public void Marker_RecoveryRuleReadsAbsentAsTheOlderRuleAndIsKeptAsRead(string written, int expected)
+        {
+            ConfigNode n = new RewatchMarker { Phase = RewatchMarkerPhase.Ready, SaveFolder = "c1" }.ToNode();
+            Assert.False(n.HasValue("recoveryRule"));
+            if (written != null) n.AddValue("recoveryRule", written);
+            RewatchMarker back = RewatchMarker.FromNode(n);
+            Assert.Equal(expected, back.RecoveryRule);
+            back.Phase = RewatchMarkerPhase.Skipped;
+            Assert.Equal(expected, RewatchMarker.FromNode(back.ToNode()).RecoveryRule);
+        }
+
+        // What 1.0.4 does with a skipped marker: it knows no phase of that name, reads Unknown
+        // and keeps the point without restoring. The name and the unknown phase's action are the
+        // two halves of that.
+        [Fact]
+        public void Marker_SkippedIsANameNoOlderBuildKnows()
+        {
+            Assert.Equal("Skipped", new RewatchMarker { Phase = RewatchMarkerPhase.Skipped }.ToNode().GetValue("phase"));
+            Assert.DoesNotContain("Skipped", new[] { "Unknown", "Copying", "Ready", "Restoring", "Restored" });
+            Assert.Equal(RewatchRecoveryAction.KeepUnreadable,
+                RewatchRecovery.Decide(true, RewatchMarkerPhase.Unknown, "old", "p", false, true, true));
+        }
+
         [Fact]
         public void Marker_UnknownPhaseReadsUnknownAndANonMarkerIsNull()
         {
@@ -546,6 +601,10 @@ namespace Parsek.Tests
         [InlineData(true, (int)RewatchMarkerPhase.Ready, "old", false, false, true, (int)RewatchRecoveryAction.SweepNoFolder)]
         [InlineData(true, (int)RewatchMarkerPhase.Ready, "old", false, true, false, (int)RewatchRecoveryAction.SkipFolderChanged)]
         [InlineData(true, (int)RewatchMarkerPhase.Unknown, "old", false, true, true, (int)RewatchRecoveryAction.KeepUnreadable)]
+        // A skip is final: not restored and not swept, whatever the folder looks like.
+        [InlineData(true, (int)RewatchMarkerPhase.Skipped, "old", false, true, true, (int)RewatchRecoveryAction.AlreadySkipped)]
+        [InlineData(true, (int)RewatchMarkerPhase.Skipped, "old", false, false, false, (int)RewatchRecoveryAction.AlreadySkipped)]
+        [InlineData(true, (int)RewatchMarkerPhase.Skipped, "p", true, true, true, (int)RewatchRecoveryAction.AlreadySkipped)]
         public void Recovery_DecidesEachMarkerShape(bool present, int phase, string markerProcess,
             bool sessionActive, bool folderExists, bool stillVisits, int expected)
         {
@@ -559,9 +618,83 @@ namespace Parsek.Tests
             var marker = new List<RewatchFileEntry> { F("a", 1, "x"), F("b", 1, "y") };
             var current = new List<RewatchFileEntry> { F("a", 2, "q", mtime: 200), F("b", 1, "y", mtime: 50), F("c", 1, "z", mtime: 300) };
             RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker, current);
-            Assert.True(RewatchRecovery.IsFolderStillTheVisits(plan, current, 100));
+            Assert.True(RewatchRecovery.IsFolderStillTheVisits(plan, current, 100, RewatchMarker.CurrentRecoveryRule));
             current[0].MTimeUtcTicks = 99;
-            Assert.False(RewatchRecovery.IsFolderStillTheVisits(plan, current, 100));
+            Assert.False(RewatchRecovery.IsFolderStillTheVisits(plan, current, 100, RewatchMarker.CurrentRecoveryRule));
+        }
+
+        // The table of design-mission-rewatch.md 6.4, one row per cell: the visit started at 100,
+        // the listed file was recorded at 50 with content "x".
+        [Theory]
+        // listed, missing now
+        [InlineData(true, null, null, "restore", true)]
+        // listed, same content (any date)
+        [InlineData(true, "x", 50L, "unchanged", true)]
+        [InlineData(true, "x", 99L, "unchanged", true)]
+        [InlineData(true, "x", 200L, "unchanged", true)]
+        // listed, other content, written in the visit
+        [InlineData(true, "q", 200L, "restore", true)]
+        [InlineData(true, "q", 100L, "restore", true)]
+        // listed, other content, written before the visit: the folder is not the visit's
+        [InlineData(true, "q", 99L, "restore", false)]
+        // not listed, written in the visit
+        [InlineData(false, "q", 200L, "delete", true)]
+        [InlineData(false, "q", 100L, "delete", true)]
+        // not listed, older than the visit
+        [InlineData(false, "q", 99L, "left-alone", true)]
+        public void Recovery_TheFileTable(bool isListed, string nowContent, long? nowTime, string expected, bool stillVisits)
+        {
+            var marker = new List<RewatchFileEntry> { F("keep", 1, "k", mtime: 10) };
+            if (isListed) marker.Add(F("f", 1, "x", mtime: 50));
+            var current = new List<RewatchFileEntry> { F("keep", 1, "k", mtime: 10) };
+            if (nowContent != null) current.Add(F("f", 1, nowContent, mtime: nowTime.Value));
+            RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker, current, visitStartedUtcTicks: 100);
+            Assert.Equal(expected == "restore", plan.Restore.Contains("f"));
+            Assert.Equal(expected == "unchanged", plan.Unchanged.Contains("f"));
+            Assert.Equal(expected == "delete", plan.Delete.Contains("f"));
+            Assert.Equal(expected == "left-alone", plan.LeftAlone.Contains("f"));
+            Assert.Equal(stillVisits, RewatchRecovery.IsFolderStillTheVisits(plan, current, 100, RewatchMarker.CurrentRecoveryRule));
+        }
+
+        // The table's last row by the marker's rule (6.4): only a marker of this build's rule may
+        // ignore an old file that is not in the return point. 0 is a marker with no key (1.0.4),
+        // the others are numbers this build does not know.
+        [Theory]
+        [InlineData(RewatchMarker.CurrentRecoveryRule, 99L, true)]
+        [InlineData(RewatchMarker.CurrentRecoveryRule, 100L, true)]
+        [InlineData(0, 99L, false)]
+        [InlineData(0, 100L, true)]
+        [InlineData(1, 99L, false)]
+        [InlineData(3, 99L, false)]
+        [InlineData(-1, 99L, false)]
+        public void Recovery_AnOldExtraCountsByTheMarkersRule(int rule, long extraTime, bool stillVisits)
+        {
+            var marker = new List<RewatchFileEntry> { F("keep", 1, "k", mtime: 10) };
+            var current = new List<RewatchFileEntry> { F("keep", 1, "k", mtime: 10), F("extra", 1, "q", mtime: extraTime) };
+            RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker, current, visitStartedUtcTicks: 100);
+            Assert.Equal(stillVisits, RewatchRecovery.IsFolderStillTheVisits(plan, current, 100, rule));
+        }
+
+        // The table's Backup/ rows: a listed name is never compared or put back; a new backup
+        // follows the same rule as any other unlisted file.
+        [Fact]
+        public void Recovery_TheFileTable_BackupRows()
+        {
+            var listedBackup = new RewatchFileEntry { Path = "Backup/old.sfs", IsBackupName = true };
+            var marker = new List<RewatchFileEntry> { listedBackup, new RewatchFileEntry { Path = "Backup/gone.sfs", IsBackupName = true } };
+            var current = new List<RewatchFileEntry>
+            {
+                F("Backup/old.sfs", 7, "changed", mtime: 20),
+                F("Backup/new.sfs", 1, "n", mtime: 200),
+                F("Backup/copied.sfs", 1, "n", mtime: 20),
+            };
+            RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker, current, visitStartedUtcTicks: 100);
+            Assert.Empty(plan.Restore);
+            Assert.Equal(new[] { "Backup/old.sfs" }, plan.Unchanged.ToArray());
+            Assert.Equal(new[] { "Backup/gone.sfs" }, plan.BackupMissing.ToArray());
+            Assert.Equal(new[] { "Backup/new.sfs" }, plan.Delete.ToArray());
+            Assert.Equal(new[] { "Backup/copied.sfs" }, plan.LeftAlone.ToArray());
+            Assert.True(RewatchRecovery.IsFolderStillTheVisits(plan, current, 100, RewatchMarker.CurrentRecoveryRule));
         }
 
         // ------------------------------------------------------------------ return point I/O
@@ -658,6 +791,548 @@ namespace Parsek.Tests
             Assert.Contains(screenMessages, m => m == RewatchRecoveryAddon.RecoveryMessage);
             // The message is logged with its posted flag (lane MRW-4 pins it).
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Recovery message shown folder=c4 posted=True frames=2"));
+        }
+
+        // A crashed visit's save on disk: entered 5 minutes ago, every entry file older than that.
+        private string MakeCrashedVisit(string name, out string root, out DateTime started)
+        {
+            string save = MakeSave(name);
+            root = Path.Combine(tempDir, "Rewatch");
+            started = DateTime.UtcNow.AddMinutes(-5);
+            foreach (string f in Directory.GetFiles(save, "*", SearchOption.AllDirectories))
+                File.SetLastWriteTimeUtc(f, started.AddDays(-1));
+            var marker = new RewatchMarker
+            {
+                SaveFolder = name,
+                ProcessSessionId = "crashed-process",
+                StartedUtcTicks = started.Ticks,
+            };
+            Assert.Null(RewatchReturnPoint.Prepare(save, Path.Combine(root, name), marker, null));
+            // The visit's own writes: the rewound game, and a new sidecar.
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 5 }");
+            File.WriteAllText(Path.Combine(save, "Parsek", "Recordings", "visit.prec"), "visit");
+            return save;
+        }
+
+        // catches: a file moved in the visit (the collector's quarantine, a replaced head filed
+        // in _versions) keeps its old time, read as "the folder changed before the visit": the
+        // save stayed rewound and Rewatch stayed greyed for good. A player's own old file is
+        // left where it is.
+        [Fact]
+        public void Recovery_AFileMovedInTheVisitOrAnOldExtraDoesNotStopTheRestoreAndIsNeverDeleted()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("c7", out root, out started);
+            string recordings = Path.Combine(save, "Parsek", "Recordings");
+            string quarantine = Path.Combine(recordings, "_quarantine", "2026-12-15");
+            Directory.CreateDirectory(quarantine);
+            File.Move(Path.Combine(recordings, "r1.prec"), Path.Combine(quarantine, "r1.prec"));
+            string own = Path.Combine(save, "my notes.txt");
+            File.WriteAllText(own, "mine");
+            File.SetLastWriteTimeUtc(own, started.AddDays(-30));
+
+            int restored = RewatchRecoveryAddon.RunRecovery(root, "this-process", false,
+                f => Path.Combine(tempDir, "saves", f), null);
+
+            Assert.Equal(1, restored);
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal("trajectory", File.ReadAllText(Path.Combine(recordings, "r1.prec")));
+            Assert.False(File.Exists(Path.Combine(recordings, "visit.prec")));
+            Assert.Equal("trajectory", File.ReadAllText(Path.Combine(quarantine, "r1.prec")));
+            Assert.Equal("mine", File.ReadAllText(own));
+            Assert.False(Directory.Exists(Path.Combine(root, "c7")));
+            Assert.Contains(logLines, l => l.Contains("Recovered unfinished rewatch folder=c7 restored=2 deleted=1 unchanged=1 verified=True")
+                && l.Contains(" leftAlone=2"));
+            Assert.Contains(logLines, l => l.Contains("restore left alone folder=c7 files=2") && l.Contains("my notes.txt"));
+            Assert.Contains(logLines, l => l.Contains("recovery: compared folder=c7") && l.Contains("stillTheVisits=True leftAlone=2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("changed before the visit started"));
+        }
+
+        // catches: the relaxed rule letting a listed file that another tool put there with an
+        // older date be overwritten: that folder is not the visit's, nothing is touched.
+        [Fact]
+        public void Recovery_AListedFileChangedBeforeTheVisitStillSkipsAndTouchesNothing()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("c8", out root, out started);
+            string listed = Path.Combine(save, "Parsek", "Recordings", "r1.prec");
+            File.WriteAllText(listed, "from a backup");
+            File.SetLastWriteTimeUtc(listed, started.AddDays(-2));
+
+            int restored = RewatchRecoveryAddon.RunRecovery(root, "this-process", false,
+                f => Path.Combine(tempDir, "saves", f), null);
+
+            Assert.Equal(0, restored);
+            Assert.Equal("from a backup", File.ReadAllText(listed));
+            Assert.Equal("GAME { UT = 5 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.True(File.Exists(Path.Combine(save, "Parsek", "Recordings", "visit.prec")));
+            Assert.True(Directory.Exists(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName,
+                RewatchReturnPoint.KeptNameFor("c8", started.Ticks), "copy")));
+            Assert.Contains(logLines, l => l.Contains("recovery: folder=c8 changed before the visit started"));
+        }
+
+        private int RunRecoveryAs(string process, string root)
+        {
+            return RewatchRecoveryAddon.RunRecovery(root, process, false, f => Path.Combine(tempDir, "saves", f), null);
+        }
+
+        // The marker as a build without the recovery rule key (1.0.4) left it.
+        private static void StripRecoveryRule(string point)
+        {
+            string path = Path.Combine(point, RewatchReturnPoint.MarkerFileName);
+            File.WriteAllLines(path, File.ReadAllLines(path).Where(l => !l.Contains("recoveryRule")).ToArray());
+        }
+
+        // catches: a 1.0.4 marker whose recovery that build skipped for a moved file judged by
+        // the newer rule: the first start restored the entry copy over everything played since.
+        [Fact]
+        public void Recovery_AMarkerSkippedBy104AndPlayedOnSinceIsNeverRestored()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("rv1", out root, out started);
+            string point = Path.Combine(root, "rv1");
+            Assert.Equal(RewatchMarker.CurrentRecoveryRule, RewatchReturnPoint.ReadMarker(point).RecoveryRule);
+            StripRecoveryRule(point);
+            Assert.Equal(0, RewatchReturnPoint.ReadMarker(point).RecoveryRule);
+            string recordings = Path.Combine(save, "Parsek", "Recordings");
+            string quarantine = Path.Combine(recordings, "_quarantine", "2026-12-05");
+            Directory.CreateDirectory(quarantine);
+            File.Move(Path.Combine(recordings, "r1.prec"), Path.Combine(quarantine, "r1.prec"));
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 999 }");
+            File.WriteAllText(Path.Combine(recordings, "newflight.prec"), "ten days of flights");
+
+            Assert.Equal(0, RunRecoveryAs("this-process", root));
+
+            Assert.Equal("GAME { UT = 999 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.True(File.Exists(Path.Combine(recordings, "newflight.prec")));
+            // The point is kept whole under its own name, and Rewatch works again in that save.
+            string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("rv1", started.Ticks));
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(kept, "copy", "persistent.sfs")));
+            Assert.Equal("trajectory", File.ReadAllText(Path.Combine(kept, "copy", "Parsek", "Recordings", "r1.prec")));
+            Assert.Equal(RewatchMarkerPhase.Skipped, RewatchReturnPoint.ReadMarker(kept).Phase);
+            Assert.False(RewatchReturnPoint.MarkerExists(root, "rv1"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch]")
+                && l.Contains("recovery: skip is final folder=rv1 reason=folder-changed recorded=marker keptAs=rv1-"));
+        }
+
+        // A marker with no key whose folder has no old extra is still an unfinished visit.
+        [Fact]
+        public void Recovery_AnOlderBuildsMarkerWithNoOldExtraStillRestores()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("rv0", out root, out started);
+            StripRecoveryRule(Path.Combine(root, "rv0"));
+            string recordings = Path.Combine(save, "Parsek", "Recordings");
+            File.Move(Path.Combine(recordings, "visit.prec"), Path.Combine(recordings, "visit.pann"));
+            Assert.Equal(1, RunRecoveryAs("this-process", root));
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+        }
+
+        // catches: a skip that leaves the marker Ready: once the player's own writes make every
+        // file newer than the visit, the next start restored over them.
+        [Fact]
+        public void Recovery_ASkipIsFinalWhateverTheFolderHoldsAtALaterStart()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("rv2", out root, out started);
+            string persistent = Path.Combine(save, "persistent.sfs");
+            File.WriteAllText(persistent, "my own backup");
+            File.SetLastWriteTimeUtc(persistent, started.AddDays(-2));
+            Assert.Equal(0, RunRecoveryAs("p2", root));
+            File.WriteAllText(persistent, "played on");
+            Assert.Equal(0, RunRecoveryAs("p3", root));
+            Assert.Equal("played on", File.ReadAllText(persistent));
+        }
+
+        // A crash of the visit that the recovery skips, ready for its skip to be stopped halfway.
+        private string MakeSkippedCase(string name, out string root, out string point, out DateTime started)
+        {
+            string save = MakeCrashedVisit(name, out root, out started);
+            point = Path.Combine(root, name);
+            string persistent = Path.Combine(save, "persistent.sfs");
+            File.WriteAllText(persistent, "my own backup");
+            File.SetLastWriteTimeUtc(persistent, started.AddDays(-2));
+            return save;
+        }
+
+        // Played on after the skip, then the next start: nothing is restored, the copy is still whole.
+        private void AssertPlayedOnSurvivesTheNextStart(string name, string save, string root, DateTime started)
+        {
+            string persistent = Path.Combine(save, "persistent.sfs");
+            File.WriteAllText(persistent, "played on");
+            Assert.Equal(0, RunRecoveryAs("later", root));
+            Assert.Equal("played on", File.ReadAllText(persistent));
+            string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor(name, started.Ticks));
+            string copy = Path.Combine(Directory.Exists(kept) ? kept : Path.Combine(root, name), "copy", "persistent.sfs");
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(copy));
+        }
+
+        // Crash after the mark, before the move: the phase is on disk in the root.
+        [Fact]
+        public void SkipCrash_BetweenTheMarkAndTheMove_TheNextStartOnlyMoves()
+        {
+            string root, point; DateTime started;
+            string save = MakeSkippedCase("sc1", out root, out point, out started);
+            RewatchMarker m = RewatchReturnPoint.ReadMarker(point);
+            m.Phase = RewatchMarkerPhase.Skipped;
+            RewatchReturnPoint.WriteMarker(point, m);
+            Assert.True(RewatchReturnPoint.MarkerExists(root, "sc1"));
+            AssertPlayedOnSurvivesTheNextStart("sc1", save, root, started);
+            Assert.False(Directory.Exists(point));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=sc1 reason=skipped-earlier recorded=marker keptAs=sc1-"));
+        }
+
+        // catches: a crash inside the marker's write read as "no marker", whose sweep deleted the
+        // copy (a build that deleted the marker before moving its temp in).
+        [Theory]
+        [InlineData((int)RewatchMarkerPhase.Skipped)]
+        [InlineData((int)RewatchMarkerPhase.Restoring)]
+        public void SkipCrash_InsideTheMarkersWrite_TheMarkerIsPutBackNeverSwept(int phase)
+        {
+            string root, point; DateTime started;
+            string save = MakeSkippedCase("sc2", out root, out point, out started);
+            RewatchMarker m = RewatchReturnPoint.ReadMarker(point);
+            m.Phase = (RewatchMarkerPhase)phase;
+            RewatchReturnPoint.WriteMarker(point, m);
+            string path = Path.Combine(point, RewatchReturnPoint.MarkerFileName);
+            File.Move(path, path + ".tmp");
+            Assert.True(RewatchReturnPoint.MarkerExists(root, "sc2"));
+            Assert.Equal(0, RunRecoveryAs("next", root));
+            AssertPlayedOnSurvivesTheNextStart("sc2", save, root, started);
+            Assert.Contains(logLines, l => l.Contains("marker put back from an interrupted write dir=sc2"));
+        }
+
+        // The swap's own backup (its move-aside fallback) left alone: the old marker is back.
+        [Fact]
+        public void SkipCrash_InsideTheSwapFallback_TheOldMarkerIsPutBackNeverSwept()
+        {
+            string root, point; DateTime started;
+            string save = MakeSkippedCase("sc3", out root, out point, out started);
+            string path = Path.Combine(point, RewatchReturnPoint.MarkerFileName);
+            File.Move(path, path + ".bak." + Guid.NewGuid().ToString("N"));
+            Assert.Equal(0, RunRecoveryAs("next", root));
+            AssertPlayedOnSurvivesTheNextStart("sc3", save, root, started);
+        }
+
+        // A lone temp of the entry itself is still swept: the visit never began.
+        [Theory]
+        [InlineData((int)RewatchMarkerPhase.Copying)]
+        [InlineData((int)RewatchMarkerPhase.Ready)]
+        public void SkipCrash_ALoneTempOfTheEntryIsSwept(int phase)
+        {
+            string root; DateTime started;
+            MakeCrashedVisit("sc4", out root, out started);
+            string point = Path.Combine(root, "sc4");
+            RewatchMarker m = RewatchReturnPoint.ReadMarker(point);
+            m.Phase = (RewatchMarkerPhase)phase;
+            RewatchReturnPoint.WriteMarker(point, m);
+            string path = Path.Combine(point, RewatchReturnPoint.MarkerFileName);
+            File.Move(path, path + ".tmp");
+            Assert.Equal(0, RunRecoveryAs("next", root));
+            Assert.False(Directory.Exists(point));
+        }
+
+        // An unreadable lone temp beside a copy, or two swap backups: kept, never swept, and no
+        // new visit may copy over it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SkipCrash_AMarkerThatCannotBePutBackKeepsThePoint(bool twoBackups)
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("sc5", out root, out started);
+            string point = Path.Combine(root, "sc5");
+            string path = Path.Combine(point, RewatchReturnPoint.MarkerFileName);
+            if (twoBackups)
+            {
+                File.Copy(path, path + ".bak." + Guid.NewGuid().ToString("N"));
+                File.Move(path, path + ".bak." + Guid.NewGuid().ToString("N"));
+            }
+            else
+            {
+                File.Delete(path);
+                File.WriteAllText(path + ".tmp", "");
+            }
+            Assert.Equal(0, RunRecoveryAs("next", root));
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(point, "copy", "persistent.sfs")));
+            Assert.Equal("GAME { UT = 5 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.True(RewatchReturnPoint.MarkerExists(root, "sc5"));
+            Assert.Contains(logLines, l => l.Contains("recovery: folder=sc5 marker not put back"));
+        }
+
+        // catches: a skip whose marker cannot be written staying a Ready marker. A directory under
+        // the temp's name refuses the write on every platform; a file under the kept name refuses
+        // the move.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SkipWriteFails_TheNoteOrTheMoveStandsForIt(bool moveFailsToo)
+        {
+            string root, point; DateTime started;
+            string save = MakeSkippedCase("sc6", out root, out point, out started);
+            Directory.CreateDirectory(Path.Combine(point, RewatchReturnPoint.MarkerFileName + ".tmp"));
+            string keptRoot = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName);
+            if (moveFailsToo)
+                File.WriteAllText(keptRoot, "");
+            Assert.Equal(0, RunRecoveryAs("next", root));
+            Assert.True(File.Exists(RewatchReturnPoint.SkipNotePath(save, started.Ticks)));
+            Assert.Equal(moveFailsToo, Directory.Exists(point));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=sc6 reason=folder-changed recorded=note keptAs=" + (moveFailsToo ? "-" : "sc6-")));
+            if (moveFailsToo)
+            {
+                Assert.Equal(RewatchMarkerPhase.Ready, RewatchReturnPoint.ReadMarker(point).Phase);
+                // The restore itself refuses too.
+                Assert.Equal("recovery-skipped", RewatchReturnPoint.Restore(save, point, null).Problem);
+            }
+            AssertPlayedOnSurvivesTheNextStart("sc6", save, root, started);
+            // Once both can be written again the next start finishes the job.
+            if (moveFailsToo)
+            {
+                File.Delete(keptRoot);
+                Directory.Delete(Path.Combine(point, RewatchReturnPoint.MarkerFileName + ".tmp"));
+                AssertPlayedOnSurvivesTheNextStart("sc6", save, root, started);
+                Assert.False(RewatchReturnPoint.MarkerExists(root, "sc6"));
+            }
+        }
+
+        // Nothing can be written anywhere: said in a Warn, and while the marker still cannot be
+        // written a later start cannot restore either (the restore writes its phase first).
+        [Fact]
+        public void SkipWriteFails_Everywhere_WarnsAndTheRestoreNeedsTheSameWrite()
+        {
+            string root, point; DateTime started;
+            string save = MakeSkippedCase("sc7", out root, out point, out started);
+            Directory.CreateDirectory(Path.Combine(point, RewatchReturnPoint.MarkerFileName + ".tmp"));
+            File.WriteAllText(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName), "");
+            Directory.CreateDirectory(RewatchReturnPoint.SkipNotePath(save, started.Ticks));
+            Assert.Equal(0, RunRecoveryAs("next", root));
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewatch]") && l.Contains("skip is final folder=sc7")
+                && l.Contains("recorded=none keptAs=-: nothing could be written"));
+            AssertPlayedOnSurvivesTheNextStart("sc7", save, root, started);
+        }
+
+        // A second skip of the same visit start never lands on the first one's kept point, and a
+        // new visit after a skip leaves the kept one alone.
+        [Fact]
+        public void Skip_KeptNamesNeverCollideAndANewVisitStartsClean()
+        {
+            string root, point; DateTime started;
+            string save = MakeSkippedCase("sc8", out root, out point, out started);
+            string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("sc8", started.Ticks));
+            Directory.CreateDirectory(kept);
+            Assert.Equal(0, RunRecoveryAs("next", root));
+            Assert.Empty(Directory.GetFileSystemEntries(kept));
+            Assert.True(File.Exists(Path.Combine(kept + "-2", "copy", "persistent.sfs")));
+
+            Assert.False(RewatchReturnPoint.MarkerExists(root, "sc8"));
+            var again = new RewatchMarker { SaveFolder = "sc8", ProcessSessionId = "next", StartedUtcTicks = DateTime.UtcNow.Ticks };
+            Assert.Null(RewatchReturnPoint.Prepare(save, point, again, null));
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "visit two");
+            Assert.True(RewatchReturnPoint.Restore(save, point, "Return restore").Ok);
+            Assert.Equal("my own backup", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(kept + "-2", "copy", "persistent.sfs")));
+        }
+
+        [Fact]
+        public void Skip_TheKeptNameReadsTheFolderAndTheStart()
+        {
+            Assert.Equal("Parsek C1-20261215-210405",
+                RewatchReturnPoint.KeptNameFor("Parsek C1", new DateTime(2026, 12, 15, 21, 4, 5, DateTimeKind.Utc).Ticks));
+            Assert.Equal("a-00010101-000000", RewatchReturnPoint.KeptNameFor("a", -5));
+        }
+
+        // Another program's handle on one file. False where the platform lets others read it anyway.
+        private static FileStream HoldOpen(string path)
+        {
+            var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            try
+            {
+                using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) { }
+                held.Dispose();
+                return null;
+            }
+            catch (IOException)
+            {
+                return held;
+            }
+        }
+
+        // catches: one file held open for a moment at the start after a crash (a sync or backup
+        // tool, the old game still closing) read as a damaged return point and given up for good.
+        // The file itself, or the return point's copy of it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Recovery_AnUnchangedFileSomeoneHoldsOpenDoesNotStopTheRestore(bool holdTheCopy)
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("lk1", out root, out started);
+            string rel = Path.Combine("Parsek", "Recordings", "r1.prec");
+            using (FileStream held = HoldOpen(holdTheCopy ? Path.Combine(root, "lk1", "copy", rel) : Path.Combine(save, rel)))
+            {
+                if (held == null) return;
+                Assert.Equal(1, RunRecoveryAs("p2", root));
+            }
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Contains(logLines, l => l.Contains("recovery: compared folder=lk1") && l.Contains(" unreadable=1 "));
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewatch]")
+                && l.Contains("files that could not be read=1 first=Parsek/Recordings/r1.prec (IOException)"));
+            Assert.DoesNotContain(logLines, l => l.Contains("skip is final"));
+            // A copy that could not be deleted is swept later, and never restored a second time.
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 50 }");
+            Assert.Equal(0, RunRecoveryAs("p3", root));
+            Assert.Equal("GAME { UT = 50 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.False(Directory.Exists(Path.Combine(root, "lk1")));
+        }
+
+        // A file the visit rewrote, held open at one start: that start cannot restore it and says
+        // so, and the next one puts the save back (the review's case).
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Recovery_AChangedFileSomeoneHoldsOpenIsPutBackAtTheNextStart(bool holdTheCopy)
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("lk2", out root, out started);
+            string persistent = Path.Combine(save, "persistent.sfs");
+            using (FileStream held = HoldOpen(holdTheCopy ? Path.Combine(root, "lk2", "copy", "persistent.sfs") : persistent))
+            {
+                if (held == null) return;
+                Assert.Equal(0, RunRecoveryAs("p2", root));
+            }
+            Assert.Equal("GAME { UT = 5 }", File.ReadAllText(persistent));
+            Assert.True(RewatchReturnPoint.MarkerExists(root, "lk2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("skip is final"));
+            Assert.Equal(1, RunRecoveryAs("p3", root));
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(persistent));
+        }
+
+        // An unlisted file is judged by its date alone: an old one held open is left alone, and
+        // one the visit made that cannot be deleted yet is retried at the next start.
+        [Fact]
+        public void Recovery_AnUnlistedFileSomeoneHoldsOpenNeverGivesThePointUp()
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("lk3", out root, out started);
+            string own = Path.Combine(save, "my notes.txt");
+            File.WriteAllText(own, "mine");
+            File.SetLastWriteTimeUtc(own, started.AddDays(-30));
+            string made = Path.Combine(save, "Parsek", "Recordings", "visit.prec");
+            using (FileStream a = HoldOpen(own))
+            using (FileStream b = HoldOpen(made))
+            {
+                if (a == null || b == null) return;
+                RunRecoveryAs("p2", root);
+            }
+            Assert.DoesNotContain(logLines, l => l.Contains("skip is final"));
+            RunRecoveryAs("p3", root);
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal("mine", File.ReadAllText(own));
+            Assert.False(File.Exists(made));
+        }
+
+        // A listed file put there with a date before the visit is a reason to skip even when it
+        // cannot be read: its date says it.
+        [Fact]
+        public void Recovery_AnOlderListedFileSomeoneHoldsOpenStillSkips()
+        {
+            string root; DateTime started;
+            string save = MakeSkippedCase("lk4", out root, out _, out started);
+            string persistent = Path.Combine(save, "persistent.sfs");
+            File.WriteAllText(persistent, "GAME { UT = 7 }");
+            File.SetLastWriteTimeUtc(persistent, started.AddDays(-2));
+            using (FileStream held = HoldOpen(persistent))
+            {
+                if (held == null) return;
+                Assert.Equal(0, RunRecoveryAs("p2", root));
+            }
+            Assert.Equal("GAME { UT = 7 }", File.ReadAllText(persistent));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=lk4 reason=folder-changed"));
+        }
+
+        // started 100, recorded 50: the recorded date, or none recorded and one before the visit.
+        [Theory]
+        [InlineData(50L, 50L, 1L, true)]
+        [InlineData(50L, 49L, 1L, false)]
+        [InlineData(50L, 51L, 1L, false)]
+        [InlineData(50L, 200L, 1L, false)]
+        [InlineData(50L, 50L, 2L, false)]
+        [InlineData(0L, 99L, 1L, true)]
+        [InlineData(0L, 100L, 1L, false)]
+        [InlineData(0L, 99L, 2L, false)]
+        public void Recovery_AnUnreadableFileIsJudgedBySizeAndDate(long recorded, long now, long size, bool unchanged)
+        {
+            Assert.Equal(unchanged, RewatchRecovery.IsUnreadableFileUnchanged(
+                F("f", 1, null, mtime: recorded), F("f", size, null, mtime: now), 100));
+        }
+
+        // What a visit never writes: a new recording's trajectory head, a named save in the root.
+        [Theory]
+        [InlineData("Parsek/Recordings/abc.prec", true)]
+        [InlineData("parsek\\recordings\\ABC.PREC", true)]
+        [InlineData("quicksave.sfs", true)]
+        [InlineData("My Save.SFS", true)]
+        [InlineData("parsek_rw_4f0297.sfs", false)]
+        [InlineData("parsek_career_start.sfs", false)]
+        [InlineData("Parsek_TempRP_rp1.sfs", false)]
+        [InlineData("parsek_rw_4f0297.loadmeta", false)]
+        [InlineData("persistent.sfs.tmp", false)]
+        [InlineData("Backup/persistent (1).sfs", false)]
+        [InlineData("Parsek/RewindPoints/rp.sfs", false)]
+        [InlineData("Parsek/Recordings/abc.prec.txt", false)]
+        [InlineData("Parsek/Recordings/abc.prec.tmp", false)]
+        [InlineData("Parsek/Recordings/_versions/abc.prec", false)]
+        [InlineData("Parsek/Recordings/_quarantine/2026-12-05/abc.prec", false)]
+        public void Recovery_PlayedOnEvidenceIsWhatNoVisitWrites(string path, bool evidence)
+        {
+            Assert.Equal(evidence, RewatchRecovery.IsPlayedOnEvidence(path));
+        }
+
+        // catches: 1.0.4 skipped on a LISTED old file, the player went on, and every file is newer
+        // than the visit by now: only what they made since tells. A marker of this build is never
+        // judged by it.
+        [Theory]
+        [InlineData("Parsek/Recordings/newflight.prec", true, false)]
+        [InlineData("quicksave.sfs", true, false)]
+        [InlineData("quicksave.sfs", false, true)]
+        [InlineData("Parsek/Recordings/newflight.prec", false, true)]
+        [InlineData("parsek_rw_4f0297.sfs", true, true)]
+        public void Recovery_AnOlderMarkerSkipsOnAFileMadeByPlayAfterTheVisit(string made, bool olderMarker, bool restored)
+        {
+            string root; DateTime started;
+            string save = MakeCrashedVisit("rv3", out root, out started);
+            File.Delete(Path.Combine(save, "Parsek", "Recordings", "visit.prec"));
+            if (olderMarker)
+                StripRecoveryRule(Path.Combine(root, "rv3"));
+            string persistent = Path.Combine(save, "persistent.sfs");
+            File.WriteAllText(persistent, "GAME { UT = 999 }");
+            File.WriteAllText(Path.Combine(save, made), "played on");
+            Assert.Equal(restored ? 1 : 0, RunRecoveryAs("next", root));
+            Assert.Equal(restored ? "GAME { UT = 1 }" : "GAME { UT = 999 }", File.ReadAllText(persistent));
+            Assert.Equal(!restored, File.Exists(Path.Combine(save, made)));
+        }
+
+        // The ordinary leave follows the same rule: an old file that appeared in the visit stays.
+        [Fact]
+        public void ReturnPoint_RestoreLeavesAnOldExtraAlone()
+        {
+            string root;
+            DateTime started;
+            string save = MakeCrashedVisit("c9", out root, out started);
+            string own = Path.Combine(save, "Ships.zip");
+            File.WriteAllText(own, "mine");
+            File.SetLastWriteTimeUtc(own, started.AddTicks(-TimeSpan.TicksPerSecond));
+            RewatchReturnPoint.RestoreOutcome outcome = RewatchReturnPoint.Restore(save, Path.Combine(root, "c9"), "Return restore");
+            Assert.True(outcome.Ok);
+            Assert.True(outcome.Verified);
+            Assert.Equal(1, outcome.LeftAlone);
+            Assert.Equal(1, outcome.Deleted);
+            Assert.Equal("mine", File.ReadAllText(own));
         }
 
         // catches: the recovery's screen message posted from the addon's Awake, where stock's
@@ -859,7 +1534,7 @@ namespace Parsek.Tests
 
             RewatchSession.OnScenarioLoad(GameScenes.FLIGHT, null);
             now = 259f;
-            RewatchSession.Tick();
+            TickFrames(RewatchDecisions.EnteringTimeoutMinFrames);
             Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
             now = 260f;
             RewatchSession.Tick();
@@ -1002,7 +1677,7 @@ namespace Parsek.Tests
             float now = 0f;
             RewatchSession.RealtimeForTesting = () => now;
             RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
-            now = (float)RewatchDecisions.RewindTimeoutSeconds + 1f;
+            now = (float)RewatchDecisions.RewindOuterTimeoutSeconds + 1f;
             RewatchSession.Tick();
             RunQueuedRestore();
             Assert.Equal(RewatchState.Restoring, RewatchSession.State);
@@ -1068,12 +1743,82 @@ namespace Parsek.Tests
             RewatchSession.Leave(RewatchLeaveReason.Seam);
             Assert.Equal(0, restoreCalls);
             now = (float)RewatchDecisions.EnteringTimeoutSeconds;
-            RewatchSession.Tick();
+            TickFrames(RewatchDecisions.EnteringTimeoutMinFrames);
             RunQueuedRestore();
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("the deferral is overridden (flightLoaded=True)"));
             Assert.Equal(1, restoreCalls);
             Assert.Equal(1, coldReturns);
             Assert.Equal(RewatchState.Returning, RewatchSession.State);
+        }
+
+        private static void TickFrames(int frames)
+        {
+            for (int i = 0; i < frames; i++)
+                RewatchSession.Tick();
+        }
+
+        // catches: a stall over 60 s inside the few frames between the flight's load and stock's
+        // frame-counted first save (a PC sleep, a long hitch) overriding the deferral, so the
+        // restore ran first and that save then wrote the rewound game over the restored one.
+        [Fact]
+        public void EnteringTimeout_AStallBeforeTheFirstSaveNeverRestoresBeforeIt()
+        {
+            UseRestore(true);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Entering, "t1", "r1");
+            RewatchSession.SetFlightInitialSavePendingForTesting(true, ownFlightLoadExpected: false);
+            RewatchSession.OnScenarioLoad(GameScenes.FLIGHT, null);
+            TickFrames(5);
+            now = 4000f;
+            TickFrames(15);
+            RunQueuedRestore();
+            Assert.Equal(0, restoreCalls);
+            Assert.Equal(RewatchState.Entering, RewatchSession.State);
+            Assert.DoesNotContain(logLines, l => l.Contains("the deferral is overridden"));
+            // Still bounded: a flight that never gets ready is put back once the frames ran.
+            TickFrames(RewatchDecisions.EnteringTimeoutMinFrames);
+            RunQueuedRestore();
+            Assert.Equal(1, restoreCalls);
+        }
+
+        // catches: the rewind wait aborting on the first frame of a Space Center whose loading
+        // screen took longer than the watchdog, on every try.
+        [Fact]
+        public void RewindWait_ALongLoadingScreenDoesNotAbortTheRewatch()
+        {
+            UseRestore(true);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
+            now = 200f;
+            RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER, null);
+            Assert.Contains(logLines, l => l.Contains("rewound scene loaded scene=SPACECENTER loadS=200.0; watchdog 120 s from now"));
+            TickFrames(RewatchDecisions.RewoundSceneSettleFrames - 1);
+            Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
+            Assert.Equal(RewatchState.Rewinding, RewatchSession.State);
+            now = 200f + (float)RewatchDecisions.RewindTimeoutSeconds;
+            RewatchSession.Tick();
+            RunQueuedRestore();
+            Assert.Single(logLines.Where(l => l.Contains("Aborted phase=Rewinding reason=timeout")));
+            Assert.Equal(1, restoreCalls);
+        }
+
+        [Fact]
+        public void RewindWait_ASceneThatNeverLoadsIsStillBounded()
+        {
+            UseRestore(true);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
+            now = (float)RewatchDecisions.RewindOuterTimeoutSeconds - 1f;
+            RewatchSession.Tick();
+            Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
+            now = (float)RewatchDecisions.RewindOuterTimeoutSeconds;
+            RewatchSession.Tick();
+            RunQueuedRestore();
+            Assert.Contains(logLines, l => l.Contains("Aborted phase=Rewinding reason=timeout"));
+            Assert.Equal(1, restoreCalls);
         }
 
         [Fact]
