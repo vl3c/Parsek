@@ -18,8 +18,7 @@ from committed fixtures). Inputs: `docs/dev/research/mission-profile-foundation-
 reviews (Opus and Fable, 2026-11-22, section 15).
 
 Owner ruling (Vlad, 2026-12-16): the graphic profile (P4) will not be built; the text profile is
-useful enough and no further Mission Profile work is planned, so P2 to P4 are dropped (roadmap
-Phase 17).
+useful enough. P4 is dropped; P2 and P3 stay unscheduled (roadmap Phase 17).
 
 ## 0. Owner request and the UI-surface exception
 
