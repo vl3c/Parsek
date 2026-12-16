@@ -8,9 +8,16 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+### Ghosts
+
+- **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
+  leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
+
 ### Space Center and career
 
 - **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.
+
+---
 
 ## 1.0.5
 

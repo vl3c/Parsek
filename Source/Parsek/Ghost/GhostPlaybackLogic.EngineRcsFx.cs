@@ -318,6 +318,8 @@ namespace Parsek
                 SetKspEmittersEnabled(kspEmitters, false);
             if (particleSystems == null) return;
 
+            GhostAssetOwner ghostAssets = null;
+            int materialsMoved = 0;
             for (int i = 0; i < particleSystems.Count; i++)
             {
                 var ps = particleSystems[i];
@@ -331,10 +333,19 @@ namespace Parsek
                 }
 
                 ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                if (ghostAssets == null)
+                    ghostAssets = GhostAssetOwner.FindFor(ps.transform);
                 ps.transform.SetParent(null, true);
+                // The trail outlives the ghost, so it takes the material it draws with: the ghost
+                // would free it this frame and leave the smoke on a destroyed material.
+                if (ghostAssets != null)
+                    materialsMoved += ghostAssets.MoveMaterialsDrawnUnder(ps.gameObject);
                 UnityEngine.Object.Destroy(ps.gameObject, lingerSeconds);
             }
             particleSystems.Clear();
+            if (materialsMoved > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", "linger-materials-moved",
+                    $"Lingering smoke took {materialsMoved} material(s) of its ghost along", 5.0);
         }
 
         internal static void StopAndClearParticleSystems(

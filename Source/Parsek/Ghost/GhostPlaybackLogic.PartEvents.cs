@@ -2203,7 +2203,7 @@ namespace Parsek
             // Destroy previous canopy for this part if one exists (prevents leak)
             GameObject existing;
             if (state.fakeCanopies.TryGetValue(partPid, out existing) && existing != null)
-                DestroyCanopyAndMaterial(existing);
+                UnityEngine.Object.Destroy(existing);
             state.fakeCanopies[partPid] = canopy;
         }
 
@@ -2212,7 +2212,7 @@ namespace Parsek
             if (state.fakeCanopies == null) return;
             GameObject canopy;
             if (state.fakeCanopies.TryGetValue(partPid, out canopy) && canopy != null)
-                DestroyCanopyAndMaterial(canopy);
+                UnityEngine.Object.Destroy(canopy);
             state.fakeCanopies.Remove(partPid);
         }
 
@@ -2220,16 +2220,8 @@ namespace Parsek
         {
             if (state.fakeCanopies == null) return;
             foreach (var kv in state.fakeCanopies)
-                if (kv.Value != null) DestroyCanopyAndMaterial(kv.Value);
+                if (kv.Value != null) UnityEngine.Object.Destroy(kv.Value);
             state.fakeCanopies = null;
-        }
-
-        internal static void DestroyCanopyAndMaterial(GameObject canopy)
-        {
-            var renderer = canopy.GetComponent<Renderer>();
-            if (renderer != null && renderer.material != null)
-                UnityEngine.Object.Destroy(renderer.material);
-            UnityEngine.Object.Destroy(canopy);
         }
 
         #endregion

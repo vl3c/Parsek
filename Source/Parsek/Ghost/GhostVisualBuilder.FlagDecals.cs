@@ -184,7 +184,7 @@ namespace Parsek
                     if (slots != null && slots.Length > 0 && slots[0] != null
                         && (texture != null || plan.mirrored || plan.background))
                     {
-                        var material = new Material(slots[0]);
+                        Material material = GhostAssetOwner.CopyMaterial(slots[0], renderer);
                         if (texture != null)
                             material.mainTexture = texture;
                         if (material.HasProperty("_MainTex"))
@@ -197,7 +197,6 @@ namespace Parsek
                             material.renderQueue = FlagDecalBackgroundRenderQueue;
                         slots[0] = material;
                         renderer.sharedMaterials = slots;
-                        ghostTransform.gameObject.AddComponent<MaterialCleanup>().material = material;
                         painted++;
                     }
                     if (!plan.displayed)
