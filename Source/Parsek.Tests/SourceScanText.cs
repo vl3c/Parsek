@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace Parsek.Tests
 {
@@ -50,7 +49,9 @@ namespace Parsek.Tests
         {
             if (string.IsNullOrEmpty(source)) return source ?? string.Empty;
 
-            var sb = new StringBuilder(source.Length);
+            // Length-preserving: every source character maps to one output character, so the
+            // output starts as a copy and only the blanked characters are written.
+            char[] buf = source.ToCharArray();
             int i = 0;
             int n = source.Length;
             while (i < n)
@@ -60,61 +61,57 @@ namespace Parsek.Tests
 
                 if (c == '/' && d == '/')
                 {
-                    while (i < n && source[i] != '\n' && source[i] != '\r') { sb.Append(' '); i++; }
+                    while (i < n && source[i] != '\n' && source[i] != '\r') { buf[i] = ' '; i++; }
                     continue;
                 }
                 if (c == '/' && d == '*')
                 {
-                    sb.Append("  ");
+                    buf[i] = ' '; buf[i + 1] = ' ';
                     i += 2;
                     while (i < n && !(source[i] == '*' && i + 1 < n && source[i + 1] == '/'))
                     {
-                        sb.Append(source[i] == '\n' || source[i] == '\r' ? source[i] : ' ');
+                        if (source[i] != '\n' && source[i] != '\r') buf[i] = ' ';
                         i++;
                     }
-                    if (i < n) { sb.Append("  "); i += 2; }
+                    if (i < n) { buf[i] = ' '; buf[i + 1] = ' '; i += 2; }
                     continue;
                 }
                 if (IsVerbatimStringStart(source, i, out int verbatimPrefix))
                 {
-                    for (int k = 0; k < verbatimPrefix; k++) { sb.Append(source[i]); i++; }
-                    sb.Append(source[i]); i++;                       // the opening quote
+                    i += verbatimPrefix + 1;                         // the prefix and the opening quote
                     while (i < n)
                     {
                         if (source[i] == '"')
                         {
                             // "" is an escaped quote INSIDE a verbatim string, not the end.
-                            if (i + 1 < n && source[i + 1] == '"') { sb.Append('"').Append('"'); i += 2; continue; }
-                            sb.Append('"'); i++; break;
+                            if (i + 1 < n && source[i + 1] == '"') { i += 2; continue; }
+                            i++; break;
                         }
-                        sb.Append(source[i]); i++;
+                        i++;
                     }
                     continue;
                 }
                 if (c == '"' || c == '\'')
                 {
                     char quote = c;
-                    sb.Append(c); i++;
+                    i++;
                     while (i < n)
                     {
-                        if (source[i] == '\\' && i + 1 < n)
-                        {
-                            sb.Append(source[i]).Append(source[i + 1]); i += 2; continue;
-                        }
-                        if (source[i] == quote) { sb.Append(quote); i++; break; }
+                        if (source[i] == '\\' && i + 1 < n) { i += 2; continue; }
+                        if (source[i] == quote) { i++; break; }
                         // A non-verbatim literal cannot span a line. Bailing here keeps an
                         // apostrophe inside a comment (already blanked) or a stray quote from
                         // swallowing the rest of the file.
                         if (source[i] == '\n') break;
-                        sb.Append(source[i]); i++;
+                        i++;
                     }
                     continue;
                 }
 
-                sb.Append(c); i++;
+                i++;
             }
 
-            return sb.ToString();
+            return new string(buf);
         }
 
         /// <summary>
@@ -127,7 +124,7 @@ namespace Parsek.Tests
         {
             if (string.IsNullOrEmpty(source)) return source ?? string.Empty;
 
-            var sb = new StringBuilder(source.Length);
+            char[] buf = source.ToCharArray();
             int i = 0;
             int n = source.Length;
             while (i < n)
@@ -135,16 +132,15 @@ namespace Parsek.Tests
                 char c = source[i];
                 if (IsVerbatimStringStart(source, i, out int verbatimPrefix))
                 {
-                    for (int k = 0; k < verbatimPrefix; k++) { sb.Append(source[i]); i++; }
-                    sb.Append(source[i]); i++;
+                    i += verbatimPrefix + 1;
                     while (i < n)
                     {
                         if (source[i] == '"')
                         {
-                            if (i + 1 < n && source[i + 1] == '"') { sb.Append("  "); i += 2; continue; }
-                            sb.Append('"'); i++; break;
+                            if (i + 1 < n && source[i + 1] == '"') { buf[i] = ' '; buf[i + 1] = ' '; i += 2; continue; }
+                            i++; break;
                         }
-                        sb.Append(source[i] == '\n' || source[i] == '\r' ? source[i] : ' ');
+                        if (source[i] != '\n' && source[i] != '\r') buf[i] = ' ';
                         i++;
                     }
                     continue;
@@ -152,20 +148,20 @@ namespace Parsek.Tests
                 if (c == '"' || c == '\'')
                 {
                     char quote = c;
-                    sb.Append(c); i++;
+                    i++;
                     while (i < n)
                     {
-                        if (source[i] == '\\' && i + 1 < n) { sb.Append("  "); i += 2; continue; }
-                        if (source[i] == quote) { sb.Append(quote); i++; break; }
+                        if (source[i] == '\\' && i + 1 < n) { buf[i] = ' '; buf[i + 1] = ' '; i += 2; continue; }
+                        if (source[i] == quote) { i++; break; }
                         if (source[i] == '\n') break;
-                        sb.Append(' '); i++;
+                        buf[i] = ' '; i++;
                     }
                     continue;
                 }
-                sb.Append(c); i++;
+                i++;
             }
 
-            return sb.ToString();
+            return new string(buf);
         }
 
         /// <summary>
