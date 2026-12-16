@@ -716,6 +716,11 @@ Done:
 - **Test installs** - `modded-compat`, `modded-restock`, and `steam-mirror`, a copy of the
   owner's own modded game.
 
+Next part mods: the owner's ranked list of popular part mods to support (2026-12-16, paused;
+TweakScale, the KAS check and RealChute canopies first, procedural parts last, KIS not supported
+because Parsek stays close to stock systems) is
+[`docs/dev/plans/part-mod-support-priority.md`](dev/plans/part-mod-support-priority.md).
+
 Not tried yet:
 
 - **Kerbal Konstructs / KSC Switcher** - custom launch sites: capture the site name at recording
