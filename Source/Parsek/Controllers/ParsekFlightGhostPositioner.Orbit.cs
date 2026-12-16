@@ -861,6 +861,17 @@ namespace Parsek
             ghost.SetActive(false);
         }
 
+        /// <summary>World place on <paramref name="segment"/>'s orbit at <paramref name="ut"/>, through
+        /// the cached orbit <see cref="TryPositionContinuationCoast"/> draws with. Places nothing.</summary>
+        internal bool TryResolveOrbitPlace(OrbitSegment segment, long cacheKey, double ut, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out _))
+                return false;
+            place = orbit.getPositionAtUT(ut);
+            return ParsekFlight.IsFiniteVector3d(place);
+        }
+
         private bool TryGetOrbitForSegment(
             OrbitSegment segment,
             long cacheKey,

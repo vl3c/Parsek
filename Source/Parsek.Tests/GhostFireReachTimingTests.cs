@@ -29,13 +29,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Cases_CoverOneAndFourGhosts_OnBothSidesOfTheOldReach_InsideTheShippedOne()
+        public void Cases_CoverOneAndFourGhosts_AndPriceShorterReachesInTheSameFlight()
         {
             Assert.Equal(new[] { 1, GhostAeroFx.FullFireCap }, GhostFireReachTiming.BurningCounts);
             Assert.Contains(GhostFireReachTiming.Distances, d => d < GhostFireReachTiming.OldReach);
             Assert.Contains(GhostFireReachTiming.Distances, d => d > GhostFireReachTiming.OldReach);
-            Assert.All(GhostFireReachTiming.Distances, d => Assert.True(d < GhostAeroFx.FullFireReachMeters));
-            Assert.True(GhostFireReachTiming.Distances.Max() > GhostAeroFx.FullFireReachMeters * 0.9f);
+            Assert.Equal(new[] { 350f, 650f, 1250f, 1750f, 2300f },
+                GhostFireReachTiming.Distances.Select(GhostFireReachTiming.TrialReach));
+            // The shipped reach is one the lane prices, or shorter than one it prices.
+            Assert.True(GhostAeroFx.FullFireReachMeters
+                <= GhostFireReachTiming.TrialReach(GhostFireReachTiming.Distances.Max()));
         }
 
         [Fact]
@@ -54,7 +57,7 @@ namespace Parsek.Tests
         {
             var r = new GhostFireReachTiming.CaseResult
             {
-                Burning = 4, Distance = 2200f, OffMs = 6.0, Reach300Ms = 6.1, ReachFullMs = 7.5,
+                Burning = 4, Distance = 2200f, Reach = 2300f, OffMs = 6.0, Reach300Ms = 6.1, ReachFullMs = 7.5,
                 OffP95 = 7, Reach300P95 = 7.2, ReachFullP95 = 9, Cpu300Ms = 0.1, CpuFullMs = 1.2,
                 Drawn300 = 0, Glows300 = 4, DrawnFull = 4, GlowsFull = 0, Submeshes = 376, FarClipFull = 2312f,
             };
@@ -62,7 +65,7 @@ namespace Parsek.Tests
             try
             {
                 Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
-                Assert.Equal("Fire reach case: burning=4 dist=2200m offMs=6.000 r300Ms=6.100 fullMs=7.500 "
+                Assert.Equal("Fire reach case: burning=4 dist=2200m reach=2300m offMs=6.000 r300Ms=6.100 fullMs=7.500 "
                     + "fire300Ms=0.100 fireFullMs=1.500 addedMs=1.400 p95=(7.000,7.200,9.000) "
                     + "cpu300Ms=0.100 cpuFullMs=1.200 r300=(drawn=0 glow=4) full=(drawn=4 glow=0) "
                     + "drawCalls=376 farClip=2312m", GhostFireReachTiming.FormatCase(r));

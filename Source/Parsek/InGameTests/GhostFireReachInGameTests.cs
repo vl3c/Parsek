@@ -12,7 +12,8 @@ namespace Parsek.InGameTests
     /// burning ghosts. The ghosts are copies of the active vessel's own part meshes, repeated to a
     /// spent stage's draw count, held at a fixed place on the screen and driven by the production
     /// <see cref="GhostPlaybackEngine.UpdateReentryFx"/> at a full scalar. The same ghosts are timed
-    /// with no fire, with the old 300 m reach and with the shipped one, uncapped, in an order that
+    /// with no fire, with the old 300 m reach and with a trial reach per distance (350 to 2300 m, so
+    /// one flight prices shorter reaches too), uncapped, in an order that
     /// cancels drift; on minus off is the fire's share. It measures and checks what was drawn; the
     /// milliseconds belong to the machine and are asserted nowhere.
     /// </summary>
@@ -54,7 +55,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Frame time of the full ghost reentry fire at the old 300 m reach and at the shipped one, with 1 and 4 burning ghosts at 250, 550, 1150 and 2200 m, against the same ghosts with no fire (lane GFR-1)")]
+            Description = "Frame time of the full ghost reentry fire at the old 300 m reach and at trial reaches of 350 to 2300 m, with 1 and 4 burning ghosts at 250, 550, 1150, 1650 and 2200 m, against the same ghosts with no fire (lane GFR-1)")]
         public IEnumerator FireReachFrameTime()
         {
             Vessel vessel = FlightGlobals.ActiveVessel;
@@ -68,7 +69,6 @@ namespace Parsek.InGameTests
                 InGameAssert.Skip("No flight camera");
 
             float shipped = GhostAeroFx.FullFireReachMeters;
-            InGameAssert.IsGreaterThan(shipped, GhostFireReachTiming.OldReach, "The shipped reach should exceed the old one");
             float speed = FindFullFireSpeed(vessel.mainBody, out float altitude);
 
             bool? replacedBefore = GhostAeroFxRenderer.StockFxReplacedOverrideForTesting;
@@ -115,13 +115,13 @@ namespace Parsek.InGameTests
                 {
                     foreach (float distance in GhostFireReachTiming.Distances)
                     {
-                        if (distance > shipped) continue;
                         var samples = new[] { new ModeSamples(), new ModeSamples(), new ModeSamples() };
                         for (int g = 0; g < burners.Count; g++) burners[g].Root.SetActive(g < burning);
                         foreach (GhostFireReachTiming.Mode mode in GhostFireReachTiming.Order)
                         {
                             GhostAeroFxRenderer.FullFireReachOverrideForTesting =
-                                mode == GhostFireReachTiming.Mode.Reach300 ? GhostFireReachTiming.OldReach : (float?)null;
+                                mode == GhostFireReachTiming.Mode.Reach300 ? GhostFireReachTiming.OldReach
+                                    : GhostFireReachTiming.TrialReach(distance);
                             ModeSamples s = samples[(int)mode];
                             for (int f = 0; f < GhostFireReachTiming.SettleFrames + GhostFireReachTiming.TimedFrames; f++)
                             {
@@ -164,7 +164,7 @@ namespace Parsek.InGameTests
             ModeSamples full = s[(int)GhostFireReachTiming.Mode.ReachFull];
             var r = new GhostFireReachTiming.CaseResult
             {
-                Burning = burning, Distance = distance,
+                Burning = burning, Distance = distance, Reach = GhostFireReachTiming.TrialReach(distance),
                 OffMs = GhostFireReachTiming.Quantile(off.FrameMs, 0.5),
                 Reach300Ms = GhostFireReachTiming.Quantile(old.FrameMs, 0.5),
                 ReachFullMs = GhostFireReachTiming.Quantile(full.FrameMs, 0.5),
@@ -179,7 +179,7 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, GhostFireReachTiming.FormatCase(r));
             bool oldReaches = distance <= GhostFireReachTiming.OldReach;
             InGameAssert.AreEqual(burning, r.DrawnFull,
-                string.Format(IC, "Every burning ghost at {0:F0} m should draw its full fire at the shipped reach", distance));
+                string.Format(IC, "Every burning ghost at {0:F0} m should draw its full fire at the trial reach", distance));
             InGameAssert.AreEqual(0, r.GlowsFull, "No ghost should glow in its place");
             InGameAssert.AreEqual(oldReaches ? burning : 0, r.Drawn300,
                 string.Format(IC, "Full fires at {0:F0} m under the old 300 m reach", distance));

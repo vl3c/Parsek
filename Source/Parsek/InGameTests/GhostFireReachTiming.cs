@@ -8,7 +8,8 @@ namespace Parsek.InGameTests
     /// The pure half of the fire reach measurement (lane GFR-1): which frames are timed in which
     /// order, and what one case's numbers come to. One case is a ghost count at one camera
     /// distance; its three modes are the same ghosts with no fire, with the 300 m reach (the rule
-    /// until 2026-12-16) and with the shipped reach.
+    /// until 2026-12-16) and with a trial reach that just covers the distance, so each distance
+    /// tells what shipping that reach would cost, whatever the shipped constant says.
     /// </summary>
     internal static class GhostFireReachTiming
     {
@@ -33,16 +34,18 @@ namespace Parsek.InGameTests
             Mode.Off, Mode.Reach300, Mode.ReachFull, Mode.ReachFull, Mode.Reach300, Mode.Off,
         };
 
-        /// <summary>The burning ghost counts and camera distances (m) the lane times. The
-        /// distances are just inside 300 m, 600 m, 1200 m and the shipped 2300 m, so one flight
-        /// also shows where a cost that grows with the reach would turn.</summary>
+        /// <summary>The burning ghost counts and camera distances (m) the lane times.</summary>
         internal static readonly int[] BurningCounts = { 1, 4 };
-        internal static readonly float[] Distances = { 250f, 550f, 1150f, 2200f };
+        internal static readonly float[] Distances = { 250f, 550f, 1150f, 1650f, 2200f };
+
+        /// <summary>The reach tried at this distance (m): 350, 650, 1250, 1750 and 2300. A ghost
+        /// this far out is the dearest one that reach can draw.</summary>
+        internal static float TrialReach(float distance) => distance + 100f;
 
         internal struct CaseResult
         {
             public int Burning;
-            public float Distance;
+            public float Distance, Reach;
             public double OffMs, Reach300Ms, ReachFullMs;
             public double OffP95, Reach300P95, ReachFullP95;
             public double Cpu300Ms, CpuFullMs;
@@ -77,13 +80,13 @@ namespace Parsek.InGameTests
         /// <summary>One case as one log line; lane GFR-1 reads it.</summary>
         internal static string FormatCase(CaseResult r)
             => string.Format(CultureInfo.InvariantCulture,
-                "Fire reach case: burning={0} dist={1:F0}m offMs={2:F3} r300Ms={3:F3} fullMs={4:F3} " +
+                "Fire reach case: burning={0} dist={1:F0}m reach={19:F0}m offMs={2:F3} r300Ms={3:F3} fullMs={4:F3} " +
                 "fire300Ms={5:F3} fireFullMs={6:F3} addedMs={7:F3} p95=({8:F3},{9:F3},{10:F3}) " +
                 "cpu300Ms={11:F3} cpuFullMs={12:F3} r300=(drawn={13} glow={14}) full=(drawn={15} glow={16}) " +
                 "drawCalls={17} farClip={18:F0}m",
                 r.Burning, r.Distance, r.OffMs, r.Reach300Ms, r.ReachFullMs,
                 r.Fire300Ms, r.FireFullMs, r.AddedMs, r.OffP95, r.Reach300P95, r.ReachFullP95,
                 r.Cpu300Ms, r.CpuFullMs, r.Drawn300, r.Glows300, r.DrawnFull, r.GlowsFull,
-                r.Submeshes, r.FarClipFull);
+                r.Submeshes, r.FarClipFull, r.Reach);
     }
 }

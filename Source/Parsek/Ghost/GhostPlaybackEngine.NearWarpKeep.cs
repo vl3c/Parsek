@@ -29,7 +29,6 @@ namespace Parsek
         private int nearWarpOverLimitFrames;
         private int nearWarpLoggedCount = -1;
         private bool nearWarpLoggedKeeping;
-        private Vector3d lastFrameActiveVesselPos;
 
         /// <summary>
         /// Works out which near ghosts stay drawn this frame. Cheap outside the warp band (the
@@ -38,7 +37,6 @@ namespace Parsek
         internal void UpdateNearWarpKeep(IReadOnlyList<IPlaybackTrajectory> trajectories,
             TrajectoryPlaybackFlags[] flags, FrameContext ctx)
         {
-            lastFrameActiveVesselPos = ctx.activeVesselPos;
             if (!GhostPlaybackLogic.IsNearGhostWarpBand(ctx.mapViewEnabled, ctx.warpRate))
             {
                 if (nearWarpBand) EndNearWarpKeep(ctx.warpRate);
@@ -49,6 +47,7 @@ namespace Parsek
             if (nearWarpSlots.Length < count)
                 System.Array.Resize(ref nearWarpSlots, System.Math.Max(count, nearWarpSlots.Length * 2));
 
+            nearViewerKnown = TryResolveNearViewer(trajectories, ctx, out nearViewerPlace);
             int near = 0;
             for (int i = 0; i < count; i++)
             {
@@ -57,8 +56,9 @@ namespace Parsek
                 if (IsNearWarpCandidate(i, traj, flags[i], trajectories, ctx))
                 {
                     ghostStates.TryGetValue(i, out GhostPlaybackState state);
-                    double distance = ResolvePlaybackDistance(i, traj, state, ctx.currentUT, ctx.activeVesselPos);
-                    bool inRange = GhostPlaybackLogic.IsNearGhostAtWarp(distance, (old & NearWarpInRange) != 0);
+                    bool inRange = (old & NearWarpInRange) != 0;
+                    if (TryResolveNearViewerDistance(i, traj, state, ctx.currentUT, out double distance))
+                        inRange = GhostPlaybackLogic.IsNearGhostAtWarp(distance, inRange);
                     if (inRange) near++;
                     nearWarpSlots[i] = (byte)((inRange ? NearWarpInRange : 0) | (old & NearWarpKept));
                 }
@@ -105,6 +105,7 @@ namespace Parsek
         {
             System.Array.Clear(nearWarpSlots, 0, nearWarpSlots.Length);
             nearWarpBand = false;
+            nearViewerKnown = false;
             nearWarpKeeping = false;
             nearWarpOverLimitFrames = 0;
             nearWarpLoggedCount = -1;
@@ -137,20 +138,28 @@ namespace Parsek
                 || IsWatchSuccessorSlot(i, ctx) || IsCoastTakeoverSlot(i, ctx.currentUT))
                 return false;
             return GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(ctx.warpRate, traj, ctx.currentUT)
-                && HasRenderableGhostData(traj);
+                && HasRenderableGhostData(traj)
+                && !ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(traj, ctx.currentUT);
         }
 
         /// <summary>
         /// The same rule for a ghost the policy keeps drawing past its recording's end (a
         /// continuation coast): near by its own drawn position while the near ghosts are kept. It
-        /// is not counted.
+        /// is not counted. Asked after the host placed the coast for this frame, so its transform
+        /// and this frame's viewer are at one clock.
         /// </summary>
         private bool IsNearWarpKeptPastEnd(int i)
         {
             if (!nearWarpBand || !nearWarpKeeping) return false;
             if (!ghostStates.TryGetValue(i, out GhostPlaybackState state) || state?.ghost == null) return false;
-            double distance = Vector3d.Distance((Vector3d)ReadGhostWorldPosition(state), lastFrameActiveVesselPos);
-            return GhostPlaybackLogic.IsNearGhostAtWarp(distance, IsGhostMeshActive(state));
+            return IsNearThisFramesViewer((Vector3d)ReadGhostWorldPosition(state), IsGhostMeshActive(state));
         }
+
+        /// <summary>Is a ghost drawn at <paramref name="place"/> this frame near the viewer? Its
+        /// last answer while the viewer's place is not known.</summary>
+        internal bool IsNearThisFramesViewer(Vector3d place, bool wasNear)
+            => nearViewerKnown
+                ? GhostPlaybackLogic.IsNearGhostAtWarp(Vector3d.Distance(place, nearViewerPlace), wasNear)
+                : wasNear;
     }
 }

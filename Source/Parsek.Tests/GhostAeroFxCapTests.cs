@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using Xunit;
 
@@ -28,16 +31,18 @@ namespace Parsek.Tests
 
         [Fact]
         public void TheReachIsTheNearGhostRange()
-            => Assert.Equal((float)DistanceThresholds.PhysicsBubbleMeters, GhostAeroFx.FullFireReachMeters);
+            => Assert.Equal((float)DistanceThresholds.GhostFlight.NearGhostRangeMeters, GhostAeroFx.FullFireReachMeters);
 
         // catches: the watched ship's stage losing its fire 1.6 s after separation (played log
         // 2026-12-16 18:39:36.891, ghost #303 at 303 m, fx 0.586, at 1x).
         [Theory]
         [InlineData(303f, true)]
-        [InlineData(2290f, true)]
-        [InlineData(2400f, false)]
+        [InlineData(-10f, true)]
+        [InlineData(100f, false)]
         public void ASeparatedStage_KeepsItsFullFireOutToTheReach(float distance, bool draws)
         {
+            // The other two are counted from the shipped reach, so the one constant can move.
+            if (distance != 303f) distance += GhostAeroFx.FullFireReachMeters;
             float reach = GhostAeroFx.GhostReach(GhostAeroFx.StockReach(60f), GhostAeroFx.FullFireReachMeters);
             GhostAeroSheathDecision d = GhostAeroFx.DecideSheath(0.586f, false, false, 3, true,
                 GhostAeroFx.WithinReach(distance, 5f, GhostAeroFx.ReachFor(reach, false)), 94, false);
@@ -278,6 +283,57 @@ namespace Parsek.Tests
         {
             float expected = baseRadius * GhostAeroFx.GlowRadiusFactor;
             Assert.InRange(GhostAeroFx.GlowHalfSize(radius), expected - 1e-5f, expected + 1e-5f);
+        }
+
+        // The renderer needs Unity, so the calls that carry the reach into the frame are read from
+        // the source. catches: the limit or the copy cameras' far clip put back to stock's 300 m
+        // (every pure cell above stays green then).
+        [Fact]
+        public void TheFrame_DrawsOutToTheReach()
+        {
+            string drive = MethodBody("GhostAeroFxRenderer.cs", "private void DriveFrame()");
+            int at = -1;
+            foreach (string call in new[]
+            {
+                "float stockReach = GhostAeroFx.StockReach(flightCamera.Distance);",
+                "float reach = GhostAeroFx.GhostReach(stockReach, FullFireReachOverrideForTesting ?? GhostAeroFx.FullFireReachMeters);",
+                "CollectMaskCandidates(stockOn, cameraPos, stockReach)",
+                "EvaluateOffers(cameraPos, reach, ",
+                "farthestDrawn = Mathf.Max(farthestDrawn, e.distance + e.bounds.extents.magnitude);",
+                "DriveCameras(mainCamera, GhostAeroFx.CopyFarClip(stockReach, farthestDrawn));",
+            })
+            {
+                int found = drive.IndexOf(call, at + 1, StringComparison.Ordinal);
+                Assert.True(found > at, "missing or out of order in DriveFrame: " + call);
+                at = found;
+            }
+            // Nothing writes the two numbers between.
+            Assert.Equal(1, Occurrences(drive, "reach = "));
+            Assert.Equal(1, Occurrences(drive, "stockReach = "));
+
+            string evaluate = MethodBody("GhostAeroFxRenderer.FireCap.cs", "private int EvaluateOffers(");
+            Assert.Contains("GhostAeroFx.WithinReach(distance, radius, GhostAeroFx.ReachFor(reach, drewLastFrame))", evaluate);
+            Assert.Contains("DecideSheath(o.fx, mapView, thermalDebug, detailLevel, ready, inReach, ", evaluate);
+            Assert.Equal(0, Occurrences(evaluate, "reach = "));
+
+            string cameras = MethodBody("GhostAeroFxRenderer.cs", "private void DriveCameras(");
+            Assert.Contains("depthCamera.farClipPlane = farClip;", cameras);
+            Assert.Contains("fxCamera.farClipPlane = farClip;", cameras);
+        }
+
+        private static int Occurrences(string text, string part)
+            => (text.Length - text.Replace(part, "").Length) / part.Length;
+
+        /// <summary>The method's text, comments dropped and white space runs made one space.</summary>
+        private static string MethodBody(string file, string signature)
+        {
+            string src = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file)).Replace("\r\n", "\n");
+            int start = src.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start > 0, signature + " not found in " + file);
+            int end = src.IndexOf("\n        }\n", start, StringComparison.Ordinal);
+            string body = Regex.Replace(src.Substring(start, end - start), "//[^\n]*", "");
+            return Regex.Replace(body, "\\s+", " ");
         }
     }
 }

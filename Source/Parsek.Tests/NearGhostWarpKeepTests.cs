@@ -30,11 +30,22 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
+        // The one constant; the distances below are parts of it.
+        private const double Range = DistanceThresholds.GhostFlight.NearGhostRangeMeters;
+
         private GhostPlaybackEngine NewEngine() => new GhostPlaybackEngine(null)
         {
-            ResolvePlaybackDistanceOverride = (i, traj, state, ut) =>
-                distances.TryGetValue(i, out double d) ? d : double.NaN,
+            ResolvePlaybackPlace = PlaceAtDistance,
         };
+
+        // The viewer (the ship, or the watched ghost when a test watches one) stands at the origin.
+        private bool PlaceAtDistance(
+            int i, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, out Vector3d place)
+        {
+            bool known = distances.TryGetValue(i, out double d);
+            place = new Vector3d(known ? d : 0.0, 0.0, 0.0);
+            return known;
+        }
 
         private static MockTrajectory Traj(string id, double start = 100, double end = 1000)
         {
@@ -75,12 +86,12 @@ namespace Parsek.Tests
             => Assert.Equal(expected, GhostPlaybackLogic.IsNearGhostWarpBand(map, rate));
 
         [Theory]
-        [InlineData(303.0, false, true)]    // V's stage when its fire went out
-        [InlineData(2300.0, false, true)]
-        [InlineData(2301.0, false, false)]
-        [InlineData(2301.0, true, true)]    // hovering at the limit: stays
-        [InlineData(2645.0, true, true)]
-        [InlineData(2646.0, true, false)]
+        [InlineData(303.0, false, true)]    // the owner's stage when its fire went out
+        [InlineData(Range, false, true)]
+        [InlineData(Range + 1.0, false, false)]
+        [InlineData(Range + 1.0, true, true)]    // hovering at the limit: stays
+        [InlineData(Range * 1.149, true, true)]
+        [InlineData(Range * 1.151, true, false)]
         [InlineData(double.NaN, true, false)]
         [InlineData(double.MaxValue, true, false)]
         [InlineData(-1.0, true, false)]
@@ -105,11 +116,11 @@ namespace Parsek.Tests
             GhostPlaybackEngine engine = NewEngine();
             List<IPlaybackTrajectory> trajs = Trajs(5);
             var flags = new TrajectoryPlaybackFlags[5];
-            distances[0] = 303; distances[1] = 1500; distances[2] = 2299; distances[3] = 9000; // 4: unknown
+            distances[0] = Range * 0.13; distances[1] = Range * 0.65; distances[2] = Range - 1; distances[3] = Range * 4; // 4: unknown
             engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f));
             Assert.Equal("11100", Kept(engine, 5));
             Assert.Contains(logLines, l => l.Contains("[Engine]")
-                && l.Contains("near ghosts at warp: near=3 limit=3 range=2300m kept drawn warp=100x"));
+                && l.Contains("near ghosts at warp: near=3 limit=3 range=" + (int)Range + "m kept drawn warp=100x"));
 
             int before = logLines.Count;
             engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f));
@@ -131,17 +142,17 @@ namespace Parsek.Tests
             GhostPlaybackEngine engine = NewEngine();
             List<IPlaybackTrajectory> trajs = Trajs(4);
             var flags = new TrajectoryPlaybackFlags[4];
-            for (int i = 0; i < 4; i++) distances[i] = 500;
+            for (int i = 0; i < 4; i++) distances[i] = Range * 0.2;
             engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f));
             Assert.Equal("0000", Kept(engine, 4));  // never drawn at this warp: no grace
 
             // Three drawn, then a fourth for a few frames (a seam overlap): the three stay, the
             // newcomer does not pop in.
             engine = NewEngine();
-            distances[3] = 5000;
+            distances[3] = Range * 2;
             engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f));
             Assert.Equal("1110", Kept(engine, 4));
-            distances[3] = 500;
+            distances[3] = Range * 0.2;
             for (int f = 0; f < GhostPlaybackLogic.NearGhostOverLimitGraceFrames; f++)
             {
                 engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f));
@@ -149,7 +160,7 @@ namespace Parsek.Tests
             }
             engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f));
             Assert.Equal("0000", Kept(engine, 4));  // there to stay: all hide, as above 50x today
-            Assert.Contains(logLines, l => l.Contains("near=4 limit=3 range=2300m hidden warp=100x"));
+            Assert.Contains(logLines, l => l.Contains("near=4 limit=3 range=" + (int)Range + "m hidden warp=100x"));
         }
 
         // catches: two ghosts trading places at the limit switching the whole set on and off.
@@ -159,11 +170,11 @@ namespace Parsek.Tests
             GhostPlaybackEngine engine = NewEngine();
             List<IPlaybackTrajectory> trajs = Trajs(4);
             var flags = new TrajectoryPlaybackFlags[4];
-            for (int i = 0; i < 4; i++) distances[i] = 500;
+            for (int i = 0; i < 4; i++) distances[i] = Range * 0.2;
             var seen = new List<string>();
             for (int f = 0; f < 60; f++)
             {
-                distances[3] = f % 2 == 0 ? 2295 : 2305;
+                distances[3] = Range + (f % 2 == 0 ? -5 : 5);
                 engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f));
                 string now = Kept(engine, 4);
                 if (seen.Count == 0 || seen[seen.Count - 1] != now) seen.Add(now);
@@ -179,7 +190,7 @@ namespace Parsek.Tests
             engine.IsContinuationCoastTakeover = (i, ut) => i == 2;
             var trajs = Trajs(9);
             var flags = new TrajectoryPlaybackFlags[9];
-            for (int i = 0; i < 9; i++) distances[i] = 500;
+            for (int i = 0; i < 9; i++) distances[i] = Range * 0.2;
             // 0 watched, 1 its successor, 2 a coast's takeover
             flags[3].skipGhost = true;
             trajs[4] = Traj("later", 600, 900);             // not started
@@ -198,7 +209,7 @@ namespace Parsek.Tests
             GhostPlaybackEngine engine = NewEngine();
             var trajs = Trajs(1);
             var flags = new TrajectoryPlaybackFlags[1];
-            distances[0] = 800;
+            distances[0] = Range * 0.3;
             engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f, ut: 999));
             Assert.True(engine.IsNearWarpKept(0));
             engine.UpdateNearWarpKeep(trajs, flags, Ctx(100f, ut: 1001));
@@ -217,7 +228,7 @@ namespace Parsek.Tests
             GhostPlaybackEngine engine = NewEngine();
             var trajs = Trajs(40);
             var flags = new TrajectoryPlaybackFlags[40];
-            for (int i = 0; i < 40; i++) distances[i] = i < 3 ? 500 : 50000;
+            for (int i = 0; i < 40; i++) distances[i] = i < 3 ? Range * 0.2 : Range * 20;
             FrameContext ctx = Ctx(100f);
             var read = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), AllocatedBytesMethod);
             for (int f = 0; f < 50; f++) engine.UpdateNearWarpKeep(trajs, flags, ctx);

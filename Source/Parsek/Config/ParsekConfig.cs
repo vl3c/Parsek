@@ -80,9 +80,9 @@ namespace Parsek
             /// full reentry fire from the flight camera, and the range inside which a few ghosts
             /// stay drawn between <see cref="WarpThresholds.GhostHide"/> and
             /// <see cref="WarpThresholds.NearGhostHide"/>. The physics bubble, proposed and not
-            /// yet measured: lane GFR-1 times the fire at 300 m and at this range, and
-            /// <see cref="GhostAeroFxRenderer.FullFireReachOverrideForTesting"/> varies the
-            /// fire's half there.
+            /// yet measured: lane GFR-1 times the fire with trial reaches from 350 m to this one
+            /// (<see cref="GhostAeroFxRenderer.FullFireReachOverrideForTesting"/>), and the
+            /// largest affordable one goes here. Nothing else states the number.
             /// </summary>
             internal const double NearGhostRangeMeters = PhysicsBubbleMeters;
 

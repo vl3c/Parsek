@@ -5108,6 +5108,16 @@ As built:
 - One number: `DistanceThresholds.GhostFlight.NearGhostRangeMeters` (2300, the physics bubble). It is
   the fire's reach and the near range of the warp rule. A lane varies the fire's half through
   `GhostAeroFxRenderer.FullFireReachOverrideForTesting`; there is no setting.
+- Measured from where the viewer is THIS frame. The fire reads the camera and the ghost's drawn
+  bounds in `LateUpdate` after both were placed. The warp rule runs before the ghosts are placed, so
+  it works out the watched ghost's place and every other ghost's at the frame's game time with one
+  resolver (`GhostPlaybackEngine.NearWarpViewer.cs`): the watched ghost's transform still holds last
+  frame's place, and in a near watch at 100x that is 2 s of flight behind, which made a stage beside
+  it strobe above about 1150 m/s (review of PR #3278). A looped watched ghost is read on its own
+  clock, one held past its end where its hold draws it, one anchored to a live vessel where it
+  stands on that vessel; on a frame it has no place (it blew up, or nothing holds it yet) the near
+  ghosts keep the answers they had. Without a watch the viewer is your ship. The detail level of a
+  ghost between 50x and 100x is judged from the same place.
 - Near counts drawn moving timeline ghosts, burning or not. A hidden ghost's fire is never worked out,
   so burning ghosts cannot be counted while hidden, and a ghost flaring up would pop others out. Not
   counted, because they keep their own rules: the watched ghost, its loop unit, its successor, a
@@ -5122,15 +5132,19 @@ As built:
   keeps its texels.
 - Cost, proposed until lane GFR-1 has flown. Known from logs: 2 fires near 250 m cost 0.998 ms of main
   thread time a frame in the played session, and 0.801 ms with one of them turned to a glow. Not known:
-  the scene depth pass out to 2.3 km. GFR-1 times 1 and 4 burning ghosts at 250, 550, 1150 and 2200 m
-  against the same ghosts with no fire and with the old reach (`Fire reach case:` lines, `fireFullMs`
-  the fire's share, `addedMs` what the longer reach adds). If 2300 m costs too much, the constant takes
-  the largest distance that does not.
+  the scene depth pass out to 2.3 km. GFR-1 times 1 and 4 burning ghosts at 250, 550, 1150, 1650
+  and 2200 m, each with a trial reach 100 m beyond it (350, 650, 1250, 1750, 2300), against the same
+  ghosts with no fire and with the old reach (`Fire reach case:` lines, `fireFullMs` the fire's
+  share, `addedMs` what the longer reach adds). If 2300 m costs too much, the constant takes the
+  largest trial reach that does not, from the same flight.
 - Logs. `Ghost aero FX frame` and `reentry sheath:` lines keep their form; `reach=` now reads the
   ghosts' reach. New: `[Engine] near ghosts at warp: near=<n> limit=3 range=2300m <kept drawn|hidden>
   warp=<r>x`, on a change, and `near ghosts at warp: rule off, warp=<r>x`.
-- Tests: `GhostAeroFxCapTests` (the reach section), `NearGhostWarpKeepTests`,
-  `GhostFireReachTimingTests`.
+- Lanes for the 50x to 100x half: FXC-1's third leg (a near watch at 100x beside the dropped booster)
+  and MRW-5's long jump (a rewatch at 100x beside two stages dropped in space).
+- Tests: `GhostAeroFxCapTests` (the reach section, and the source check that the frame uses it),
+  `NearGhostWarpKeepTests`, `NearGhostWatchClockTests` (two ghosts side by side up to 9500 m/s at 40,
+  60 and 120 fps), `GhostFireReachTimingTests`.
 
 Condensation as built (2026-11-28, branch `p9-condensation`, no flight; xUnit
 `GhostAeroCondensationTests`). The white condensation of a fast craft in dense air needed no new
