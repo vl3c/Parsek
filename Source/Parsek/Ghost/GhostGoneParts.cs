@@ -48,21 +48,19 @@ namespace Parsek
 
         /// <summary>
         /// Pure: resolves the parts to leave out. Walks the events exactly as
-        /// <see cref="GhostPlaybackLogic.ApplyPartEvents"/> does at the recording's StartUT
-        /// (list order, stop at the first later one), with the same persistentId tree.
+        /// <c>GhostPlaybackLogic.ApplyPartEvents</c> does at <paramref name="startUT"/> (list
+        /// order, stop at the first later one). <paramref name="tree"/> is the ghost's own
+        /// persistentId tree and <paramref name="heldPid"/> the kerbal a seat exit at the
+        /// recording's end keeps on the ghost (0 for none). Asked through
+        /// <c>GhostVisualBuilder.ResolvePartsGoneAtStart</c>.
         /// </summary>
-        internal static Plan Resolve(IPlaybackTrajectory traj, ConfigNode snapshotNode, ConfigNode[] partNodes)
+        internal static Plan Resolve(List<PartEvent> events, double startUT, uint heldPid,
+            Dictionary<uint, List<uint>> tree, ConfigNode[] partNodes)
         {
-            List<PartEvent> events = traj?.PartEvents;
-            if (events == null || events.Count == 0 || snapshotNode == null
+            if (events == null || events.Count == 0 || tree == null
                 || partNodes == null || partNodes.Length == 0)
                 return Build(ReasonNoInput);
-            // A re-aimed window starts at its first orbit segment, not at the recording's start, so
-            // its StartUT can lie after real staging events. Only a recording's own start counts.
-            if (!(traj is Recording))
-                return Build(ReasonNotARecording);
 
-            double startUT = traj.StartUT;
             int startEvents = 0;
             bool anyRemoval = false;
             while (startEvents < events.Count && events[startEvents].ut <= startUT)
@@ -85,8 +83,7 @@ namespace Parsek
                     return Build(ReasonDuplicatePid);
             }
 
-            HashSet<uint> gone = CollectGonePids(
-                events, startEvents, GhostVisualBuilder.BuildPartSubtreeMap(snapshotNode));
+            HashSet<uint> gone = CollectGonePids(events, startEvents, tree);
             gone.IntersectWith(seen);
             if (gone.Count == 0)
                 return Build(ReasonNoRemoval);
@@ -97,8 +94,7 @@ namespace Parsek
                 return Build(ReasonNoEngineEvents, keptGone: gone.Count);
 
             HashSet<uint> touched = CollectTouchedPids(events, startEvents);
-            uint dismountPid = GhostPlaybackLogic.FindKerbalDecoupledAtRecordingEnd(traj);
-            if (dismountPid != 0u) touched.Add(dismountPid);
+            if (heldPid != 0u) touched.Add(heldPid);
 
             var skip = new bool[partNodes.Length];
             for (int i = 0; i < partNodes.Length; i++)
@@ -121,7 +117,7 @@ namespace Parsek
             };
         }
 
-        private static Plan Build(string reason, int keptGone = 0)
+        internal static Plan Build(string reason, int keptGone = 0)
             => new Plan { reason = reason, keptGone = keptGone };
 
         /// <summary>Pure: the events that hide a ghost part for good. A jettisoned shroud or

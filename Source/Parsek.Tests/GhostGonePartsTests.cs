@@ -73,7 +73,7 @@ namespace Parsek.Tests
         }
 
         private static GhostGoneParts.Plan Resolve(Recording rec)
-            => GhostGoneParts.Resolve(rec, rec.GhostVisualSnapshot, rec.GhostVisualSnapshot.GetNodes("PART"));
+            => GhostVisualBuilder.ResolvePartsGoneAtStart(rec, rec.GhostVisualSnapshot, rec.GhostVisualSnapshot.GetNodes("PART"));
 
         private static string Skipped(GhostGoneParts.Plan plan)
             => plan.skip == null ? "" : string.Join(",", plan.skip.Select((s, i) => s ? i.ToString(CultureInfo.InvariantCulture) : null)
@@ -142,7 +142,7 @@ namespace Parsek.Tests
         [InlineData(PartEventType.ParachuteCut)]
         [InlineData(PartEventType.Undocked)]
         public void EventsThatDoNotRemoveThePart_BuildEverything(PartEventType type)
-            => Assert.Null(Resolve(Rec(StagedShip(), Ev(T0, 2, type), Shutdown)).skip);
+            => Assert.Equal(GhostGoneParts.ReasonNoRemoval, Resolve(Rec(StagedShip(), Ev(T0, 5, type), Shutdown)).reason);
 
         [Theory]
         [InlineData(PartEventType.InventoryPartPlaced)]
@@ -233,7 +233,7 @@ namespace Parsek.Tests
             {
                 new OrbitSegment { startUT = T0 + 50.0, endUT = T0 + 90.0, bodyName = "Kerbin" },
             });
-            GhostGoneParts.Plan plan = GhostGoneParts.Resolve(
+            GhostGoneParts.Plan plan = GhostVisualBuilder.ResolvePartsGoneAtStart(
                 window, rec.GhostVisualSnapshot, rec.GhostVisualSnapshot.GetNodes("PART"));
             Assert.Null(plan.skip);
             Assert.Equal(GhostGoneParts.ReasonNotARecording, plan.reason);
@@ -243,8 +243,8 @@ namespace Parsek.Tests
         public void NoEventsOrNoSnapshot_BuildsEverything()
         {
             Assert.Null(Resolve(Rec(StagedShip())).skip);
-            Assert.Null(GhostGoneParts.Resolve(null, StagedShip(), StagedShip().GetNodes("PART")).skip);
-            Assert.Null(GhostGoneParts.Resolve(Rec(StagedShip(), Shutdown), null, null).skip);
+            Assert.Null(GhostVisualBuilder.ResolvePartsGoneAtStart(null, StagedShip(), StagedShip().GetNodes("PART")).skip);
+            Assert.Null(GhostVisualBuilder.ResolvePartsGoneAtStart(Rec(StagedShip(), Shutdown), null, null).skip);
         }
 
         // ------------------------------------------------------------------ the build's walk
@@ -387,7 +387,7 @@ namespace Parsek.Tests
                 n.Recordings++;
                 string snapshotBefore = snapshot.ToString();
                 int eventsBefore = rec.PartEvents.Count;
-                GhostGoneParts.Plan plan = GhostGoneParts.Resolve(rec, snapshot, parts);
+                GhostGoneParts.Plan plan = GhostVisualBuilder.ResolvePartsGoneAtStart(rec, snapshot, parts);
                 Assert.Equal(snapshotBefore, snapshot.ToString());
                 Assert.Equal(eventsBefore, rec.PartEvents.Count);
                 if (plan.skipped + plan.keptGone > 0) n.WithGone++;

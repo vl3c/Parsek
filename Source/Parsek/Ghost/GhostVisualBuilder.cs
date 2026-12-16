@@ -145,15 +145,31 @@ namespace Parsek
                     && rec.VesselName.StartsWith(RcsShowcaseRecordingPrefix, System.StringComparison.Ordinal),
                 buildType = buildType,
                 goneAtStart = skipPartsGoneAtStart
-                    ? ResolvePartsGoneAtStart(rec, snapshotNode, partNodes)
+                    ? ResolvePartsGoneAtStartLogged(rec, snapshotNode, partNodes)
                     : null,
             };
         }
 
-        private static bool[] ResolvePartsGoneAtStart(
+        /// <summary>The parts of <paramref name="snapshotNode"/> that <paramref name="rec"/> lost
+        /// before its first instant (<see cref="GhostGoneParts"/>).</summary>
+        internal static GhostGoneParts.Plan ResolvePartsGoneAtStart(
             IPlaybackTrajectory rec, ConfigNode snapshotNode, ConfigNode[] partNodes)
         {
-            GhostGoneParts.Plan plan = GhostGoneParts.Resolve(rec, snapshotNode, partNodes);
+            if (rec == null || snapshotNode == null)
+                return GhostGoneParts.Build(GhostGoneParts.ReasonNoInput);
+            // A re-aimed window starts at its first orbit segment, not at the recording's start, so
+            // its StartUT can lie after real staging events. Only a recording's own start counts.
+            if (!(rec is Recording))
+                return GhostGoneParts.Build(GhostGoneParts.ReasonNotARecording);
+            return GhostGoneParts.Resolve(rec.PartEvents, rec.StartUT,
+                GhostPlaybackLogic.FindKerbalDecoupledAtRecordingEnd(rec),
+                BuildPartSubtreeMap(snapshotNode), partNodes);
+        }
+
+        private static bool[] ResolvePartsGoneAtStartLogged(
+            IPlaybackTrajectory rec, ConfigNode snapshotNode, ConfigNode[] partNodes)
+        {
+            GhostGoneParts.Plan plan = ResolvePartsGoneAtStart(rec, snapshotNode, partNodes);
             if (plan.skipped > 0 || plan.keptGone > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", $"gone-at-start-{rec?.RecordingId}",
                     GhostGoneParts.FormatLine(plan, partNodes.Length, rec?.VesselName, rec?.RecordingId), 60.0);

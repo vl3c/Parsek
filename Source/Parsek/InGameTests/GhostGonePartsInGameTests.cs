@@ -66,7 +66,7 @@ namespace Parsek.InGameTests
         private static GhostGoneParts.Plan Plan(Recording rec)
         {
             ConfigNode snapshot = GhostVisualBuilder.GetGhostSnapshot(rec);
-            return GhostGoneParts.Resolve(rec, snapshot, snapshot?.GetNodes("PART"));
+            return GhostVisualBuilder.ResolvePartsGoneAtStart(rec, snapshot, snapshot?.GetNodes("PART"));
         }
 
         private static Recording BuildShip()
