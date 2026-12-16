@@ -1206,5 +1206,6 @@ reason = "the frame number of a rewatch return's scene request: valid for that o
 
 [[type]]
 name = "Parsek.RelativeAnchorCoastArc"
+reason = "which line each Relative section was measured from, derived from the recording"
 [type.fields]
 verdicts = "process: weak table keyed by a section's frame list; a load builds new lists"
