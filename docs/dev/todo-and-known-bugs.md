@@ -31,7 +31,33 @@ Flown (MRW-17, `2026-12-16_1935` before, `2026-12-16_2002` after, both PASS): th
 
 Leave-one-out on the career (every three consecutive samples of a coast section, the middle one predicted from its two neighbours, 36300 triples): line median 0.083 m, p95 8.35 m; with the arc and its gate 0.004 m, p95 0.114 m. One triple of the 20265 on the arc is worse than the line, by 0.07 m (`0acec76a`, a 0.16 m/s2 push just after the held-out sample, which over the doubled gap reads as 7 percent of gravity; with the sample present the gate refuses that pair, and the next one dips 9 mm).
 
-Left open: a burn keeps the line. Samples under thrust are 0.28 s apart at the median but up to 3.0 s, and 1626 ExoPropulsive pairs in 84 career recordings dip more than 0.5 m (worst 63.8 m around the Sun; 7.5 m in `bce61cff`'s own departure burns). Candidate for a follow-up, measured offline only: the same Hermite with the RECORDED velocities turned about the body axis into today's axes. The turn comes from the pair itself (mean of its two velocities against its chord, as a surface or as an inertial velocity), and a pair is used only when the two then agree within 9 percent of the velocity change. Leave-one-out over 4468 thrust triples: line median 0.69 m, p95 60.9 m; candidate 0.006 m, p95 0.54 m, none of the 3981 it uses worse than the line. It leaves the pair that holds an engine cutoff on the line, which is the 7.5 m one.
+Burns: GHOST-BURN-CHORD-DIP below.
+
+## GHOST-BURN-CHORD-DIP: a ghost under thrust cut the corners of its own path between recorded samples [FILED 2026-12-16 as the open half of GHOST-COAST-CHORD-BOB; FIXED 2026-12-17, branch `burn-curve` stacked on `lander-bob` (1.0.6); design `docs/parsek-flight-recorder-design.md` 15.11; analysis `logs/analysis/2026-12-16_burn-curve`; xUnit `CoastArcTests`; lane MRW-17 has the departure burn, before and after flights owed; playback, small]
+
+Cause: the same straight line as in GHOST-COAST-CHORD-BOB. Samples under thrust are 0.28 s apart at the median but up to several seconds, and 1632 ExoPropulsive pairs in 84 recordings of the owner's career dip more than 0.5 m by their recorded velocity change (worst 67 m around the Sun; 18 in the Mun command ship `bce61cff`, 0.7 to 4.7 m).
+
+Fix (playback only): one path for both. `CoastArc.ChoosePairCurve` answers line, coast or thrust per pair from the section it belongs to, and `CoastArc.TryEvaluate` draws it: the same curve, bent by gravity or by the pair's recorded velocity change (`ThrustCurve`). The recorded velocities are in the world axes of the recording moment, over the surface or inertial, with neither stored. Both follow from the pair itself: its mean velocity is turned about the spin axis onto its chord, as either kind, and the closer fit is taken. Gate: an ExoPropulsive section's own samples, a dip of at least 2 cm, the mean velocity within 9 percent of the velocity change, and the acceleration at the neighbouring samples within 50 percent of the recorded one.
+
+Hold-out (the middle one of every three samples predicted from its neighbours; worse means further off than the line by over 2 cm). The 9 percent was chosen on the career; the 50 percent was added after the fixtures, and both were fixed before the third set was read:
+
+| set | triples | on the curve | line median / p95 | curve and gate median / p95 | worse |
+|---|---|---|---|---|---|
+| career | 4468 | 3857 | 0.685 / 60.9 m | 0.006 / 0.68 m | 0 |
+| committed fixtures not in the career | 9038 | 8378 | 16.2 / 84.0 m | 0.0003 / 0.99 m | 1 |
+| every other recording under `logs` (345 with thrust) | 14127 | 11338 | - | 0.003 / 31.7 m | 0 |
+
+The one worse case (`370d3824`, Laythe) is a held-out sample that is itself tens of metres off the path; both real pairs beside it are refused. The p95 of the third set comes from pairs the gate leaves on the line. Of the real pairs that dip more than 0.5 m, 1482 of 1632 (career) and 6360 of 6650 (fixtures) are drawn on the curve. The C# gate gives the offline answer for all 12869 real pairs of the first two sets.
+
+Joins (12549 samples where a thrust curve meets another pair): the speed jump between two thrust pairs falls from a median of 10.8 to 0.001 m/s; beside a pair that stays straight it is less than half. At 3 of them it is larger than the line's by over 0.05 m/s, all at a section seam: 1.7 to 7.9 m/s at 2.9 km/s (`3ae8c334`, 0.15 degrees of heading, 4.5 m/s with the coast arc alone), and 0.3 and 1.1 m/s at 7 and 185 km/s.
+
+Bad velocities, put into every third real triple: zero, one end zero and NaN are always refused; one end in the other frame is taken in 197 of 4617, the same vector at both ends in 322 and lengths scaled by 5 percent in 5, none of them worse than the line by 2 cm; one end turned by 0.1 or by 1 degree is taken more often, with one case each worse than the line, by 0.38 and 0.36 m. Axes turned alike at both ends change nothing. Sample gaps up to 6.5 s and more (physics warp) have no worse case either.
+
+## GHOST-BURN-CUTOFF-DIP: the pair that holds an engine cutoff, and the last coast pair before an RCS push, still dip [FILED 2026-12-16 from the Mun 9 rewatch, split from GHOST-BURN-CHORD-DIP; OPEN; playback, small]
+
+What: in `bce61cff` the last pair of the departure burn (UT 3403658.91, 1.60 s) keeps the straight line, about 3.6 m beside the path. The engine runs for about 0.59 s of it and then stops, so the thrust is not even over the pair and the gate refuses it (the mean velocity misses by 32 percent of the velocity change). The thrust curve would still be about 1.5 m off there; a better one needs the cutoff time. (Notes of 2026-12-16 call this the 7.5 m pair: that figure took the thrust of the pair before it as lasting for the whole 1.60 s.) 2 more of that ship's 18 pairs over 0.5 m stay on the line, 1.6 and 1.7 m, at the end of two earlier burns. The last coast pair before the ship's RCS push (UT 3403002.16) keeps its 0.90 m.
+
+Not done, measured: offering the coast pairs that do not measure as gravity to the velocity gate closes that 0.90 m (it fits within 0.4 percent), but over the three sets 5 of 3351 held-out samples get worse, one by 1.14 m (`5e8bf75a`, Eve), which the gate for burns does not do. A cutoff could be placed from the part events, which carry the shutdown time; nobody has measured that.
 
 ## ~~REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM~~: a rewind or Re-Fly could fail to start because another program was reading its fresh save copy [FILED and FIXED 2026-12-16 from two failed 1.0.5 release test runs, branch `fix-rewind-save-lock-retry` (1.0.5); xUnit `FileIOUtilsInPlaceSaveTests`; rewind, small]
 

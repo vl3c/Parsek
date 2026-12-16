@@ -14,7 +14,7 @@ namespace Parsek.Tests
     /// position giving the same one.
     /// </summary>
     [Collection("Sequential")]
-    public class CoastArcTests : IDisposable
+    public partial class CoastArcTests : IDisposable
     {
         private const double MunRadius = 200000.0;
         private const double MunMu = 6.5138398e10;
@@ -106,13 +106,16 @@ namespace Parsek.Tests
         private static bool Gate(CoastArcScope scope, int hint, TrajectoryPoint before, TrajectoryPoint after,
             out string reason)
         {
-            return CoastArc.IsCoastPair(scope, hint, before, after, World(before), World(after), Mun, World,
-                out reason);
+            PairCurve curve = CoastArc.ChoosePairCurve(scope, hint, before, after, World(before), World(after), Mun,
+                World, out reason);
+            Assert.True(curve == PairCurve.Line || curve == scope.Curve);
+            return curve != PairCurve.Line;
         }
 
         private static Vector3d Arc(List<TrajectoryPoint> frames, int i, float t)
         {
-            Assert.True(CoastArc.TryEvaluate(World(frames[i]), World(frames[i + 1]),
+            Assert.True(CoastArc.TryEvaluate(PairCurve.Coast, World(frames[i]), World(frames[i + 1]),
+                Vector3.zero, Vector3.zero,
                 frames[i + 1].ut - frames[i].ut, t, Mun, out Vector3d pos));
             return pos;
         }
@@ -172,7 +175,6 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(SegmentEnvironment.Atmospheric)]
-        [InlineData(SegmentEnvironment.ExoPropulsive)]
         [InlineData(SegmentEnvironment.SurfaceMobile)]
         [InlineData(SegmentEnvironment.SurfaceStationary)]
         [InlineData(SegmentEnvironment.Approach)]
@@ -180,7 +182,7 @@ namespace Parsek.Tests
         {
             List<TrajectoryPoint> frames = Coast();
             Assert.False(Gate(frames, 3, CoastArcScope.ForSection(Section(frames, environment)), out string reason));
-            Assert.Equal("not-a-coast-section", reason);
+            Assert.Equal("not-a-curve-section", reason);
         }
 
         [Fact]
@@ -204,7 +206,7 @@ namespace Parsek.Tests
             List<TrajectoryPoint> frames = Coast();
             CoastArcScope scope = CoastArcScope.ForSection(Section(frames.GetRange(0, 5)));
             Assert.False(Gate(frames, 4, scope, out string reason));
-            Assert.Equal("not-a-coast-section", reason);
+            Assert.Equal("not-a-curve-section", reason);
 
             // The neighbour past the seam belongs to another section (a burn, say): a wild one
             // there does not decide this pair.
@@ -233,7 +235,7 @@ namespace Parsek.Tests
             frames[5] = d;
             Assert.False(Gate(frames, 3, CoastArcScope.ForSection(Section(frames)), out string reason));
             Assert.Equal("no-neighbour-sample", reason);
-            Assert.False(CoastArcScope.ForSection(Section(Coast(2))).IsCoast);
+            Assert.False(CoastArcScope.ForSection(Section(Coast(2))).HasCurve);
         }
 
         [Fact]
@@ -286,18 +288,18 @@ namespace Parsek.Tests
             List<TrajectoryPoint> frames = Coast();
             TrackSection relative = Section(frames);
             relative.referenceFrame = ReferenceFrame.Relative;
-            Assert.False(CoastArcScope.ForSection(relative).IsCoast);
+            Assert.False(CoastArcScope.ForSection(relative).HasCurve);
             relative.bodyFixedFrames = frames;
-            Assert.True(CoastArcScope.ForSection(relative).IsCoast);
+            Assert.True(CoastArcScope.ForSection(relative).HasCurve);
             TrackSection checkpoint = Section(frames);
             checkpoint.referenceFrame = ReferenceFrame.OrbitalCheckpoint;
-            Assert.False(CoastArcScope.ForSection(checkpoint).IsCoast);
+            Assert.False(CoastArcScope.ForSection(checkpoint).HasCurve);
 
             double mid = Start + 10.0;
-            Assert.True(CoastArcScope.ForFlatPoints(new List<TrackSection> { Section(frames) }, mid).IsCoast);
-            Assert.False(CoastArcScope.ForFlatPoints(new List<TrackSection> { relative }, mid).IsCoast);
-            Assert.False(CoastArcScope.ForFlatPoints(null, mid).IsCoast);
-            Assert.False(default(CoastArcScope).IsCoast);
+            Assert.True(CoastArcScope.ForFlatPoints(new List<TrackSection> { Section(frames) }, mid).HasCurve);
+            Assert.False(CoastArcScope.ForFlatPoints(new List<TrackSection> { relative }, mid).HasCurve);
+            Assert.False(CoastArcScope.ForFlatPoints(null, mid).HasCurve);
+            Assert.False(default(CoastArcScope).HasCurve);
         }
 
         // --- the readers ---
@@ -354,6 +356,8 @@ namespace Parsek.Tests
                 latAfter = after.latitude, lonAfter = after.longitude, altAfter = after.altitude,
                 t = t,
                 pointDeltaTimeSeconds = after.ut - before.ut,
+                velocityBefore = before.velocity,
+                velocityAfter = after.velocity,
             };
         }
 
@@ -409,14 +413,15 @@ namespace Parsek.Tests
             return tree;
         }
 
-        private static Recording Mothership(List<TrajectoryPoint> frames)
+        private static Recording Mothership(List<TrajectoryPoint> frames,
+            SegmentEnvironment environment = SegmentEnvironment.ExoBallistic)
         {
             return new Recording
             {
                 RecordingId = "mothership",
                 VesselName = "mothership",
                 Points = new List<TrajectoryPoint>(frames),
-                TrackSections = new List<TrackSection> { Section(frames) },
+                TrackSections = new List<TrackSection> { Section(frames, environment) },
             };
         }
 
@@ -454,18 +459,20 @@ namespace Parsek.Tests
         /// A lander flying 20 m above the mothership, sampled every 0.5 s: offsets from the
         /// anchor where the recorder put it, beside its body-fixed shadow.
         /// </summary>
-        private static Recording Lander(List<TrajectoryPoint> anchorFrames, bool anchorWasAGhostOnItsLine)
+        private static Recording Lander(List<TrajectoryPoint> anchorFrames, bool anchorWasAGhostOnItsLine,
+            Func<double, double, TrajectoryPoint> path = null)
         {
+            path = path ?? OnOrbit;
             var offsets = new List<TrajectoryPoint>();
             var shadow = new List<TrajectoryPoint>();
             for (double ut = anchorFrames[1].ut; ut <= anchorFrames[6].ut + 1e-9; ut += 0.5)
             {
-                TrajectoryPoint truth = OnOrbit(ut, lift: 20.0);
+                TrajectoryPoint truth = path(ut, 20.0);
                 int i = Math.Min((int)((ut - Start) / Step + 1e-9), anchorFrames.Count - 2);
                 Vector3d anchor = anchorWasAGhostOnItsLine
                     ? Vector3d.Lerp(World(anchorFrames[i]), World(anchorFrames[i + 1]),
                         (float)((ut - anchorFrames[i].ut) / Step))
-                    : World(OnOrbit(ut));
+                    : World(path(ut, 0.0));
                 Vector3d d = World(truth) - anchor;
                 shadow.Add(truth);
                 offsets.Add(new TrajectoryPoint
@@ -549,9 +556,14 @@ namespace Parsek.Tests
         [InlineData(true)]
         public void EveryPlaybackAnchorHost_DrawsTheLanderOnItsTruePath(bool ghostAnchor)
         {
+            AssertEveryAnchorHostIsOnTheTruePath(Coast(), ghostAnchor, OnOrbit, SegmentEnvironment.ExoBallistic);
+        }
+
+        private static void AssertEveryAnchorHostIsOnTheTruePath(List<TrajectoryPoint> frames, bool ghostAnchor,
+            Func<double, double, TrajectoryPoint> path, SegmentEnvironment environment)
+        {
             CelestialBody mun = InstallMun();
-            List<TrajectoryPoint> frames = Coast();
-            Recording lander = Lander(frames, ghostAnchor);
+            Recording lander = Lander(frames, ghostAnchor, path);
             // The absolute stretch a boundary is measured from; the Relative section follows it.
             TrackSection section = lander.TrackSections[0];
             lander.TrackSections.Insert(0, new TrackSection
@@ -562,12 +574,12 @@ namespace Parsek.Tests
                 frames = new List<TrajectoryPoint>(),
                 checkpoints = new List<OrbitSegment>(),
             });
-            RecordingStore.AddCommittedTreeForTesting(TreeOf(Mothership(frames), lander));
+            RecordingStore.AddCommittedTreeForTesting(TreeOf(Mothership(frames, environment), lander));
 
             double ut = frames[3].ut + 0.5 * Step;
             TrajectoryPoint offset = section.frames.Single(p => Math.Abs(p.ut - ut) < 1e-9);
             var d = new Vector3d(offset.latitude, offset.longitude, offset.altitude);
-            Vector3d truth = World(OnOrbit(ut, lift: 20.0));
+            Vector3d truth = World(path(ut, 20.0));
 
             // Flight: the drawn lander.
             Assert.True(new ParsekFlightGhostPositioner(null).TryResolveRecordedRelativeAnchorPose(
@@ -613,9 +625,12 @@ namespace Parsek.Tests
         private static readonly MethodInfo AllocatedBytesMethod = typeof(GC).GetMethod(
             "GetAllocatedBytesForCurrentThread", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
 
-        [Fact]
-        public void AnchorResolveOnACoastPair_AllocatesNothing()
+        [Theory]
+        [InlineData(SegmentEnvironment.ExoBallistic)]
+        [InlineData(SegmentEnvironment.ExoPropulsive)]
+        public void AnchorResolveOnACurvedPair_AllocatesNothing(SegmentEnvironment environment)
         {
+            bool burns = environment == SegmentEnvironment.ExoPropulsive;
             // Every ghost with a recorded anchor does this every frame. The body lookups alone used
             // to allocate 8 closures and 8 delegates.
             if (AllocatedBytesMethod == null)
@@ -623,9 +638,9 @@ namespace Parsek.Tests
             // A typed delegate, not MethodInfo.Invoke: Invoke boxes the result inside the measured span.
             var allocatedBytes = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), AllocatedBytesMethod);
             InstallMun();
-            List<TrajectoryPoint> frames = Coast();
-            Recording lander = Lander(frames, anchorWasAGhostOnItsLine: false);
-            RecordingStore.AddCommittedTreeForTesting(TreeOf(Mothership(frames), lander));
+            List<TrajectoryPoint> frames = burns ? Burn() : Coast();
+            Recording lander = Lander(frames, anchorWasAGhostOnItsLine: false, burns ? (Func<double, double, TrajectoryPoint>)OnBurn : OnOrbit);
+            RecordingStore.AddCommittedTreeForTesting(TreeOf(Mothership(frames, environment), lander));
             // The player's default is verbose logging on; nothing prints again inside its interval.
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.ClockOverrideForTesting = () => 1024.0;
@@ -671,10 +686,10 @@ namespace Parsek.Tests
         [InlineData("ParsekFlightGhostPositioner.Orbit.cs", "flatPointSections, coastScope);", 1)]
         [InlineData("ParsekFlightGhostPositioner.Points.cs", "&& TryPlaceOnCoastArc(ref entry, coastScope,", 1)]
         [InlineData("ParsekFlightGhostPositioner.Points.cs", "interpolatedPos = arcPos;", 1)]
-        [InlineData("ParsekFlightGhostPositioner.Points.cs", "coastArc = ", 1)]
+        [InlineData("ParsekFlightGhostPositioner.Points.cs", "pairCurve = ", 1)]
         [InlineData("ParsekFlightGhostPositioner.Points.cs", "host.AddOrReplaceGhostPosEntry(entry);", 1)]
         [InlineData("ParsekFlightPlaybackHost.cs", "pos = ParsekFlightGhostPositioner.ResolvePointPairPosition(e);", 1)]
-        [InlineData("ParsekFlightPlaybackHost.cs", "oastArc = ", 0)]
+        [InlineData("ParsekFlightPlaybackHost.cs", "pairCurve = ", 0)]
         [InlineData("ParsekFlightPlaybackHost.cs", "drawCoastArc: false", 1)]
         public void EveryReaderOfADrawnSectionPosition_NamesItsSection(string file, string token, int count)
         {

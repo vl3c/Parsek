@@ -23,10 +23,21 @@ namespace Parsek
 
     internal delegate bool CoastArcBodyLookup(string bodyName, out CoastArcBody body);
 
+    /// <summary>What joins two recorded samples. One answer per pair, the same for every reader.</summary>
+    internal enum PairCurve : byte
+    {
+        Line = 0,
+        /// <summary>Bent by the body's gravity: a coast.</summary>
+        Coast = 1,
+        /// <summary>Bent by the recorded velocity change: a burn (<see cref="ThrustCurve"/>).</summary>
+        Thrust = 2,
+    }
+
     /// <summary>
-    /// The samples of one recorded section that may be drawn on their coast arc: an ExoBallistic
-    /// section's own body-fixed samples. The default value allows nothing, so a caller that does
-    /// not name a section keeps the straight line between samples.
+    /// The samples of one recorded section that may be drawn on a curve: an ExoBallistic section's
+    /// own body-fixed samples on their coast arc, an ExoPropulsive section's on their thrust curve.
+    /// The default value allows nothing, so a caller that does not name a section keeps the
+    /// straight line between samples.
     /// </summary>
     internal readonly struct CoastArcScope
     {
@@ -34,17 +45,23 @@ namespace Parsek
         // from the list a caller interpolates: a flat point list can hold another section's
         // anchor-local metres at this section's first or last UT.
         internal readonly List<TrajectoryPoint> Samples;
+        // The curve a pair of this section is drawn on when it passes the gate.
+        internal readonly PairCurve Curve;
 
-        private CoastArcScope(List<TrajectoryPoint> samples)
+        private CoastArcScope(List<TrajectoryPoint> samples, PairCurve curve)
         {
             Samples = samples;
+            Curve = curve;
         }
 
-        internal bool IsCoast => Samples != null;
+        internal bool HasCurve => Samples != null;
 
         internal static CoastArcScope ForSection(TrackSection section)
         {
-            if (section.environment != SegmentEnvironment.ExoBallistic)
+            PairCurve curve = section.environment == SegmentEnvironment.ExoBallistic ? PairCurve.Coast
+                : section.environment == SegmentEnvironment.ExoPropulsive ? PairCurve.Thrust
+                : PairCurve.Line;
+            if (curve == PairCurve.Line)
                 return default(CoastArcScope);
             // A RELATIVE section's frames are anchor-local metres; only its body-fixed shadow
             // is a path around the body.
@@ -54,7 +71,7 @@ namespace Parsek
                 : null;
             return own == null || own.Count < 3
                 ? default(CoastArcScope)
-                : new CoastArcScope(own);
+                : new CoastArcScope(own, curve);
         }
 
         /// <summary>
@@ -71,7 +88,7 @@ namespace Parsek
 
         internal bool Contains(TrajectoryPoint point)
         {
-            return IsCoast && point.ut >= Samples[0].ut - 1e-6
+            return HasCurve && point.ut >= Samples[0].ut - 1e-6
                 && point.ut <= Samples[Samples.Count - 1].ut + 1e-6;
         }
     }
@@ -88,6 +105,9 @@ namespace Parsek
     /// inertial frame depending on altitude, so at playback they point somewhere else.
     /// Both ends of the pair stay exactly on their samples, so a pair drawn on the arc next to a
     /// pair drawn straight leaves no step.
+    ///
+    /// A pair under thrust takes the same path with one difference: the acceleration that bends it
+    /// comes from its recorded velocity change instead of gravity (<see cref="ThrustCurve"/>).
     /// </summary>
     internal static class CoastArc
     {
@@ -117,15 +137,19 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether the pair (<paramref name="before"/>, <paramref name="after"/>) is drawn on its
-        /// arc: two neighbouring samples of <paramref name="scope"/>, one body, a dip of at least
+        /// The curve the pair (<paramref name="before"/>, <paramref name="after"/>) is drawn on:
+        /// the section's (<see cref="CoastArcScope.Curve"/>), or the straight line. A curve needs
+        /// two neighbouring samples of <paramref name="scope"/>, one body, a dip of at least
         /// <see cref="MinSagMeters"/>, and the measured acceleration at each end that has a usable
-        /// neighbour within <see cref="MaxAccelerationDeviationFraction"/> of gravity (at least one
-        /// end must have one). <paramref name="a"/> / <paramref name="b"/> are the two samples'
-        /// positions from <paramref name="worldPosition"/>. The answer depends on the samples
-        /// alone, so it is the same for every UT inside the pair and for every reader. Pure.
+        /// neighbour close to the one the curve is bent by (at least one end must have one):
+        /// within <see cref="MaxAccelerationDeviationFraction"/> for gravity, within
+        /// <see cref="ThrustCurve.MaxNeighbourDeviationFraction"/> for a recorded velocity change,
+        /// which must also agree with the pair itself. <paramref name="a"/> / <paramref name="b"/>
+        /// are the two samples' positions from <paramref name="worldPosition"/>. The answer depends
+        /// on the samples alone, so it is the same for every UT inside the pair and for every
+        /// reader. Pure.
         /// </summary>
-        internal static bool IsCoastPair(
+        internal static PairCurve ChoosePairCurve(
             CoastArcScope scope,
             int indexHint,
             TrajectoryPoint before,
@@ -138,40 +162,47 @@ namespace Parsek
         {
             if (!scope.Contains(before) || !scope.Contains(after))
             {
-                reason = "not-a-coast-section";
-                return false;
+                reason = "not-a-curve-section";
+                return PairCurve.Line;
             }
             double dt = after.ut - before.ut;
             if (!(dt > 1e-6) || !string.Equals(before.bodyName, after.bodyName, StringComparison.Ordinal))
             {
                 reason = "pair-invalid";
-                return false;
+                return PairCurve.Line;
             }
-            Vector3d expected = Acceleration(body, (a + b) * 0.5, (b - a) / dt);
+            if (!TryPairAcceleration(scope.Curve, a, b, before.velocity, after.velocity, dt, body,
+                    out Vector3d expected, out reason))
+                return PairCurve.Line;
             double expectedMagnitude = expected.magnitude;
             if (!(expectedMagnitude * dt * dt * 0.125 >= MinSagMeters))
             {
                 // Also the exit for a NaN anywhere above.
                 reason = "dip-below-threshold";
-                return false;
+                return PairCurve.Line;
             }
             List<TrajectoryPoint> samples = scope.Samples;
             int index = FindPairIndex(samples, indexHint, before, after);
             if (index < 0)
             {
                 reason = "pair-not-in-section";
-                return false;
+                return PairCurve.Line;
             }
 
-            double limit = expectedMagnitude * MaxAccelerationDeviationFraction;
+            double limit = expectedMagnitude * (scope.Curve == PairCurve.Thrust
+                ? ThrustCurve.MaxNeighbourDeviationFraction
+                : MaxAccelerationDeviationFraction);
+            string refused = scope.Curve == PairCurve.Thrust
+                ? "neighbours-accelerate-otherwise"
+                : "acceleration-is-not-gravity";
             bool hasEvidence = false;
             if (index > 0 && TryMeasureAcceleration(samples[index - 1], before, after, worldPosition,
                     a, b, true, out Vector3d measured))
             {
                 if (!((measured - expected).magnitude <= limit))
                 {
-                    reason = "acceleration-is-not-gravity";
-                    return false;
+                    reason = refused;
+                    return PairCurve.Line;
                 }
                 hasEvidence = true;
             }
@@ -180,27 +211,55 @@ namespace Parsek
             {
                 if (!((measured - expected).magnitude <= limit))
                 {
-                    reason = "acceleration-is-not-gravity";
-                    return false;
+                    reason = refused;
+                    return PairCurve.Line;
                 }
                 hasEvidence = true;
             }
-            reason = hasEvidence ? "coast" : "no-neighbour-sample";
-            return hasEvidence;
+            reason = !hasEvidence ? "no-neighbour-sample"
+                : scope.Curve == PairCurve.Thrust ? "thrust" : "coast";
+            return hasEvidence ? scope.Curve : PairCurve.Line;
         }
 
         /// <summary>
-        /// The point of the arc through two world positions at fraction <paramref name="t"/>.
-        /// False keeps the caller's straight line. Pure.
+        /// The acceleration, over the surface, that bends a pair on <paramref name="curve"/>:
+        /// gravity for a coast, the recorded velocity change over the pair for a burn. Pure.
         /// </summary>
-        internal static bool TryEvaluate(Vector3d posBefore, Vector3d posAfter, double dt, float t,
-            in CoastArcBody body, out Vector3d position)
+        private static bool TryPairAcceleration(PairCurve curve, Vector3d posBefore, Vector3d posAfter,
+            Vector3 velocityBefore, Vector3 velocityAfter, double dt, in CoastArcBody body,
+            out Vector3d acceleration, out string reason)
+        {
+            reason = null;
+            if (curve == PairCurve.Coast)
+            {
+                acceleration = Acceleration(body, (posBefore + posAfter) * 0.5, (posAfter - posBefore) / dt);
+                return true;
+            }
+            acceleration = Vector3d.zero;
+            if (curve != PairCurve.Thrust
+                || !ThrustCurve.TryVelocityChange(posBefore, posAfter, velocityBefore, velocityAfter, dt, body,
+                    out Vector3d change, out reason))
+                return false;
+            acceleration = change / dt;
+            return true;
+        }
+
+        /// <summary>
+        /// The point of <paramref name="curve"/> through two world positions at fraction
+        /// <paramref name="t"/>. The recorded velocities are read for a burn only. False keeps the
+        /// caller's straight line. Pure.
+        /// </summary>
+        internal static bool TryEvaluate(PairCurve curve, Vector3d posBefore, Vector3d posAfter,
+            Vector3 velocityBefore, Vector3 velocityAfter, double dt, float t, in CoastArcBody body,
+            out Vector3d position)
         {
             position = Vector3d.zero;
-            if (!(dt > 1e-6))
+            if (curve == PairCurve.Line || !(dt > 1e-6)
+                || !TryPairAcceleration(curve, posBefore, posAfter, velocityBefore, velocityAfter, dt, body,
+                    out Vector3d acceleration, out _))
                 return false;
             Vector3d chordVelocity = (posAfter - posBefore) / dt;
-            Vector3d halfKick = Acceleration(body, (posBefore + posAfter) * 0.5, chordVelocity) * (0.5 * dt);
+            Vector3d halfKick = acceleration * (0.5 * dt);
             // The bow of the Hermite built from these two velocities is 4 t (1 - t) of the dip,
             // so a deviation over the dip can only be a broken input.
             double dip = halfKick.magnitude * dt * 0.25;

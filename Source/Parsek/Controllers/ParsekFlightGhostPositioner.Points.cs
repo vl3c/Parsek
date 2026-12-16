@@ -238,9 +238,10 @@ namespace Parsek
                 }
             }
 
-            // A coasting ghost follows its orbit's curve between recorded positions. A pair whose
+            // A coasting ghost follows its orbit's curve between recorded positions, a burning one
+            // the curve of its recorded velocity change. A pair whose
             // ends turn back by different amounts in a loop has no single curve.
-            if (coastScope.IsCoast && !splineApplied && !hermiteApplied && shiftBefore == shiftAfter
+            if (coastScope.HasCurve && !splineApplied && !hermiteApplied && shiftBefore == shiftAfter
                 && TryPlaceOnCoastArc(ref entry, coastScope, cachedIndex, before, after, out Vector3d arcPos))
                 interpolatedPos = arcPos;
 
@@ -288,7 +289,8 @@ namespace Parsek
                     + " hermiteReason=" + (hermiteReason ?? "<none>")
                     + " hermiteDeviationMeters=" + hermiteDeviationMeters.ToString("F2", CultureInfo.InvariantCulture)
                     + " hermiteMaxDeviationMeters=" + hermiteMaxDeviationMeters.ToString("F2", CultureInfo.InvariantCulture)
-                    + " interpMode=" + (splineApplied ? "Spline" : hermiteApplied ? "Hermite" : entry.coastArc ? "CoastArc" : "Lerp")
+                    + " interpMode=" + (splineApplied ? "Spline" : hermiteApplied ? "Hermite" : entry.pairCurve == PairCurve.Coast ? "CoastArc"
+                        : entry.pairCurve == PairCurve.Thrust ? "ThrustCurve" : "Lerp")
                     + " splineHit=" + (splineApplied ? "true" : "false")
                     + " splineReason=" + (splineReason ?? "<none>")
                     + " anchorCorrectionHit=" + (hasAnchorEps ? "true" : "false")
@@ -352,23 +354,23 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether two samples of <paramref name="scope"/> are drawn on their coast arc
-        /// (<see cref="CoastArc.IsCoastPair"/>), judged on the recorded positions: a loop turns a
+        /// The curve two samples of <paramref name="scope"/> are drawn on
+        /// (<see cref="CoastArc.ChoosePairCurve"/>), judged on the recorded positions: a loop turns a
         /// whole pair by one angle, which changes neither the dip nor the neighbours' answer.
         /// </summary>
-        private bool IsCoastArcPair(CoastArcScope scope, int cachedIndex, TrajectoryPoint before,
+        private PairCurve ChoosePairCurve(CoastArcScope scope, int cachedIndex, TrajectoryPoint before,
             TrajectoryPoint after, CelestialBody body)
         {
             if (coastArcPointWorldPosition == null)
                 coastArcPointWorldPosition = ResolveCoastArcPointWorldPosition;
             coastArcPointBody = body;
-            return CoastArc.IsCoastPair(scope, cachedIndex, before, after,
+            return CoastArc.ChoosePairCurve(scope, cachedIndex, before, after,
                 ResolveCoastArcPointWorldPosition(before), ResolveCoastArcPointWorldPosition(after),
                 ParsekFlight.ReadCoastArcBody(body), coastArcPointWorldPosition, out _);
         }
 
         /// <summary>
-        /// Draws the pair in <paramref name="entry"/> on its coast arc when it is a coast: marks the
+        /// Draws the pair in <paramref name="entry"/> on its curve when it has one: marks the
         /// entry, so LateUpdate draws the same, and returns the position LateUpdate's own method
         /// gives for it. False leaves the entry on the straight line.
         /// </summary>
@@ -377,16 +379,16 @@ namespace Parsek
         {
             position = Vector3d.zero;
             if (!ReferenceEquals(entry.bodyBefore, entry.bodyAfter)
-                || !IsCoastArcPair(scope, cachedIndex, before, after, entry.bodyBefore))
+                || (entry.pairCurve = ChoosePairCurve(scope, cachedIndex, before, after, entry.bodyBefore))
+                    == PairCurve.Line)
                 return false;
-            entry.coastArc = true;
             position = ResolvePointPairPosition(entry);
             return true;
         }
 
         /// <summary>
         /// Where the pair in <paramref name="entry"/> is drawn now: its two ends read on the body as
-        /// it stands, joined by the coast arc or the straight line. Update (for the arc) and
+        /// it stands, joined by the pair's curve or the straight line. Update (for a curve) and
         /// LateUpdate both call it.
         /// </summary>
         internal static Vector3d ResolvePointPairPosition(in ParsekFlight.GhostPosEntry entry)
@@ -395,8 +397,9 @@ namespace Parsek
                 entry.latBefore, entry.lonBefore, entry.altBefore);
             Vector3d posAfter = entry.bodyAfter.GetWorldSurfacePosition(
                 entry.latAfter, entry.lonAfter, entry.altAfter);
-            return entry.coastArc
-                && CoastArc.TryEvaluate(posBefore, posAfter, entry.pointDeltaTimeSeconds, entry.t,
+            return entry.pairCurve != PairCurve.Line
+                && CoastArc.TryEvaluate(entry.pairCurve, posBefore, posAfter, entry.velocityBefore,
+                    entry.velocityAfter, entry.pointDeltaTimeSeconds, entry.t,
                     ParsekFlight.ReadCoastArcBody(entry.bodyBefore), out Vector3d arcPosition)
                 ? arcPosition
                 : Vector3d.Lerp(posBefore, posAfter, entry.t);

@@ -1939,11 +1939,12 @@ namespace Parsek
 
             Vector3d worldPos = Vector3d.Lerp(beforeWorld, afterWorld, t);
             // The curve the anchor's own ghost is drawn on for the same pair.
-            if (coastScope.IsCoast && context.CoastArcBodies != null
+            if (coastScope.HasCurve && context.CoastArcBodies != null
                 && context.CoastArcBodies(before.bodyName, out CoastArcBody coastBody)
-                && CoastArc.IsCoastPair(coastScope, cachedIndex, before, after, beforeWorld, afterWorld,
-                    coastBody, context.AbsoluteWorldPositionResolver, out _)
-                && CoastArc.TryEvaluate(beforeWorld, afterWorld, after.ut - before.ut, t, coastBody,
+                && CoastArc.TryEvaluate(
+                    CoastArc.ChoosePairCurve(coastScope, cachedIndex, before, after, beforeWorld, afterWorld,
+                        coastBody, context.AbsoluteWorldPositionResolver, out _),
+                    beforeWorld, afterWorld, before.velocity, after.velocity, after.ut - before.ut, t, coastBody,
                     out Vector3d arcPosition))
                 worldPos = arcPosition;
 

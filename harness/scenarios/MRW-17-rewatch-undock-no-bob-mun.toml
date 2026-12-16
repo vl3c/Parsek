@@ -21,13 +21,22 @@ id = "MRW-17-rewatch-undock-no-bob-mun"
 #      (2026-12-16_1935) and 0.000 m with it (2026-12-16_2002). The tool's one number over the
 #      whole log is larger (1.62 and 0.48 m): the ship pushes with RCS from 3403004.64, and the pair
 #      before that push keeps the straight line.
-#   2. op=stop restores the folder and careerCompare is clean.
+#   2. The ship's departure burn (section 18, 3403651.19 to 3403660.51, samples 0.84 to 1.60 s
+#      apart, drawn on lines 2.5 to 4.7 m off its path before todo GHOST-BURN-CHORD-DIP), after a
+#      second jump. The ship is 5 km from the lander there, past the 500 m of [GhostNearVessel], so
+#      it is read from `phase=UpdatePath rec=bce61cff ... sectionIndex=18`: `final` minus `rawLerp`
+#      is how far the drawn ghost is from the straight line, and `interpMode` names the curve. The
+#      trace writes it every frame for 4 s after the ghost first shows and 2 s after a section
+#      change, hence the jump so close before the burn. The pair the engine cuts off in
+#      (3403658.91) keeps the line.
+#   3. op=stop restores the folder and careerCompare is clean.
 #
 # Fast-lane checklist: one host, one jump 17 s before the undock, 63 s at 1x (a warp thins the
-# frames the reading needs) and 5 s real at 10x, retry none, tier operator (local fixture).
+# frames the reading needs) and 5 s real at 10x, then a jump and 14 s at 1x, retry
+# none, tier operator (local fixture).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch over the undock in the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): after the lander's recording ends it is a real vessel 5 m from the command ship's ghost; the lane writes the ghost's offset from it every frame, 36 s at 1x and 47 s at 10x (harness/tools/ghost_near_vessel.py reads the swing: each 3 s pair bowed 1.31 m before the coast arc, 0.000 m with it); op=stop restores the folder and careerCompare is clean."
+description = "Mission Rewatch over the undock in the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): after the lander's recording ends it is a real vessel 5 m from the command ship's ghost; the lane writes the ghost's offset from it every frame, 36 s at 1x and 47 s at 10x (harness/tools/ghost_near_vessel.py reads the swing: each 3 s pair bowed 1.31 m before the coast arc, 0.000 m with it); a second jump plays the ship's departure burn, drawn on its thrust curve; op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-17", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
         "operator-local-fixture", "ghost-motion", "flown"]
@@ -41,7 +50,8 @@ craft              = []
 kind = "seam"
 
 # Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + jump 300 + the 1x wait 180
-# + the 10x wait 120 + Rewatch stop 420 + SaveGame 120 = about 1980; runtime 2400.
+# + the 10x wait 120 + jump 300 + the 1x wait 90 + Rewatch stop 420 + SaveGame 120 = about 2370;
+# runtime 2800.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
@@ -54,6 +64,8 @@ steps = [
   { cmd = "Rewatch",    args = { op = "jump", ut = "3402940" },                       label = "j1",  expect = "OK", budget = 300 },
   { cmd = "WarpToUT",   args = { ut = "3403003", maxRate = "1" },                     label = "w1",  expect = "OK", budget = 180 },
   { cmd = "WarpToUT",   args = { ut = "3403050", maxRate = "10" },                    label = "w10", expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "jump", ut = "3403650" },                       label = "j2",  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "3403664", maxRate = "1" },                     label = "wb",  expect = "OK", budget = 90 },
   { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
   { cmd = "Rewatch",    args = { op = "stop" },                                       label = "out", expect = "OK", budget = 420 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" },                 expect = "OK" },
@@ -80,6 +92,8 @@ required = [
   # 1. Samples of the ship's ghost beside a real vessel, early and late in the 36 s.
   "\\[GhostNearVessel\\] sample ghostRec=bce61cff83dd494ab21f6b6cb130b41d vesselPid=[1-9][0-9]* packed=(?:True|False) ut=34029(?:6[7-9]|7[0-9])\\.[0-9]+ ",
   "\\[GhostNearVessel\\] sample ghostRec=bce61cff83dd494ab21f6b6cb130b41d vesselPid=[1-9][0-9]* packed=(?:True|False) ut=3402(?:99[5-9])\\.[0-9]+ ",
+  # 2. The departure burn drawn on its thrust curve.
+  "\\[GhostRenderTrace\\] phase=UpdatePath rec=bce61cff [^\\n]* sectionIndex=18 [^\\n]* interpMode=ThrustCurve ",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
@@ -98,7 +112,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 2400
+budgetSeconds = 2800
 
 [retry]
 policy = "none"
