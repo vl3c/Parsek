@@ -302,9 +302,17 @@ namespace Parsek
                 + next.ToString("R", CultureInfo.InvariantCulture)
                 + " nowUT=" + nowUT.ToString("R", CultureInfo.InvariantCulture)
                 + " reason=" + safeReason + " - recalculating");
-            RecalculateAndPatchForCurrentTimelineIfFutureActions(nowUT, safeReason);
-            var after = kerbalsModule;
-            postWalkCountAfterReservationReleaseTrigger = after != null ? after.PostWalkCount : -1;
+            try
+            {
+                RecalculateAndPatchForCurrentTimelineIfFutureActions(nowUT, safeReason);
+            }
+            finally
+            {
+                // Noted when the walk throws too, or the next frame would run it again. The next
+                // walk that finishes, for any reason, re-arms the release if it is still due.
+                var after = kerbalsModule;
+                postWalkCountAfterReservationReleaseTrigger = after != null ? after.PostWalkCount : -1;
+            }
             return true;
         }
 
@@ -589,6 +597,7 @@ namespace Parsek
             string patchLeftToLoadWalkReason = null)
         {
             var timing = new RecalculationTiming();
+            lastRecalculationUnfinished = true;
             Initialize();
 
             // The rewind lead window (todo REWIND-LEAD-WINDOW-KSC-ACTIONS-LAND-IN-THE-FUTURE):
@@ -659,6 +668,7 @@ namespace Parsek
             LogRecalculateAndPatchComplete(
                 actions, utCutoff, patchDeferralReason, authoritativeRepeatableRecordState, timing);
 
+            lastRecalculationUnfinished = false;
             LedgerTimelineSignal.OnTimelineDataChanged?.Invoke();
         }
 
@@ -1952,6 +1962,9 @@ namespace Parsek
                 return ResolveRescueFlightEndUT(Ledger.Actions, rescue, IsCommittedRowRecording, recordingInfo);
             }, row => kerbalsModule != null
                 && kerbalsModule.ReachedAssignmentLeavesSlots(row.KerbalName, currentUT));
+            // A walk that threw partway, a crew hold release's included, is tried again here.
+            if (why == null && lastRecalculationUnfinished)
+                why = "the last recalculation did not finish";
             // While a flight tree defers the patch there is none to make here. Otherwise this
             // clock's patch would bring the game up to a walk that could not patch, and file a
             // pool that moved as a stock pool adjustment dated here.

@@ -22,6 +22,7 @@ namespace Parsek.Tests
     {
         private const string Jeb = "Jebediah Kerman";
         private const string Bill = "Bill Kerman";
+        private const string Val = "Valentina Kerman";
         private const string StandIn = "Leia Kerman";
         private const double Far = 9000.0;
 
@@ -257,6 +258,66 @@ namespace Parsek.Tests
             Assert.Empty(run.Recalculated);
             Assert.Equal(new[] { 300.0 }, run.Released);
             Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+        }
+
+        [Fact]
+        public void AReleaseWhoseWalkThrows_IsTriedOnce_AndAgainAtTheNextCrewRow()
+        {
+            CareerSaveFixture.Reset();
+            Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Flight("b", Bill, 400.0, 900.0, KerbalEndState.Recovered);
+                Flight("c", Bill, 500.0, 900.0, KerbalEndState.Recovered);
+            });
+            var run = new FlightClockRun();
+            run.LoadAt(50.0);
+            run.Frame(100.0);
+            bool broken = true;
+            int attempts = 0;
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (line.Contains("Kerbal reservation release due"))
+                    attempts++;
+                if (broken && line.Contains("RecalculateAndPatch:"))
+                    throw new InvalidOperationException("the walk is broken");
+            };
+            ParsekLog.VerboseOverrideForTesting = true;
+            for (int i = 0; i < 20; i++)
+                run.Frame(300.0 + i);
+            Assert.Equal(1, attempts);
+            Assert.True(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+
+            broken = false;
+            run.Frame(400.0);
+            run.Frame(500.0);
+            Assert.Equal(new[] { 400.0 }, run.Recalculated);
+            Assert.Equal(new[] { 100.0, 500.0 }, run.Passed);
+            Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+        }
+
+        [Theory]
+        [InlineData(false, 2)] // the recalculation at 100 does not know of the rescue yet
+        [InlineData(true, 1)]
+        public void ARescuedKerbalWithASlot_GetsTheNextStandIn_WhenTheRescueEnds_NotAtHisRow(
+            bool passCrewRows, int chainAtHisRow)
+        {
+            const string ann = "Ann Kerman";
+            double[] clocks = { 50, 60, 100, 200, 250, 300 };
+            var chain = new List<int>();
+            FlightClockRun run = Fly(passCrewRows, () => Career(() =>
+            {
+                Flight("a", ann, 60.0, 900.0, KerbalEndState.Recovered);
+                Flight("v", Val, 100.0, 300.0, KerbalEndState.Recovered);
+                Add(new GameAction
+                {
+                    UT = 200.0, Type = GameActionType.KerbalRescue, RecordingId = "v", KerbalName = Val, KerbalRole = "Pilot"
+                });
+                Flight("w", Val, 400.0, 800.0, KerbalEndState.Recovered);
+                SeatStandIn(Val, ann);
+            }), clocks, (i, r) => chain.Add(LedgerOrchestrator.Kerbals.Slots[Val].Chain.Count));
+            Assert.Equal(new[] { 1, 1, chainAtHisRow, chainAtHisRow, chainAtHisRow, 2 }, chain);
+            Assert.Equal(passCrewRows, run.Passed.Contains(100.0));
         }
 
         [Fact]

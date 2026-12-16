@@ -403,11 +403,16 @@ namespace Parsek
 
         /// <summary>
         /// Whether the live walk that first reaches one of this kerbal's assignment rows at
-        /// <paramref name="nowUT"/> leaves every slot as it is. That walk sees only the rows up to
-        /// the clock, so it can give a slot to a kerbal whom a later committed row loses for good
-        /// (the recompute after it keeps and saves the slot), or lengthen the chain of such an
-        /// owner. It cannot when the whole timeline already holds the kerbal, and the owner of
-        /// every chain he stands in, in an ordinary hold with a slot: any other case says false.
+        /// <paramref name="nowUT"/> may be passed without changing a slot the career needs. That
+        /// walk sees only the rows up to the clock, so it can give a slot to a kerbal whom a later
+        /// committed row loses for good (the recompute after it keeps and saves the slot), or
+        /// lengthen the chain of such an owner. It leaves every slot as it is when the whole
+        /// timeline already holds the kerbal, and the owner of every chain he stands in, in an
+        /// ordinary hold with a slot: any other case says false. One exception says true: a kerbal
+        /// a committed flight rescues, who already has a saved slot. The walk at his row does not
+        /// know of the rescue yet and could add the next stand-in there; passed, the stand-in is
+        /// added when the rescue flight ends, which is the stranded rule
+        /// (<see cref="IsStrandedByRescueFlight"/>: nobody stands in for him until then).
         /// </summary>
         internal bool ReachedAssignmentLeavesSlots(string kerbalName, double nowUT)
         {
