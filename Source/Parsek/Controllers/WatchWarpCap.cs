@@ -290,6 +290,16 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>The recording UT the first stretch starts at, for the log (NaN with none).</summary>
+        internal static double FirstStretchUT(IList<WatchWarpCapInterval> intervals)
+        {
+            double first = double.NaN;
+            for (int i = 0; intervals != null && i < intervals.Count; i++)
+                if (!(intervals[i].StartUT >= first))
+                    first = intervals[i].StartUT;
+            return first;
+        }
+
         private static void AddSection(List<WatchWarpCapInterval> result, TrackSection s,
             Func<string, WatchWarpCapBody?> bodyOf)
         {
@@ -325,10 +335,11 @@ namespace Parsek
                 }
                 return;
             }
-            // A Relative stretch is flown beside another vessel and carries no body-fixed path
-            // of its own; the moments around a docking cover it.
-            if (s.referenceFrame == ReferenceFrame.Absolute)
-                AddSampledCoast(result, s, bodyOf);
+            // A Relative stretch is flown beside another vessel: its frames are offsets from that
+            // vessel, and its own path is the body-fixed shadow recorded with them. Without one
+            // (fewer than two samples) only the moments around a docking cover it.
+            AddSampledCoast(result, s,
+                s.referenceFrame == ReferenceFrame.Relative ? s.bodyFixedFrames : s.frames, bodyOf);
         }
 
         private static string SectionBodyName(TrackSection s)
@@ -436,12 +447,12 @@ namespace Parsek
         /// A physics-sampled coast: every <see cref="SampleStrideSeconds"/>, the two-body arc
         /// through two samples (positions turned from the body's surface frame into a frame that
         /// does not turn with it) says whether the path comes back down; such a stretch under the
-        /// low line is capped.
+        /// low line is capped. <paramref name="frames"/> are the section's body-fixed samples: its
+        /// own frames when Absolute, its <c>bodyFixedFrames</c> when Relative.
         /// </summary>
         private static void AddSampledCoast(List<WatchWarpCapInterval> result, TrackSection s,
-            Func<string, WatchWarpCapBody?> bodyOf)
+            List<TrajectoryPoint> frames, Func<string, WatchWarpCapBody?> bodyOf)
         {
-            List<TrajectoryPoint> frames = s.frames;
             if (frames == null || frames.Count < 2 || bodyOf == null)
                 return;
             int prev = 0;

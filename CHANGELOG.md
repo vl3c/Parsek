@@ -212,6 +212,8 @@ All notable changes to Parsek are documented here.
   Scatterer visual mods. (REWATCH-CLOSE-ZOOM-SCREEN-BREAKS)
 - **Leaving a rewatch no longer leaves the Space Center ground black** with Parallax Continued
   installed. (REWATCH-RETURN-KSC-GROUND-BLACK)
+- **Watching a ghost parked near a pole of a slow-turning world, such as Moho or the Mun,** no
+  longer ends the watch or the rewatch. (FAR-WATCH-POLE-GHOST-ENDS-WATCH)
 - **A far watch on a looped mission no longer flicks the camera away for a moment** near a
   moon's surface stretch. (FW5-FOLLOW-TARGET-SKIPS-LOOP-TURN-BACK)
 - **A far watch from debris parked at KSC now ends when stock clears that debris away,**

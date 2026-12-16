@@ -422,6 +422,34 @@ namespace Parsek
             return FarWatchLostTargetHold.SetAndWriteHold;
         }
 
+        /// <summary>A drone this close to the ground (seconds of free fall) is held when the follow writes nothing.</summary>
+        internal const double UnwrittenFollowFallSeconds = 30.0;
+
+        /// <summary>
+        /// Whether a follow tick that wrote nothing holds the drone where it stands: its last arc
+        /// comes down (the periapsis is not above the ground) and the ground is near, within
+        /// <see cref="UnwrittenFollowFallSeconds"/> or two ticks at the current warp. A drone in
+        /// an orbit, or high on an arc beside a coasting ghost, coasts on: stopping it there would
+        /// take it away from the ghost. An unreadable orbit is held.
+        /// </summary>
+        internal static bool DecideUnwrittenFollowHold(double periapsisAboveGroundM, double fallSeconds,
+            double tickGameSeconds)
+        {
+            if (periapsisAboveGroundM > 0.0)
+                return false;
+            return !(fallSeconds > Math.Max(UnwrittenFollowFallSeconds, 2.0 * tickGameSeconds));
+        }
+
+        /// <summary>Seconds of free fall to the ground from a clearance and a vertical speed; 0 at or under it.</summary>
+        internal static double SecondsToFall(double clearanceM, double verticalSpeed, double gravity)
+        {
+            if (!(clearanceM > 0.0))
+                return 0.0;
+            if (!(gravity > 0.0))
+                return verticalSpeed < 0.0 ? clearanceM / -verticalSpeed : double.PositiveInfinity;
+            return (verticalSpeed + Math.Sqrt(verticalSpeed * verticalSpeed + 2.0 * gravity * clearanceM)) / gravity;
+        }
+
         /// <summary>
         /// Pure: the drone's hold while the watched loop copy is over, or not drawn
         /// (<see cref="FarWatchFollowSource.HoldLast"/>). It coasts on the orbit its last follow

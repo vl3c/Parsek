@@ -437,13 +437,12 @@ namespace Parsek.Tests
             Assert.Empty(WatchWarpCap.BuildIntervals(new List<TrackSection> { s }, null, null, BodyOf));
         }
 
-        [Fact]
-        public void SampledCoast_SuborbitalArcOverAnAirlessWorld_IsCapped()
+        /// <summary>Mun samples in its turning surface frame, 0.25 s apart for 200 s, from 8 km up.</summary>
+        private static List<TrajectoryPoint> MunArc(double upSpeed, double acrossSpeed)
         {
-            // A hop over the Mun: up from 8 km at 300 m/s up and 250 m/s across, falling back.
             var frames = new List<TrajectoryPoint>();
             var r0 = new Vector3d(Mun.Radius + 8000.0, 0.0, 0.0);
-            var v0 = new Vector3d(300.0, 0.0, 250.0);
+            var v0 = new Vector3d(upSpeed, 0.0, acrossSpeed);
             BallisticExtrapolator.TwoBodyOrbit orbit;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(r0, v0, Mun.GravParameter, 0.0, out orbit));
             for (double t = 0.0; t <= 200.0; t += 0.25)
@@ -459,6 +458,14 @@ namespace Parsek.Tests
                     ut = t, latitude = lat, longitude = inertialLon - turn, altitude = rm - Mun.Radius, bodyName = "Mun",
                 });
             }
+            return frames;
+        }
+
+        [Fact]
+        public void SampledCoast_SuborbitalArcOverAnAirlessWorld_IsCapped()
+        {
+            // A hop over the Mun: up from 8 km at 300 m/s up and 250 m/s across, falling back.
+            List<TrajectoryPoint> frames = MunArc(300.0, 250.0);
             var s = new TrackSection
             {
                 environment = SegmentEnvironment.ExoBallistic,
@@ -471,6 +478,70 @@ namespace Parsek.Tests
             Assert.Single(iv);
             Assert.Equal(WatchWarpCapReason.Suborbital, iv[0].Reason);
             Assert.True(iv[0].EndUT - iv[0].StartUT > 150.0);
+        }
+
+        /// <summary>
+        /// A Relative section: anchor-local offsets in metres (never latitudes) in
+        /// <c>frames</c>, the vessel's own path in <c>bodyFixedFrames</c>.
+        /// </summary>
+        private static TrackSection RelativeSection(SegmentEnvironment env, List<TrajectoryPoint> shadow)
+        {
+            var offsets = new List<TrajectoryPoint>();
+            for (double t = 0.0; t <= 200.0; t += 0.25)
+                offsets.Add(new TrajectoryPoint { ut = t, latitude = 140.0 + t, longitude = -300.0, altitude = 12.0, bodyName = "Mun" });
+            return new TrackSection
+            {
+                environment = env,
+                referenceFrame = ReferenceFrame.Relative,
+                startUT = 0.0,
+                endUT = 200.0,
+                frames = offsets,
+                bodyFixedFrames = shadow,
+            };
+        }
+
+        // catches: a descent started beside another vessel (a lander leaving its orbiter) read as
+        // free because its section is Relative (WATCH-WARP-CAP-RELATIVE-HOP).
+        [Theory]
+        [InlineData(SegmentEnvironment.ExoBallistic)]
+        [InlineData(SegmentEnvironment.ExoPropulsive)]
+        public void RelativeHop_IsCappedByItsBodyFixedPath(SegmentEnvironment env)
+        {
+            List<WatchWarpCapInterval> iv = WatchWarpCap.BuildIntervals(
+                new List<TrackSection> { RelativeSection(env, MunArc(300.0, 250.0)) }, null, null, BodyOf);
+            Assert.Single(iv);
+            Assert.Equal(WatchWarpCapReason.Suborbital, iv[0].Reason);
+            Assert.Equal("Mun", iv[0].BodyName);
+            Assert.True(iv[0].EndUT - iv[0].StartUT > 150.0);
+        }
+
+        [Fact]
+        public void FirstStretchUT_IsTheEarliestStart()
+        {
+            Assert.True(double.IsNaN(WatchWarpCap.FirstStretchUT(null)));
+            Assert.True(double.IsNaN(WatchWarpCap.FirstStretchUT(new List<WatchWarpCapInterval>())));
+            Assert.Equal(3.0, WatchWarpCap.FirstStretchUT(new List<WatchWarpCapInterval>
+            {
+                new WatchWarpCapInterval { StartUT = 7.0 }, new WatchWarpCapInterval { StartUT = 3.0 },
+                new WatchWarpCapInterval { StartUT = 5.0 },
+            }));
+        }
+
+        [Fact]
+        public void RelativeOrbitBesideAStation_IsFree()
+        {
+            double circular = Math.Sqrt(Mun.GravParameter / (Mun.Radius + 8000.0));
+            Assert.Empty(WatchWarpCap.BuildIntervals(
+                new List<TrackSection> { RelativeSection(SegmentEnvironment.ExoBallistic, MunArc(0.0, circular)) }, null, null, BodyOf));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void RelativeStretch_WithNoUsableBodyFixedPath_NeverReadsItsOffsets(int samples)
+        {
+            TrackSection s = RelativeSection(SegmentEnvironment.ExoBallistic, MunArc(300.0, 250.0).GetRange(0, samples));
+            Assert.Empty(WatchWarpCap.BuildIntervals(new List<TrackSection> { s }, null, null, BodyOf));
         }
 
         [Fact]
