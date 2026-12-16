@@ -1597,6 +1597,8 @@ namespace Parsek
             watchMode.UpdateWatchCamera();
             // After the watch camera is driven: the far watch's camera carry check (7.7).
             farWatch?.SampleCameraCarry();
+            // Last: a mode ease or an SOI turn may have written the angles above.
+            watchMode.SampleMapOpenView();
         }
 
         private void OnCameraPreCull(Camera camera)
@@ -2283,6 +2285,10 @@ namespace Parsek
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
         internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
+        internal bool IsRewatchCurtainDrawnForWatch => farWatch != null && farWatch.IsRewatchCurtainDrawn;
+
+        /// <summary>The watch wrote the view after the map closed (7.7): the far watch owes no carry of its own.</summary>
+        internal void NoteViewPlacedAfterMapForWatch() => farWatch?.NoteViewPlacedAfterMap();
 
         /// <summary>The angles the far watch's mode ease under way is going to, for mode
         /// <paramref name="mode"/> (7.7); false with no such ease.</summary>
@@ -2315,6 +2321,9 @@ namespace Parsek
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
+
+        internal float ReadShipZoomForFarWatch(FlightCamera cam, Vessel ship)
+            => watchMode.ReadShipZoom(cam, ship, "far-watch");
 
         internal bool TryGetWatchSavedCameraForFarWatch(
             out Vessel vessel, out float distance, out float pitchDegrees, out float headingDegrees)

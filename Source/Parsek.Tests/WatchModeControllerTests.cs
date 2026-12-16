@@ -979,7 +979,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryResolveRetargetedWatchAngles_WithCapturedState_ReappliesCompensatedAngles()
+        public void TryResolveRetargetedWatchAngles_WithCapturedState_KeepsTheAngles()
         {
             Quaternion newTargetRotation = new Quaternion(0f, 0.7071068f, 0f, 0.7071068f);
             Vector3 worldOrbitDirection = new Vector3(0.31f, 0.22f, 0.92f).normalized;
@@ -1002,13 +1002,10 @@ namespace Parsek.Tests
 
             Assert.True(result);
 
-            Vector3 resolvedWorldDirection = WatchModeController.RotateVectorByQuaternion(
-                newTargetRotation,
-                OrbitDirectionFromAngles(appliedPitch, appliedHeading));
-
-            Assert.True(
-                Vector3.Dot(worldOrbitDirection, resolvedWorldDirection) > 0.999f,
-                $"Expected preserved orbit direction, got {resolvedWorldDirection} from ({appliedPitch}, {appliedHeading})");
+            // Stock composes the angles in the frame of reference, never in the target's rotation
+            // (WatchCameraHandoverAngleTests has the composition).
+            Assert.Equal(-11f, appliedPitch);
+            Assert.Equal(147f, appliedHeading);
         }
 
         [Fact]

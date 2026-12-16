@@ -339,6 +339,9 @@ namespace Parsek
             // the new frame, so the frame blend is skipped and the view eases in the new frame
             // from the one on screen to the new mode's angles instead.
             SetFrameBlendDone(cam);
+            // The read above may have flipped the near-ground frame (the first frame on another
+            // ghost): the view is written for that frame here, so no carry may stop the ease.
+            holdStartCarryPending = false;
             bool eased = viewRead && !WatchCameraModeEase.IsNegligible(onScreenPitch, onScreenHdg, toPitch, toHdg);
             float sharpness = cam.orientationSharpness;
             if (eased)
@@ -846,6 +849,17 @@ namespace Parsek
             pitchRad = modeEase.ToPitch;
             hdgRad = modeEase.ToHdg;
             return true;
+        }
+
+        /// <summary>
+        /// The map closed and the watch wrote the view back, in the held frame of now. A carry the
+        /// near-ground flip of stock's map exit asked for would read the view from a camera stock
+        /// just parked 150 km out, and take that for the zoom.
+        /// </summary>
+        internal void NoteViewPlacedAfterMap()
+        {
+            holdStartCarryPending = false;
+            MarkCameraSetPoint();
         }
 
         /// <summary>Parsek wrote the camera's angles this frame: a set point, not a drift.</summary>

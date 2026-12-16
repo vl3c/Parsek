@@ -333,7 +333,7 @@ members = [
 "Parsek.WatchModeController::TrackPlayerMapFocus()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "todo WATCH-MAP-FOCUS-PULLED-BACK: the map focus look reads whether the active vessel changed or is the drone (design-far-watch.md 12.1)" }
 "Parsek.WatchModeController::IsActiveVesselCameraDrone()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2 review: a watch exit skips the camera restore only while the drone is the active vessel (7.5)" }
 "Parsek.WatchModeController::RestoreCameraAfterWatchExit(bool)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:2058, 2116" }
-"Parsek.WatchModeController::RestoreCameraToAnchorVessel(Vessel,float32,float32,float32,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:2058, 2116" }
+"Parsek.WatchModeController::RestoreCameraToAnchorVessel(Vessel,float32,float32,float32,string)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:2058, 2116" }
 
 [handlers]
 # A vessel GameEvent handler calls one of these (any overload) or is exempt.

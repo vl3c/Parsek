@@ -52,6 +52,25 @@ namespace Parsek
             return !float.IsNaN(pitchRad) && !float.IsNaN(hdgRad);
         }
 
+        /// <summary>The world direction from the pivot to the camera at stock's angles (radians) in <paramref name="frame"/>.</summary>
+        internal static Vector3 ComposeDirection(Quaternion frame, float pitchRad, float hdgRad)
+        {
+            double cp = Math.Cos(pitchRad);
+            return Rotate(frame, new Vector3((float)(-cp * Math.Sin(hdgRad)), (float)Math.Sin(pitchRad),
+                (float)(-cp * Math.Cos(hdgRad))));
+        }
+
+        /// <summary>Stock's angles in <paramref name="to"/> of the view they give in <paramref name="from"/>.</summary>
+        internal static bool TryReframeAngles(Quaternion from, Quaternion to, ref float pitchRad, ref float hdgRad)
+        {
+            float p, h, dist;
+            if (!TryDecomposeOffset(to, ComposeDirection(from, pitchRad, hdgRad), out p, out h, out dist))
+                return false;
+            pitchRad = p;
+            hdgRad = h;
+            return true;
+        }
+
         /// <summary>
         /// The frame stock reads next for camera mode <paramref name="mode"/> on an active vessel
         /// whose AUTO mode is <paramref name="autoModeForActive"/> (decompiled 1.12.5
