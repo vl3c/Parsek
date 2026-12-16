@@ -565,7 +565,8 @@ namespace Parsek
         internal static RelativeAnchorResolverContext BuildFlightRelativeAnchorResolverContext(
             RecordingTree focusTree,
             string focusedRecordingId,
-            ReFlySessionMarker marker)
+            ReFlySessionMarker marker,
+            bool drawCoastArc = true)
         {
             return new RelativeAnchorResolverContext(
                 focusTree,
@@ -577,7 +578,8 @@ namespace Parsek
                 bodyWorldRotationResolver: ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation,
                 orbitalCheckpointPoseResolver: TryResolveOrbitalCheckpointAnchorPose,
                 tryResolveLiveAnchorTransform: TryGetLiveAnchorTransformDelegate(),
-                tryResolveLiveLaunchMatchedAnchorPose: TryResolveLiveLaunchMatchedAnchorPoseForResolver);
+                tryResolveLiveLaunchMatchedAnchorPose: TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                coastArcBodies: drawCoastArc ? CoastArcBodies : null);
         }
 
         // Logistics route live-anchor bind (Step 1): resolves the LIVE pose of an

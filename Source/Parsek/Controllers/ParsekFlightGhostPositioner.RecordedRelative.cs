@@ -661,7 +661,8 @@ namespace Parsek
                     allowActivation: ParsekFlight.ShouldAutoActivateGhost(state),
                     skipOrbitSegments: true,
                     recordingId: target.RecordingId,
-                    sectionIndex: target.SectionIndex);
+                    sectionIndex: target.SectionIndex,
+                    coastScope: CoastArcScope.ForSection(target.Section));
             }
             finally
             {

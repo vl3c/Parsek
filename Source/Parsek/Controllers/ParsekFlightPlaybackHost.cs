@@ -159,7 +159,10 @@ namespace Parsek
                         allowNormalPlaybackHermite: ParsekFlight.NormalPlaybackPointHermiteEnabled,
                         out _))
                 {
-                    pos = Vector3d.Lerp(posBefore, posAfter, e.t);
+                    if (!e.coastArc
+                        || !CoastArc.TryEvaluate(posBefore, posAfter, e.pointDeltaTimeSeconds, e.t,
+                            ParsekFlight.ReadCoastArcBody(e.bodyBefore), out pos))
+                        pos = Vector3d.Lerp(posBefore, posAfter, e.t);
                 }
                 else
                 {
@@ -1244,7 +1247,8 @@ namespace Parsek
                         recordingId: bgRec.RecordingId,
                         pointFrameSource: "chain-flat-points",
                         flatPointSections: bgRec.TrackSections,
-                        coastTrajectory: bgRec);
+                        coastTrajectory: bgRec,
+                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT));
 
                     // Update ghost map ProtoVessel orbit if segment changed
                     UpdateChainGhostOrbitIfNeeded(chain, bgRec.OrbitSegments, currentUT);
@@ -2677,7 +2681,9 @@ namespace Parsek
             var context = ParsekFlight.BuildFlightRelativeAnchorResolverContext(
                 focusTree,
                 focusedRecordingId,
-                marker);
+                marker,
+                // The recorder's own anchor poses stay on the straight line.
+                drawCoastArc: false);
 
             foreach (GhostAnchorCandidate candidate in host.engine.GetActiveAnchorCandidates(cachedTrajectories))
             {

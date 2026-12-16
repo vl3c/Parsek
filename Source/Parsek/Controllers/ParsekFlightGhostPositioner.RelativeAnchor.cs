@@ -134,6 +134,12 @@ namespace Parsek
                 focusTree,
                 recordingId,
                 ParsekScenario.Instance?.ActiveReFlySessionMarker);
+            if (focusTree.Recordings != null
+                && focusTree.Recordings.TryGetValue(recordingId, out Recording focusRecording)
+                && focusRecording?.TrackSections != null
+                && sectionIndex >= 0 && sectionIndex < focusRecording.TrackSections.Count)
+                context = RelativeAnchorCoastArc.ContextForSection(
+                    context, focusRecording.TrackSections[sectionIndex]);
             HashSet<string> visited = recordedRelativeAnchorVisited;
             visited.Clear();
             bool resolved;

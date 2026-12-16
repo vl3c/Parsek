@@ -127,7 +127,8 @@ namespace Parsek
                                 section.bodyFixedFrames,
                                 ref absoluteCachedIndex,
                                 playbackUT,
-                                out worldPos);
+                                out worldPos,
+                                coastScope: CoastArcScope.ForSection(section));
                             if (bodyFixedResolved && section.bodyFixedFrames.Count > 0)
                                 worldPos = TurnLoopWorldPositionBack(relativeTurnBack,
                                     section.bodyFixedFrames[0].bodyName, worldPos,
@@ -191,7 +192,8 @@ namespace Parsek
                                 bodyFixedFrames,
                                 ref sectionCachedIndex,
                                 playbackUT,
-                                out worldPos))
+                                out worldPos,
+                                coastScope: CoastArcScope.ForSection(section)))
                             return false;
                         if (bodyFixedFrames.Count > 0)
                             worldPos = TurnLoopWorldPositionBack(state, playbackUT, bodyFixedFrames[0].bodyName,
@@ -409,7 +411,8 @@ namespace Parsek
             ref int cachedIndex,
             double targetUT,
             out Vector3d worldPos,
-            List<TrackSection> flatPointSections = null)
+            List<TrackSection> flatPointSections = null,
+            CoastArcScope coastScope = default(CoastArcScope))
         {
             worldPos = Vector3d.zero;
             if (points == null || points.Count == 0)
@@ -462,6 +465,10 @@ namespace Parsek
                 after.latitude, after.longitude, after.altitude);
 
             worldPos = Vector3d.Lerp(posBefore, posAfter, t);
+            // The curve InterpolateAndPosition draws on the same pair.
+            if (coastScope.IsCoast && ReferenceEquals(bodyBefore, bodyAfter))
+                TryResolveCoastArcPosition(points, cachedIndex, before, after, t, coastScope,
+                    bodyBefore, posBefore, posAfter, ref worldPos);
             if (double.IsNaN(worldPos.x) || double.IsNaN(worldPos.y) || double.IsNaN(worldPos.z))
                 worldPos = posBefore;
             return true;

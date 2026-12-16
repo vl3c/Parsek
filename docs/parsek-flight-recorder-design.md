@@ -2329,6 +2329,17 @@ Parity instruments are `GhostFxFingerprint.cs` (`[FxFingerprint]` lines per buil
 - **Exit and restore.** `ExitWatchMode` removes the lock, restores the pivot sharpness, and returns the camera to the vessel, distance, pitch and heading saved at fresh entry (hops between ghosts keep the original); if that vessel is gone it falls back to the active vessel. If the active vessel is destroyed while watching, the camera restore is skipped and KSP assigns the new vessel. A watch that ends with the camera back on the player's vessel, near or far, sets time warp to 1x whatever the rate was during the watch (owner ruling 2026-12-01, `WatchEndWarp`); a transfer between ghosts, segments or loop copies, the near/far hand-overs on the ghost and a scene exit keep the rate. An automatic exit (range cutoff, end of playback, lost target) keeps the watched lineage protected until a computed UT (`GhostPlaybackLogic.ComputeWatchLineageProtectionUntilUT`), so the watched flight's debris does not vanish the moment the camera leaves.
 - **Index contract.** The controller keys its state by committed-list index plus recording id and rebinds through the committed-list notifications (`OnRecordingInserted` / `OnRecordingDeleted`).
 
+### 15.11 Position Between Recorded Samples
+
+A ghost is exactly on its recorded position at every sample time. Between two samples it is drawn on the straight line between them, with one rule on top: **a coasting ghost follows its orbit's curve between recorded positions** (`CoastArc`). A straight line cuts `g * dt^2 / 8` below the orbit, 1.3 m for samples 3 s apart in a low Mun orbit, which shows as a bob against a real vessel beside it.
+
+The curve is the world-space cubic Hermite `TrajectoryMath.TryInterpolateWorldHermite` with end velocities made from the two positions and the body's gravity, Coriolis and centrifugal acceleration. The recorded velocities are not used: they are stored in the world axes of the moment of recording, some in the rotating and some in the inertial frame, so at playback they point elsewhere. The curve passes through both samples, so a pair on the curve beside a pair on the line leaves no step.
+
+- **Which pairs.** Both samples in one ExoBallistic section's body-fixed samples, on one body, with a dip of at least 2 cm, and the acceleration measured from the neighbouring samples within 10 percent of gravity at each end that has a neighbour (at least one must). Anything else (a burn, an RCS push, atmosphere, approach, surface, a section seam, a body change) keeps the line. The answer depends on the recorded samples alone.
+- **Every reader agrees.** The drawn ghost and its LateUpdate re-apply, the far watch and distance resolver, and the recorded anchor pose a Relative section is placed from all use the same pair test and the same curve.
+- **What a Relative section was measured from.** Offsets from a live anchor need the anchor on the curve. Offsets from a ghost anchor (a Re-Fly beside a replayed vessel) were measured from the line, because the recorder resolves a ghost anchor without the curve, so the section keeps the line. `RelativeAnchorCoastArc` reads which one it was from the section's own body-fixed shadow, once per section.
+- **Nothing stored changes.** The recorders never ask for the curve and no recording is rewritten.
+
 ---
 
 ## 16. Data Flow Summary

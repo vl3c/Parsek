@@ -4,6 +4,15 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.6
+
+Not released yet.
+
+### Ghosts
+
+- **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
+  orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
+
 ## 1.0.5
 
 ### Main menu

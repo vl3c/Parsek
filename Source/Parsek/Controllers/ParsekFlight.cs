@@ -440,6 +440,9 @@ namespace Parsek
             public float t;
             public double pointUT;
             public double pointDeltaTimeSeconds;
+            // The pair is drawn on its coast arc (CoastArc); LateUpdate rebuilds the arc from
+            // the two positions it re-reads.
+            public bool coastArc;
             public Quaternion interpolatedRot;
             public Vector3 velocityBefore;
             public Vector3 velocityAfter;

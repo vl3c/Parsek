@@ -454,6 +454,22 @@ namespace Parsek
             }
         }
 
+        /// <summary>The coast arc's body facts for a playback anchor resolve (<see cref="CoastArc"/>).</summary>
+        internal static readonly CoastArcBodyLookup CoastArcBodies = TryReadCoastArcBody;
+
+        private static bool TryReadCoastArcBody(string bodyName, out CoastArcBody body)
+        {
+            CelestialBody live = FindBodyForAnchorResolver(bodyName);
+            body = live != null ? ReadCoastArcBody(live) : default(CoastArcBody);
+            return live != null;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static CoastArcBody ReadCoastArcBody(CelestialBody body)
+        {
+            return new CoastArcBody(body.position, body.gravParameter, body.angularVelocity);
+        }
+
         internal static bool TryResolvePlaybackDistanceReferencePosition(
             Vector3d? cameraAnchorWorldPosition,
             Vector3d? cameraWorldPosition,

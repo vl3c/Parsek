@@ -111,7 +111,7 @@ namespace Parsek
             }
 
             return RelativeAnchorResolver.TryResolveAnchorPose(
-                context,
+                RelativeAnchorCoastArc.ContextForSection(context, section),
                 section.anchorRecordingId.Trim(),
                 ut,
                 new HashSet<string>(StringComparer.Ordinal),
@@ -158,7 +158,8 @@ namespace Parsek
                 // live station rather than its recorded Mun position. The delegate
                 // is FLIGHT/MAP/TS-safe and guid-gated; null headless.
                 tryResolveLiveLaunchMatchedAnchorPose:
-                    ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver);
+                    ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                coastArcBodies: ParsekFlight.CoastArcBodies);
             return true;
         }
 

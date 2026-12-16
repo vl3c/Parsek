@@ -13,7 +13,8 @@ namespace Parsek
             double targetUT, bool allowActivation, out InterpolationResult interpResult,
             string recordingId = null, int sectionIndex = -1,
             string pointFrameSource = "input",
-            List<TrackSection> flatPointSections = null)
+            List<TrackSection> flatPointSections = null,
+            CoastArcScope coastScope = default(CoastArcScope))
         {
             TrajectoryPoint before, after;
             float t;
@@ -219,6 +220,16 @@ namespace Parsek
                 }
             }
 
+            // A coasting ghost follows its orbit's curve between recorded positions. A pair whose
+            // ends turn back by different amounts in a loop has no single curve.
+            bool coastArc = false;
+            if (coastScope.IsCoast && !splineApplied && !hermiteApplied
+                && ReferenceEquals(bodyBefore, bodyAfter) && shiftBefore == shiftAfter)
+            {
+                coastArc = TryResolveCoastArcPosition(points, cachedIndex, before, after, t, coastScope,
+                    bodyBefore, posBefore, posAfter, ref interpolatedPos);
+            }
+
             // Phase 2 + Phase 3 anchor correction (design doc §6.3 Stage 3,
             // §6.4 multi-anchor lerp, §7.1, §8, §18 Phase 2-3 / HR-15).
             // Additive world-space ε translation pinned once at session entry;
@@ -263,7 +274,7 @@ namespace Parsek
                     + " hermiteReason=" + (hermiteReason ?? "<none>")
                     + " hermiteDeviationMeters=" + hermiteDeviationMeters.ToString("F2", CultureInfo.InvariantCulture)
                     + " hermiteMaxDeviationMeters=" + hermiteMaxDeviationMeters.ToString("F2", CultureInfo.InvariantCulture)
-                    + " interpMode=" + (splineApplied ? "Spline" : hermiteApplied ? "Hermite" : "Lerp")
+                    + " interpMode=" + (splineApplied ? "Spline" : hermiteApplied ? "Hermite" : coastArc ? "CoastArc" : "Lerp")
                     + " splineHit=" + (splineApplied ? "true" : "false")
                     + " splineReason=" + (splineReason ?? "<none>")
                     + " anchorCorrectionHit=" + (hasAnchorEps ? "true" : "false")
@@ -298,6 +309,7 @@ namespace Parsek
                 t = t,
                 pointUT = targetUT,
                 pointDeltaTimeSeconds = after.ut - before.ut,
+                coastArc = coastArc,
                 interpolatedRot = interpolatedRot,
                 velocityBefore = before.velocity,
                 velocityAfter = after.velocity,
@@ -328,6 +340,39 @@ namespace Parsek
                         before.velocity.magnitude, after.velocity.magnitude, stockFraction, out float stockSpeed))
                     interpResult = interpResult.WithStockSurfaceSpeed(stockSpeed);
             }
+        }
+
+        // The body the pair test below resolves its samples on, and the one delegate that reads it:
+        // a per-frame caller must not allocate.
+        private CelestialBody coastArcPointBody;
+        private System.Func<TrajectoryPoint, Vector3d> coastArcPointWorldPosition;
+
+        private Vector3d ResolveCoastArcPointWorldPosition(TrajectoryPoint point)
+        {
+            return coastArcPointBody.GetWorldSurfacePosition(point.latitude, point.longitude, point.altitude);
+        }
+
+        /// <summary>
+        /// Moves <paramref name="position"/> from the straight line between two samples onto their
+        /// coast arc when the pair is a coast (<see cref="CoastArc.IsCoastPair"/>); false leaves it
+        /// untouched. <paramref name="posBefore"/> / <paramref name="posAfter"/> are the ends as
+        /// drawn (a loop turns both by the same angle, which turns the arc with them).
+        /// </summary>
+        internal bool TryResolveCoastArcPosition(List<TrajectoryPoint> points, int cachedIndex,
+            TrajectoryPoint before, TrajectoryPoint after, float t, CoastArcScope scope,
+            CelestialBody body, Vector3d posBefore, Vector3d posAfter, ref Vector3d position)
+        {
+            if (coastArcPointWorldPosition == null)
+                coastArcPointWorldPosition = ResolveCoastArcPointWorldPosition;
+            coastArcPointBody = body;
+            CoastArcBody coastBody = ParsekFlight.ReadCoastArcBody(body);
+            if (!CoastArc.IsCoastPair(points, cachedIndex, before, after, scope, coastBody,
+                    coastArcPointWorldPosition, out _)
+                || !CoastArc.TryEvaluate(posBefore, posAfter, after.ut - before.ut, t, coastBody,
+                    out Vector3d arcPosition))
+                return false;
+            position = arcPosition;
+            return true;
         }
 
         internal static double ComputePointHermiteMaxDeviationMeters(Vector3d posBefore, Vector3d posAfter)

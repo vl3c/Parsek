@@ -404,7 +404,8 @@ namespace Parsek.Rendering
                 absoluteWorldPositionResolver: absoluteWorldPosition,
                 bodyWorldRotationResolver: bodyWorldRotation,
                 orbitalCheckpointPoseResolver: TryResolveOrbitalAnchorPoseAtBoundaryInstant,
-                tryResolveLiveAnchorTransform: ParsekFlight.TryGetLiveAnchorTransformDelegate());
+                tryResolveLiveAnchorTransform: ParsekFlight.TryGetLiveAnchorTransformDelegate(),
+                coastArcBodies: ParsekFlight.CoastArcBodies);
             return true;
         }
 
