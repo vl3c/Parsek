@@ -8,8 +8,14 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+### Ghosts
+
+- **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
+  leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
 - **A ship's ghost is no longer drawn twice when its next recorded part starts,** and the old copy
   no longer stays loaded through a time warp. (SEAM-DOUBLE-GHOST)
+
+---
 
 ## 1.0.5
 
