@@ -24,6 +24,78 @@ namespace Parsek.Tests
             Assert.False(GhostAeroFx.LayerSeenByStockFx(GhostAeroFx.GlowLayer, 0x20001, 1));
         }
 
+        // --- the reach (owner words 2026-12-16; todo REENTRY-FIRE-300M-REACH) ---
+
+        [Fact]
+        public void TheReachIsTheNearGhostRange()
+            => Assert.Equal((float)DistanceThresholds.PhysicsBubbleMeters, GhostAeroFx.FullFireReachMeters);
+
+        // catches: the watched ship's stage losing its fire 1.6 s after separation (played log
+        // 2026-12-16 18:39:36.891, ghost #303 at 303 m, fx 0.586, at 1x).
+        [Theory]
+        [InlineData(303f, true)]
+        [InlineData(2290f, true)]
+        [InlineData(2400f, false)]
+        public void ASeparatedStage_KeepsItsFullFireOutToTheReach(float distance, bool draws)
+        {
+            float reach = GhostAeroFx.GhostReach(GhostAeroFx.StockReach(60f), GhostAeroFx.FullFireReachMeters);
+            GhostAeroSheathDecision d = GhostAeroFx.DecideSheath(0.586f, false, false, 3, true,
+                GhostAeroFx.WithinReach(distance, 5f, GhostAeroFx.ReachFor(reach, false)), 94, false);
+            Assert.Equal(draws ? GhostAeroSheathDecision.Draw : GhostAeroSheathDecision.OutOfReach, d);
+            Assert.Equal(!draws, GhostAeroFx.DecideGlow(d, 94, false));
+        }
+
+        [Theory]
+        [InlineData(300f, 2300f, 2300f)]
+        [InlineData(2986f, 2300f, 2986f)]    // zoomed far out: stock's own rule still wins
+        [InlineData(300f, 300f, 300f)]       // the measurement lane's 300 m pose
+        [InlineData(300f, float.NaN, 300f)]
+        public void GhostReach_IsTheFartherOfTheTwo(float stock, float full, float expected)
+            => Assert.Equal(expected, GhostAeroFx.GhostReach(stock, full));
+
+        // catches: fire and glow swapping every frame for a ghost hovering at the limit.
+        [Fact]
+        public void AGhostHoveringAtTheLimit_SwapsOnce()
+        {
+            bool drew = true;
+            int swaps = 0;
+            for (int f = 0; f < 100; f++)
+            {
+                float distance = 2300f + (f % 2 == 0 ? 8f : -8f);
+                bool draws = GhostAeroFx.WithinReach(distance, 0f, GhostAeroFx.ReachFor(2300f, drew));
+                if (draws != drew) swaps++;
+                drew = draws;
+            }
+            Assert.Equal(0, swaps);
+            Assert.False(GhostAeroFx.WithinReach(2420f, 0f, GhostAeroFx.ReachFor(2300f, true)));
+            Assert.False(GhostAeroFx.WithinReach(2301f, 0f, GhostAeroFx.ReachFor(2300f, false)));
+            // The floor: 5 % of a short reach is less than 10 m.
+            Assert.Equal(110f, GhostAeroFx.ReachFor(100f, true));
+        }
+
+        [Theory]
+        [InlineData(300f, 0f, 300f)]         // nothing far: the clip stock uses
+        [InlineData(300f, 150f, 300f)]
+        [InlineData(300f, 2290f, 2390f)]
+        [InlineData(2986f, 2290f, 2986f)]
+        [InlineData(300f, float.NaN, 300f)]
+        public void CopyFarClip_GrowsOnlyWithAFarDrawnGhost(float stock, float farthest, float expected)
+            => Assert.Equal(expected, GhostAeroFx.CopyFarClip(stock, farthest));
+
+        [Theory]
+        [InlineData(40f, 40f)]
+        [InlineData(300f, 300f)]
+        [InlineData(2300f, 300f)]
+        public void VelocityCamStandoff_IsStocksUpTo300m(float distance, float expected)
+            => Assert.Equal(expected, GhostAeroFx.VelocityCamStandoff(distance));
+
+        [Fact]
+        public void VelocityCamStandoff_LeavesAnUnknownDistanceToTheBox()
+        {
+            Assert.True(float.IsNaN(GhostAeroFx.VelocityCamStandoff(float.NaN)));
+            Assert.True(float.IsPositiveInfinity(GhostAeroFx.VelocityCamStandoff(float.PositiveInfinity)));
+        }
+
         // --- FullFireRankDistance ---
 
         [Fact]

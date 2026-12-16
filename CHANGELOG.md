@@ -4,6 +4,13 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.6
+
+Not released yet.
+
+- **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
+  visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
+
 ## 1.0.5
 
 ### Main menu

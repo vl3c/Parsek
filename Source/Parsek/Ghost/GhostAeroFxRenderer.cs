@@ -140,6 +140,7 @@ namespace Parsek
         // A mod that replaces stock's aero FX (Firefly) zeroes AERO_FX_QUALITY; looked up once
         // per scene (assemblies load once per process). Null when none is loaded.
         private bool replacementModChecked;
+        private GhostAeroFxFrameCost lastFrameCost;
         private string replacementMod;
         private bool detailRaisedLogged;
 
@@ -148,6 +149,17 @@ namespace Parsek
         /// the loaded assemblies).
         /// </summary>
         internal static bool? StockFxReplacedOverrideForTesting;
+
+        /// <summary>
+        /// In-game test only: the full fire's reach (m) in place of
+        /// <see cref="GhostAeroFx.FullFireReachMeters"/> (null = the shipped reach), so the reach
+        /// lane times 300 m against it in one flight.
+        /// </summary>
+        internal static float? FullFireReachOverrideForTesting;
+
+        /// <summary>In-game test only: what the last driven frame drew and cost.</summary>
+        internal static GhostAeroFxFrameCost LastFrameCostForTesting
+            => instance != null ? instance.lastFrameCost : default;
 
         /// <summary>In-game test only: the sheath submeshes the last drawing frame submitted.</summary>
         internal static int LastSubmittedForTesting => instance != null ? instance.lastSubmitted : 0;
@@ -707,15 +719,20 @@ namespace Parsek
             }
             frameWatch.Reset();
             frameWatch.Start();
-            float reach = GhostAeroFx.StockReach(flightCamera.Distance);
+            // Stock's reach still says which ghosts its own cameras could burn (the masking); the
+            // ghosts' own fire reaches farther.
+            float stockReach = GhostAeroFx.StockReach(flightCamera.Distance);
+            float reach = GhostAeroFx.GhostReach(stockReach,
+                FullFireReachOverrideForTesting ?? GhostAeroFx.FullFireReachMeters);
+            float farthestDrawn = 0f;
             Vector3 cameraPos = mainCamera.transform.position;
             float now = Time.unscaledTime;
 
-            int maskedGhosts = CollectMaskCandidates(stockOn, cameraPos, reach);
+            int maskedGhosts = CollectMaskCandidates(stockOn, cameraPos, stockReach);
 
             // Every offer's gates and distance first, then the cap keeps the nearest candidates
             // (with hysteresis), then the sheaths and glows are drawn.
-            int candidates = EvaluateOffers(cameraPos, reach, mapView, thermalDebug, detailLevel, ready);
+            int candidates = EvaluateOffers(cameraPos, reach, mapView, thermalDebug, detailLevel, ready, frame);
             SelectFullFire(candidates, frame);
 
             int drawn = 0, outOfReach = 0, overCap = 0, glows = 0, isolated = 0, other = 0;
@@ -736,6 +753,7 @@ namespace Parsek
                     {
                         if (drawn == 0) { captureOffer = o; haveCaptureOffer = true; }
                         drawn++;
+                        farthestDrawn = Mathf.Max(farthestDrawn, e.distance + e.bounds.extents.magnitude);
                     }
                     else
                         decision = GhostAeroSheathDecision.NoMeshes;
@@ -757,12 +775,14 @@ namespace Parsek
                 // light rule (DecideLight: stock lights at any detail level, thermal debug included).
                 GhostAeroLightDecision light = GhostAeroFx.DecideLight(o.fx, mapView,
                     stockLightAvailable, e.inReach, e.visibleMeshes);
+                // The last owner keeps the one light against a ghost at about its distance.
+                float lightRank = GhostAeroFx.FullFireRankDistance(e.distance, o.recIdx == lightOwnerRecIdx);
                 if (decision != GhostAeroSheathDecision.OverCap && !o.isolated
                     && light == GhostAeroLightDecision.Offer
-                    && GhostAeroFx.LightOfferWins(haveLight, lightDistance, e.distance))
+                    && GhostAeroFx.LightOfferWins(haveLight, lightDistance, lightRank))
                 {
                     haveLight = true;
-                    lightDistance = e.distance;
+                    lightDistance = lightRank;
                     lightOffer = o;
                     lightBounds = e.bounds;
                 }
@@ -772,7 +792,7 @@ namespace Parsek
             if (drawn > 0)
             {
                 framesCopiesOn++;
-                DriveCameras(mainCamera, reach);
+                DriveCameras(mainCamera, GhostAeroFx.CopyFarClip(stockReach, farthestDrawn));
                 if (!cameraStateLogged)
                 {
                     cameraStateLogged = true;
@@ -788,6 +808,13 @@ namespace Parsek
             TrimDepthPool(drawn, now);
 
             frameWatch.Stop();
+            lastFrameCost = new GhostAeroFxFrameCost
+            {
+                Frame = frame, Drawn = drawn, OutOfReach = outOfReach, OverCap = overCap, Glows = glows,
+                Submeshes = lastSubmitted, Reach = reach,
+                FarClip = drawn > 0 ? GhostAeroFx.CopyFarClip(stockReach, farthestDrawn) : 0f,
+                CpuMs = frameWatch.Elapsed.TotalMilliseconds,
+            };
             int failedMaskWrites = mask.TakeFailedWrites();
             if (ParsekLog.IsVerboseEnabled)
                 LogFrame(offers.Count, candidates, drawn, outOfReach, overCap, glows, isolated, other, haveLight,
@@ -1002,8 +1029,10 @@ namespace Parsek
             Vector3 effectDirection = -o.flowDirection;
 
             // The ghost's own occlusion map: stock's velocity camera, boxed and stood off as stock
-            // does for the active vessel, on the camera's distance to this ghost.
-            GhostAeroFx.VelocityCamBox(bounds.size.magnitude, cameraDistance, out float box, out float far);
+            // does for the active vessel, on the camera's distance to this ghost (up to the distance
+            // that still puts the ghost on enough of the map's texels).
+            GhostAeroFx.VelocityCamBox(bounds.size.magnitude, GhostAeroFx.VelocityCamStandoff(cameraDistance),
+                out float box, out float far);
             // Each drawing ghost renders its own depth map at stock's occlusion size; the map must
             // live until the FX copy renders, which is why it is not shared between ghosts.
             RenderTexture depthMap = AcquireDepthMap(slot,
@@ -1138,7 +1167,7 @@ namespace Parsek
                 new SheathLogState { p = p, submitted = submitted, mode = mode }, FormatSheathDrawn, 5.0);
         }
 
-        private void DriveCameras(Camera mainCamera, float reach)
+        private void DriveCameras(Camera mainCamera, float farClip)
         {
             int lod = GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, GhostDetailLevel());
             float fov = mainCamera.fieldOfView;
@@ -1155,12 +1184,12 @@ namespace Parsek
             // set. Every write here happens before this frame's sheath submissions (SubmitPrepared),
             // so nothing done to the camera can drop them.
             depthCamera.fieldOfView = fov;
-            depthCamera.farClipPlane = reach;
+            depthCamera.farClipPlane = farClip;
             depthCamera.SetReplacementShader(stockDepth.ReplacementShader, "RenderType");
 
             if (fxCamera.cullingMask != 1 << SheathLayer) fxCamera.cullingMask = 1 << SheathLayer;
             fxCamera.fieldOfView = fov;
-            fxCamera.farClipPlane = reach;
+            fxCamera.farClipPlane = farClip;
             ApplyReplacementShader(lod);
 
             // Stock's two cameras sit at depth 2 / 3 (FXCamera.OnCameraChange); render strictly
@@ -1675,6 +1704,14 @@ namespace Parsek
                 ? $"Ghost reentry light owned by ghost #{recIdx}"
                 : "Ghost reentry light off");
         }
+    }
+
+    /// <summary>What one driven frame of the ghost fire drew and cost (the reach lane's reading).</summary>
+    internal struct GhostAeroFxFrameCost
+    {
+        public int Frame, Drawn, OutOfReach, OverCap, Glows, Submeshes;
+        public float Reach, FarClip;
+        public double CpuMs;
     }
 
     /// <summary>

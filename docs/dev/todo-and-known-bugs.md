@@ -21,6 +21,20 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## REENTRY-FIRE-300M-REACH: a separated stage's reentry flames went out at 300 m, and it vanished above 50x warp [FILED 2026-12-16 from the owner's watched Mun return; FIXED in code on branch `reentry-flame-reach`, NOT FLOWN: the 2.3 km reach is proposed, not measured; ghosts, medium]
+
+Seen: watching a ghost's reentry, the stage it had just dropped lost its flames. Owner, 2026-12-16: "we should keep the flames visible for vessels around us up to 100x if there are up to 3, or at least up to 10x if there are many and performance could be bad".
+
+Cause (`logs/steam-play/2026-12-16_mun-horizon/KSP.log`): the full fire reached as far as stock's own FX camera, max(300 m, camera distance + 100 m). Stage ghost #303 drew at 253 m (18:39:34.571) and read `OutOfReach (fx=0.586 state=1.00 dist=303m reach=300m)` at 18:39:36.891, at 1x; 10x was reached at 18:39:38.525. Lane FXC-1's archived run of 2026-12-01 shows the same switch on its booster (fx=1.000, 305 m). Warp puts no fire out by itself (owner ruling 2026-12-02), but above 50x the mesh hide takes every unwatched moving ghost, fire included.
+
+Fix: the near ghost range, one constant (`DistanceThresholds.GhostFlight.NearGhostRangeMeters`, 2300 m). Full fire for the nearest 4 burning ghosts inside it, the faint glow beyond; from 50x to 100x the moving ghosts inside it stay drawn while they are at most 3 (`GhostPlaybackEngine.NearWarpKeep.cs`). Hysteresis on the reach, the pick, the light and the warp rule. Rule, gate table and design: `docs/dev/design-part-ghost-parity.md` G.7 "Near ghosts keep their fire".
+
+Numbers so far, from logs only: 0.998 ms of main thread time a frame with 2 fires near 250 m, 0.801 ms with one fire and one glow. The frame time of a fire at 2.3 km is NOT measured.
+
+Owed: (1) lane GFR-1 (frame time at 300 m against 2.3 km, 1 and 4 burning ghosts); if 2.3 km costs too much, the constant becomes the largest distance that does not. (2) FXC-1 re-flown: its booster stays `Draw` past 300 m to about 2.3 km, then glows. (3) No lane shows the 50x to 100x half: `near ghosts at warp: near=<1 to 3> ... kept drawn` has to be read in a flight with an unwatched ghost close by at 100x. (4) An install whose warp steps skip 100x (BetterTimeWarp's 25x then 125x) gains nothing from that half, because 125x is above the limit.
+
+---
+
 ## ROUTES-FINISH-1-0-6: finish and prove supply routes as a complete game mechanic (the 1.0.6 work) [FILED 2026-12-16 from the owner's messages of 11:40Z and 12:14Z; OPEN, item A1 planned (`docs/dev/plans/plan-route-warp-catch-up.md`) and not built, build owed for C3, the rest is test flights and play; owner decisions of section C taken 2026-12-16; logistics, medium]
 
 What: the owner's scope for 1.0.6 (2026-12-16, 11:40Z): check and validate in practice the advanced supply route features: the route structure and trimming; complete routes that can be watched and that launch in the correct windows and at the correct intervals; delivery that is visually in step with the destination vessel. Plus whatever else is needed "so logistics / routes are fully finished and reliable". This entry is the one list for that work. No CHANGELOG section named 1.0.6 exists yet: 1.0.5 is unreleased, so entries keep going under 1.0.5 until the owner says otherwise.

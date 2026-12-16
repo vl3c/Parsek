@@ -233,7 +233,7 @@ Earlier answers that still hold (01:40Z): launch start only (no Profile-row star
 3. **The world writes the save during the visit** (the rewind's persistent write, the flight start, autosave, spawns): expected; 6.2 puts everything back and logs how much.
 4. **Disk full during the copy**: Preparing fails before the rewind starts; the save holds only the entry save.
 5. **A modded install's own save-folder files**: covered by the folder copy; checked on the modded installs later.
-6. **Warp above 50x**: ghost models hide as today.
+6. **Warp above 50x**: ghost models hide as today (since 2026-12-16 up to 3 near the watched one stay drawn up to 100x).
 
 ---
 

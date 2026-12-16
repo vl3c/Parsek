@@ -1958,7 +1958,7 @@ The standard spawn collision system assumes the player can move to clear the ove
 
 ### 13.8 Spawn Queue and Time Warp
 
-During time warp, vessel spawning is deferred to a spawn queue. When a recording completes during warp, the spawn is queued. The queue is flushed on warp exit. This prevents physics instability from spawning vessels during warp. Visual FX are suppressed above 10x warp, ghost meshes hidden above 50x warp for performance.
+During time warp, vessel spawning is deferred to a spawn queue. When a recording completes during warp, the spawn is queued. The queue is flushed on warp exit. This prevents physics instability from spawning vessels during warp. Visual FX are suppressed above 10x warp, ghost meshes hidden above 50x warp for performance (up to 100x, at most 3 ghosts within about 2.3 km of the ship stay drawn; the watched ghost always does).
 
 Spawn queue blocks re-entering time warp until all spawns within the current loaded physics bubble are resolved. Spawns outside the physics bubble do not block warp.
 

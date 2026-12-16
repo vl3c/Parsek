@@ -6,8 +6,9 @@ namespace Parsek
 {
     // The fire cap (owner ruling 2026-11-28 18:15, "Nearest 4, faint glow beyond"; todo
     // GHOST-REENTRY-FIRE-PERF; design-part-ghost-parity.md G.7 "Y1 cap as built"): the full sheath
-    // only within stock's reach and on the GhostAeroFx.FullFireCap nearest burning ghosts, with
-    // hysteresis; every other burning ghost wears one additive glow quad.
+    // only within the near ghost range (GhostAeroFx.GhostReach) and on the GhostAeroFx.FullFireCap
+    // nearest burning ghosts, both with hysteresis; every other burning ghost wears one additive
+    // glow quad.
     internal sealed partial class GhostAeroFxRenderer
     {
         /// <summary>One offer's gates, bounds and camera distance, worked out once a frame.</summary>
@@ -42,7 +43,7 @@ namespace Parsek
         /// rank distance. Returns the candidate count.
         /// </summary>
         private int EvaluateOffers(Vector3 cameraPos, float reach, bool mapView, bool thermalDebug,
-            int detailLevel, bool ready)
+            int detailLevel, bool ready, int frame)
         {
             evals.Clear();
             int candidates = 0;
@@ -59,7 +60,9 @@ namespace Parsek
                 Vector3 center = haveBounds ? bounds.center : o.root.position;
                 float radius = haveBounds ? bounds.extents.magnitude : Mathf.Max(1f, o.info.vesselLength * 0.5f);
                 float distance = Vector3.Distance(cameraPos, center);
-                bool inReach = GhostAeroFx.WithinReach(distance, radius, reach);
+                // Only last frame's winners: a ghost that stopped burning for a while starts over.
+                bool drewLastFrame = o.info.fullFireFrame == lastSelectionFrame && lastSelectionFrame == frame - 1;
+                bool inReach = GhostAeroFx.WithinReach(distance, radius, GhostAeroFx.ReachFor(reach, drewLastFrame));
                 GhostAeroSheathDecision decision = GhostAeroFx.DecideSheath(o.fx, mapView, thermalDebug,
                     detailLevel, ready, inReach, visibleMeshes, o.isolated);
                 evals.Add(new OfferEval
@@ -73,7 +76,6 @@ namespace Parsek
                     System.Array.Resize(ref candidateOffer, candidates * 2);
                     System.Array.Resize(ref candidateRank, candidates * 2);
                 }
-                bool drewLastFrame = lastSelectionFrame != int.MinValue && o.info.fullFireFrame == lastSelectionFrame;
                 candidateOffer[candidates] = i;
                 candidateRank[candidates] = GhostAeroFx.FullFireRankDistance(distance, drewLastFrame);
                 candidates++;

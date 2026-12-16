@@ -465,6 +465,7 @@ namespace Parsek
             RebuildAutoLoopLaunchScheduleCache(trajectories, ctx.autoLoopIntervalSeconds);
 
             ResetPerFramePlaybackCounters(suppressGhosts);
+            UpdateNearWarpKeep(trajectories, flags, ctx);
             int ghostsProcessed = 0;
             int trajectoriesIterated = 0;
 
@@ -535,6 +536,10 @@ namespace Parsek
             // ghost keeps the warp hide.
             if (suppressGhosts)
                 suppressGhosts = !ExemptWatchedGhostFromWarpHide(i, ctx);
+            // Except, up to 100x, a few ghosts around the viewer (owner words 2026-12-16), as
+            // this frame's UpdateNearWarpKeep decided.
+            if (suppressGhosts && IsNearWarpKept(i))
+                suppressGhosts = false;
             // The later recording a continuation coast hands its vessel to must be built at any
             // warp, or a coast at high warp never sees its ghost and misses the hand-over.
             if (suppressGhosts && IsCoastTakeoverSlot(i, ctx.currentUT))
