@@ -286,10 +286,9 @@ namespace Parsek.InGameTests
         /// <summary>
         /// Destroys a rig ghost the way the engine destroys a ghost's resources
         /// (<c>GhostPlaybackEngine.DestroyGhostResources</c>, the parts reachable without an
-        /// engine instance: the state's own materials, fairing shell meshes, engine / RCS
-        /// particle systems stopped and cleared, fake canopies, the root). Materials the
-        /// builder caches for reuse are deliberately left alone; clones nothing references
-        /// go with <c>Resources.UnloadUnusedAssets</c>.
+        /// engine instance: engine / RCS particle systems stopped and cleared, fake canopies, the
+        /// root, whose <see cref="GhostAssetOwner"/> frees the copies made for it). Materials the
+        /// builder caches for reuse are deliberately left alone.
         /// </summary>
         internal static void DestroyLiveGhost(LiveGhost ghost)
         {
@@ -297,10 +296,6 @@ namespace Parsek.InGameTests
             GhostPlaybackState state = ghost.State;
             if (state != null)
             {
-                if (state.materials != null)
-                    for (int i = 0; i < state.materials.Count; i++)
-                        if (state.materials[i] != null) UnityEngine.Object.Destroy(state.materials[i]);
-                GhostVisualBuilder.DestroyFairingShellMeshes(state.fairingInfos);
                 if (state.engineInfos != null)
                     foreach (var info in state.engineInfos.Values)
                         GhostPlaybackLogic.StopAndClearParticleSystems(info.particleSystems, info.kspEmitters);
