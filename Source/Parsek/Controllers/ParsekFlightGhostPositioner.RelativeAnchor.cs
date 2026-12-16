@@ -134,12 +134,13 @@ namespace Parsek
                 focusTree,
                 recordingId,
                 ParsekScenario.Instance?.ActiveReFlySessionMarker);
+            // Default, so never a Relative one, when the caller names no section.
+            TrackSection focusSection = default(TrackSection);
             if (focusTree.Recordings != null
                 && focusTree.Recordings.TryGetValue(recordingId, out Recording focusRecording)
                 && focusRecording?.TrackSections != null
                 && sectionIndex >= 0 && sectionIndex < focusRecording.TrackSections.Count)
-                context = RelativeAnchorCoastArc.ContextForSection(
-                    context, focusRecording.TrackSections[sectionIndex]);
+                focusSection = focusRecording.TrackSections[sectionIndex];
             HashSet<string> visited = recordedRelativeAnchorVisited;
             visited.Clear();
             bool resolved;
@@ -147,12 +148,19 @@ namespace Parsek
             try
             {
                 resolved = RelativeAnchorResolver.TryResolveAnchorPose(
-                    context,
+                    RelativeAnchorCoastArc.ContextForSection(context, focusSection),
                     anchorRecordingId,
                     targetUT,
                     visited,
                     out anchorPose,
                     out failure);
+                if (RelativeAnchorCoastArc.AnswerChanged(context, focusSection, resolved,
+                        out RelativeAnchorResolverContext settled))
+                {
+                    visited.Clear();
+                    resolved = RelativeAnchorResolver.TryResolveAnchorPose(
+                        settled, anchorRecordingId, targetUT, visited, out anchorPose, out failure);
+                }
             }
             finally
             {

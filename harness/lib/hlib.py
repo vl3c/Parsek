@@ -10784,6 +10784,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # rejection, never an item that evaluates as a silent no-op after the flight.
     if FORWARDED_SEEDS_KEY in log_contracts:
         errors.extend(validate_forwarded_seeds_spec(log_contracts.get(FORWARDED_SEEDS_KEY)))
+    if ghostbow.KEY in log_contracts:
+        errors.extend(ghostbow.validate(log_contracts.get(ghostbow.KEY)))
 
     # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
     errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
@@ -11302,6 +11304,7 @@ import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectati
 import soakcheck  # noqa: E402  (the leak-soak pure sibling; the [expectations.soak] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
 import samplingq  # noqa: E402  (the recording-sampling pure sibling; same reason - the [expectations.recordings.sampling] surface is validated by the module that evaluates it)
+import ghostbow  # noqa: E402  (the per-pair ghost bow pure sibling; the logContracts.ghostPairBow surface is validated by the module that evaluates it)
 import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectations.recordings.endings] surface is validated by the module that evaluates it)
 
 
@@ -12316,7 +12319,8 @@ def evaluate_expectations(
     ``logContracts.required`` / ``logContracts.forbidden`` (LITERAL KSP.log line
     regex patterns applied with ``re.search`` over the log body) and
     ``logContracts.forwardedSeeds`` (the optimizer's forwarded seed lists, judged
-    entry by entry by ``evaluate_forwarded_seeds``). A mismatch ->
+    entry by entry by ``evaluate_forwarded_seeds``) and ``logContracts.ghostPairBow``
+    (how far a ghost bows between its samples, ``ghostbow.evaluate``). A mismatch ->
     FAIL (the caller reds PARSEK-FAIL expectation). The route/loop blocks are
     RESERVED: parsed + recorded SKIPPED until their verifiers land, so a scenario
     written now needs no format break then. ``world`` is NO LONGER reserved here
@@ -12363,6 +12367,7 @@ def evaluate_expectations(
         except re.error:
             mismatches.append("%s%s" % (EXPECTATION_FORBIDDEN_INVALID_PREFIX, pat))
     mismatches.extend(evaluate_forwarded_seeds(log_contracts.get(FORWARDED_SEEDS_KEY), text))
+    mismatches.extend(ghostbow.evaluate(log_contracts.get(ghostbow.KEY), text))
 
     reserved = tuple(b for b in RESERVED_EXPECTATION_BLOCKS if b in expectations)
     status = "PASS" if not mismatches else "FAIL"

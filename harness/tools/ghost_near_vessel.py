@@ -13,28 +13,14 @@ swing (todo GHOST-COAST-CHORD-BOB).
 
 import argparse
 import gzip
-import re
+import os
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+from ghostbow import AXES, LINE_RE, parse  # noqa: E402,F401  (the lane gate reads the same lines)
 
 WINDOW_SECONDS = 9.0
 MIN_SAMPLES = 30
-
-LINE_RE = re.compile(
-    r"\[GhostNearVessel\] sample ghostRec=(?P<ghost>\S+) vesselPid=(?P<pid>[0-9]+) "
-    r"packed=(?P<packed>True|False) ut=(?P<ut>\S+) frame=[0-9]+ "
-    r"radialM=(?P<radial>\S+) alongM=(?P<along>\S+) crossM=(?P<cross>\S+)")
-AXES = ("radial", "along", "cross")
-
-
-def parse(lines):
-    """{(ghost, vesselPid): [(ut, radial, along, cross), ...]} in log order."""
-    pairs = {}
-    for line in lines:
-        m = LINE_RE.search(line)
-        if m:
-            pairs.setdefault((m["ghost"], m["pid"]), []).append(
-                (float(m["ut"]),) + tuple(float(m[a]) for a in AXES))
-    return pairs
 
 
 def _solve(a, b):

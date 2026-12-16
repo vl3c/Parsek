@@ -20,7 +20,8 @@ namespace Parsek
         internal const double MinEvidenceMeters = 0.1;
         private const int MaxProbedSamples = 64;
         // An anchor that does not resolve gives no answer to keep. The section is asked again after
-        // this many calls, then after twice as many each time up to the maximum.
+        // this many calls, then after twice as many each time up to the maximum, and at once when a
+        // caller's own resolve gets through (AnswerChanged).
         internal const int FirstRetryCalls = 64;
         internal const int MaxRetryCalls = 4096;
 
@@ -32,6 +33,8 @@ namespace Parsek
             internal bool Settled;
             internal int RetryCalls;
             internal int CallsToRetry;
+            // The last caller's own resolve failed while the question was open.
+            internal bool CallerMissed;
         }
 
         private static readonly ConditionalWeakTable<List<TrajectoryPoint>, Verdict> verdicts =
@@ -76,6 +79,31 @@ namespace Parsek
                 Measure(context, section, verdict);
             }
             return verdict.StraightLine ? context.WithoutCoastArc() : context;
+        }
+
+        /// <summary>
+        /// Reports the caller's own resolve of <paramref name="section"/>'s anchor, made with
+        /// <see cref="ContextForSection"/>'s answer to <paramref name="context"/>. The first one to
+        /// get through after a miss measures an open question at once. True when that says the
+        /// straight line: the caller has to resolve again with <paramref name="settled"/>, or it
+        /// would draw one frame on the other line than everyone after it.
+        /// </summary>
+        internal static bool AnswerChanged(RelativeAnchorResolverContext context, TrackSection section,
+            bool resolved, out RelativeAnchorResolverContext settled)
+        {
+            settled = context;
+            if (context.CoastArcBodies == null || context.IsCoastArcProbe || section.frames == null
+                || !verdicts.TryGetValue(section.frames, out Verdict verdict) || verdict.Settled)
+                return false;
+            bool missed = verdict.CallerMissed;
+            verdict.CallerMissed = !resolved;
+            if (!resolved || !missed)
+                return false;
+            Measure(context, section, verdict);
+            if (!verdict.StraightLine)
+                return false;
+            settled = context.WithoutCoastArc();
+            return true;
         }
 
         private static void Measure(RelativeAnchorResolverContext context, TrackSection section, Verdict verdict)

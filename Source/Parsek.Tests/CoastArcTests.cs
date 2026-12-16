@@ -610,6 +610,63 @@ namespace Parsek.Tests
             Assert.Single(logLines, l => l.Contains("coast arc anchor line:") && l.Contains("measuredFrom=line"));
         }
 
+        [Theory]
+        [InlineData("flight")]
+        [InlineData("map")]
+        [InlineData("child")]
+        public void AnchorThatResolvesAfter500Misses_IsMeasuredAtOnce_AndTheFirstFrameIsOnTheRightLine(string first)
+        {
+            CelestialBody mun = InstallMun();
+            List<TrajectoryPoint> frames = Coast();
+            Recording lander = Lander(frames, anchorWasAGhostOnItsLine: true);
+            TrackSection section = lander.TrackSections[0];
+            RecordingTree tree = TreeOf(lander);
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            var positioner = new ParsekFlightGhostPositioner(null);
+            double ut = frames[3].ut + 0.5 * Step;
+            TrajectoryPoint offset = section.frames.Single(p => Math.Abs(p.ut - ut) < 1e-9);
+            var d = new Vector3d(offset.latitude, offset.longitude, offset.altitude);
+            Vector3d truth = World(OnOrbit(ut, lift: 20.0));
+
+            bool Resolve(string reader, out Vector3d at)
+            {
+                bool ok;
+                if (reader == "flight")
+                {
+                    ok = positioner.TryResolveRecordedRelativeAnchorPose("lander", "mothership", 0, ut,
+                        out ParsekFlight.RelativeAnchorPose flight);
+                    at = flight.worldPos + d;
+                }
+                else if (reader == "map")
+                {
+                    ok = RecordedRelativeAnchorPoseResolver.TryResolveSectionAnchorPose(lander, section, ut,
+                        out AnchorPose map);
+                    at = map.WorldPos + d;
+                }
+                else
+                {
+                    ok = RelativeAnchorResolver.TryResolveAnchorPose(Context(tree, arc: true), "lander", ut,
+                        new HashSet<string>(StringComparer.Ordinal), out AnchorPose child, out _);
+                    at = child.WorldPos;
+                }
+                return ok;
+            }
+
+            for (int i = 0; i < 500; i++)
+                Assert.False(Resolve(first, out _));
+            Assert.DoesNotContain(logLines, l => l.Contains("measuredFrom="));
+
+            Recording mothership = Mothership(frames);
+            mothership.TreeId = tree.Id;
+            tree.Recordings[mothership.RecordingId] = mothership;
+            foreach (string reader in new[] { first, "flight", "map", "child" })
+            {
+                Assert.True(Resolve(reader, out Vector3d at), reader);
+                Assert.InRange((at - truth).magnitude, 0.0, 0.005);
+            }
+            Assert.Single(logLines, l => l.Contains("measuredFrom=line"));
+        }
+
         private static readonly MethodInfo AllocatedBytesMethod = typeof(GC).GetMethod(
             "GetAllocatedBytesForCurrentThread", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
 

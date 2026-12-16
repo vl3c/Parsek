@@ -16,11 +16,14 @@ id = "MRW-17-rewatch-undock-no-bob-mun"
 # WHAT IT READS:
 #   1. `[GhostNearVessel] sample ghostRec=bce61cff...` once per frame from the lander's spawn to
 #      UT 3403050, at 1x to 3403003 and at 10x after it: the drawn ghost minus the real lander,
-#      radial / along / cross. The size of the swing is read by harness/tools/ghost_near_vessel.py
-#      (a regex cannot). Flown 2026-12-16: each 3 s pair bowed 1.31 m on the DLL before the fix
-#      (2026-12-16_1935) and 0.000 m with it (2026-12-16_2002). The tool's one number over the
-#      whole log is larger (1.62 and 0.48 m): the ship pushes with RCS from 3403004.64, and the pair
-#      before that push keeps the straight line.
+#      radial / along / cross. `ghostPairBow` gates it (harness/lib/ghostbow.py): none of the 11
+#      pairs of samples from 3402969.162 may bow more than 0.3 m. Over the two flights below that
+#      reads 1.28 to 1.30 m in every pair before the fix and 0.000 m after it; the ship's own
+#      small push in there (0.53 m over the stretch) does not show within a pair.
+#      harness/tools/ghost_near_vessel.py prints the swing. Flown 2026-12-16 on the DLL before the
+#      fix (2026-12-16_1935) and with it (2026-12-16_2002). The tool's one number over the whole
+#      log is larger than the bow (1.62 and 0.48 m): the ship pushes with RCS from 3403004.64, and
+#      the pair before that push keeps the straight line.
 #   2. op=stop restores the folder and careerCompare is clean.
 #
 # Fast-lane checklist: one host, one jump 17 s before the undock, 63 s at 1x (a warp thins the
@@ -75,6 +78,7 @@ pairs = [ { reference = "mrw17-ref", candidate = "mrw17-after" } ]
 minCompared = { kerbals = 1, vessels = 1 }
 
 [expectations.logContracts]
+ghostPairBow = [ { ghost = "bce61cff83dd494ab21f6b6cb130b41d", fromUT = 3402969.162, pairSeconds = 3.0, pairs = 11, minMeasured = 8, maxRadialM = 0.3 } ]
 required = [
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   # 1. Samples of the ship's ghost beside a real vessel, early and late in the 36 s.

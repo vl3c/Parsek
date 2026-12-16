@@ -120,13 +120,19 @@ namespace Parsek
                 return false;
             }
 
-            return RelativeAnchorResolver.TryResolveAnchorPose(
+            bool resolved = RelativeAnchorResolver.TryResolveAnchorPose(
                 RelativeAnchorCoastArc.ContextForSection(context, section),
                 section.anchorRecordingId.Trim(),
                 ut,
                 new HashSet<string>(StringComparer.Ordinal),
                 out pose,
                 out failure);
+            return RelativeAnchorCoastArc.AnswerChanged(context, section, resolved,
+                    out RelativeAnchorResolverContext settled)
+                ? RelativeAnchorResolver.TryResolveAnchorPose(
+                    settled, section.anchorRecordingId.Trim(), ut,
+                    new HashSet<string>(StringComparer.Ordinal), out pose, out failure)
+                : resolved;
         }
 
         internal static bool TryFindFocusRecording(

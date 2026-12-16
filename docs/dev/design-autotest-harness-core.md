@@ -354,6 +354,8 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 #   expected = ["Decoupled:launchClamp1", ...]
 #   acceptableExtraGroups = [ { part = "R8winglet", types = ["Decoupled", "Destroyed"] } ]
 # RF-9 carries it (hlib.evaluate_forwarded_seeds).
+# ghostPairBow (optional) gates how far a ghost bows off the line between its recorded samples,
+# from the [GhostNearVessel] lines. MRW-17 carries it; keys and rule in harness/lib/ghostbow.py.
 # allowedAnomalies belongs in the [expectations] table ABOVE, not here. See the note
 # there; a bare key at this point in the file binds to logContracts and is never read.
 # [expectations.perRecording] terminalState / endUT / predictedTail / mergeState -> reserved

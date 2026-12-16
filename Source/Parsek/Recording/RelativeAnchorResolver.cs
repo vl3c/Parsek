@@ -1603,19 +1603,22 @@ namespace Parsek
                     out pose,
                     out failure);
             }
-            if (!TryResolveRelativeSectionAnchorPose(
-                    RelativeAnchorCoastArc.ContextForSection(context, section),
-                    recording,
-                    section,
-                    sectionIndex,
-                    ut,
-                    visited,
-                    out AnchorPose parentPose,
-                    out string anchorRecordingId,
-                    out failure))
-            {
+            bool anchorResolved = TryResolveRelativeSectionAnchorPose(
+                RelativeAnchorCoastArc.ContextForSection(context, section),
+                recording,
+                section,
+                sectionIndex,
+                ut,
+                visited,
+                out AnchorPose parentPose,
+                out string anchorRecordingId,
+                out failure);
+            if (RelativeAnchorCoastArc.AnswerChanged(context, section, anchorResolved,
+                    out RelativeAnchorResolverContext settled))
+                anchorResolved = TryResolveRelativeSectionAnchorPose(settled, recording, section, sectionIndex, ut,
+                    visited, out parentPose, out anchorRecordingId, out failure);
+            if (!anchorResolved)
                 return false;
-            }
 
             if (!TryInterpolateRelativeFrame(
                     section.frames,
