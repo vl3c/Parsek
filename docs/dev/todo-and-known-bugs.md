@@ -35,6 +35,14 @@ Owed: (1) lane GFR-1 (frame time at 300 m against 2.3 km, 1 and 4 burning ghosts
 
 ---
 
+## ~~REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM~~: a rewind or Re-Fly could fail to start because another program was reading its fresh save copy [FILED and FIXED 2026-12-16 from two failed 1.0.5 release test runs, branch `fix-rewind-save-lock-retry` (1.0.5); xUnit `FileIOUtilsInPlaceSaveTests`; rewind, small]
+
+What: Rewind-to-Launch and Re-Fly copy a save to the saves root and rewrite it in place a moment later. Stock `ConfigNode.Save` opens the file with `FileShare.None`, so a reader that another program has on the fresh copy fails the open with a sharing violation. In the game the rewind then does not start, with only an Error line in KSP.log. Not seen in a player log; found because the full xUnit suite lost one test in each of two runs (`ReFlySaveScrubTests`, `RewindLoggingTests`), and console logs under `logs/console` carry the same exception since 2026-12-05.
+
+Evidence: a PowerShell loop with no Parsek code (write, read, reopen with `FileShare.None`) was refused 36 times in 6000 on the owner's PC, 52 in 6000 with a `.txt` name, and free again after 10 to 18 ms each. The Windows Restart Manager named no holding process, so the program is not identified.
+
+Fix: `FileIOUtils.SaveConfigNodeInPlace` retries only a sharing or lock violation, 10 attempts 25 ms apart (at most 225 ms), and logs one Info line when a retry was needed. It is used at the three in-place writes (`RewindLauncher.PreProcessRewindSave` twice, the Re-Fly quicksave scrub). Any other failure, and a lock that outlasts the attempts, is thrown as before.
+
 ## ROUTES-FINISH-1-0-6: finish and prove supply routes as a complete game mechanic (the 1.0.6 work) [FILED 2026-12-16 from the owner's messages of 11:40Z and 12:14Z; OPEN, item A1 planned (`docs/dev/plans/plan-route-warp-catch-up.md`) and not built, build owed for C3, the rest is test flights and play; owner decisions of section C taken 2026-12-16; logistics, medium]
 
 What: the owner's scope for 1.0.6 (2026-12-16, 11:40Z): check and validate in practice the advanced supply route features: the route structure and trimming; complete routes that can be watched and that launch in the correct windows and at the correct intervals; delivery that is visually in step with the destination vessel. Plus whatever else is needed "so logistics / routes are fully finished and reliable". This entry is the one list for that work. No CHANGELOG section named 1.0.6 exists yet: 1.0.5 is unreleased, so entries keep going under 1.0.5 until the owner says otherwise.
