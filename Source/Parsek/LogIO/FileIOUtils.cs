@@ -434,9 +434,10 @@ namespace Parsek
         /// copies in the saves root). <c>ConfigNode.Save</c> opens its file with
         /// <c>FileShare.None</c>, so any reader another program has on the fresh copy (a virus
         /// scanner, an indexer, a backup tool) fails the open with a sharing violation, usually
-        /// for about 10 ms. Only that failure is retried, and it happens before the file is
-        /// truncated; every other exception, and a lock that outlives the attempts, is thrown
-        /// unchanged. Blocks the calling thread for at most
+        /// for about 10 ms. Only that failure is retried, and every attempt writes the whole file
+        /// (on Windows a refused open leaves the file as it was; Mono on Linux has already emptied
+        /// it). Every other exception, and a lock that outlives the attempts, is thrown unchanged.
+        /// Blocks the calling thread for at most
         /// (<see cref="InPlaceSaveMaxAttempts"/> - 1) * <see cref="InPlaceSaveRetryMs"/> ms.
         /// </summary>
         internal static void SaveConfigNodeInPlace(
