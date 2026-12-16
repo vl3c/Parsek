@@ -149,23 +149,20 @@ namespace Parsek
             Vector3d pos;
             if (!host.Positioner.TryComputeLateUpdateSplineWorldPosition(e, out pos))
             {
-                Vector3d posBefore = e.bodyBefore.GetWorldSurfacePosition(
-                    e.latBefore, e.lonBefore, e.altBefore);
-                Vector3d posAfter = e.bodyAfter.GetWorldSurfacePosition(
-                    e.latAfter, e.lonAfter, e.altAfter);
                 if (!ParsekFlight.allowPointHermiteInterpolation(
                         false,
                         splineApplied: false,
                         allowNormalPlaybackHermite: ParsekFlight.NormalPlaybackPointHermiteEnabled,
                         out _))
                 {
-                    if (!e.coastArc
-                        || !CoastArc.TryEvaluate(posBefore, posAfter, e.pointDeltaTimeSeconds, e.t,
-                            ParsekFlight.ReadCoastArcBody(e.bodyBefore), out pos))
-                        pos = Vector3d.Lerp(posBefore, posAfter, e.t);
+                    pos = ParsekFlightGhostPositioner.ResolvePointPairPosition(e);
                 }
                 else
                 {
+                    Vector3d posBefore = e.bodyBefore.GetWorldSurfacePosition(
+                        e.latBefore, e.lonBefore, e.altBefore);
+                    Vector3d posAfter = e.bodyAfter.GetWorldSurfacePosition(
+                        e.latAfter, e.lonAfter, e.altAfter);
                     double hermiteMaxDeviationMeters =
                         ParsekFlightGhostPositioner.ComputePointHermiteMaxDeviationMeters(posBefore, posAfter);
                     if (!TrajectoryMath.TryInterpolateWorldHermite(

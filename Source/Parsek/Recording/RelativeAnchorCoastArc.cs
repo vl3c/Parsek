@@ -19,11 +19,19 @@ namespace Parsek
         // Samples where the two lines are closer than this say nothing.
         internal const double MinEvidenceMeters = 0.1;
         private const int MaxProbedSamples = 64;
+        // An anchor that does not resolve gives no answer to keep. The section is asked again after
+        // this many calls, then after twice as many each time up to the maximum.
+        internal const int FirstRetryCalls = 64;
+        internal const int MaxRetryCalls = 4096;
 
         private sealed class Verdict
         {
             internal int FrameCount;
             internal bool StraightLine;
+            // False while no sample gave evidence and some did not resolve.
+            internal bool Settled;
+            internal int RetryCalls;
+            internal int CallsToRetry;
         }
 
         private static readonly ConditionalWeakTable<List<TrajectoryPoint>, Verdict> verdicts =
@@ -32,7 +40,8 @@ namespace Parsek
         /// <summary>
         /// The context to resolve <paramref name="section"/>'s anchor with:
         /// <paramref name="context"/> itself, or the same without the arc when the section's
-        /// offsets were measured from the straight line. Measured once per section.
+        /// offsets were measured from the straight line. Measured once per section, or again later
+        /// (<see cref="FirstRetryCalls"/>) while the anchor cannot be resolved.
         /// </summary>
         internal static RelativeAnchorResolverContext ContextForSection(
             RelativeAnchorResolverContext context, TrackSection section)
@@ -49,66 +58,89 @@ namespace Parsek
                     && section.environment != SegmentEnvironment.Approach))
                 return context;
 
-            // A section still being recorded grows; a verdict holds until it has doubled.
-            if (!verdicts.TryGetValue(section.frames, out Verdict verdict)
-                || section.frames.Count >= verdict.FrameCount * 2
-                || section.frames.Count < verdict.FrameCount)
+            if (!verdicts.TryGetValue(section.frames, out Verdict verdict))
             {
-                verdict = new Verdict
-                {
-                    FrameCount = section.frames.Count,
-                    StraightLine = WasMeasuredFromStraightLine(context, section),
-                };
-                verdicts.Remove(section.frames);
+                verdict = new Verdict();
                 verdicts.Add(section.frames, verdict);
+            }
+            // A section still being recorded grows; a verdict holds until it has doubled.
+            if (section.frames.Count >= verdict.FrameCount * 2 || section.frames.Count < verdict.FrameCount)
+            {
+                verdict.FrameCount = section.frames.Count;
+                verdict.RetryCalls = FirstRetryCalls;
+                Measure(context, section, verdict);
+            }
+            else if (!verdict.Settled && --verdict.CallsToRetry <= 0)
+            {
+                verdict.RetryCalls = Math.Min(verdict.RetryCalls * 2, MaxRetryCalls);
+                Measure(context, section, verdict);
             }
             return verdict.StraightLine ? context.WithoutCoastArc() : context;
         }
 
-        private static bool WasMeasuredFromStraightLine(RelativeAnchorResolverContext context, TrackSection section)
+        private static void Measure(RelativeAnchorResolverContext context, TrackSection section, Verdict verdict)
         {
             RelativeAnchorResolverContext arcContext = context.ForCoastArcProbe(withArc: true);
             RelativeAnchorResolverContext lineContext = context.ForCoastArcProbe(withArc: false);
             string anchorRecordingId = section.anchorRecordingId.Trim();
             int count = Math.Min(section.frames.Count, section.bodyFixedFrames.Count);
             int stride = Math.Max(1, (count + MaxProbedSamples - 1) / MaxProbedSamples);
+            var visited = new HashSet<string>(StringComparer.Ordinal);
             int evidence = 0;
+            int unresolved = 0;
             double arcMiss = 0.0;
             double lineMiss = 0.0;
             for (int i = 0; i < count; i += stride)
             {
                 TrajectoryPoint offset = section.frames[i];
                 TrajectoryPoint shadow = section.bodyFixedFrames[i];
-                if (Math.Abs(offset.ut - shadow.ut) > 1e-6
-                    || !TryResolve(arcContext, anchorRecordingId, offset.ut, out AnchorPose arc)
-                    || !TryResolve(lineContext, anchorRecordingId, offset.ut, out AnchorPose line)
-                    || !((arc.WorldPos - line.WorldPos).magnitude > MinEvidenceMeters))
+                if (Math.Abs(offset.ut - shadow.ut) > 1e-6)
+                    continue;
+                if (!TryResolve(arcContext, anchorRecordingId, offset.ut, visited, out AnchorPose arc)
+                    || !TryResolve(lineContext, anchorRecordingId, offset.ut, visited, out AnchorPose line))
+                {
+                    unresolved++;
+                    continue;
+                }
+                if (!((arc.WorldPos - line.WorldPos).magnitude > MinEvidenceMeters))
                     continue;
                 Vector3d drawn = context.AbsoluteWorldPositionResolver(shadow);
                 double arcError = (Compose(arc, offset) - drawn).magnitude;
                 double lineError = (Compose(line, offset) - drawn).magnitude;
                 if (double.IsNaN(arcError) || double.IsNaN(lineError))
+                {
+                    unresolved++;
                     continue;
+                }
                 evidence++;
                 arcMiss += arcError;
                 lineMiss += lineError;
             }
 
             bool straightLine = evidence > 0 && lineMiss < arcMiss;
-            if (evidence > 0)
+            verdict.StraightLine = straightLine;
+            verdict.Settled = evidence > 0 || unresolved == 0;
+            verdict.CallsToRetry = verdict.RetryCalls;
+            if (!verdict.Settled)
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "coast arc anchor line not known yet: focusRecordingId={0} anchorRecordingId={1} " +
+                    "sectionStartUT={2:F2} unresolved={3} retryAfterCalls={4}",
+                    context.FocusRecordingId ?? "(none)", anchorRecordingId, section.startUT,
+                    unresolved, verdict.RetryCalls));
+            else if (evidence > 0)
                 ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                     "coast arc anchor line: focusRecordingId={0} anchorRecordingId={1} sectionStartUT={2:F2} " +
                     "measuredFrom={3} samples={4} meanMissArcM={5:F3} meanMissLineM={6:F3}",
                     context.FocusRecordingId ?? "(none)", anchorRecordingId, section.startUT,
                     straightLine ? "line" : "arc", evidence, arcMiss / evidence, lineMiss / evidence));
-            return straightLine;
         }
 
         private static bool TryResolve(RelativeAnchorResolverContext context, string anchorRecordingId, double ut,
-            out AnchorPose pose)
+            HashSet<string> visited, out AnchorPose pose)
         {
+            visited.Clear();
             return RelativeAnchorResolver.TryResolveAnchorPose(context, anchorRecordingId, ut,
-                new HashSet<string>(StringComparer.Ordinal), out pose, out _);
+                visited, out pose, out _);
         }
 
         private static Vector3d Compose(AnchorPose anchor, TrajectoryPoint offset)

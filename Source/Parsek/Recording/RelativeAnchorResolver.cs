@@ -392,6 +392,9 @@ namespace Parsek
             double ut,
             bool bound)
         {
+            // Runs on every anchor resolve: build neither the key nor the text when nothing prints.
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
             string anchorRecordingId = recording.RecordingId ?? "(none)";
             string focus = context.FocusRecordingId ?? "(none)";
             ParsekLog.VerboseRateLimited(
@@ -1933,8 +1936,8 @@ namespace Parsek
             // The curve the anchor's own ghost is drawn on for the same pair.
             if (coastScope.IsCoast && context.CoastArcBodies != null
                 && context.CoastArcBodies(before.bodyName, out CoastArcBody coastBody)
-                && CoastArc.IsCoastPair(frames, cachedIndex, before, after, coastScope, coastBody,
-                    context.AbsoluteWorldPositionResolver, out _)
+                && CoastArc.IsCoastPair(coastScope, cachedIndex, before, after, beforeWorld, afterWorld,
+                    coastBody, context.AbsoluteWorldPositionResolver, out _)
                 && CoastArc.TryEvaluate(beforeWorld, afterWorld, after.ut - before.ut, t, coastBody,
                     out Vector3d arcPosition))
                 worldPos = arcPosition;

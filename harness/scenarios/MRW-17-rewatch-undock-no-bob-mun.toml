@@ -44,15 +44,16 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
   { cmd = "SaveGame",   args = { name = "mrw17-ref" },                                           expect = "OK", budget = 120 },
+  # The measuring line. Before the rewatch, because the seam refuses SetSetting during it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" },                  expect = "OK" },
   { cmd = "Rewatch",    args = { op = "start", tree = "f03dbc4a7d8c40398dacc4bf079a8d64" }, label = "rw", expect = "OK", budget = 420 },
   # 17 s before the undock at 3402957.18.
   { cmd = "Rewatch",    args = { op = "jump", ut = "3402940" },                       label = "j1",  expect = "OK", budget = 300 },
-  # The measuring line, only for the stretch it is read on.
-  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" },                  expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "3403003", maxRate = "1" },                     label = "w1",  expect = "OK", budget = 180 },
-  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" },                 expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "3403050", maxRate = "10" },                    label = "w10", expect = "OK", budget = 120 },
   { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
   { cmd = "Rewatch",    args = { op = "stop" },                                       label = "out", expect = "OK", budget = 420 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" },                 expect = "OK" },
   { cmd = "SaveGame",   args = { name = "mrw17-after" },                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                        expect = "OK" },
 ]

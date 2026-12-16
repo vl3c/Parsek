@@ -30,16 +30,17 @@ namespace Parsek
     /// </summary>
     internal readonly struct CoastArcScope
     {
-        internal readonly bool IsCoast;
-        internal readonly double FirstUT;
-        internal readonly double LastUT;
+        // The section's own body-fixed samples. The pair and its neighbours are read here, never
+        // from the list a caller interpolates: a flat point list can hold another section's
+        // anchor-local metres at this section's first or last UT.
+        internal readonly List<TrajectoryPoint> Samples;
 
-        private CoastArcScope(double firstUT, double lastUT)
+        private CoastArcScope(List<TrajectoryPoint> samples)
         {
-            IsCoast = true;
-            FirstUT = firstUT;
-            LastUT = lastUT;
+            Samples = samples;
         }
+
+        internal bool IsCoast => Samples != null;
 
         internal static CoastArcScope ForSection(TrackSection section)
         {
@@ -53,12 +54,12 @@ namespace Parsek
                 : null;
             return own == null || own.Count < 3
                 ? default(CoastArcScope)
-                : new CoastArcScope(own[0].ut, own[own.Count - 1].ut);
+                : new CoastArcScope(own);
         }
 
         /// <summary>
         /// The scope for a reader of the flat point list: only an ABSOLUTE section's samples sit
-        /// in that list as body-fixed points, neighbours included.
+        /// in that list as body-fixed points.
         /// </summary>
         internal static CoastArcScope ForFlatPoints(List<TrackSection> sections, double ut)
         {
@@ -70,7 +71,8 @@ namespace Parsek
 
         internal bool Contains(TrajectoryPoint point)
         {
-            return IsCoast && point.ut >= FirstUT - 1e-6 && point.ut <= LastUT + 1e-6;
+            return IsCoast && point.ut >= Samples[0].ut - 1e-6
+                && point.ut <= Samples[Samples.Count - 1].ut + 1e-6;
         }
     }
 
@@ -115,20 +117,21 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether the pair (<paramref name="before"/>, <paramref name="after"/>) of
-        /// <paramref name="frames"/> is drawn on its arc: both samples inside
-        /// <paramref name="scope"/>, one body, a dip of at least <see cref="MinSagMeters"/>, and
-        /// the measured acceleration at each end that has a usable neighbour within
-        /// <see cref="MaxAccelerationDeviationFraction"/> of gravity (at least one end must have
-        /// one). The answer depends on the samples alone, so it is the same for every UT inside
-        /// the pair and for every reader. Pure.
+        /// Whether the pair (<paramref name="before"/>, <paramref name="after"/>) is drawn on its
+        /// arc: two neighbouring samples of <paramref name="scope"/>, one body, a dip of at least
+        /// <see cref="MinSagMeters"/>, and the measured acceleration at each end that has a usable
+        /// neighbour within <see cref="MaxAccelerationDeviationFraction"/> of gravity (at least one
+        /// end must have one). <paramref name="a"/> / <paramref name="b"/> are the two samples'
+        /// positions from <paramref name="worldPosition"/>. The answer depends on the samples
+        /// alone, so it is the same for every UT inside the pair and for every reader. Pure.
         /// </summary>
         internal static bool IsCoastPair(
-            List<TrajectoryPoint> frames,
+            CoastArcScope scope,
             int indexHint,
             TrajectoryPoint before,
             TrajectoryPoint after,
-            CoastArcScope scope,
+            Vector3d a,
+            Vector3d b,
             in CoastArcBody body,
             Func<TrajectoryPoint, Vector3d> worldPosition,
             out string reason)
@@ -144,8 +147,6 @@ namespace Parsek
                 reason = "pair-invalid";
                 return false;
             }
-            Vector3d a = worldPosition(before);
-            Vector3d b = worldPosition(after);
             Vector3d expected = Acceleration(body, (a + b) * 0.5, (b - a) / dt);
             double expectedMagnitude = expected.magnitude;
             if (!(expectedMagnitude * dt * dt * 0.125 >= MinSagMeters))
@@ -154,16 +155,17 @@ namespace Parsek
                 reason = "dip-below-threshold";
                 return false;
             }
-            int index = FindPairIndex(frames, indexHint, before.ut);
+            List<TrajectoryPoint> samples = scope.Samples;
+            int index = FindPairIndex(samples, indexHint, before, after);
             if (index < 0)
             {
-                reason = "pair-not-in-frames";
+                reason = "pair-not-in-section";
                 return false;
             }
 
             double limit = expectedMagnitude * MaxAccelerationDeviationFraction;
             bool hasEvidence = false;
-            if (index > 0 && TryMeasureAcceleration(frames[index - 1], before, after, scope, worldPosition,
+            if (index > 0 && TryMeasureAcceleration(samples[index - 1], before, after, worldPosition,
                     a, b, true, out Vector3d measured))
             {
                 if (!((measured - expected).magnitude <= limit))
@@ -173,7 +175,7 @@ namespace Parsek
                 }
                 hasEvidence = true;
             }
-            if (index + 2 < frames.Count && TryMeasureAcceleration(frames[index + 2], before, after, scope,
+            if (index + 2 < samples.Count && TryMeasureAcceleration(samples[index + 2], before, after,
                     worldPosition, a, b, false, out measured))
             {
                 if (!((measured - expected).magnitude <= limit))
@@ -212,13 +214,13 @@ namespace Parsek
         }
 
         private static bool TryMeasureAcceleration(TrajectoryPoint neighbour, TrajectoryPoint before,
-            TrajectoryPoint after, CoastArcScope scope, Func<TrajectoryPoint, Vector3d> worldPosition,
+            TrajectoryPoint after, Func<TrajectoryPoint, Vector3d> worldPosition,
             Vector3d a, Vector3d b, bool neighbourIsEarlier, out Vector3d measured)
         {
             measured = Vector3d.zero;
             double pairGap = after.ut - before.ut;
             double neighbourGap = neighbourIsEarlier ? before.ut - neighbour.ut : neighbour.ut - after.ut;
-            if (!scope.Contains(neighbour) || !(neighbourGap > MinNeighbourGapSeconds)
+            if (!(neighbourGap > MinNeighbourGapSeconds)
                 || !(pairGap > MinNeighbourGapSeconds)
                 || !string.Equals(neighbour.bodyName, before.bodyName, StringComparison.Ordinal))
                 return false;
@@ -231,26 +233,44 @@ namespace Parsek
             return true;
         }
 
-        private static int FindPairIndex(List<TrajectoryPoint> frames, int hint, double beforeUT)
+        // The index of before in samples when after is the next one there, else -1.
+        private static int FindPairIndex(List<TrajectoryPoint> samples, int hint, TrajectoryPoint before,
+            TrajectoryPoint after)
         {
-            if (frames == null)
-                return -1;
-            if (hint >= 0 && hint < frames.Count - 1 && frames[hint].ut == beforeUT)
+            if (IsPairAt(samples, hint, before, after))
                 return hint;
+            // The last sample at or before before.ut that has a successor.
             int low = 0;
-            int high = frames.Count - 2;
+            int high = samples.Count - 2;
+            int found = -1;
             while (low <= high)
             {
                 int mid = (low + high) / 2;
-                double ut = frames[mid].ut;
-                if (ut == beforeUT)
-                    return mid;
-                if (ut < beforeUT)
+                if (samples[mid].ut <= before.ut)
+                {
+                    found = mid;
                     low = mid + 1;
+                }
                 else
+                {
                     high = mid - 1;
+                }
             }
-            return -1;
+            return IsPairAt(samples, found, before, after) ? found : -1;
+        }
+
+        private static bool IsPairAt(List<TrajectoryPoint> samples, int index, TrajectoryPoint before,
+            TrajectoryPoint after)
+        {
+            return index >= 0 && index < samples.Count - 1
+                && IsSameSample(samples[index], before) && IsSameSample(samples[index + 1], after);
+        }
+
+        // Coordinates too, not only the time: an anchor-local offset can share a sample's UT.
+        private static bool IsSameSample(TrajectoryPoint sample, TrajectoryPoint point)
+        {
+            return sample.ut == point.ut && sample.latitude == point.latitude
+                && sample.longitude == point.longitude && sample.altitude == point.altitude;
         }
     }
 }
