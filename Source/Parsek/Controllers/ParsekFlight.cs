@@ -3789,6 +3789,12 @@ namespace Parsek
         internal bool IsWatchingGhost => watchMode.IsWatchingGhost;
         internal FlightCamera.Modes ResolveNearWatchAutoMode(Vessel v, FlightCamera.Modes stockMode)
             => watchMode != null ? watchMode.ResolveNearWatchAutoMode(v, stockMode) : stockMode;
+
+        /// <summary>Stock just wrote the flight camera's pivot (<see cref="FlightCameraTransformPatch"/>).</summary>
+        internal void OnStockCameraTransformWritten(FlightCamera cam) => watchMode?.OnStockCameraTransformWritten(cam);
+
+        /// <summary>The far watch changed its held camera frame with the view kept: the roll eases.</summary>
+        internal void ArmWatchCameraRollForFarWatch(string context) => watchMode?.ArmWatchCameraRoll(context);
         internal int WatchedRecordingIndexForDiagnostics => watchMode != null
             ? watchMode.WatchedRecordingIndex
             : -1;

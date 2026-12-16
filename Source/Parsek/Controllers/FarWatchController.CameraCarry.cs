@@ -96,6 +96,7 @@ namespace Parsek
         private bool droneFrameHoldActive;
         private FlightCamera.Modes droneFrameHoldStartFrame;
         private bool holdStartCarryPending;
+        private bool holdCarryEasesRoll; // a near-ground flip under the hold, not its start
         // Free near the ground holds the horizon frame, as stock does below 2 km (IsNearGroundForFree).
         private bool freeNearGround;
         private string lastHeldDroneFrameKey;
@@ -192,6 +193,7 @@ namespace Parsek
                 // Stock picked another frame than the held one: the view on screen is carried into
                 // the held frame on the next camera tick, so the hold's start does not swing it.
                 holdStartCarryPending = stockMode != startHeld;
+                holdCarryEasesRoll = false;
             }
             if (droneFrameHoldActive)
             {
@@ -205,7 +207,10 @@ namespace Parsek
                         near, heightM, watchMode));
                     // In Free the frame changes here: the view on screen is carried into it.
                     if (watchMode == WatchCameraMode.Free)
+                    {
+                        holdCarryEasesRoll = !holdStartCarryPending;
                         holdStartCarryPending = true;
+                    }
                 }
             }
             FlightCamera.Modes held;
@@ -631,6 +636,8 @@ namespace Parsek
             Vessel active = FlightGlobals.ActiveVessel;
             if (pivot == null || active == null || !CameraDrone.Is(active))
                 return;
+            if (holdCarryEasesRoll)
+                host.ArmWatchCameraRollForFarWatch("near-ground");
             Vector3 offset = cam.transform.position - pivot.position;
             FarWatchCameraFrame frame;
             string autoMode;
