@@ -327,7 +327,7 @@ namespace Parsek
         /// <c>&lt;suffix&gt;.bak.</c> with the trailing dot. The copy only exists between the two
         /// moves of <see cref="ReplaceDestination"/> and is deleted on success.
         /// </summary>
-        private const string SwapBackupExtensionPrefix = ".bak.";
+        internal const string SwapBackupExtensionPrefix = ".bak.";
 
         /// <summary>
         /// TEST SEAM ONLY - always <c>false</c> in the game. When set, <see cref="ReplaceDestination"/>

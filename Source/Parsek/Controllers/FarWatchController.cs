@@ -1508,6 +1508,7 @@ namespace Parsek
             if (body == null)
             {
                 winSkips++;
+                HoldUnwrittenFollow("no-body", index);
                 return;
             }
             LogRecordingBodyMatch(index, body.bodyName, recordingBody,
@@ -1518,7 +1519,8 @@ namespace Parsek
             {
                 // The watch's first follow tick has no previous sample, so its velocity would be
                 // only the body's rotation: keep the sample and write from the next tick, which
-                // has a real finite difference (the drone coasts one tick beside the ship).
+                // has a real finite difference. The drone coasts that tick beside the ship, or keeps
+                // its hold point: on its arc it would fall the tick, kilometres at a high warp.
                 followSampled = true;
                 prevR = r;
                 prevUT = ut;
@@ -1531,6 +1533,8 @@ namespace Parsek
                     "follow seeded body={0} droneBody={1} hop={2} rec=#{3}; the first write follows next tick",
                     body.bodyName, droneBody ?? "(none)",
                     FarWatchDecisions.IsCrossBodyWrite(droneBody, body.bodyName), index));
+                if (surfaceHeld)
+                    WriteHoldPoint();
                 return;
             }
             // vSrf reads the follow body's own rotation; the finite difference is corrected by
@@ -1618,13 +1622,17 @@ namespace Parsek
 
             ApplyFloor(body, ref world, ref vObt, vSrf, r);
 
-            CameraDroneStateCheck check = CameraDrone.ValidateState(world - body.position, vObt, body.Radius, body.gravParameter);
+            // The write makes the same change, so the check judges the state that is written.
+            Vector3d heldVObt = vObt;
+            CameraDrone.MakeHoldable(world - body.position, ref heldVObt, body.gravParameter);
+            CameraDroneStateCheck check = CameraDrone.ValidateState(world - body.position, heldVObt, body.Radius, body.gravParameter);
             if (check != CameraDroneStateCheck.Valid)
             {
                 invalidStreak++;
                 winSkips++;
                 ParsekLog.WarnRateLimited(DroneTag, "far-watch-invalid-state",
                     string.Format(ic, "invalid drone state check={0} streak={1} rec=#{2}", check, invalidStreak, index), 5.0);
+                HoldUnwrittenFollow("invalid-state", index);
                 if (invalidStreak >= InvalidStatesToEnd)
                     RequestEnd(FarWatchEndReason.InvalidState);
                 return;
@@ -1647,6 +1655,7 @@ namespace Parsek
             if (CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude))
             {
                 winWrites++;
+                ReleaseHoldOnFollowWrite(index);
                 if (jump)
                 {
                     followJumpPending = false;

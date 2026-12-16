@@ -1110,6 +1110,7 @@ namespace Parsek.Tests
         [InlineData(WatchEndWarp.ReasonGhostRetired)]
         [InlineData(WatchEndWarp.ReasonLoopUnitLeft)]
         [InlineData(WatchEndWarp.ReasonReFlySuppressed)]
+        [InlineData(WatchEndWarp.ReasonSwitchFailed)]
         [InlineData(WatchEndWarp.ReasonGhostSpawned)]   // owner rulings 2026-12-01 11:25Z / 11:29Z
         public void NearExit_EndOnTheShip_ResetsTo1x(string reason)
         {

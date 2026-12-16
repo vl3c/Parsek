@@ -2755,7 +2755,8 @@ namespace Parsek
             // Memory's lists are final: collect files no save and no memory names
             // (design-load-restores-the-save.md 4.5; rate-limited in-session).
             ctx.Phase = "file-collection";
-            ParsekFileCollector.RunAtLoad(earlyLoadKind, coldBranch: coldBranch, scenario: this);
+            ParsekFileCollector.RunAtLoad(earlyLoadKind, coldBranch: coldBranch, scenario: this,
+                rewatchActive: RewatchSession.IsActive);
 
             ctx.Phase = "vessel-names-apply";
             VesselNameStore.RunSpawnLinkBackfill(vesselNamesReason);

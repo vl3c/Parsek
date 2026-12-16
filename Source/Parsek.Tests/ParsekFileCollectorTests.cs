@@ -1054,6 +1054,32 @@ namespace Parsek.Tests
                 ParsekFileCollector.DecideSkipAtLoad((EarlyLoadKind)kind, cold, rewinding, journalOpen, now, lastRun));
         }
 
+        // catches: a collection inside a Mission Rewatch visit, whose moves keep the files' old
+        // times and once made the crash recovery give the save up (design-mission-rewatch.md 6.4).
+        [Fact]
+        public void RunAtLoad_SkipsWhileARewatchIsActive_AndRunsAtItsColdReturn()
+        {
+            string dir = NewSaveDir("rewatch");
+            Write(dir, "persistent.sfs", ParsekScenarioText(RecordingNode("rec-a")));
+            AddMemoryRecording("rec-a");
+            ParsekFileCollector.RealtimeClockForTesting = () => 5000.0;
+            var skipped = ParsekFileCollector.RunAtLoad(EarlyLoadKind.InSession, coldBranch: false, scenario: null, rewatchActive: true);
+            Assert.Equal("rewatch", skipped.SkipReason);
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]") && l.Contains("Collection skipped reason=rewatch"));
+            Assert.True(ParsekFileCollector.RunAtLoad(EarlyLoadKind.Cold, coldBranch: true, scenario: null, rewatchActive: false).Ran);
+        }
+
+        // The cold return ends the visit (OnScenarioLoad sets Idle) before the collector reads it.
+        [Fact]
+        public void Wiring_OnLoadPassesTheRewatchStateAfterTheReturnEndedIt()
+        {
+            string src = ParsekScenarioSourceFiles.ReadText(Path.GetFullPath(Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "Parsek", "ParsekScenario.cs")));
+            int ended = src.IndexOf("RewatchSession.OnScenarioLoad(", StringComparison.Ordinal);
+            int collect = src.IndexOf("rewatchActive: RewatchSession.IsActive", StringComparison.Ordinal);
+            Assert.True(ended > 0 && collect > ended, "ended=" + ended + " collect=" + collect);
+        }
+
         [Fact]
         public void RunAtLoad_InSession_RateLimitedTenMinutesAfterAnyRun()
         {

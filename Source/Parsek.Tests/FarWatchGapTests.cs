@@ -433,6 +433,124 @@ namespace Parsek.Tests
             Assert.DoesNotContain("TryResolvePlaybackWorldPosition", follow);
         }
 
+        // catches: A2 of the 2026-12-15 review, a follow tick that writes nothing leaving the drone to
+        // fall, and a hold released before a write resumes (it would fall a tick and hold lower).
+        [Fact]
+        public void FollowTickThatWritesNothing_HoldsTheDrone_AndOnlyAWriteReleasesIt()
+        {
+            string main = Read("Controllers/FarWatchController.cs");
+            string gaps = Read("Controllers/FarWatchController.Gaps.cs");
+            string follow = Body(main, "private void TickFollow()");
+            int noBody = follow.IndexOf("HoldUnwrittenFollow(\"no-body\", index);", StringComparison.Ordinal);
+            int invalid = follow.IndexOf("HoldUnwrittenFollow(\"invalid-state\", index);", StringComparison.Ordinal);
+            int end = follow.IndexOf("RequestEnd(FarWatchEndReason.InvalidState);", StringComparison.Ordinal);
+            int write = follow.IndexOf("CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude)", StringComparison.Ordinal);
+            int release = follow.IndexOf("ReleaseHoldOnFollowWrite(index);", StringComparison.Ordinal);
+            Assert.True(noBody >= 0 && noBody < invalid && invalid < end && end < write && write < release);
+            string resolve = Body(gaps, "private bool TryResolveFollowTarget(");
+            Assert.Contains("HoldUnwrittenFollow(\"no-position\", index);", resolve);
+            Assert.DoesNotContain("surfaceHeld = false;", resolve);
+            string hold = Body(gaps, "private void HoldUnwrittenFollow(");
+            int decide = hold.IndexOf("FarWatchGapDecisions.DecideUnwrittenFollowHold(", StringComparison.Ordinal);
+            int set = hold.IndexOf("SetHoldPoint(body, ", StringComparison.Ordinal);
+            Assert.True(decide >= 0 && decide < set);
+        }
+
+        [Theory]
+        // Landed ghosts: the drone stands 20 m up at the ground's turning speed, periapsis deep in the body.
+        [InlineData(-199000.0, 20.0, 0.0, 1.63, 0.02, true)]
+        [InlineData(-12900.0, 20.0, 0.0, 0.049, 0.02, true)]
+        [InlineData(-599000.0, 1000.0, -5.0, 9.81, 0.02, true)]
+        // Under the ground already, and an orbit that cannot be read.
+        [InlineData(-199000.0, -3.0, 0.0, 1.63, 0.02, true)]
+        [InlineData(double.NaN, double.NaN, double.NaN, 1.63, 0.02, true)]
+        // A safe orbit, however low, at any warp.
+        [InlineData(8000.0, 8000.0, 0.0, 1.63, 0.02, false)]
+        [InlineData(1.0, 5000.0, -50.0, 1.63, 2000.0, false)]
+        // High on an arc that comes down: the drone coasts beside the ghost, unless a warped tick reaches the ground.
+        [InlineData(-400000.0, 100000.0, -500.0, 1.63, 0.02, false)]
+        [InlineData(-400000.0, 5000.0, 300.0, 1.63, 0.02, false)]
+        [InlineData(-400000.0, 5000.0, 0.0, 1.63, 2.0, false)]
+        [InlineData(-400000.0, 5000.0, 0.0, 1.63, 100.0, true)]
+        public void UnwrittenFollowHold_OnlyWhenTheGroundIsNearAndTheArcComesDown(double periapsisM, double clearanceM,
+            double vUp, double g, double tickS, bool expected)
+        {
+            Assert.Equal(expected, FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisM,
+                FarWatchGapDecisions.SecondsToFall(clearanceM, vUp, g), tickS));
+        }
+
+        // catches: the drone held where stock has already carried it this tick, which beside a landed
+        // ghost at a high warp is far under the ground.
+        [Theory]
+        // Landed ghost, 1x: 20 m up stays 20 m up; a few mm of fall are taken back.
+        [InlineData(3020.0, 3000.0, false, 1.63, 0.02, 3020.000326)]
+        [InlineData(3500.0, 3000.0, false, 1.63, 0.02, 3500.0)]
+        // 100x (2 s a tick) and 10,000x (200 s a tick, 32 km of fall): the floor, 1 km at most.
+        [InlineData(3016.0, 3000.0, false, 1.63, 2.0, 3023.26)]
+        [InlineData(-29600.0, 3000.0, false, 1.63, 200.0, 4000.0)]
+        [InlineData(-29600.0, -1200.0, false, 1.63, 200.0, -200.0)]
+        // Over an ocean the floor stands on the sea.
+        [InlineData(-29600.0, -1200.0, true, 9.81, 200.0, 1000.0)]
+        public void UnwrittenHold_NeverStandsUnderTheFloor(double altitudeM, double terrainM, bool ocean, double g,
+            double tickS, double expectedM)
+        {
+            Assert.Equal(expectedM, CameraDrone.UnwrittenHoldAltitude(altitudeM, terrainM, ocean, g, tickS), 5);
+        }
+
+        [Fact]
+        public void UnwrittenHold_TakesItsAltitudeFromTheFloor()
+        {
+            string hold = Body(Read("Controllers/FarWatchController.Gaps.cs"), "private void HoldUnwrittenFollow(");
+            int altitude = hold.IndexOf("CameraDrone.UnwrittenHoldAltitude(", StringComparison.Ordinal);
+            int set = hold.IndexOf("SetHoldPoint(body, body.GetWorldSurfacePosition(lat, lon, heldAltitude));", StringComparison.Ordinal);
+            int write = hold.LastIndexOf("WriteHoldPoint();", StringComparison.Ordinal);
+            Assert.True(altitude >= 0 && altitude < set && set < write);
+        }
+
+        // catches: the seed tick (no previous sample, so no write) after a hold letting the drone fall.
+        [Fact]
+        public void SeedTick_WritesTheHoldPointWhileOneIsHeld()
+        {
+            string follow = Body(Read("Controllers/FarWatchController.cs"), "private void TickFollow()").Replace("\r\n", "\n");
+            int seed = follow.IndexOf("if (FarWatchDecisions.ShouldSeedFollowSample(followSampled))", StringComparison.Ordinal);
+            int held = follow.IndexOf("if (surfaceHeld)\n                    WriteHoldPoint();", StringComparison.Ordinal);
+            int leave = follow.IndexOf("return;", seed, StringComparison.Ordinal);
+            Assert.True(seed >= 0 && seed < held && held < leave, $"seed={seed} held={held} return={leave}");
+        }
+
+        [Fact]
+        public void SecondsToFall_Cases()
+        {
+            Assert.Equal(2.0, FarWatchGapDecisions.SecondsToFall(20.0, 0.0, 10.0), 9);
+            Assert.Equal(1.0, FarWatchGapDecisions.SecondsToFall(15.0, -10.0, 10.0), 9);
+            Assert.Equal(3.0, FarWatchGapDecisions.SecondsToFall(15.0, 10.0, 10.0), 9);
+            Assert.Equal(0.0, FarWatchGapDecisions.SecondsToFall(0.0, 5.0, 10.0));
+            Assert.Equal(4.0, FarWatchGapDecisions.SecondsToFall(20.0, -5.0, 0.0), 9);
+            Assert.Equal(double.PositiveInfinity, FarWatchGapDecisions.SecondsToFall(20.0, 5.0, 0.0));
+        }
+
+        // catches: the hold point and the follow judging a state differently again: both go
+        // through WriteState, which makes it holdable before stock's orbit is set.
+        [Fact]
+        public void WriteState_MakesEveryWriterStateHoldable()
+        {
+            string drone = Read("Controllers/CameraDrone.cs");
+            string write = Body(drone, "internal static bool WriteState(");
+            int finite = write.IndexOf("if (!IsFinite(rel) || !IsFinite(worldObtVel))", StringComparison.Ordinal);
+            int holdable = write.IndexOf("MakeHoldableForWrite(rel, ref worldObtVel, body, \"write\");", StringComparison.Ordinal);
+            int orbit = write.IndexOf("UpdateFromStateVectors(rel.xzy, worldObtVel.xzy", StringComparison.Ordinal);
+            Assert.True(finite >= 0 && finite < holdable && holdable < orbit);
+            string main = Read("Controllers/FarWatchController.cs");
+            Assert.Contains("CameraDrone.WriteState(drone, holdBody, pos,", Body(main, "private void WriteHoldPoint()"));
+            string follow = Body(main, "private void TickFollow()");
+            int make = follow.IndexOf("CameraDrone.MakeHoldable(world - body.position, ref heldVObt, body.gravParameter);", StringComparison.Ordinal);
+            int check = follow.IndexOf("CameraDrone.ValidateState(world - body.position, heldVObt,", StringComparison.Ordinal);
+            Assert.True(make >= 0 && make < check);
+            Assert.Equal(CountOf(Read("Controllers/CameraDrone.cs"), ".UpdateFromStateVectors("), 2);
+            Assert.True(drone.IndexOf("MakeHoldableForWrite(worldPos - body.position, ref worldObtVel, body, \"build\");", StringComparison.Ordinal)
+                < drone.IndexOf("orbit.UpdateFromStateVectors((worldPos", StringComparison.Ordinal));
+        }
+
         // catches: the end-spawn hold going back to an unconditional body-fixed hold point, or the
         // inertial branch writing a position (any write replaces the ghost's orbit the drone coasts on).
         [Fact]

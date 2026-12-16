@@ -690,6 +690,7 @@ name = "Parsek.GhostMapPresence"
 reason = "ghost map presence"
 [type.fields]
 CurrentUTNow = "test-hook: clock provider; only the type initialiser and ResetForTesting write it in production"
+"<AutomaticMapFocusMoves>k__BackingField" = "process: a running count of Parsek's own map focus moves, only ever compared with the value a watch read a frame earlier; carries no save data"
 gapGlideBodyFixedFallbackCount = "process: diagnostic counter, carries no save data"
 gapGlideInertialSeedCount = "process: diagnostic counter, carries no save data"
 seamComdMaxOffOrbitDegPostRefresh = "process: diagnostic gauge, carries no save data"

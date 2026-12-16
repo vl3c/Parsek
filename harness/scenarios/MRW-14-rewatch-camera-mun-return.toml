@@ -45,6 +45,8 @@ id = "MRW-14-rewatch-camera-mun-return"
 #      class afresh, so it is the first reading after the SOI turn or the drop into the air).
 #   4. The held far watch camera never moves with no set point.
 #   5. A mode switch eases (`Watch camera mode ease started:` in the far watch).
+#   6. The watch warp cap reads the lander's descent start from the path recorded beside the
+#      ship (added 2026-12-15, flown green `2026-12-15_2253`; before it the line had no `firstUT=`).
 #
 # RE-PINNED 2026-12-14 for the stock rule (owner ruling 21:24Z: the automatic switch follows
 # stock's FlightCamera.GetAutoModeForVessel and eases like stock's; the altitude-boundary
@@ -120,6 +122,10 @@ required = [
   "\\[CameraFollow\\] Watch camera switched by orbit: from=Free to=HorizonLocked class=(?:Unknown|Orbital)>Surface [^\\n]*body=Kerbin farWatch=True",
   # 5. A switch eases in the far watch.
   "\\[CameraFollow\\] Watch camera mode ease started: from=\\w+ to=\\w+ [^\\n]*farWatch=True",
+  # 6. The watch warp cap covers the lander's deorbit burn, flown beside the ship in a Relative
+  # section (todo WATCH-WARP-CAP-RELATIVE-HOP): it starts near UT 3399376, not at the first
+  # Absolute section, 3399402.7.
+  "\\[WatchWarpCap\\] watch warp cap stretches built rec=fbd7f2ff1283454b8f1574114072f843 [^\\n]* firstUT=33993[78][0-9]\\.[0-9]",
   # In order, inside the second jump.
   "(?s)\\[Rewatch\\] Jump follow start row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:.*?to=Free class=(?:Unknown|Surface)>Orbital [^\\n]*body=Mun.*?far watch camera SOI turn: from=Mun to=Kerbin.*?to=HorizonLocked class=(?:Unknown|Orbital)>Surface [^\\n]*body=Kerbin.*?\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:",
   "\\[Rewatch\\] Leave reason=Seam",
