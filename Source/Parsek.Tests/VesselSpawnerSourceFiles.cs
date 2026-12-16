@@ -50,7 +50,7 @@ namespace Parsek.Tests
 
         internal static string ReadAll(string parsekSourceDir)
         {
-            return string.Join("\n", Paths(parsekSourceDir).Select(File.ReadAllText));
+            return string.Join("\n", Paths(parsekSourceDir).Select(SourceTextCache.ReadAllText));
         }
     }
 }

@@ -27,7 +27,7 @@ namespace Parsek.Tests
 
         internal static string ReadAll(string gameActionsDir)
         {
-            return string.Join("\n", Paths(gameActionsDir).Select(File.ReadAllText));
+            return string.Join("\n", Paths(gameActionsDir).Select(SourceTextCache.ReadAllText));
         }
     }
 }

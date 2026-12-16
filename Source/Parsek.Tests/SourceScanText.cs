@@ -36,7 +36,7 @@ namespace Parsek.Tests
         /// <summary>A source file read with its line endings normalized
         /// (<see cref="NormalizeLineEndings"/>).</summary>
         internal static string ReadSourceText(string path)
-            => NormalizeLineEndings(System.IO.File.ReadAllText(path));
+            => NormalizeLineEndings(SourceTextCache.ReadAllText(path));
 
         /// <summary>
         /// Returns <paramref name="source"/> with every <c>//</c> line comment (<c>///</c>
