@@ -1203,3 +1203,8 @@ prelaunchSnapshot = "process: the Revert-to-editor target's departures; mirrors 
 name = "Parsek.RewatchReturnMainBodyPatch"
 default = "scene"
 reason = "the frame number of a rewatch return's scene request: valid for that one frame only, cleared by the first FixedUpdate of a later frame"
+
+[[type]]
+name = "Parsek.RelativeAnchorCoastArc"
+[type.fields]
+verdicts = "process: weak table keyed by a section's frame list; a load builds new lists"
