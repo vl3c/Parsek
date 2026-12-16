@@ -402,7 +402,7 @@ namespace Parsek
             }
             for (int i = 0; i < targets.Count; i++)
             {
-                Material mat = targets[i].material;
+                Material mat = GhostAssetOwner.InstanceMaterial(targets[i]);
                 if (mat == null) continue;
                 mat.shader = shader;
                 for (int t = 0; t < plan.textures.Count; t++)
@@ -440,7 +440,7 @@ namespace Parsek
                 WaterfallFloatDrivePlan plan = effect.floatDrives[d];
                 Transform target = FindWaterfallDeepChild(modelTransform, plan.transformName);
                 Renderer r = target != null ? target.GetComponent<Renderer>() : null;
-                Material mat = r != null ? r.material : null;
+                Material mat = GhostAssetOwner.InstanceMaterial(r);
                 if (mat == null || !mat.HasProperty(plan.floatName)) continue;
                 set.drives.Add(new WaterfallLightFxDrive
                 {
@@ -474,7 +474,7 @@ namespace Parsek
                 if (string.IsNullOrEmpty(plan.colorName)) continue;
                 Transform target = FindWaterfallDeepChild(modelTransform, plan.transformName);
                 Renderer r = target != null ? target.GetComponent<Renderer>() : null;
-                Material mat = r != null ? r.material : null;
+                Material mat = GhostAssetOwner.InstanceMaterial(r);
                 if (mat == null) continue;
                 mat.SetColor(plan.colorName, WaterfallLightFxPlan.BlendLightColor(light.color, plan.colorBlend));
                 writes++;

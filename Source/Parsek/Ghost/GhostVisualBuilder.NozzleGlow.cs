@@ -596,7 +596,7 @@ namespace Parsek
                 }
                 else
                 {
-                    slots[0] = new Material(slots[0]);
+                    slots[0] = GhostAssetOwner.CopyMaterial(slots[0], ghostRenderer);
                     ghostRenderer.sharedMaterials = slots;
                     glow.colors.Add(new NozzleGlowColor
                     {
@@ -700,7 +700,7 @@ namespace Parsek
                     }
                     if (!perGhost.Contains(material))
                     {
-                        material = new Material(material);
+                        material = GhostAssetOwner.CopyMaterial(material, ghostRenderer);
                         slots[s.slot] = material;
                         ghostRenderer.sharedMaterials = slots;
                         perGhost.Add(material);

@@ -8,10 +8,17 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+### Ghosts
+
+- **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
+  leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
+
 ### Space Center and career
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
+
+---
 
 ## 1.0.5
 

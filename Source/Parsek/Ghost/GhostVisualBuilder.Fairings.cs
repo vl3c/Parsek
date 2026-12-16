@@ -407,10 +407,9 @@ namespace Parsek
                 return info.structureNodes != null ? info : null;
 
             string declineReason;
-            info.shellMeshes = new List<Mesh>();
             GameObject stockShell = TryBuildStockFairingPanels(
                 fairingModule, fairingPrefab, prefab, partNode, modelNode, sections,
-                persistentId, partName, info.shellMeshes, out declineReason);
+                persistentId, partName, out declineReason);
             if (stockShell != null)
             {
                 info.fairingMeshObject = stockShell;
@@ -427,10 +426,10 @@ namespace Parsek
             Vector3 axis = fairingPrefab != null ? fairingPrefab.axis : Vector3.up;
 
             Mesh mesh = GenerateFairingConeMesh(sections, nSides, pivot, axis);
-            info.shellMeshes.Add(mesh);
 
             GameObject go = new GameObject("fairing_panels");
             go.transform.SetParent(modelNode, false);
+            GhostAssetOwner.Own(mesh, go.transform);
             go.AddComponent<MeshFilter>().mesh = mesh;
 
             // Use the base adapter's material (includes variant textures) instead of hardcoded gray.
@@ -442,10 +441,9 @@ namespace Parsek
             }
             else
             {
-                mr.material = new Material(Shader.Find("KSP/Diffuse"))
-                {
-                    color = new Color(0.85f, 0.85f, 0.85f)
-                };
+                Material grey = GhostAssetOwner.NewMaterial(Shader.Find("KSP/Diffuse"), go.transform);
+                grey.color = new Color(0.85f, 0.85f, 0.85f);
+                mr.sharedMaterial = grey;
             }
 
             info.fairingMeshObject = go;
@@ -480,7 +478,7 @@ namespace Parsek
         private static GameObject TryBuildStockFairingPanels(
             ConfigNode fairingModule, ModuleProceduralFairing host, Part prefab, ConfigNode partNode,
             Transform modelNode, List<(float h, float r)> sections,
-            uint persistentId, string partName, List<Mesh> createdMeshes, out string declineReason)
+            uint persistentId, string partName, out string declineReason)
         {
             declineReason = null;
             if (host == null) { declineReason = "no-prefab-module"; return null; }
@@ -536,7 +534,7 @@ namespace Parsek
                         mr.SetPropertyBlock(partBlock);
                     }
                     if (panel.isCap) capPanels++;
-                    if (panel.mesh != null) createdMeshes.Add(panel.mesh);
+                    GhostAssetOwner.Own(panel.mesh, container.transform);
                     panel.CleanUp();
                 }
 
@@ -551,7 +549,6 @@ namespace Parsek
             catch (System.Exception ex)
             {
                 if (container != null) UnityEngine.Object.Destroy(container);
-                DestroyMeshes(createdMeshes);
                 declineReason = "threw:" + ex.GetType().Name;
                 ParsekLog.Warn("GhostVisual",
                     $"Fairing shell: stock panel builder threw for part='{partName}' pid={persistentId}: " +
@@ -588,25 +585,6 @@ namespace Parsek
             block.SetFloat(StockPartRimFalloffProperty, StockPartRimFalloff);
             block.SetColor(StockPartRimColorProperty, StockPartRimColor);
             return block;
-        }
-
-        private static void DestroyMeshes(List<Mesh> meshes)
-        {
-            if (meshes == null) return;
-            for (int i = 0; i < meshes.Count; i++)
-                if (meshes[i] != null) UnityEngine.Object.Destroy(meshes[i]);
-            meshes.Clear();
-        }
-
-        /// <summary>
-        /// Destroys the meshes every fairing shell of a ghost created (a GameObject destroy
-        /// leaves its MeshFilter's mesh alive). Called from ghost teardown.
-        /// </summary>
-        internal static void DestroyFairingShellMeshes(Dictionary<uint, FairingGhostInfo> fairingInfos)
-        {
-            if (fairingInfos == null) return;
-            foreach (var kvp in fairingInfos)
-                if (kvp.Value != null) DestroyMeshes(kvp.Value.shellMeshes);
         }
 
         /// <summary>
