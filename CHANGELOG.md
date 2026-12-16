@@ -4,6 +4,14 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.6
+
+Not released yet.
+
+### Space Center and career
+
+- **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.
+
 ## 1.0.5
 
 ### Main menu

@@ -20,7 +20,7 @@ namespace Parsek
     /// Static utility methods (InferCrewEndState, PopulateCrewEndStates, FindTraitForKerbal)
     /// are pure functions with no module state dependency.
     /// </summary>
-    internal partial class KerbalsModule : IResourceModule
+    internal partial class KerbalsModule : IResourceModule, IProjectionCloneableModule
     {
         private const string Tag = "KerbalsModule";
 
@@ -361,6 +361,60 @@ namespace Parsek
         internal void MarkNextWalkProvisional()
         {
             nextWalkProvisional = true;
+        }
+
+        /// <summary>
+        /// The crew names of each recording's snapshot (by instance; Recording has no Equals of
+        /// its own), shared by the walks of the recalculation in progress
+        /// (<see cref="ShareCrewNames"/>), or null outside one: the walk then reads them itself.
+        /// Must never outlive the recalculation: crew swaps and stand-in reverse maps rewrite
+        /// snapshot nodes in place, and no version number moves.
+        /// </summary>
+        private Dictionary<Recording, List<string>> sharedCrewNames;
+
+        /// <summary>
+        /// Runs <paramref name="walks"/> (the projection, live and crew-recompute walks of one
+        /// recalculation, all in one call stack) over one reading of the recordings' crew:
+        /// reading it visits every part of every snapshot, the largest single cost of a
+        /// recalculation on a long career. Nothing in those walks writes a snapshot or an EVA
+        /// crew name, and the reading is dropped when they end, however they end.
+        /// </summary>
+        internal void ShareCrewNames(System.Action walks)
+        {
+            Dictionary<Recording, List<string>> outer = sharedCrewNames;
+            sharedCrewNames = new Dictionary<Recording, List<string>>();
+            try
+            {
+                walks();
+            }
+            finally
+            {
+                sharedCrewNames = outer;
+            }
+        }
+
+        /// <summary>
+        /// The projection walk's module: a new one that carries no slot and no known hold of
+        /// this one, and shares its reading of the recordings' crew.
+        /// </summary>
+        public IResourceModule CreateProjectionClone()
+        {
+            return new KerbalsModule { sharedCrewNames = sharedCrewNames };
+        }
+
+        /// <summary>The crew names of <paramref name="rec"/>, shared while a recalculation
+        /// runs: callers must not change the list.</summary>
+        private List<string> CrewNamesOf(Recording rec)
+        {
+            if (sharedCrewNames == null)
+                return ExtractRawCrewFromRecording(rec);
+            List<string> names;
+            if (!sharedCrewNames.TryGetValue(rec, out names))
+            {
+                names = ExtractRawCrewFromRecording(rec);
+                sharedCrewNames[rec] = names;
+            }
+            return names;
         }
 
         /// <summary>

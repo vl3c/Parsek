@@ -107,7 +107,7 @@ namespace Parsek
                     DeathRespawnSeconds = rec.CrewDeathRespawnSeconds
                 };
 
-                var rawCrew = ExtractRawCrewFromRecording(rec);
+                var rawCrew = CrewNamesOf(rec);
                 if (rawCrew.Count > 0)
                 {
                     rawRecordingCrew[rec.RecordingId] = new HashSet<string>(rawCrew);

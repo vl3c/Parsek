@@ -21,7 +21,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, OPEN: measured, not fixed]
+## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation; the rest of the walk and the crew-only crossings are open]
 
 What: while a rewatch or a warp runs past committed rows in FLIGHT, `CareerLedgerClockCursor` recalculates the whole ledger in one frame at each row it reaches (`ParsekFlight.RecalculateLedgerAtFlightClockCrossing`). Seen on a career of 1011 rows and 404 recordings: 23 crossings in one session, median 76 ms, 66 to 135 ms, by the KSP.log stamps.
 
@@ -33,7 +33,9 @@ Headless on a copy of the save (`LedgerRecalculationCostProbe`, Release, .NET, n
 
 Step 1 (this entry): the `RecalculateAndPatch complete` line ends with the elapsed time by phase (`RecalculationTiming`), so a flight's log answers this directly.
 
-Fix: open. Candidates in order: read each recording's crew names once instead of three times per crossing; do not recalculate for a row whose UT changes nothing (an assignment); only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between.
+Fix, first part: the kerbals walks of one recalculation (projection, live walk, crew recompute) share one reading of the crew names (`KerbalsModule.ShareCrewNames`, opened by `LedgerOrchestrator.WalkLedgerAndReconcile`). It is dropped when the recalculation ends, because crew swaps and stand-in reverse maps edit snapshots in place and no version number moves; nothing between the three walks writes a snapshot or an EVA crew name. Headless, same probe, same 23 crossings, 9 repetitions: median 41 ms to 23 ms per crossing, 948 ms to 533 ms summed over the 23. The digest of every log line and of the whole career state after each recalculation (`CareerStateDump`: every module field, every ledger row, the orchestrator's statics) is the same before and after at all 23 crossings, and at every row of that ledger and of the committed career fixtures.
+
+Still open, in order: do not recalculate for a row whose UT changes nothing (an assignment); only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
 
 ## ROUTES-FINISH-1-0-6: finish and prove supply routes as a complete game mechanic (the 1.0.6 work) [FILED 2026-12-16 from the owner's messages of 11:40Z and 12:14Z; OPEN, item A1 planned (`docs/dev/plans/plan-route-warp-catch-up.md`) and not built, build owed for C3, the rest is test flights and play; owner decisions of section C taken 2026-12-16; logistics, medium]
 

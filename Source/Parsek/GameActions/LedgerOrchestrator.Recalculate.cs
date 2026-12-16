@@ -690,11 +690,23 @@ namespace Parsek
         /// <summary>
         /// The engine walk of <see cref="RecalculateAndPatchCore"/> and what must follow it
         /// before any KSP patch decision: the slot limits, the post-walk reconciliation
-        /// and, for a cutoff walk, the crew reservations rebuilt from the full ledger.
+        /// and, for a cutoff walk, the crew reservations rebuilt from the full ledger. Its
+        /// kerbals walks (up to three) share one reading of the recordings' crew.
         /// </summary>
         internal static void WalkLedgerAndReconcile(
             List<GameAction> actions, double? utCutoff, double? deadlineClockUT,
             RecalculationTiming timing = null)
+        {
+            if (kerbalsModule == null)
+                WalkLedgerAndReconcileCore(actions, utCutoff, deadlineClockUT, timing);
+            else
+                kerbalsModule.ShareCrewNames(
+                    () => WalkLedgerAndReconcileCore(actions, utCutoff, deadlineClockUT, timing));
+        }
+
+        private static void WalkLedgerAndReconcileCore(
+            List<GameAction> actions, double? utCutoff, double? deadlineClockUT,
+            RecalculationTiming timing)
         {
             // A cutoff engine walk sees only the rows up to the cutoff; the kerbals module's
             // authoritative walk is RecomputeAfterCutoffWalk below, so this one records no

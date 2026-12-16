@@ -19,8 +19,10 @@ namespace Parsek.Tests.Analyzer
     /// It runs the production walk over the save's ledger, recordings (snapshots and
     /// trajectories hydrated), trees, events and baselines, with the per-action lines on, sent
     /// to a file, and off, and times the pieces on their own. The report also carries a digest
-    /// of every log line of every crossing without its wall-clock tail, which must not change
-    /// when only the cost does.
+    /// of every log line of every crossing without its wall-clock tail, and one of the whole
+    /// career state it leaves (<see cref="CareerStateDump"/>); neither may change when only
+    /// the cost does. With PARSEK_LEDGER_COST_UTS unset it crosses every row of the ledger
+    /// and only writes the digests.
     /// It shows neither the stock patches (no KSP singletons), nor Unity's own Debug.Log, nor
     /// the Unity Mono JIT: read ratios here, milliseconds in the game's log.
     /// </summary>
@@ -73,9 +75,10 @@ namespace Parsek.Tests.Analyzer
             double[] clocks = (Environment.GetEnvironmentVariable("PARSEK_LEDGER_COST_UTS") ?? "")
                 .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(t => double.Parse(t, IC)).ToArray();
-            Assert.True(clocks.Length > 0, "PARSEK_LEDGER_COST_UTS names no crossing clock");
-
             LoadCareer(save);
+            bool everyRow = clocks.Length == 0;
+            if (everyRow)
+                clocks = Ledger.Actions.Select(a => a.UT).Where(ut => ut > 0.0).Distinct().OrderBy(ut => ut).ToArray();
             var report = new StringBuilder();
             report.AppendLine($"save={save}");
             report.AppendLine($"recordings={RecordingStore.CommittedRecordings.Count} trees={RecordingStore.CommittedTrees.Count} " +
@@ -84,9 +87,12 @@ namespace Parsek.Tests.Analyzer
                 $"crossings={clocks.Length} repetitions={Repetitions}");
 
             MeasureDigest(report, clocks);
-            MeasureWholeCrossing(report, clocks);
-            MeasurePhases(report, clocks);
-            MeasurePieces(report);
+            if (!everyRow)
+            {
+                MeasureWholeCrossing(report, clocks);
+                MeasurePhases(report, clocks);
+                MeasurePieces(report);
+            }
 
             string results = Environment.GetEnvironmentVariable("PARSEK_LEDGER_COST_RESULTS");
             if (!string.IsNullOrEmpty(results))
@@ -112,8 +118,10 @@ namespace Parsek.Tests.Analyzer
             }
 
             string gameState = Path.Combine(save, "Parsek", "GameState");
-            GameStateStore.LoadEventsFromSaveNode(ConfigNode.Load(Path.Combine(gameState, "events.pgse")));
-            foreach (string file in Directory.GetFiles(gameState, "baseline_*.pgsb"))
+            string events = Path.Combine(gameState, "events.pgse");
+            if (File.Exists(events))
+                GameStateStore.LoadEventsFromSaveNode(ConfigNode.Load(events));
+            foreach (string file in Directory.GetFiles(gameState, "baseline_*.pgsb").OrderBy(f => f, StringComparer.Ordinal))
                 GameStateStore.AddBaseline(GameStateBaseline.DeserializeFrom(ConfigNode.Load(file)));
             LedgerOrchestrator.Initialize();
             Assert.True(Ledger.LoadFromFile(Path.Combine(gameState, "ledger.pgld")), "the copied ledger did not load");
@@ -132,14 +140,18 @@ namespace Parsek.Tests.Analyzer
                 var lines = new List<string>();
                 ParsekLog.TestSinkForTesting = line => lines.Add(RecalculationTimingText.Strip(line));
                 Cross(ut);
-                using (var sha = SHA256.Create())
-                {
-                    byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n", lines)));
-                    report.AppendLine(string.Format(IC, "digest ut={0:R} lines={1} chars={2} sha256={3}",
-                        ut, lines.Count, lines.Sum(l => l.Length),
-                        BitConverter.ToString(hash, 0, 8).Replace("-", "")));
-                }
+                List<string> state = CareerStateDump.Capture();
+                report.AppendLine(string.Format(IC,
+                    "digest ut={0:R} lines={1} chars={2} sha256={3} stateLines={4} stateSha256={5}",
+                    ut, lines.Count, lines.Sum(l => l.Length), Digest(lines), state.Count, Digest(state)));
             }
+        }
+
+        private static string Digest(List<string> lines)
+        {
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(
+                    sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n", lines))), 0, 8).Replace("-", "");
         }
 
         private static void MeasureWholeCrossing(StringBuilder report, double[] clocks)
@@ -182,10 +194,13 @@ namespace Parsek.Tests.Analyzer
                 report.AppendLine("whole crossing, ms (first pass dropped, modes interleaved):");
                 for (int m = 0; m < modes.Count; m++)
                     report.AppendLine(string.Format(IC,
-                        "  {0}: median={1:F2} p10={2:F2} p90={3:F2} n={4} allocated/crossing={5:F2} MB",
+                        "  {0}: median={1:F2} sumOfCrossingMedians={6:F0} p10={2:F2} p90={3:F2} n={4} allocated/crossing={5:F2} MB",
                         modes[m].Key, Percentile(samples[m], 0.5), Percentile(samples[m], 0.1),
                         Percentile(samples[m], 0.9), samples[m].Count,
-                        bytes[m] / (double)samples[m].Count / (1024.0 * 1024.0)));
+                        bytes[m] / (double)samples[m].Count / (1024.0 * 1024.0),
+                        // Samples run through the clocks in order, once per repetition.
+                        Enumerable.Range(0, clocks.Length).Sum(c => Percentile(
+                            samples[m].Where((v, i) => i % clocks.Length == c).ToList(), 0.5))));
             }
             File.Delete(temp);
         }
