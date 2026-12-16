@@ -4280,7 +4280,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H13-ksp-api-smoke":         ("KSP", 6, "FLIGHT"),
         "H14-corpus-data-health":    ("DataHealth", 4, "FLIGHT"),
         # 2026-12-13: a fifth cell (ghost flag decals, GHOST-FLAG-DECAL-BLACK).
-        "H15-corpus-ghost-visuals":  ("GhostVisuals", 5, "FLIGHT"),
+        # 2026-12-16: a sixth cell (parts gone at a recording's start, GHOST-BUILD-GONE-PARTS).
+        "H15-corpus-ghost-visuals":  ("GhostVisuals", 6, "FLIGHT"),
         "H16-corpus-spawn-health":   ("SpawnHealth", 3, "FLIGHT"),
         # 2026-12-08: a fifth cell (the EVA construction pick-up scope), interim until flown.
         "H17-flight-integration":    ("FlightIntegration", 5, "FLIGHT"),
@@ -5178,7 +5179,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # and the seismometer's ghosts). Not H-series ids; CommittedBatchTallySourceSyncTests
     # gates their `total=`. Each leaves on its first green flight: GGH-2 LEFT on
     # 2026-12-13 `_1202` 1 / 0 and GGH-1 on `_1235` 1 / 0 (the Mun host), both pinned whole.
+    # H15-corpus-ghost-visuals ENTERED on 2026-12-16 (todo GHOST-BUILD-GONE-PARTS: a sixth
+    # GhostVisuals cell, `total=6` literal with the split regexed, 6 / 0 predicted). It leaves
+    # on its first green flight.
     INTERIM_PIN_IDS: set = {
+        "H15-corpus-ghost-visuals",
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
     }

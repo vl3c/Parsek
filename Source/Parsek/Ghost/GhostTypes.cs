@@ -1246,6 +1246,12 @@ namespace Parsek
         public ConfigNode snapshotNode;
         public ConfigNode[] partNodes;
         public int nextPartIndex;
+        /// <summary>Per PART index: the recording lost this part before its first instant, so the
+        /// build leaves it out (<see cref="GhostGoneParts"/>). Null when nothing is left out.</summary>
+        public bool[] goneAtStart;
+        /// <summary>The second pass, over the left-out parts, when the rest drew nothing.</summary>
+        public bool buildingGoneParts;
+        public int leftOutGone;
         public bool addedAnyVisual;
         public int visualCount;
         public int skippedName;

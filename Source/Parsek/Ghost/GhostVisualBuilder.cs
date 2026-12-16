@@ -99,7 +99,8 @@ namespace Parsek
         }
 
         internal static PendingGhostVisualBuild TryBeginTimelineGhostBuild(
-            IPlaybackTrajectory rec, ConfigNode snapshotNode, string rootName, HeaviestSpawnBuildType buildType)
+            IPlaybackTrajectory rec, ConfigNode snapshotNode, string rootName, HeaviestSpawnBuildType buildType,
+            bool skipPartsGoneAtStart = false)
         {
             if (snapshotNode == null)
             {
@@ -143,7 +144,36 @@ namespace Parsek
                     !string.IsNullOrEmpty(rec?.VesselName)
                     && rec.VesselName.StartsWith(RcsShowcaseRecordingPrefix, System.StringComparison.Ordinal),
                 buildType = buildType,
+                goneAtStart = skipPartsGoneAtStart
+                    ? ResolvePartsGoneAtStart(rec, snapshotNode, partNodes)
+                    : null,
             };
+        }
+
+        private static bool[] ResolvePartsGoneAtStart(
+            IPlaybackTrajectory rec, ConfigNode snapshotNode, ConfigNode[] partNodes)
+        {
+            GhostGoneParts.Plan plan = GhostGoneParts.Resolve(rec, snapshotNode, partNodes);
+            if (plan.skipped > 0 || plan.keptGone > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", $"gone-at-start-{rec?.RecordingId}",
+                    GhostGoneParts.FormatLine(plan, partNodes.Length, rec?.VesselName, rec?.RecordingId), 60.0);
+            return plan.skip;
+        }
+
+        /// <summary>
+        /// Whether the build has a part left. A build that left out the parts gone at its start
+        /// and drew nothing with the rest goes over those parts after all: their visuals are what
+        /// keeps such a ghost from falling back to the sphere.
+        /// </summary>
+        internal static bool HasPartLeftToBuild(PendingGhostVisualBuild build)
+        {
+            if (build.nextPartIndex < build.partNodes.Length) return true;
+            if (build.goneAtStart == null || build.buildingGoneParts || build.addedAnyVisual) return false;
+            build.buildingGoneParts = true;
+            build.nextPartIndex = 0;
+            ParsekLog.Verbose("GhostVisual",
+                $"Parts gone at start: no visual without them, building them too ({build.rootName})");
+            return true;
         }
 
         internal static bool AdvanceTimelineGhostBuild(PendingGhostVisualBuild build, long maxTicks)
@@ -154,9 +184,12 @@ namespace Parsek
             bool parseSnapshotBaselines = SnapshotBaselineTrustedForBuildType(build.buildType);
 
             long startedAt = Stopwatch.GetTimestamp();
-            while (build.nextPartIndex < build.partNodes.Length)
+            while (HasPartLeftToBuild(build))
             {
                 ConfigNode partNode = build.partNodes[build.nextPartIndex++];
+                bool leftOut = build.goneAtStart != null
+                    && build.goneAtStart[build.nextPartIndex - 1] != build.buildingGoneParts;
+                if (leftOut && build.buildingGoneParts) continue;
                 // Proto snapshots use "name" for part ID in PART nodes.
                 // Some synthetic builders may also emit "part"; support both.
                 string rawPart = partNode.GetValue("name") ?? partNode.GetValue("part");
@@ -180,7 +213,14 @@ namespace Parsek
                     }
                     else
                     {
-                        AccumulateAttitudeAxisContribution(build.attitudeAxes, partNode, ap.partPrefab);
+                        // The nose axis sums every snapshot part, built or not.
+                        if (!build.buildingGoneParts)
+                            AccumulateAttitudeAxisContribution(build.attitudeAxes, partNode, ap.partPrefab);
+                        if (leftOut)
+                        {
+                            build.leftOutGone++;
+                            continue;
+                        }
                         int meshCount = 0;
                         ParachuteGhostInfo parachuteInfo;
                         JettisonGhostInfo jettisonInfo;
@@ -332,7 +372,8 @@ namespace Parsek
                 $"Ghost built: {build.visualCount}/{build.partNodes.Length} parts with visuals" +
                 (build.skippedName > 0 ? $", {build.skippedName} bad name" : "") +
                 (build.skippedPrefab > 0 ? $", {build.skippedPrefab} no prefab" : "") +
-                (build.skippedMesh > 0 ? $", {build.skippedMesh} no mesh" : ""), 60.0);
+                (build.skippedMesh > 0 ? $", {build.skippedMesh} no mesh" : "") +
+                (build.leftOutGone > 0 && !build.buildingGoneParts ? $", {build.leftOutGone} gone at start" : ""), 60.0);
 
             if (!build.addedAnyVisual)
             {

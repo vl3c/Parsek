@@ -4,6 +4,13 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.6
+
+Not released yet.
+
+- **A staged ship's ghost appears faster when its next recorded part starts:** the stages it has
+  already dropped are no longer built. (GHOST-BUILD-GONE-PARTS)
+
 ## 1.0.5
 
 ### Main menu

@@ -94,10 +94,17 @@ count = { min = 274, max = 274 }
 # texture, mirrored / hidden as recorded. It builds its own fixtures, so the corpus does not
 # feed it; it skips only on an install with no stock flag texture or no FlagDecal part whose
 # quad clones (InGameAssert.Skip; skipped=0 is then the guard that stock-minimal has both).
-# total=5 is ATTRIBUTE-EXACT (5 GhostVisuals declarations); passed=5 follows from failed=0
+# total=5 was ATTRIBUTE-EXACT (5 GhostVisuals declarations); passed=5 followed from failed=0
 # and skipped=0.
+# 2026-12-16: a SIXTH cell, GhostWithoutItsGonePartsLooksLikeTheWholeBuild (todo
+# GHOST-BUILD-GONE-PARTS): a staged ship built with and without the parts its recording lost
+# before its start must draw the same parts, renderers and camera pivot. It authors its own ship,
+# so compared >= 1 on any host; corpus recordings with such parts are compared too (at most 4).
+# total=6 is ATTRIBUTE-EXACT; the split is regexed until the first flight with the sixth cell
+# (INTERIM_PIN_IDS), predicted passed=6 skipped=0.
 required  = [
-  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=GhostVisuals scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GhostVisuals scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[InGameTest\\] GhostGoneParts: compared=[1-9][0-9]* committed=[0-9]+ partsLeftOut=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[InGameTest\\] FlagDecalGhost: flag=Squad/Flags/[a-z]+ decalParts=[1-9][0-9]* flagParts=[0-9]+ \\[[^\\]]*\\] failures=0",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]

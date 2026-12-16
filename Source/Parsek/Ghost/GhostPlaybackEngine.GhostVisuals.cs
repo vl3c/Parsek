@@ -136,7 +136,8 @@ namespace Parsek
                     ? HeaviestSpawnBuildType.RecordingStartSnapshot
                     : HeaviestSpawnBuildType.VesselSnapshot;
                 pendingBuild = GhostVisualBuilder.TryBeginTimelineGhostBuild(
-                    traj, snapshot, $"Parsek_Timeline_{index}", snapshotBuildType);
+                    traj, snapshot, $"Parsek_Timeline_{index}", snapshotBuildType,
+                    skipPartsGoneAtStart: true);
                 if (pendingBuild != null)
                 {
                     state.pendingVisualBuild = pendingBuild;
