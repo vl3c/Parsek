@@ -27,11 +27,19 @@ numbers become the 1.0 baseline, every later build loads every 1.0+ save, and th
 repair code is gone (older test saves load best effort). Policy:
 [`docs/dev/design-save-format-policy.md`](dev/design-save-format-policy.md).
 
-The latest release is **v1.0.3**; main is labelled **1.0.4**, the next release (fixes only;
-1.1.0 is kept for multiplayer). Both are on
-the 0.10.7 save format baseline. Parsek depends on Harmony,
-ClickThroughBlocker and ToolbarControl; Module Manager is no longer listed, since Parsek ships no
-Module Manager patches.
+The latest release is **v1.0.4** (2026-12-04). The next release is **1.0.5**: its work is merged
+to main and listed under `## 1.0.5` in the CHANGELOG, and it is not released yet (the version
+files read 1.0.4 until the release is cut). 1.1.0 is kept for multiplayer. Every release loads
+every save from 0.10.7 on. Parsek depends on Harmony, ClickThroughBlocker and ToolbarControl;
+Module Manager is no longer listed, since Parsek ships no Module Manager patches.
+
+State on 2026-12-16: every single-player phase of this roadmap through Phase 13 (supply routes)
+is shipped, and the public releases 1.0.0 to 1.0.4 are out (CKAN since 1.0.0). What is left for
+single player before multiplayer is finishing work, tracked in
+[`docs/dev/todo-and-known-bugs.md`](dev/todo-and-known-bugs.md): open defects, fixes that so far
+have only unit tests, and play testing of the late game. Owner rulings (V, 2026-12-16): the
+graphic Mission Profile will not be built (Phase 17), and mod compatibility is ongoing work
+rather than a later phase (Phase 16).
 
 ---
 
@@ -463,6 +471,53 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Flights and exits** - replayed flags plant once and recorded flag pick-ups replay; burns through an SOI edge record a leg per body; EVA construction drops and pick-ups replay after a rewind; leaving for the main menu commits without asking, and Quit without saving drops the flight.
 - **Save safety** - a failed save step can never write ghost vessels, a quicksave at staging keeps the newest points, a Re-Fly merge cut off by a crash completes on the next load, and unreadable save data is kept as written instead of guessed at.
 
+### v1.0.0 - Public Release on CKAN
+
+- **CKAN** - Parsek installs and updates through the CKAN mod manager, which also installs its dependencies; saves from 0.10.7 load unchanged.
+- **Backup before the first change** - Parsek never changes a save it could not back up first: it stays off for that save and retries on the next load from the main menu.
+
+### v1.0.1 - Ghost Parts and Route Fixes
+
+- **Ghost parts** - broken wheels, fairings (KSP's own builder, interstage truss included), engine plates and engine shrouds look like the real ones.
+- **Readouts** - a recording's hover lists the resources, cargo and crew the flight used and carried, and a Re-Fly merge names the losses it took back.
+- **Looped trips to a lone moon** - a looped mission to Ike, Laythe, Gilly or any one moon waits until the moon is back where the flight met it.
+- **Supply routes** - a mining flight and a flight that loaded at a depot can become routes; a route no longer delivers into its own transport after a rewind or pauses itself when made right after a merge.
+
+### v1.0.2 - Internal Rebuild
+
+- **Same game, rebuilt inside** - the source sits in one folder per module, unused code is gone, and looped ghosts cost less per frame.
+- **Moon-to-moon loops** - a looped trip from one moon to another waits until both moons line up.
+- **Fixes** - launch-site endings, Making History launch site positions, switching back to a ship a kerbal just left, routes after a load, ghosts during a Re-Fly.
+
+### v1.0.3 - Mission Profile, Abandoned Stages, Ghost Part Parity
+
+- **Mission Profile** - each mission has a Profile window: its phases, burns and events as a tree, with the delta-v spent and left (Phase 17).
+- **Abandoned stages** - a stage you leave falls to the ground in replays, lands under open parachutes, and is never brought back once the game deleted it.
+- **Rows that read like the mission** - new flights split where the mission changes (reentry, aerobraking, burns that change the orbit); older flights keep their rows.
+- **Asteroids and comets** - a grabbed rock's ghost has the rock's own shape, mining a rock feeds a supply route like mining the ground, and a released rock is never a Re-Fly slot.
+- **Ghost parity** - plumes, smoke, RCS, heat glow, lights, parachutes, robotics and many stock and ReStock parts match the real craft.
+
+### v1.0.4 - Mission Rewatch and Far Ghost Watch
+
+- **Mission Rewatch** - rewatch a whole mission from the Space Center, with the Profile window (F) to warp to any section.
+- **Far ghost watch** - watch any ghost at any distance and around any world, from its launch to its end, also from its map marker or a Timeline row.
+- **Ghost effects under warp** - engine flames, smoke, RCS jets and reentry fire show at any time warp a ghost is drawn at.
+- **Mission Profile sections** - legs run from orbit to orbit, descents read back from the landing, and the Recordings table groups a vessel's rows under the same sections.
+- **Rewind and fast-forward** - milestones, flight counts, records and debris come back as they were; saving is faster in a long career.
+
+### 1.0.5 - merged to main, not released yet
+
+- **Career after a rewind** - research, part purchases, upgrades and repairs can be made earlier than the timeline has them; mission and mod rewards are kept once; open contracts no longer hold back funds.
+- **Going back keeps the later world** - a Rewind to Launch or a Re-Fly keeps the ships, debris and flags flown later, and a ship an older flight docked to, boarded or took a part from is a ghost after a rewind to before it.
+- **Smaller saves** - new flights take about a third of the disk space, launch saves and Re-Fly points about a tenth.
+- **Rows fixed at the commit** - new flights split at every maneuver that changes the orbit, and a committed flight's rows no longer change.
+- **Map and Tracking Station** - a ghost keeps one stock map icon for its whole life, and its map lines follow the Mission Profile's sections.
+- **Watching** - the watch camera holds steady, warp stops at 100x while a watched ghost takes off, lands or docks, and a rewatch steps through the mission's vessels with [ and ].
+- **Supply routes and loops** - a route can be trimmed to the legs it repeats and can start at a station the ship docked to and left, a route row has a Watch button, and a looped flight to a station docks with the real one.
+- **Windows** - Y shows and hides the Parsek windows and they reopen where they stood; the Timeline shows spendable funds and science per row and folds repeated rows; the Recordings tab's hand-made folders are gone and each mission keeps its own.
+- **Cheats and other mods** - debug-menu cheats are booked on the timeline, a cheat teleport takes the game off the timeline first, and a stage StageRecovery recovers ends recovered.
+- **Save safety** - a save Parsek could not finish loading is never saved over, unreadable ledger or recording data is kept as written, and a crash while saving cannot leave an empty file.
+
 ---
 
 ## Phase 13: Logistics (Supply Routes) - shipped in v0.10.0
@@ -619,16 +674,20 @@ Phase 14: Cooperative Async Multiplayer (DEPRECATED 2026-11-14, not planned)
     │  (archived design: docs/dev/done/design-coop-async-multiplayer.md)
     │
     ▼
-Phase 15: Multiplayer - the Space Race (design v3; after the public release)
+v1.0.0 - v1.0.4: public releases (CKAN); 1.0.5 merged to main, not released
+    │  Phase 17 text Mission Profile, Mission Rewatch, far ghost watch,
+    │  map lines by section, smaller saves; single-player finishing work
+    │
+    ▼
+Phase 15: Multiplayer - the Space Race (design v3; version 1.1.0; after single player)
     │  New game mode, four KSC sites, rivals as ghosts only, shared folder,
     │  milestone board with a points ladder
     │  (design: docs/dev/design-competitive-multiplayer.md)
     │
-    ▼
-Phase 16: Mod Compatibility
-    │  Kerbal Konstructs, KSC Switcher, Extraplanetary Launchpads,
-    │  off-world construction, modded launch sites via reflection
-    │
+   ···
+Phase 16: Mod Compatibility (ongoing alongside every phase, not a step of the chain)
+       Visual and parts mods, StageRecovery, RealChute, Better Time Warp done;
+       launch-site, off-world construction and career mods not tried yet
    ···
 Standalone Gloops Mod (if demand exists)
        Separate repo, content packs, standalone UI, custom meshes
@@ -636,23 +695,50 @@ Standalone Gloops Mod (if demand exists)
 
 ---
 
-## Phase 16: Mod Compatibility
+## Phase 16: Mod Compatibility (ongoing)
 
-All prior phases target stock KSP (including Making History DLC). This phase adds support for popular mods via reflection-based detection and API integration. Only attempted after the stock experience is stable and fun.
+Owner statement (V, 2026-12-16): mod compatibility is ongoing work and a lot of it has been done.
+It is not a phase that waits for the others: a mod is handled when a play test or a report shows
+a problem with it. Mods are detected by loaded assembly name and read through reflection, with
+no reference to the mod, and Parsek degrades with a log line when a mod is absent or its shape
+differs. Per-mod contracts and status: [`docs/dev/mod-compatibility-notes.md`](dev/mod-compatibility-notes.md).
 
-- **Kerbal Konstructs / KSC Switcher** — detect custom launch sites, capture site name at recording start, display in timeline and Recordings Manager
-- **Extraplanetary Launchpads** — detect EL-spawned vessels (builder PartModules: `ELLaunchpad`, `ELDisposablePad`, `ELSurveyStation`), capture pad name, handle empty `launchedFrom` field
-- **Off-world construction mods** — detect vessels built outside KSC, tag recordings with construction origin
-- **Mod detection pattern** — `AssemblyLoader.loadedAssemblies` (already used for PersistentRotation, RemoteTech). Reflection for API access. Graceful degradation when mods are absent.
-- **Compatibility testing** — CustomBarnKit, Strategia, Contract Configurator (see T43)
+Done:
+
+- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects), ReStock and
+  ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
+- **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
+  chutes (unit tests only so far, one in-game check owed).
+- **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
+  CommNet off, ghost CommNet stands down.
+- **Career** - rewards a mod pays are kept once across a rewind.
+- **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
+- **Test installs** - `modded-compat`, `modded-restock`, and `steam-mirror`, a copy of the
+  owner's own modded game.
+
+Not tried yet:
+
+- **Kerbal Konstructs / KSC Switcher** - custom launch sites: capture the site name at recording
+  start, show it in the Timeline and the Recordings table.
+- **Extraplanetary Launchpads and other off-world construction** - vessels built outside KSC
+  (builder PartModules `ELLaunchpad`, `ELDisposablePad`, `ELSurveyStation`), an empty
+  `launchedFrom` field.
+- **CustomBarnKit, Strategia, Contract Configurator** - untested with the career ledger (todo T43).
+- **Physics range mods** - the ghost map vessel guard is not checked on a modded install.
 
 ---
 
-## Phase 17: Mission Profile (future: analyze, design, build)
+## Phase 17: Mission Profile (done; graphic profile dropped)
 
-Status (2026-11-23): designed (`docs/dev/design-mission-profile.md`); P1a (recorded delta-v snapshots) built and live-proven, P1b (the phase analyzer, the Profile button and the Profile window, the text report below as a tree of phases and events) built on branch `mission-profile`, its census captures owed a flight; P2 (recorder orbit stamps), P3 (optimizer boundary layer) and P4 (the graphic profile) not started. Update (2026-12-11): P1 shipped in 1.0.3, and the section edges asked for on 2026-12-03 are built (burns at most 120 s apart are one maneuver, stays and legs, descents read back from the landing, the Rendezvous read back from the dock, an orbit measured from the flight path; design 4.8); the Recordings table groups each vessel's rows under the Profile's sections (4.9), the map and Tracking Station lines follow the sections (4.10), and split rule version 4 cuts new flights' rows at every maneuver that changes the kind of orbit, so they line up with the sections (`docs/dev/design-split-rule-v4.md`; old flights keep their rows). P2 to P4 remain not started.
+Status: done. Designed 2026-11-22 (`docs/dev/design-mission-profile.md`); the recorded delta-v snapshots, the phase analyzer, the Profile button and the Profile window (the text report below as a tree of phases and events) shipped in 1.0.3. The section edges asked for on 2026-12-03 are built (burns at most 120 s apart are one maneuver, stays and legs, descents read back from the landing, the Rendezvous read back from the dock, an orbit measured from the flight path; design 4.8); the Recordings table groups each vessel's rows under the Profile's sections (4.9), the map and Tracking Station lines follow the sections (4.10), and split rule version 4 cuts new flights' rows at every maneuver that changes the kind of orbit, so they line up with the sections (`docs/dev/design-split-rule-v4.md`; old flights keep their rows).
 
-Read every recording of a mission from launch to its last ending and produce a NASA / Apollo-style mission profile: first as a text report, later as a graph with visuals (a phase diagram of the flight path with numbered events, like the classic Apollo mission profile charts). Not designed yet; analysis comes first. Foundation notes from the 2026-11 recording split / merge review (why optimizer rows cannot be the profile elements, a recommended shared phase analyzer, vessel-line walker, recorder stamps and role table, orbit-kind model): `docs/dev/research/mission-profile-foundation-notes-2026-11-21.md`.
+Owner ruling (V, 2026-12-16): the graphic profile will not be built ("i like the text one its
+useful enough, no need to invest there more"). The phase is closed: the steps the design listed
+after the text profile are done by the work above (owner, 2026-12-16), and nothing further is
+scheduled. The "later as a graph with visuals" part of the description below is kept as history
+only.
+
+Read every recording of a mission from launch to its last ending and produce a NASA / Apollo-style mission profile: first as a text report, later as a graph with visuals (a phase diagram of the flight path with numbered events, like the classic Apollo mission profile charts). (Written before the design; the text report is the shipped Profile window.) Foundation notes from the 2026-11 recording split / merge review (why optimizer rows cannot be the profile elements, a recommended shared phase analyzer, vessel-line walker, recorder stamps and role table, orbit-kind model): `docs/dev/research/mission-profile-foundation-notes-2026-11-21.md`.
 
 Typical contents of a real mission profile, all derivable from Parsek recordings:
 
