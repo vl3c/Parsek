@@ -4,6 +4,13 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.6
+
+Not released yet.
+
+- **A ship's ghost is no longer drawn twice when its next recorded part starts,** and the old copy
+  no longer stays loaded through a time warp. (SEAM-DOUBLE-GHOST)
+
 ## 1.0.5
 
 ### Main menu
