@@ -21,6 +21,23 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## TEST-SUITE-SLOW-FIXTURE-SWEEPS: the xUnit suite grew from about 3 minutes to 13 on the PC CI runner in two weeks, and no output named the slow tests [FILED 2026-12-16 from a timed full run; OPEN, step 1 of 4 done on branch `claude/project-thread-tzi2s5`; owner decisions taken 2026-12-16; tests, CI, medium]
+
+Measured on main `0df7ca53fa` in a cloud container, serial under mono: 49,974 tests, 32.5 minutes of test time. The 31 tests over 10 s take 74% of it; the 50 fixture-sweep classes (tests that reload every harness fixture save) take 76%. Slowest classes: `SplitRuleV4Phase0Tests` 577 s, `SplitRuleFrozenProofTests` 327 s, `SplitRuleV4FixtureAlignmentTests` 123 s, `MapGroupDrawGateTests` 112 s, `SplitRuleV4FactLayerPinTests` 90 s. The process peaked at 5.7 GB. The sweeps arrived with #3025, #3042, #3063 and #2976. The cloud CI job `tests (xUnit)` took 21 to 29 minutes against a 30-minute limit.
+
+Owner decisions (2026-12-16): agent sessions run only the test classes for the code they changed and CI runs the whole suite (`.claude/CLAUDE.md` "Post-change checklist" item 4); every CI run reports its slowest tests.
+
+Steps:
+
+1. ~~A slowest-tests report on every CI run and a higher cloud limit.~~ Done: `scripts/ci_test_timings.py` (xUnit XML or TRX; the totals, the tests over 10 s / 1 s / 0.1 s, the slowest tests and classes; report only, unit cells in `scripts/test_ci_test_timings.py`) runs after the xUnit step and writes the job summary, and the job's limit is 45 minutes.
+2. Load the fixture saves once and share them across the sweep classes, and make the slowest gates cheaper.
+3. A 10-second budget per test, with an allowlist of the tests pinned above it (the report's aggregate is the input; the `--budget` / `--allowlist` options are not built).
+4. Run the suite in several test processes, and run release.py's Debug and Release passes side by side.
+
+Also owed (owner approved): delete or merge the tests the 2026-09-14 test-quality audit (`docs/dev/test-quality-audit-2026-09-14.md`) marked `duplicate` or `vacuous` and that are still open.
+
+---
+
 ## ~~GHOST-REMOVAL-LEAKS~~: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, flown red and green in H36; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
 
 Unity does not free a material, mesh or texture with the GameObject that draws it. Each builder kept (or did not keep) its own list of what to free.

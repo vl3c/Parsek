@@ -58,7 +58,9 @@ fi
 
 echo "== Running tests under mono ($RUNNER)"
 # -parallel none: the suite has [Collection("Sequential")] classes sharing
-# static state; serial execution keeps mono runs deterministic (~30s total).
+# static state; serial execution keeps mono runs deterministic. The whole
+# suite takes tens of minutes this way; scripts/ci_test_timings.py over an
+# `-xml` results file names the tests and classes the time goes to.
 #
 # A temp folder of its own for the run, deleted on exit: xunit leaves a ~60 MB
 # shadow copy of the output in the temp folder every time, and on the PC's CI
