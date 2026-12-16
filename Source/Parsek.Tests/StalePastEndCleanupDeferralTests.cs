@@ -491,10 +491,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void FrameTail_ContinuationBuiltButStillHidden_BridgeHoldsOneFrame()
+        public void FrameTail_ContinuationBuiltButStillHidden_BridgeHoldsUntilItIsShown()
         {
-            // A new piece that starts in a relative section stays hidden for its first frames; freeing
-            // the old ghost in the seam frame would add a frame with no ghost at all.
+            // A new piece that starts in a relative section stays hidden for at least two frames;
+            // freeing the old ghost in any of them would leave a frame with no ghost at all.
             var rec = MakeRecording();
             var engine = MakeEngine();
             engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
@@ -507,6 +507,33 @@ namespace Parsek.Tests
 
             Assert.True(engine.HasGhost(0));
             Assert.Contains(logLines, l => l.Contains("chain-bridge-hold"));
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.02, queueCompletion: false);
+            Assert.True(engine.HasGhost(0)); // the new ghost is still hidden in the second frame
+
+            engine.ghostStates[1].deferVisibilityUntilPlaybackSync = false;
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.04, queueCompletion: false);
+            Assert.False(engine.HasGhost(0));
+        }
+
+        [Fact]
+        public void FrameTail_ContinuationStaysHidden_BridgeEndsAfterItsSecond()
+        {
+            var rec = MakeRecording();
+            var engine = MakeEngine();
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
+            engine.ghostStates[1] = new GhostPlaybackState
+                { ghost = FakeLoadedGhost(), deferVisibilityUntilPlaybackSync = true };
+            engine.IsGhostHeld = idx => false;
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.0, queueCompletion: true);
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.9, queueCompletion: false);
+            Assert.True(engine.HasGhost(0));
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 102.1, queueCompletion: false);
+
+            Assert.False(engine.HasGhost(0));
+            Assert.Contains(logLines, l => l.Contains("chain-bridge-expired"));
         }
 
         [Fact]
@@ -579,6 +606,20 @@ namespace Parsek.Tests
 
             Assert.False(engine.HasGhost(0));
             Assert.True(engine.HasGhost(1));
+        }
+
+        [Fact]
+        public void WarpHide_BridgedGhost_IsKeptWhileTheContinuationIsBuiltButHidden()
+        {
+            GhostPlaybackEngine engine = EngineWithBridgedGhost(out var traj, out var flags);
+            engine.ghostStates[1] = new GhostPlaybackState
+                { ghost = FakeLoadedGhost(), deferVisibilityUntilPlaybackSync = true };
+
+            engine.HideEntryAtWarp(0, traj, flags, WarpCtx(100.6), engine.ghostStates[0], ghostActive: false);
+            Assert.True(engine.HasGhost(0));
+
+            engine.HideEntryAtWarp(0, traj, flags, WarpCtx(102.5), engine.ghostStates[0], ghostActive: false);
+            Assert.False(engine.HasGhost(0)); // the bridge's second is over
         }
 
         [Theory]

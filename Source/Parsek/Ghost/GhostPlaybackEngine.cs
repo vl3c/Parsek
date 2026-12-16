@@ -761,8 +761,9 @@ namespace Parsek
             // scans the whole committed list, so an ended slot with no ghost state, the common
             // case for most of a long career, skips it (todo PLAYBACK-MAINLOOP-COST-PER-RECORDING).
             int chainNextIndex = ResolveChainNextIndexForEntry(i, inRange, state);
-            bool continuationHasActiveGhost = chainNextIndex >= 0
-                && HasActiveGhost(chainNextIndex);
+            // Drawn, not only built: a next ghost still in its first-frame hide (a relative start,
+            // two frames or more) neither shadows nor releases the old one.
+            bool continuationIsDrawn = chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex);
             // Defensive: never shadow the watched head. WatchModeController
             // already coordinates the chain transition via its own destroy
             // path (`auto-followed during hold`) and only fires after the
@@ -788,7 +789,7 @@ namespace Parsek
             if (inRange
                 && (IsGhostHeld == null || !IsGhostHeld(i))
                 && ChainHandoffLogic.DecideShadow(
-                    chainNextIndex, continuationHasActiveGhost))
+                    chainNextIndex, continuationIsDrawn))
             {
                 ShadowChainHead(i, traj, ctx, state, ghostActive, chainNextIndex);
                 return;
@@ -835,7 +836,7 @@ namespace Parsek
             // postpone its cleanup to RunStalePastEndCleanupsAfterCompletionDelivery,
             // which re-evaluates it after FireDeferredFrameEvents in this same frame.
             ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state,
-                chainNextIndex, continuationHasActiveGhost);
+                chainNextIndex, continuationIsDrawn);
         }
 
         /// <summary>
@@ -859,7 +860,7 @@ namespace Parsek
             {
                 int chainNextIndex = ResolveChainNextIndexForEntry(i, inRange: false, state: state);
                 ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state, chainNextIndex,
-                    chainNextIndex >= 0 && HasActiveGhost(chainNextIndex));
+                    chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex));
             }
             CountFrameSkip(GhostPlaybackSkipReason.WarpHidden);
         }
@@ -1660,14 +1661,14 @@ namespace Parsek
                     ghostActive: state != null, hasPointData: false);
 
             int chainNextIndex = ResolveChainNextIndex != null ? ResolveChainNextIndex(index) : -1;
-            bool continuationHasActiveGhost = chainNextIndex >= 0 && HasActiveGhost(chainNextIndex);
             ApplyStalePastEndCleanupStep(index, traj, flags, currentUT, state,
-                chainNextIndex, continuationHasActiveGhost);
+                chainNextIndex, chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex));
             FireDeferredFrameEvents(out _, out _);
             RunStalePastEndCleanupsAfterCompletionDelivery(currentUT);
         }
 
         internal bool IsCompletionFiredForTesting(int index) => completedEventFired.Contains(index);
+        internal void MarkCompletionFiredForTesting(int index) => completedEventFired.Add(index);
 
         /// <summary>Has the slot's past-end completion fired (and not been re-armed by a rewind)?</summary>
         internal bool HasPastEndCompletionFired(int index) => completedEventFired.Contains(index);

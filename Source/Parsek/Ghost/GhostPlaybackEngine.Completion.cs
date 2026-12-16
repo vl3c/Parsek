@@ -283,7 +283,7 @@ namespace Parsek
         /// </summary>
         private void ApplyStalePastEndCleanupStep(int i, IPlaybackTrajectory traj,
             TrajectoryPlaybackFlags f, double currentUT, GhostPlaybackState state,
-            int chainNextIndex, bool continuationHasActiveGhost)
+            int chainNextIndex, bool continuationIsDrawn)
         {
             if (state == null || !completedEventFired.Contains(i))
                 return;
@@ -310,7 +310,7 @@ namespace Parsek
             else if (staleDecision == StalePastEndCleanupDecision.Destroy)
             {
                 RunStalePastEndCleanup(i, traj, f, currentUT,
-                    chainNextIndex, continuationHasActiveGhost);
+                    chainNextIndex, continuationIsDrawn);
             }
         }
 
@@ -400,7 +400,7 @@ namespace Parsek
         /// </summary>
         private void RunStalePastEndCleanup(int i, IPlaybackTrajectory traj,
             TrajectoryPlaybackFlags f, double currentUT,
-            int chainNextIndex, bool continuationHasActiveGhost)
+            int chainNextIndex, bool continuationIsDrawn)
         {
             // === Chain-seam handoff: bridge-hold the head when its
             // chain continuation has not yet activated. Collapses the
@@ -414,7 +414,7 @@ namespace Parsek
                 bridgeOpenedUT = double.NaN;
             ChainBridgeAction bridge = ChainHandoffLogic.DecideBridgeHold(
                 chainNextIndex,
-                continuationHasActiveGhost,
+                continuationIsDrawn,
                 currentUT,
                 bridgeOpenedUT,
                 ChainHandoffLogic.DefaultBridgeMaxSeconds);

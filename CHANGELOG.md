@@ -12,8 +12,8 @@ Not released yet.
 
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
-- **A ship's ghost is no longer drawn twice when its next recorded part starts,** and the old copy
-  no longer stays loaded through a time warp. (SEAM-DOUBLE-GHOST)
+- **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
+  cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 
 ---
 
