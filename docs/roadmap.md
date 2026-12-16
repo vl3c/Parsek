@@ -728,13 +728,15 @@ Not tried yet:
 
 ---
 
-## Phase 17: Mission Profile (text profile shipped; graphic profile dropped)
+## Phase 17: Mission Profile (done; graphic profile dropped)
 
-Status (2026-11-23): designed (`docs/dev/design-mission-profile.md`); P1a (recorded delta-v snapshots) built and live-proven, P1b (the phase analyzer, the Profile button and the Profile window, the text report below as a tree of phases and events) built on branch `mission-profile`, its census captures owed a flight; P2 (recorder orbit stamps), P3 (optimizer boundary layer) and P4 (the graphic profile) not started. Update (2026-12-11): P1 shipped in 1.0.3, and the section edges asked for on 2026-12-03 are built (burns at most 120 s apart are one maneuver, stays and legs, descents read back from the landing, the Rendezvous read back from the dock, an orbit measured from the flight path; design 4.8); the Recordings table groups each vessel's rows under the Profile's sections (4.9), the map and Tracking Station lines follow the sections (4.10), and split rule version 4 cuts new flights' rows at every maneuver that changes the kind of orbit, so they line up with the sections (`docs/dev/design-split-rule-v4.md`; old flights keep their rows). P2 to P4 were not started.
+Status: done. Designed 2026-11-22 (`docs/dev/design-mission-profile.md`); the recorded delta-v snapshots, the phase analyzer, the Profile button and the Profile window (the text report below as a tree of phases and events) shipped in 1.0.3. The section edges asked for on 2026-12-03 are built (burns at most 120 s apart are one maneuver, stays and legs, descents read back from the landing, the Rendezvous read back from the dock, an orbit measured from the flight path; design 4.8); the Recordings table groups each vessel's rows under the Profile's sections (4.9), the map and Tracking Station lines follow the sections (4.10), and split rule version 4 cuts new flights' rows at every maneuver that changes the kind of orbit, so they line up with the sections (`docs/dev/design-split-rule-v4.md`; old flights keep their rows).
 
 Owner ruling (V, 2026-12-16): the graphic profile will not be built ("i like the text one its
-useful enough, no need to invest there more"). P4 is dropped; P2 and P3 stay unscheduled. The
-"later as a graph with visuals" part of the description below is kept as history only.
+useful enough, no need to invest there more"). The phase is closed: the steps the design listed
+after the text profile are done by the work above (owner, 2026-12-16), and nothing further is
+scheduled. The "later as a graph with visuals" part of the description below is kept as history
+only.
 
 Read every recording of a mission from launch to its last ending and produce a NASA / Apollo-style mission profile: first as a text report, later as a graph with visuals (a phase diagram of the flight path with numbered events, like the classic Apollo mission profile charts). (Written before the design; the text report is the shipped Profile window.) Foundation notes from the 2026-11 recording split / merge review (why optimizer rows cannot be the profile elements, a recommended shared phase analyzer, vessel-line walker, recorder stamps and role table, orbit-kind model): `docs/dev/research/mission-profile-foundation-notes-2026-11-21.md`.
 
