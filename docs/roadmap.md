@@ -721,13 +721,15 @@ TweakScale, the KAS check and RealChute canopies first, procedural parts last, K
 because Parsek stays close to stock systems) is
 [`docs/dev/plans/part-mod-support-priority.md`](dev/plans/part-mod-support-priority.md).
 
+Launch sites, bases and colonies: the owner's ranked list of launch-site, build-anywhere and
+colony mods to support (2026-12-16, nothing built; Kerbal Konstructs sites first, then KSC
+Switcher, then Extraplanetary Launchpads and Simple Construction, colonies after; a site on another
+world is a free supply route source like the KSC, a ship built at a base is its own flight with the
+base held as a claimed member, VesselMover not supported) is
+[`docs/dev/plans/launch-site-mod-support-priority.md`](dev/plans/launch-site-mod-support-priority.md).
+
 Not tried yet:
 
-- **Kerbal Konstructs / KSC Switcher** - custom launch sites: capture the site name at recording
-  start, show it in the Timeline and the Recordings table.
-- **Extraplanetary Launchpads and other off-world construction** - vessels built outside KSC
-  (builder PartModules `ELLaunchpad`, `ELDisposablePad`, `ELSurveyStation`), an empty
-  `launchedFrom` field.
 - **CustomBarnKit, Strategia, Contract Configurator** - untested with the career ledger (todo T43).
 - **Physics range mods** - the ghost map vessel guard is not checked on a modded install.
 
