@@ -1,0 +1,103 @@
+schema = 1
+id = "MRW-17-rewatch-undock-no-bob-mun"
+# =====================================================================================
+# MISSION REWATCH, THE LANDER JUST UNDOCKED IN MUN ORBIT: THE COMMAND SHIP'S GHOST FOLLOWS
+# ITS ORBIT BESIDE THE REAL LANDER INSTEAD OF BOBBING AGAINST IT.
+#
+# AUTHORED 2026-12-16 (todo GHOST-COAST-CHORD-BOB; owner report on his Steam rewatch of
+# "Mun 9 - CL2": the lander bobs up and down beside the ship after the undock). The lander's
+# recording 1bcae28b ends at 3402967.12 and the lander becomes a real vessel on its orbit; the
+# ship bce61cff goes on as a ghost, recorded every 3.0 s, and was drawn on straight lines between
+# those samples: 1.3 m below the orbit in the middle of each, every 3 s.
+#
+# HOST: the operator-local fixture `mun9-c1` (GITIGNORED; see MRW-15), tree
+# f03dbc4a7d8c40398dacc4bf079a8d64.
+#
+# WHAT IT READS:
+#   1. `[GhostNearVessel] sample ghostRec=bce61cff...` once per frame from the lander's spawn to
+#      UT 3403003: the drawn ghost minus the real lander, radial / along / cross. The size of the
+#      swing is read by harness/tools/ghost_near_vessel.py (a regex cannot): about 1.3 m radial
+#      before the fix, under 0.05 m after it.
+#   2. op=stop restores the folder and careerCompare is clean.
+#
+# Fast-lane checklist: one host, one jump 17 s before the undock, 63 s at 1x (a warp would
+# thin the frames the reading needs), retry none, tier operator (local fixture).
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch over the undock in the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): after the lander's recording ends it is a real vessel 5 m from the command ship's ghost; the lane writes the ghost's offset from it every frame for 36 s (harness/tools/ghost_near_vessel.py reads the swing: about 1.3 m before the coast arc, under 0.05 m with it); op=stop restores the folder and careerCompare is clean."
+instanceProfile = "c1-career"
+tags = ["MRW-17", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
+        "operator-local-fixture", "ghost-motion", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/mun9-c1"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + jump 300 + the 1x wait 180
+# + Rewatch stop 420 + SaveGame 120 = about 1860; runtime 2400.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "mrw17-ref" },                                           expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "start", tree = "f03dbc4a7d8c40398dacc4bf079a8d64" }, label = "rw", expect = "OK", budget = 420 },
+  # 17 s before the undock at 3402957.18.
+  { cmd = "Rewatch",    args = { op = "jump", ut = "3402940" },                       label = "j1",  expect = "OK", budget = 300 },
+  # The measuring line, only for the stretch it is read on.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" },                  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "3403003", maxRate = "1" },                     label = "w1",  expect = "OK", budget = 180 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" },                 expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" },                                       label = "out", expect = "OK", budget = 420 },
+  { cmd = "SaveGame",   args = { name = "mrw17-after" },                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw17-ref", candidate = "mrw17-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # 1. Samples of the ship's ghost beside a real vessel, early and late in the 36 s.
+  "\\[GhostNearVessel\\] sample ghostRec=bce61cff83dd494ab21f6b6cb130b41d vesselPid=[1-9][0-9]* packed=(?:True|False) ut=34029(?:6[7-9]|7[0-9])\\.[0-9]+ ",
+  "\\[GhostNearVessel\\] sample ghostRec=bce61cff83dd494ab21f6b6cb130b41d vesselPid=[1-9][0-9]* packed=(?:True|False) ut=3402(?:99[5-9])\\.[0-9]+ ",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[GhostNearVessel\\] line budget reached",
+  "\\[Rewatch\\] Jump cancelled reason=",
+  "\\[Rewatch\\] Jump refused reason=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

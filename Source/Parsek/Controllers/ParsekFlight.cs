@@ -1591,6 +1591,7 @@ namespace Parsek
             ghostLateUpdateReapplyFrame = Time.frameCount;
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
+            PlaybackHost.SampleGhostsNearVessels();
 
             PlaybackHost.LogReFlySettleActiveVesselPoseIfArmed("late-update", Time.frameCount);
 

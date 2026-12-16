@@ -55,6 +55,14 @@ namespace Parsek
 
         internal PlaybackFlagsPassSample LastPlaybackFlagsPass => playbackFlagsPassTimer.LastPass;
 
+        private readonly GhostNearVesselTrace nearVesselTrace = new GhostNearVesselTrace();
+
+        /// <summary>The per-frame ghost-beside-a-real-vessel measurement (diagnostics only).</summary>
+        internal void SampleGhostsNearVessels()
+        {
+            nearVesselTrace.Sample(host.ghostStates, Planetarium.GetUniversalTime(), Time.frameCount);
+        }
+
         // Per-committed-index relay window inputs, filled by ComputePlaybackFlags.
         private GhostCommNetEligibilityInput[] ghostCommNetInputs = new GhostCommNetEligibilityInput[0];
 

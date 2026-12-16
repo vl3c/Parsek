@@ -11538,6 +11538,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-14-rewatch-camera-mun-return.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14 on branch watch-camera-zone-first, tag `flown`): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch jump from Jebediah on the Mun to the ship's parachutes rides his board and the lander's dock, and the watch camera's Horizon / Free switches on the way; careerCompare",
         "MRW-15-rewatch-coast-bridge-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14, todo REWATCH-COAST-THROUGH-BODY): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), the one recording known to carry an unrecorded on-rails hole (7675375c), so a cadenced tier cannot fly it",
         "MRW-16-rewatch-skipped-piece-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-15, todo REWATCH-STUCK-ON-SKIPPED-PIECE): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch warped at the cap over the lander's dock and undock, where the clock crosses recordings shorter than a ghost build, then a Profile jump to the ship's parachutes; careerCompare",
+        "MRW-17-rewatch-undock-no-bob-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-16, never flown, tag `pending-flight`, todo GHOST-COAST-CHORD-BOB): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch over the lander's undock writes the ship ghost's offset from the real lander every frame; owed: the before and after flights",
         "LSD-0-station-meeting-reading.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch claude/project-thread-9scy1x, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 1 on bdock-recorded: loop tree 2 through MissionConfig and read the report-only StationMeeting line (meeting point, live pass, miss, move limit, class, bias, residuals); owed: the first flight",
         "LSD-1-looped-dock-live-station.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, re-pinned the same day against the committed bdock-relative-recorded, flown green 2026-12-11_2228 before its seam gate and LIVE-PROVEN 2026-12-11_2348 with it, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-relative-recorded: loop tree 55111233 and fly one cycle through the dock with the live station approach (lead skew, hand-over onto the live station, final on the port), gating the plan, the three stretches, dock-under-100-m and after-dock hide lines; the lock may read the undock-re-keyed station Gone (header); the dock line gates maxSeamJump under 5000 m",
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
@@ -15232,6 +15233,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-15-rewatch-coast-bridge-mun",
         # A recording crossed unbuilt under warp, then a jump, in a rewatch: the save comes back as it was.
         "MRW-16-rewatch-skipped-piece-mun",
+        # A ghost beside a real vessel after an undock, in a rewatch: the save comes back as it was.
+        "MRW-17-rewatch-undock-no-bob-mun",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
@@ -25139,6 +25142,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # MRW-16, 2026-12-15. The same local fixture; its subject is the watch over recordings
         # crossed under warp, the jump after them and careerCompare.
         "MRW-16-rewatch-skipped-piece-mun.toml",
+        # MRW-17, 2026-12-16. The same local fixture; its subject is the ship ghost's offset from
+        # the real lander and careerCompare.
+        "MRW-17-rewatch-undock-no-bob-mun.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):
