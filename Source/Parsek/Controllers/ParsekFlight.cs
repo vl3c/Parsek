@@ -3619,6 +3619,22 @@ namespace Parsek
                 farWatch.RequestEnd(FarWatchEndReason.WatchExit);
             FarWatchController.RetargetCameraToDrone("watch-exit");
         }
+
+        /// <summary>
+        /// A switch to another ghost failed after the old watch had ended, with the camera drone
+        /// active: the camera goes to the drone, and the far watch ends itself on its next tick.
+        /// False when the drone does not hold focus (the camera goes back to the ship).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal bool TryRetargetCameraToDroneAfterFailedSwitch()
+        {
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (active == null || !CameraDrone.Is(active))
+                return false;
+            FarWatchController.RetargetCameraToDrone("failed-switch");
+            return true;
+        }
+
         internal void ExitWatchMode(bool skipCameraRestore = false, string endReason = null) =>
             watchMode.ExitWatchMode(skipCameraRestore, endReason: endReason);
 

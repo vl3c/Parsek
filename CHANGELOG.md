@@ -186,6 +186,10 @@ All notable changes to Parsek are documented here.
   orbit clears the air and back to the horizon when it drops in. (WATCH-CAMERA-MOVES-BY-ITSELF)
 - **Closing the map while you watch a ghost keeps your zoom;** it no longer goes back to 30 m.
   (WATCH-CAMERA-TRANSITIONS-2026-12-15)
+- **The map stays where you focused it while you watch a ghost,** when the watch moves on to the
+  ghost's next flight segment or to the next vessel. (WATCH-MAP-FOCUS-PULLED-BACK)
+- **If the ghost you switch to cannot be watched, time warp drops to 1x,** as at every other end of
+  a watch. (WATCH-FAILED-SWITCH-KEEPS-WARP)
 - **A rewatch moves on to the next mission vessel still flying** after a countdown, and ends only
   when none is left; a crash plays its explosion first. (REWATCH-WHOLE-MISSION-END)
 - **In a rewatch [ and ] step to the next / previous mission vessel,** dropping warp to 1x first;

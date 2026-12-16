@@ -1907,6 +1907,7 @@ namespace Parsek
                     $"pitch={WatchMode.EntryPitchDegrees.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"hdg={WatchMode.EntryHeadingDegrees.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"distance={WatchMode.EntryDistance.ToString("F1", CultureInfo.InvariantCulture)}");
+                ResetMapFocusHold();
             }
             if (switching && hasSwitchCameraState)
             {
@@ -1955,11 +1956,18 @@ namespace Parsek
                 // Restore the camera to the anchor vessel before bailing so it
                 // never references a dead ghost. Fresh entry (!switching) tore
                 // nothing down, so the camera is still on the player vessel.
+                // While the camera drone holds focus the camera goes to the drone, as on every
+                // other exit (design-far-watch.md 7.5): the ship may be packed and far away, and
+                // the far watch, finding no watched ghost, hands back on its next tick.
                 if (switching)
-                    RestoreCameraToAnchorVessel(
-                        preservedCameraVessel, preservedCameraDistance,
-                        preservedCameraPitch, preservedCameraHeading,
-                        context: $"failed-switch rec=#{index} id={rec.RecordingId ?? "null"}");
+                {
+                    if (!host.TryRetargetCameraToDroneAfterFailedSwitch())
+                        RestoreCameraToAnchorVessel(
+                            preservedCameraVessel, preservedCameraDistance,
+                            preservedCameraPitch, preservedCameraHeading,
+                            context: $"failed-switch rec=#{index} id={rec.RecordingId ?? "null"}");
+                    ResetWarpAfterFailedSwitch(index);
+                }
                 return;
             }
 
@@ -2371,6 +2379,7 @@ namespace Parsek
             lastMapViewEnabled = false;
             pendingMapFocusRestore = false;
             ensureGhostOrbitRenderersAttempted = false;
+            EndMapFocusHoldOnReset();
         }
 
         /// <summary>
@@ -2610,6 +2619,22 @@ namespace Parsek
                 if (host != null)
                     host.EndFarWatchOnWatchExit();
             }
+        }
+
+        /// <summary>
+        /// A switch to another ghost that did not start after the old watch had ended is a watch
+        /// end on the ship (owner ruling 2026-12-01): the old watch's own exit kept the rate for
+        /// the switch. With a camera drone the far watch's hand-back owns the warp.
+        /// </summary>
+        internal void ResetWarpAfterFailedSwitch(int index)
+        {
+            bool reset = WatchEndWarp.NearExitResetsWarp(cameraRestoredToShip: true, switchingWatch: false,
+                droneExists: CameraDroneIdentity.Exists, endReason: WatchEndWarp.ReasonSwitchFailed);
+            ParsekLog.Info(WatchEndWarp.Tag, string.Format(CultureInfo.InvariantCulture,
+                "watch end: the switch to #{0} did not start and the old watch is over; {1}",
+                index, reset ? "time warp goes to 1x" : "the far watch ends and sets the time warp"));
+            if (reset && !ReferenceEquals(host, null))
+                host.ScheduleWatchEndWarpReset(WatchEndWarp.ReasonSwitchFailed);
         }
 
         /// <summary>
@@ -2909,7 +2934,12 @@ namespace Parsek
             if (NextShipEnterForTesting != null)
                 NextShipEnterForTesting(idx);
             else
+            {
+                bool playerHeldMapFocus = TrackPlayerMapFocus();
                 host.EnterWatchMode(idx);
+                if (IsWatchingGhost && watchedRecordingIndex == idx)
+                    KeepMapFocusAcrossHandOver(playerHeldMapFocus);
+            }
             if (IsWatchingGhost && watchedRecordingIndex == idx)
                 return true;
             ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
@@ -3586,6 +3616,7 @@ namespace Parsek
 
             // A mode ease under way goes on over the next segment (7.7), so the exit must not end it.
             WatchModeEaseCarry easeCarry = TakeModeEaseForTransfer();
+            bool playerHeldMapFocus = TrackPlayerMapFocus();
 
             // Switch watch mode: exit old (preserving camera position), enter new. A segment
             // transfer keeps the watch, so a far watch survives it and re-keys to the new segment.
@@ -3606,6 +3637,7 @@ namespace Parsek
             watchedRecordingIndex = nextIndex;
             watchedRecordingId = committed[nextIndex].RecordingId;
             watchedIdentityGuid = preservedIdentityGuid;
+            KeepMapFocusAcrossHandOver(playerHeldMapFocus);
 
             // Restore saved camera state so Backspace returns to original vessel
             savedCameraVessel = preservedVessel;
@@ -3764,7 +3796,10 @@ namespace Parsek
             // (continuation may not exist yet at completion time -- spawn race condition).
             // Once expired, destroy the ghost and exit watch mode.
             if (ProcessWatchEndHoldTimer())
+            {
+                TickNearCameraDuringEndHold();
                 return;
+            }
 
             // Safety net: orphaned -2 state with invalid timer -- clear to -1 so
             // normal logic can take over (or exit watch mode via safety net below)
@@ -3867,6 +3902,20 @@ namespace Parsek
             LogWatchFocusStateChanged(state);
         }
 
+        /// <summary>
+        /// The end hold's camera frame. The camera itself rides the held ghost (stock parents its
+        /// pivot to the watch target), so only the turns that write angles every frame need a tick:
+        /// a frame carry or a mode ease under way when the ghost reached its end would otherwise
+        /// stop half-way for the whole hold. Nothing runs once the hold ended the watch.
+        /// </summary>
+        private void TickNearCameraDuringEndHold()
+        {
+            if (watchedRecordingIndex < 0)
+                return;
+            TickNearWatchFrameCarry();
+            TickNearModeEase();
+        }
+
         private void LogMapFocusRestoreDecision(
             uint ghostPid,
             Vessel ghostVessel,
@@ -3898,6 +3947,7 @@ namespace Parsek
 
         private void UpdateMapFocusRestore()
         {
+            TrackPlayerMapFocus();
             bool wasPending = pendingMapFocusRestore;
             (lastMapViewEnabled, pendingMapFocusRestore, bool shouldAttemptRestore) =
                 AdvanceMapFocusRestoreState(lastMapViewEnabled, pendingMapFocusRestore, MapView.MapIsEnabled);
@@ -3964,6 +4014,8 @@ namespace Parsek
             }
 
             LogMapFocusRestoreDecision(ghostPid, ghostVessel, planetariumCamera != null, restoreReason);
+            if (DropMapFocusRestoreForPlayer(ghostVessel.vesselName))
+                return;
             planetariumCamera.SetTarget(ghostVessel.mapObject);
             pendingMapFocusRestore = false;
             ParsekLog.Info("GhostMap",
