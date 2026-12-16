@@ -955,7 +955,7 @@ namespace Parsek
                 if (!RecordingStore.SuppressLogging)
                     ParsekLog.Warn("Rewind",
                         $"PreProcessRewindSave: no FLIGHTSTATE node in save '{sfsPath}'");
-                root.Save(sfsPath);
+                FileIOUtils.SaveConfigNodeInPlace(root, sfsPath, "Rewind");
                 return double.NaN;
             }
 
@@ -995,7 +995,7 @@ namespace Parsek
                         "vessel(s) a committed future claims");
             }
 
-            root.Save(sfsPath);
+            FileIOUtils.SaveConfigNodeInPlace(root, sfsPath, "Rewind");
             return saveOwnUT;
         }
 
