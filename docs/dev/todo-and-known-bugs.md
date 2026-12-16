@@ -21,6 +21,24 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation; the rest of the walk and the crew-only crossings are open]
+
+What: while a rewatch or a warp runs past committed rows in FLIGHT, `CareerLedgerClockCursor` recalculates the whole ledger in one frame at each row it reaches (`ParsekFlight.RecalculateLedgerAtFlightClockCrossing`). Seen on a career of 1011 rows and 404 recordings: 23 crossings in one session, median 76 ms, 66 to 135 ms, by the KSP.log stamps.
+
+Where the time goes, median of the 23 by log stamps: the silent projection walk over every row 20 ms; the kerbals recording scan of the live walk 10 ms; the live walk's rows 18 ms; post-walk reconcile 3 ms; the crew recompute 14 ms (8 ms of it the same recording scan again); the KSP patches 11 ms. The scan is `KerbalsModule.PrePass`, which reads the crew names out of every part of every recording's snapshot (9592 parts, 386159 values) and runs three times per crossing (projection, live walk, `RecomputeAfterCutoffWalk`).
+
+Headless on a copy of the save (`LedgerRecalculationCostProbe`, Release, .NET, no KSP patching, no Unity log write): 41 ms per crossing with the per-action lines on and 40 ms with them off, 45 ms with every line flushed to a file, so building and filtering the lines is not the cost either way: the text is built before the verbose check. One scan is 7 to 12 ms, nearly all of it the crew names. Unity's own log write is only in the game; compared with the headless walk, at most about 10 to 16 ms of the 76.
+
+19 of the 23 crossings reached only `KerbalAssignment` rows. Walking the copy just before and just after each of them gave the same funds, science and spendable amounts and the same authoritative reservation counts and next release.
+
+Step 1 (this entry): the `RecalculateAndPatch complete` line ends with the elapsed time by phase (`RecalculationTiming`), so a flight's log answers this directly.
+
+Fix, first part: the kerbals walks of one recalculation (projection, live walk, crew recompute) share one reading of the crew names (`KerbalsModule.ShareCrewNames`, opened by `LedgerOrchestrator.WalkLedgerAndReconcile`). It is dropped when the recalculation ends, because crew swaps and stand-in reverse maps edit snapshots in place and no version number moves; nothing between the three walks writes a snapshot or an EVA crew name. Headless, same probe, same 23 crossings, 9 repetitions: median 41 ms to 23 ms per crossing, 948 ms to 533 ms summed over the 23. The digest of every log line and of the whole career state after each recalculation (`CareerStateDump`: every module field, every ledger row, the orchestrator's statics) is the same before and after at all 23 crossings, and at every row of that ledger and of the committed career fixtures.
+
+Still open, in order: do not recalculate for a row whose UT changes nothing (an assignment); only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
+
+---
+
 ## ~~GHOST-REMOVAL-LEAKS~~: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, flown red and green in H36; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
 
 Unity does not free a material, mesh or texture with the GameObject that draws it. Each builder kept (or did not keep) its own list of what to free.
