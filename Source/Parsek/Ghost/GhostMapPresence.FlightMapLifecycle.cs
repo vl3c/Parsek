@@ -247,9 +247,13 @@ namespace Parsek
         // Pass 1 — deferred create. Always runs (no gate). Creates deferred ProtoVessels for ghosts
         // that just entered an orbital segment OR for physics-only recordings that crossed the
         // state-vector threshold. Body relocated verbatim from the former inline pass.
-        // onlyIndex >= 0 works on that pending entry alone.
         private static void RunFlightMapDeferredCreatePass(
-            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, int onlyIndex = -1)
+            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits)
+            => CreatePendingFlightMapVessels(currentUT, loopUnits, onlyIndex: -1);
+
+        // onlyIndex >= 0 works on that pending entry alone.
+        private static void CreatePendingFlightMapVessels(
+            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, int onlyIndex)
         {
             // 1. Create deferred ProtoVessels for ghosts that just entered an orbital segment
             //    OR for physics-only recordings that crossed the state-vector threshold.
@@ -1642,7 +1646,7 @@ namespace Parsek
             if (successor < 0)
                 return;
             uint pid = vessel.persistentId;
-            RunFlightMapDeferredCreatePass(CurrentUTNow(), loopUnits, onlyIndex: successor);
+            CreatePendingFlightMapVessels(CurrentUTNow(), loopUnits, onlyIndex: successor);
             bool moved = !vesselsByRecordingIndex.ContainsKey(index);
             ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
                 "Chain map vessel at the end of piece #{0}: pid={1} next piece #{2} pending, {3}",
