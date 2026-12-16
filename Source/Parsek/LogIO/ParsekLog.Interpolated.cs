@@ -107,6 +107,8 @@ namespace Parsek
             key.Release();
         }
 
+        // A plain identity with an interpolated state key is taken unbuilt only with a culture;
+        // without one the state key binds to the string parameter here and is built every call.
         internal static void VerboseOnChange(
             string subsystem,
             string identity,
@@ -123,24 +125,9 @@ namespace Parsek
 
         internal static void VerboseOnChange(
             string subsystem,
-            string identity,
-            KeyText stateKey,
-            [InterpolatedStringHandlerArgument("subsystem", "identity", "stateKey")] ref OnChangeMessage message)
-            => message.Complete(subsystem);
-
-        internal static void VerboseOnChange(
-            string subsystem,
             KeyText identity,
             KeyText stateKey,
             [InterpolatedStringHandlerArgument("subsystem", "identity", "stateKey")] ref OnChangeMessage message)
-            => message.Complete(subsystem);
-
-        internal static void VerboseOnChange(
-            string subsystem,
-            string identity,
-            string stateKey,
-            CultureInfo culture,
-            [InterpolatedStringHandlerArgument("subsystem", "identity", "stateKey", "culture")] ref OnChangeMessage message)
             => message.Complete(subsystem);
 
         internal static void VerboseOnChange(
@@ -259,10 +246,8 @@ namespace Parsek
 
             public void AppendLiteral(string value) => text.Append(value);
             public void AppendFormatted(string value) => text.Append(value);
-            public void AppendFormatted<T>(T value) => text.AppendValue(value, 0, null);
-            public void AppendFormatted<T>(T value, string format) => text.AppendValue(value, 0, format);
-            public void AppendFormatted<T>(T value, int alignment) => text.AppendValue(value, alignment, null);
-            public void AppendFormatted<T>(T value, int alignment, string format) => text.AppendValue(value, alignment, format);
+            public void AppendFormatted<T>(T value, int alignment = 0, string format = null)
+                => text.AppendValue(value, alignment, format);
 
             internal void Complete(string subsystem, double minIntervalSeconds)
             {
@@ -315,25 +300,9 @@ namespace Parsek
             }
 
             internal OnChangeMessage(
-                int literalLength, int formattedCount, string subsystem, string identity, KeyText stateKey,
-                out bool shouldAppend)
-                : this(literalLength, formattedCount, subsystem, KeyText.Of(identity), stateKey, null,
-                    out shouldAppend)
-            {
-            }
-
-            internal OnChangeMessage(
                 int literalLength, int formattedCount, string subsystem, KeyText identity, KeyText stateKey,
                 out bool shouldAppend)
                 : this(literalLength, formattedCount, subsystem, identity, stateKey, null, out shouldAppend)
-            {
-            }
-
-            internal OnChangeMessage(
-                int literalLength, int formattedCount, string subsystem, string identity, string stateKey,
-                CultureInfo culture, out bool shouldAppend)
-                : this(literalLength, formattedCount, subsystem, KeyText.Of(identity), KeyText.Of(stateKey), culture,
-                    out shouldAppend)
             {
             }
 
@@ -395,10 +364,8 @@ namespace Parsek
 
             public void AppendLiteral(string value) => text.Append(value);
             public void AppendFormatted(string value) => text.Append(value);
-            public void AppendFormatted<T>(T value) => text.AppendValue(value, 0, null);
-            public void AppendFormatted<T>(T value, string format) => text.AppendValue(value, 0, format);
-            public void AppendFormatted<T>(T value, int alignment) => text.AppendValue(value, alignment, null);
-            public void AppendFormatted<T>(T value, int alignment, string format) => text.AppendValue(value, alignment, format);
+            public void AppendFormatted<T>(T value, int alignment = 0, string format = null)
+                => text.AppendValue(value, alignment, format);
 
             internal void Complete(string subsystem)
             {
@@ -451,15 +418,8 @@ namespace Parsek
             public void AppendFormatted(string value) => AppendText(value);
 
             // Hole types that are common in keys and need no string of their own.
-            public void AppendFormatted(char value)
-            {
-                EnsureRoom(1);
-                buffer[length++] = value;
-            }
-
             public void AppendFormatted(bool value) => AppendText(value ? bool.TrueString : bool.FalseString);
             public void AppendFormatted(uint value) => AppendDigits(value);
-            public void AppendFormatted(ulong value) => AppendDigits(value);
 
             public void AppendFormatted(int value)
             {
@@ -478,10 +438,7 @@ namespace Parsek
                     AppendText(value.ToString(CultureInfo.CurrentCulture));
             }
 
-            public void AppendFormatted<T>(T value) => AppendText(TextOf(value, null, null));
-            public void AppendFormatted<T>(T value, string format) => AppendText(TextOf(value, format, null));
-            public void AppendFormatted<T>(T value, int alignment) => AppendText(Pad(TextOf(value, null, null), alignment));
-            public void AppendFormatted<T>(T value, int alignment, string format)
+            public void AppendFormatted<T>(T value, int alignment = 0, string format = null)
                 => AppendText(Pad(TextOf(value, format, null), alignment));
 
             /// <summary>The table key for this text under a subsystem. Valid until

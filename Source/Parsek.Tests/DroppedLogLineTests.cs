@@ -205,12 +205,11 @@ namespace Parsek.Tests
 
             ParsekLog.VerboseRateLimited(Sub, "a", ic, $"ut={d:F2} n={-42} r={d:R} w={d,12:F1} x={d}");
             ParsekLog.VerboseRateLimited(Sub, $"a-{recIndex}", ic, $"ut={d:F2} n={-42} r={d:R} w={d,12:F1} x={d}");
-            ParsekLog.VerboseOnChange(Sub, "a", "s", ic, $"ut={d:F2} n={-42} r={d:R} w={d,12:F1} x={d}");
             ParsekLog.VerboseOnChange(Sub, $"a-{recIndex}", "s", ic, $"ut={d:F2} n={-42} r={d:R} w={d,12:F1} x={d}");
             ParsekLog.VerboseOnChange(Sub, "b", $"s-{recIndex}", ic, $"ut={d:F2} n={-42} r={d:R} w={d,12:F1} x={d}");
             ParsekLog.VerboseOnChange(Sub, $"b-{recIndex}", $"s-{recIndex}", ic, $"ut={d:F2} n={-42} r={d:R} w={d,12:F1} x={d}");
 
-            Assert.Equal(6, logLines.Count);
+            Assert.Equal(5, logLines.Count);
             Assert.All(logLines, line => Assert.Equal(expected, Text(line)));
         }
 
