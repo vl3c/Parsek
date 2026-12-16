@@ -163,8 +163,10 @@ count = { min = 0, max = 0 }
 #    aim once fully deployed, and a hold once aimed.
 # 2026-11-29: an eighth cell, RcsPowerBelowDeadbandDrawsNoPuffs (todo
 # GHOST-RCS-PUFFS-BELOW-DEADBAND), resolves its RCS part the way cell 2 does.
-# 2026-12-16: cells nine to eleven (todo GHOST-REMOVAL-LEAKS, GhostRemovalLeakInGameTests.cs), not
-# yet flown. FiftyRebuildsLeaveNoMaterialsBehind rebuilds a nine-part ghost 50 times and prints
+# 2026-12-16: cells nine to eleven (todo GHOST-REMOVAL-LEAKS, GhostRemovalLeakInGameTests.cs),
+# green on their first flight on the fix (`2026-12-16_2106`, materialGrowth=0) and red on main
+# without it (`2026-12-16_2104`, materialGrowth=550).
+# FiftyRebuildsLeaveNoMaterialsBehind rebuilds a nine-part ghost 50 times and prints
 # `GhostRebuildLeak: ... materialGrowth=`; it skips when fewer than 5 of its stock parts are
 # loaded. LingeringSmokeKeepsItsMaterialUntilItEnds waits out the 8 s smoke linger.
 # HeldPartFreesItsMaterialsWhenItEnds swaps a ghost kerbal's held part for another.

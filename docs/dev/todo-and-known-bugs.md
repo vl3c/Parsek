@@ -21,7 +21,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## GHOST-REMOVAL-LEAKS: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, H36 flight owed; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
+## ~~GHOST-REMOVAL-LEAKS~~: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, flown red and green in H36; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
 
 Unity does not free a material, mesh or texture with the GameObject that draws it. Each builder kept (or did not keep) its own list of what to free.
 
@@ -39,7 +39,11 @@ Looked at and not changed, because they do not reproduce:
 - B5 (engine / RCS infos of a part that draws nothing): no part gets there. The part sweeps built 797 stock and 1548 modded part ghosts, each "1/1 parts with visuals", and 300 archived runs and the 2026-12-16 Steam log hold no "no mesh" line.
 - B7 (a child emitter that keeps creating particles): `KSPParticleEmitter` switches its own particle system's emission off when it wakes, and Parsek never switches it on again.
 
-Left to do: fly H36 on the fixed DLL and on an unfixed DLL carrying the same test file, and write both counts here.
+Flown 2026-12-16 on stock-minimal, one attempt each, the same test file in both builds. Unfixed is main 0df7ca53fa plus that file (`2026-12-16_2104`, PARSEK-FAIL `total=11 passed=8 failed=3`, only these three cells red); fixed is 3a85a60b90 (`2026-12-16_2106`, PASS `total=11 passed=11`).
+
+- 50 rebuilds of the nine-part ghost: live materials 5957 -> 6507 (+550, 11 per ghost) unfixed, 5924 -> 5924 fixed. Meshes -1 and textures 0 in both: main already freed a fairing shell's meshes on this removal path, so no flight showed the mesh count red. The proof there is the IL check, which reds with either shell builder's registration removed, and the cell's demand that the ghost has a shell (2 meshes).
+- Smoke left behind (turboJet): its material gone at once unfixed; fixed, drawn with it until the trail ended, then freed.
+- Held part (noseCone, BlackAndWhite): its 1 material left behind after the hold ended unfixed, 0 left fixed, and still alive while the part was drawn off its ghost.
 
 ---
 
