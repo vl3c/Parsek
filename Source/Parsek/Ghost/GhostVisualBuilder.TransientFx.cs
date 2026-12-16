@@ -385,7 +385,7 @@ namespace Parsek
             return 1;
         }
 
-        // One child particle system with its material and the material's cleanup; the caller sets
+        // One child particle system that owns its material; the caller sets
         // its modules. World space, one burst, no loop. The smoke and the fire draw the lumpy puff,
         // the flash and the sparks the soft circle.
         private static ParticleSystem NewExplosionPart(GameObject parent, string name, Shader shader,
@@ -403,12 +403,11 @@ namespace Parsek
 
             renderer = child.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            var mat = new Material(shader);
+            GhostAssetOwner.Attach(child);
+            Material mat = GhostAssetOwner.NewMaterial(shader, child.transform);
             mat.mainTexture = texture;
             mat.SetColor("_TintColor", tint);
             renderer.material = mat;
-            var cleanup = child.AddComponent<MaterialCleanup>();
-            cleanup.material = mat;
             return ps;
         }
 
@@ -693,6 +692,7 @@ namespace Parsek
             }
 
             var plumeObj = new GameObject("ParsekEvaJetpackPlume");
+            GhostAssetOwner.Attach(plumeObj);
             plumeObj.transform.SetParent(ghostRoot.transform, false);
             // Behind and slightly below the kerbal's origin: roughly where the pack's nozzles sit.
             // A kerbal is ~1.8 m of which the pack occupies the upper back, and the ghost root is at
@@ -753,8 +753,8 @@ namespace Parsek
             psRenderer.renderMode = ParticleSystemRenderMode.Billboard;
             psRenderer.maxParticleSize = 0.5f;
 
-            Texture2D softCircle = CreateSoftCircleTexture(32);
-            var plumeMat = new Material(particleShader) { mainTexture = softCircle };
+            Material plumeMat = GhostAssetOwner.NewMaterial(particleShader, plumeObj.transform);
+            plumeMat.mainTexture = GhostAssetOwner.Own(CreateSoftCircleTexture(32), plumeObj.transform);
             plumeMat.SetColor("_TintColor", new Color(0.85f, 0.9f, 1f, 0.4f));
             psRenderer.material = plumeMat;
 
@@ -765,21 +765,15 @@ namespace Parsek
             return new EvaJetpackPlumeInfo
             {
                 plumeObject = plumeObj,
-                particles = ps,
-                material = plumeMat,
-                generatedTexture = softCircle
+                particles = ps
             };
         }
 
-        /// <summary>Destroys a ghost's EVA jetpack plume and the two assets it owns.</summary>
+        /// <summary>Destroys a ghost's EVA jetpack plume, which owns its material and texture.</summary>
         internal static void DestroyEvaJetpackPlume(EvaJetpackPlumeInfo info)
         {
             if (info == null) return;
-            if (info.material != null) Object.Destroy(info.material);
-            if (info.generatedTexture != null) Object.Destroy(info.generatedTexture);
             if (info.plumeObject != null) Object.Destroy(info.plumeObject);
-            info.material = null;
-            info.generatedTexture = null;
             info.particles = null;
             info.plumeObject = null;
         }

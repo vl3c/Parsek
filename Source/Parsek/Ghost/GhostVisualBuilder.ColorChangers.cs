@@ -204,7 +204,7 @@ namespace Parsek
                             if (!slots[s].HasProperty(source.Key)) continue;
                             if (!owned.Contains(slots[s]))
                             {
-                                slots[s] = new Material(slots[s]);
+                                slots[s] = GhostAssetOwner.CopyMaterial(slots[s], renderers[r]);
                                 owned.Add(slots[s]);
                                 clonedAny = true;
                             }

@@ -464,7 +464,7 @@ namespace Parsek
                         if (!DoesRendererMatchTextureRule(matName, rendererTransformName, rule))
                             continue;
 
-                        Material cloned = new Material(mat);
+                        Material cloned = GhostAssetOwner.CopyMaterial(mat, renderer);
                         mats[mi] = cloned;
                         mat = cloned;
                         anySlotChanged = true;
