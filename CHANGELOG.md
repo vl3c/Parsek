@@ -12,6 +12,8 @@ Not released yet.
 
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
+- **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
+  cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 
 ### Space Center and career
 
