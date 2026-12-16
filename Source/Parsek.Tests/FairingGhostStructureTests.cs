@@ -291,7 +291,7 @@ namespace Parsek.Tests
             Assert.True(applied > loop, "each panel renderer gets the block");
 
             int helper = src.IndexOf("private static MaterialPropertyBlock BuildStockPartRimBlock(", StringComparison.Ordinal);
-            string helperBody = src.Substring(helper, src.IndexOf("private static void DestroyMeshes(", helper, StringComparison.Ordinal) - helper);
+            string helperBody = src.Substring(helper, src.IndexOf("internal static string ResolveFairingBaseShaderName(", helper, StringComparison.Ordinal) - helper);
             Assert.Contains("block.SetFloat(StockPartRimFalloffProperty, StockPartRimFalloff);", helperBody);
             Assert.Contains("block.SetColor(StockPartRimColorProperty, StockPartRimColor);", helperBody);
         }

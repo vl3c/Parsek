@@ -21,6 +21,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## GHOST-REMOVAL-LEAKS: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, H36 flight owed; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
+
+Unity does not free a material, mesh or texture with the GameObject that draws it. Each builder kept (or did not keep) its own list of what to free.
+
+- B1, confirmed by reading every `new Material` / `.material` / `new Mesh` / `new Texture2D` site: the heat, clip heat, rest-state, nozzle glow, light, colour changer, painted-variant and stretched ReStock line copies were on no list, so every rebuild of a ghost (loop, zone, rewind, hand-over) left them behind. Space Center ghosts also left the Waterfall light, smoke tint and fairing mesh copies. The sphere fallback and the fake parachute freed a fresh copy made by reading `Renderer.material` and left the one they drew with.
+- B2, confirmed by reading: `DestroyGhostResources` freed `state.materials`, the smoke tint copy among them, before it detached the live smoke to hang on for 8 s.
+- B6, confirmed in a log: the "FX placement" line shared its rate-limit key (`ghost-build-<part>`) with the "FX parent align" line written just before it. The 2026-12-16 Steam log holds 46 align lines and 0 placement lines.
+
+Fix: `GhostAssetOwner` (`Ghost/GhostAssetOwner.cs`), a component on the ghost root, holds every material, mesh and texture made for that ghost and destroys them in its `OnDestroy`, so every way a ghost goes frees them and no removal path keeps a list. Only registered copies are ever destroyed, never a prefab or session-cached one. What leaves or comes back on its own (smoke left to linger, a held part, a fake parachute, dust, jetpack puff, explosion pieces) has its own owner; `DetachAndLingerParticleSystems` hands the trail the material it draws with, which is freed when the trail ends. Each per-part build diagnostic has its own rate-limit key.
+
+Gates: `GhostAssetOwnershipGateTests` reads the IL of Parsek.dll and reds on any production method that makes such an asset itself and is not on its keyed list (session caches and makers whose caller registers the result), and pins the attach and hand-over order; `GhostBuildDiagnosticKeyTests`. Live: two `PlaybackFidelity` cells in `InGameTests/GhostRemovalLeakInGameTests.cs` (H36, `total=10`): the count of live materials, meshes and textures over 50 rebuilds, and the lingering smoke's material while it hangs and after it ends. Both use only members that exist before the fix, so the same file reds on an unfixed build.
+
+Looked at and not changed, because they do not reproduce:
+
+- B4 (`explosionFired` kept across `ClearLoadedVisualReferences`): relied on. A loop in its pause window that reloads must hide the parts again without a second explosion; a loop restart and a watch reset clear the flag.
+- B5 (engine / RCS infos of a part that draws nothing): no part gets there. The part sweeps built 797 stock and 1548 modded part ghosts, each "1/1 parts with visuals", and 300 archived runs and the 2026-12-16 Steam log hold no "no mesh" line.
+- B7 (a child emitter that keeps creating particles): `KSPParticleEmitter` switches its own particle system's emission off when it wakes, and Parsek never switches it on again.
+
+Left to do: fly H36 on the fixed DLL and on an unfixed DLL carrying the same test file, and write both counts here.
+
+---
+
 ## ROUTES-FINISH-1-0-6: finish and prove supply routes as a complete game mechanic (the 1.0.6 work) [FILED 2026-12-16 from the owner's messages of 11:40Z and 12:14Z; OPEN, item A1 planned (`docs/dev/plans/plan-route-warp-catch-up.md`) and not built, build owed for C3, the rest is test flights and play; owner decisions of section C taken 2026-12-16; logistics, medium]
 
 What: the owner's scope for 1.0.6 (2026-12-16, 11:40Z): check and validate in practice the advanced supply route features: the route structure and trimming; complete routes that can be watched and that launch in the correct windows and at the correct intervals; delivery that is visually in step with the destination vessel. Plus whatever else is needed "so logistics / routes are fully finished and reliable". This entry is the one list for that work. No CHANGELOG section named 1.0.6 exists yet: 1.0.5 is unreleased, so entries keep going under 1.0.5 until the owner says otherwise.
