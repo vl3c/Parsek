@@ -203,7 +203,7 @@ namespace Parsek
                     }
                     if (!ownedMaterials.Contains(material))
                     {
-                        material = new Material(material);
+                        material = GhostAssetOwner.CopyMaterial(material, ghostRenderer);
                         ownedMaterials.Add(material);
                         slots[s.slot] = material;
                         ghostRenderer.materials = slots;

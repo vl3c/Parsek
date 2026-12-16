@@ -61,6 +61,9 @@ namespace Parsek
                     return null;
                 }
                 built.name = HeldPartObjectName;
+                // Placed or put away while the kerbal's ghost lives on, and held again every loop:
+                // its variant materials go with it, not with the kerbal.
+                GhostAssetOwner.FindFor(ghostRoot)?.MoveMaterialsDrawnUnder(built);
                 return built;
             }
             catch (System.Exception ex)
