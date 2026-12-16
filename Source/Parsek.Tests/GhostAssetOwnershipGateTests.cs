@@ -56,6 +56,8 @@ namespace Parsek.Tests
             if (target.DeclaringType == typeof(Renderer)
                 && (target.Name == "get_material" || target.Name == "get_materials"))
                 return "Renderer." + target.Name.Substring(4);
+            if (target.DeclaringType == typeof(Renderer) && target.Name == "GetMaterials")
+                return "Renderer.GetMaterials"; // the list form of .materials, same copies
             if (target.DeclaringType == typeof(MeshFilter) && target.Name == "get_mesh")
                 return "MeshFilter.mesh";
             if (target.DeclaringType == typeof(SkinnedMeshRenderer) && target.Name == "BakeMesh")
@@ -63,6 +65,10 @@ namespace Parsek.Tests
             if (target.DeclaringType == typeof(UnityEngine.Object) && target.Name == "Instantiate"
                 && target.IsGenericMethod && target.GetGenericArguments().Any(IsAssetType))
                 return "Instantiate<" + target.GetGenericArguments()[0].Name + ">";
+            // The plain overload hides what it copies, so it is listed whatever that is.
+            if (target.DeclaringType == typeof(UnityEngine.Object) && target.Name == "Instantiate"
+                && !target.IsGenericMethod)
+                return "Instantiate(Object)";
             return null;
         }
 
@@ -112,6 +118,35 @@ namespace Parsek.Tests
                 + string.Join("\n", added.ToArray()));
             List<string> gone = AllowedMakers.Keys.Where(k => !makers.Contains(k)).ToList();
             Assert.True(gone.Count == 0, "no longer made, drop the row:\n" + string.Join("\n", gone.ToArray()));
+        }
+
+        // Never run, only read: one copying form each.
+        private static void CopiesThroughGetMaterials(Renderer r, List<Material> into) => r.GetMaterials(into);
+        private static UnityEngine.Object CopiesThroughPlainInstantiate(Material m)
+            => UnityEngine.Object.Instantiate((UnityEngine.Object)m);
+
+        // Fails if: the gate does not know one of the copying forms that name no asset type.
+        [Theory]
+        [InlineData(nameof(CopiesThroughGetMaterials), "Renderer.GetMaterials")]
+        [InlineData(nameof(CopiesThroughPlainInstantiate), "Instantiate(Object)")]
+        public void CopyingFormsWithoutAnAssetType_AreSeen(string probe, string made)
+        {
+            MethodBase m = ILCallSet.Method(typeof(GhostAssetOwnershipGateTests), probe);
+            Assert.Equal(new[] { made }, IlFieldWriteWalk.NamedMethods(m).Select(MadeBy).Where(x => x != null));
+        }
+
+        // Fails if: a fairing shell's meshes are made and not registered. The generated cone is drawn
+        // only where the stock panel builder declines (outside FLIGHT), which no in-game cell covers.
+        [Theory]
+        [InlineData("BuildFairingVisual", "GenerateFairingConeMesh")]
+        [InlineData("TryBuildStockFairingPanels", "BuildMesh")]
+        public void FairingShellMeshes_AreRegisteredWhereTheyAreMade(string builder, string maker)
+        {
+            List<MethodBase> calls = ILCallSet.CalledMethods(ILCallSet.Method(typeof(GhostVisualBuilder), builder));
+            int made = calls.FindIndex(m => m.Name == maker);
+            int owned = made < 0 ? -1 : calls.FindIndex(made, m => m.DeclaringType == typeof(GhostAssetOwner)
+                && m.Name == nameof(GhostAssetOwner.Own) && m.GetGenericArguments()[0] == typeof(Mesh));
+            Assert.True(made >= 0 && owned > made, $"made={made} owned={owned}");
         }
 
         private static int IndexOfCall(List<MethodBase> calls, Type declaring, string name, int from = 0)

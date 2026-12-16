@@ -4321,7 +4321,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # then PASS 7/7 after both fixes), so its tally is now pinned WHOLE and it
         # has left INTERIM_PIN_IDS - see that set's comment for the measurement.
         # 2026-11-29: an eighth cell (RCS power below the recorder deadband draws no puffs).
-        "H36-playback-fidelity":     ("PlaybackFidelity", 10, "FLIGHT"),
+        "H36-playback-fidelity":     ("PlaybackFidelity", 11, "FLIGHT"),
         # P8's live half. LIVE-PROVEN 2026-08-12 on the re-fly (`total=5 passed=5 failed=0
         # skipped=0`) after a first flight that red 3/5 on one product defect and one
         # fixture bug; the pin is whole and the id has left INTERIM_PIN_IDS.

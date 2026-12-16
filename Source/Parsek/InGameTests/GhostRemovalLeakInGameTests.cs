@@ -9,7 +9,7 @@ namespace Parsek.InGameTests
     /// <summary>
     /// Category <c>PlaybackFidelity</c>: what a removed ghost leaves behind (todo
     /// GHOST-REMOVAL-LEAKS). Only a live scene can count Unity's materials or see whether a detached
-    /// smoke trail still has the one it draws with. Both cells go through the production build and
+    /// smoke trail still has the one it draws with. The cells go through the production build and
     /// removal (<c>GhostPlaybackEngine.DestroyGhostResources</c>) and read no ownership type, so they
     /// also compile and red against a build from before the fix.
     /// </summary>
@@ -23,6 +23,8 @@ namespace Parsek.InGameTests
 
         private const float LingerSeconds = 8f;
 
+        private const string FairingPart = "fairingSize1";
+
         /// <summary>One stock part per kind of copy; a name the install lacks is left out.</summary>
         private static readonly string[] CopyingParts =
         {
@@ -34,7 +36,7 @@ namespace Parsek.InGameTests
             "noseCone",         // painted variant
             "avionicsNoseCone", // heat
             "mk1-3pod",         // flag, variant
-            "fairingSize1",     // fairing
+            FairingPart,        // fairing shell panels (meshes)
         };
 
         [InGameTest(Category = "PlaybackFidelity", Scene = GameScenes.FLIGHT,
@@ -53,7 +55,7 @@ namespace Parsek.InGameTests
             // The first builds fill the session caches (shared fairing materials, FX prefabs).
             for (int i = 0; i < 3; i++)
             {
-                RebuildOnce(engine, parts);
+                RebuildOnce(engine, parts, out _);
                 yield return null;
             }
             for (int i = 0; i < 5; i++) yield return null;
@@ -63,9 +65,10 @@ namespace Parsek.InGameTests
             int texturesBefore = Resources.FindObjectsOfTypeAll<Texture>().Length;
 
             int glowMaterials = 0;
+            int shellMeshes = 0;
             for (int i = 0; i < Cycles; i++)
             {
-                glowMaterials = RebuildOnce(engine, parts);
+                glowMaterials = RebuildOnce(engine, parts, out shellMeshes);
                 yield return null;
             }
             for (int i = 0; i < 5; i++) yield return null;
@@ -82,14 +85,17 @@ namespace Parsek.InGameTests
                 .Select(x => x.Key + "+" + x.Grew.ToString(CultureInfo.InvariantCulture)).ToArray());
 
             string summary = string.Format(CultureInfo.InvariantCulture,
-                "GhostRebuildLeak: cycles={0} parts={1} glowMaterials={2} materials={3}->{4} materialGrowth={5} " +
-                "meshGrowth={6} textureGrowth={7} grew=[{8}]",
-                Cycles, parts.Count, glowMaterials, materialsBefore.Values.Sum(), materialsAfter.Values.Sum(),
+                "GhostRebuildLeak: cycles={0} parts={1} glowMaterials={2} shellMeshes={3} materials={4}->{5} " +
+                "materialGrowth={6} meshGrowth={7} textureGrowth={8} grew=[{9}]",
+                Cycles, parts.Count, glowMaterials, shellMeshes, materialsBefore.Values.Sum(), materialsAfter.Values.Sum(),
                 materialGrowth, meshGrowth, textureGrowth, grew);
             ParsekLog.Info("InGameTest", summary);
 
             InGameAssert.IsTrue(glowMaterials > 0,
                 "the ghost made no material of its own, so the count proves nothing: " + summary);
+            if (parts.Contains(FairingPart))
+                InGameAssert.IsTrue(shellMeshes * Cycles > MaxGrowth,
+                    "the ghost's fairing has no shell, so the mesh count proves nothing: " + summary);
             InGameAssert.IsTrue(materialGrowth <= MaxGrowth, "removed ghosts left materials behind: " + summary);
             InGameAssert.IsTrue(meshGrowth <= MaxGrowth, "removed ghosts left meshes behind: " + summary);
             InGameAssert.IsTrue(textureGrowth <= MaxGrowth, "removed ghosts left textures behind: " + summary);
@@ -164,14 +170,140 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "PlaybackFidelity", Scene = GameScenes.FLIGHT,
+            Description = "A part a ghost kerbal holds frees its own materials when the hold ends, and keeps them while it is drawn")]
+        public IEnumerator HeldPartFreesItsMaterialsWhenItEnds()
+        {
+            var engine = new GhostPlaybackEngine(null);
+            GhostPlaybackState state = null;
+            GameObject held = null;
+            try
+            {
+                string part = null, variant = null;
+                List<Material> copies = null;
+                foreach (KeyValuePair<string, string> candidate in VariantParts())
+                {
+                    state = Build(new List<string> { "mk1pod.v2" });
+                    InGameAssert.IsTrue(state != null, "the holding ghost did not build");
+                    copies = Hold(state, candidate.Key, candidate.Value);
+                    if (copies.Count > 0)
+                    {
+                        part = candidate.Key;
+                        variant = candidate.Value;
+                        break;
+                    }
+                    engine.DestroyGhostResources(state, lingerParticleSystems: false);
+                    state = null;
+                    yield return null;
+                }
+                if (part == null)
+                {
+                    InGameAssert.Skip("no loaded part with variants draws a held part with materials of its own");
+                    yield break;
+                }
+
+                // In play: the kerbal takes another part, and his ghost stays.
+                HoldAnother(state);
+                for (int i = 0; i < 3; i++) yield return null;
+                int total = copies.Count;
+                bool ghostAlive = state.ghost != null;
+                int leftAtEnd = copies.Count(m => m != null);
+                engine.DestroyGhostResources(state, lingerParticleSystems: false);
+                state = null;
+
+                // Taken off its ghost first, it outlives it, still drawn with its own materials.
+                state = Build(new List<string> { "mk1pod.v2" });
+                InGameAssert.IsTrue(state != null, "the second holding ghost did not build");
+                copies = Hold(state, part, variant);
+                held = state.heldPartVisual;
+                held.transform.SetParent(null, true);
+                state.heldPartVisual = null;
+                engine.DestroyGhostResources(state, lingerParticleSystems: false);
+                state = null;
+                for (int i = 0; i < 3; i++) yield return null;
+                int detachedTotal = copies.Count;
+                int aliveAfterGhost = copies.Count(m => m != null);
+                Object.Destroy(held);
+                held = null;
+                for (int i = 0; i < 3; i++) yield return null;
+                int leftDetached = copies.Count(m => m != null);
+
+                string summary = string.Format(CultureInfo.InvariantCulture,
+                    "GhostHeldPartEnd: part={0} variant={1} copies={2} ghostAlive={3} leftAtEnd={4} " +
+                    "detachedCopies={5} aliveAfterGhost={6} leftDetached={7}",
+                    part, variant, total, ghostAlive, leftAtEnd, detachedTotal, aliveAfterGhost, leftDetached);
+                ParsekLog.Info("InGameTest", summary);
+                InGameAssert.IsTrue(ghostAlive, "the ghost went with its held part: " + summary);
+                InGameAssert.IsTrue(leftAtEnd == 0, "an ended held part left its materials behind: " + summary);
+                InGameAssert.IsTrue(detachedTotal > 0 && aliveAfterGhost == detachedTotal,
+                    "the held part lost its materials with the ghost: " + summary);
+                InGameAssert.IsTrue(leftDetached == 0, "the detached held part left its materials behind: " + summary);
+            }
+            finally
+            {
+                if (held != null) Object.Destroy(held);
+                if (state != null) engine.DestroyGhostResources(state, lingerParticleSystems: false);
+            }
+        }
+
+        private const double HoldUT = 100.0;
+
+        /// <summary>The ghost takes a part in hand through the playback's own step. Returns the
+        /// materials that part draws with and that did not exist before.</summary>
+        private static List<Material> Hold(GhostPlaybackState state, string part, string variant)
+        {
+            var before = new HashSet<Material>(Resources.FindObjectsOfTypeAll<Material>());
+            GhostHeldPart.Apply(state, HoldTrack(part, variant), HoldUT + 1.0, GhostVisualBuilder.BuildHeldPartVisual);
+            if (state.heldPartVisual == null) return new List<Material>();
+            return state.heldPartVisual.GetComponentsInChildren<Renderer>(true)
+                .SelectMany(r => r.sharedMaterials)
+                .Where(m => m != null && !before.Contains(m))
+                .Distinct().ToList();
+        }
+
+        private static void HoldAnother(GhostPlaybackState state)
+        {
+            GameObject first = state.heldPartVisual;
+            GhostHeldPart.Apply(state, HoldTrack("HeatShield1", null), HoldUT + 1.0, GhostVisualBuilder.BuildHeldPartVisual);
+            InGameAssert.IsTrue(!ReferenceEquals(first, state.heldPartVisual), "the first held part did not end");
+        }
+
+        private static Recording HoldTrack(string part, string variant)
+        {
+            var rec = new Recording { RecordingId = "leak-probe-held", VesselName = "LeakProbe" };
+            rec.SegmentEvents.Add(HeldPartTrack.BuildPoseEvent(HoldUT, part, variant, HeldPartTrack.SourceInventory,
+                new Vector3(0f, 0f, 1f), Quaternion.identity));
+            return rec;
+        }
+
+        private static IEnumerable<KeyValuePair<string, string>> VariantParts()
+        {
+            int offered = 0;
+            foreach (AvailablePart ap in new[] { PartLoader.getPartInfoByName("noseCone") }
+                .Concat(PartLoader.LoadedPartsList))
+            {
+                List<PartVariant> variants = ap?.partPrefab != null ? ap.partPrefab.variants?.variantList : null;
+                if (variants == null || ap.name == "HeatShield1") continue;
+                foreach (PartVariant v in variants)
+                {
+                    if (offered++ >= 30) yield break;
+                    yield return new KeyValuePair<string, string>(ap.name, v.Name);
+                }
+            }
+        }
+
         /// <summary>One ghost built, shown, given its reentry glow and removed. Returns the number
-        /// of glow materials it carried.</summary>
-        private static int RebuildOnce(GhostPlaybackEngine engine, List<string> parts)
+        /// of glow materials it carried, and how many meshes its fairing shell had.</summary>
+        private static int RebuildOnce(GhostPlaybackEngine engine, List<string> parts, out int shellMeshes)
         {
             GhostPlaybackState state = Build(parts);
             InGameAssert.IsTrue(state != null, "the ghost did not build");
             try
             {
+                shellMeshes = state.fairingInfos == null ? 0 : state.fairingInfos.Values
+                    .Where(f => f?.fairingMeshObject != null)
+                    .Sum(f => f.fairingMeshObject.GetComponentsInChildren<MeshFilter>(true)
+                        .Count(mf => mf.sharedMesh != null));
                 state.reentryFxInfo = GhostVisualBuilder.TryBuildReentryFx(state.ghost, state.heatInfos, 0, "LeakProbe");
                 return state.reentryFxInfo?.glowMaterials?.Count ?? 0;
             }
@@ -195,6 +327,7 @@ namespace Parsek.InGameTests
                 part.AddValue("position", "0," + (i * 3).ToString(CultureInfo.InvariantCulture) + ",0");
                 part.AddValue("rotation", "0,0,0,1");
                 part.AddValue("flag", "Squad/Flags/default");
+                if (parts[i] == FairingPart) AddClosedFairing(part);
             }
             var rec = new Recording
             {
@@ -219,6 +352,22 @@ namespace Parsek.InGameTests
             GhostPlaybackEngine.InitializeBuiltGhostVisuals(state, build, rec);
             GhostPlaybackEngine.ActivateGhostVisualsIfNeededForTesting(state);
             return state;
+        }
+
+        /// <summary>A closed two-ring shell, the way stock saves one.</summary>
+        private static void AddClosedFairing(ConfigNode part)
+        {
+            ConfigNode module = part.AddNode("MODULE");
+            module.AddValue("name", "ModuleProceduralFairing");
+            module.AddValue("nArcs", "2");
+            module.AddValue("fsm", "st_idle");
+            foreach (string ring in new[] { "0 0.625", "2 0.9" })
+            {
+                string[] hr = ring.Split(' ');
+                ConfigNode section = module.AddNode("XSECTION");
+                section.AddValue("h", hr[0]);
+                section.AddValue("r", hr[1]);
+            }
         }
 
         private static bool FindTintedSmoke(GhostPlaybackState state, out GhostSmokeTrailFade fade, out ParticleSystem smoke)

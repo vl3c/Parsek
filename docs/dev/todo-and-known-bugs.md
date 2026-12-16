@@ -31,7 +31,7 @@ Unity does not free a material, mesh or texture with the GameObject that draws i
 
 Fix: `GhostAssetOwner` (`Ghost/GhostAssetOwner.cs`), a component on the ghost root, holds every material, mesh and texture made for that ghost and destroys them in its `OnDestroy`, so every way a ghost goes frees them and no removal path keeps a list. Only registered copies are ever destroyed, never a prefab or session-cached one. What leaves or comes back on its own (smoke left to linger, a held part, a fake parachute, dust, jetpack puff, explosion pieces) has its own owner; `DetachAndLingerParticleSystems` hands the trail the material it draws with, which is freed when the trail ends. Each per-part build diagnostic has its own rate-limit key.
 
-Gates: `GhostAssetOwnershipGateTests` reads the IL of Parsek.dll and reds on any production method that makes such an asset itself and is not on its keyed list (session caches and makers whose caller registers the result), and pins the attach and hand-over order; `GhostBuildDiagnosticKeyTests`. Live: two `PlaybackFidelity` cells in `InGameTests/GhostRemovalLeakInGameTests.cs` (H36, `total=10`): the count of live materials, meshes and textures over 50 rebuilds, and the lingering smoke's material while it hangs and after it ends. Both use only members that exist before the fix, so the same file reds on an unfixed build.
+Gates: `GhostAssetOwnershipGateTests` reads the IL of Parsek.dll and reds on any production method that makes such an asset itself and is not on its keyed list (session caches and makers whose caller registers the result), and pins the attach and hand-over order and that a fairing shell's meshes are registered where they are made; `GhostBuildDiagnosticKeyTests`. Live: three `PlaybackFidelity` cells in `InGameTests/GhostRemovalLeakInGameTests.cs` (H36, `total=11`): the count of live materials, meshes and textures over 50 rebuilds (the ghost carries a closed fairing), the lingering smoke's material while it hangs and after it ends, and the materials of a ghost kerbal's held part when the hold ends. They use only members that exist before the fix, so the same file reds on an unfixed build.
 
 Looked at and not changed, because they do not reproduce:
 
@@ -40,6 +40,12 @@ Looked at and not changed, because they do not reproduce:
 - B7 (a child emitter that keeps creating particles): `KSPParticleEmitter` switches its own particle system's emission off when it wakes, and Parsek never switches it on again.
 
 Left to do: fly H36 on the fixed DLL and on an unfixed DLL carrying the same test file, and write both counts here.
+
+---
+
+## CODEC-GOLDEN-TEST-INTERMITTENT: one ledger codec test fails now and then in a full xUnit run [FILED 2026-12-16; OPEN, cause unknown; tests, low]
+
+`GameActionCodecGoldenTests.Write_IsTheExactPinnedKeyValueSequence` failed in full runs on 2026-12-01, 2026-12-12 and 2026-12-16 (branches of unrelated work) and passes when run alone. Not looked into.
 
 ---
 
