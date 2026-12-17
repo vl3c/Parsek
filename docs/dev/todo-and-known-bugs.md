@@ -21,6 +21,205 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; flown 2026-12-17: MRW-14, FW-5 and FW-22 green, SGH-1 and SGH-2 red on the three numbers below, then green (`_0128`, `_0134`) with them fixed; ghosts, watch, medium]
+
+What: a chain seam spawns the next piece's ghost whole in one frame, so that the watched ship does not vanish. In the played career log of 2026-12-16 (17 watched piece changes) the eight largest cost 45.0, 42.3, 37.2, 27.6, 25.6, 18.1, 17.1 and 16.0 ms (pieces 0886b80f, 39ea3a0e, bde90954, b6a7dd24, bacae60c, 4659c0dd, de7c17eb, d11a40c8); in the one of them with a phase breakdown 44.65 of 45.01 ms is making parts.
+
+Why it is waste: the optimizer's split gives each piece a copy of the launch snapshot, so the second build makes the object the first one already is. Counted over the owner's save (404 recordings): 171 forced chain seams, 5504 parts; 155 of them (5322 parts, 97 percent) have byte-equal snapshots and nothing else against a hand-over. Over the 87 committed fixture saves: 53 seams, 48 qualify (3202 of 3553 parts).
+
+Fix: at the seam the next piece's ghost state takes the ended piece's object (`GhostPlaybackEngine.TryHandOverSeamGhost`), the object is put back to the look a fresh build starts from (`GhostPlaybackLogic.ResetHandedOverGhost`) and the next piece's own events are replayed on it, as on a fresh build. The ended piece keeps an empty slot, which the cleanup of SEAM-DOUBLE-GHOST removes in the same frame. The same root object moves, so what hangs on the root (its material, mesh and texture copies) stays with the drawn ghost, and a built reentry effect is carried and never built again (`NeedsReentryFxBuild`). Whether a pair qualifies is the pure `GhostSeamHandover.DecidePair` / `DecideLive`, one reason per refusal; every refusal, and a transfer that throws, builds the ghost as before. The snapshots are compared ahead of the seam, one pair a frame, once per pair of snapshot nodes and per version of the committed list (`GhostSeamSnapshotMemo`; 0.18 ms median, 1.6 ms at 91 parts). Every seam logs one line on the `Engine` tag: `Ghost seam #P->#S rec=... "name": handed over ms=...` or `built, reason=... ms=...`. No recording is changed.
+
+The map vessel goes over too. It is re-pointed to the next piece when that ghost is announced; a next piece with no map source at its start waits for the per-frame map pass, and since SEAM-DOUBLE-GHOST the ended piece took the vessel away before that pass ran. The ended piece now lets the waiting one take its turn first (`GhostMapPresence.HandMapVesselToPendingChainSuccessor`), so icon, target and map focus stay. With still no source at that clock the vessel goes, and the next piece gets its own when it has one.
+
+Found while the state was listed: a replayed control surface deflection wrote over the built pose of a deployable on the same part, and an engine nozzle took its first recorded glow as its built level. Both are now put back.
+
+Found by the first flights of SGH-1 and SGH-2 (2026-12-17 00:38 and 00:51): a thruster that fires too faintly to draw at the seam forgot which nozzles fire, so all of them would have puffed when the power rose (seam cd455703 of the Mun save). Two more numbers differed with nothing to see: where a servo starts counting, and the last smoke fade written. All three now start as in a fresh build (`StopThrustersLeftOff`, `RestoreBuiltServoValues`, `RestartSmokeTrailFades`). The reset between loop cycles is unchanged; it leaves the servo number and the smoke level different too, and nothing draws from either.
+
+Left out of this version, on purpose:
+- Seams with a gap or an overlap over 0.01 s: 8 small gaps (0.02 to 0.24 s, 94 parts) and 6 overlaps of debris (0.06 to 0.76 s, 60 parts) in the owner's save. The ghost would have to be held or moved back in time.
+- A piece whose predecessor carries an ending of its own (a later flight went on from a committed end): none in the owner's save, 4 pairs with 265 parts in the fixtures that pass every other check. What happened to the ship between the two flights is not in either piece.
+- A ghost that plays as a loop copy, is simplified by distance, or has exploded.
+
+Not built: the plan's PR 6 (spread the build of the next piece over the frames before the seam). After the hand-over it would cover 16 small cases, 182 parts, in the owner's save.
+
+Proof: the state table (carry, reset or derive for every field of `GhostPlaybackState`) is walked by reflection, so a field added without a decision is a red test. Meshes, materials, particles and sounds cannot run in xUnit: the in-game category compares a handed-over ghost with a fresh build there (meshes, textures, every value a material holds, property blocks), on a made-up ship and on every qualifying seam of the loaded save. The ship carries what no recorded seam has with something to undo: a turned servo, a broken wheel, a lit cabin light, a charred heat shield, a stand-in canopy, an engine no seed names and a kerbal kept in his seat; the log line says what its first piece left untouched. It also follows the copies the ghost owns: the root keeps its `GhostAssetOwner` across the seam, nothing is freed while the ghost still owns it, and every copy is freed when the ghost goes.
+
+---
+
+## TEST-SUITE-SLOW-FIXTURE-SWEEPS: the xUnit suite grew from about 3 minutes to 13 on the PC CI runner in two weeks, and no output named the slow tests [FILED 2026-12-16 from a timed full run; OPEN, steps 1 and 2 of 4 done on branch `claude/project-thread-tzi2s5`; owner decisions taken 2026-12-16; tests, CI, medium]
+
+Measured on main `0df7ca53fa` in a cloud container, serial under mono: 49,974 tests, 32.5 minutes of test time. The 31 tests over 10 s take 74% of it; the 50 fixture-sweep classes (tests that reload every harness fixture save) take 76%. Slowest classes: `SplitRuleV4Phase0Tests` 577 s, `SplitRuleFrozenProofTests` 327 s, `SplitRuleV4FixtureAlignmentTests` 123 s, `MapGroupDrawGateTests` 112 s, `SplitRuleV4FactLayerPinTests` 90 s. The process peaked at 5.7 GB. The sweeps arrived with #3025, #3042, #3063 and #2976. The cloud CI job `tests (xUnit)` took 21 to 29 minutes against a 30-minute limit.
+
+Owner decisions (2026-12-16): agent sessions run only the test classes for the code they changed and CI runs the whole suite (`.claude/CLAUDE.md` "Post-change checklist" item 4); every CI run reports its slowest tests.
+
+Steps:
+
+1. ~~A slowest-tests report on every CI run and a higher cloud limit.~~ Done: `scripts/ci_test_timings.py` (xUnit XML or TRX; the totals, the tests over 10 s / 1 s / 0.1 s, the slowest tests and classes; report only, unit cells in `scripts/test_ci_test_timings.py`) runs after the xUnit step and writes the job summary, and the job's limit is 45 minutes.
+2. ~~Load the fixture saves once and share them across the sweep classes, and make the slowest gates cheaper.~~ Done, with no test removed, renamed or weakened (the test names of a full run before and after were compared). `FixtureCorpus` (`Source/Parsek.Tests/FixtureCorpus.cs`) parses each fixture save, trajectory and snapshot file once per test process and hands every caller a fresh copy; `SplitRuleFrozenProofTests` walks the fixtures once per forced version; `SourceTextCache` reads each mod source file once, `SourceScanText` strips a text once, the `MapGroupDrawGateTests` checker judges a file once per text, `GrepAuditTests`' managed fallbacks read the tree once and `ParsekScenarioOnLoadStepOrderTests` installs its seams once per class. Under mono's default collector the whole suite went from 1,932 s of test time to 926 s. `scripts/cloud-test.sh` now also sets `MONO_GC_PARAMS=nursery-size=64m,soft-heap-limit=3g` when the caller set none: mono's 4 MB default nursery was the largest single cost left, and with the shared caches the process peak had gone from 5.7 GB to 7.3 GB, against the 6 GB at which the PC runners are throttled. With the setting the same run takes 614 s of test time (662 s wall) and peaks at 5.2 GB. Still slow: `SplitRuleV4Phase0Tests` 223 s for 8 tests (most of it is the judging itself: R3 judges each line twice and R4 judges again per fence run), `SplitRuleFrozenProofTests` 42 s, `SplitRuleV4FactLayerPinTests` 40 s, `SplitRuleV4FixtureAlignmentTests` 32 s; 14 tests are over 10 s.
+3. A 10-second budget per test, with an allowlist of the tests pinned above it (the report's aggregate is the input; the `--budget` / `--allowlist` options are not built).
+4. Run the suite in several test processes, and run release.py's Debug and Release passes side by side.
+
+Also owed (owner approved): delete or merge the tests the 2026-09-14 test-quality audit (`docs/dev/test-quality-audit-2026-09-14.md`) marked `duplicate` or `vacuous` and that are still open.
+
+Seen while proving step 2 and not followed up: with any one of three changes planted in the mod (`BriefTouchdownMaxSeconds = 0`, `MaxMergeSplitRounds = 1`, the `WouldSplitRulesCutJoin` refusal removed from `CanAutoMerge`) the 19 fixture sweep classes stayed green, before and after this work alike. The rest of the suite was not run against them, so whether any test covers those three rules is open.
+
+---
+
+## SWITCH-LINK-LOST-AT-COMMIT: flying on with a ship from a saved mission leaves the saved recording without its link to the new one [FILED 2026-12-17, found by lane FW-24 while it was flown for `hitch-flags-garbage`; not caused by it]
+
+What: `FW-24-watch-coasts-to-switch-child` is red on one required line, `IsContinuationOwnershipLeaf: recording A ... switch-continuation branch point`. The watch itself works in all three acts: the ghost coasts and hands over, and every other pattern matches. Red on plain main c56d94b1c6 (run 2026-12-16_2332) and on the branch (run 2026-12-16_2311); last green 2026-12-03_2132.
+
+Why: the player flies on with a ship of a committed mission (Tracking Station Fly). The live tree is a copy of the committed one, and the live copy of the old recording gets the new `ChildBranchPointId`. At the commit `TreeCommitService.AppendLaterFlightsOfVersion4Rows` (#3060, 2026-12-06) keeps the committed old recording whole in place of the live copy (`keptWhole=1`), so the `VesselSwitchContinuation` branch point names the old recording as its parent, but the old recording no longer names the branch point. The produced save of 2026-12-16_2311 holds exactly that pair.
+
+Effect: not yet proven beyond the missing line. To check first: the end spawn of the kept recording, the Re-Fly slot tip, the parent chosen for a third flight of the same ship, and the Missions rows.
+
+Fix (decided, own PR on branch `switch-link-at-commit`): at that commit the kept recording takes the link, only when it has none and only to the branch point that names it as parent; nothing else of it changes. The same rule at load for saves that already hold the pair.
+
+---
+
+## ~~PLAYBACK-FLAGS-GARBAGE-PER-FRAME~~: the playback flags pass built about 0.8 MB of garbage per frame in a 404-recording career [FILED and FIXED 2026-12-16 from the owner's Steam play log of 2026-12-16 (logs on the owner's PC, `logs/steam-play/2026-12-16_mun-horizon`), branch `hitch-flags-garbage` (1.0.6); xUnit `PlaybackFlagsPassAllocationTests`; not flown; playback, garbage, performance, medium]
+
+Seen: short freezes in flight that line up with garbage collections (KSP's mono stops the game for a whole collection). The per-frame pass `ParsekFlightPlaybackHost.ComputePlaybackFlags` runs over every committed recording, dormant ones included, and allocated for each of them.
+
+Measured by the test that now guards it, on mono 6.12 in Debug (the .NET Framework test host has no per-thread allocation counter, so on Windows the cells run the pass and check nothing about bytes), as bytes per frame before and after:
+
+- 400 synthetic dormant recordings: 829,520 -> 0.
+- The same 400 after a rewind, each ended at least once: 371,704 -> 0.
+- The owner's save of that day (404 recordings): 837,888 -> 856. After a rewind to its start: 82,232 -> 856.
+
+What allocated: a new flags array each frame; `skipReasonDetail` (a formatted sentence per skipped recording) and `segmentLabel` (a label per recording), which nothing in the mod read; the skip line's identity, key and message built before the on-change check dropped them; the timeline-inactive map rebuilt from scratch; the spawn gate's reason strings; `Guid.ToString("N")` and a normalizing copy of every launch guid compared; LINQ in the linked-old-tip check; the keys and closures of the pass's rate-limited summaries.
+
+Fix: the array is kept while the committed count holds and every element is written whole each pass, so a changed list shows nothing of the frame before; the two unread fields are gone; the log lines use the composed-key entry points of `ParsekLog` (same text, same on-change rule, same `| suppressed=N`); `EffectiveState.ComputeTimelineInactiveRecordingIds` answers the live lists from a cache keyed like the retired-ids cache plus the lists' identity and lengths; the reason and guid texts are memoized (bounded).
+
+In the same change:
+
+- The `OnSave: ...` line on the `Diagnostics` tag ends with `gc=N in S.Ss (R/min) managedHeap=XMB`: collections since the previous OnSave and the managed heap (`GcRateMeter`), so the next play log shows the rate over a flight.
+- `Ghost FX warp policy: ...` printed on every frame of a warp ramp (3,064 lines in that log). It now prints when what is drawn changes and when a rate holds for two frames; the text is unchanged.
+
+Left as is:
+
+- 856 bytes per frame remained on that save: one recording's `IsNonLeafInTree` safety-net line, formatted each frame and then dropped by the rate limit. DROPPED-LOG-LINE-GARBAGE below takes that and the other dropped lines.
+- The vessel pid cache is still dropped at the start of each frame. It is a set cleared and refilled in place, so it makes no garbage, and no single event was found that covers every way `FlightGlobals.Vessels` and the ghost map vessel set change, so keeping it across frames could not be shown correct.
+- The freeze itself is not proven gone: the numbers above are the pass in a test host, not a frame in KSP.
+
+## ~~DROPPED-LOG-LINE-GARBAGE~~: a log line the rate limit drops still cost its key and its text [FILED and FIXED 2026-12-16 from the owner's Steam play log of 2026-12-16 (logs on the owner's PC, `logs/steam-play/2026-12-16_mun-horizon`), branch `hitch-dropped-log-lines` (1.0.6), on top of PLAYBACK-FLAGS-GARBAGE-PER-FRAME; xUnit `DroppedLogLineTests`, `DroppedLogLineSiteTextTests`, `SuppressedCallClaimsNoLogSlotTests`; not flown; logging, garbage, performance, medium]
+
+Seen: in that log the suffix `| suppressed=N` adds up to 3,037,484 dropped lines over 818 line shapes. `ParsekLog.VerboseRateLimited` and `VerboseOnChange` took a finished key and a finished message, so every dropped call had built both, and then built `subsystem|key` to look the key up.
+
+Measured on mono 6.12 in Debug, bytes per dropped call, before and after:
+
+- Rate-limited: constant key and plain text 40 -> 0; constant key and `$"..."` text 288 -> 0; `$"..."` key and text 440 -> 0; `$"..."` key and `string.Format` text 360 -> 256 (the text is still built).
+- On-change: constant everything 32 -> 0; constant keys and `$"..."` text 288 -> 0; `$"..."` identity, state and text 464 -> 0; `$"..."` identity and `string.Format` text 360 -> 320.
+- The playback flags pass over 400 made-up recordings was already at 0 bytes per frame after PLAYBACK-FLAGS-GARBAGE-PER-FRAME and stays there; over the owner's save with 404 recordings it goes from 856 to 0, also after a rewind to its start.
+
+Fix:
+
+- The two helpers have overloads that take an interpolated string unbuilt (C# interpolated string handlers; the two attributes the compiler looks for are declared in `LogIO/ParsekLog.Interpolated.cs`, because net472 lacks them). A call written `ParsekLog.VerboseRateLimited(tag, $"k-{id}", $"text {x}")` binds to them by itself. When the line is dropped, no hole of the message runs and no string is made.
+- The key tables are keyed by `ParsekLog.StateKey`, which compares and hashes as the text `subsystem|key` but can be read from a subsystem and a key, or from a borrowed character buffer, so a lookup makes no string. The table stores only the whole text.
+- The per-frame sites that used `string.Format`, a closure or `"a" + b` were rewritten as interpolated strings with the same text, flight sites first by dropped count, then map sites.
+
+Rules for a new call:
+
+- A hole of a rate-limited or on-change message must only read: it does not run when the line is dropped. All 599 interpolated messages were checked; only `SpawnCollisionDetector`'s `ResolveLocalizedName` did something (it logs), and it now runs before the two calls.
+- Every operand of the message must be an interpolated string. `"a " + $"{x}"` is a plain string and is built on every call; `$"a " + $"{x}"` is not.
+- Pass `CultureInfo.InvariantCulture` before the message for an invariant line.
+
+One difference from before: the interval comes after the message, so the overload drops a line unbuilt only when it is too early for the shortest interval its key was ever used with. The first call that uses a key with a shorter interval than every call before it can be held back once (pinned by a test). No call site does that today: every key is used with one interval.
+
+Left as is, so still building a string on every dropped call, with their dropped lines in that log: the Missions window's summary facts (63,853, only while the window is open, see MISSIONS-WINDOW-REBUILDS-EVERY-FRAME), the key of the canopy shown / hidden line (8,850), `ghost distance to the ship ... no ship` (6,768), `relative-anchor-live-bind` (5,936), `Anchor recording continued through` (3,987), `ghost re-apply would have turned the watch camera` (2,963), `RELATIVE playback: contract=anchor-local` (1,935), `End approach: held` (1,889), and others below 1,000 each: together about 3 in 100 of the dropped lines. Lines with none in that log (the Step-2 route dock lines, `TailLift inactive`, `Ghost node dark`, the map predicted-tail line) keep their old form too; another flight can drop them every frame.
+
+Three state keys in `GhostMapPresence.OrbitLines.cs` that held times as "F3" text (the segment, body-frame and stored-bounds window lines) now hold whole milliseconds (`MillisecondsForStateKey`). Only the log's own print decision reads them. The two change together, except for a time within a microsecond of a half millisecond, which can round the other way; the printed text still uses "F3".
+
+## MISSIONS-WINDOW-REBUILDS-EVERY-FRAME: an open Missions window works out every mission again on every frame [FILED 2026-12-16 from a code read during DROPPED-LOG-LINE-GARBAGE; OPEN, not measured; Missions window, garbage, performance, low]
+
+`MissionsWindowUI.GetMissionView` (`UI/MissionsWindowUI.ViewData.cs`) empties its caches on the first lookup of each frame, so while the window is open each drawn mission's structure, through-lines, composition, vessel rows and summary facts are built again every frame. The result changes only when the recordings, a name or the mission's own settings change.
+
+First step: measure the bytes and the time per frame with the window open on a career with many missions. If it matters, key the caches on what they read (`RecordingStore.StateVersion`, `DisplayNames.Version` and the mission's own state) instead of the frame number; a live flight's tree changes without a `StateVersion` step, so that case needs its own key.
+
+---
+
+## ~~SEAM-DOUBLE-GHOST~~: at a piece change the old ghost outlived the new one, for a frame or for the whole warp [FILED and FIXED 2026-12-16 from the ghost hitch report, branch `hitch-double-ghost` (1.0.6); xUnit `StalePastEndCleanupDeferralTests`; no flight yet, lanes MRW-14 and FW-5 owed; ghosts, watch, low]
+
+What: the optimizer cuts one flight into chain pieces, and each piece has its own ghost. In the played career log of 2026-12-16 (17 watched piece changes) the old piece's ghost was never freed in the frame that drew the new one: 13 times it went 0.026 s or more later, and under 100x warp four stayed 3.6, 8.2, 10.4 and 18.8 s (#304, spawned over at 18:34:36.6, was freed at 18:34:55.4 with #305 and #306, when the warp fell under 50x).
+
+Why, two causes:
+- The decision was taken too early in the frame. The old piece's slot runs before the new piece's. A watched old ghost is held by the watch at that point, and the watch moves to the new ghost only when that ghost's creation is announced after the loop; an unwatched one saw "the next piece has no ghost yet" and was bridged. Either way the next look was the next frame.
+- Under warp there was no next look. The old ghost, no longer watched, loses its exemption from the warp hide, and the warp hide leaves `UpdatePlaybackEntry` before the past-end cleanup. The hidden mesh stayed until the warp dropped.
+
+Fix: a chain head whose completion is queued this frame is always decided after the events are delivered, held or not (`ApplyStalePastEndCleanupStep`), and whether the next piece has a ghost is read then, not in the loop. A next ghost that is built but still in its first-frame hide (a relative start, two frames or more) counts as not there at every place the question is asked (`HasDrawnGhost`: the loop, the warp hide, the step after the events), so the old one stays until the new one is shown, for at most the bridge's one second. The warp hide (`HideEntryAtWarp`) runs the same cleanup for a ghost past its end whose completion was sent; one whose completion was not sent is left to the past-end step as before.
+
+Still not freed at once: an old ghost whose next piece was so short that the clock stepped over it (the next piece never has a ghost, so the bridge runs its second), and one whose recorded end lies past the next piece's start and is passed while the warp hides it (its completion is sent when the hide lifts, and only then is it freed). The first can stand beside the piece after the skipped one for that second; the second is hidden meanwhile. Neither was seen in the log above.
+
+Looked at for a reference to the freed ghost: the watch, far watch and map markers find ghosts by slot index, the watch camera has moved to the new pivot by then (creation is announced before completion), the map vessel is re-pointed to the new index at creation, and the attitude tracks and axis entries drop a destroyed object by themselves. Loops and mission loop units leave before this step.
+
+---
+
+## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation, and the flight clock passes crew assignment rows without one; the cost of the crossings that remain is open]
+
+What: while a rewatch or a warp runs past committed rows in FLIGHT, `CareerLedgerClockCursor` recalculates the whole ledger in one frame at each row it reaches (`ParsekFlight.RecalculateLedgerAtFlightClockCrossing`). Seen on a career of 1011 rows and 404 recordings: 23 crossings in one session, median 76 ms, 66 to 135 ms, by the KSP.log stamps.
+
+Where the time goes, median of the 23 by log stamps: the silent projection walk over every row 20 ms; the kerbals recording scan of the live walk 10 ms; the live walk's rows 18 ms; post-walk reconcile 3 ms; the crew recompute 14 ms (8 ms of it the same recording scan again); the KSP patches 11 ms. The scan is `KerbalsModule.PrePass`, which reads the crew names out of every part of every recording's snapshot (9592 parts, 386159 values) and runs three times per crossing (projection, live walk, `RecomputeAfterCutoffWalk`).
+
+Headless on a copy of the save (`LedgerRecalculationCostProbe`, Release, .NET, no KSP patching, no Unity log write): 41 ms per crossing with the per-action lines on and 40 ms with them off, 45 ms with every line flushed to a file, so building and filtering the lines is not the cost either way: the text is built before the verbose check. One scan is 7 to 12 ms, nearly all of it the crew names. Unity's own log write is only in the game; compared with the headless walk, at most about 10 to 16 ms of the 76.
+
+19 of the 23 crossings reached only `KerbalAssignment` rows. Walking the copy just before and just after each of them gave the same funds, science and spendable amounts and the same authoritative reservation counts and next release.
+
+Step 1 (this entry): the `RecalculateAndPatch complete` line ends with the elapsed time by phase (`RecalculationTiming`), so a flight's log answers this directly.
+
+Fix, first part: the kerbals walks of one recalculation (projection, live walk, crew recompute) share one reading of the crew names (`KerbalsModule.ShareCrewNames`, opened by `LedgerOrchestrator.WalkLedgerAndReconcile`). It is dropped when the recalculation ends, because crew swaps and stand-in reverse maps edit snapshots in place and no version number moves; nothing between the three walks writes a snapshot or an EVA crew name. Headless, same probe, same 23 crossings, 9 repetitions: median 41 ms to 23 ms per crossing, 948 ms to 533 ms summed over the 23. The digest of every log line and of the whole career state after each recalculation (`CareerStateDump`: every module field, every ledger row, the orchestrator's statics) is the same before and after at all 23 crossings, and at every row of that ledger and of the committed career fixtures.
+
+Fix, second part: the flight clock passes `KerbalAssignment` rows with no recalculation (`LedgerOrchestrator.ClockPassesCrewRowsOnly`, a delegate only the flight cursor gives `CareerLedgerClockCursor`; rule and the cases that keep the recalculation in `docs/parsek-game-actions-and-resources-recorder-design.md` 15.5). The earlier claim that a walk at an assignment changes nothing was wrong in one place, found by comparing whole states: the cutoff walk does not see a later committed death, so it gives that kerbal a slot, which the recompute marks gone and the game saves. Such a row keeps its recalculation (`KerbalsModule.ReachedAssignmentLeavesSlots`). The flight clock also got the crew hold release check the Space Center has, so a hold still ends on time with no row near it. A release whose recalculation throws is tried once, not every frame (it was 20 walks in 20 frames, at the Space Center and Tracking Station too), and again after another recalculation or at the next row. `CrewRowCrossingTests` flies each career twice, recalculating at every row and passing the crew rows, and compares the whole state. An incidental repair a recalculation made of other live drift (roster, tech, buildings) at such a row now waits for the next one.
+
+Headless, the 23 crossings of that session replayed through the real cursor: 19 pass in about 0.02 ms each and 4 still recalculate, 672 ms to 115 ms summed (on top of the first part). Over every row of that ledger (1063 clocks) 146 rows pass and the career state is the same after every one of them. In-game milliseconds are owed.
+
+Still open: the cost of the crossings that remain; only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
+
+---
+
+## ~~GHOST-REMOVAL-LEAKS~~: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, flown red and green in H36; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
+
+Unity does not free a material, mesh or texture with the GameObject that draws it. Each builder kept (or did not keep) its own list of what to free.
+
+- B1, confirmed by reading every `new Material` / `.material` / `new Mesh` / `new Texture2D` site: the heat, clip heat, rest-state, nozzle glow, light, colour changer, painted-variant and stretched ReStock line copies were on no list, so every rebuild of a ghost (loop, zone, rewind, hand-over) left them behind. Space Center ghosts also left the Waterfall light, smoke tint and fairing mesh copies. The sphere fallback and the fake parachute freed a fresh copy made by reading `Renderer.material` and left the one they drew with.
+- B2, confirmed by reading: `DestroyGhostResources` freed `state.materials`, the smoke tint copy among them, before it detached the live smoke to hang on for 8 s.
+- B6, confirmed in a log: the "FX placement" line shared its rate-limit key (`ghost-build-<part>`) with the "FX parent align" line written just before it. The 2026-12-16 Steam log holds 46 align lines and 0 placement lines.
+
+Fix: `GhostAssetOwner` (`Ghost/GhostAssetOwner.cs`), a component on the ghost root, holds every material, mesh and texture made for that ghost and destroys them in its `OnDestroy`, so every way a ghost goes frees them and no removal path keeps a list. Only registered copies are ever destroyed, never a prefab or session-cached one. What leaves or comes back on its own (smoke left to linger, a held part, a fake parachute, dust, jetpack puff, explosion pieces) has its own owner; `DetachAndLingerParticleSystems` hands the trail the material it draws with, which is freed when the trail ends. Each per-part build diagnostic has its own rate-limit key.
+
+Gates: `GhostAssetOwnershipGateTests` reads the IL of Parsek.dll and reds on any production method that makes such an asset itself and is not on its keyed list (session caches and makers whose caller registers the result), and pins the attach and hand-over order and that a fairing shell's meshes are registered where they are made; `GhostBuildDiagnosticKeyTests`. Live: three `PlaybackFidelity` cells in `InGameTests/GhostRemovalLeakInGameTests.cs` (H36, `total=11`): the count of live materials, meshes and textures over 50 rebuilds (the ghost carries a closed fairing), the lingering smoke's material while it hangs and after it ends, and the materials of a ghost kerbal's held part when the hold ends. They use only members that exist before the fix, so the same file reds on an unfixed build.
+
+Looked at and not changed, because they do not reproduce:
+
+- B4 (`explosionFired` kept across `ClearLoadedVisualReferences`): relied on. A loop in its pause window that reloads must hide the parts again without a second explosion; a loop restart and a watch reset clear the flag.
+- B5 (engine / RCS infos of a part that draws nothing): no part gets there. The part sweeps built 797 stock and 1548 modded part ghosts, each "1/1 parts with visuals", and 300 archived runs and the 2026-12-16 Steam log hold no "no mesh" line.
+- B7 (a child emitter that keeps creating particles): `KSPParticleEmitter` switches its own particle system's emission off when it wakes, and Parsek never switches it on again.
+
+Flown 2026-12-16 on stock-minimal, one attempt each, the same test file in both builds. Unfixed is main 0df7ca53fa plus that file (`2026-12-16_2104`, PARSEK-FAIL `total=11 passed=8 failed=3`, only these three cells red); fixed is 3a85a60b90 (`2026-12-16_2106`, PASS `total=11 passed=11`).
+
+- 50 rebuilds of the nine-part ghost: live materials 5957 -> 6507 (+550, 11 per ghost) unfixed, 5924 -> 5924 fixed. Meshes -1 and textures 0 in both: main already freed a fairing shell's meshes on this removal path, so no flight showed the mesh count red. The proof there is the IL check, which reds with either shell builder's registration removed, and the cell's demand that the ghost has a shell (2 meshes).
+- Smoke left behind (turboJet): its material gone at once unfixed; fixed, drawn with it until the trail ended, then freed.
+- Held part (noseCone, BlackAndWhite): its 1 material left behind after the hold ended unfixed, 0 left fixed, and still alive while the part was drawn off its ghost.
+
+---
+
+## ~~REWATCH-RETURN-TEST-CLOCK~~: a Rewatch return test failed on the Linux runner when it ran fast [FILED and FIXED 2026-12-17, branch `hitch-ghost-handover` (PR 3282); test only, low]
+
+`MissionRewatchTests.ReturnPoint_PrepareThenRestorePutsTheFolderBack` failed twice in CI on one commit (`Expected: 2, Actual: 0`, files deleted). The restore leaves a file alone when it is older than the visit's start. Linux stamps a file with the time of the last timer tick: measured in the runner's WSL, 397 of 400 new files were stamped before a clock read taken just before the write, up to 3.98 ms. When the test's entry copy took less than that, both files the visit wrote read as older. Confirmed by moving the start 500 ms ahead on Windows: the same failure, the other 751 Rewatch tests green. The test, and the one beside it with the same shape, now start the visit a second back. No mod code changed: a real visit copies the save and loads a game before it writes.
+
+## CODEC-GOLDEN-TEST-INTERMITTENT: one ledger codec test fails now and then in a full xUnit run [FILED 2026-12-16; OPEN, cause unknown; tests, low]
+
+`GameActionCodecGoldenTests.Write_IsTheExactPinnedKeyValueSequence` failed in full runs on 2026-12-01, 2026-12-12 and 2026-12-16 (branches of unrelated work) and passes when run alone. Not looked into.
+
+---
+
+## ~~REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM~~: a rewind or Re-Fly could fail to start because another program was reading its fresh save copy [FILED and FIXED 2026-12-16 from two failed 1.0.5 release test runs, branch `fix-rewind-save-lock-retry` (1.0.5); xUnit `FileIOUtilsInPlaceSaveTests`; rewind, small]
+
+What: Rewind-to-Launch and Re-Fly copy a save to the saves root and rewrite it in place a moment later. Stock `ConfigNode.Save` opens the file with `FileShare.None`, so a reader that another program has on the fresh copy fails the open with a sharing violation. In the game the rewind then does not start, with only an Error line in KSP.log. Not seen in a player log; found because the full xUnit suite lost one test in each of two runs (`ReFlySaveScrubTests`, `RewindLoggingTests`), and console logs under `logs/console` carry the same exception since 2026-12-05.
+
+Evidence: a PowerShell loop with no Parsek code (write, read, reopen with `FileShare.None`) was refused 36 times in 6000 on the owner's PC, 52 in 6000 with a `.txt` name, and free again after 10 to 18 ms each. The Windows Restart Manager named no holding process, so the program is not identified.
+
+Fix: `FileIOUtils.SaveConfigNodeInPlace` retries only a sharing or lock violation, 10 attempts 25 ms apart (at most 225 ms), and logs one Info line when a retry was needed. It is used at the three in-place writes (`RewindLauncher.PreProcessRewindSave` twice, the Re-Fly quicksave scrub). Any other failure, and a lock that outlasts the attempts, is thrown as before.
+
 ## ROUTES-FINISH-1-0-6: finish and prove supply routes as a complete game mechanic (the 1.0.6 work) [FILED 2026-12-16 from the owner's messages of 11:40Z and 12:14Z; OPEN, item A1 planned (`docs/dev/plans/plan-route-warp-catch-up.md`) and not built, build owed for C3, the rest is test flights and play; owner decisions of section C taken 2026-12-16; logistics, medium]
 
 What: the owner's scope for 1.0.6 (2026-12-16, 11:40Z): check and validate in practice the advanced supply route features: the route structure and trimming; complete routes that can be watched and that launch in the correct windows and at the correct intervals; delivery that is visually in step with the destination vessel. Plus whatever else is needed "so logistics / routes are fully finished and reliable". This entry is the one list for that work. No CHANGELOG section named 1.0.6 exists yet: 1.0.5 is unreleased, so entries keep going under 1.0.5 until the owner says otherwise.
@@ -73,6 +272,12 @@ What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/pla
 
 Next step when resumed: one test install with TweakScale, the Near Future family, SystemHeat, Station Parts Expansion and a few part packs, then the existing part parity sweeps, to turn ranks 5 and 6 into measured gaps (plan section 6).
 
+## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request ("launch sites and bases anywhere, colonies, launch-site mods"); list settled 2026-12-16 ("we will see later what we build"); nothing built; mods, launch sites, logistics, medium]
+
+What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Order: 1 Kerbal Konstructs launch sites and site packs, 2 KSC Switcher, 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing. Rulings: a launch site on another world is a free cargo source for supply routes like the KSC; a ship built at a base is its own new flight with the base as a claimed member; Kerbal Konstructs hangars only if players ask (README line until then); VesselMover not supported (later maybe detect it); in multiplayer the KSC may not be moved, only extended or replaced for all players.
+
+Next step when started (plan section 7): the two small fixes (every registered site for the put-away and pad rules, the KSC position read from the game), then one test install with Kerbal Konstructs, KerbinSide Remastered and Simple Construction and three lanes: a launch from a mod pad parked back on it, a route from a mod site, and a build at a base followed by a rewind.
+
 ## ~~WATCH-MAP-EXIT-LOSES-VIEW~~: opening and closing the map during a watch lost the camera's view [FILED 2026-12-15 from the owner (20:41Z: "pressing M to go to map and returning to flight mode lost the camera angle"; finding C2g), FIXED 2026-12-15, branch `watch-review-camera-angles` (1.0.5); design `docs/dev/design-far-watch.md` 7.7; xUnit `WatchCameraHandoverAngleTests`; lane steps in MRW-5 (Horizon and Free, Rewatch) and RF-8 (near), flown green 2026-12-16 (`2026-12-15_2202`, `2026-12-15_2225`) and, read by kRPC outside Parsek, the same pitch, heading and zoom on both sides of the map; watch camera, medium]
 
 Stock's map exit (decompiled `MapView.exitMapView`) writes no pitch or heading: it sets the zoom to 30 m (restored since WATCH-CAMERA-TRANSITIONS-2026-12-15), reads the AUTO mode again with no frame blend, and leaves the camera 150 km out, from where it glides back over about 0.8 s with the ghost out of sight. What can lose the angle: (1) the held mode read at the exit is another one than at the entry, which happens in Free when the ghost crosses the near-ground line (2 km) with the map open, so the same two numbers are read in another frame; the far watch's frame carry then also read the view on screen from the camera 150 km out and wrote that as the zoom; (2) stock's lift off the ground at the 30 m zoom, which writes the pitch back; (3) any change of stock's frame during the glide. In the plain case with none of these the numbers survive in the decompile, and no archived log (41 harness runs and the owner's session of 19:00 local that day, the only Steam session with map toggles) reads the angles right after an exit: that session, a build from before the zoom fix, shows the zoom lost at every exit (47.6, 53.1, 84.7 to 30.0). So which of these the owner saw is not proven. Fix: at the exit the watch writes the angles of the last frame with the map open (those a mode change, an SOI turn or a hand-over set meanwhile, else the ones from before the map), turned into the frame stock reads now, finishes stock's frame blend, drops the frame carries that exit asked for and puts the camera at its distance at once (`WatchModeController.MapExitView.cs`). Logs: `Watch camera view placed after the map:` and, some frames later, `Watch camera view after the map:` with the turn against the view before the map and what changed it.
@@ -80,6 +285,12 @@ Stock's map exit (decompiled `MapView.exitMapView`) writes no pitch or heading: 
 ## ~~WATCH-STARTED-IN-MAP-HAS-NO-ZOOM~~: a watch started with the map open left the ship's camera 150 km out, and its first map close glided in from there [FILED and FIXED 2026-12-16 from the review of PR #3258 (finding C2h), branch `watch-review-camera-angles` (1.0.5); design `docs/dev/design-far-watch.md` 7.7; xUnit `WatchCameraHandoverAngleTests`; lanes FW-36 (near, `2026-12-15_2321`) and FW-5 (far, `2026-12-15_2324`), extended and flown green; watch camera, medium]
 
 Stock's `MapView.enterMapView` sets the flight camera's distance to the map's, clamped to `maxDistance` (150000 m), and `exitMapView` puts it back to 30 m or the craft's fit. `EnterWatchMode` and the far watch's `SaveShipCamera` read `FlightCamera.Distance` as the ship's zoom, so a watch started from the map menu saved 150000 m: archived `2026-12-12_2351_FW-21` and `2026-12-13_0023_FW-36` log `SetTargetVessel restored to ..., distance=150000.0`, `2026-12-12_2349_FW-5` logs `far-watch saved the ship's camera source=LiveCamera dist=150000.0`. Ended in the map, stock's own exit hid it; with the map closed during the watch, the ship's camera went 150 km out. The same watch also had no flight view yet, so its first map close kept stock's zoom (30 m for the entry's 50) and stock's glide from 150 km, and so did the one after a hand-back under the map. Fix: the flight view's last zoom on the ship is kept every frame with the map closed and is the one saved (`ReadShipZoom`; with none for that ship, the zoom stock's map exit would set), and the first map close places the view the watch wrote with the map open (`TakeMapOpenViewAsFirst`). A near watch started under the map also puts the parked camera at its entry view, because a hand-over carries the view from where the camera stands. Not changed: a far start keeps the ship view's zoom and world direction, from the map as from the flight view.
+
+## CI-2-RECORDING-COUNT-STALE: the CI-2 lane expected 22 recording files and a flight now leaves 23 [FILED 2026-12-16 from run 2026-12-16_1930_CI-2-refly-claim-tip-pid, PARSEK-FAIL on `recordings.count 23 > max 22`; pin corrected, not yet flown on it]
+
+The count is of `.prec` files on disk. The produced save names 22 of the 23; the extra one is the short "Resumed spawn continues in a new segment" piece of Kerbal X, made before the lane's rewind, and no save in the run names it. The passing run of 2026-11-24 resumed that row in place; since PR 3142 a committed row of split rules 1 to 3 continues in a new segment instead. The rewind then abandons that flight and its files stay, because `ParsekFileCollector` skipped both passes (`refly-start`, then `rate-limited`). A later load should quarantine them (read from the code, not seen in this run).
+
+**Fix:** `recordings.count` pinned to 23 in the spec. Left: one flight on the new pin.
 
 ## WATCH-HANDOVER-IN-MAP-CLOSE-FRAME: a watch hand-over in the same frame the map closes may keep stock's view [FILED 2026-12-16 from the review of PR #3258, by trace, never seen; same on main before that PR; known and minor, no fix planned; watch camera, low]
 
@@ -234,6 +445,14 @@ Owner (2026-12-15 17:24Z): "collect logs and investigate for any issues related 
 4. Closing the map set the zoom to stock's 30 m (47.6, 53.1 and 84.7 m before it). Fix: the zoom from before the map is put back.
 
 Read and left as designed: the turn to 70 degrees above the horizon at each SOI change, and each mode coming back at the angle the player left it (owner rulings 2026-12-13). The 32 `far watch camera moved with no set point` lines: the check reads the angles before stock applies the frame's mouse, so the last frame of a mouse drag looked like a move nobody asked for; the check now counts the frame after the input as the player's.
+
+## ~~WATCH-MODE-EASE-SNAPS-ROLL~~: a Horizon / Free switch of the watch camera turned the picture about 100 degrees in one frame [FILED 2026-12-16 from the owner's Steam rewatch of a Mun landing (main 767fd57bee; logs `logs/steam-play/2026-12-16_mun-horizon`, KSP.log 18:35:02); FIXED 2026-12-16, branch `watch-camera-roll-ease` (1.0.5); design `docs/dev/design-far-watch.md` 7.7; xUnit `WatchCameraRollEaseTests`; lane MRW-14; watch camera, far watch, rewatch, medium]
+
+Owner (2026-12-16 16:45Z): "at one point when going for the Mun descent i think the camera transitioned abruptly to horizon mode; was it the warp speed?"; 16:49Z: "lets add it to 1.0.5 if its a quick fix".
+
+Cause: not the warp (10x). The deorbit burn took the periapsis under the ground, so Free went to Horizon as ruled, and the mode ease moved only pitch and heading. The held frame itself flips at once (the stock frame blend is skipped, or stock would read other angles back), and the two frames have another up: the stars' north against the local vertical, 90 degrees apart over an equatorial ghost. The line of sight stayed and the picture rolled in one frame. The player's mouse then stopped the angle ease 0.17 s in. Every Horizon / Free switch did this, V or automatic, near or far watch, and so did Free's change of frame near the ground.
+
+Fix: the roll between the old picture and the new frame is measured at the first camera write after the change and runs out over the mode ease's time with the same curve (`WatchCameraRollEase`, `WatchModeController.CameraRoll.cs`). It is put on stock's camera pivot right after stock wrote it (`FlightCameraTransformPatch`, a postfix on `FlightCamera.UpdateCameraTransform`), so it never enters the camera's angles, the planets and the sky show the same view, and the player can turn the camera while it runs. Lines: `Watch camera roll ease started: rollDeg= seconds= upStepDeg= viewJumpDeg= context= farWatch=` (`upStepDeg` is how much roll the first frame shows, the turn of the line of sight left out; `viewJumpDeg` is that turn), `Watch camera roll ease ended: reason=`. A watch switch to another ghost that keeps the view (a rewatch jump follow, `[` `]`) carries the roll on, as the segment transfer does (the MRW-14 flight `2026-12-16_1708` dropped it 0.76 s in; the lane now forbids that). A line of sight that jumps by more than 10 degrees in the first write is a new view and gets no roll. Left as it is: an SOI change while the camera stays in Horizon still swaps the up direction at once, before the SOI turn.
 
 ## WATCH-CAMERA-MOVES-BY-ITSELF: in a rewatch the Horizon camera turned by itself about once a second during and just after a launch [FILED 2026-12-14 from the owner's Steam rewatch of "Mun 9 - CL2" (main 997f04cbf, PR 3243; logs `logs/2026-12-14_2046_steam-rewatch-camera`, 20:34-20:45 Bucharest); BUILT 2026-12-14, branch `watch-camera-still` (1.0.5); design `docs/dev/design-far-watch.md` 7.7; xUnit `WatchCameraOrbitSwitchTests`, `WatchCameraModeEaseTests`, `FarWatchCarryTests.HeldCamera_HasNoHeadingFollow_AndEveryWriteIsASetPoint`; lanes MRW-5 items 5 and 6, MRW-14 (re-pinned for the stock rule, owed a flight); watch camera, far watch, rewatch, medium]
 
@@ -8256,7 +8475,7 @@ A 2026-06-10 online sweep of what KSP players actually fly (stock career contrac
 - **Porkchop-style dv-optimal window planning** - evaluated in the 2026-05-28 survey and deliberately not needed by the congruent-window model (recorded tof + synodic spacing; M-MIS-3 adds geometry-aware tof centering, still not a porkchop grid).
 - **Grand tours / multi-destination single missions** (land-on-every-body challenge flights) - joint faithful recurrence across many transited bodies is effectively never; the accepted loop behavior is faithful replay plus whatever per-leg alignment M-MIS-6/7 provide. No whole-tour alignment is planned.
 - **Crew rotation / tourism as DELIVERABLES** - the mission loop renders a crew ferry fine today; counting kerbals as route cargo (crew manifests, rotation credit) is logistics-roadmap territory (`docs/parsek-logistics-supply-routes-design.md` section 19, added by PR #1113), not a Missions milestone.
-- **Off-world construction launches** (Extraplanetary Launchpads-class mods: vessels rolled out from a base instead of KSC) - modded compatibility tier; revisit only on demand.
+- **Off-world construction launches** (Extraplanetary Launchpads-class mods: vessels rolled out from a base instead of KSC) - modded compatibility tier; revisit only on demand; ranked in todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY.
 
 ---
 

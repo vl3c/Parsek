@@ -280,7 +280,11 @@ class HealthFactSourceSyncTests(unittest.TestCase):
             self.assertIn('Write("%s", subsystem, message);' % level, text)
         levels = set(re.findall(r'Write\("([A-Z]+)"', text))
         self.assertEqual(set(runindex.LEVELS), levels)
-        self.assertGreaterEqual(text.count('$" | suppressed={state.suppressedCount}"'), 4)
+        # One formatter writes the suffix; the five throttled emitters call it.
+        self.assertEqual(1, text.count('$" | suppressed={suppressedCount}"'))
+        self.assertEqual(1, text.count("private static string WithSuppressedSuffix("))
+        self.assertEqual(5, text.count(", WithSuppressedSuffix(message, suppressed)")
+                         + text.count(": WithSuppressedSuffix(message, suppressed)"))
         self.assertIsNotNone(runindex.SUPPRESSED_RE.search("x | suppressed=12"))
 
     def test_not_logged_names_three_measurements_each_with_one_line(self):

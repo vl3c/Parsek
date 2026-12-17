@@ -456,8 +456,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Destroys materials, engine/RCS particle systems, reentry FX, ghost GameObject,
-        /// and fake canopies for a single ghost playback state.
+        /// Destroys engine/RCS particle systems, dust and plume, the ghost GameObject and fake
+        /// canopies for a single ghost playback state. The materials, meshes and textures made for
+        /// the ghost go with its GameObject (<see cref="GhostAssetOwner"/>).
         /// Does NOT remove from any dictionary — caller handles collection bookkeeping.
         /// </summary>
         internal void DestroyGhostResources(GhostPlaybackState state, bool lingerParticleSystems = true)
@@ -467,16 +468,6 @@ namespace Parsek
                 GhostVisualBuilder.DestroyPendingTimelineGhostBuild(state.pendingVisualBuild);
                 state.pendingVisualBuild = null;
             }
-
-            if (state.materials != null)
-            {
-                for (int i = 0; i < state.materials.Count; i++)
-                {
-                    if (state.materials[i] != null)
-                        UnityEngine.Object.Destroy(state.materials[i]);
-                }
-            }
-            GhostVisualBuilder.DestroyFairingShellMeshes(state.fairingInfos);
 
             // Detach active engine/RCS particle systems so smoke trails linger (#107).
             // Stopped systems with no live particles are destroyed immediately.
@@ -518,14 +509,8 @@ namespace Parsek
             if (audioStopped > 0)
                 ParsekLog.Verbose("GhostAudio", $"Cleanup: stopped {audioStopped} audio source(s) for '{state.vesselName}'");
 
-            DestroyReentryFxResources(state.reentryFxInfo);
-            // S3: the dust system's GameObject is a child of the ghost and goes with it, but the
-            // material and the generated texture are Parsek-created assets that Unity does NOT
-            // collect with the hierarchy — the same reason DestroyReentryFxResources exists.
             GhostVisualBuilder.DestroyLaunchDust(state.launchDustInfo);
             state.launchDustInfo = null;
-            // S4: the EVA jetpack puff owns a Material and a generated Texture2D on exactly the
-            // same terms, so it needs the same explicit release.
             GhostVisualBuilder.DestroyEvaJetpackPlume(state.evaJetpackPlumeInfo);
             state.evaJetpackPlumeInfo = null;
 
@@ -584,22 +569,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Destroys reentry FX resources (cloned materials, generated texture, emission mesh).
-        /// </summary>
-        internal void DestroyReentryFxResources(ReentryFxInfo info)
-        {
-            if (info == null) return;
-            if (info.allClonedMaterials != null)
-                for (int i = 0; i < info.allClonedMaterials.Count; i++)
-                    if (info.allClonedMaterials[i] != null)
-                        UnityEngine.Object.Destroy(info.allClonedMaterials[i]);
-            if (info.generatedTexture != null)
-                UnityEngine.Object.Destroy(info.generatedTexture);
-            if (info.combinedEmissionMesh != null)
-                UnityEngine.Object.Destroy(info.combinedEmissionMesh);
-        }
-
-        /// <summary>
         /// The name DestroyGhost logs: the state's stamped vessel name wins, then the
         /// trajectory's, then "Unknown".
         /// </summary>
@@ -632,7 +601,8 @@ namespace Parsek
             // Capture ghost root name before the GO is destroyed so we can clear the
             // per-ghost "AudioClip not found" dedupe set (#421). A fresh spawn of this
             // index can then warn once more if the clip is still missing.
-            string ghostRootName = state?.ghost != null ? state.ghost.name : null;
+            string ghostRootName = state?.ghost != null && DestroyGhostResourcesOverrideForTesting == null
+                ? state.ghost.name : null;
 
             // Fire before destroy so subscribers can read state
             OnGhostDestroyed?.Invoke(new GhostLifecycleEvent

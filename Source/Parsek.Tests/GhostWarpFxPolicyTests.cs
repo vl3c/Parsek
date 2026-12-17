@@ -65,6 +65,39 @@ namespace Parsek.Tests
             }
         }
 
+        [Fact]
+        public void PolicyLine_PrintsPolicyChangesAndSettledRates_NotTheStepsOfARamp()
+        {
+            var lines = new List<string>();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (line.Contains("Ghost FX warp policy"))
+                    lines.Add(line);
+            };
+            ParsekLog.VerboseOverrideForTesting = true;
+            try
+            {
+                var engine = new GhostPlaybackEngine(null);
+                // 1x held, a ramp to 50x a step a frame, 50x held, then straight to 100x and back.
+                foreach (float rate in new[] { 1f, 1f, 1f, 1.2f, 4f, 9.7f, 10.4f, 23f, 41f, 50f, 50f, 50f, 100f, 100f, 1f, 1f })
+                    engine.NoteWarpFxPolicy(rate);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+                ParsekLog.SuppressLogging = true;
+            }
+
+            Assert.Equal(new[] { 1f, 10.4f, 50f, 100f, 1f }, System.Array.ConvertAll(lines.ToArray(), RateOf));
+        }
+
+        private static float RateOf(string line)
+        {
+            int at = line.IndexOf("warp=", System.StringComparison.Ordinal) + 5;
+            return float.Parse(line.Substring(at, line.IndexOf('x', at) - at), CultureInfo.InvariantCulture);
+        }
+
         private static string GhostSource(string file)
             => PartParityStateRulesTests.StripComments(File.ReadAllText(Path.Combine(
                 SyntheticRecordingTests.ResolveProjectRoot(), "Source", "Parsek", "Ghost", file)));

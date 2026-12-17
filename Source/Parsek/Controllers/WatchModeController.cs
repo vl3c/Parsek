@@ -158,7 +158,8 @@ namespace Parsek
         private readonly WatchOverlayBox overlayBox = new WatchOverlayBox();
         private string lastLoggedWatchTargetMismatch;
         private string lastLoggedWatchFocusKey;
-        private string lastLoggedHorizonVectorKey;
+        private (string recordingId, long cycle, string body, WatchCameraMode mode, string velocityFrame,
+            HorizonForwardSource source, string alignment)? lastLoggedHorizonVectorKey;
         // The horizon proxy's shown forward and its eased turn (WatchHorizonEase), with the ghost
         // state and camera mode it belongs to: another of either snaps instead of easing.
         private WatchHorizonEaseState horizonEase;
@@ -1963,6 +1964,10 @@ namespace Parsek
             float preservedCameraDistance = savedCameraDistance;
             float preservedCameraPitch = savedCameraPitch;
             float preservedCameraHeading = savedCameraHeading;
+            // The switch keeps the view on screen, so a roll running out goes on over the next
+            // ghost (7.7), as in a segment transfer: the exit below must not end it.
+            WatchCameraRollEaseState rollCarry = rollEase;
+            rollEase = default(WatchCameraRollEaseState);
             if (switching)
             {
                 ParsekLog.Info("CameraFollow", $"Switching watch from #{watchedRecordingIndex} to #{index} \"{committed[index].VesselName}\"");
@@ -1979,6 +1984,7 @@ namespace Parsek
 
             if (!TryStartWatchSession(index, rec, gs, out gs))
             {
+                ResumeWatchCameraRoll(rollCarry, viewKept: false);
                 // #895 regression guard. When switching, the block above already
                 // ran ExitWatchMode(skipCameraRestore: true), so FlightCamera is
                 // still pointed at the PREVIOUS ghost's transform. If that ghost
@@ -2065,6 +2071,7 @@ namespace Parsek
                     logContext: "switch-apply");
             if (hasSwitchPivotRotation)
                 WriteCameraPivotRotation(switchPivotRotation);
+            ResumeWatchCameraRoll(rollCarry, restoredSwitchCameraState);
             bool restoredFreshEntryCameraState = !switching
                 && TryApplySwitchedWatchCameraState(
                     gs,
@@ -2343,6 +2350,7 @@ namespace Parsek
             currentCameraMode = WatchCameraMode.Free; // the entry framing picks the mode by the orbit class
             ClearRememberedWatchCameraStates();
             StopNearModeEase("watch-start", log: true);
+            StopWatchCameraRoll("watch-start");
             lastLoggedHorizonVectorKey = null;
             ResetHorizonEase();
             // Reset the one-shot EnsureGhostOrbitRenderers latch on every watch
@@ -2416,6 +2424,7 @@ namespace Parsek
             ResetWatchOrbitClass();
             ClearRememberedWatchCameraStates();
             StopNearModeEase("watch-reset", log: true);
+            StopWatchCameraRoll("watch-reset");
             lastLoggedWatchTargetMismatch = null;
             lastLoggedWatchFocusKey = null;
             lastLoggedHorizonVectorKey = null;
@@ -3159,6 +3168,8 @@ namespace Parsek
             lastModeChangeByPlayer = byPlayer;
             Vector3 viewOffset = Vector3.zero;
             bool hasViewOffset = nearFrameHoldActive && TryReadNearWatchViewOffset(out viewOffset);
+            // The frame flips below with the line of sight kept; which way is up eases on its own (7.7).
+            ArmWatchCameraRoll(byPlayer ? "toggle" : "orbit");
             // The outgoing mode keeps the view an ease under way was going to (RememberCurrent...).
             RememberCurrentWatchCameraState();
             StopNearModeEase("mode-changed", log: true);
@@ -3414,6 +3425,7 @@ namespace Parsek
         {
             WatchCameraMode entered = currentCameraMode;
             lastModeChangeByPlayer = false;
+            StopWatchCameraRoll("entry-framing");
             ClearRememberedWatchCameraStates();
             lastLoggedHorizonVectorKey = null;
             TryApplySwitchedWatchCameraState(state,
@@ -3683,6 +3695,8 @@ namespace Parsek
 
             // A mode ease under way goes on over the next segment (7.7), so the exit must not end it.
             WatchModeEaseCarry easeCarry = TakeModeEaseForTransfer();
+            WatchCameraRollEaseState rollCarry = rollEase;
+            rollEase = default(WatchCameraRollEaseState);
             bool playerHeldMapFocus = TrackPlayerMapFocus();
 
             // Switch watch mode: exit old (preserving camera position), enter new. A segment
@@ -3735,6 +3749,7 @@ namespace Parsek
             if (!restoredTransferCameraState)
                 ApplyCameraTarget(gs);
             ResumeModeEaseAfterTransfer(easeCarry);
+            rollEase = rollCarry;
             RememberCurrentWatchCameraState();
             if (FlightCamera.fetch?.transform?.parent != null && gs.cameraPivot != null)
                 FlightCamera.fetch.transform.parent.position = gs.cameraPivot.position;
@@ -4896,16 +4911,29 @@ namespace Parsek
             string velocityFrame = headingFrame ?? HeadingFramePlayback;
 
             string rawAlignment = DescribeHorizonAlignment(forward, rawHorizonVelocity);
-            string key = string.Format(CultureInfo.InvariantCulture,
-                "{0}|{1}|{2}|{3}|{4}|{5}|{6}",
-                watchedRecordingId ?? "null",
-                watchedOverlapCycleIndex,
-                state.lastInterpolatedBodyName ?? "null",
-                currentCameraMode,
-                velocityFrame,
-                source,
-                rawAlignment);
-            string message = string.Format(CultureInfo.InvariantCulture,
+            // Compared as values: this runs every frame of a horizon-locked watch.
+            var key = (watchedRecordingId ?? "null", watchedOverlapCycleIndex,
+                state.lastInterpolatedBodyName ?? "null", currentCameraMode, velocityFrame, source, rawAlignment);
+            if (!lastLoggedHorizonVectorKey.HasValue || !key.Equals(lastLoggedHorizonVectorKey.Value))
+            {
+                lastLoggedHorizonVectorKey = key;
+                ParsekLog.Info("CameraFollow", FormatHorizonBasis(state, forward, horizonVelocity, headingVelocity,
+                    bodyFrameVelocity, velocityFrame, source, rawAlignment));
+            }
+
+            // The mode is HorizonLocked here (the guard above).
+            ParsekLog.VerboseRateLimited(
+                "CameraFollow",
+                $"watch-horizon:{watchedRecordingId ?? "null"}:{watchedOverlapCycleIndex}:{nameof(WatchCameraMode.HorizonLocked)}",
+                $"{FormatHorizonBasis(state, forward, horizonVelocity, headingVelocity, bodyFrameVelocity, velocityFrame, source, rawAlignment)}",
+                minIntervalSeconds: 10.0);
+        }
+
+        private string FormatHorizonBasis(GhostPlaybackState state, Vector3 forward,
+            Vector3 horizonVelocity, Vector3 headingVelocity, Vector3 bodyFrameVelocity,
+            string velocityFrame, HorizonForwardSource source, string rawAlignment)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
                 "Watch horizon basis: rec=#{0} id={1} cycle={2} mode={3} body={4} alt={5:F0}m " +
                 "velocityFrame={6} source={7} rawAlignment={8} playbackVel={9} bodyVel={10} " +
                 "headingVel={11} horizonVel={12} forward={13} surfaceVelSource={14}",
@@ -4924,18 +4952,6 @@ namespace Parsek
                 FormatVector3ForLogs(horizonVelocity),
                 FormatVector3ForLogs(forward),
                 GhostSurfaceVelocity.SourceToken(state.lastInterpolatedSurfaceVelocitySource));
-
-            if (key != lastLoggedHorizonVectorKey)
-            {
-                lastLoggedHorizonVectorKey = key;
-                ParsekLog.Info("CameraFollow", message);
-            }
-
-            ParsekLog.VerboseRateLimited(
-                "CameraFollow",
-                $"watch-horizon:{watchedRecordingId ?? "null"}:{watchedOverlapCycleIndex}:{currentCameraMode}",
-                message,
-                minIntervalSeconds: 10.0);
         }
 
         private static string DescribeHorizonAlignment(Vector3 forward, Vector3 velocity)

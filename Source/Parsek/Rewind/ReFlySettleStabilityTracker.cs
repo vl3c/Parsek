@@ -56,30 +56,15 @@ namespace Parsek
 
             // The shift STATE above is updated unconditionally (it feeds
             // LastFloatingOriginShiftFrame, which the GhostRenderTrace large-delta
-            // detector reads). Only the diagnostic LINE is conditional. Build the
-            // message lazily so the dominant non-settle path pays no string-format
-            // cost on the frames the rate limiter suppresses.
-            Func<string> buildMessage = () =>
-            {
-                Vector3d offsetNonKrakensbane = refPos + nonFrame;
-                double magnitude = Math.Sqrt(offsetNonKrakensbane.sqrMagnitude);
-                string wallclock = realtimeSinceStartup >= 0f
-                    ? realtimeSinceStartup.ToString("F3", CultureInfo.InvariantCulture)
-                    : "(n/a)";
-                return
-                    $"FloatingOrigin.setOffset refPos={DiagnosticFormatters.FormatVector3d(refPos)} " +
-                    $"nonFrame={DiagnosticFormatters.FormatVector3d(nonFrame)} " +
-                    $"offsetNonKrakensbane={DiagnosticFormatters.FormatVector3d(offsetNonKrakensbane)} " +
-                    $"magnitude={magnitude.ToString("F2", CultureInfo.InvariantCulture)} " +
-                    $"wallclock={wallclock} " +
-                    $"frame={frame.ToString(CultureInfo.InvariantCulture)}";
-            };
-
+            // detector reads). Only the diagnostic LINE is conditional, and it is
+            // built only when it prints: the dominant non-settle path pays neither a
+            // string nor a closure on the frames the rate limiter suppresses.
             if (HasRecentSettleActivity(frame))
             {
                 // Inside an actual re-fly settle window every floating-origin shift is
                 // diagnostically valuable, so emit unconditionally at INFO.
-                ParsekLog.Info("ReFlySettle", buildMessage());
+                ParsekLog.Info("ReFlySettle",
+                    FormatFloatingOriginShift(refPos, nonFrame, frame, realtimeSinceStartup));
             }
             else
             {
@@ -90,8 +75,26 @@ namespace Parsek
                 // shared-key heartbeat plus a "suppressed=N" tail so the patch is still
                 // observably alive and a sample magnitude is retained.
                 ParsekLog.VerboseRateLimited(
-                    "ReFlySettle", "floating-origin-shift", buildMessage, 30.0);
+                    "ReFlySettle", "floating-origin-shift",
+                    $"{FormatFloatingOriginShift(refPos, nonFrame, frame, realtimeSinceStartup)}", 30.0);
             }
+        }
+
+        private static string FormatFloatingOriginShift(
+            Vector3d refPos, Vector3d nonFrame, int frame, float realtimeSinceStartup)
+        {
+            Vector3d offsetNonKrakensbane = refPos + nonFrame;
+            double magnitude = Math.Sqrt(offsetNonKrakensbane.sqrMagnitude);
+            string wallclock = realtimeSinceStartup >= 0f
+                ? realtimeSinceStartup.ToString("F3", CultureInfo.InvariantCulture)
+                : "(n/a)";
+            return
+                $"FloatingOrigin.setOffset refPos={DiagnosticFormatters.FormatVector3d(refPos)} " +
+                $"nonFrame={DiagnosticFormatters.FormatVector3d(nonFrame)} " +
+                $"offsetNonKrakensbane={DiagnosticFormatters.FormatVector3d(offsetNonKrakensbane)} " +
+                $"magnitude={magnitude.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"wallclock={wallclock} " +
+                $"frame={frame.ToString(CultureInfo.InvariantCulture)}";
         }
 
         /// <summary>

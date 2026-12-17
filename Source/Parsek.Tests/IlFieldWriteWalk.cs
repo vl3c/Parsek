@@ -107,8 +107,14 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>Every method <paramref name="m"/> names (calls, constructors, delegate targets),
+        /// in IL order. One whose assembly is not beside the tests (the toolbar mod) is left out.</summary>
+        internal static IEnumerable<MethodBase> NamedMethods(MethodBase m)
+            => Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true);
+
         // Records the method's field writes and returns every method it names.
-        private static IEnumerable<MethodBase> Scan(MethodBase m, List<FieldWrite> writes)
+        private static IEnumerable<MethodBase> Scan(MethodBase m, List<FieldWrite> writes,
+            bool skipMissingAssemblies = false)
         {
             var named = new List<MethodBase>();
             byte[] il = m.GetMethodBody()?.GetILAsByteArray();
@@ -150,7 +156,8 @@ namespace Parsek.Tests
                 }
                 else if (op.OperandType == OperandType.InlineMethod)
                 {
-                    named.Add(m.Module.ResolveMethod(token, typeArgs, methodArgs));
+                    try { named.Add(m.Module.ResolveMethod(token, typeArgs, methodArgs)); }
+                    catch (System.IO.FileNotFoundException) when (skipMissingAssemblies) { }
                 }
             }
             return named;

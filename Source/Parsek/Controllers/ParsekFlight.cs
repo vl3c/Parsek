@@ -293,7 +293,8 @@ namespace Parsek
         private readonly CareerLedgerClockCursor flightLedgerClock = new CareerLedgerClockCursor(
             "flight",
             recalculate: RecalculateLedgerAtFlightClockCrossing,
-            afterRecalculate: ApplyCrossedBuildingRowsAtFlightClockCrossing);
+            afterRecalculate: ApplyCrossedBuildingRowsAtFlightClockCrossing,
+            passesWithoutRecalculation: LedgerOrchestrator.ClockPassesCrewRowsOnly);
         // Pid of the active vessel the M-A2 DiscardTree seam verb asked to leave idle
         // (0 = none). While it matches the active vessel, TryRestoreCommittedTreeForSpawnedActiveVessel
         // refuses to re-adopt that vessel's committed tree; otherwise the 1 Hz Update
@@ -1410,6 +1411,8 @@ namespace Parsek
             // A part a kerbal placed whose recording starts before its first sample stands at
             // that sample from its placement on (todo PLACED-PART-GHOST-LATE-START).
             engine.IsPlacedGroundPart = GroundPartPlacement.IsCommittedPlacedPartMember;
+            // A chain seam hands the ended piece's ghost to the next piece (todo SEAM-GHOST-HANDOVER).
+            engine.ResolveSeamHandoverPair = idx => PlaybackHost.ResolveSeamHandoverPair(idx);
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.
@@ -1496,7 +1499,12 @@ namespace Parsek
                 // An unready clock reads 0: seeding there would make the first crossing window
                 // fold all history (and repair a building the live tree knocked down).
                 if (flightClockUT > 0.0)
+                {
                     flightLedgerClock.Advance(flightClockUT);
+                    // After the cursor, so every row up to this clock is already applied.
+                    if (ReleaseKerbalHoldsAtFlightClock(flightClockUT))
+                        flightLedgerClock.NoteRecalculated(flightClockUT);
+                }
             }
 
             // Vessel name decisions re-applied when the committed set moved or (1 Hz) the
@@ -3789,6 +3797,12 @@ namespace Parsek
         internal bool IsWatchingGhost => watchMode.IsWatchingGhost;
         internal FlightCamera.Modes ResolveNearWatchAutoMode(Vessel v, FlightCamera.Modes stockMode)
             => watchMode != null ? watchMode.ResolveNearWatchAutoMode(v, stockMode) : stockMode;
+
+        /// <summary>Stock just wrote the flight camera's pivot (<see cref="FlightCameraTransformPatch"/>).</summary>
+        internal void OnStockCameraTransformWritten(FlightCamera cam) => watchMode?.OnStockCameraTransformWritten(cam);
+
+        /// <summary>The far watch changed its held camera frame with the view kept: the roll eases.</summary>
+        internal void ArmWatchCameraRollForFarWatch(string context) => watchMode?.ArmWatchCameraRoll(context);
         internal int WatchedRecordingIndexForDiagnostics => watchMode != null
             ? watchMode.WatchedRecordingIndex
             : -1;

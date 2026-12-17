@@ -146,9 +146,6 @@ namespace Parsek
         /// <summary>Compact reason for <see cref="skipGhost"/> and aggregate frame summaries.</summary>
         public GhostPlaybackSkipReason skipReason;
 
-        /// <summary>Optional additional context for the skip decision.</summary>
-        public string skipReasonDetail;
-
         /// <summary>Mid-chain segment — hold ghost at end position instead of destroying.</summary>
         public bool isMidChain;
 
@@ -170,9 +167,6 @@ namespace Parsek
 
         /// <summary>The chain this belongs to has a branch-0 looping segment.</summary>
         public bool isChainLooping;
-
-        /// <summary>Segment phase label for logging (e.g., "Ascent [Kerbin]").</summary>
-        public string segmentLabel;
 
         /// <summary>Recording identity key (for event payloads and logging).</summary>
         public string recordingId;

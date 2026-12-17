@@ -423,6 +423,55 @@ namespace Parsek
             ReplaceOrDiscardTemp(tmpPath, path, tag);
         }
 
+        /// <summary>Attempts <see cref="SaveConfigNodeInPlace"/> makes before the lock is an error.</summary>
+        internal const int InPlaceSaveMaxAttempts = 10;
+
+        /// <summary>Wait between two attempts of <see cref="SaveConfigNodeInPlace"/>.</summary>
+        internal const int InPlaceSaveRetryMs = 25;
+
+        /// <summary>
+        /// Rewrites a save file that was itself written a moment ago (the rewind and Re-Fly temp
+        /// copies in the saves root). <c>ConfigNode.Save</c> opens its file with
+        /// <c>FileShare.None</c>, so any reader another program has on the fresh copy (a virus
+        /// scanner, an indexer, a backup tool) fails the open with a sharing violation, usually
+        /// for about 10 ms. Only that failure is retried, and every attempt writes the whole file
+        /// (on Windows a refused open leaves the file as it was; Mono on Linux has already emptied
+        /// it). Every other exception, and a lock that outlives the attempts, is thrown unchanged.
+        /// Blocks the calling thread for at most
+        /// (<see cref="InPlaceSaveMaxAttempts"/> - 1) * <see cref="InPlaceSaveRetryMs"/> ms.
+        /// </summary>
+        internal static void SaveConfigNodeInPlace(
+            ConfigNode node, string path, string tag, Action<int> wait = null)
+        {
+            if (node == null) throw new ArgumentNullException(nameof(node));
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    node.Save(path);
+                    if (attempt > 1)
+                        ParsekLog.Info(tag,
+                            $"Save file was locked by another program, written on attempt {attempt}: '{path}'");
+                    return;
+                }
+                catch (IOException ex) when (IsSharingViolation(ex) && attempt < InPlaceSaveMaxAttempts)
+                {
+                    (wait ?? System.Threading.Thread.Sleep)(InPlaceSaveRetryMs);
+                }
+            }
+        }
+
+        /// <summary>
+        /// True for ERROR_SHARING_VIOLATION (32) and ERROR_LOCK_VIOLATION (33), which .NET and
+        /// mono both carry in the low word of the exception's HResult.
+        /// </summary>
+        internal static bool IsSharingViolation(IOException ex)
+        {
+            int code = ex == null ? 0 : ex.HResult & 0xFFFF;
+            return code == 32 || code == 33;
+        }
+
         /// <summary>
         /// TEST SEAM ONLY - null in the game. Called with the path after each successful
         /// <see cref="TryFlushFileToDisk"/>, so a test can see which files were made durable and

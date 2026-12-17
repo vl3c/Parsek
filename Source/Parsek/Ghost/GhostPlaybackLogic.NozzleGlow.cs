@@ -39,6 +39,13 @@ namespace Parsek
         // Power the module runs at before its first recorded event: 1 for an engine the orphan
         // auto-start lights, else 0.
         public float basePower;
+        // The persisted values as built, kept by the first bind, which settles them to its own
+        // recording's start: a later bind of the same glow (a chain seam hands the ghost on)
+        // starts from them again.
+        public bool builtValuesKept;
+        public float builtLevel;
+        public float builtRamp;
+        public double builtUT;
         public List<NozzleGlowColor> colors = new List<NozzleGlowColor>();
 
         // The clip follows the VESSEL's throttle (no dependOnThrottle, the Whiplash and the wet
@@ -229,10 +236,32 @@ namespace Parsek
                 state.nozzleGlows.AddRange(glows);
             }
             if (state.nozzleGlows == null) return;
+            for (int i = 0; i < state.nozzleGlows.Count; i++)
+                RestoreNozzleGlowBuiltValues(state.nozzleGlows[i]);
             CollectNozzlePoses(state);
             SettlePersistedGlowLevels(state, traj, predecessorOf, splitParentOf);
             RestartNozzleGlows(state);
             UpdateNozzleGlows(state, state.nozzleGlowStartUT);
+        }
+
+        /// <summary>Keeps the glow's built values at its first bind and puts them back at every
+        /// later one, with no base power: the orphan auto-start of the new recording sets that.</summary>
+        internal static void RestoreNozzleGlowBuiltValues(NozzleGlowInfo g)
+        {
+            if (g == null) return;
+            if (!g.builtValuesKept)
+            {
+                g.builtValuesKept = true;
+                g.builtLevel = g.initialLevel;
+                g.builtRamp = g.initialRamp;
+                g.builtUT = g.initialUT;
+                return;
+            }
+            g.initialLevel = g.builtLevel;
+            g.initialRamp = g.builtRamp;
+            g.initialUT = g.builtUT;
+            g.basePower = 0f;
+            g.writtenBy = null;
         }
 
         /// <summary>

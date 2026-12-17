@@ -764,7 +764,7 @@ namespace Parsek.Tests
                 .OrderBy(x => x, StringComparer.Ordinal))
             {
                 ConfigNode node;
-                try { node = ConfigNode.Load(precTxt); }
+                try { node = FixtureCorpus.LoadTextNode(precTxt); }
                 catch { continue; }
                 if (node == null) continue;
 

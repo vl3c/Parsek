@@ -8,6 +8,13 @@ namespace Parsek.Display
     // Observability: the M-A7 co-draw probe, drawn-set diff and change lines, the rendered snapshot and the rendered-vs-recorded leg geometry parity capture.
     internal static partial class GhostTrajectoryPolylineRenderer
     {
+        private static string JoinDrawnRecordings()
+        {
+            var drawnIds = new List<string>(drewNonOrbitalLegRecordings);
+            drawnIds.Sort(StringComparer.Ordinal);
+            return string.Join(",", drawnIds.ToArray());
+        }
+
         /// <summary>
         /// Read-only visitor over the ghost polyline LEG cache for the automation-only
         /// map-geometry dump (<c>MapGeometryRecorder</c>): hands every cached leg that owns a

@@ -1371,9 +1371,13 @@ namespace Parsek
                     // Rate-limited per-vessel: walkback substeps hitting the same exempt
                     // parent vessel would otherwise log once per substep.
                     if (reportedPids.Add(other.persistentId))
+                    {
+                        // Resolved before the call: the resolver logs, and a dropped line runs no hole.
+                        string parentName = Recording.ResolveLocalizedName(other.vesselName);
                         ParsekLog.VerboseRateLimited(Tag, "overlap-exempt-" + other.persistentId,
-                            $"Skipping exempt parent vessel '{Recording.ResolveLocalizedName(other.vesselName)}' " +
+                            $"Skipping exempt parent vessel '{parentName}' " +
                             $"(pid={other.persistentId}) for EVA collision check (T57)");
+                    }
                     filteredHits++;
                     continue;
                 }
@@ -1418,9 +1422,11 @@ namespace Parsek
                 if (reportedPids.Add(other.persistentId))
                 {
                     bool isActive = other == FarWatchPlayerVessel.Resolve();
+                    // Resolved before the call: the resolver logs, and a dropped line runs no hole.
+                    string otherName = Recording.ResolveLocalizedName(other.vesselName);
                     ParsekLog.VerboseRateLimited(Tag,
                         "overlap-" + other.persistentId,
-                        $"Spawn overlaps with {Recording.ResolveLocalizedName(other.vesselName)} " +
+                        $"Spawn overlaps with {otherName} " +
                         $"(pid={other.persistentId}{(isActive ? ", active vessel" : "")}) " +
                         $"via part '{part.partInfo?.name ?? "?"}' at {dist.ToString("F1", IC)}m");
                 }

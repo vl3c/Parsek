@@ -27,7 +27,8 @@ facts model keyed by member:
   text (`Parsek.Foo::Short(string)`; a conversion operator also carries its
   return type). Each carries flags, its return type (`returns`), custom
   attributes, instruction count, decision count (conditional branches +
-  distinct `switch` targets + catch and filter handlers), the in-assembly
+  distinct `switch` targets + catch and filter handlers, less the one branch
+  the compiler adds per interpolated string handler), the in-assembly
   members it calls (`call`, `callvirt`, `newobj`, `ldftn`, `ldvirtftn`),
   static field reads / writes /
   address-takes, the external types its body, locals and signature name

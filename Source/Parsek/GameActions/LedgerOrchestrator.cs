@@ -208,7 +208,7 @@ namespace Parsek
         private static double lastTriggeredReservationReleaseUT = double.NaN;
 
         /// <summary><see cref="KerbalsModule.PostWalkCount"/> right after the recalculation
-        /// the last trigger ran.</summary>
+        /// the last trigger ran, one that threw included.</summary>
         private static int postWalkCountAfterReservationReleaseTrigger = -1;
 
         // Committed-future rows at the last applied patch (ActionIds of rows past that
@@ -221,6 +221,11 @@ namespace Parsek
         // A commit walk inside OnLoad left its KSP patch to the load's own walk; see
         // RecalculateAndPatchAfterCommit and PayOwedLoadCommitPatch.
         private static bool loadCommitPatchOwed;
+        // The last recalculation left the game unpatched (a flight tree was open); see
+        // ClockPassesCrewRowsOnly.
+        private static bool lastPatchDeferred;
+        // A recalculation is running, or the last one threw partway; see ClockPassesCrewRowsOnly.
+        private static bool lastRecalculationUnfinished;
 
         private const double InitialResourceBaselineMaxUtSeconds = 1.0;
 
@@ -389,6 +394,8 @@ namespace Parsek
             committedFutureActionIdsAtLastPatch.Clear();
             committedFutureSnapshotValid = false;
             loadCommitPatchOwed = false;
+            lastPatchDeferred = false;
+            lastRecalculationUnfinished = false;
         }
 
         /// <summary>Reset all state for testing.</summary>
@@ -431,6 +438,8 @@ namespace Parsek
             committedFutureSnapshotValid = false;
             clockAdvanceRecalcInProgress = false;
             loadCommitPatchOwed = false;
+            lastPatchDeferred = false;
+            lastRecalculationUnfinished = false;
             ParsekLog.Verbose(Tag, "ResetForTesting: all state cleared");
         }
 

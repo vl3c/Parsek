@@ -4,6 +4,31 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.6
+
+Not released yet.
+
+### Ghosts
+
+- **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
+  leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
+- **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
+  cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
+  the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
+
+### Space Center and career
+
+- **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
+  a reserved kerbal is also freed on time while you are in flight.
+
+### Performance
+
+- **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
+  every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+
+---
+
 ## 1.0.5
 
 ### Main menu
@@ -48,8 +73,6 @@ All notable changes to Parsek are documented here.
   you can warp to in a rewatch. (FLAG-PLANT-EVENTS)
 - **A mission can take any name:** if a folder already has it, the folder becomes "Name #2" and the
   mission keeps the typed name. Parsek 1.0.4 shows such a save with no folders. (FOLDERS-BY-ID)
-- **The mission title hover no longer says a name in use is refused:** a mission can take any
-  name. (MISSION-RENAME-HOVER-SAYS-USED-NAME-REFUSED)
 - **The Recordings tab has no hand-made folders any more:** each mission keeps its own, and an
   older save's are folded back into them. (MANUAL-FOLDERS-REMOVED)
 - **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
@@ -111,6 +134,8 @@ All notable changes to Parsek are documented here.
   rewind** to before it, even if it ended recovered or lost. (SEALED-FATE-RULINGS-2026-11-30)
 - **Fast-forward and warp messages give the jump in years, days, hours and minutes,** not a
   long count of seconds, on the game's calendar.
+- **A rewind or Re-Fly no longer fails to start when another program is briefly reading its**
+  save file, such as a virus scanner. (REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM)
 
 ### Ghosts and ships that appear
 
@@ -177,8 +202,8 @@ All notable changes to Parsek are documented here.
   message why; orbits, transfers and resting ghosts warp at any rate. (WATCH-WARP-CAP)
 - **The watch camera holds steady:** it no longer spins with the ship, Horizon stays level, Free
   stays on the stars, and it turns to a new SOI's body. (REWATCH-CAMERA-FRAME-SWINGS)
-- **The watch camera no longer turns by itself;** like stock's, it eases to the stars once the
-  orbit clears the air and back to the horizon when it drops in. (WATCH-CAMERA-MOVES-BY-ITSELF)
+- **The watch camera no longer turns by itself;** like stock's, it eases, tilt included, to the
+  stars once the orbit clears the air and back when it drops in. (WATCH-CAMERA-MOVES-BY-ITSELF)
 - **Opening and closing the map around a watch keeps the zoom and angle,** the ghost's and your
   ship's, also when the watch began in the map. (WATCH-MAP-EXIT-LOSES-VIEW)
 - **The watch camera no longer turns when a looped ghost starts again,** and a [ or ] step eases

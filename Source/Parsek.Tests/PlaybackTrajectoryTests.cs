@@ -483,7 +483,6 @@ namespace Parsek.Tests
                 needsSpawn = true,
                 isActiveChainMember = true,
                 isChainLooping = true,
-                segmentLabel = "Ascent [Kerbin]",
                 recordingId = "abc123",
                 vesselPersistentId = 42,
                 sessionSuppressedRenderCarveOutEligible = true,
@@ -496,7 +495,6 @@ namespace Parsek.Tests
             Assert.True(flags.needsSpawn);
             Assert.True(flags.isActiveChainMember);
             Assert.True(flags.isChainLooping);
-            Assert.Equal("Ascent [Kerbin]", flags.segmentLabel);
             Assert.Equal("abc123", flags.recordingId);
             Assert.Equal(42u, flags.vesselPersistentId);
             Assert.True(flags.sessionSuppressedRenderCarveOutEligible);
@@ -659,7 +657,7 @@ namespace Parsek.Tests
                 AnchorPosition = new Vector3(1, 2, 3),
                 GhostPivot = null, // No Transform in tests
                 HoldUntilUT = 1000.0,
-                Flags = new TrajectoryPlaybackFlags { segmentLabel = "Test" }
+                Flags = new TrajectoryPlaybackFlags { recordingId = "Test" }
             };
 
             Assert.Equal(0, evt.Index);
@@ -669,7 +667,7 @@ namespace Parsek.Tests
             Assert.Equal(new Vector3(1, 2, 3), evt.AnchorPosition);
             Assert.Null(evt.GhostPivot);
             Assert.Equal(1000.0, evt.HoldUntilUT, 6);
-            Assert.Equal("Test", evt.Flags.segmentLabel);
+            Assert.Equal("Test", evt.Flags.recordingId);
         }
 
         [Fact]
