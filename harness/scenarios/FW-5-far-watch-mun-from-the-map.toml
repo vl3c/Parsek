@@ -89,9 +89,12 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", tree = "d18969d6121444c1a30e4a55ae87a442", via = "map" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  # `FarWatch op=start` answers at Following, some frames before the watch itself is entered; the
+  # map closed in that gap is no watched map close (todo FW5-MAP-CLOSED-BEFORE-WATCH-ENTRY).
+  { cmd = "WarpToUT", args = { ut = "296373", maxRate = "1" },               expect = "OK", budget = 60 },
   # The first map close of a far watch started with the map open (item 6).
   { cmd = "ExitMapView",                                                     expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "296375", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "296378", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "fw5-first-map-close" },     expect = "OK" },
   { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
   # Across the seam to TP-1's arrival epoch, ~142 s inside the Mun SOI.

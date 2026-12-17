@@ -35,6 +35,12 @@ Left open: a burn keeps the line. Samples under thrust are 0.28 s apart at the m
 
 ---
 
+## FW5-MAP-CLOSED-BEFORE-WATCH-ENTRY: lane FW-5 closed the map a moment before its far watch was entered, so the line it requires never came [FILED 2026-12-17 from flight `2026-12-17_0206`, PARSEK-FAIL(expectations), flown for `lander-bob`, not caused by it; lane fixed the same day, re-flight owed; harness, low]
+
+`FarWatch op=start` answers at state Following, but `EnterWatchMode` runs some frames later. In `_0206` the seam closed the map at 04:07:38.642 and the watch was entered at .644, so `Watch camera map exit` (the first map close of a watch) had nothing to report. In the green `2026-12-17_0040` the watch was entered at 02:41:22.584 and the map closed at .918. The camera was right in both: the takeover carried 30.0 m, and the next map entry read `lastFlightViewDistance=30.0`.
+
+Fix: the lane runs on at 1x to UT 296373 between the start and the first map close, and the wait after the close ends at 296378. No change to the mod; the lane is to be flown again with this wait.
+
 ## TEST-SUITE-SLOW-FIXTURE-SWEEPS: the xUnit suite grew from about 3 minutes to 13 on the PC CI runner in two weeks, and no output named the slow tests [FILED 2026-12-16 from a timed full run; OPEN, steps 1 and 2 of 4 done on branch `claude/project-thread-tzi2s5`; owner decisions taken 2026-12-16; tests, CI, medium]
 
 Measured on main `0df7ca53fa` in a cloud container, serial under mono: 49,974 tests, 32.5 minutes of test time. The 31 tests over 10 s take 74% of it; the 50 fixture-sweep classes (tests that reload every harness fixture save) take 76%. Slowest classes: `SplitRuleV4Phase0Tests` 577 s, `SplitRuleFrozenProofTests` 327 s, `SplitRuleV4FixtureAlignmentTests` 123 s, `MapGroupDrawGateTests` 112 s, `SplitRuleV4FactLayerPinTests` 90 s. The process peaked at 5.7 GB. The sweeps arrived with #3025, #3042, #3063 and #2976. The cloud CI job `tests (xUnit)` took 21 to 29 minutes against a 30-minute limit.
