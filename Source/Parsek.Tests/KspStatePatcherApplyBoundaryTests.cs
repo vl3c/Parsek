@@ -296,30 +296,11 @@ namespace Parsek.Tests
             Assert.Equal(30.0, d.EffectiveTarget, 6);
         }
 
-        [Fact]
-        public void ResolveSciencePoolPatch_LeakClamp_FeedsGuardWarnWithPerSubjectNote()
-        {
-            // The science clamp WARN carries the documented per-subject divergence note
-            // (per-subject credited science is patched UNCLAMPED). Fails if the science
-            // wrapper drops perSubjectScienceNote, hiding the Archive-divergence warning.
-            var d = KspStatePatcher.ResolveSciencePoolPatch(
-                currentScience: 500f, targetScience: 100.0, runningScience: 100.0,
-                authoritativeReduction: false);
-            Assert.True(d.Clamped);
-
-            bool latch = false;
-            KspStatePatcher.EmitDrawdownGuardClamp(
-                "Science", runningBalance: 100.0, currentLive: 500.0,
-                wouldBeTarget: 100.0, clampedTo: d.EffectiveTarget,
-                toastText: "Kept your earned science",
-                sessionToastLatch: ref latch, perSubjectScienceNote: true);
-
-            Assert.Contains(logLines, l =>
-                l.Contains("GUARDED DRAWDOWN")
-                && l.Contains("resource=Science")
-                && l.Contains("clampedTo=500")
-                && l.Contains("per-subject"));
-        }
+        // ResolveSciencePoolPatch_LeakClamp_FeedsGuardWarnWithPerSubjectNote was deleted
+        // for the reason its Funds sibling was: it re-issued resolve-then-emit in its own
+        // body and passed perSubjectScienceNote itself. Both halves are pinned on the code
+        // that runs - ResolveSciencePoolPatch_MissingEarningLeak_ClampsAndCollapses above
+        // and DrawdownGuardTests.EmitDrawdownGuardClamp_Science_WarnNotesPerSubjectDivergence.
 
         // ================================================================
         // ResolveReputationPatch — Set semantics (absolute, no delta)
