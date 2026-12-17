@@ -20,7 +20,7 @@ Not released yet.
 ### Missions and Re-Fly
 
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
-  you landed that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
+  you land that way leaves the Re-Fly list; saves from 1.0.5 keep it. (SWITCH-LINK-LOST-AT-COMMIT)
 
 ### Space Center and career
 

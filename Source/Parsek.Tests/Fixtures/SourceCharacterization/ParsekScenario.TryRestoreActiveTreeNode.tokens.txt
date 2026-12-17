@@ -79,8 +79,6 @@ S:"TryRestoreActiveTreeNode"
 C:tree.RebuildBackgroundMap
 C:SplitParentLinks.RepairStaleParents
 S:"TryRestoreActiveTreeNode"
-C:SplitParentLinks.RestoreLostSwitchLinks
-S:"TryRestoreActiveTreeNode"
 A:reFlySessionResumed
 C:IsResumedReFlySessionTree
 A:committedCopyDetached

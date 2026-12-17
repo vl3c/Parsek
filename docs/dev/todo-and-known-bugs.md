@@ -71,7 +71,7 @@ Seen while proving step 2 and not followed up: with any one of three changes pla
 
 ---
 
-## ~~SWITCH-LINK-LOST-AT-COMMIT~~: flying on with a ship from a saved mission left the saved recording without its link to the new flight [FILED 2026-12-17, found by lane FW-24; FIXED 2026-12-17 on branch `switch-link-at-commit` (1.0.6); only in 1.0.5; owed: FW-24 and SWL-1 flights; missions, Re-Fly, tracking station, medium]
+## ~~SWITCH-LINK-LOST-AT-COMMIT~~: flying on with a ship from a saved mission left the saved recording without its link to the new flight [FILED 2026-12-17, found by lane FW-24; FIXED 2026-12-17 on branch `switch-link-at-commit` (1.0.6), for flights committed from 1.0.6 on (owner card 2026-12-17: new saves only; old saves: SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES); only in 1.0.5; owed: FW-24 and SWL-1 flights; missions, Re-Fly, tracking station, medium]
 
 What the player did: flew a mission, saved it, then pressed Fly on its ship in the Tracking Station and saved that flight too. What went wrong in 1.0.5:
 
@@ -89,9 +89,21 @@ Fix, at the commit: a row kept whole takes the link its live copy holds, when th
 
 A ship Parsek put back has a new pid, so the kept row and its later flight differ in pid (found by the review of PR 3284; the first version of this fix let a lost ship come back there, because the new link switched off the safety net that had refused the spawn). The readers that looked for a child with the same pid now take the child of a switch continuation as the same vessel (`RecordingTree.ChildFliesVesselOn`, by branch type, or by `SwitchSegmentSessionId` in a flat list): the spawn gate's leaf check, the coast to the next flight, both watch hand-overs, the Re-Fly merge set, the timeline's spawn row and the rewind's spawn refusal. Version 1 to 3 rows gain the same where a ship was put back twice. A link whose flight is not in the tree still says nothing (`SplitRuleV4JudgmentTests.SwitchLinkPid.cs`).
 
-Saves 1.0.5 already wrote, at load (`SplitParentLinks.RestoreLostSwitchLinks`, after the recordings' files are read and before anything reads the tree, on all three tree load paths). The invariant it restores: a version-4 row whose ship was flown on in a recording of its own names that flight's switch continuation in `ChildBranchPointId`. It sets the link when exactly one switch continuation at or after the row's recorded end names the row as a parent and has a child in the tree, the row has no later chain piece, and the link is empty or names a staging inside the row. Anything else stays, with one Warn. A row that a supersede row names as replaced is left as it is (one Info line): its Re-Fly slot goes on in the recording that replaced it, and the first version of this repair led the slot past that one and reaped a rewind point still needed (found by the review of PR 3284). The supersede rows are there before the first tree on every load that reads trees (`ParsekScenarioOnLoadStepOrderTests.EveryTreeLoadingKind_HasTheSupersedeRowsBeforeItsFirstTree`), except the load that starts a Re-Fly, which repairs nothing (`RewindInvokeContext.Pending`). In memory only, one Info line per row, no file touched; the next ordinary save writes it and a second load finds nothing. Proven on a save the 1.0.5 code wrote (FW-24's red run `2026-12-16_2332`, cut to `Fixtures/SwitchLink105/fw24`); the stale shape on the text of `bdock-relative-recorded` until SWL-1's red run gives a real one. All 56 committed recording fixtures load with nothing repaired. Over `bdock-relative-recorded` with its three rewind points, the load, the sweep, the reaper and the file collection take only the stale offer: its slot, its point and its file.
+Saves 1.0.5 already wrote are not repaired (owner card 2026-12-17: "Fix new saves only"): the fix acts at the commit, so a flight committed from 1.0.6 on keeps its link, and a row 1.0.5 already wrote keeps the lost link. That half is its own entry, SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES. A load repair was built on this branch and dropped by that ruling (commit bdc4774aa6 and its review follow-ups hold it).
 
-What the load repair does not heal: a flight that 1.0.5 hung under the ship's first flight instead of its second (ship, probe, ship) stays there; two flights then name the first row, so its link is left as it is, with the Warn. A Re-Fly already merged from the stale offer stays merged. No vessel in a save is deleted, merged or moved.
+---
+
+## SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES: saves 1.0.5 wrote keep the lost link from a flown-on ship's saved recording to its next flight [FILED 2026-12-17 from the owner card "Fix new saves only"; OPEN, needs its own plan; missions, Re-Fly, crew, medium]
+
+What stays in a save 1.0.5 wrote (the commit fix of SWITCH-LINK-LOST-AT-COMMIT covers only flights committed from 1.0.6 on): the stale Re-Fly offer on the old row of a probe flown on and landed; the Missions row of a ship whose saved recording is a later chain piece, ending at the first flight; and a crew death on a flown-on ship's crash with the respawn on stays permanent.
+
+A later repair needs its own plan before any code:
+
+- List every reader of `Recording.ChildBranchPointId` by module, each with its answer before and after the link is set (about 70 files in 11 modules).
+- Known extra effect, from the 2026-12-17 review of PR 3284: `KerbalsModule.Walk.cs` (`ResolveSplitHandoffUT` / `CollectSplitHandoffs`) turns the permanent death into a respawn once the link is back (review probe: permanent=True -> False, until=1300). Settle with the owner whether a returning kerbal may change the roster (stand-ins).
+- A merge journal 1.0.5 left mid-merge would supersede more on load once the link is back.
+- Recognise the affected rows by split rule version 4 plus a switch continuation at or after the row's recorded end that names the row as a parent.
+- The dropped load repair (`SplitParentLinks.RestoreLostSwitchLinks`, commit bdc4774aa6 on branch `switch-link-at-commit`, and its tests and the cut 1.0.5 save `Fixtures/SwitchLink105/fw24` from FW-24's red run `2026-12-16_2332`) is a starting point, not a design.
 
 ---
 

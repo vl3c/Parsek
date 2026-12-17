@@ -77,8 +77,6 @@ S:"LoadRecordingTrees"
 C:tree.RebuildBackgroundMap
 C:SplitParentLinks.RepairStaleParents
 S:"LoadRecordingTrees"
-C:SplitParentLinks.RestoreLostSwitchLinks
-S:"LoadRecordingTrees"
 C:committedTrees.Add
 C:RecordingStore.AddCommittedInternal
 A:treeRecCount
