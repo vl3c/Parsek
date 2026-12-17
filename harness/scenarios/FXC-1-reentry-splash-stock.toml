@@ -46,9 +46,20 @@ tier = "operator"
 # leg waits 1x to 110 (every aero mark), physics 2x to 330 (the chute descent, the cap every
 # other physics-ladder lane uses), 1x to 430 (the splash, 4 s of dwell, the timed frames).
 # Estimate: 2 x (100 + 110 + 100) s of waits + about 60 s of boot / loads (PPS-20c's) + PNG
-# writes (about 230 files) = about 750 s; budgetSeconds 1500.
+# writes (about 230 files) = about 750 s; budgetSeconds 1500 (the third leg adds about 25 s).
 #
-# REPORT-ONLY. The only gated lines are the rig finishing both legs and the index. Every
+# NEAR GHOSTS AT WARP (third leg, added with PR #3278, todo REENTRY-FIRE-300M-REACH; about 25 s).
+# The rewound save again, the probe's ghost watched from the pad host (a NEAR watch: the world
+# stands still and both ghosts cross it at about 2.3 km/s) and one warp to 100x. The booster
+# leaves the probe at UT 50 and is inside the near range to about UT 64 (booster=2260m at 64.4 in
+# `2026-12-01_2024`), with the ladder between about 85x and 100x. The engine writes one line per
+# change (`near ghosts at warp: near=N ... kept drawn|hidden`). The booster leaves the range,
+# comes back (it passes 425 m from the probe at UT 73.5, `2026-12-17_1946`) and leaves again, so
+# one return (near=1, 0, 1, 0) is real geometry. Measured against last frame's place of the
+# probe, it strobed: the count flipped back and forth for as long as it stayed in range.
+#
+# REPORT-ONLY. The only gated lines are the rig finishing both legs, the index and the third
+# leg's near=1, with no second return (near=1, 0, 1, 0, 1). Every
 # picture measure, both aero controls and the splash are READ from the log, never gated:
 #   [FxFlightCompare] control ctl-aero-cold mark=above verdict=ok|bad aero=N noiseMax=N (report-only)
 #   [FxFlightCompare] control ctl-aero-hot mark=m375 verdict=ok|bad aero=N noiseMax=N (report-only)
@@ -111,6 +122,17 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 300 },
+  # ---- the third leg: the same near watch at 100x (NEAR GHOSTS AT WARP above) ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "fxc1-rw1" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "14", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "latest" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "nearwarp-start" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "330", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "nearwarp-end" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -129,9 +151,14 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] REAL DONE shots=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] GHOST DONE captured=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] index written: Screenshots/fxc1-index\\.fxc\\.json",
+  # The third leg: the dropped booster stays drawn beside the watched probe between 50x and 100x.
+  "(?s)nearwarp-start.*?near ghosts at warp: near=1 limit=3 range=[0-9]+m kept drawn warp=[0-9.]+x",
 ]
 forbidden = [
   "\\[Parsek\\]\\[WARN\\]\\[FxFlightCompare\\] (real|ghost): ABORT",
+  # One return is real geometry (the booster passes 425 m from the probe at UT 73.5); a strobe
+  # flips back and forth, so a second return is the strobe.
+  "(?s)nearwarp-start.*?near ghosts at warp: near=1 .*?near ghosts at warp: near=0 .*?near ghosts at warp: near=1 .*?near ghosts at warp: near=0 .*?near ghosts at warp: near=1 ",
 ]
 
 [runtime]

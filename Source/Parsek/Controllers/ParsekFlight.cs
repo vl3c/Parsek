@@ -1405,6 +1405,8 @@ namespace Parsek
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
             engine.ResolvePlaybackDistanceOverride = Positioner.ResolvePlaybackDistanceForEngine;
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
+            engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;
+            engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;
             // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
             // drawn standing at its first point before its start.
             engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);

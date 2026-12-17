@@ -21,6 +21,32 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## REENTRY-FIRE-300M-REACH: a separated stage's reentry flames went out at 300 m, and it vanished above 50x warp [FILED 2026-12-16 from the owner's watched Mun return; FIXED on branch `reentry-flame-reach` (PR #3278), FLOWN 2026-12-17: GFR-1, FXC-1 and MRW-5 green, the 2.3 km reach measured and kept; ghosts, medium]
+
+Seen: watching a ghost's reentry, the stage it had just dropped lost its flames. Owner, 2026-12-16: "we should keep the flames visible for vessels around us up to 100x if there are up to 3, or at least up to 10x if there are many and performance could be bad".
+
+Cause (`logs/steam-play/2026-12-16_mun-horizon/KSP.log`): the full fire reached as far as stock's own FX camera, max(300 m, camera distance + 100 m). Stage ghost #303 drew at 253 m (18:39:34.571) and read `OutOfReach (fx=0.586 state=1.00 dist=303m reach=300m)` at 18:39:36.891, at 1x; 10x was reached at 18:39:38.525. Lane FXC-1's archived run of 2026-12-01 shows the same switch on its booster (fx=1.000, 305 m). Warp puts no fire out by itself (owner ruling 2026-12-02), but above 50x the mesh hide takes every unwatched moving ghost, fire included.
+
+Fix: the near ghost range, one constant (`DistanceThresholds.GhostFlight.NearGhostRangeMeters`, 2300 m). Full fire for the nearest 4 burning ghosts inside it, the faint glow beyond; from 50x to 100x the moving ghosts inside it stay drawn while they are at most 3 (`GhostPlaybackEngine.NearWarpKeep.cs`). Hysteresis on the reach, the pick, the light and the warp rule. Rule, gate table and design: `docs/dev/design-part-ghost-parity.md` G.7 "Near ghosts keep their fire".
+
+Review 2026-12-16, fixed on the same branch: in a near watch at 100x the stage beside the watched ghost strobed. The warp rule took the watched ghost's place from its transform (last frame's) and the stage's from this frame's clock, and one physics tick is 2 s of flight at 100x. A probe of the rule at 1500 m/s and 60 fps: drawn on 31 of 180 frames with 61 on/off changes; after the fix 180 of 180 and none, also at 2200 and 9500 m/s and at 40 and 120 fps. Both places now come from one resolver at one clock (`GhostPlaybackEngine.NearWarpViewer.cs`), for a looped or held watched ghost too; a loop anchored to a live vessel is the exception (NEAR-WARP-ANCHORED-WATCH-LAG). A far watch was not affected (the world moves with the ghost). The fire's own reach compares two positions of the same frame.
+
+Measured (lane GFR-1, `2026-12-17_1943`, 1280x720, ghosts of 94 meshes): one burning ghost's fire costs 0.62 ms a frame at 250 m, and the 2300 m reach adds 0.46 to 0.58 ms at 550 to 2200 m; four burning ghosts cost 3.98 ms at 250 m, and the reach adds 3.06 to 4.47 ms. A fire past 300 m costs what it costs inside it, so the reach stays 2300 m; the cap of 4 bounds the cost. Before, from logs: 0.998 ms with 2 fires near 250 m.
+
+Flown: GFR-1 PASS `2026-12-17_1943` (first flight, pinned whole). FXC-1 PASS `2026-12-17_2036` (the first flight `_1946` was red on the spec's strobe check, which read the booster's one real return, 425 m at UT 73.5, as a strobe; the check now needs a second return). MRW-5 PASS `2026-12-17_1959`. Left: an install whose warp steps skip 100x (BetterTimeWarp's 25x then 125x) gains nothing from the warp half, because 125x is above the limit.
+
+---
+
+## NEAR-WARP-ANCHORED-WATCH-LAG: watching a loop anchored to a live station from the pad, a ghost near it could flicker at 50x to 100x [FILED 2026-12-17 from reading the code; not seen in the game, no test; OPEN; ghosts, low]
+
+What the code does: from 50x to 100x up to 3 moving timeline ghosts within 2300 m of the watched ghost stay drawn (REENTRY-FIRE-300M-REACH). Both places are worked out from the recordings at this frame's clock, except when the watched ghost is a loop with `LoopAnchorVesselId` set: `GhostPlaybackEngine.TryResolveNearViewer` (`Source/Parsek/Ghost/GhostPlaybackEngine.NearWarpViewer.cs`) then reads the ghost's transform, which still holds last frame's place, because the live vessel carries it and the recording does not say where it is now.
+
+What could follow: with the own ship on the pad the station moves through the world, so the distance to the other ghost is off by the station's speed times the game time since the last frame (one physics tick is 2 s at 100x). It can cross the 2300 m limit, and its 15 per cent leave margin, on some frames and not on others, and the other ghost would go on and off. It takes a watched anchored loop, an unlooped ghost near it and a warp between 50x and 100x at once, so it should be rare. A far watch moves the world with the ghost and should not show it.
+
+Fix, when wanted: work the watched copy's place out from the live anchor's place at this frame and the recorded offset, as the positioner does when it draws the copy.
+
+---
+
 ## ~~SPAWN-REFUSAL-LOG-SPAM~~: a refused end-of-recording spawn wrote the same warning four times a second [FILED and FIXED 2026-12-17 from the owner's Steam play log after his Dres mission (logs on the owner's PC, `logs/steam-playtest-2026-12-17/2026-12-17_2215_steam-dres/KSP.log`), branch `fix-steam-dres-log-findings` (1.0.6); xUnit `VesselSpawnerExtractedTests`; not flown; logging, low]
 
 Seen: three debris recordings refused as `terminal-orbit-resolution-failed` (two of them the SPAWN-CARRY-LONG-GAP pieces on a build without that fix) logged `Spawn skipped for #N (...): terminal orbit cannot spawn safely` at Warn on every spawn retry, about 236 lines a minute each, 2,958 of the log's 3,014 Parsek warnings in four minutes. The refusal is a standing condition the spawn path re-checks every few frames until it clears.
@@ -80,6 +106,8 @@ Fix: `SpawnTreeLeaves` skips a leaf whose own stamp names a live vessel that sti
 What: with SEAM-GHOST-HANDOVER the next piece takes the watched piece's ghost object in the seam frame, but the watch moves to the next piece only after the frame's loop. In between, the watch found no ghost on the piece it watched, so every distance measured from the watched ghost that frame (`ParsekFlightGhostPositioner.ResolveCameraAnchorWorldPosition`) fell back to the parked ship. A handed-over ghost 50 km or more from it was hidden by the distance cut and its mesh torn down, the camera left it, the watch transfer found no ghost to follow (`Mid-chain watch transfer deferred`) and the watch ended after its hold. Seen in the flight: a launch watched from the pad, at the seam where it leaves the atmosphere (81 km). Far watch and Mission Rewatch were not hit: there the active vessel is the drone beside the ghost.
 
 Fix: the emptied slot names the state that took its ghost (`GhostPlaybackState.seamGhostTakenBy`, set by `GhostPlaybackLogic.MoveBuiltGhostForSeam`, cleared with the slot's visual references), and the watch's read-only lookup of its ghost follows it while the slot holds no ghost (`GhostPlaybackLogic.FollowSeamHandover` in `WatchModeController.ResolveWatchedStateReadOnly`). So for the rest of the seam frame every reader of the watched ghost's place (the distance anchor of every later slot, the far watch's drone check, the root pose) reads the one object that is drawn, and the watch moves on after the loop as before (`Auto-following: #0 -> #1`). Readers that only compare the watched index (`IsWatchedGhostState`, the zone's protection index) are unchanged and read the frame as a fresh build's seam did. A watch that starts on the next piece reads that piece's own state, which holds the ghost.
+
+---
 
 ## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; flown 2026-12-17: MRW-14, FW-5 and FW-22 green, SGH-1 and SGH-2 red on the three numbers below, then green (`_0128`, `_0134`) with them fixed; ghosts, watch, medium]
 
@@ -265,6 +293,8 @@ Fix, second part: the flight clock passes `KerbalAssignment` rows with no recalc
 Headless, the 23 crossings of that session replayed through the real cursor: 19 pass in about 0.02 ms each and 4 still recalculate, 672 ms to 115 ms summed (on top of the first part). Over every row of that ledger (1063 clocks) 146 rows pass and the career state is the same after every one of them. In-game milliseconds are owed.
 
 Still open: the cost of the crossings that remain; only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
+
+---
 
 ---
 

@@ -3707,6 +3707,36 @@ namespace Parsek
         private long watchedHoldGhostSerial;
         private WatchedHoldGhost watchedHoldGhost;
 
+        /// <summary>
+        /// Where a ghost kept past its recording's end stands at <paramref name="currentUT"/>: on
+        /// the orbit its continuation coast, its policy hold or its watch hold draws it on, or at
+        /// the watch hold's end pose fixed to the body. False when nothing holds it (the frame its
+        /// recording ended on, or a ghost that blew up). Read by the engine before this frame's
+        /// holds run, from what the last frame's holds chose; it places nothing.
+        /// </summary>
+        internal bool TryResolveHeldGhostPlace(
+            int index, IPlaybackTrajectory traj, double currentUT, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            string id = traj?.RecordingId;
+            if (string.IsNullOrEmpty(id))
+                return false;
+            if (host.policy != null
+                && host.policy.continuationCoasts.TryGetValue(id, out ContinuationCoast coast))
+                return host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place);
+            if (heldOrbitGhosts.TryGetValue(id, out HeldOrbitGhost held))
+                return host.Positioner.TryResolveOrbitPlace(held.Segment, held.OrbitCacheKey, currentUT, out place);
+            WatchedHoldGhost h = watchedHoldGhost;
+            if (h == null || !string.Equals(h.RecordingId, id, StringComparison.Ordinal))
+                return false;
+            if (h.Placement == WatchedHoldPlacement.EndOrbit)
+                return host.Positioner.TryResolveOrbitPlace(h.Segment, h.OrbitCacheKey, currentUT, out place);
+            if (h.Placement != WatchedHoldPlacement.BodyFixed || !h.HasPose || h.Body == null)
+                return false;
+            place = h.Body.GetWorldSurfacePosition(h.Lat, h.Lon, h.Alt);
+            return ParsekFlight.IsFiniteVector3d(place);
+        }
+
         private bool HasGhostPosEntryThisFrame(GameObject ghost)
         {
             var entries = host.ghostPosEntries;
