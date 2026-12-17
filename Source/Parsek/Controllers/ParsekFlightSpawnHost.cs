@@ -326,6 +326,18 @@ namespace Parsek
                     continue;
                 }
 
+                // A leaf an earlier commit or scene already adopted or spawned keeps its ship: the
+                // recovery below matches the leaf's own stamp, and recovering that ship would
+                // destroy it before the spawn re-adopts the dying vessel (todo
+                // TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP).
+                if (LeafHoldsItsOwnLiveVessel(leaf))
+                {
+                    ParsekLog.Info("Flight",
+                        $"SpawnTreeLeaves: leaf '{leaf.VesselName}' id={leaf.RecordingId} skipped: " +
+                        $"already holds its live vessel pid={leaf.SpawnedVesselPersistentId}");
+                    continue;
+                }
+
                 // Operator ruling 2026-09-23: a leaf whose flight ended parked in the KSC
                 // exclusion zone is retired (settled, no vessel). Checked before the
                 // same-name recovery below so a retirement never recovers anything.
@@ -490,6 +502,35 @@ namespace Parsek
         /// (<see cref="IsTimelineSpawnOfLeafVessel"/>). Prevents overlap collisions when
         /// a tree commit spawns a vessel on top of an already-spawned timeline vessel.
         /// </summary>
+        /// <summary>
+        /// True when <paramref name="leaf"/>'s own spawn stamp names a vessel that is still in the
+        /// game and is the same launch (<see cref="VesselLaunchIdentity.LiveVesselIsRecordedSpawn"/>).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool LeafHoldsItsOwnLiveVessel(Recording leaf)
+        {
+            if (leaf == null || !leaf.VesselSpawned || leaf.SpawnedVesselPersistentId == 0)
+                return false;
+            Vessel vessel = FlightRecorder.FindVesselByPid(leaf.SpawnedVesselPersistentId);
+            if (vessel == null)
+                return false;
+            string guid = vessel.id != System.Guid.Empty ? vessel.id.ToString("N") : null;
+            return ShouldKeepLeafsOwnLiveVessel(leaf, vessel.persistentId, guid);
+        }
+
+        /// <summary>
+        /// Pure core of <see cref="LeafHoldsItsOwnLiveVessel"/>: the leaf is marked spawned and its
+        /// stamp names <paramref name="livePid"/>, a live vessel of the leaf's own launch. Such a
+        /// leaf needs no spawn, and the same-vessel recovery before a spawn must not touch it.
+        /// </summary>
+        internal static bool ShouldKeepLeafsOwnLiveVessel(Recording leaf, uint livePid, string liveGuid)
+        {
+            if (leaf == null || !leaf.VesselSpawned || leaf.SpawnedVesselPersistentId == 0 || livePid == 0)
+                return false;
+            return VesselLaunchIdentity.LiveVesselIsRecordedSpawn(leaf, livePid, liveGuid);
+        }
+
         void RecoverTimelineSpawnedVessel(Recording leaf)
         {
             string vesselName = leaf?.VesselName;
