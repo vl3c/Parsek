@@ -1,4 +1,4 @@
-# In-game test category inventory (all 159 categories)
+# In-game test category inventory (all 166 categories)
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -138,6 +138,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `GhostMapOrbits` | 2 | 2 | 1 | 1 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 2; the map cell wants ghost map vessels, which no unattended FLIGHT batch arms). NOT an LT-2 constituent: its SPACECENTER slice measured the same skip on the census | B |
 | `GhostPlayback` | 42 | 41 | 1 | 1 | 1 | 12 | S1.4 | B |
 | `GhostReapplyFrame` | 1 | 1 | 0 | 0 | 0 | 1 | LT-5-long-tail-playback-flight (MULTI, appended 2026-11-16 by test gap audit B11 and MEASURED the same day: reading run `2026-11-16_2036`, PASS attempt 1, 122 s, `total=1 passed=1 failed=0 skipped=0` - every cell ran and passed - pinned whole. PROMOTED to bucket **A** (A3) by that run, on the promotion rule below). Was NOT DRIVEN (GHOST-SURFACE-HEIGHT-FLICKER-ON-PORTRAIT-FRAMES, 2026-09-28, branch `ghost-ground-flicker`). One FLIGHT cell that parks a probe below PQS at the active vessel's ground track through the production surface-positioning path, renders a throwaway camera between Update and LateUpdate on alternate frames (what the stock crew-portrait coroutine does) and asserts the probe draws at the same terrain-clamped altitude every frame. Its own category so no pinned `BATCH_COMPLETE` tally moves. Self-skips without a ParsekFlight instance, an active vessel over PQS terrain, or a vessel within 2 km of its ground track. | A |
+| `GhostSeamHandover` | 4 | 4 | 0 | 0 | 0 | 4 | SGH-1-seam-ghost-handover (FLIGHT, operator tier, stock-minimal, host `mun-landing-recorded-v4`) and SGH-2-seam-ghost-handover-career (c1-career, operator-local host `mun9-c1`), both live-proven 2026-12-17 (todo SEAM-GHOST-HANDOVER), pinned 4 / 0. Two engines play the same two recorded pieces over their seam, one hands the ghost on and one builds it, and `GhostLookComparer` compares the two objects and the two ghost states: a 15-part stock ship whose flight goes on, the same with everything switched off and then with no seed event at the seam, a transfer that throws, and every qualifying seam of the loaded save | A |
 | `GhostVisuals` | 6 | 6 | 3 | 3 | 0 | 0 | H15 | A |
 | `GhostWarpFx` | 1 | 1 | 0 | 0 | 0 | 1 | GWF-1-ghost-plume-under-warp (FLIGHT, operator tier, stock-minimal), authored 2026-12-02 (owner ruling 2026-12-02: a ghost's steady effects show at every warp the ghost is drawn at), LIVE-PROVEN 2026-12-02 `_2147` (PASS attempt 1): `total=1 passed=1 failed=0 skipped=0` pinned whole. One FLIGHT cell on WL-1's host: it watches a ghost with a burning engine, holds 1x, 50x and 100x rails warp for 12 frames each and requires every frame watched and shown, no FX suppression, the engine burning and its plume playing, with one picture per rate (`Screenshots/gwf-<rate>x.png`). Its own category so no pinned tally moves. Self-skips when no ghost is burning, which the lane reds by pinning `passed=1` | A |
 | `GroundScienceRestore` | 1 | 1 | 0 | 0 | 0 | 1 | `RLH-3-rewind-ground-science-cluster-restored` (nightly, stock-minimal, NEVER FLOWN, authored 2026-12-11, todo REWIND-RESTORED-WORLD-PHASE-3 item 1, branch `rewind-lost-history-phase3`; `total=1` literal with the split regexed, 1 / 0 predicted). One FLIGHT cell, batch-runnable since RLH-3 (it was `AllowBatchExecution = false` when the category opened; it only reads and self-skips, so the seam's ordinary `RunTests` can run it): landed next to a Breaking Ground station a rewind replay spawned, it starts from the parts: every loaded, landed, deployed controller part has a stock cluster under its own id, every part that cluster lists names it, and every deployed experiment part in a controller's range is linked to a controller whose cluster lists it. Self-skips with no active DeployedScience or no loaded controller part (a station with no cluster fails). RLH-3 runs it after a Tracking Station Fly onto Jeb beside the station the Space Center end-spawned | A |
@@ -184,7 +185,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `Pipeline-Smoothing` | 4 | 4 | 0 | 0 | 0 | 1 | H18 | A |
 | `Pipeline-Terrain` | 1 | 1 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
 | `PlaybackControl` | 1 | 0 | 0 | 0 | 1 | 1 | H66-playback-control-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2015`: PASS attempt 1, 74 s wall - the most expensive per cell in the wave - every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=PlaybackControl scene=FLIGHT` pinned whole. EXECUTED 1 of 1. Commits a synthetic keep-vessel tree over `gloops-airshow`, fast-forwards the timeline into playback past the 15 s `RewindToLaunchLeadTimeSeconds` lead, and asserts the spawn happens EXACTLY ONCE and is not replaced by a second pid - checked immediately and again after a duplicate-prevention wait. Claims D9 `fast-forward` and D6 `spawn-at-end-pid-dedup`; the unsettled guard - whether `TryBuildSyntheticKeepVesselTree` succeeds unattended, which nothing had ever run - did NOT fire) | A |
-| `PlaybackFidelity` | 8 | 8 | 0 | 0 | 0 | 8 | H36 | A |
+| `PlaybackFidelity` | 11 | 11 | 0 | 0 | 0 | 11 | H36 (cells nine to eleven, ghost removal leaks, added 2026-12-16, flown green `2026-12-16_2106`) | A |
 | `PreParsekBackup` | 4 | 4 | 4 | 4 | 0 | 4 | PPB-1 | A |
 | `PromotionConverterSeed` | 1 | 1 | 0 | 0 | 0 | 1 | MINE-15-promotion-converter-seed (authored 2026-10-24 with the live witness for TAIL-TRIM-UNWITNESSED-RESOURCE-CHANGES' promotion seeds, PR #2221; LIVE-PROVEN on its first flight `2026-10-24_2357`, PASS attempt 1, `total=1 passed=1 failed=0 skipped=0` pinned whole). One FLIGHT cell over `miner-rover-landed` with the drills and ISRU running: the recorder's promotion seed pass emits one `ConverterActivated` seed per running converter part on a fresh recording and none on a recording that already holds a converter edge. Self-skips when no converter runs on the active vessel. Its own category so no pinned `BATCH_COMPLETE` tally moves | A |
 | `QuickloadResume` | 3 | 1 | 0 | 0 | 2 | 1 | H65-quickload-resume-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2014`: PASS attempt 1, 63 s wall, every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=QuickloadResume scene=FLIGHT` pinned whole. EXECUTED 3 of 3, i.e. the WHOLE category on the isolated path. KSP's stock PROGRAMMATIC quickload backend over `gs1-two-stage-pad`: the `DontDestroyOnLoad` bridge surviving a real quicksave / quickload on a disposable slot, and a mid-recording F5/F9 resuming the SAME `activeRecordingId`. The R6 wave's ONLY partly-batch-disabled member - ordinary executes 1, isolated executes 3 - so it is declared in `PARTLY_BATCH_DISABLED_IDS`; while interim its `passed=` was a FLOOR OF 2, since the plain `[1-9][0-9]*` spelling would accept `passed=1`, the exact line a run that lost the isolated arg prints, and the measured literal 3 now clears that ceiling by construction. Its baseline-slot literal is 2, not the category total 3: only two of the three declarations carry the restore flag. Claims nothing beyond D14 - D9 `rewind-to-launch` names Parsek's own rewind machinery, not KSP's F5/F9) | A |
@@ -259,11 +260,15 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-16: **165 categories / 781 declarations**.
-Buckets **A 127 categories (460 declarations)**, **B 32 categories (310 declarations)**,
+Totals, re-derived from the table on 2026-12-16: **166 categories / 788 declarations**.
+Buckets **A 128 categories (467 declarations)**, **B 32 categories (310 declarations)**,
 **C 6 categories (11 declarations)**: on 2026-12-16 todo GHOST-BUILD-GONE-PARTS added
-`GhostVisuals`' sixth cell, FLIGHT only (lane H15; A 459 -> 460 declarations), 780 -> 781
-declarations. Before it, later on 2026-12-13 todo GHOST-FLAG-DECAL-BLACK added
+`GhostVisuals`' sixth cell, FLIGHT only (lane H15; A 466 -> 467 declarations), 787 -> 788
+declarations. Before it, the same day todo SEAM-GHOST-HANDOVER added
+`GhostSeamHandover` 4 in **A** (lanes SGH-1 / SGH-2; A 127 -> 128 categories, 462 -> 466
+declarations), 165 -> 166 categories, 783 -> 787 declarations. Before it, the same day todo
+GHOST-REMOVAL-LEAKS added `PlaybackFidelity`'s ninth to eleventh cells, FLIGHT only (lane H36; A 459 -> 462
+declarations), 780 -> 783 declarations. Before it, later on 2026-12-13 todo GHOST-FLAG-DECAL-BLACK added
 `GhostVisuals`' fifth cell, FLIGHT only (lane H15; A 458 -> 459 declarations), 779 -> 780
 declarations. Before it, on 2026-12-13 todo GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR
 added `GroundedGhostHeight` 1 in **A** (lanes GGH-1 / GGH-2; A 126 -> 127 categories, 457 -> 458
@@ -725,7 +730,7 @@ second deleting layer lived. All six members are Scene = FLIGHT and batch-allowe
 and all six self-skip with a named requirement when no Re-Fly session is live, so the
 category is safe in any batch and vacuous in none.
 
-`PlaybackFidelity` (7 declarations, wired as `H36-playback-fidelity`) is the live
+`PlaybackFidelity` (7 declarations then, 11 since 2026-12-16, wired as `H36-playback-fidelity`) is the live
 half of P5/P6 - plume magnitude, deployable interpolation and synthesized motion. It
 arrived with its driver rather than as an undriven backlog row, on the same ground
 `ReFlyWorldPreservation` did: the headless suite owns every pure decision these

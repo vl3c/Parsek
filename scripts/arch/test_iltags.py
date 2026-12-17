@@ -67,6 +67,20 @@ SAMPLE = "\n".join([
     _method("StaticSite", "", ["ldsfld     string Parsek.Demo::Tag", 'ldstr      "m"', LOG % "Warn", "ret"]),
     _method("LocalSite", "", ['ldstr      "Zeta"', "stloc.0", "ldloc.0", 'ldstr      "m"', LOG % "Error", "ret"],
             locals_="string V_0"),
+    # What the compiler emits for an interpolated string handler message: the tag is copied
+    # through two locals, one for the handler's constructor and one for the call.
+    _method("CopiedLocalSite", "", [
+        'ldstr      "Kappa"', "stloc.0", "ldloc.0", "stloc.s    V_1", "ldloc.s    V_1",
+        'ldstr      "m"', LOG % "Info", "ret"], locals_="string V_0, string V_1"),
+    _method("CopyOfTwoValues", "", [
+        'ldstr      "X"', "stloc.0", 'ldstr      "Y"', "stloc.0", "ldloc.0", "stloc.1", "ldloc.1",
+        'ldstr      "m"', LOG % "Info", "ret"], locals_="string V_0, string V_1"),
+    _method("CopiesInACycle", "", [
+        'ldstr      "X"', "stloc.0", "ldloc.0", "stloc.1", "ldloc.1", "stloc.0", 'ldstr      "Y"', "stloc.1",
+        "ldloc.0", 'ldstr      "m"', LOG % "Info", "ret"], locals_="string V_0, string V_1"),
+    _method("CopyOfAnUnstoredLocal", "", [
+        "ldloc.0", "stloc.1", "ldloc.1", 'ldstr      "m"', LOG % "Info", "ret"],
+            locals_="string V_0, string V_1"),
     _method("Log", "string tag, string msg", ["ldarg.0", "ldarg.1", LOG % "Verbose", "ret"]),
     _method("Log2", "string msg, string tag", ["ldarg.1", "ldarg.0",
                                                 "call       void Parsek.Demo::Log(string,\n"
@@ -124,7 +138,8 @@ class SyntheticTagTests(unittest.TestCase):
 
     def test_every_followed_shape_resolves_to_its_literal(self):
         tags = self.map["tags"]
-        self.assertEqual(["Alpha", "Beta", "Delta", "Eps", "Eta", "Gamma", "Iota", "Theta", "Zeta"], sorted(tags))
+        self.assertEqual(["Alpha", "Beta", "Delta", "Eps", "Eta", "Gamma", "Iota", "Kappa", "Theta", "Zeta"],
+                         sorted(tags))
         for tag in tags:
             self.assertEqual({"DemoModule": tags[tag]["sites"]}, tags[tag]["modules"], tag)
 
@@ -146,14 +161,16 @@ class SyntheticTagTests(unittest.TestCase):
         self.assertNotIn("Core", json.dumps(self.map["tags"]))
 
     def test_unresolvable_tags_are_listed_never_guessed(self):
-        self.assertEqual({"call": 1, "other": 1}, self.map["nonLiteral"]["byKind"])
-        self.assertEqual({"Parsek.Demo::CallResult": 1, "Parsek.Demo::DifferentOnBranches": 1},
+        self.assertEqual({"call": 1, "other": 4}, self.map["nonLiteral"]["byKind"])
+        self.assertEqual({"Parsek.Demo::CallResult": 1, "Parsek.Demo::DifferentOnBranches": 1,
+                          "Parsek.Demo::CopyOfTwoValues": 1, "Parsek.Demo::CopiesInACycle": 1,
+                          "Parsek.Demo::CopyOfAnUnstoredLocal": 1},
                          self.map["nonLiteral"]["byMethod"])
         self.assertNotIn("X", self.map["tags"])
         self.assertNotIn("Y", self.map["tags"])
 
     def test_totals_and_serialization_are_stable(self):
-        self.assertEqual({"tags": 9, "sites": 9, "nonLiteralSites": 2, "forwarders": 3}, self.map["totals"])
+        self.assertEqual({"tags": 10, "sites": 10, "nonLiteralSites": 5, "forwarders": 3}, self.map["totals"])
         again = logtags.map_from_il(SAMPLE, _module_of)
         self.assertEqual(logtags.serialize(self.map), logtags.serialize(again))
         self.assertNotIn(str(Path.home()), logtags.serialize(self.map))

@@ -493,12 +493,11 @@ namespace Parsek.Tests
         {
             string saveDir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "harness", "fixtures", "saves", fixture));
-            ConfigNode root = ConfigNode.Load(Path.Combine(saveDir, "persistent.sfs"));
-            ConfigNode game = root.GetNode("GAME") ?? root;
+            ConfigNode[] scenarios = FixtureCorpus.ScenarioNodes(saveDir);
+            if (scenarios == null) throw new NullReferenceException("persistent.sfs did not load in " + saveDir);
             var trees = new List<RecordingTree>();
-            foreach (ConfigNode scen in game.GetNodes("SCENARIO"))
+            foreach (ConfigNode scen in scenarios)
             {
-                if (scen.GetValue("name") != "ParsekScenario") continue;
                 foreach (ConfigNode tn in scen.GetNodes("RECORDING_TREE"))
                 {
                     RecordingTree tree = RecordingTree.Load(tn);
@@ -506,7 +505,7 @@ namespace Parsek.Tests
                     {
                         string precTxt = Path.Combine(saveDir, "Parsek", "Recordings", rec.RecordingId + ".prec.txt");
                         if (!File.Exists(precTxt)) continue;
-                        ConfigNode node = ConfigNode.Load(precTxt);
+                        ConfigNode node = FixtureCorpus.LoadTextNode(precTxt);
                         if (node != null) TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(node, rec);
                     }
                     trees.Add(tree);

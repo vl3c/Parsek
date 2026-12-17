@@ -947,6 +947,7 @@ namespace Parsek
                     stowedRot = ghostServo.localRotation,
                     visualMode = visualMode,
                     currentValue = currentValue,
+                    builtValue = currentValue,
                     poseAngleOffsetDegrees = poseAngleOffset,
                     spawnValue = ResolveRoboticDefaultSpawnValue(visualMode, poseAngleOffset),
                     active = false,

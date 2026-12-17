@@ -67,7 +67,9 @@ there instead of reading zero). All but ``frame`` are on the ``Diagnostics`` tag
 - ``load`` ``[count, maxMs, sumMs]``: ``OnLoad: {0}ms ({1} recordings) ...``,
   Source/Parsek/Controllers/ParsekScenario.Diagnostics.cs:218 (written at :241, Verbose).
 - ``save`` ``[count, maxMs, sumMs]``: ``OnSave: {0}ms ({1} dirty of {2})``,
-  ParsekScenario.Diagnostics.cs:261 (written at :259, Verbose).
+  ParsekScenario.Diagnostics.cs (``WriteSaveTiming``, Verbose). The line goes on with
+  ``gc=N in S.Ss (R/min) managedHeap=XMB``, the garbage collections since the
+  previous OnSave (``GcRateMeter``); not read here.
 - ``playback`` ``[lines, frames, maxMs, maxGhosts]``: ``Playback frame budget
   exceeded: {0}ms ({1} ghosts, warp: {2}x)``,
   Source/Parsek/Diagnostics/DiagnosticsComputation.cs:847 (WarnRateLimited, 30 s,

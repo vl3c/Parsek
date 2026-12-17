@@ -25,10 +25,29 @@ namespace Parsek
                 || rows == null)
                 return false;
             foreach (Recording o in rows)
-                if (o != null && o != rec && string.Equals(o.ChainId, rec.ChainId, StringComparison.Ordinal)
-                    && o.ChainBranch == rec.ChainBranch && o.ChainIndex > rec.ChainIndex)
+                if (IsLaterPiece(rec, o))
                     return true;
             return false;
+        }
+
+        /// <summary>The list form, walked by index: the flight flags pass asks it for every committed
+        /// recording every frame, and enumerating the interface allocates.</summary>
+        internal static bool Is(Recording rec, IReadOnlyList<Recording> rows)
+        {
+            if (rec == null || rec.SplitRuleVersion != SplitRuleVersion || string.IsNullOrEmpty(rec.ChainId)
+                || rows == null)
+                return false;
+            for (int i = 0; i < rows.Count; i++)
+                if (IsLaterPiece(rec, rows[i]))
+                    return true;
+            return false;
+        }
+
+        private static bool IsLaterPiece(Recording rec, Recording other)
+        {
+            return other != null && other != rec
+                && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal)
+                && other.ChainBranch == rec.ChainBranch && other.ChainIndex > rec.ChainIndex;
         }
     }
 }

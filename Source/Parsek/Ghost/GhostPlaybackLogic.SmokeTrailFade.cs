@@ -132,7 +132,7 @@ namespace Parsek
             }
 
             if (changed > 0)
-                ParsekLog.VerboseRateLimited("GhostVisual", $"smoke-fade-{state.vesselName}",
+                ParsekLog.VerboseRateLimited("GhostVisual", $"smoke-fade-changed-{state.vesselName}",
                     $"Smoke trail fade: ghost \"{state.vesselName}\" body={state.lastInterpolatedBodyName} " +
                     $"alt={state.lastInterpolatedAltitude.ToString("F0", CultureInfo.InvariantCulture)} " +
                     $"density={density.ToString("G4", CultureInfo.InvariantCulture)} " +
@@ -178,15 +178,10 @@ namespace Parsek
             Material material = fade.material;
             if (material == null)
             {
-                // Renderer.material clones the shared material once; the clone is registered with
-                // the ghost so DestroyGhostResources frees it with the others.
-                material = fade.renderer.material;
+                // The ghost owns the instance until the trail is detached to linger, which takes
+                // it along (DetachAndLingerParticleSystems).
+                material = GhostAssetOwner.InstanceMaterial(fade.renderer);
                 fade.material = material;
-                if (material != null)
-                {
-                    if (state.materials == null) state.materials = new System.Collections.Generic.List<Material>();
-                    state.materials.Add(material);
-                }
             }
             if (material != null)
                 material.SetColor(fade.shaderColorName,

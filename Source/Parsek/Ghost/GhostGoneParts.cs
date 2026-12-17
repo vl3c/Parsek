@@ -117,6 +117,16 @@ namespace Parsek
             };
         }
 
+        /// <summary>Pure: the persistentIds <paramref name="skip"/> marks; null for none.</summary>
+        internal static HashSet<uint> CollectPids(bool[] skip, ConfigNode[] partNodes)
+        {
+            if (skip == null || partNodes == null) return null;
+            var pids = new HashSet<uint>();
+            for (int i = 0; i < skip.Length; i++)
+                if (skip[i]) pids.Add(ReadUInt(partNodes[i], "persistentId"));
+            return pids.Count > 0 ? pids : null;
+        }
+
         internal static Plan Build(string reason, int keptGone = 0)
             => new Plan { reason = reason, keptGone = keptGone };
 

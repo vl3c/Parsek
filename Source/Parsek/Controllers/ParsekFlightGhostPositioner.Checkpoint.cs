@@ -99,25 +99,12 @@ namespace Parsek
                 string recId = string.IsNullOrEmpty(recordingId) ? "(null)" : recordingId;
                 ParsekLog.VerboseRateLimited(
                     "Playback",
-                    string.Format(
-                        CultureInfo.InvariantCulture,
-                        "orbital-checkpoint-orbit-only-{0}-{1}-{2}",
-                        recId,
-                        sectionIdx,
-                        checkpointIdx),
-                    string.Format(
-                        CultureInfo.InvariantCulture,
-                        "OrbitalCheckpoint orbit-only playback: rec={0} currentUT={1:F1} section[{2}] sectionUT={3:F1}-{4:F1} checkpointIdx={5} segmentUT={6:F1}-{7:F1} world={8} alt={9:F1}",
-                        recId,
-                        playbackUT,
-                        sectionIdx,
-                        section.startUT,
-                        section.endUT,
-                        checkpointIdx,
-                        segment.startUT,
-                        segment.endUT,
-                        GhostRenderTrace.FormatVector3d(orbitWorldPos),
-                        orbitAltitude),
+                    $"orbital-checkpoint-orbit-only-{recId}-{sectionIdx}-{checkpointIdx}",
+                    CultureInfo.InvariantCulture,
+                    $"OrbitalCheckpoint orbit-only playback: rec={recId} currentUT={playbackUT:F1} " +
+                    $"section[{sectionIdx}] sectionUT={section.startUT:F1}-{section.endUT:F1} " +
+                    $"checkpointIdx={checkpointIdx} segmentUT={segment.startUT:F1}-{segment.endUT:F1} " +
+                    $"world={GhostRenderTrace.FormatVector3d(orbitWorldPos)} alt={orbitAltitude:F1}",
                     5.0);
                 return true;
             }

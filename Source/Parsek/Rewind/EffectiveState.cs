@@ -67,6 +67,18 @@ namespace Parsek
         private static int retiredCacheSupersedeVersion = int.MinValue;
         private static HashSet<string> retiredCache;
 
+        // The timeline-inactive map of the live lists, read every frame by the flight flags pass.
+        // Keyed like retiredCache, plus the three lists' identity and length, so a row added or
+        // dropped ahead of its version bump is a miss too.
+        private static int inactiveCacheStoreVersion = int.MinValue;
+        private static int inactiveCacheSupersedeVersion = int.MinValue;
+        private static object inactiveCacheSupersedes;
+        private static object inactiveCacheRetirements;
+        private static int inactiveCacheRecordingCount = -1;
+        private static int inactiveCacheSupersedeCount = -1;
+        private static int inactiveCacheRetirementCount = -1;
+        private static Dictionary<string, TimelineInactiveReason> inactiveCache;
+
         /// <summary>Resets all caches. For unit tests only.</summary>
         internal static void ResetCachesForTesting()
         {
@@ -89,6 +101,10 @@ namespace Parsek
                 retiredCacheStoreVersion = int.MinValue;
                 retiredCacheSupersedeVersion = int.MinValue;
                 retiredCache = null;
+
+                inactiveCache = null;
+                inactiveCacheSupersedes = null;
+                inactiveCacheRetirements = null;
             }
 
             SupersedeCommit.ResetWorldActionSafetyCacheForTesting();
@@ -906,7 +922,62 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>
+        /// Every recording id that no longer plays on the timeline, with why: superseded by a relation,
+        /// or rewind-retired (the cascade, which wins when both hold). Called with the live store and
+        /// scenario lists it answers from a cache, so a caller must not change the result; any other
+        /// lists are computed afresh.
+        /// </summary>
         internal static Dictionary<string, TimelineInactiveReason> ComputeTimelineInactiveRecordingIds(
+            IReadOnlyList<Recording> recordings,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            IReadOnlyList<RecordingRewindRetirement> retirements)
+        {
+            var scenario = ParsekScenario.Instance;
+            bool isLiveStoreCall = !object.ReferenceEquals(null, scenario)
+                && ReferenceEquals(recordings, RecordingStore.CommittedRecordings)
+                && ReferenceEquals(supersedes, scenario.RecordingSupersedes)
+                && ReferenceEquals(retirements, scenario.RecordingRewindRetirements);
+            if (!isLiveStoreCall)
+                return ComputeTimelineInactiveRecordingIdsUncached(recordings, supersedes, retirements);
+
+            // Versions are read before the compute, as in ComputeRewindRetiredRecordingIds.
+            int storeVersion = RecordingStore.StateVersion;
+            int supersedeVersion = scenario.SupersedeStateVersion;
+            int recordingCount = recordings?.Count ?? 0;
+            int supersedeCount = supersedes?.Count ?? 0;
+            int retirementCount = retirements?.Count ?? 0;
+            lock (syncRoot)
+            {
+                if (inactiveCache != null
+                    && inactiveCacheStoreVersion == storeVersion
+                    && inactiveCacheSupersedeVersion == supersedeVersion
+                    && ReferenceEquals(inactiveCacheSupersedes, supersedes)
+                    && ReferenceEquals(inactiveCacheRetirements, retirements)
+                    && inactiveCacheRecordingCount == recordingCount
+                    && inactiveCacheSupersedeCount == supersedeCount
+                    && inactiveCacheRetirementCount == retirementCount)
+                {
+                    return inactiveCache;
+                }
+            }
+
+            var result = ComputeTimelineInactiveRecordingIdsUncached(recordings, supersedes, retirements);
+            lock (syncRoot)
+            {
+                inactiveCache = result;
+                inactiveCacheStoreVersion = storeVersion;
+                inactiveCacheSupersedeVersion = supersedeVersion;
+                inactiveCacheSupersedes = supersedes;
+                inactiveCacheRetirements = retirements;
+                inactiveCacheRecordingCount = recordingCount;
+                inactiveCacheSupersedeCount = supersedeCount;
+                inactiveCacheRetirementCount = retirementCount;
+            }
+            return result;
+        }
+
+        private static Dictionary<string, TimelineInactiveReason> ComputeTimelineInactiveRecordingIdsUncached(
             IReadOnlyList<Recording> recordings,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
             IReadOnlyList<RecordingRewindRetirement> retirements)
@@ -1536,15 +1607,14 @@ namespace Parsek
                     walk.SwitchHops++;
                 }
 
-                // ParsekLog.VerboseRateLimited checks IsVerboseEnabled INSIDE the call,
-                // but the key and message are interpolated at the CALL SITE, and this
-                // walker is reached from per-slot / per-frame readers. Build neither
-                // string when verbose is off.
+                // This walker is reached from per-slot / per-frame readers, so a dropped
+                // line must build neither string: every operand of the message has to stay
+                // an interpolated string.
                 if (ParsekLog.IsVerboseEnabled)
                 {
                     ParsekLog.VerboseRateLimited("Supersede",
                         $"switchhop|{current.RecordingId}|{childTip.RecordingId}",
-                        "SwitchContinuationWalk: hop from=" +
+                        $"SwitchContinuationWalk: hop from=" +
                         $"{current.RecordingId ?? "<no-id>"} to={childTip.RecordingId} " +
                         $"bp={childBpId} hop={hops + 1} kind={kind}");
                 }
@@ -1611,11 +1681,11 @@ namespace Parsek
 
         private static void LogSwitchWalkStop(string fromId, string childBpId, string reason)
         {
-            // Same call-site interpolation guard as the hop line above.
+            // Same rule as the hop line above.
             if (!ParsekLog.IsVerboseEnabled) return;
             ParsekLog.VerboseRateLimited("Supersede",
                 $"switchstop|{fromId}|{childBpId}|{reason}",
-                "SwitchContinuationWalk: stop from=" +
+                $"SwitchContinuationWalk: stop from=" +
                 $"{fromId ?? "<no-id>"} bp={childBpId ?? "<none>"} reason={reason}");
         }
 

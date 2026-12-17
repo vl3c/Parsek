@@ -342,13 +342,10 @@ namespace Parsek.Rendering
             double avgMissMs = missCountSinceClear > 0
                 ? sumMissDurationMs / missCountSinceClear
                 : 0.0;
-            ParsekLog.VerboseRateLimited(Tag, "frame-summary",
-                string.Format(CultureInfo.InvariantCulture,
-                    "frame summary cacheHits={0} cacheMisses={1} cached={2} body={3} " +
-                    "maxMissMs={4:F2} avgMissMs={5:F2}",
-                    hitCountSinceClear, missCountSinceClear, Cache.Count,
-                    bodyName ?? "(null)",
-                    maxMissDurationMs, avgMissMs),
+            ParsekLog.VerboseRateLimited(Tag, "frame-summary", CultureInfo.InvariantCulture,
+                $"frame summary cacheHits={hitCountSinceClear} cacheMisses={missCountSinceClear} " +
+                $"cached={Cache.Count} body={bodyName ?? "(null)"} " +
+                $"maxMissMs={maxMissDurationMs:F2} avgMissMs={avgMissMs:F2}",
                 2.0);
         }
 

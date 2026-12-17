@@ -176,7 +176,11 @@ allowedAnomalies = []
 # re-fly provisional the merge keeps on this fixture, jump or no jump (RH-1's run 2
 # reads the same 22). The tip spawns create no recording, so this count guards the
 # MERGE shape, not the jump; the jump's own guard is the tip-spawn token pair above.
-count = { min = 22, max = 22 }
+# RE-PINNED 23 on 2026-12-16 (run 2026-12-16_1930): this count reads .prec FILES, not the
+# save. Since PR 3142 (2026-12-11) the resumed Kerbal X continues in a new segment, whose
+# files an autosave writes before the rewind abandons it. The save still holds 22
+# recordings and names the segment nowhere; the file collector takes such files on a later load.
+count = { min = 23, max = 23 }
 
 [expectations.recordings.structure]
 # ARMED 2026-09-08 on reading run 1's measured facets. The Dock branch point IS the

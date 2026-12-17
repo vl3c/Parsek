@@ -8,8 +8,28 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+### Ghosts
+
+- **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
+  leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
+- **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
+  cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
+  the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 - **A staged ship's ghost appears faster when its next recorded part starts:** the stages it has
   already dropped are no longer built. (GHOST-BUILD-GONE-PARTS)
+
+### Space Center and career
+
+- **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
+  a reserved kerbal is also freed on time while you are in flight.
+
+### Performance
+
+- **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
+  every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+
+---
 
 ## 1.0.5
 
@@ -116,6 +136,8 @@ Not released yet.
   rewind** to before it, even if it ended recovered or lost. (SEALED-FATE-RULINGS-2026-11-30)
 - **Fast-forward and warp messages give the jump in years, days, hours and minutes,** not a
   long count of seconds, on the game's calendar.
+- **A rewind or Re-Fly no longer fails to start when another program is briefly reading its**
+  save file, such as a virus scanner. (REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM)
 
 ### Ghosts and ships that appear
 
