@@ -1355,7 +1355,8 @@ For an organized version-4 row (R-LATER, "Never"):
   data to cut, and the link is its `ChildBranchPointId`: the commit keeps the committed row and
   takes the value its live copy holds (`SplitParentLinks.KeepLiveChildLinks`, todo
   SWITCH-LINK-LOST-AT-COMMIT). A link to a staging inside the row is replaced, as the live writer
-  always did.
+  always did. The load puts back the link version 1.0.5 dropped
+  (`SplitParentLinks.RestoreLostSwitchLinks`).
 - THE OLD TIP'S TERMINAL FIELDS ARE COMMIT EVIDENCE, NOT AN ENDING (revision 5, review answer 2a).
   Version 4's tier 2 reads them at that commit end; nothing that acts on an ending may. On a
   version-4 recording that has a chain successor (a later piece of its `ChainId`;

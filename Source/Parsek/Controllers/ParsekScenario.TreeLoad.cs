@@ -282,6 +282,9 @@ namespace Parsek
                     // A tree written before a split moved its parent links names the head for
                     // events on a later segment; point them at the segment that holds them.
                     SplitParentLinks.RepairStaleParents(tree, "LoadRecordingTrees");
+                    // Version 1.0.5 dropped the link from a saved recording to the flight that flew its
+                    // ship on; put it back before anything reads the tree.
+                    SplitParentLinks.RestoreLostSwitchLinks(tree, "LoadRecordingTrees");
 
                     // Phase 8 review-pass-3: deferred co-bubble sweeps
                     // moved out of the per-tree loop. Cross-tree co-bubble

@@ -126,6 +126,9 @@ namespace Parsek
             // A tree written before a split moved its parent links names the head for
             // events on a later segment; point them at the segment that holds them.
             SplitParentLinks.RepairStaleParents(tree, "TryRestorePendingTreeNode");
+            // Version 1.0.5 dropped the link from a saved recording to the flight that flew its
+            // ship on; put it back before anything reads the tree.
+            SplitParentLinks.RestoreLostSwitchLinks(tree, "TryRestorePendingTreeNode");
 
             if (preserveDuringActiveRestore)
                 PendingTreeSlot.PreservePendingTreeFromSaveDuringActiveRestore(tree);
@@ -272,6 +275,9 @@ namespace Parsek
             // A tree written before a split moved its parent links names the head for
             // events on a later segment; point them at the segment that holds them.
             SplitParentLinks.RepairStaleParents(tree, "TryRestoreActiveTreeNode");
+            // Version 1.0.5 dropped the link from a saved recording to the flight that flew its
+            // ship on; put it back before anything reads the tree.
+            SplitParentLinks.RestoreLostSwitchLinks(tree, "TryRestoreActiveTreeNode");
         }
 
         /// <summary>

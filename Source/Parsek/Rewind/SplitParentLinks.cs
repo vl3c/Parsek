@@ -78,6 +78,10 @@ namespace Parsek
         /// </summary>
         internal const double SegmentEndToleranceSeconds = 1.0;
 
+        /// <summary>The split rule version of the rows whose commit lost the switch link in 1.0.5
+        /// (<see cref="RestoreLostSwitchLinks"/>). Not the current version: a later one never had it.</summary>
+        private const int LinkLosingSplitRuleVersion = 4;
+
         /// <summary>
         /// True when <paramref name="bp"/> names <paramref name="rec"/> only because a split
         /// moved it onto this segment and the vessel flew on past it: <paramref name="rec"/> is
@@ -406,6 +410,106 @@ namespace Parsek
                 cur = next;
             }
             return cur;
+        }
+
+        /// <summary>
+        /// The load's repair of what the commit of version 1.0.5 wrote (todo
+        /// SWITCH-LINK-LOST-AT-COMMIT). The invariant it restores: a split rule version 4 recording
+        /// whose ship was flown on in a recording of its own names that flight's
+        /// <see cref="BranchPointType.VesselSwitchContinuation"/> in
+        /// <see cref="Recording.ChildBranchPointId"/>. That commit put the committed row back
+        /// without the link, so the row holds none (<see cref="LinkLostToNothing"/>), or still the
+        /// staging inside the row that the link had replaced (<see cref="LinkLostToAStaging"/>).
+        /// Set only when exactly one such branch point lies at or after the row's recorded end,
+        /// names the row as a parent and has a child in the tree; a row with a later chain piece
+        /// ends there instead. Any other disagreement stays as it is, with one Warn. Only the link
+        /// is written, in memory: no file is marked dirty, a flight that hangs under the wrong
+        /// parent is not moved, and a second run finds nothing. Runs after sidecar hydration (it
+        /// reads the recorded end) and before anything reads the tree. Returns the links set.
+        /// </summary>
+        internal static int RestoreLostSwitchLinks(RecordingTree tree, string context)
+        {
+            if (tree?.Recordings == null || tree.BranchPoints == null) return 0;
+
+            SortedDictionary<string, List<BranchPoint>> flownOn = null;
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (bp?.ParentRecordingIds == null || string.IsNullOrEmpty(bp.Id)
+                    || bp.Type != BranchPointType.VesselSwitchContinuation || !HasChildIn(tree, bp))
+                    continue;
+                for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                {
+                    string id = bp.ParentRecordingIds[p];
+                    if (string.IsNullOrEmpty(id) || !tree.Recordings.TryGetValue(id, out Recording rec)
+                        || rec == null || rec.SplitRuleVersion != LinkLosingSplitRuleVersion
+                        // False for a NaN on either side.
+                        || !(bp.UT >= PredictedEndingTakeover.ResolveRecordedEndUT(rec) - SegmentEndToleranceSeconds)
+                        || SplitRuleV4.HasChainSuccessor(rec, tree.Recordings.Values))
+                        continue;
+                    if (flownOn == null)
+                        flownOn = new SortedDictionary<string, List<BranchPoint>>(StringComparer.Ordinal);
+                    if (!flownOn.TryGetValue(id, out List<BranchPoint> hits))
+                        flownOn[id] = hits = new List<BranchPoint>();
+                    if (!hits.Contains(bp)) hits.Add(bp);
+                }
+            }
+            if (flownOn == null) return 0;
+
+            var ic = CultureInfo.InvariantCulture;
+            int restored = 0;
+            foreach (KeyValuePair<string, List<BranchPoint>> kv in flownOn)
+            {
+                Recording rec = tree.Recordings[kv.Key];
+                string old = rec.ChildBranchPointId;
+                if (kv.Value.Exists(bp => string.Equals(bp.Id, old, StringComparison.Ordinal))) continue;
+                bool lost = LinkLostToNothing(rec) || LinkLostToAStaging(tree, rec);
+                if (kv.Value.Count != 1 || !lost)
+                {
+                    ParsekLog.Warn(Tag,
+                        $"{context ?? "load"}: lost switch link not repaired rec={kv.Key} tree={tree.Id} " +
+                        $"link={(string.IsNullOrEmpty(old) ? "none" : old)} " +
+                        $"flownOnAt={string.Join(",", kv.Value.ConvertAll(bp => bp.Id).ToArray())} " +
+                        $"reason={(lost ? "more-than-one" : "link-names-another-ending")}");
+                    continue;
+                }
+                rec.ChildBranchPointId = kv.Value[0].Id;
+                restored++;
+                ParsekLog.Info(Tag,
+                    $"{context ?? "load"}: lost switch link restored rec={kv.Key} tree={tree.Id} " +
+                    $"old={(string.IsNullOrEmpty(old) ? "none" : old)} new={kv.Value[0].Id} " +
+                    $"ut={kv.Value[0].UT.ToString("R", ic)}");
+            }
+            return restored;
+        }
+
+        /// <summary>The empty case: <paramref name="rec"/> had no staging of its own, so the lost
+        /// link left nothing.</summary>
+        private static bool LinkLostToNothing(Recording rec) => string.IsNullOrEmpty(rec.ChildBranchPointId);
+
+        /// <summary>The stale case: the link of <paramref name="rec"/> names a branch point of the
+        /// same row that lies before its recorded end and is of a type whose parent can go on
+        /// recording. The row flew on past it, so it does not say where the ship went from the
+        /// end; the writer of the next flight replaces it.</summary>
+        private static bool LinkLostToAStaging(RecordingTree tree, Recording rec)
+        {
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (bp == null || !string.Equals(bp.Id, rec.ChildBranchPointId, StringComparison.Ordinal)) continue;
+                return RecordingTree.BranchTypeCanLeaveParentRecording(bp.Type)
+                    && bp.ParentRecordingIds != null && bp.ParentRecordingIds.Contains(rec.RecordingId)
+                    && bp.UT < PredictedEndingTakeover.ResolveRecordedEndUT(rec);
+            }
+            return false;
+        }
+
+        private static bool HasChildIn(RecordingTree tree, BranchPoint bp)
+        {
+            if (bp.ChildRecordingIds == null) return false;
+            foreach (string id in bp.ChildRecordingIds)
+                if (!string.IsNullOrEmpty(id) && tree.Recordings.ContainsKey(id)) return true;
+            return false;
         }
 
         /// <summary>
