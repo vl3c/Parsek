@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -1548,27 +1549,92 @@ namespace Parsek
                 key, vesselName ?? "", scene, source, ut, ut - endUT, radius, sweptDeg);
         }
 
+        private struct ContinuationHoldLine
+        {
+            internal string Key;
+            internal string VesselName;
+            internal string Scene;
+            internal bool Hold;
+            internal double EndUT;
+            internal double UntilUT;
+            internal string Source;
+            internal string Why;
+        }
+
+        private static string FormatContinuationHold(ContinuationHoldLine line)
+        {
+            return line.Hold
+                ? string.Format(IC,
+                    "Continuation hold: key={0} vessel=\"{1}\" scene={2} endUT={3:F1} until={4:F1} takeover={5} " +
+                    "(a later continuation owns the terminal spawn; the node stays at the end state until it takes over)",
+                    line.Key, line.VesselName ?? "", line.Scene, line.EndUT, line.UntilUT, line.Source ?? "")
+                : string.Format(IC,
+                    "Continuation hold: key={0} vessel=\"{1}\" scene={2} endUT={3:F1} none ({4})",
+                    line.Key, line.VesselName ?? "", line.Scene, line.EndUT, line.Why ?? "");
+        }
+
+        /// <summary>What the last hold line of one recording was keyed on, so the per-frame call
+        /// that changes nothing builds no string.</summary>
+        private sealed class ContinuationHoldLogSlot
+        {
+            internal string Scene;
+            internal string CompositeIdentity;
+            internal bool Hold;
+            internal double UntilUT;
+            internal string Source;
+            internal string Why;
+            internal string State;
+        }
+
+        private static readonly ConcurrentDictionary<string, ContinuationHoldLogSlot> ContinuationHoldLogSlots =
+            new ConcurrentDictionary<string, ContinuationHoldLogSlot>(StringComparer.Ordinal);
+        private const int MaxContinuationHoldLogSlots = 4096;
+
         /// <summary>
         /// Once per change of a recording's continuation hold (design 15.6 scenario 15): the
         /// recording's terminal spawn is owned by a later continuation, and until when its node
-        /// stands for the vessel on rails at its end state.
+        /// stands for the vessel on rails at its end state. Asked every frame for every such
+        /// recording past its end; a call that does not print allocates nothing.
         /// </summary>
         internal static void LogContinuationHold(
             string key, string vesselName, string scene, bool hold, double endUT, double untilUT,
             string source, string why)
         {
-            string state = hold
-                ? string.Format(IC, "until={0:R}|{1}", untilUT, source ?? "")
-                : "none|" + (why ?? "");
-            string message = hold
-                ? string.Format(IC,
-                    "Continuation hold: key={0} vessel=\"{1}\" scene={2} endUT={3:F1} until={4:F1} takeover={5} " +
-                    "(a later continuation owns the terminal spawn; the node stays at the end state until it takes over)",
-                    key, vesselName ?? "", scene, endUT, untilUT, source ?? "")
-                : string.Format(IC,
-                    "Continuation hold: key={0} vessel=\"{1}\" scene={2} endUT={3:F1} none ({4})",
-                    key, vesselName ?? "", scene, endUT, why ?? "");
-            ParsekLog.VerboseOnChange(Tag, "cont-hold|" + (scene ?? "") + "|" + (key ?? ""), state, message);
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            if (!ContinuationHoldLogSlots.TryGetValue(key ?? "", out ContinuationHoldLogSlot slot)
+                || !string.Equals(slot.Scene, scene, StringComparison.Ordinal))
+            {
+                if (ContinuationHoldLogSlots.Count >= MaxContinuationHoldLogSlots)
+                    ContinuationHoldLogSlots.Clear();
+                slot = new ContinuationHoldLogSlot
+                {
+                    Scene = scene,
+                    CompositeIdentity = ParsekLog.ComposeKey(
+                        Tag, "cont-hold|" + (scene ?? "") + "|" + (key ?? "")),
+                };
+                ContinuationHoldLogSlots[key ?? ""] = slot;
+            }
+            if (slot.State == null || slot.Hold != hold || !slot.UntilUT.Equals(untilUT)
+                || !string.Equals(slot.Source, source, StringComparison.Ordinal)
+                || !string.Equals(slot.Why, why, StringComparison.Ordinal))
+            {
+                slot.Hold = hold;
+                slot.UntilUT = untilUT;
+                slot.Source = source;
+                slot.Why = why;
+                slot.State = hold
+                    ? string.Format(IC, "until={0:R}|{1}", untilUT, source ?? "")
+                    : "none|" + (why ?? "");
+            }
+            ParsekLog.VerboseOnChangeComposed(
+                Tag, slot.CompositeIdentity, slot.State,
+                new ContinuationHoldLine
+                {
+                    Key = key, VesselName = vesselName, Scene = scene, Hold = hold,
+                    EndUT = endUT, UntilUT = untilUT, Source = source, Why = why,
+                },
+                line => FormatContinuationHold(line));
         }
 
         internal static void LogRebind(int readded, string scene, string reason, double rangeModifier)

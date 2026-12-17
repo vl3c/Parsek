@@ -750,9 +750,11 @@ namespace Parsek.Tests
         [Fact]
         public void SkippedNonReFlyCameraPreCull_LogsOnlyAPositiveCount()
         {
-            ParsekFlightPlaybackHost.LogSkippedNonReFlyCameraPreCull("reapply", 0);
+            ParsekFlightPlaybackHost.LogSkippedNonReFlyCameraPreCull(
+                "reapply", ParsekFlightPlaybackHost.PreCullReapplySkipKey, 0);
             Assert.DoesNotContain(logLines, l => l.Contains("Ghost camera pre-cull skipped"));
-            ParsekFlightPlaybackHost.LogSkippedNonReFlyCameraPreCull("reapply", 4);
+            ParsekFlightPlaybackHost.LogSkippedNonReFlyCameraPreCull(
+                "reapply", ParsekFlightPlaybackHost.PreCullReapplySkipKey, 4);
             Assert.Contains(logLines, l => l.Contains("[Playback]")
                 && l.Contains("Ghost camera pre-cull skipped non-Re-Fly reapply entries: count=4"));
         }

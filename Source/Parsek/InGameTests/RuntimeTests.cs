@@ -23455,7 +23455,6 @@ namespace Parsek.InGameTests
                 {
                     recordingId = traj.RecordingId,
                     chainEndUT = traj.EndUT,
-                    segmentLabel = traj.VesselName,
                 },
             };
             engine.ghostStates[0] = state;
@@ -23471,7 +23470,6 @@ namespace Parsek.InGameTests
                 {
                     recordingId = traj.RecordingId,
                     chainEndUT = traj.EndUT,
-                    segmentLabel = traj.VesselName,
                 }
             };
             var ctx = new FrameContext
@@ -23658,7 +23656,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = traj.EndUT,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -24308,7 +24305,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = rec.EndUT,
                     recordingId = rec.RecordingId,
-                    segmentLabel = rec.VesselName,
                 },
             };
             var ctx = new FrameContext
@@ -24617,7 +24613,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = traj.EndUT,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -24726,7 +24721,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = double.PositiveInfinity,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -25188,7 +25182,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = traj.EndUT,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -25293,7 +25286,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = double.PositiveInfinity,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -25420,7 +25412,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = double.PositiveInfinity,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -25513,7 +25504,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = double.PositiveInfinity,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
