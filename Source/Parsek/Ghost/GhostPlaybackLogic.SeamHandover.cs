@@ -76,6 +76,23 @@ namespace Parsek
             from.SetDecoupleSnapshot(null);
             from.heldPartVisual = null;
             from.endedCopyHiddenMesh = null;
+            // Set after the clear above, which empties the link with the other references.
+            from.seamGhostTakenBy = to;
+        }
+
+        /// <summary>
+        /// Pure: the state that draws what <paramref name="state"/> drew. A slot whose ghost a chain
+        /// seam handed to the next piece holds no ghost until the watch moves on after the frame's
+        /// loop; every reader of the watched ghost reads the successor that holds it, so the ghost
+        /// is measured from itself, not from the parked ship (todo SEAM-HANDOVER-NEAR-WATCH).
+        /// Otherwise the state itself.
+        /// </summary>
+        internal static GhostPlaybackState FollowSeamHandover(GhostPlaybackState state)
+        {
+            if (state == null || state.ghost != null || state.cameraPivot != null)
+                return state;
+            GhostPlaybackState taker = state.seamGhostTakenBy;
+            return taker != null && taker.ghost != null ? taker : state;
         }
 
         /// <summary>

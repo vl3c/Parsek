@@ -128,6 +128,7 @@ namespace Parsek.Tests
             { "positionedThisFrame", Decision.Derive },
             { "cameraPivot", Decision.Carry },
             { "horizonProxy", Decision.Carry },
+            { "seamGhostTakenBy", Decision.Reset },
             { "pendingVisualBuild", Decision.Reset },
             { "pendingSpawnLifecycle", Decision.Derive },
             { "pendingSpawnFlags", Decision.Derive },
