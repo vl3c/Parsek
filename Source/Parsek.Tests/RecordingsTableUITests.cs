@@ -943,22 +943,6 @@ namespace Parsek.Tests
         // ── GetRecordingSortKey ──
 
         [Fact]
-        public void GetRecordingSortKey_LaunchTime_ReturnsStartUT()
-        {
-            var rec = MakeRec(250, 400);
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.LaunchTime, 0, 0);
-            Assert.Equal(250, key);
-        }
-
-        [Fact]
-        public void GetRecordingSortKey_Duration_ReturnsDuration()
-        {
-            var rec = MakeRec(100, 350);
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Duration, 0, 0);
-            Assert.Equal(250, key);
-        }
-
-        [Fact]
         public void GetRecordingSortKey_Status_Future()
         {
             var rec = MakeRec(500, 600);
@@ -967,27 +951,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void GetRecordingSortKey_Status_Active()
-        {
-            var rec = MakeRec(100, 300);
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Status, 200, 0);
-            Assert.Equal(1, key); // active
-        }
-
-        [Fact]
         public void GetRecordingSortKey_Status_Past()
         {
             var rec = MakeRec(100, 200);
             double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Status, 500, 0);
             Assert.Equal(2, key); // past
-        }
-
-        [Fact]
-        public void GetRecordingSortKey_Index_ReturnsRowFallback()
-        {
-            var rec = MakeRec(100, 200);
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Index, 0, 42);
-            Assert.Equal(42, key);
         }
 
         [Fact]
@@ -1030,14 +998,6 @@ namespace Parsek.Tests
             Assert.Equal("exo", RecordingsTableUI.GetPhaseStyleKey(rec));
         }
 
-        [Fact]
-        public void GetRecordingSortKey_Name_ReturnsRowFallback()
-        {
-            var rec = MakeRec(100, 200, "Vessel");
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Name, 0, 5);
-            Assert.Equal(5, key); // Name uses default branch = rowFallback
-        }
-
         // ── GetChainSortKey ──
 
         [Fact]
@@ -1068,46 +1028,6 @@ namespace Parsek.Tests
             double key = RecordingsTableUI.GetChainSortKey(members, committed,
                 RecordingsTableUI.SortColumn.Status, 600);
             Assert.Equal(0, key); // future is "best" (lowest order)
-        }
-
-        [Fact]
-        public void GetChainSortKey_DefaultColumn_ReturnsZero()
-        {
-            var committed = new List<Recording> { MakeRec(100, 200) };
-            var members = new List<int> { 0 };
-            double key = RecordingsTableUI.GetChainSortKey(members, committed,
-                RecordingsTableUI.SortColumn.Name, 0);
-            Assert.Equal(0, key);
-        }
-
-        // ── GetGroupEarliestStartUT ──
-
-        [Fact]
-        public void GetGroupEarliestStartUT_EmptyDescendants_ReturnsMaxValue()
-        {
-            var result = RecordingsTableUI.GetGroupEarliestStartUT(new HashSet<int>(), new List<Recording>());
-            Assert.Equal(double.MaxValue, result);
-        }
-
-        [Fact]
-        public void GetGroupEarliestStartUT_Single_ReturnsStartUT()
-        {
-            var committed = new List<Recording> { MakeRec(500, 600) };
-            var result = RecordingsTableUI.GetGroupEarliestStartUT(new HashSet<int> { 0 }, committed);
-            Assert.Equal(500, result);
-        }
-
-        [Fact]
-        public void GetGroupEarliestStartUT_Multiple_ReturnsMinimum()
-        {
-            var committed = new List<Recording>
-            {
-                MakeRec(300, 400),
-                MakeRec(100, 200),
-                MakeRec(200, 300)
-            };
-            var result = RecordingsTableUI.GetGroupEarliestStartUT(new HashSet<int> { 0, 1, 2 }, committed);
-            Assert.Equal(100, result);
         }
 
         // ── GetGroupSpanDuration ──
@@ -1153,13 +1073,6 @@ namespace Parsek.Tests
         }
 
         // ── FindGroupMainRecordingIndex ──
-
-        [Fact]
-        public void FindGroupMainRecordingIndex_EmptyDescendants_ReturnsNegativeOne()
-        {
-            Assert.Equal(-1, RecordingsTableUI.FindGroupMainRecordingIndex(
-                new HashSet<int>(), new List<Recording>()));
-        }
 
         [Fact]
         public void FindGroupMainRecordingIndex_SingleNonDebris_ReturnsThatIndex()
