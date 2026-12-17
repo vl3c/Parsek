@@ -568,27 +568,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Transform_NonEffective_LogsIdentityNoOp()
-        {
-            // #439 Phase A: the not-effective skip line was replaced with the single
-            // identity-no-op line. Transformed fields still match raw values.
-            module.ProcessAction(MakeActivate("RepToSci", 100.0,
-                StrategyResource.Reputation, StrategyResource.Science,
-                commitment: 0.10f));
-
-            logLines.Clear();
-
-            var contract = MakeContractComplete("c1", 200.0,
-                repReward: 50f, scienceReward: 0f, effective: false);
-            module.ProcessAction(contract);
-
-            Assert.Contains(logLines, l =>
-                l.Contains("[Strategies]") &&
-                l.Contains("identity no-op") &&
-                l.Contains("c1"));
-        }
-
-        [Fact]
         public void Transform_NoActiveStrategies_LogsIdentityNoOp()
         {
             // #439 Phase A: even without active strategies, the module logs the

@@ -359,7 +359,7 @@ namespace Parsek.Tests
             Assert.EndsWith("otherVesselPid=2774188063", status);
             Assert.Contains("probe", TestCommandRewatch.OpValues);
             Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu",
-                "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey" },
+                "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice" },
                 TestCommandRewatch.CheckValues);
         }
 

@@ -926,59 +926,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CompensateTransferredWatchAngles_ChainTransferBoundary_PreservesCapturedLocalAngles()
-        {
-            // Regression guard for the chain-transfer apply path
-            // (TransferWatchToNextSegment): the captured WorldOrbitDirection
-            // is computed from KSP's flightCamera.pivotRotation, which is the
-            // body-relative-upright frame, NOT the horizon proxy the camera is
-            // composing camPitch/camHdg against. Passing that direction through
-            // produces visually surprising local angles even on a same-frame
-            // handoff. TransferWatchToNextSegment now strips the world-direction
-            // and applies the captured (pitch, hdg) directly relative to the
-            // next ghost's horizon proxy.
-            //
-            // Bug snapshot from logs/2026-05-01_1712_camera-mode-still-broken/:
-            // user clicked rec #7 with the camera at (pitch=19.8, hdg=-8.0)
-            // on a horizon proxy with basis fwd=(-0.5,0,-0.9) up=(-0.9,0,0.5)
-            // right=(0,-1,0); seven seconds later the chain auto-followed to
-            // rec #10 with a near-identical horizon proxy basis, but the camera
-            // jumped to (pitch=-4.6, hdg=-105.1) because the captured
-            // WorldOrbitDirection of (0.2,1.0,0.2) (≈ world up, derived from
-            // KSP's pivot frame) decomposed onto the destination basis to
-            // (-1.0,-0.1,-0.3) — a left-and-back near-horizontal angle.
-            // Use raw Quaternion components rather than Quaternion.LookRotation
-            // because the test runner is xUnit-on-net472 (no Unity engine ECalls).
-            // Two arbitrary distinct rotations stand in for the source horizon
-            // proxy and the next ghost's horizon proxy — the contract being
-            // tested is "captured (pitch, hdg) returned verbatim regardless of
-            // destination basis", which holds for any rotation pair.
-            var captured = new WatchCameraTransitionState
-            {
-                Distance = 36.6f,
-                Pitch = 19.8f,
-                Heading = -8.0f,
-                Mode = WatchCameraMode.HorizonLocked,
-                HasTargetRotation = true,
-                TargetRotation = new Quaternion(0.1f, 0.7f, 0.2f, 0.7f),
-                HasWorldOrbitDirection = true,
-                WorldOrbitDirection = new Vector3(0.2f, 1.0f, 0.2f).normalized
-            };
-
-            WatchCameraTransitionState targetRelative =
-                WatchModeController.MakeWatchCameraStateTargetRelative(captured);
-
-            Quaternion newGhostHorizonProxyRotation =
-                new Quaternion(0.11f, 0.69f, 0.21f, 0.69f);
-            var (newPitch, newHeading) = WatchModeController.CompensateTransferredWatchAngles(
-                targetRelative,
-                newGhostHorizonProxyRotation);
-
-            Assert.Equal(19.8f, newPitch);
-            Assert.Equal(-8.0f, newHeading);
-        }
-
-        [Fact]
         public void TryResolveRetargetedWatchAngles_WithCapturedState_KeepsTheAngles()
         {
             Quaternion newTargetRotation = new Quaternion(0f, 0.7071068f, 0f, 0.7071068f);

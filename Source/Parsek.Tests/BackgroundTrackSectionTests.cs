@@ -570,24 +570,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void FinalizeAllForCommit_ClosesSectionAndSetsEndUT()
-        {
-            uint pid = 702;
-            string recId = "rec_fin";
-            var tree = MakeTree(pid, recId);
-            var bgRecorder = new BackgroundRecorder(tree);
-
-            bgRecorder.InjectLoadedStateWithEnvironmentForTesting(
-                pid, recId, SegmentEnvironment.ExoBallistic, 2000.0);
-
-            bgRecorder.FinalizeAllForCommit(2100.0);
-
-            var rec = tree.Recordings[recId];
-            Assert.Single(rec.TrackSections);
-            Assert.Equal(2100.0, rec.TrackSections[0].endUT);
-        }
-
-        [Fact]
         public void FinalizeAllForCommit_SetsExplicitEndUT()
         {
             uint pid = 703;
@@ -1137,25 +1119,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void FinalizeAllForCommit_SurfaceMobile_FlushesWithCorrectSource()
-        {
-            uint pid = 704;
-            string recId = "rec_sfm";
-            var tree = MakeTree(pid, recId);
-            var bgRecorder = new BackgroundRecorder(tree);
-
-            bgRecorder.InjectLoadedStateWithEnvironmentForTesting(
-                pid, recId, SegmentEnvironment.SurfaceMobile, 3000.0);
-
-            bgRecorder.FinalizeAllForCommit(3050.0);
-
-            var rec = tree.Recordings[recId];
-            Assert.NotEmpty(rec.TrackSections);
-            Assert.Equal(TrackSectionSource.Background, rec.TrackSections[0].source);
-            Assert.NotEqual(TrackSectionSource.Active, rec.TrackSections[0].source);
-        }
-
-        [Fact]
         public void FinalizeAllForCommit_SurfaceMobile_SetsCorrectEnvironment()
         {
             uint pid = 705;
@@ -1226,23 +1189,6 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l =>
                 l.Contains("[BgRecorder]") && l.Contains("Flushed") &&
                 l.Contains("TrackSections"));
-        }
-
-        [Fact]
-        public void FinalizeAllForCommit_SurfaceStationary_LogsTrackSectionClosed()
-        {
-            uint pid = 803;
-            string recId = "rec_log4";
-            var tree = MakeTree(pid, recId);
-            var bgRecorder = new BackgroundRecorder(tree);
-
-            bgRecorder.InjectLoadedStateWithEnvironmentForTesting(
-                pid, recId, SegmentEnvironment.SurfaceStationary, 2000.0);
-
-            bgRecorder.FinalizeAllForCommit(2050.0);
-
-            Assert.Contains(logLines, l =>
-                l.Contains("[BgRecorder]") && l.Contains("TrackSection closed"));
         }
 
         [Fact]

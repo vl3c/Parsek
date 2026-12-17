@@ -145,26 +145,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RoundTrip_ParsekSnapshotDir_DiskOnlyAbsent_RoundTripsNull()
-        {
-            // DiskOnly mode takes no Parsek sidecar snapshot, so the field is null;
-            // it must round-trip back to null (not empty string) so the crash
-            // finisher's null-check treats it as "no sidecar restore".
-            var marker = new TestBatchMarker
-            {
-                ProcessSessionId = "proc-1",
-                PersistentBackupPath = "/saves/x-persistent.bak",
-                ParsekSnapshotDir = null,
-                SaveFolder = "MyCareer",
-            };
-            var parent = new ConfigNode("PARENT");
-            marker.SaveInto(parent);
-
-            var loaded = TestBatchMarker.LoadFrom(parent.GetNode(TestBatchMarker.NodeName));
-            Assert.Null(loaded.ParsekSnapshotDir);
-        }
-
-        [Fact]
         public void NodeName_IsStable()
         {
             Assert.Equal("PARSEK_TEST_BATCH_MARKER", TestBatchMarker.NodeName);

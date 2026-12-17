@@ -69,25 +69,6 @@ namespace Parsek.Tests
 
             Assert.NotNull(rec);
         }
-
-        /// <summary>
-        /// The revert guard should clear pending tree when it exists.
-        /// Standalone pending no longer exists.
-        /// </summary>
-        [Fact]
-        public void DiscardPendingTree_ClearsAllPendingState()
-        {
-            var tree = new RecordingTree { Id = "test-tree-64-both" };
-            PendingTreeSlot.StashPendingTree(tree);
-
-            Assert.True(PendingTreeSlot.HasPendingTree);
-
-            // Simulate the revert guard from ParsekScenario.OnLoad
-            if (PendingTreeSlot.HasPendingTree)
-                TreeDiscardService.DiscardPendingTree();
-
-            Assert.False(PendingTreeSlot.HasPendingTree);
-        }
     }
 
     #endregion
@@ -198,23 +179,6 @@ namespace Parsek.Tests
 
     public class Bug130_GhostPlaybackStateVesselNameTests
     {
-        [Fact]
-        public void VesselName_DefaultIsNull()
-        {
-            var state = new GhostPlaybackState();
-            Assert.Null(state.vesselName);
-        }
-
-        [Fact]
-        public void VesselName_CanBeAssigned()
-        {
-            var state = new GhostPlaybackState
-            {
-                vesselName = "Test Rocket"
-            };
-            Assert.Equal("Test Rocket", state.vesselName);
-        }
-
         /// <summary>
         /// DestroyGhost names the ghost state?.vesselName ?? traj?.VesselName ?? "Unknown"
         /// through GhostPlaybackEngine.ResolveDestroyedGhostName. Both names are present

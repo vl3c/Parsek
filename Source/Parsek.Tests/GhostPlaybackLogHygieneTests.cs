@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEngine;
 using Xunit;
@@ -188,6 +189,14 @@ namespace Parsek.Tests
             // Small constant, not 300. And the suppressed counter is surfaced.
             Assert.InRange(emitted.Count, 1, 4);
             Assert.Contains(emitted, l => l.Contains("suppressed="));
+
+            // The production sites (normal and high-warp collapse) build exactly
+            // this key: the replay above proves nothing if they key on more.
+            var keys = ProductionRateKeys("overlap-lifecycle-",
+                "Ghost/GhostMapPresence.OverlapInstances.cs",
+                "Ghost/GhostMapPresence.OverlapHighWarp.cs");
+            Assert.Equal(2, keys.Count);
+            Assert.All(keys, k => Assert.Equal("\"overlap-lifecycle-\" + recIdx", k));
         }
 
         [Fact]
@@ -208,6 +217,37 @@ namespace Parsek.Tests
             int emitted = lines.Count(l =>
                 l.Contains("[GhostMap]") && l.Contains("Removed overlap per-instance map vessel"));
             Assert.Equal(1, emitted);
+
+            // The production site builds exactly this key (no cycle in it).
+            var keys = ProductionRateKeys("overlap-remove-",
+                "Ghost/GhostMapPresence.OverlapInstances.cs");
+            Assert.Single(keys);
+            Assert.Equal("\"overlap-remove-\" + recIdx", keys[0]);
+        }
+
+        /// <summary>
+        /// The rate-key argument of every production
+        /// <c>ParsekLog.VerboseRateLimited(Tag, "&lt;prefix&gt;...</c> call in the named
+        /// source files, as written (the text up to the argument's comma).
+        /// </summary>
+        private static List<string> ProductionRateKeys(string keyPrefix, params string[] files)
+        {
+            string root = OptimizerRepeatPassSweepTests.RepoRoot();
+            string anchor = "ParsekLog.VerboseRateLimited(Tag, \"" + keyPrefix;
+            var keys = new List<string>();
+            foreach (string f in files)
+            {
+                string text = SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f));
+                int at = 0;
+                while ((at = text.IndexOf(anchor, at, StringComparison.Ordinal)) >= 0)
+                {
+                    int start = at + "ParsekLog.VerboseRateLimited(Tag, ".Length;
+                    int comma = text.IndexOf(',', start);
+                    keys.Add(text.Substring(start, comma - start).Trim());
+                    at = comma;
+                }
+            }
+            return keys;
         }
 
         // -------------------------------------------------------------------

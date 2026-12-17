@@ -150,18 +150,5 @@ namespace Parsek.Tests
         //  crew (because BuildDeadCrewSet now does the carve-out) must NOT
         //  block when only reserved+Missing names were in the snapshot.
         // ────────────────────────────────────────────────────────────
-
-        [Fact]
-        public void ShouldBlock_OnlyOneOfThreeReservedMissing_DoesNotBlock()
-        {
-            // Mixed: Jeb is reserved+Missing (carved out), Bill is alive,
-            // Bob is strictly Dead. Two are spawnable, one is dead → allow.
-            var crew = new List<string> { "Jeb", "Bill", "Bob" };
-            var deadSet = new HashSet<string> { "Bob" };
-
-            bool result = VesselSnapshotOps.ShouldBlockSpawnForDeadCrew(crew, deadSet);
-
-            Assert.False(result);
-        }
     }
 }

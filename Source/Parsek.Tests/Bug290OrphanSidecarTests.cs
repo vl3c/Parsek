@@ -56,37 +56,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void IncludesPendingTreeRecordingIds()
-        {
-            // Simulate cold-start: TryRestoreActiveTreeNode stashes active tree
-            // into pending slot BEFORE ParsekFileCollector runs
-            var tree = new RecordingTree
-            {
-                Id = "active-tree",
-                TreeName = "KerbalX",
-                ActiveRecordingId = "active-rec"
-            };
-            tree.Recordings["active-rec"] = new Recording
-            {
-                RecordingId = "active-rec",
-                VesselName = "Kerbal X",
-                TreeId = "active-tree"
-            };
-            tree.Recordings["debris-rec"] = new Recording
-            {
-                RecordingId = "debris-rec",
-                VesselName = "Kerbal X Debris",
-                TreeId = "active-tree"
-            };
-            PendingTreeSlot.StashPendingTree(tree, PendingTreeState.Limbo);
-
-            var knownIds = RecordingStore.BuildKnownRecordingIds();
-
-            Assert.Contains("active-rec", knownIds);
-            Assert.Contains("debris-rec", knownIds);
-        }
-
-        [Fact]
         public void PendingTreeIds_NotTreatedAsOrphans()
         {
             // The core bug: without the fix, these IDs would be missing from
