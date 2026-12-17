@@ -71,10 +71,7 @@ namespace Parsek.Tests
             var notCurrentReasons = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
             {
-                ConfigNode root = ConfigNode.Load(Path.Combine(saveDir, "persistent.sfs"));
-                ConfigNode game = root?.GetNode("GAME") ?? root;
-                ConfigNode scenario = game?.GetNodes("SCENARIO")
-                    .FirstOrDefault(n => n.GetValue("name") == "ParsekScenario");
+                ConfigNode scenario = FixtureCorpus.ScenarioNode(saveDir);
                 if (scenario == null)
                     continue;
                 ConfigNode[] treeNodes = scenario.GetNodes("RECORDING_TREE");

@@ -302,7 +302,7 @@ Agent(subagent_type=general-purpose):
    Design doc: docs/design-[feature].md
    Follow patterns in [existing similar file].
    Run dotnet build to verify compilation.
-   Run dotnet test to verify all tests pass.
+   Run the test classes that cover your change (CI runs the whole suite).
    Commit with a descriptive message."
 ```
 
@@ -311,7 +311,7 @@ Agent(subagent_type=general-purpose):
 - Follow existing code patterns (naming, error handling, serialization style)
 - **Add diagnostic logging to every decision point and state transition.** Follow the Diagnostic Logging section of the design doc. Use the project's structured logging API with appropriate subsystem tags and levels (`Info` for state transitions visible in normal operation, `Verbose` for per-frame/high-frequency diagnostics, `Warn`/`Error` for unexpected conditions). Every `if/else` that picks a non-obvious path, every fallback, every skip gets a log line explaining why.
 - **Write tests alongside implementation (not after).** Follow the Test Plan section of the design doc. Every test must have a "what makes it fail" justification. Include log assertion tests that capture output via the test sink and verify that decision points produce expected diagnostic lines. Tests without a concrete regression they guard against are noise - don't write them.
-- Run `dotnet build` and `dotnet test` before committing
+- Run `dotnet build` and the test classes that cover the change before committing (`dotnet test --filter "FullyQualifiedName~<Class>"`, or `scripts/cloud-test.sh -class Parsek.Tests.<Class>` in a cloud session); CI runs the whole suite and is the gate, so do not run the whole suite locally unless Vlad asks
 - One logical change per commit
 
 ### 4d. Review the Implementation (Review Agent - clean context)
@@ -321,7 +321,7 @@ After each task (or after each phase, for smaller tasks), a fresh review agent e
 ```
 Agent(subagent_type=general-purpose):
   "Review the changes on branch [branch-name] against docs/design-[feature].md.
-   First, run 'dotnet build' and 'dotnet test' independently to verify.
+   First, run 'dotnet build' and the test classes that cover the change independently to verify.
    Then check:
    1. Does the implementation match the design doc's data model and behavior?
    2. Are edge cases from the design doc handled?
@@ -336,7 +336,7 @@ Agent(subagent_type=general-purpose):
 1. Save serialization - does `ParsekScenario.cs` OnSave/OnLoad handle new data?
 2. Synthetic recording injector - can `RecordingBuilder`/`VesselSnapshotBuilder`/`ScenarioWriter` produce test data for the new feature?
 3. New synthetic recording - does a new test recording exercise the feature end-to-end?
-4. All existing tests pass
+4. The test classes covering the change pass, and CI's whole-suite run is green
 5. **Diagnostic logging coverage** - does every decision point, state transition, and edge case in the new code produce a log line? Compare against the design doc's Diagnostic Logging section. Silent branches are review failures. Check that log lines include enough context to reconstruct what happened (relevant IDs, old→new values, the "why" not just the "what").
 6. **Test quality** - does every new test have a concrete "what makes it fail" justification? Are there log assertion tests that verify diagnostic output via the test sink? Are edge cases from the design doc covered by dedicated tests? Reject vacuous tests that can't fail for any realistic bug.
 
@@ -355,7 +355,7 @@ Agent(subagent_type=general-purpose, isolation=worktree):
   "Fix the following issues found in review of [branch-name]:
    [list of issues from review agent]
    Design doc: docs/design-[feature].md
-   Run dotnet build and dotnet test after fixes.
+   Run dotnet build and the test classes that cover the fixes.
    Commit fixes separately from the original implementation."
 ```
 
