@@ -18,6 +18,8 @@ Not released yet.
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
+- **Ghost orbits in the map view and the Tracking Station no longer show Ap, Pe, AN and DN
+  markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 
 ### Mission Rewatch
 
