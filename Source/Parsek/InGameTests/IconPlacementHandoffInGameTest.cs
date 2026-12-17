@@ -157,6 +157,11 @@ namespace Parsek.InGameTests
                     "past the recording's end the terminal-orbit ghost must be Conic, was " + mode5);
                 InGameAssert.IsLessThan(Offset(seeded, kerbin, onSeed), MaxConicMeters,
                     "past the end the icon is back on its terminal orbit at the live clock");
+                // Todo GHOST-ORBIT-NODE-MARKERS: the terminal orbit shows the vessel icon alone,
+                // as stock draws an unselected vessel (no Ap / Pe / AN / DN).
+                InGameAssert.IsTrue(seededRenderer.drawIcons == GhostMapPresence.GhostConicDrawIcons,
+                    "past the end the terminal orbit must show the vessel icon alone, was "
+                    + seededRenderer.drawIcons);
             }
             finally
             {

@@ -27508,6 +27508,12 @@ S17_EXPECTED_HANDOFF_CONIC_LINE = (
 S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE = (
     "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=terminal-early pid=2380182240"
     " mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
+# Todo GHOST-ORBIT-NODE-MARKERS: past the end the terminal-visible conic shows the vessel
+# icon alone (it read ALL, with Ap / Pe / AN / DN, before).
+S17_EXPECTED_HANDOFF_TERMINAL_PAST_END_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=terminal-past-end pid=2380182240"
+    " mode=Conic lineActive=True drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False"
+    " orbitFinite=True")
 S17_EXPECTED_HANDOFF_TERMINAL_LINE = (
     "[Parsek][INFO][TestRunner] IconPlacementHandoff: terminal pid=2380182240"
     " branch=terminal-visible pose=Recorded staleMeters=920600 placedMeters=0.000")
@@ -27569,6 +27575,7 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                          S17_EXPECTED_HANDOFF_PLACED_LINE,
                          S17_EXPECTED_HANDOFF_CONIC_LINE,
                          S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE,
+                         S17_EXPECTED_HANDOFF_TERMINAL_PAST_END_LINE,
                          S17_EXPECTED_HANDOFF_TERMINAL_LINE,
                          S17_EXPECTED_UNDERGROUND_CLIPPED_LINE,
                          S17_EXPECTED_UNDERGROUND_HELD_LINE,
