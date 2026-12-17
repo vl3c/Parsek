@@ -5066,13 +5066,13 @@ and the glow stand.)
   falls to about the 4-ghost figure (+0.75 to +0.9 ms), and the glow is visible but faint on the
   capped ghosts.
 
-Near ghosts keep their fire (2026-12-16, todo REENTRY-FIRE-300M-REACH; C# only, not yet flown; the
-range is PROPOSED, not measured). Owner, 2026-12-16: "we should keep the flames visible for vessels
+Near ghosts keep their fire (2026-12-16, todo REENTRY-FIRE-300M-REACH; flown 2026-12-17 by lanes
+GFR-1, FXC-1 and MRW-5; GFR-1 measured the reach's cost). Owner, 2026-12-16: "we should keep the flames visible for vessels
 around us up to 100x if there are up to 3, or at least up to 10x if there are many and performance
 could be bad".
 
-The rule, as a player meets it (about 2.3 km is the proposed reach; no flight has measured its cost or
-its look yet):
+The rule, as a player meets it (about 2.3 km is the reach; GFR-1 measured its cost, FXC-1 and MRW-5
+flew it in a near watch and a rewatch):
 - The 4 nearest burning ghosts within about 2.3 km of the camera wear the full fire. Every other
   burning ghost whose model is drawn with its effects (out to 10 km) wears the faint glow.
 - This holds at every warp a ghost is drawn at. Up to 50x every ghost is drawn. Between 50x and 100x
@@ -5124,21 +5124,28 @@ As built:
   so burning ghosts cannot be counted while hidden, and a ghost flaring up would pop others out. Not
   counted, because they keep their own rules: the watched ghost, its loop unit, its successor, a
   coast's takeover, parked ghosts, looped copies and their debris.
-- No flicker. Reach: a ghost that drew last frame leaves 5 per cent (at least 10 m) farther than it
-  enters. Nearest 4: the existing lead, now only for a ghost that drew in the frame before. Light: the
+- Against flicker at the edges. Reach: a ghost that drew last frame leaves 5 per cent (at least 10 m)
+  farther than it enters. Nearest 4: the existing lead, now only for a ghost that drew in the frame before. Light: the
   owner has the same lead. Warp rule: a near ghost leaves 15 per cent farther than it enters, and a
-  fourth one has to stay for 10 frames before the three go.
+  fourth one has to stay for 10 frames before the three go. This keeps a ghost sitting on a boundary
+  from blinking; it does not remove every flicker: a watched loop anchored to a live vessel is read
+  from last frame's place (todo NEAR-WARP-ANCHORED-WATCH-LAG), and a ghost that really goes out and
+  comes back goes and comes back (FXC-1's booster, 425 m at UT 73.5).
 - Copied cameras. The depth and FX copies' far clip stays stock's until a ghost beyond it draws, then
-  reaches that ghost (`CopyFarClip`), so near fires should cost what they did (not measured). The masking keeps stock's reach.
+  reaches that ghost (`CopyFarClip`); GFR-1's numbers below include the copies. The masking keeps stock's reach.
   The per-ghost velocity camera's stand-off is held at 300 m or less, so a far ghost's own occlusion
   keeps its texels.
-- Cost, proposed until lane GFR-1 has flown. Known from logs: 2 fires near 250 m cost 0.998 ms of main
-  thread time a frame in the played session, and 0.801 ms with one of them turned to a glow. Not known:
-  the scene depth pass out to 2.3 km. GFR-1 times 1 and 4 burning ghosts at 250, 550, 1150, 1650
-  and 2200 m, each with a trial reach 100 m beyond it (350, 650, 1250, 1750, 2300), against the same
-  ghosts with no fire and with the old reach (`Fire reach case:` lines, `fireFullMs` the fire's
-  share, `addedMs` what the longer reach adds). If 2300 m costs too much, the constant takes the
-  largest trial reach that does not, from the same flight.
+- Cost, measured by lane GFR-1 (`2026-12-17_1943`, stock-minimal, 1280x720, ghosts of 94 meshes at a
+  full scalar; `Fire reach case:` lines, `fireFullMs` the fire's share of a frame, `addedMs` what the
+  longer reach adds over the old 300 m one). One burning ghost: its fire costs 0.62 ms at 250 m, and
+  the longer reach adds 0.46 to 0.58 ms at 550, 1150, 1650 and 2200 m. Four burning ghosts: 3.98 ms
+  at 250 m, and the longer reach adds 3.06 to 4.47 ms at the same distances. So a fire past 300 m
+  costs about what the same fire costs inside it: the reach does not make a fire dearer, it lets up
+  to 4 fires burn that stock put out, and the cap of 4 bounds that. The 2300 m reach stays as built,
+  because a shorter trial reach saves nothing per fire, only the fires it puts out. Before, from logs:
+  0.998 ms with 2 fires near 250 m, 0.801 ms with one of them a glow. Not separated: the scene depth
+  pass out to 2.3 km is inside these numbers, not measured alone, and a slower machine than this PC
+  pays more per fire.
 - Logs. `Ghost aero FX frame` and `reentry sheath:` lines keep their form; `reach=` now reads the
   ghosts' reach. New: `[Engine] near ghosts at warp: near=<n> limit=3 range=2300m <kept drawn|hidden>
   warp=<r>x`, on a change, and `near ghosts at warp: rule off, warp=<r>x`.

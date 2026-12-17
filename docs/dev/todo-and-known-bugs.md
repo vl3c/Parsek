@@ -21,7 +21,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## REENTRY-FIRE-300M-REACH: a separated stage's reentry flames went out at 300 m, and it vanished above 50x warp [FILED 2026-12-16 from the owner's watched Mun return; FIXED in code on branch `reentry-flame-reach`, NOT FLOWN: the 2.3 km reach is proposed, not measured; ghosts, medium]
+## REENTRY-FIRE-300M-REACH: a separated stage's reentry flames went out at 300 m, and it vanished above 50x warp [FILED 2026-12-16 from the owner's watched Mun return; FIXED on branch `reentry-flame-reach` (PR #3278), FLOWN 2026-12-17: GFR-1, FXC-1 and MRW-5 green, the 2.3 km reach measured and kept; ghosts, medium]
 
 Seen: watching a ghost's reentry, the stage it had just dropped lost its flames. Owner, 2026-12-16: "we should keep the flames visible for vessels around us up to 100x if there are up to 3, or at least up to 10x if there are many and performance could be bad".
 
@@ -31,9 +31,9 @@ Fix: the near ghost range, one constant (`DistanceThresholds.GhostFlight.NearGho
 
 Review 2026-12-16, fixed on the same branch: in a near watch at 100x the stage beside the watched ghost strobed. The warp rule took the watched ghost's place from its transform (last frame's) and the stage's from this frame's clock, and one physics tick is 2 s of flight at 100x. A probe of the rule at 1500 m/s and 60 fps: drawn on 31 of 180 frames with 61 on/off changes; after the fix 180 of 180 and none, also at 2200 and 9500 m/s and at 40 and 120 fps. Both places now come from one resolver at one clock (`GhostPlaybackEngine.NearWarpViewer.cs`), for a looped or held watched ghost too; a loop anchored to a live vessel is the exception (NEAR-WARP-ANCHORED-WATCH-LAG). A far watch was not affected (the world moves with the ghost). The fire's own reach compares two positions of the same frame.
 
-Numbers so far, from logs only: 0.998 ms of main thread time a frame with 2 fires near 250 m, 0.801 ms with one fire and one glow. The frame time of a fire at 2.3 km is NOT measured.
+Measured (lane GFR-1, `2026-12-17_1943`, 1280x720, ghosts of 94 meshes): one burning ghost's fire costs 0.62 ms a frame at 250 m, and the 2300 m reach adds 0.46 to 0.58 ms at 550 to 2200 m; four burning ghosts cost 3.98 ms at 250 m, and the reach adds 3.06 to 4.47 ms. A fire past 300 m costs what it costs inside it, so the reach stays 2300 m; the cap of 4 bounds the cost. Before, from logs: 0.998 ms with 2 fires near 250 m.
 
-Owed: (1) lane GFR-1: 1 and 4 burning ghosts under trial reaches of 350, 650, 1250, 1750 and 2300 m; the largest one whose `addedMs` is affordable becomes the constant. (2) FXC-1 re-flown: its booster stays `Draw` past 300 m to about 2.3 km, then glows; its new third leg warps to 100x in a near watch and reads `near ghosts at warp: near=1 ... kept drawn` once and `near=0` once. (3) MRW-5 re-flown: its long jump passes two stage drops at 100x in a rewatch, and now requires the same line there. (4) An install whose warp steps skip 100x (BetterTimeWarp's 25x then 125x) gains nothing from that half, because 125x is above the limit.
+Flown: GFR-1 PASS `2026-12-17_1943` (first flight, pinned whole). FXC-1 PASS `2026-12-17_2036` (the first flight `_1946` was red on the spec's strobe check, which read the booster's one real return, 425 m at UT 73.5, as a strobe; the check now needs a second return). MRW-5 PASS `2026-12-17_1959`. Left: an install whose warp steps skip 100x (BetterTimeWarp's 25x then 125x) gains nothing from the warp half, because 125x is above the limit.
 
 ---
 

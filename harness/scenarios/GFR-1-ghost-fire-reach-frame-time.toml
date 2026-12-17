@@ -29,7 +29,10 @@ id = "GFR-1-ghost-fire-reach-frame-time"
 # GATES. The cell's verdict (what was drawn: every ghost's full fire at the trial reach, a glow
 # past 300 m at the old one) and one line per case. No millisecond gates: they are the machine's.
 #
-# AUTHORED 2026-12-16, NEVER FLOWN.
+# AUTHORED 2026-12-16. LIVE-PROVEN 2026-12-17: `2026-12-17_1943` PASS attempt 1 (102 s wall, copy
+# lease on stock-minimal, branch `reentry-flame-reach` at eafd4c6158, deployed DLL sha256 prefix
+# c1d9722f), 1 / 0, pinned whole. Its ten `Fire reach case:` lines: design-part-ghost-parity.md G.7
+# "Near ghosts keep their fire", Cost.
 #
 # REACHABILITY OF THE SKIPS. gloops-airshow's active vessel is on Kerbin (an atmosphere) in a
 # stock flight scene (AerodynamicsFX and the flight camera exist), H52's argument, same host.
@@ -38,12 +41,12 @@ id = "GFR-1-ghost-fire-reach-frame-time"
 #   1 reuse: H52's host. Its own lane because the cell lifts the frame cap and wants the PC quiet.
 #   2 no waits. 3 the dwell is the timed frames: 10 cases x 12 blocks x 72 frames, about 2.5 min at 60 fps.
 #   4/5 not applicable. 6 fail fast: every step expects OK. 7 tight windows: one cell, ten cases.
-#   8 tier: operator (a measurement, read by a person). 9 flight_efficiency.py owed after the first green flight.
+#   8 tier: operator (a measurement, read by a person). 9 flight_efficiency.py: 102 s wall, no wait to cut.
 # =====================================================================================
 tier = "operator"
-description = "Frame time of the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, with 1 and 4 burning ghosts at 250, 550, 1150, 1650 and 2200 m, against the same ghosts with no fire (owner words 2026-12-16)."
+description = "LIVE-PROVEN 2026-12-17. Frame time of the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, with 1 and 4 burning ghosts at 250, 550, 1150, 1650 and 2200 m, against the same ghosts with no fire (owner words 2026-12-16)."
 instanceProfile = "stock-minimal"
-tags = ["ingame-batch", "ghost-fx", "reentry-fx", "performance"]
+tags = ["ingame-batch", "ghost-fx", "reentry-fx", "performance", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -70,7 +73,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=GhostFireReach scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GhostFireReach scene=FLIGHT",
   "\\[GhostFireReach\\] Fire reach rig: body=Kerbin .*shippedReach=[0-9]+m oldReach=300m",
   "\\[GhostFireReach\\] Fire reach case: burning=1 dist=250m .*r300=\\(drawn=1 glow=0\\) full=\\(drawn=1 glow=0\\)",
   "\\[GhostFireReach\\] Fire reach case: burning=1 dist=2200m .*r300=\\(drawn=0 glow=1\\) full=\\(drawn=1 glow=0\\)",
