@@ -13,10 +13,16 @@ id = "SGH-1-seam-ghost-handover"
 # WHAT THE BATCH PROVES (`GhostSeamHandover`, 4 declarations, FLIGHT, all batch-allowed).
 # Two throwaway engines play the same two pieces over their seam; one hands the ghost on,
 # the other builds the second piece. GhostLookComparer then compares the two ghosts in the
-# frame after the seam and a second later: shown parts and renderers, transforms, material
-# colours, lamps, particles, sounds, and every field of the two ghost states.
-#   HandedOver_FlightGoesOn / _EverythingOff: an 11-part stock ship with events on engines,
-#     lamp, panel, leg, RCS, chute, decoupler and heat glow; also no blink, same camera pivot.
+# frame after the seam and a second later: shown parts and renderers, transforms, meshes,
+# materials, textures and property blocks, lamps, particles, sounds, and every field of the two
+# ghost states.
+#   HandedOver_FlightGoesOn / _EverythingOff: a 15-part stock ship with events on engines, lamp,
+#     cabin light, panel, leg, wheel, servo, fairing, RCS, chute, stand-in canopy, decoupler and
+#     heat glow, and a charred heat shield; also no blink, same camera pivot object. The second
+#     cell plays two next pieces: everything off (no seed names what the first piece opened, lit
+#     or broke), and no seeds at all (engines that burn on, the dropped booster drawn again, a
+#     kerbal kept in his seat to the end). `untouched=none` in a `synthetic` line says the first
+#     piece really changed all seven families that have something to undo.
 #   FailureHalfway: a transfer that throws ends in one built ghost.
 #   EveryQualifyingSeamOfThisSave: the host's seven seams.
 #
@@ -57,15 +63,16 @@ allowedAnomalies = []
 [expectations.logContracts]
 required = [
   "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GhostSeamHandover scene=FLIGHT",
-  "\\[TestRunner\\] GhostSeamHandover: synthetic goesOn=True [^\\n]*handedOver=True differences=0",
-  "\\[TestRunner\\] GhostSeamHandover: synthetic goesOn=False [^\\n]*handedOver=True differences=0",
+  "\\[TestRunner\\] GhostSeamHandover: synthetic next=FlightGoesOn [^\\n]*untouched=none handedOver=True differences=0",
+  "\\[TestRunner\\] GhostSeamHandover: synthetic next=EverythingOff [^\\n]*untouched=none handedOver=True differences=0",
+  "\\[TestRunner\\] GhostSeamHandover: synthetic next=NoSeeds [^\\n]*untouched=none handedOver=True differences=0",
   "\\[TestRunner\\] GhostSeamHandover: save pairs=7 handedOver=7 built=0 notDrawn=0 refused=[0-9]+ notReached=0 seconds=[0-9]+ different=0",
   # The same seams, both ways: the milliseconds side by side.
   "\\[Engine\\] Ghost seam #0->#1 rec=[0-9a-f]{8} \"Kerbal X\": handed over ms=[0-9.]+ ",
   "\\[Engine\\] Ghost seam #-1->#1 rec=[0-9a-f]{8} \"Kerbal X\": built, reason=no-resolver ms=[0-9.]+ ",
 ]
 forbidden = [
-  "GhostSeamHandover difference rec=",
+  "GhostSeamHandover difference (rec|next)=",
   "\\[Parsek\\]\\[ERROR\\]\\[Engine\\]",
 ]
 

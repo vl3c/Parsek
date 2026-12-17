@@ -168,12 +168,14 @@ namespace Parsek.Tests
 
         // Built = never written after the build; Reset = back at its default after
         // ResetHandedOverNumbers; Restored = back at its built value (cells below); Restart = the
-        // nozzle re-bind starts it again; Carry = describes what is applied to the object;
-        // BehindFlag = read only behind a flag that is reset; LogOnce = only words or a log line's
-        // timing; InGame = reset by a Unity write, pinned by the in-game equality cells.
+        // nozzle re-bind starts it again; Carry = describes what is applied to the object; Written =
+        // remembers the last write to the object or the air it was sized in, and the in-game cells
+        // compare the object; BehindFlag = read only behind a flag that is reset, and compared there
+        // only while the flag is on; LogOnce = only words or a log line's timing; InGame = reset by a
+        // Unity write, pinned by the in-game equality cells, which also compare every Built field.
         private static readonly Dictionary<Type, string> PartInfoFields = new Dictionary<Type, string>
         {
-            { typeof(EngineGhostInfo), "currentPower:Reset thrustFraction:Carry thrustAirSerial:Carry thrustThrottle:Carry partPersistentId:Built moduleIndex:Built partName:Built fxSource:Built effectsNodeSystemCount:Built supplementSystemCount:Built legacySystemCount:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built fxRules:Built engine:Built usesThrustFraction:Built smokeTrailFades:Built surfaceFx:Built" },
+            { typeof(EngineGhostInfo), "currentPower:Reset thrustFraction:BehindFlag thrustAirSerial:Written thrustThrottle:BehindFlag partPersistentId:Built moduleIndex:Built partName:Built fxSource:Built effectsNodeSystemCount:Built supplementSystemCount:Built legacySystemCount:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built fxRules:Built engine:Built usesThrustFraction:Built smokeTrailFades:Built surfaceFx:Built" },
             { typeof(RcsGhostInfo), "currentPower:Reset nozzleMask:Reset recordedNozzles:Built partPersistentId:Built moduleIndex:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built emissionScale:Built speedScale:Built fxRules:Built activeNozzles:Built maskUsable:Built mappedNozzleMask:Built kspEmitterNozzles:Built fxRuleNozzles:Built particleThrusters:Built" },
             { typeof(AudioGhostInfo), "currentPower:Reset partPersistentId:Built moduleIndex:Built selectionOrder:Built priorityClass:Built audioSource:Built clip:Built volumeCurve:Built pitchCurve:Built" },
             { typeof(RoboticGhostInfo), "currentValue:Reset active:Reset lastUpdateUT:Reset hasSegment:Reset steeringAngleDegrees:Reset segStartUT:BehindFlag segStartValue:BehindFlag segEndUT:BehindFlag segEndValue:BehindFlag followerReposeLogged:LogOnce rotorSpinLogged:LogOnce interpolationLogged:LogOnce partPersistentId:Built moduleIndex:Built moduleName:Built servoTransform:Built axisLocal:Built stowedPos:Built stowedRot:Built visualMode:Built poseAngleOffsetDegrees:Built spawnValue:Built hasSnapshotBaseline:Built wheelRadius:Built servoAttachConfig:Built hasSnapshotGeometryPose:Built snapshotGeometryPos:Built snapshotGeometryRot:Built followers:Built transformConstraints:Built nestedServos:Built pistonSlaves:Built pistonBaseLocalPos:Built" },
@@ -184,7 +186,7 @@ namespace Parsek.Tests
             { typeof(SunTrackingGhostInfo), "currentAngleDegrees:Reset hasAimed:Reset partPersistentId:Built pivotTransform:Built neutralRotation:Built axisLocal:Built" },
             { typeof(ConverterLoopGhostInfo), "active:InGame activeSinceUT:InGame partPersistentId:Built transforms:Built clipLengthSeconds:Built followsDeploy:Built" },
             { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built" },
-            { typeof(LightGhostInfo), "level:InGame lensFlareWritten:InGame lensFlareWrittenOn:InGame partPersistentId:Built lights:Built lensMaterials:Built lensOnColor:Built flareMaterials:Built stockDriven:Built onIntensities:Built brightenSpeed:Built dimSpeed:Built animationDim:Built waterfallFx:Built" },
+            { typeof(LightGhostInfo), "level:InGame lensFlareWritten:Written lensFlareWrittenOn:Written partPersistentId:Built lights:Built lensMaterials:Built lensOnColor:Built flareMaterials:Built stockDriven:Built onIntensities:Built brightenSpeed:Built dimSpeed:Built animationDim:Built waterfallFx:Built" },
             { typeof(ColorChangerGhostInfo), "peakCharIntensity:Reset partPersistentId:Built shaderProperty:Built isCabinLight:Built isAblationChar:Built materials:Built throttleGlow:Built throttleGlowUnder:Built" },
             { typeof(HeatGhostInfo), "partPersistentId:Built transforms:Built materialStates:Built nozzleGlows:Built throttleGlowsOnly:Built heatClipMissing:Built" },
             { typeof(JettisonGhostInfo), "shroudHidden:InGame partPersistentId:Built jettisonTransforms:Built spawnHiddenTransforms:Built partName:Built carrierAttachIndex:Built carrierPartPersistentId:Built carriedTransforms:Built carriedShroudNames:Built" },
@@ -194,7 +196,7 @@ namespace Parsek.Tests
             { typeof(LaunchDustInfo), "lastIntensity:Carry terrain:Built water:Built terrainUnavailable:Built waterUnavailable:Built" },
             { typeof(EvaJetpackPlumeInfo), "plumeObject:Built particles:Built" },
             { typeof(ReentryFxInfo), "lastIntensity:Carry aeroState:Carry lastInputs:Carry fullFireFrame:Carry lastSeenAeroRegime:Carry lastLoggedAeroRegime:LogOnce aeroRegimeChangesUnlogged:LogOnce regimeLogKey:LogOnce regimeLogKeyIdx:LogOnce intensityLogKey:LogOnce intensityLogKeyIdx:LogOnce sheathMaterialsLogged:LogOnce sheathLogKey:LogOnce sheathLogKeyIdx:LogOnce lastSheathDecision:LogOnce isolationArmed:Carry fireHiddenForIsolation:Carry fireShellMeshes:InGame glowMaterials:Built vesselLength:Built" },
-            { typeof(NozzleGlowInfo), "modulePowers:Restart initialLevel:Restored initialUT:Restored initialRamp:Restored basePower:Restored writtenBy:Restored builtValuesKept:Built builtLevel:Built builtRamp:Built builtUT:Built startLevel:Restart startRamp:Restart targetLevel:Restart startUT:Restart writtenLevel:Carry partPersistentId:Built moduleName:Built animationName:Built isRcs:Built moduleKeys:Built powerScale:Built approachRate:Built colors:Built vesselThrottleUnrecorded:Built vesselThrottle:Built isColorChanger:Built samples:Built under:Built setterOrder:Built rampOrder:Built ramps:Built rampRate:Built settledShowsScalar:Built pose:Built spin:Built" },
+            { typeof(NozzleGlowInfo), "modulePowers:Restart initialLevel:Restored initialUT:Restored initialRamp:Restored basePower:Restored writtenBy:Restored builtValuesKept:Built builtLevel:Built builtRamp:Built builtUT:Built startLevel:Restart startRamp:Restart targetLevel:Restart startUT:Restart writtenLevel:Written partPersistentId:Built moduleName:Built animationName:Built isRcs:Built moduleKeys:Built powerScale:Built approachRate:Built colors:Built vesselThrottleUnrecorded:Built vesselThrottle:Built isColorChanger:Built samples:Built under:Built setterOrder:Built rampOrder:Built ramps:Built rampRate:Built settledShowsScalar:Built pose:Built spin:Built" },
         };
 
         public GhostSeamHandoverStateTests()
@@ -263,6 +265,92 @@ namespace Parsek.Tests
                 problems.AddRange(declared.Except(actual).Select(n => kvp.Key.Name + "." + n + " is gone"));
             }
             Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+
+        private static object WithOneEntry(object collection)
+        {
+            Type type = collection.GetType();
+            if (!type.IsGenericType || !typeof(IEnumerable).IsAssignableFrom(type)) return collection;
+            type.GetMethod("Add", type.GetGenericArguments()).Invoke(
+                collection, type.GetGenericArguments().Select(SentinelFor).ToArray());
+            return collection;
+        }
+
+        private static List<string> DifferencesWith(Type type, FieldInfo field, string flag)
+        {
+            object kept = Activator.CreateInstance(type, true), fresh = Activator.CreateInstance(type, true);
+            field.SetValue(kept, field.FieldType == typeof(bool) ? !(bool)field.GetValue(fresh) : WithOneEntry(SentinelFor(field.FieldType)));
+            if (flag != null)
+            {
+                FieldInfo f = type.GetField(flag, Instance);
+                object on = SentinelFor(f.FieldType);
+                f.SetValue(kept, on);
+                f.SetValue(fresh, on);
+            }
+            var differences = new List<string>();
+            InGameTests.GhostLookComparer.CompareValues(kept, fresh, type.Name, differences);
+            return differences;
+        }
+
+        /// <summary>The in-game cells must not call a leftover number a difference when nothing
+        /// reads it, and must see every other field: one row at a time, over the real types.</summary>
+        [Fact]
+        public void TheInGameComparison_SeesEveryField_ButTheOnesNothingReads()
+        {
+            var problems = new List<string>();
+            var behindFlag = new HashSet<string>();
+            foreach (var kvp in PartInfoFields)
+            {
+                // Entry glow and launch dust run on over a seam and are not compared.
+                if (kvp.Key == typeof(ReentryFxInfo) || kvp.Key == typeof(LaunchDustInfo)) continue;
+                foreach (FieldInfo field in FieldsOf(kvp.Key))
+                {
+                    // Whether a Unity object is there cannot be asked headless.
+                    if (typeof(UnityEngine.Object).IsAssignableFrom(field.FieldType)) continue;
+                    string name = kvp.Key.Name + "." + FieldName(field);
+                    string category = kvp.Value.Split(' ').Single(e => e.StartsWith(FieldName(field) + ":", StringComparison.Ordinal)).Split(':')[1];
+                    bool unread = category == "BehindFlag" || category == "Written" || category == "LogOnce";
+                    bool seen = DifferencesWith(kvp.Key, field, null).Count > 0;
+                    if (seen == unread) problems.Add(name + (seen ? " is compared with nothing to read it" : " is not compared"));
+                    if (category != "BehindFlag") continue;
+                    behindFlag.Add(FieldName(field));
+                    if (!InGameTests.GhostLookComparer.ReadOnlyWhile.TryGetValue(FieldName(field), out string flag))
+                        problems.Add(name + " names no flag");
+                    else if (DifferencesWith(kvp.Key, field, flag).Count == 0)
+                        problems.Add(name + " is not compared while " + flag + " is on");
+                }
+            }
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+            Assert.Equal(InGameTests.GhostLookComparer.ReadOnlyWhile.Keys.OrderBy(k => k, StringComparer.Ordinal),
+                behindFlag.OrderBy(k => k, StringComparer.Ordinal));
+        }
+
+        /// <summary>What the move keeps beside the part infos: caches of an engine that is out, an
+        /// emptied list and the rest are no difference in game. The seven named here are, and a
+        /// fresh build has them alike: facts of the object, or set again in the first frame.</summary>
+        [Fact]
+        public void TheInGameComparison_OfAMovedState_SeesOnlyWhatAFreshBuildHasToo()
+        {
+            var from = new GhostPlaybackState();
+            foreach (FieldInfo f in FieldsOf(typeof(GhostPlaybackState)))
+            {
+                Type t = f.FieldType;
+                while (t.IsGenericType && typeof(IEnumerable).IsAssignableFrom(t)) t = t.GetGenericArguments().Last();
+                if (StateFields[FieldName(f)] != Decision.Carry || typeof(UnityEngine.Object).IsAssignableFrom(t)) continue;
+                if (t != f.FieldType || !t.IsClass || t == typeof(string)) f.SetValue(from, SentinelFor(f.FieldType));
+            }
+            var to = new GhostPlaybackState();
+            GhostPlaybackLogic.MoveBuiltGhostForSeam(from, to);
+            GhostPlaybackLogic.ResetHandedOverNumbers(to);
+
+            var differences = new List<string>();
+            InGameTests.GhostLookComparer.CompareValues(to, new GhostPlaybackState { deferVisibilityUntilPlaybackSync = true }, "state", differences);
+
+            Assert.Equal(new[]
+            {
+                "atmosphereFactor", "audioMuted", "distanceLodReduced", "evaJetpackPlumeUnavailable",
+                "rcsSuppressed", "visualFxSuppressed", "waterfallAirLightFxCount",
+            }, differences.Select(d => d.Split(' ')[0].Split('.').Last()).OrderBy(n => n, StringComparer.Ordinal));
         }
 
         [Fact]

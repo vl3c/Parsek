@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using HarmonyLib;
 using UnityEngine;
 using Xunit;
 
@@ -473,6 +474,85 @@ namespace Parsek.Tests
             Assert.True(s.HandOver());
             Assert.Same(glow, s.New.reentryFxInfo);
             Assert.Null(s.Old.reentryFxInfo);
+        }
+
+        /// <summary>Which ghosts are switched on, for the one engine step that asks and switches.</summary>
+        private static class MeshSwitch
+        {
+            public static readonly List<GameObject> On = new List<GameObject>();
+            public static int Switched;
+
+            public static bool IsOn(GhostPlaybackState state) => On.Exists(g => ReferenceEquals(g, state.ghost));
+            public static void TurnOn(GhostPlaybackState state) { Switched++; On.Add(state.ghost); }
+
+            public static IEnumerable<CodeInstruction> Transpile(IEnumerable<CodeInstruction> instructions)
+            {
+                foreach (CodeInstruction instruction in instructions)
+                {
+                    var callee = instruction.operand as MethodInfo;
+                    if (callee?.Name == "IsGhostMeshActive")
+                        instruction.operand = AccessTools.Method(typeof(MeshSwitch), nameof(IsOn));
+                    else if (callee?.Name == "ActivateGhostMesh")
+                        instruction.operand = AccessTools.Method(typeof(MeshSwitch), nameof(TurnOn));
+                    yield return instruction;
+                }
+            }
+        }
+
+        /// <summary>A zone or a warp switches a built ghost off and keeps it, so the seam hands over
+        /// an object that is off. The next piece must come on in the frame a fresh build does (which
+        /// is off until then too), with the same one restore of its engines and sounds.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnOldGhostSwitchedOffByZoneOrWarp_ComesOnLikeAFreshBuild(bool warpSilencedIt)
+        {
+            MethodInfo activate = AccessTools.Method(typeof(GhostPlaybackEngine), "ActivateGhostVisualsIfNeeded");
+            const string owner = "parsek.tests.seam-hidden-ghost";
+            var harmony = new Harmony(owner);
+            MeshSwitch.On.Clear();
+            MeshSwitch.Switched = 0;
+            harmony.Patch(activate, transpiler: new HarmonyMethod(typeof(MeshSwitch), nameof(MeshSwitch.Transpile)));
+            try
+            {
+                Seam s = MakeSeam();
+                s.Old.deferVisibilityUntilPlaybackSync = false;
+                s.Old.hadVisibleRenderersLastFrame = false;
+                s.Old.appearanceCount = 3;
+                s.Old.visualFxSuppressed = s.Old.rcsSuppressed = s.Old.audioMuted = warpSilencedIt;
+                s.Engine.ReplayHandedOverGhostOverrideForTesting =
+                    (i, t, st, ut) => GhostPlaybackLogic.ResetHandedOverNumbers(st);
+
+                Assert.True(s.HandOver());
+
+                // What TryPopulateGhostVisuals leaves of a fresh build: off, and due to be shown.
+                var fresh = new GhostPlaybackState
+                {
+                    ghost = Uninitialized<GameObject>(),
+                    spawnedAtChainSeam = true,
+                    deferVisibilityUntilPlaybackSync = true,
+                };
+                Assert.Same(s.Ghost, s.New.ghost);
+                Assert.Equal(fresh.deferVisibilityUntilPlaybackSync, s.New.deferVisibilityUntilPlaybackSync);
+                Assert.Equal(fresh.hadVisibleRenderersLastFrame, s.New.hadVisibleRenderersLastFrame);
+                Assert.Equal(fresh.appearanceCount, s.New.appearanceCount);
+                Assert.Equal(fresh.pauseHidden, s.New.pauseHidden);
+
+                foreach (GhostPlaybackState state in new[] { s.New, fresh })
+                {
+                    MeshSwitch.Switched = 0;
+                    Assert.False(GhostPlaybackEngine.ShouldHoldInitialActivationHiddenThisFrame(
+                        s.B, state, 200.02, out string _));
+                    bool restored = (bool)activate.Invoke(null, new object[] { state });
+                    Assert.True(MeshSwitch.IsOn(state));
+                    Assert.Equal(1, MeshSwitch.Switched);
+                    Assert.True(GhostPlaybackEngine.ShouldRestoreDeferredRuntimeFxState(restored, suppressVisualFx: false));
+                    // The frame after it: on, and nothing to do.
+                    Assert.False((bool)activate.Invoke(null, new object[] { state }));
+                    Assert.Equal(1, MeshSwitch.Switched);
+                }
+            }
+            finally { harmony.UnpatchAll(owner); }
         }
 
         /// <summary>The frame of slot 1 ends where its spawn is done and its zone is asked for.</summary>

@@ -10,7 +10,7 @@ namespace Parsek.InGameTests
     /// The seam hand-over (todo SEAM-GHOST-HANDOVER) on real meshes. Two engines play the same two
     /// chain pieces over their seam: one hands the built ghost on, the other builds the second
     /// piece as every seam did before. What each shows afterwards must be the same: parts and
-    /// hidden meshes, transforms and poses, material colours (nozzle and heat glow), lamps,
+    /// hidden meshes, transforms and poses, meshes, materials, textures and property blocks, lamps,
     /// particle emission, sounds, and every number the ghost state and its part infos hold
     /// (<see cref="GhostLookComparer"/>). A model of the rules cannot see state nobody thought of;
     /// this compares what is there.
@@ -26,42 +26,58 @@ namespace Parsek.InGameTests
         #region Cells
 
         [InGameTest(Category = "GhostSeamHandover", Scene = GameScenes.FLIGHT,
-            Description = "A handed-over ghost whose next piece carries the flight on (engines, lamps, panels, gear, RCS, a dropped stage) looks exactly like one built for that piece")]
+            Description = "A handed-over ghost whose next piece carries the flight on (engines, lamps, panels, gear, RCS, servo, fairing, a dropped stage) looks exactly like one built for that piece")]
         public IEnumerator HandedOver_FlightGoesOn_MatchesAFreshBuild()
-            => RunSynthetic(successorGoesOn: true);
+            => RunSynthetic(NextPiece.FlightGoesOn);
 
         [InGameTest(Category = "GhostSeamHandover", Scene = GameScenes.FLIGHT,
-            Description = "A handed-over ghost whose next piece starts with everything off and stowed keeps nothing of the piece before")]
+            Description = "A handed-over ghost whose next piece starts with everything off and stowed, or with no seed at all, keeps nothing of the piece before")]
         public IEnumerator HandedOver_EverythingOff_MatchesAFreshBuild()
-            => RunSynthetic(successorGoesOn: false);
+            => RunSynthetic(NextPiece.EverythingOff, NextPiece.NoSeeds);
 
-        private static IEnumerator RunSynthetic(bool successorGoesOn)
+        /// <summary>One pair of pieces after the other; what differs in any of them is written out
+        /// in full before the cell fails, so that one run shows every fault there is.</summary>
+        private static IEnumerator RunSynthetic(params NextPiece[] nextPieces)
         {
-            if (!TryMakePieces(successorGoesOn, out Recording a, out Recording b, out string parts))
+            var faults = new List<string>();
+            foreach (NextPiece next in nextPieces)
             {
-                InGameAssert.Skip("fewer than 6 of the stock parts of the test ship are loaded: " + parts);
-                yield break;
+                if (!TryMakePieces(next, out Recording a, out Recording b, out string parts))
+                {
+                    InGameAssert.Skip("fewer than 6 of the stock parts of the test ship are loaded: " + parts);
+                    yield break;
+                }
+                var result = new PairResult();
+                IEnumerator run = ComparePair(a, b, result, next == NextPiece.NoSeeds ? DismountTree(b) : null, UseUpTheFirstGhost);
+                while (run.MoveNext()) yield return run.Current;
+                ParsekLog.Info("TestRunner", "GhostSeamHandover: synthetic next=" + next
+                    + " parts=" + parts + " untouched=" + result.untouched
+                    + " handedOver=" + result.handedOver + " differences=" + result.differences.Count
+                    + " ownedAssets=" + result.assetsAtSeam + "->" + result.assetsAfterSeam + " freed=" + result.assetsChecked);
+                foreach (string difference in result.differences)
+                    ParsekLog.Info("TestRunner", "GhostSeamHandover difference next=" + next + ": " + difference);
+                if (!result.drawn) faults.Add(next + ": the first piece's ghost was never built");
+                else if (!result.handedOver) faults.Add(next + ": the seam built a new ghost instead of handing the old one on");
+                if (!result.drawn || !result.handedOver) continue;
+                if (result.differences.Count > 0)
+                    faults.Add(next + ": the handed-over ghost differs from a fresh build in " + result.differences.Count
+                        + " place(s):\n" + string.Join("\n", result.differences.GetRange(0,
+                            Math.Min(MaxReportedDifferences, result.differences.Count))));
+                if (result.blinks != 0) faults.Add(next + ": the handed-over ghost was switched off at the seam");
+                if (!result.samePivot) faults.Add(next + ": the camera pivot is another object after the seam");
+                // Without seeds the dropped booster is drawn again, so the centre is another one.
+                if (next != NextPiece.NoSeeds && !(result.pivotMoved < 0.02))
+                    faults.Add(next + ": the camera pivot moved "
+                        + result.pivotMoved.ToString("F3", CultureInfo.InvariantCulture) + " m at the seam");
             }
-            var result = new PairResult();
-            IEnumerator run = ComparePair(a, b, result);
-            while (run.MoveNext()) yield return run.Current;
-            ParsekLog.Info("TestRunner", "GhostSeamHandover: synthetic goesOn=" + successorGoesOn
-                + " parts=" + parts + " handedOver=" + result.handedOver + " differences=" + result.differences.Count
-                + " ownedAssets=" + result.assetsAtSeam + "->" + result.assetsAfterSeam + " freed=" + result.assetsChecked);
-            InGameAssert.IsTrue(result.drawn, "the first piece's ghost was never built");
-            InGameAssert.IsTrue(result.handedOver, "the seam built a new ghost instead of handing the old one on");
-            AssertSame(result, "synthetic pair");
-            InGameAssert.AreEqual(0, result.blinks, "the handed-over ghost was switched off at the seam");
-            InGameAssert.IsTrue(result.samePivot, "the camera pivot is another object after the seam");
-            InGameAssert.IsLessThan(result.pivotMoved, 0.02,
-                "the camera pivot moved " + result.pivotMoved.ToString("F3", CultureInfo.InvariantCulture) + " m at the seam");
+            if (faults.Count > 0) InGameAssert.Fail(string.Join("\n", faults));
         }
 
         [InGameTest(Category = "GhostSeamHandover", Scene = GameScenes.FLIGHT,
             Description = "A transfer that fails halfway ends in one built ghost: none lost, none drawn twice")]
         public IEnumerator FailureHalfway_BuildsTheNextGhost_AndFreesTheOldOne()
         {
-            if (!TryMakePieces(true, out Recording a, out Recording b, out string parts))
+            if (!TryMakePieces(NextPiece.FlightGoesOn, out Recording a, out Recording b, out string parts))
             {
                 InGameAssert.Skip("fewer than 6 of the stock parts of the test ship are loaded: " + parts);
                 yield break;
@@ -144,14 +160,6 @@ namespace Parsek.InGameTests
                 + " handed-over ghosts differ from a fresh build:\n" + string.Join("\n", firstDifferences));
         }
 
-        private static void AssertSame(PairResult result, string what)
-        {
-            if (result.differences.Count == 0) return;
-            List<string> shown = result.differences.GetRange(0, Math.Min(MaxReportedDifferences, result.differences.Count));
-            InGameAssert.Fail(what + ": the handed-over ghost differs from a fresh build in "
-                + result.differences.Count + " place(s):\n" + string.Join("\n", shown));
-        }
-
         #endregion
 
         #region The pair
@@ -166,15 +174,20 @@ namespace Parsek.InGameTests
             public int assetsAtSeam;
             public int assetsAfterSeam;
             public int assetsChecked;
+            public string untouched = "-";
             public readonly List<string> differences = new List<string>();
         }
 
-        /// <summary>Both engines over one seam, compared in the frame after it and a second later.</summary>
-        private static IEnumerator ComparePair(Recording a, Recording b, PairResult result)
+        /// <summary>Both engines over one seam, compared in the frame after it and a second later,
+        /// or just before the second piece ends. <paramref name="committed"/> stands among the
+        /// committed trees for the seam frame, the only one that reads it.
+        /// <paramref name="beforeSeam"/> gets the ghost about to be handed over.</summary>
+        private static IEnumerator ComparePair(Recording a, Recording b, PairResult result,
+            RecordingTree committed = null, Func<GhostPlaybackState, string> beforeSeam = null)
         {
             double seam = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(b);
             double before = Math.Max(a.StartUT, seam - 1.0);
-            double after = Math.Min(b.EndUT, seam + 1.0);
+            double after = Math.Max(Math.Min(b.EndUT, seam + 0.02), Math.Min(b.EndUT - 0.05, seam + 1.0));
             double first = Math.Min(after, seam + 0.02);
             Rig handed = null, built = null;
             var owned = new List<UnityEngine.Object>();
@@ -195,6 +208,7 @@ namespace Parsek.InGameTests
                 built.Frame(last);
                 yield return null;
 
+                if (beforeSeam != null) result.untouched = beforeSeam(handed.First);
                 GameObject old = handed.First.ghost;
                 Transform pivot = handed.First.cameraPivot;
                 Vector3 pivotAt = pivot != null ? pivot.localPosition : Vector3.zero;
@@ -202,8 +216,7 @@ namespace Parsek.InGameTests
                 GhostAssetOwner owner = old.GetComponent<GhostAssetOwner>();
                 CollectOwned(old, owned);
                 result.assetsAtSeam = owned.Count;
-                handed.Frame(first);
-                built.Frame(first);
+                SeamFrame(handed, built, first, committed);
                 result.handedOver = handed.Second != null && ReferenceEquals(handed.Second.ghost, old);
                 if (!result.handedOver) yield break;
                 result.samePivot = ReferenceEquals(handed.Second.cameraPivot, pivot);
@@ -251,6 +264,20 @@ namespace Parsek.InGameTests
             if (leaked.Count > 0)
                 result.differences.Add(leaked.Count + " of " + result.assetsChecked
                     + " material, mesh and texture copies outlived the handed-over ghost with no owner");
+        }
+
+        private static void SeamFrame(Rig handed, Rig built, double ut, RecordingTree committed)
+        {
+            if (committed != null) RecordingStore.AddCommittedTreeForTesting(committed);
+            try
+            {
+                handed.Frame(ut);
+                built.Frame(ut);
+            }
+            finally
+            {
+                if (committed != null) RecordingStore.CommittedTrees.Remove(committed);
+            }
         }
 
         private static void CollectOwned(GameObject root, List<UnityEngine.Object> into)
@@ -402,13 +429,32 @@ namespace Parsek.InGameTests
             new[] { "Decoupler.1" },
             new[] { "solidBooster.v2", "solidBooster" },
             new[] { "R8winglet" },
+            new[] { "hinge.01" },
+            new[] { "roverWheel1" },
+            new[] { "fairingSize1" },
+            new[] { "HeatShield1" },
         };
 
-        private const int EnginePart = 2, Panel = 3, Lamp = 4, Rcs = 5, Leg = 6, Chute = 7, Decoupler = 8, Booster = 9;
+        // The pod carries the cabin light. The tank has no chute, so a chute event gives it the
+        // stand-in canopy of a part whose own could not be resolved.
+        private const int Pod = 0, Tank = 1, EnginePart = 2, Panel = 3, Lamp = 4, Rcs = 5, Leg = 6, Chute = 7,
+            Decoupler = 8, Booster = 9, Winglet = 10, Hinge = 11, Wheel = 12, Fairing = 13, Shield = 14;
+
+        private enum NextPiece
+        {
+            /// <summary>Seeds that carry the flight on, as a recorder writes them.</summary>
+            FlightGoesOn,
+            /// <summary>Seeds that name neither the burning engine nor anything opened, lit or
+            /// broken: whatever the first piece left behind has no event that would cover it up.</summary>
+            EverythingOff,
+            /// <summary>No seed at all. No engine event means a booster that burns on, no drop means
+            /// the whole ship is drawn again, and the piece ends on a kerbal leaving his seat.</summary>
+            NoSeeds,
+        }
 
         private static uint Pid(int part) => PidBase + (uint)part * PidStep;
 
-        private static bool TryMakePieces(bool successorGoesOn, out Recording a, out Recording b, out string parts)
+        private static bool TryMakePieces(NextPiece next, out Recording a, out Recording b, out string parts)
         {
             a = b = null;
             var names = new List<string>();
@@ -429,46 +475,130 @@ namespace Parsek.InGameTests
             parts = string.Join(",", names);
             if (found < 6) return false;
 
-            const double start = 1000.0, seam = 1010.0, end = 1020.0;
+            const double start = 1000.0, seam = 1010.0;
+            double end = next == NextPiece.NoSeeds ? seam + 1.0 : seam + 10.0;
             var first = new List<PartEvent>
             {
                 Event(start, PartEventType.EngineIgnited, EnginePart, names, 1f),
                 Event(start, PartEventType.EngineIgnited, Booster, names, 1f),
                 Event(start + 2.0, PartEventType.LightOn, Lamp, names),
+                Event(start + 2.0, PartEventType.LightOn, Pod, names),
+                Event(start + 2.5, PartEventType.FairingJettisoned, Fairing, names),
                 Event(start + 3.0, PartEventType.DeployableExtended, Panel, names),
                 Event(start + 3.0, PartEventType.GearDeployed, Leg, names),
+                Event(start + 3.0, PartEventType.RoboticPositionSample, Hinge, names, 45f),
                 Event(start + 4.0, PartEventType.RCSActivated, Rcs, names, 0.8f),
+                Event(start + 4.0, PartEventType.WheelBroken, Wheel, names),
                 Event(start + 5.0, PartEventType.EngineShutdown, Booster, names),
                 Event(start + 6.0, PartEventType.Decoupled, Decoupler, names),
                 Event(start + 7.0, PartEventType.ParachuteSemiDeployed, Chute, names),
+                Event(start + 7.0, PartEventType.ParachuteDeployed, Tank, names),
                 Event(start + 8.0, PartEventType.LightBlinkEnabled, Lamp, names, 2f),
                 Event(start + 8.0, PartEventType.ThermalAnimationHot, EnginePart, names, 1f),
             };
-            // The seeds a piece starts with. In the second cell they contradict the first piece on
-            // purpose: whatever it left behind has no event that would cover it up.
-            List<PartEvent> second = successorGoesOn
-                ? new List<PartEvent>
+            List<PartEvent> second;
+            if (next == NextPiece.FlightGoesOn)
+                second = new List<PartEvent>
                 {
                     Event(seam, PartEventType.Decoupled, Decoupler, names),
                     Event(seam, PartEventType.EngineIgnited, EnginePart, names, 0.6f),
                     Event(seam, PartEventType.LightOn, Lamp, names),
                     Event(seam, PartEventType.DeployableExtended, Panel, names),
                     Event(seam, PartEventType.GearDeployed, Leg, names),
+                    Event(seam, PartEventType.RoboticPositionSample, Hinge, names, 30f),
+                    Event(seam, PartEventType.FairingJettisoned, Fairing, names),
                     Event(seam, PartEventType.RCSActivated, Rcs, names, 0.4f),
                     Event(seam + 0.5, PartEventType.EngineShutdown, EnginePart, names),
-                }
-                : new List<PartEvent>
+                };
+            else if (next == NextPiece.EverythingOff)
+                second = new List<PartEvent>
                 {
                     Event(seam, PartEventType.Decoupled, Decoupler, names),
-                    Event(seam, PartEventType.EngineShutdown, EnginePart, names),
+                    Event(seam, PartEventType.EngineShutdown, Booster, names),
+                };
+            else
+                // Only the part's name makes the event a kerbal's; the winglet stands in for him.
+                second = new List<PartEvent>
+                {
+                    new PartEvent
+                    {
+                        ut = end - 0.1, eventType = PartEventType.Decoupled,
+                        partPersistentId = Pid(Winglet), partName = "kerbalEVA",
+                    },
                 };
             a = Piece("ingame-seam-a", 0, start, seam, names, first);
             b = Piece("ingame-seam-b", 1, seam, end, names, second);
             return true;
         }
 
+        /// <summary>The tree that says the piece ends on a kerbal leaving his seat, so its ghost
+        /// keeps him drawn to the end.</summary>
+        private static RecordingTree DismountTree(Recording piece)
+        {
+            var split = new BranchPoint { Id = "ingame-seam-eva", UT = piece.EndUT, Type = BranchPointType.EVA };
+            split.ParentRecordingIds.Add(piece.RecordingId);
+            var kerbal = new Recording
+            {
+                RecordingId = "ingame-seam-kerbal", ParentBranchPointId = split.Id, EvaCrewName = "Seam Kerman",
+            };
+            split.ChildRecordingIds.Add(kerbal.RecordingId);
+            var tree = new RecordingTree { Id = "ingame-seam-tree", TreeName = "Seam test ship", RootRecordingId = piece.RecordingId };
+            piece.TreeId = kerbal.TreeId = tree.Id;
+            piece.ChildBranchPointId = split.Id;
+            tree.Recordings[piece.RecordingId] = piece;
+            tree.Recordings[kerbal.RecordingId] = kerbal;
+            tree.BranchPoints.Add(split);
+            return tree;
+        }
+
+        /// <summary>Chars the heat shield, which no event does (entry heat drives it), and names
+        /// what the first piece left unchanged on its ghost: those the seam has nothing to undo
+        /// of, so the comparison says nothing about them.</summary>
+        private static string UseUpTheFirstGhost(GhostPlaybackState s)
+        {
+            GhostPlaybackLogic.ApplyColorChangerCharState(s, 0.7f);
+            var untouched = new List<string>();
+            if (s.fakeCanopies == null || !s.fakeCanopies.ContainsKey(Pid(Tank))) untouched.Add("canopy");
+            if (!AnyColorChanger(s, Pod, c => c.isCabinLight && !ShowsItsOffColor(c))) untouched.Add("cabin-light");
+            if (!AnyColorChanger(s, Shield, c => c.isAblationChar && !ShowsItsOffColor(c))) untouched.Add("heat-shield");
+            if (s.nozzleGlows == null || !s.nozzleGlows.Exists(g => g.partPersistentId == Pid(EnginePart)))
+                untouched.Add("nozzle-glow");
+            bool turned = false;
+            if (s.roboticInfos != null)
+                foreach (RoboticGhostInfo servo in s.roboticInfos.Values)
+                    turned |= servo.partPersistentId == Pid(Hinge) && servo.currentValue != servo.spawnValue;
+            if (!turned) untouched.Add("servo");
+            if (!GhostPlaybackLogic.IsGhostWheelDamaged(s, Pid(Wheel))) untouched.Add("wheel");
+            if (s.fairingInfos == null || !s.fairingInfos.TryGetValue(Pid(Fairing), out FairingGhostInfo fairing)
+                || fairing.fairingMeshObject == null || fairing.fairingMeshObject.activeSelf)
+                untouched.Add("fairing");
+            return untouched.Count == 0 ? "none" : string.Join(",", untouched);
+        }
+
+        private static bool ShowsItsOffColor(ColorChangerGhostInfo info)
+            => info.materials.TrueForAll(m => m.material == null || m.material.GetColor(info.shaderProperty) == m.offColor);
+
+        private static bool AnyColorChanger(GhostPlaybackState s, int part, Predicate<ColorChangerGhostInfo> match)
+            => s.colorChangerInfos != null
+                && s.colorChangerInfos.TryGetValue(Pid(part), out List<ColorChangerGhostInfo> infos)
+                && infos != null && infos.Exists(c => c != null && c.materials != null && c.materials.Count > 0 && match(c));
+
         private static PartEvent Event(double ut, PartEventType type, int part, List<string> names, float value = 0f)
             => new PartEvent { ut = ut, eventType = type, partPersistentId = Pid(part), partName = names[part], value = value };
+
+        private static void AddClosedFairing(ConfigNode part)
+        {
+            ConfigNode module = part.AddNode("MODULE");
+            module.AddValue("name", "ModuleProceduralFairing");
+            module.AddValue("nArcs", "2");
+            module.AddValue("fsm", "st_idle");
+            foreach (string[] ring in new[] { new[] { "0", "0.625" }, new[] { "2", "0.9" } })
+            {
+                ConfigNode section = module.AddNode("XSECTION");
+                section.AddValue("h", ring[0]);
+                section.AddValue("r", ring[1]);
+            }
+        }
 
         private static Recording Piece(
             string id, int chainIndex, double startUT, double endUT, List<string> names, List<PartEvent> events)
@@ -483,8 +613,11 @@ namespace Parsek.InGameTests
                 part.AddValue("name", names[i]);
                 part.AddValue("persistentId", Pid(i).ToString(CultureInfo.InvariantCulture));
                 part.AddValue("parent", i == Booster ? Decoupler.ToString(CultureInfo.InvariantCulture) : "0");
-                part.AddValue("position", (i * 3).ToString(CultureInfo.InvariantCulture) + ",0,0");
+                // The booster stands last, so that dropping it moves the centre of the ship.
+                int place = i == Booster ? names.Count : i;
+                part.AddValue("position", (place * 3).ToString(CultureInfo.InvariantCulture) + ",0,0");
                 part.AddValue("rotation", "0,0,0,1");
+                if (i == Fairing) AddClosedFairing(part);
             }
             string body = FlightGlobals.ActiveVessel != null && FlightGlobals.ActiveVessel.mainBody != null
                 ? FlightGlobals.ActiveVessel.mainBody.name : "Kerbin";

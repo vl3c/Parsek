@@ -606,8 +606,8 @@ namespace Parsek
 
             bool restoredDeferredState = state.deferVisibilityUntilPlaybackSync;
 
-            if (!state.ghost.activeSelf)
-                state.ghost.SetActive(true);
+            if (!IsGhostMeshActive(state))
+                ActivateGhostMesh(state);
 
             state.deferVisibilityUntilPlaybackSync = false;
             return restoredDeferredState;

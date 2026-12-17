@@ -4,13 +4,16 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Parsek.InGameTests
 {
     /// <summary>
     /// Compares two live ghosts of one recording: first what they show (the object trees with
-    /// their renderers, colours, lamps, particles and sounds), then every field their states and
-    /// part infos hold, walked by reflection so that a field added later is compared too.
+    /// their meshes, materials, property blocks, lamps, particles and sounds), then every field
+    /// their states and part infos hold, walked by reflection so that a field added later is
+    /// compared too. A material is compared by everything its shader declares, which holds
+    /// whatever Parsek writes (glow, lamp, char and variant colours, Waterfall floats, textures).
     /// Differences read "where this / the other".
     /// </summary>
     internal static class GhostLookComparer
@@ -21,9 +24,10 @@ namespace Parsek.InGameTests
         private const int MaxDifferences = 400;
         private const int MaxDepth = 8;
 
-        private static readonly string[] ColorProperties =
+        // What KSP and the fairing build put into a property block, declared by the shader or not.
+        private static readonly string[] BlockProperties =
         {
-            "_Color", "_EmissiveColor", "_BurnColor", "_TintColor", "_RimColor", "_TemperatureColor", "_EmissionColor",
+            "_Opacity", "_RimFalloff", "_RimColor", "_TemperatureColor", "_BurnColor", "_UnderwaterFogFactor",
         };
 
         // The same thing under another number, or a word for the log.
@@ -33,8 +37,29 @@ namespace Parsek.InGameTests
             "followerReposeLogged", "rotorSpinLogged", "interpolationLogged",
             // A hand-over keeps the live entry glow and the dust in the air on purpose.
             "reentryFxInfo", "reentryFxPendingBuild", "reentryMpb", "launchDustInfo",
+            "launchDustLogSignature", "launchDustLogKind",
+            // The air and body last looked up, for an engine or a smoke that may be out by now.
+            "engineAir", "smokeDensityBodyName", "smokeDensityAltitude", "smokeDensity",
+            "cachedAudioBody", "cachedAudioBodyName",
             // The last heading with a usable speed; the test ghosts have none.
             "lastValidHorizonForward",
+            // What was last written to a material, whose colour is compared itself.
+            "lensFlareWritten", "lensFlareWrittenOn", "writtenLevel",
+        };
+
+        // Numbers playback reads only while another field is on: what an ended motion or a stopped
+        // engine left in them is no difference. GhostSeamHandoverStateTests holds its table to this.
+        internal static readonly Dictionary<string, string> ReadOnlyWhile = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "segStartUT", "hasSegment" }, { "segStartValue", "hasSegment" },
+            { "segEndUT", "hasSegment" }, { "segEndValue", "hasSegment" },
+            { "transitionStartUT", "transitionActive" }, { "transitionStartFraction", "transitionActive" },
+            { "transitionTargetFraction", "transitionActive" },
+            { "builtSurfaceClipLengthSeconds", "builtSurfaceDeployedRots" },
+            { "builtSurfaceClipAngleDeg", "builtSurfaceDeployedRots" },
+            { "canopyAimWorldRot", "canopyAimSeeded" }, { "canopyAimUT", "canopyAimSeeded" },
+            { "canopyAimLastSource", "canopyAimSeeded" },
+            { "thrustFraction", "currentPower" }, { "thrustThrottle", "currentPower" },
         };
 
         internal static void Compare(GhostPlaybackState x, GhostPlaybackState y, string when, List<string> differences)
@@ -45,13 +70,27 @@ namespace Parsek.InGameTests
                     + (y?.ghost == null ? "missing" : "present"));
                 return;
             }
-            CompareTransforms(x.ghost.transform, y.ghost.transform, when + ":", true, differences);
+            CompareTransforms(x.ghost.transform, y.ghost.transform, when + ":", true, GlowingMaterials(x, y), differences);
             CompareManaged(x, y, when + ":state", typeof(GhostPlaybackState),
                 new HashSet<object>(ReferenceComparer.Instance), 0, differences);
         }
 
-        private static void CompareTransforms(Transform x, Transform y, string path, bool root, List<string> differences)
+        // Entry glow and launch dust stay out: a hand-over lets both run on from the flight before
+        // the seam, where a fresh build starts them from nothing.
+        private static HashSet<Material> GlowingMaterials(GhostPlaybackState x, GhostPlaybackState y)
         {
+            var glowing = new HashSet<Material>();
+            foreach (ReentryFxInfo info in new[] { x.reentryFxInfo, y.reentryFxInfo })
+                if (info != null && info.lastIntensity > 0f)
+                    foreach (HeatMaterialState m in info.glowMaterials)
+                        glowing.Add(m.material);
+            return glowing;
+        }
+
+        private static void CompareTransforms(
+            Transform x, Transform y, string path, bool root, HashSet<Material> glowing, List<string> differences)
+        {
+            if (x.name == GhostVisualBuilder.LaunchDustObjectName) return;
             if (x.gameObject.activeSelf != y.gameObject.activeSelf)
             {
                 differences.Add(path + " shown " + x.gameObject.activeSelf + " / " + y.gameObject.activeSelf);
@@ -69,20 +108,23 @@ namespace Parsek.InGameTests
             }
             // What is hidden in both is compared no further here; its numbers are, in the state.
             if (!x.gameObject.activeSelf) return;
-            CompareComponents(x.gameObject, y.gameObject, path, differences);
+            CompareComponents(x.gameObject, y.gameObject, path, glowing, differences);
 
             Dictionary<string, Transform> xs = ChildrenByName(x), ys = ChildrenByName(y);
             foreach (KeyValuePair<string, Transform> kvp in xs)
             {
                 if (ys.TryGetValue(kvp.Key, out Transform other))
-                    CompareTransforms(kvp.Value, other, path + "/" + kvp.Key, false, differences);
-                else if (kvp.Value.gameObject.activeSelf)
+                    CompareTransforms(kvp.Value, other, path + "/" + kvp.Key, false, glowing, differences);
+                else if (IsCountedAlone(kvp.Value))
                     differences.Add(path + "/" + kvp.Key + " present / missing");
             }
             foreach (KeyValuePair<string, Transform> kvp in ys)
-                if (!xs.ContainsKey(kvp.Key) && kvp.Value.gameObject.activeSelf)
+                if (!xs.ContainsKey(kvp.Key) && IsCountedAlone(kvp.Value))
                     differences.Add(path + "/" + kvp.Key + " missing / present");
         }
+
+        private static bool IsCountedAlone(Transform t)
+            => t.gameObject.activeSelf && t.name != GhostVisualBuilder.LaunchDustObjectName;
 
         private static Dictionary<string, Transform> ChildrenByName(Transform t)
         {
@@ -99,7 +141,8 @@ namespace Parsek.InGameTests
             return children;
         }
 
-        private static void CompareComponents(GameObject x, GameObject y, string path, List<string> differences)
+        private static void CompareComponents(
+            GameObject x, GameObject y, string path, HashSet<Material> glowing, List<string> differences)
         {
             ParticleSystem px = x.GetComponent<ParticleSystem>(), py = y.GetComponent<ParticleSystem>();
             KSPParticleEmitter kx = x.GetComponent<KSPParticleEmitter>(), ky = y.GetComponent<KSPParticleEmitter>();
@@ -109,7 +152,11 @@ namespace Parsek.InGameTests
             if (rx != null && ry != null && px == null && kx == null)
             {
                 if (rx.enabled != ry.enabled) differences.Add(path + " renderer " + rx.enabled + " / " + ry.enabled);
-                else if (rx.enabled) CompareMaterials(rx.sharedMaterials, ry.sharedMaterials, path, differences);
+                else if (rx.enabled)
+                {
+                    CompareMesh(MeshOf(rx), MeshOf(ry), path, differences);
+                    CompareMaterials(rx, ry, path, glowing, differences);
+                }
             }
 
             Light lx = x.GetComponent<Light>(), ly = y.GetComponent<Light>();
@@ -128,6 +175,9 @@ namespace Parsek.InGameTests
                     CompareNumber(px.emission.rateOverTimeMultiplier, py.emission.rateOverTimeMultiplier, path + " particle rate", differences);
                     CompareNumber(px.main.startSpeedMultiplier, py.main.startSpeedMultiplier, path + " particle speed", differences);
                     CompareNumber(px.main.startSizeMultiplier, py.main.startSizeMultiplier, path + " particle size", differences);
+                    // The smoke trail's fade is a tint on its own material.
+                    if (rx != null && ry != null && rx.enabled && ry.enabled)
+                        CompareMaterials(rx, ry, path, glowing, differences);
                 }
             }
 
@@ -158,8 +208,33 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static void CompareMaterials(Material[] xs, Material[] ys, string path, List<string> differences)
+        private static Mesh MeshOf(Renderer r)
         {
+            if (r is SkinnedMeshRenderer skinned) return skinned.sharedMesh;
+            MeshFilter filter = r.GetComponent<MeshFilter>();
+            return filter != null ? filter.sharedMesh : null;
+        }
+
+        private static void CompareMesh(Mesh x, Mesh y, string path, List<string> differences)
+        {
+            if (ReferenceEquals(x, y)) return;
+            string dx = Describe(x), dy = Describe(y);
+            if (dx != dy) differences.Add(path + " mesh " + dx + " / " + dy);
+        }
+
+        private static string Describe(Mesh mesh)
+            => mesh == null ? "none" : NameOf(mesh) + " (" + mesh.vertexCount.ToString(CultureInfo.InvariantCulture)
+                + " vertices, size " + mesh.bounds.size.ToString("F3") + ")";
+
+        /// <summary>Unity marks a private copy of a mesh or material in its name; the copy shows the
+        /// same thing.</summary>
+        private static string NameOf(UnityEngine.Object asset)
+            => asset == null ? "none" : asset.name.Replace(" (Instance)", "").Replace(" Instance", "");
+
+        private static void CompareMaterials(
+            Renderer rx, Renderer ry, string path, HashSet<Material> glowing, List<string> differences)
+        {
+            Material[] xs = rx.sharedMaterials, ys = ry.sharedMaterials;
             if (xs.Length != ys.Length)
             {
                 differences.Add(path + " materials " + xs.Length + " / " + ys.Length);
@@ -173,15 +248,117 @@ namespace Parsek.InGameTests
                         differences.Add(path + " material " + m + " missing on one");
                     continue;
                 }
-                foreach (string property in ColorProperties)
+                if (ReferenceEquals(xs[m], ys[m])) continue;
+                CompareMaterial(xs[m], ys[m], path + (xs.Length > 1 ? " material " + m : ""),
+                    glowing.Contains(xs[m]) || glowing.Contains(ys[m]), differences);
+            }
+            ComparePropertyBlocks(rx, ry, xs.Length > 0 && xs[0] != null ? xs[0].shader : null, path, differences);
+        }
+
+        /// <summary>Shader, keywords, draw order, and every colour, number, vector and texture the
+        /// shader declares. <paramref name="glows"/>: the entry glow drives the colours now.</summary>
+        private static void CompareMaterial(Material x, Material y, string path, bool glows, List<string> differences)
+        {
+            if (!ReferenceEquals(x.shader, y.shader) && NameOf(x.shader) != NameOf(y.shader))
+            {
+                differences.Add(path + " shader " + NameOf(x.shader) + " / " + NameOf(y.shader));
+                return;
+            }
+            if (x.renderQueue != y.renderQueue)
+                differences.Add(path + " draw order " + x.renderQueue + " / " + y.renderQueue);
+            string kx = Keywords(x), ky = Keywords(y);
+            if (kx != ky) differences.Add(path + " keywords " + kx + " / " + ky);
+            Shader shader = x.shader;
+            int count = shader != null ? shader.GetPropertyCount() : 0;
+            for (int i = 0; i < count; i++)
+            {
+                string property = shader.GetPropertyName(i);
+                if (!x.HasProperty(property) || !y.HasProperty(property)) continue;
+                string at = path + " " + property;
+                switch (shader.GetPropertyType(i))
                 {
-                    if (!xs[m].HasProperty(property) || !ys[m].HasProperty(property)) continue;
-                    Color cx = xs[m].GetColor(property), cy = ys[m].GetColor(property);
-                    if (Mathf.Abs(cx.r - cy.r) > ColorTolerance || Mathf.Abs(cx.g - cy.g) > ColorTolerance
-                        || Mathf.Abs(cx.b - cy.b) > ColorTolerance || Mathf.Abs(cx.a - cy.a) > ColorTolerance)
-                        differences.Add(path + " " + property + " " + cx + " / " + cy);
+                    case ShaderPropertyType.Color:
+                        if (!glows) CompareVector(x.GetColor(property), y.GetColor(property), at, differences);
+                        break;
+                    case ShaderPropertyType.Vector:
+                        CompareVector(x.GetVector(property), y.GetVector(property), at, differences);
+                        break;
+                    case ShaderPropertyType.Float:
+                    case ShaderPropertyType.Range:
+                        CompareNumber(x.GetFloat(property), y.GetFloat(property), at, differences, ColorTolerance);
+                        break;
+                    case ShaderPropertyType.Texture:
+                        CompareTexture(x.GetTexture(property), y.GetTexture(property), at, differences);
+                        Vector2 sx = x.GetTextureScale(property), sy = y.GetTextureScale(property);
+                        Vector2 ox = x.GetTextureOffset(property), oy = y.GetTextureOffset(property);
+                        CompareVector(new Vector4(sx.x, sx.y, ox.x, ox.y), new Vector4(sy.x, sy.y, oy.x, oy.y), at + " placing", differences);
+                        break;
                 }
             }
+        }
+
+        private static void ComparePropertyBlocks(Renderer rx, Renderer ry, Shader shader, string path, List<string> differences)
+        {
+            bool hasX = rx.HasPropertyBlock(), hasY = ry.HasPropertyBlock();
+            if (hasX != hasY)
+            {
+                differences.Add(path + " property block " + hasX + " / " + hasY);
+                return;
+            }
+            if (!hasX) return;
+            var x = new MaterialPropertyBlock();
+            var y = new MaterialPropertyBlock();
+            rx.GetPropertyBlock(x);
+            ry.GetPropertyBlock(y);
+            // A block cannot say what it holds: one that does not hold a property reads 0 for it,
+            // and so does a number asked for as a colour. So both are asked.
+            foreach (string property in BlockProperties)
+                CompareBlockValue(x, y, property, path, differences);
+            int count = shader != null ? shader.GetPropertyCount() : 0;
+            for (int i = 0; i < count; i++)
+            {
+                string property = shader.GetPropertyName(i);
+                if (Array.IndexOf(BlockProperties, property) >= 0) continue;
+                if (shader.GetPropertyType(i) == ShaderPropertyType.Texture)
+                    CompareTexture(x.GetTexture(property), y.GetTexture(property), path + " block " + property, differences);
+                else
+                    CompareBlockValue(x, y, property, path, differences);
+            }
+        }
+
+        private static void CompareBlockValue(
+            MaterialPropertyBlock x, MaterialPropertyBlock y, string property, string path, List<string> differences)
+        {
+            CompareVector(x.GetVector(property), y.GetVector(property), path + " block " + property, differences);
+            CompareNumber(x.GetFloat(property), y.GetFloat(property), path + " block number " + property, differences, ColorTolerance);
+        }
+
+        private static string Keywords(Material m)
+        {
+            string[] keywords = m.shaderKeywords ?? new string[0];
+            Array.Sort(keywords, StringComparer.Ordinal);
+            return string.Join("|", keywords);
+        }
+
+        private static void CompareTexture(Texture x, Texture y, string path, List<string> differences)
+        {
+            if (ReferenceEquals(x, y)) return;
+            string dx = Describe(x), dy = Describe(y);
+            if (dx != dy) differences.Add(path + " texture " + dx + " / " + dy);
+        }
+
+        private static string Describe(Texture t)
+            => t == null ? "none" : NameOf(t) + " " + t.width.ToString(CultureInfo.InvariantCulture)
+                + "x" + t.height.ToString(CultureInfo.InvariantCulture);
+
+        private static void CompareVector(Vector4 x, Vector4 y, string path, List<string> differences)
+        {
+            for (int i = 0; i < 4; i++)
+                if (Mathf.Abs(x[i] - y[i]) > ColorTolerance)
+                {
+                    differences.Add(path + " " + x.ToString("F3") + " / " + y.ToString("F3"));
+                    return;
+                }
         }
 
         private static void CompareNumber(double x, double y, string path, List<string> differences, double tolerance = 1e-3)
@@ -190,6 +367,16 @@ namespace Parsek.InGameTests
             if (Math.Abs(x - y) <= tolerance * Math.Max(1.0, Math.Abs(y))) return;
             differences.Add(path + " " + x.ToString("R", CultureInfo.InvariantCulture)
                 + " / " + y.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>The managed half alone, over two values of one type.</summary>
+        internal static void CompareValues(object x, object y, string path, List<string> differences)
+            => CompareManaged(x, y, path, x.GetType(), new HashSet<object>(ReferenceComparer.Instance), 0, differences);
+
+        private static bool IsOff(object owner, string field)
+        {
+            object value = owner.GetType().GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(owner);
+            return value == null || (value is bool on && !on) || (value is float power && !(power > 0f));
         }
 
         private static void CompareManaged(
@@ -205,7 +392,8 @@ namespace Parsek.InGameTests
             }
             if (x == null || y == null)
             {
-                if (!ReferenceEquals(x, y))
+                // An emptied list is as good as none.
+                if (!ReferenceEquals(x, y) && !((x ?? y) is ICollection left && left.Count == 0))
                     differences.Add(path + " " + (x == null ? "null" : "set") + " / " + (y == null ? "null" : "set"));
                 return;
             }
@@ -222,7 +410,8 @@ namespace Parsek.InGameTests
             }
             if (x is Quaternion qx)
             {
-                if (Quaternion.Angle(qx, (Quaternion)y) > AngleToleranceDegrees) differences.Add(path + " " + x + " / " + y);
+                // One never set is all zeros, which Unity measures as half a turn from itself.
+                if (!qx.Equals((Quaternion)y) && Quaternion.Angle(qx, (Quaternion)y) > AngleToleranceDegrees) differences.Add(path + " " + x + " / " + y);
                 return;
             }
             if (!type.IsValueType && !seen.Add(x)) return;
@@ -255,6 +444,7 @@ namespace Parsek.InGameTests
             foreach (FieldInfo f in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
                 if (NotCompared.Contains(f.Name)) continue;
+                if (ReadOnlyWhile.TryGetValue(f.Name, out string flag) && IsOff(x, flag) && IsOff(y, flag)) continue;
                 CompareManaged(f.GetValue(x), f.GetValue(y), path + "." + f.Name, f.FieldType, seen, depth + 1, differences);
             }
         }
