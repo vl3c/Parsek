@@ -274,16 +274,109 @@ namespace Parsek.Tests
             Assert.False(EscapeTrajectoryTerminal.CarryPathAnswers(softFallback, 1000.0, 5000.0));
         }
 
+        private static BallisticStateVector StartState(OrbitSegment seed, double mu, double ut)
+        {
+            Assert.True(BallisticExtrapolator.TryPropagate(seed, mu, ut, out Vector3d p, out Vector3d v));
+            return new BallisticStateVector { ut = ut, bodyName = seed.bodyName, position = p, velocity = v };
+        }
+
+        [Fact]
+        public void TotalSampleBudget_IsSharedByEveryConicOfOneRun()
+        {
+            // The Minmus debris' carry meets the Mun many times; each conic's search is cheap,
+            // so only a total shared across the conics can run out.
+            BallisticStateVector start = StartState(Minmus9Debris(), KerbinMu, Minmus9DebrisEndUT);
+            ExtrapolationLimits limits = ExtrapolationLimits.Default;
+            limits.maxHorizonYears = (Minmus9LateSpawnUT - Minmus9DebrisEndUT) / BallisticExtrapolator.SecondsPerYear;
+            limits.maxSoiTransitions = EscapeTrajectoryTerminal.SpawnCarryMaxSoiTransitions;
+            limits.maxChildEntrySamples = EscapeTrajectoryTerminal.SpawnCarryMaxChildEntrySamples;
+
+            ExtrapolationResult unbounded = BallisticExtrapolator.Extrapolate(
+                start, KerbinSystem(0.0), limits, warnOnSubSurfaceStart: false, stopOnFinalConic: false);
+            Assert.False(unbounded.childEntrySearchIncomplete);
+            Assert.True(unbounded.segments.Count > 9, "segments=" + unbounded.segments.Count);
+
+            limits.maxTotalChildEntrySamples = 3000;
+            ExtrapolationResult bounded = BallisticExtrapolator.Extrapolate(
+                start, KerbinSystem(0.0), limits, warnOnSubSurfaceStart: false, stopOnFinalConic: false);
+            Assert.True(bounded.childEntrySearchIncomplete);
+            Assert.True(bounded.childEntrySearchStoppedUT > Minmus9DebrisEndUT
+                && bounded.childEntrySearchStoppedUT < Minmus9LateSpawnUT,
+                "stoppedUT=" + bounded.childEntrySearchStoppedUT);
+        }
+
+        [Fact]
+        public void BudgetSpentInsideTheBand_ReportsTheUTTheSearchReached()
+        {
+            // A polar circular orbit wholly inside the band of an eccentric moon: the search
+            // runs as one window from the start, and a spent budget reports how far it got,
+            // not the start (a spawn before that UT is not refused).
+            var bodies = new Dictionary<string, ExtrapolationBody>
+            {
+                ["Sun"] = Sun(),
+                ["Kerbin"] = Kerbin(),
+                ["Mun"] = new ExtrapolationBody
+                {
+                    Name = "Mun",
+                    ParentBodyName = "Kerbin",
+                    GravitationalParameter = 6.5138398e10,
+                    Radius = 200000.0,
+                    SphereOfInfluence = 2429559.1,
+                    ParentFrameState = OnRails(Elements("Kerbin", 0.0, 0.5, 12000000.0, 0.0, 0.0, 0.0, 0.0), KerbinMu),
+                },
+            };
+            OrbitSegment craft = Elements("Kerbin", 90.0, 0.0, 10000000.0, 90.0, 0.0, 0.0, 1000.0);
+            ExtrapolationLimits limits = ExtrapolationLimits.Default;
+            limits.maxHorizonYears = 2.0e6 / BallisticExtrapolator.SecondsPerYear;
+            limits.maxChildEntrySamples = 64;
+
+            ExtrapolationResult r = BallisticExtrapolator.Extrapolate(
+                StartState(craft, KerbinMu, 1000.0), bodies, limits, warnOnSubSurfaceStart: false,
+                stopOnFinalConic: false);
+
+            Assert.True(r.childEntrySearchIncomplete);
+            Assert.True(r.childEntrySearchStoppedUT > 1000.0 + 10000.0, "stoppedUT=" + r.childEntrySearchStoppedUT);
+            Assert.Contains(logLines, l => l.Contains("Child entry search (conic inside band): child=Mun found=False"));
+        }
+
+        [Fact]
+        public void CarryPathCache_EvictsTheOldestPathWhenFull()
+        {
+            var sunOnly = new Dictionary<string, ExtrapolationBody> { ["Sun"] = Sun() };
+            int n = EscapeTrajectoryTerminal.CarryPathCacheCapacity;
+            for (int i = 0; i <= n; i++)
+            {
+                OrbitSegment seed = Elements("Sun", 0.0, 0.1, 1.0e10, 0.0, 0.0, 0.0, 1000.0 + i);
+                EscapeTrajectoryTerminal.ResolveAtUT(seed, sunOnly, 1.0e6, double.NaN);
+            }
+            Assert.Equal(n, EscapeTrajectoryTerminal.CarryPathCacheCountForTesting);
+
+            logLines.Clear();
+            // The newest path is still there; the first one was evicted and is carried again.
+            EscapeTrajectoryTerminal.ResolveAtUT(
+                Elements("Sun", 0.0, 0.1, 1.0e10, 0.0, 0.0, 0.0, 1000.0 + n), sunOnly, 1.0e6, double.NaN);
+            Assert.DoesNotContain(logLines, l => l.Contains("Spawn carry path computed"));
+            EscapeTrajectoryTerminal.ResolveAtUT(
+                Elements("Sun", 0.0, 0.1, 1.0e10, 0.0, 0.0, 0.0, 1000.0), sunOnly, 1.0e6, double.NaN);
+            Assert.Contains(logLines, l => l.Contains("Spawn carry path computed"));
+        }
+
         [Fact]
         public void DefaultLimits_KeepTheFinalizerBudget()
         {
             Assert.Equal(8, ExtrapolationLimits.Default.maxSoiTransitions);
             Assert.Equal(BallisticExtrapolator.MaxChildEntrySamples,
                 BallisticExtrapolator.ResolveChildEntrySampleBudget(ExtrapolationLimits.Default));
+            Assert.Equal(BallisticExtrapolator.MaxChildEntrySamples,
+                BallisticExtrapolator.ResolveChildEntrySampleBudget(ExtrapolationLimits.Default, 1 << 30));
             ExtrapolationLimits carry = ExtrapolationLimits.Default;
             carry.maxChildEntrySamples = EscapeTrajectoryTerminal.SpawnCarryMaxChildEntrySamples;
             Assert.Equal(EscapeTrajectoryTerminal.SpawnCarryMaxChildEntrySamples,
                 BallisticExtrapolator.ResolveChildEntrySampleBudget(carry));
+            carry.maxTotalChildEntrySamples = 1000;
+            Assert.Equal(1000, BallisticExtrapolator.ResolveChildEntrySampleBudget(carry, 0));
+            Assert.Equal(400, BallisticExtrapolator.ResolveChildEntrySampleBudget(carry, 600));
+            Assert.Equal(0, BallisticExtrapolator.ResolveChildEntrySampleBudget(carry, 5000));
         }
     }
 }

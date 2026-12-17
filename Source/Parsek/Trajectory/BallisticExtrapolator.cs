@@ -57,6 +57,9 @@ namespace Parsek
         // Samples one child sphere-of-influence entry search may spend on one conic;
         // 0 = BallisticExtrapolator.MaxChildEntrySamples.
         public int maxChildEntrySamples;
+        // Samples every child-entry search of one Extrapolate run may spend together;
+        // 0 = no total (each search keeps its own per-conic budget).
+        public int maxTotalChildEntrySamples;
 
         public static ExtrapolationLimits Default => new ExtrapolationLimits
         {
@@ -363,6 +366,7 @@ namespace Parsek
                 + Math.Max(0.0, limits.maxHorizonYears) * ResolveHorizonSecondsPerYear(limits);
             var currentState = startState;
             int soiTransitions = 0;
+            int childEntrySamplesSpent = 0;
             string suppressedImmediateChildEntryBodyName = initialSuppressedChildEntryBodyName;
             string suppressedImmediateParentExitBodyName = initialSuppressedParentExitParentBodyName;
             double suppressedImmediateUT =
@@ -506,7 +510,8 @@ namespace Parsek
                     limits,
                     suppressedImmediateChildEntryBodyName,
                     suppressedImmediateUT,
-                    ref childSearchStoppedUT);
+                    ref childSearchStoppedUT,
+                    ref childEntrySamplesSpent);
                 NoteChildEntrySearchStop(ref result, childEntry, childSearchStoppedUT, currentBody.Name);
 
                 if (TryEndAtGroundScanEnd(
@@ -1882,7 +1887,8 @@ namespace Parsek
             ExtrapolationLimits limits,
             string suppressedImmediateChildBodyName,
             double suppressedImmediateUT,
-            ref double searchStoppedUT)
+            ref double searchStoppedUT,
+            ref int samplesSpent)
         {
             if (endUT <= startUT)
                 return null;
@@ -1919,7 +1925,8 @@ namespace Parsek
                     limits,
                     suppressedImmediateChildBodyName,
                     suppressedImmediateUT,
-                    ref searchStoppedUT);
+                    ref searchStoppedUT,
+                    ref samplesSpent);
 
                 if (!hit.HasValue)
                     continue;
@@ -1940,7 +1947,8 @@ namespace Parsek
             ExtrapolationLimits limits,
             string suppressedImmediateChildBodyName,
             double suppressedImmediateUT,
-            ref double searchStoppedUT)
+            ref double searchStoppedUT,
+            ref int samplesSpent)
         {
             bool suppressStart =
                 !double.IsNaN(suppressedImmediateUT)
@@ -1966,9 +1974,10 @@ namespace Parsek
                     parentGravitationalParameter,
                     startUT,
                     endUT,
-                    ResolveChildEntrySampleBudget(limits),
+                    ResolveChildEntrySampleBudget(limits, samplesSpent),
                     out EventCandidate? bandHit,
-                    ref searchStoppedUT))
+                    ref searchStoppedUT,
+                    ref samplesSpent))
             {
                 return bandHit;
             }
@@ -1987,10 +1996,17 @@ namespace Parsek
         // the caller's limits name another budget (ExtrapolationLimits.maxChildEntrySamples).
         internal const int MaxChildEntrySamples = 16384;
 
-        /// <summary>Pure: the child-entry sample budget <paramref name="limits"/> names.</summary>
-        internal static int ResolveChildEntrySampleBudget(ExtrapolationLimits limits)
+        /// <summary>
+        /// Pure: the samples the next child-entry search may spend: the per-conic budget
+        /// <paramref name="limits"/> names, no more than what the run's total leaves after
+        /// <paramref name="samplesSpent"/> (never negative).
+        /// </summary>
+        internal static int ResolveChildEntrySampleBudget(ExtrapolationLimits limits, int samplesSpent = 0)
         {
-            return limits.maxChildEntrySamples > 0 ? limits.maxChildEntrySamples : MaxChildEntrySamples;
+            int budget = limits.maxChildEntrySamples > 0 ? limits.maxChildEntrySamples : MaxChildEntrySamples;
+            if (limits.maxTotalChildEntrySamples > 0)
+                budget = Math.Min(budget, Math.Max(0, limits.maxTotalChildEntrySamples - samplesSpent));
+            return budget;
         }
         private const int ChildEntryMinimumRefineIterations = 60;
 
@@ -2013,7 +2029,8 @@ namespace Parsek
             double endUT,
             int sampleBudget,
             out EventCandidate? hit,
-            ref double searchStoppedUT)
+            ref double searchStoppedUT,
+            ref int samplesSpent)
         {
             hit = null;
             double soi = childBody.SphereOfInfluence;
@@ -2075,9 +2092,11 @@ namespace Parsek
                 meanAnomalyWindows.Clear();
                 int fullSamples = 0;
                 bool found = TrySearchChildEntryWindow(
-                    orbit, childBody, startUT, endUT, maxStep, sampleBudget, ref fullSamples, out hit);
-                if (!found && fullSamples >= sampleBudget)
-                    searchStoppedUT = EarliestKnownUT(searchStoppedUT, startUT);
+                    orbit, childBody, startUT, endUT, maxStep, sampleBudget, ref fullSamples, out hit,
+                    out double fullSearchedToUT);
+                samplesSpent += fullSamples;
+                if (!found && fullSearchedToUT < endUT)
+                    searchStoppedUT = EarliestKnownUT(searchStoppedUT, fullSearchedToUT);
                 ParsekLog.Verbose(LogTag, string.Format(
                     CultureInfo.InvariantCulture,
                     "Child entry search (conic inside band): child={0} found={1} samples={2} step={3:F1}s",
@@ -2122,8 +2141,10 @@ namespace Parsek
                             maxStep,
                             sampleBudget,
                             ref samplesUsed,
-                            out EventCandidate? windowHit))
+                            out EventCandidate? windowHit,
+                            out double windowSearchedToUT))
                     {
+                        samplesSpent += samplesUsed;
                         hit = windowHit;
                         ParsekLog.Verbose(LogTag, string.Format(
                             CultureInfo.InvariantCulture,
@@ -2140,8 +2161,10 @@ namespace Parsek
 
                     if (samplesUsed >= sampleBudget)
                     {
-                        // The window the budget ran out in may be only partly searched.
-                        searchStoppedUT = EarliestKnownUT(searchStoppedUT, clippedStart);
+                        // The window the budget ran out in may be only partly searched: the
+                        // search is complete up to the UT its samples settled.
+                        samplesSpent += samplesUsed;
+                        searchStoppedUT = EarliestKnownUT(searchStoppedUT, windowSearchedToUT);
                         ParsekLog.Verbose(LogTag, string.Format(
                             CultureInfo.InvariantCulture,
                             "Child entry search budget spent: child={0} windows={1} samples={2} reachedUT={3:F3} " +
@@ -2149,7 +2172,7 @@ namespace Parsek
                             childBody.Name,
                             windowsSearched,
                             samplesUsed,
-                            clippedEnd,
+                            windowSearchedToUT,
                             endUT,
                             maxStep));
                         return true;
@@ -2161,6 +2184,7 @@ namespace Parsek
                 cycleBase += twoPi;
             }
 
+            samplesSpent += samplesUsed;
             return true;
         }
 
@@ -2255,7 +2279,9 @@ namespace Parsek
         /// One band window: the distance is sampled at most <paramref name="maxStep"/> apart;
         /// a sample inside the sphere brackets the entry, and a local minimum outside it is
         /// refined (golden section) to the closest approach, whose bracket holds the entry
-        /// when the approach dips inside.
+        /// when the approach dips inside. <paramref name="searchedToUT"/> is the UT up to which
+        /// the window is settled: its end, or, when the budget runs out first, the sample before
+        /// the last one (a minimum at the last sample needs the next one to be seen).
         /// </summary>
         private static bool TrySearchChildEntryWindow(
             TwoBodyOrbit orbit,
@@ -2265,9 +2291,11 @@ namespace Parsek
             double maxStep,
             int sampleBudget,
             ref int samplesUsed,
-            out EventCandidate? hit)
+            out EventCandidate? hit,
+            out double searchedToUT)
         {
             hit = null;
+            searchedToUT = windowEndUT;
             double soi = childBody.SphereOfInfluence;
             double duration = windowEndUT - windowStartUT;
             int steps = Math.Max(2, (int)Math.Ceiling(duration / maxStep));
@@ -2281,7 +2309,10 @@ namespace Parsek
             for (int i = 1; i <= steps; i++)
             {
                 if (samplesUsed >= sampleBudget)
+                {
+                    searchedToUT = double.IsNaN(tPrev2) ? windowStartUT : tPrev2;
                     return false;
+                }
 
                 double t = i == steps ? windowEndUT : windowStartUT + step * i;
                 double d = GetRelativeDistanceToChild(orbit, childBody, t);

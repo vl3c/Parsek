@@ -51,8 +51,9 @@ namespace Parsek
     {
         internal const string SnapshotSituationEscaping = "ESCAPING";
 
-        /// <summary>Spawn UTs this close to the terminal orbit's own UT need no propagation.</summary>
         private const string LogTag = "Extrapolator";
+
+        /// <summary>Spawn UTs this close to the terminal orbit's own UT need no propagation.</summary>
         internal const double NoPropagationEpsilonSeconds = 1e-3;
 
         internal const string RefusalMissingBody = "missing-body";
@@ -63,17 +64,19 @@ namespace Parsek
         internal const string RefusalChildEncounterSearchIncomplete = "child-encounter-search-incomplete-before-spawn";
 
         // Bounds of the spawn carry (ResolveAtUT): sphere changes followed, and distance
-        // samples one child's encounter search may spend on one conic. Each sample is one
-        // Kepler solve of the vessel and one of the moon; a carry that needs more is refused
-        // (soi-transition-cap-before-spawn / child-encounter-search-incomplete-before-spawn).
+        // samples all its encounter searches may spend together (one search may spend them
+        // all). Each sample is one Kepler solve of the vessel and one of the moon, about 2 us
+        // headless, so a carry costs at most about a second once; one that needs more is
+        // refused (soi-transition-cap-before-spawn /
+        // child-encounter-search-incomplete-before-spawn).
         internal const int SpawnCarryMaxSoiTransitions = 4096;
-        internal const int SpawnCarryMaxChildEntrySamples = 1048576;
+        internal const int SpawnCarryMaxChildEntrySamples = 524288;
         // A computed carry path reaches this far past its spawn UT (a fraction of the gap, at
         // least the minimum), so the next retries read it instead of carrying again.
         internal const double SpawnCarryHorizonMarginFraction = 0.1;
         internal const double SpawnCarryHorizonMarginMinSeconds = 21600.0;
-        // Carry paths kept (one per seed, start and body table); the cache empties when full.
-        private const int CarryPathCacheCapacity = 128;
+        // Carry paths kept (one per seed, start and body table); the oldest goes first.
+        internal const int CarryPathCacheCapacity = 128;
 
         /// <summary>
         /// Relative distance from a sphere-of-influence boundary within which a start state
@@ -335,6 +338,7 @@ namespace Parsek
             // whole gap; both bounds only stop a runaway carry.
             limits.maxSoiTransitions = SpawnCarryMaxSoiTransitions;
             limits.maxChildEntrySamples = SpawnCarryMaxChildEntrySamples;
+            limits.maxTotalChildEntrySamples = SpawnCarryMaxChildEntrySamples;
             // The carry follows the path all the way: a stable conic reached on the way is not
             // an ending here, an encounter beyond its first period still counts.
             ExtrapolationResult result = BallisticExtrapolator.Extrapolate(
@@ -343,9 +347,7 @@ namespace Parsek
                 initialSuppressedChildEntryBodyName: suppressedChildEntry,
                 stopOnFinalConic: false);
 
-            if (carryPathCache.Count >= CarryPathCacheCapacity)
-                carryPathCache.Clear();
-            carryPathCache[key] = new CarryPath { Result = result, HorizonUT = horizonUT };
+            StoreCarryPath(key, new CarryPath { Result = result, HorizonUT = horizonUT });
             ParsekLog.Verbose(LogTag, string.Format(
                 CultureInfo.InvariantCulture,
                 "Spawn carry path computed: body={0} startUT={1:F3} spawnUT={2:F3} horizonUT={3:F3} " +
@@ -447,12 +449,26 @@ namespace Parsek
 
         private static readonly Dictionary<string, CarryPath> carryPathCache =
             new Dictionary<string, CarryPath>(StringComparer.Ordinal);
+        // Keys in the order they were first stored, for oldest-first eviction.
+        private static readonly Queue<string> carryPathOrder = new Queue<string>();
+
+        private static void StoreCarryPath(string key, CarryPath path)
+        {
+            if (!carryPathCache.ContainsKey(key))
+            {
+                while (carryPathCache.Count >= CarryPathCacheCapacity && carryPathOrder.Count > 0)
+                    carryPathCache.Remove(carryPathOrder.Dequeue());
+                carryPathOrder.Enqueue(key);
+            }
+            carryPathCache[key] = path;
+        }
 
         internal static int CarryPathCacheCountForTesting => carryPathCache.Count;
 
         internal static void ResetCarryPathCacheForTesting()
         {
             carryPathCache.Clear();
+            carryPathOrder.Clear();
         }
 
         /// <summary>
