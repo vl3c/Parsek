@@ -607,6 +607,19 @@ namespace Parsek.TestCommands
                         part.partInfo != null ? part.partInfo.name : null, lockOn, listedBefore, listedAfter);
                     break;
                 }
+                case RewatchProbeCheck.ModNotice:
+                {
+                    // Stock's own public post with BetterTimeWarp's text: every overload ends in
+                    // the private PostMessage the hiding patch prefixes. A message that does show
+                    // is removed again at once.
+                    string text = RewatchModNotices.BetterTimeWarpDisablingEc;
+                    bool rewatching = RewatchHooks.CallIsRunning();
+                    ScreenMessage shown = ScreenMessages.PostScreenMessage(text, 0.5f, ScreenMessageStyle.UPPER_CENTER);
+                    if (shown != null)
+                        ScreenMessages.RemoveMessage(shown);
+                    TestCommandRewatch.AddModNoticePayload(payload, text, rewatching, shown != null);
+                    break;
+                }
                 case RewatchProbeCheck.Gates:
                 {
                     Recording root = RewatchSession.ResolveRoot(RewatchSession.MissionTreeId);

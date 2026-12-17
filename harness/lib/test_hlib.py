@@ -20752,7 +20752,7 @@ class RewatchSourceSyncTests(unittest.TestCase):
                  "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
                  "ghostmenu": "GhostMenu",
                  "nextkey": "NextKey", "prevkey": "PrevKey", "pauseexit": "PauseExit", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm",
-                 "part-menu-blocked": "PartMenuBlocked", "vkey": "VKey"}
+                 "part-menu-blocked": "PartMenuBlocked", "vkey": "VKey", "mod-notice": "ModNotice"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
                              "RewatchProbeCheck.%s" % member in needs, check)
