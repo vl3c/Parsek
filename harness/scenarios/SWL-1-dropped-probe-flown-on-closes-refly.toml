@@ -176,7 +176,7 @@ required = [
   "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=swl1-fly .*?\\[SwitchSegment\\] created intentId=\\S+ [^\\r\\n]*parentRecId=\\1 segmentRecId=",
   "(?s)MISSIONMARK label=swl1-fly .*?\\[SwitchSegment\\] created intentId=\\S+ [^\\r\\n]*parentRecId=([0-9a-f]{32}) segmentRecId=.*?kept rec=\\1 takes its live copy's child link '[^']+' type=VesselSwitchContinuation ut=[0-9.]+ was=none",
   # --- C. The tender's second flight ends in the dock ---
-  "(?s)MISSIONMARK label=swl1-fly .*?parentRecId=[0-9a-f]{32} segmentRecId=(\\S+) .*?Tree merge created: type=Dock, bp=[0-9a-f]+, parents=\\[(?:\\1,[0-9a-f]+|[0-9a-f]+,\\1|\\1)\\], child=",
+  "(?s)MISSIONMARK label=swl1-fly .*?parentRecId=[0-9a-f]{32} segmentRecId=(\\S+) .*?Tree merge created: type=Dock, bp=[0-9a-f]+, parents=\\[(?:\\1,[0-9a-f-]+|[0-9a-f-]+,\\1|\\1)\\], child=",
   "(?s)MISSIONMARK label=swl1-docked .*?committree committed=true",
   # --- D. THE SUBJECT: same rewind point, the tender's slot now closed; the reload reaps it ---
   "(?s)MISSIONMARK label=swl1-dropped-1-(rp_[0-9a-f]{32})-true .*?MISSIONMARK label=swl1-flown-on-1-\\1-false ",
