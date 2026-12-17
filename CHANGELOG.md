@@ -17,6 +17,10 @@ Not released yet.
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 
+### Space Center and career
+
+- **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.
+
 ---
 
 ## 1.0.5

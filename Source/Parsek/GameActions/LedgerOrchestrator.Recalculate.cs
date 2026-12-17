@@ -588,6 +588,7 @@ namespace Parsek
             bool reFlyDiscard = false,
             string patchLeftToLoadWalkReason = null)
         {
+            var timing = new RecalculationTiming();
             Initialize();
 
             // The rewind lead window (todo REWIND-LEAD-WINDOW-KSC-ACTIONS-LAND-IN-THE-FUTURE):
@@ -603,8 +604,9 @@ namespace Parsek
 
             var actions = BuildRecalculationActions();
             LogRecalculationInputSummary(actions, utCutoff);
+            timing.Mark(RecalculationPhase.Prepare);
 
-            WalkLedgerAndReconcile(actions, utCutoff, deadlineClockUT);
+            WalkLedgerAndReconcile(actions, utCutoff, deadlineClockUT, timing);
 
             // #466: a live or pending tree means KSP's mutable state may already include
             // uncommitted in-flight effects that the committed-only ledger cannot see yet.
@@ -640,6 +642,7 @@ namespace Parsek
                         deadlineClockUT,
                         reFlyDiscard);
             }
+            timing.Mark(RecalculationPhase.Patch);
 
             // #391 / cutoff-cache follow-up: rebuild committedScienceSubjects from
             // the full surviving ledger, not from the current-UT ScienceModule. Cutoff
@@ -650,9 +653,10 @@ namespace Parsek
             // held ledger must not overwrite it.
             if (!Ledger.IsHeldUnreadable)
                 RebuildCommittedScienceFromSurvivingLedger(actions);
+            timing.Mark(RecalculationPhase.Science);
 
             LogRecalculateAndPatchComplete(
-                actions, utCutoff, patchDeferralReason, authoritativeRepeatableRecordState);
+                actions, utCutoff, patchDeferralReason, authoritativeRepeatableRecordState, timing);
 
             LedgerTimelineSignal.OnTimelineDataChanged?.Invoke();
         }
@@ -686,17 +690,31 @@ namespace Parsek
         /// <summary>
         /// The engine walk of <see cref="RecalculateAndPatchCore"/> and what must follow it
         /// before any KSP patch decision: the slot limits, the post-walk reconciliation
-        /// and, for a cutoff walk, the crew reservations rebuilt from the full ledger.
+        /// and, for a cutoff walk, the crew reservations rebuilt from the full ledger. Its
+        /// kerbals walks (up to three) share one reading of the recordings' crew.
         /// </summary>
         internal static void WalkLedgerAndReconcile(
-            List<GameAction> actions, double? utCutoff, double? deadlineClockUT)
+            List<GameAction> actions, double? utCutoff, double? deadlineClockUT,
+            RecalculationTiming timing = null)
+        {
+            if (kerbalsModule == null)
+                WalkLedgerAndReconcileCore(actions, utCutoff, deadlineClockUT, timing);
+            else
+                kerbalsModule.ShareCrewNames(
+                    () => WalkLedgerAndReconcileCore(actions, utCutoff, deadlineClockUT, timing));
+        }
+
+        private static void WalkLedgerAndReconcileCore(
+            List<GameAction> actions, double? utCutoff, double? deadlineClockUT,
+            RecalculationTiming timing)
         {
             // A cutoff engine walk sees only the rows up to the cutoff; the kerbals module's
             // authoritative walk is RecomputeAfterCutoffWalk below, so this one records no
             // release / re-reserve transitions.
             if (utCutoff.HasValue && kerbalsModule != null)
                 kerbalsModule.MarkNextWalkProvisional();
-            RecalculationEngine.Recalculate(moduleSet, actions, utCutoff, deadlineClockUT);
+            RecalculationEngine.Recalculate(moduleSet, actions, utCutoff, deadlineClockUT, timing);
+            timing?.Mark(RecalculationPhase.Walk);
 
             // FacilitiesModule is dispatched after contracts/strategies, so a
             // facility upgrade's final slot limit is only known after the walk.
@@ -710,6 +728,7 @@ namespace Parsek
             // EffectiveScience) are populated and before the later KSP patch/defer
             // branch decides whether this walk mutates live game state.
             ReconcilePostWalk(GameStateStore.Events, actions, utCutoff);
+            timing?.Mark(RecalculationPhase.Reconcile);
 
             // Cutoff walks intentionally keep resources/career state at the rewind
             // or jump target. Crew reservations are different: committed future
@@ -718,6 +737,7 @@ namespace Parsek
             // Roster mutation still happens below through the existing patch gate.
             if (utCutoff.HasValue)
                 CrewReservationManager.RecomputeAfterCutoffWalk(utCutoff.Value);
+            timing?.Mark(RecalculationPhase.Crew);
         }
 
         /// <summary>
@@ -832,11 +852,12 @@ namespace Parsek
 
         /// <summary>
         /// The closing line of <see cref="RecalculateAndPatchCore"/>, printed only when the
-        /// walk's shape (row count, cutoff, deferral, repeatable-record mode) changed.
+        /// walk's shape (row count, cutoff, deferral, repeatable-record mode) changed. Ends
+        /// with how long the recalculation took, by phase, when <paramref name="timing"/> is given.
         /// </summary>
         internal static void LogRecalculateAndPatchComplete(
             List<GameAction> actions, double? utCutoff, string patchDeferralReason,
-            bool authoritativeRepeatableRecordState)
+            bool authoritativeRepeatableRecordState, RecalculationTiming timing = null)
         {
             string completeStateKey = string.Format(
                 CultureInfo.InvariantCulture,
@@ -848,7 +869,7 @@ namespace Parsek
             ParsekLog.VerboseOnChange(Tag,
                 "recalculate-and-patch-complete",
                 completeStateKey,
-                $"RecalculateAndPatch complete: {actions.Count} actions walked");
+                $"RecalculateAndPatch complete: {actions.Count} actions walked" + timing?.Describe());
         }
 
         /// <summary>

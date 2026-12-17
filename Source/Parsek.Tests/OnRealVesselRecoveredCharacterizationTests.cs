@@ -166,7 +166,7 @@ namespace Parsek.Tests
             }
 
             foreach (string line in logLines)
-                sb.Append("log ").Append(line).Append('\n');
+                sb.Append("log ").Append(RecalculationTimingText.Strip(line)).Append('\n');
         }
 
         private void Reset()
