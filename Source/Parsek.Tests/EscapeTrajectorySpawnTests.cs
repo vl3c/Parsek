@@ -24,6 +24,7 @@ namespace Parsek.Tests
 
         public EscapeTrajectorySpawnTests()
         {
+            EscapeTrajectoryTerminal.ResetCarryPathCacheForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;

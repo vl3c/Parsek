@@ -39,6 +39,7 @@ namespace Parsek.Tests
 
         public ClosedTerminalOrbitCarryTests()
         {
+            EscapeTrajectoryTerminal.ResetCarryPathCacheForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;
@@ -393,7 +394,8 @@ namespace Parsek.Tests
         {
             // A polar orbit whose radius range reaches the Mun's band only near its apoapsis
             // over the pole, far from the Mun's equatorial orbit: no encounter ever happens, and
-            // over centuries of revolutions the encounter search spends its sample budget.
+            // over tens of thousands of years of revolutions the encounter search spends its
+            // sample budget.
             OrbitSegment polar = DebrisTerminal();
             polar.inclination = 90.0;
             polar.argumentOfPeriapsis = 90.0;
@@ -401,7 +403,8 @@ namespace Parsek.Tests
             polar.startUT = 1000.0;
             polar.endUT = 1000.0;
             Dictionary<string, ExtrapolationBody> bodies = KerbinSystem(0.0, 0.0);
-            double spawnUT = polar.epoch + 5.0e9;
+            // Far past what the spawn carry's search budget covers (a 5e9 s gap now completes).
+            double spawnUT = polar.epoch + 5.0e11;
 
             ClosedTerminalOrbitCarryDecision d = ClosedTerminalOrbitCarry.Decide(polar, bodies, spawnUT, polar.epoch);
 
