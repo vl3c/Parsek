@@ -84,7 +84,8 @@ id = "GPOS-2-eva-chute-relative-ghost-position"
 # 10x rails warp; the kerbal's chuted descent is 1x because EvaChuteDeploy awaits the
 # touchdown (EVA-4: ~215 s), which the recording needs for a terminal state. (5) b5 coast
 # keys do not apply. (6) EVA-4's mission fails fast with named ends (eva-window-missed).
-# (7) the count window is EVA-4's measured exact 3. (8) operator by the calibration
+# (7) the count window is an exact 4 (EVA-4's 3 plus the split rules v4 append piece, see
+# [expectations.recordings]). (8) operator by the calibration
 # discipline. (9) flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
@@ -152,9 +153,19 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# EVA-4's measured exact 3 (the pod root, the kerbal's EVA recording, the pod's post-EVA
-# continuation); this lane commits in flight as EVA-4 does, and the rewind adds none.
-count = { min = 3, max = 3 }
+# Exact 4: EVA-4's 3 (the pod root, the kerbal's EVA recording, the pod's post-EVA
+# continuation) plus one piece the rewind's save adds. The lane commits in flight, the
+# kerbal records on for a few frames until InvokeRewindToLaunch leaves the flight, and the
+# Space Center save commits that tree again ghost-only (`Auto-commit tree ghost-only`).
+# Since split rules v4 (#3060, design-split-rule-v4.md 5.4: a later flight of an
+# organized row is appended, never folded) those frames are a new chain piece after the
+# kerbal's row (`split rules v4 append: later flight of '<kerbal>' ... appended as`),
+# about 0.04 s and 2 points; before v4 they were folded into the kerbal's row and the
+# count stayed 3 (green 2026-11-24_0257, `Updated committed tree ... (3 recordings)`).
+# The same shape EX-1 and QL-13 were re-pinned to (#3209, todo
+# GHOST-ONLY-COMMIT-DROPS-COMMITTED-VESSEL-RETURN). Measured 4 on 2026-12-17_0227, _1910
+# (main 0a9f0b55af) and _1920.
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required = [
