@@ -219,19 +219,27 @@ namespace Parsek
         /// <summary>
         /// Determines whether a debris vessel is significant enough to record.
         /// Filters out trivial crash fragments (single struts, panels, shroud pieces)
-        /// while keeping meaningful debris like spent boosters and stages.
+        /// while keeping meaningful debris like spent boosters and stages. A piece the player
+        /// separated on purpose (a decoupler fired, a docking-port undock) is always kept,
+        /// whatever its size (owner ruling 2026-12-12: a staged heat shield, parts a lander
+        /// drops to shed weight).
         /// </summary>
-        internal static bool ShouldRecordDebris(Vessel v)
+        internal static bool ShouldRecordDebris(Vessel v, bool separatedOnPurpose = false)
         {
             if (v == null) return false;
             int partCount = v.parts?.Count ?? 0;
             float mass = (float)v.totalMass;
             int crewCount = v.GetCrewCount();
-            bool record = ShouldRecordDebris(partCount, mass, crewCount);
+            bool record = ShouldRecordDebris(partCount, mass, crewCount, separatedOnPurpose);
             if (crewCount > 0)
                 ParsekLog.Info("Coalescer",
                     $"ShouldRecordDebris: pid={v.persistentId} carries {crewCount} kerbal(s) " +
                     $"(parts={partCount}) - recorded so the crew keep a recording of their own");
+            else if (separatedOnPurpose && !ShouldRecordDebris(partCount, mass, crewCount))
+                ParsekLog.Info("Coalescer",
+                    $"ShouldRecordDebris: pid={v.persistentId} name='{v.vesselName ?? "<unnamed>"}' " +
+                    $"parts={partCount} mass={mass.ToString("F3", CultureInfo.InvariantCulture)}t is under the size filter " +
+                    "but was separated on purpose - recorded");
             return record;
         }
 
@@ -239,15 +247,65 @@ namespace Parsek
         /// Pure testable overload: debris is significant if it has at least
         /// 3 parts OR at least 0.5 tons of mass, and always when it carries crew: a kerbal in a
         /// piece that survived a breakup lives on with that piece (owner ruling Q6b), so the
-        /// piece needs its own recording to carry him.
+        /// piece needs its own recording to carry him. A piece separated on purpose is always
+        /// significant (owner ruling 2026-12-12); crash fragments keep the size filter.
         /// </summary>
-        internal static bool ShouldRecordDebris(int partCount, float mass, int crewCount = 0)
+        internal static bool ShouldRecordDebris(int partCount, float mass, int crewCount = 0,
+            bool separatedOnPurpose = false)
         {
             if (crewCount > 0)
+                return true;
+            if (separatedOnPurpose)
                 return true;
             const int MinPartCount = 3;
             const float MinMassTons = 0.5f;
             return partCount >= MinPartCount || mass >= MinMassTons;
+        }
+
+        /// <summary>Slack around a split window when matching its Decoupled part events.</summary>
+        internal const double SeparatedOnPurposeUtSlackSeconds = 0.1;
+
+        /// <summary>
+        /// Pure: whether a debris piece of a split came off on purpose. Either the window is a
+        /// pre-attached docking port's clicked Undock (a JointBreak with SplitCause "UNDOCK";
+        /// <see cref="CrashCoalescer"/> reads any other split in the window as a decouple or a
+        /// break), or the parent recording holds a Decoupled event inside the window for one of
+        /// the piece's parts that a decoupler fired (<see cref="DecoupleFireState.Fired"/>).
+        /// Decompiled KSP 1.12.5: only <c>ModuleDecouple.OnDecouple</c> and
+        /// <c>ModuleAnchoredDecoupler.OnDecouple</c> raise <c>onStageSeparation</c>, the fire
+        /// signal <see cref="DecoupleFireWatch"/> stamps (staging, an action group, a click; a
+        /// stock heat shield carries a <c>ModuleDecouple</c>). A part freed by an explosion
+        /// (<c>Part.Die</c> calls <c>decouple()</c> on each child), a joint torn under force and
+        /// a released launch clamp (<c>LaunchClamp.Release</c> calls <c>Part.decouple()</c>)
+        /// fire none, so they keep the size filter even though the coalescer reads some of them
+        /// as "DECOUPLE". The Decoupled event names the joint's child part, which is the root of
+        /// the vessel <c>Part.decouple</c> creates.
+        /// </summary>
+        internal static bool IsSeparatedOnPurpose(
+            BranchPointType type,
+            string splitCause,
+            IReadOnlyList<PartEvent> parentEvents,
+            ICollection<uint> piecePartPids,
+            double windowStartUT,
+            double windowEndUT)
+        {
+            if (type == BranchPointType.JointBreak
+                && string.Equals(splitCause, "UNDOCK", StringComparison.Ordinal))
+                return true;
+            if (parentEvents == null || piecePartPids == null || piecePartPids.Count == 0)
+                return false;
+            double lo = windowStartUT - SeparatedOnPurposeUtSlackSeconds;
+            double hi = Math.Max(windowStartUT, windowEndUT) + SeparatedOnPurposeUtSlackSeconds;
+            for (int i = parentEvents.Count - 1; i >= 0; i--)
+            {
+                PartEvent evt = parentEvents[i];
+                if (evt.eventType != PartEventType.Decoupled) continue;
+                if (evt.ut < lo || evt.ut > hi) continue;
+                if (!piecePartPids.Contains(evt.partPersistentId)) continue;
+                if (DecoupleFire.Read(evt) == DecoupleFireState.Fired)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
