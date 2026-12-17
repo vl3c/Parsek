@@ -15,6 +15,11 @@ Not released yet.
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 
+### Missions and Re-Fly
+
+- **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
+  you landed that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
+
 ### Space Center and career
 
 - **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.

@@ -132,6 +132,7 @@ namespace Parsek
             // Version 4 (design 5.4): the committed version-4 rows a live copy holds, kept as they
             // are (no session re-merge, no forced rewrite); a later flight is appended after them.
             HashSet<string> keptVersion4Ids = null;
+            Dictionary<string, string> keptLiveLinks = null;
             for (int i = 0; i < RecordingStore.CommittedTrees.Count; i++)
             {
                 if (RecordingStore.CommittedTrees[i].Id == tree.Id)
@@ -140,7 +141,8 @@ namespace Parsek
                             ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId, out string appendSkip))
                     {
                         keptVersion4Ids = AppendLaterFlightsOfVersion4Rows(
-                            RecordingStore.CommittedTrees[i], tree, out List<LaterFlightLink> version4Links);
+                            RecordingStore.CommittedTrees[i], tree, out List<LaterFlightLink> version4Links,
+                            out keptLiveLinks);
                         // The link writes the committed old tips: only once the commit is certain
                         // to go through (the replace gate or the flown-again union below; both
                         // read the same pure predicates, which the link's writes do not move).
@@ -277,6 +279,10 @@ namespace Parsek
                     break;
                 }
             }
+
+            // Here the commit is certain and `tree` is the object that stays committed: a row kept
+            // whole takes the link its live copy got when the vessel was flown on from it.
+            SplitParentLinks.KeepLiveChildLinks(tree, keptLiveLinks, "CommitTree");
 
             // Read before the session merge touches the tree: a route source this commit
             // carries unchanged keeps its sidecars and epoch (design 4.7 / 10.16).

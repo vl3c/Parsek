@@ -100,13 +100,18 @@ namespace Parsek
         /// the incoming tree now holds (the commit keeps their content as it is). The old tip
         /// is not written here: the link's writes on it come back in <paramref name="links"/>,
         /// for <see cref="ApplyLaterFlightLinks"/> once the commit is certain to go through.
+        /// A row kept whole comes back in <paramref name="liveLinks"/> with the child link its live
+        /// copy holds, for <see cref="SplitParentLinks.KeepLiveChildLinks"/> at the same point: a
+        /// ship flown on in a recording of its own (a Tracking Station Fly) wrote that link only.
         /// Run only when <see cref="ShouldRunLaterFlightAppend"/> says so.
         /// </summary>
         internal static HashSet<string> AppendLaterFlightsOfVersion4Rows(
-            RecordingTree committed, RecordingTree incoming, out List<LaterFlightLink> links)
+            RecordingTree committed, RecordingTree incoming, out List<LaterFlightLink> links,
+            out Dictionary<string, string> liveLinks)
         {
             var kept = new HashSet<string>(StringComparer.Ordinal);
             links = new List<LaterFlightLink>();
+            liveLinks = new Dictionary<string, string>(StringComparer.Ordinal);
             if (committed?.Recordings == null || incoming?.Recordings == null || ReferenceEquals(committed, incoming)
                 || !string.Equals(committed.Id, incoming.Id, StringComparison.Ordinal))
                 return kept;
@@ -127,6 +132,8 @@ namespace Parsek
                     && liveLatest > commitEnd + SplitRuleV4.LaterFlightToleranceSeconds;
                 if (!laterData)
                 {
+                    if (!string.IsNullOrEmpty(live.ChildBranchPointId))
+                        liveLinks[id] = live.ChildBranchPointId;
                     incoming.Recordings[id] = oldTip;
                     kept.Add(id);
                     keptWhole++;

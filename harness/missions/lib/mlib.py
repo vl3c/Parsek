@@ -20392,6 +20392,11 @@ def evaluate_sdock_assertions(frames, params: SDockParams, phases_reached=(),
 #                  machine just left
 #
 # RD-UNDOCK is never entered: the separation is the spec's, not the mission's.
+#
+# START ON THE DOCKING HALF (`startOnDockingHalf = true` with startSeparated, SWL-1;
+# default off): the spec's own Tracking Station Fly already put the player on the half
+# that carries the RCS, so RD-START goes straight to RD-BACKOFF with the port control
+# action and RD-SWITCH is never entered.
 # ---------------------------------------------------------------------------
 
 RDOCK_START = "RD-START"
@@ -20434,6 +20439,8 @@ class RDockParams:
     start_separated: bool = False
     # RD-SWITCH give-up: the switch to the other half must show within this window.
     switch_timeout: float = 60.0
+    # Separated start only: the active vessel already is the half that docks.
+    start_on_docking_half: bool = False
 
 
 def rdock_params_from_dict(params: Dict) -> RDockParams:
@@ -20449,6 +20456,7 @@ def rdock_params_from_dict(params: Dict) -> RDockParams:
         settle_seconds=float(params.get("settleSeconds", 10)),
         start_separated=bool(params.get("startSeparated", False)),
         switch_timeout=float(params.get("switchTimeoutSeconds", 60)),
+        start_on_docking_half=bool(params.get("startOnDockingHalf", False)),
     )
 
 
@@ -20514,6 +20522,9 @@ def rdock_decide(state: RDockState,
         separated = (bool(snapshot.docking_state)
                      and snapshot.docking_state not in RDOCK_NOT_SEPARATED_STATES)
         settled = _rdock_elapsed(state, snapshot) >= p.start_settle_seconds
+        if separated and snapshot.part_count > 0 and settled and p.start_on_docking_half:
+            return (_rdock_enter(state, RDOCK_BACKOFF, snapshot.ut, started_separated=True),
+                    [Action(ACTION_CONTROL_FROM_DOCKING_PORT)])
         if separated and snapshot.part_count > 0 and settled:
             return (_rdock_enter(state, RDOCK_SWITCH, snapshot.ut,
                                  started_separated=True,
@@ -20630,7 +20641,8 @@ def evaluate_rdock_assertions(frames, params: RDockParams, phases_reached=(),
 
     A separated start (``params.start_separated``) replaces the first two with
     ``startedSeparated`` (the booted vessel read a separated port) and
-    ``switched`` (the switch to the other half was observed).
+    ``switched`` (the switch to the other half was observed); a start on the docking
+    half (``params.start_on_docking_half``) makes no switch, so it drops ``switched``.
     """
     del frames
     phases = tuple(phases_reached or ())
@@ -20638,6 +20650,13 @@ def evaluate_rdock_assertions(frames, params: RDockParams, phases_reached=(),
         started = bool(getattr(state, "started_separated", False))
         switched = bool(getattr(state, "switch_confirmed", False))
         redocked = bool(getattr(state, "redock_confirmed", False))
+        if params.start_on_docking_half:
+            return [
+                AssertionOutcome("startedSeparated", started, started,
+                                 {"required": RDOCK_BACKOFF}),
+                AssertionOutcome("redocked", (RDOCK_SETTLE in phases) and redocked, redocked,
+                                 {"required": RDOCK_SETTLE}),
+            ]
         return [
             AssertionOutcome("startedSeparated", started, started,
                              {"required": RDOCK_SWITCH}),

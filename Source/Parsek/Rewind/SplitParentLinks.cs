@@ -408,6 +408,48 @@ namespace Parsek
             return cur;
         }
 
+        /// <summary>
+        /// The commit's half (docs/dev/design-split-rule-v4.md 5.4): each committed row the commit
+        /// kept in place of its live copy takes the child link the live copy holds
+        /// (<paramref name="liveLinks"/>: recording id to <see cref="Recording.ChildBranchPointId"/>),
+        /// when that branch point is in <paramref name="tree"/>, the tree that stays committed, and
+        /// names the row as a parent. A row with a later chain piece ends at that piece and is
+        /// skipped. Only the link is written: no file is marked dirty. Returns the links written.
+        /// </summary>
+        internal static int KeepLiveChildLinks(
+            RecordingTree tree, Dictionary<string, string> liveLinks, string context)
+        {
+            if (tree?.Recordings == null || tree.BranchPoints == null || liveLinks == null || liveLinks.Count == 0)
+                return 0;
+            var ic = CultureInfo.InvariantCulture;
+            int written = 0;
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (bp?.ParentRecordingIds == null || string.IsNullOrEmpty(bp.Id)) continue;
+                for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                {
+                    string id = bp.ParentRecordingIds[p];
+                    if (string.IsNullOrEmpty(id) || !liveLinks.TryGetValue(id, out string link)
+                        || !string.Equals(link, bp.Id, StringComparison.Ordinal)
+                        || !tree.Recordings.TryGetValue(id, out Recording rec) || rec == null
+                        || string.Equals(rec.ChildBranchPointId, bp.Id, StringComparison.Ordinal)
+                        || SplitRuleV4.HasChainSuccessor(rec, tree.Recordings.Values))
+                        continue;
+                    string old = rec.ChildBranchPointId;
+                    rec.ChildBranchPointId = bp.Id;
+                    written++;
+                    ParsekLog.Verbose(Tag,
+                        $"{context ?? "commit"}: kept rec={id} takes its live copy's child link '{bp.Id}' " +
+                        $"type={bp.Type} ut={bp.UT.ToString("R", ic)} was={(string.IsNullOrEmpty(old) ? "none" : old)}");
+                }
+            }
+            if (written > 0)
+                ParsekLog.Info(Tag,
+                    $"{context ?? "commit"}: tree={tree.Id} kept rows linked to the later flight={written.ToString(ic)}");
+            return written;
+        }
+
         private static Recording UniqueChainSuccessor(RecordingTree tree, Recording cur)
         {
             Recording found = null;
