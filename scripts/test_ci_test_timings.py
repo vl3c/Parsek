@@ -157,6 +157,19 @@ class RenderTests(unittest.TestCase):
         self.assertIn("a\\|b", timings.render_markdown(agg, 5))
 
 
+class ShardWeightsTests(unittest.TestCase):
+    def test_lists_classes_at_or_over_the_minimum_and_the_mean_of_the_rest(self):
+        T = timings.TestTiming
+        agg = timings.aggregate([T("A.x", "A", 3.0, "Pass"), T("B.x", "B", 0.5, "Pass"),
+                                 T("C.x", "C", 0.2, "Pass"), T("D.x", "D", 0.1, "Pass")])
+        lines = [l for l in timings.render_shard_weights(agg, 0.5).splitlines() if not l.startswith("#")]
+        self.assertEqual(lines, ["default\t0.150", "A\t3.000", "B\t0.500"])
+
+    def test_no_class_left_out_gives_a_zero_default(self):
+        agg = timings.aggregate([timings.TestTiming("A.x", "A", 3.0, "Pass")])
+        self.assertIn("default\t0.000", timings.render_shard_weights(agg, 0.5))
+
+
 class AllowlistTests(unittest.TestCase):
     def test_reads_names_with_tabs_and_seconds_and_skips_comments(self):
         pins = timings.parse_allowlist(
@@ -324,6 +337,15 @@ class MainTests(TempDirTestCase):
         self.assertIn("cannot read", out)
         code, out = self.run_main([results, "--budget", "10", "--allowlist", self.write("bad.txt", "no tab here\n")])
         self.assertEqual(code, 2)
+
+    def test_shard_weights_are_written(self):
+        path = os.path.join(self.dir, "weights.txt")
+        code, _ = self.run_main([self.write("r.xml", XUNIT), "--shard-weights", path, "--shard-weights-min", "1"])
+        self.assertEqual(code, 0)
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("Parsek.Tests.SlowTests\t12.400", text)
+        self.assertIn("Parsek.Tests.Outer+Inner\t1.100", text)
 
     def test_allowlist_without_budget_is_a_usage_error(self):
         with self.assertRaises(SystemExit):

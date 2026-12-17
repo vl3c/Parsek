@@ -22,10 +22,11 @@ concurrency:
 # takes as long as the slowest job instead of the sum of all:
 # - `tests` ("tests (C# IL graph)") builds Parsek and runs the compiled-IL
 #   architecture graph (and, on main, the metrics row);
-# - `xunit` ("tests (xUnit)") builds Parsek, runs the xUnit suite and then
-#   prints the slowest tests and classes into the job summary and fails on a
-#   test over 10 s that scripts/slow-tests-allowlist.txt does not pin
-#   (scripts/ci_test_timings.py --budget);
+# - `xunit` ("tests (xUnit)") builds Parsek, runs the whole xUnit suite in
+#   two or three mono processes at once (CLOUD_TEST_SHARDS, scripts/cloud-test.sh)
+#   and then prints the slowest tests and classes into the job summary and
+#   fails on a test over 10 s that scripts/slow-tests-allowlist.txt does not
+#   pin (scripts/ci_test_timings.py --budget);
 # - `harness` ("tests (harness N/3)") runs the stdlib-only harness Python
 #   suites in three shards by test class (scripts/ci_unittest_shard.py);
 # - `arch` ("tests (arch map)") runs the DLL-free architecture map;
@@ -247,9 +248,12 @@ jobs:
           retention-days: 14
 
   # The xUnit suite, in parallel with the IL graph above: same runner choice,
-  # its own build. The serial mono run takes tens of minutes on ubuntu-latest,
-  # so the limit leaves room above it; the last step names where the time
-  # goes and holds the 10 s budget per test.
+  # its own build. The suite runs as several xunit.console processes at once,
+  # each a disjoint set of test classes (Source/Parsek.Tests/TestShardFramework.cs),
+  # and scripts/ci_test_shards.py proves every discovered test ran in exactly
+  # one of them, so the job still runs the whole suite. The limit leaves room
+  # above a serial run; the last step names where the time goes and holds the
+  # 10 s budget per test.
   xunit:
     name: tests (xUnit)
     needs: route
@@ -294,10 +298,23 @@ jobs:
         run: scripts/ci-install-mono.sh
 
       # cloud-test.sh cds into the test output folder before it starts xunit,
-      # so the results path must be absolute.
+      # so the results path must be absolute; with shards it writes the merged
+      # results there. Three shards on GitHub's runners (16 GB): together they
+      # peak at about 7 GB. Two on the PC, whose runners are throttled at 6 GB
+      # and killed at 8 GB (scripts/ci-runner-hardening.conf): they peak at
+      # about 6.7 GB, which no mono heap setting lowers (the tests' own live
+      # data); the repository variable CI_PC_TEST_SHARDS overrides the PC's
+      # count (1 = the serial run). The build runs with no compiler server and
+      # no reused MSBuild nodes: by default the compiler server outlives the
+      # build (measured 3.9 GB resident) and would sit in the runner's memory
+      # for the whole test run. Walls and peaks in todo
+      # TEST-SUITE-SLOW-FIXTURE-SWEEPS.
       - name: Build + run xUnit suite
         env:
           KSPDIR: ${{ github.workspace }}/ksp-refs
+          CLOUD_TEST_SHARDS: ${{ runner.environment == 'github-hosted' && '3' || vars.CI_PC_TEST_SHARDS || '2' }}
+          UseSharedCompilation: "false"
+          MSBUILDDISABLENODEREUSE: "1"
         run: scripts/cloud-test.sh -xml "$RUNNER_TEMP/xunit-results.xml"
 
       # The slowest tests and classes of the run above, in the job summary,

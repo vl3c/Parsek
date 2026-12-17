@@ -4,11 +4,13 @@
 Usage:
     python3 scripts/ci_test_timings.py RESULTS [RESULTS ...] [--top N] [--csv DIR]
         [--summary FILE] [--budget SECONDS [--allowlist FILE]]
+        [--shard-weights FILE [--shard-weights-min SECONDS]]
 
 RESULTS is either the xUnit v2 console XML (`xunit.console.exe ... -xml FILE`,
 root element `assemblies`) or a VSTest `.trx` file (`dotnet test --logger trx`,
 root element `TestRun`); the format is read from the root element, not the
-file name. Several files are read as one run.
+file name. Several files (one per shard of a sharded run,
+scripts/cloud-test.sh CLOUD_TEST_SHARDS=N) are read as one run.
 
 The report gives the test count and summed test time, how many tests ran
 longer than 10 s, 1 s and 0.1 s and how much time they took, the N slowest
@@ -16,6 +18,14 @@ tests and the N slowest classes. `--csv DIR` also writes class-timings.csv and
 slowest-tests.csv (every class and every test, slowest first) into DIR.
 `--summary FILE` appends the report as GitHub-flavoured markdown, for
 $GITHUB_STEP_SUMMARY.
+
+`--shard-weights FILE` writes the class weights the sharded run balances its
+shards by (scripts/test-shard-weights.txt, read by
+Source/Parsek.Tests/TestShardFramework.cs): every class whose tests took at
+least --shard-weights-min seconds (default 0.5) with its seconds, and a
+`default` line, the mean time of the classes it leaves out. Refresh it from a
+serial run's results when the shards drift apart; it changes only how even
+they are, never which tests run.
 
 Without --budget it is a report only: a missing or unreadable results file
 prints one line and exits 0, because a run that wrote no results already
@@ -52,6 +62,7 @@ import xml.etree.ElementTree as ET
 THRESHOLDS = (10.0, 1.0, 0.1)
 DEFAULT_TOP = 25
 GROWTH_FACTOR = 1.5
+SHARD_WEIGHT_MIN = 0.5
 TRX_NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
 
@@ -229,6 +240,22 @@ def write_csv(agg, directory):
             writer.writerow(["%.3f" % test.seconds, test.name, test.cls, test.result])
 
 
+def render_shard_weights(agg, min_seconds=SHARD_WEIGHT_MIN):
+    """The shard weights file: classes at or over `min_seconds`, slowest first,
+    and the mean of the rest as `default`."""
+    listed = [(cls, seconds) for cls, _count, seconds in agg["classes"] if seconds >= min_seconds]
+    rest = [seconds for _cls, _count, seconds in agg["classes"] if seconds < min_seconds]
+    default = sum(rest) / len(rest) if rest else 0.0
+    lines = ["# Measured seconds per test class, for balancing the shards of a sharded",
+             "# xUnit run (scripts/cloud-test.sh CLOUD_TEST_SHARDS=N). Written by",
+             "#   python3 scripts/ci_test_timings.py RESULTS --shard-weights scripts/test-shard-weights.txt",
+             "# from a whole-suite run. Classes under %g s are left out and weigh `default`," % min_seconds,
+             "# the mean of the classes left out. Weights move only how even the shards are.",
+             "default\t%.3f" % default]
+    lines += ["%s\t%.3f" % (cls, seconds) for cls, seconds in listed]
+    return "\n".join(lines) + "\n"
+
+
 def parse_allowlist(text):
     """The allowlist as {display name: pinned seconds}. Raises AllowlistError
     on a line without a TAB and a number, or on a name listed twice."""
@@ -335,6 +362,9 @@ def main(argv=None):
     parser.add_argument("--budget", type=float, metavar="SECONDS",
                         help="fail when a test not on the allowlist ran longer than this")
     parser.add_argument("--allowlist", metavar="FILE", help="tests pinned over the budget (with --budget)")
+    parser.add_argument("--shard-weights", metavar="FILE", help="write the class weights the sharded run balances by")
+    parser.add_argument("--shard-weights-min", type=float, default=SHARD_WEIGHT_MIN, metavar="SECONDS",
+                        help="leave out classes under this (default %g)" % SHARD_WEIGHT_MIN)
     args = parser.parse_args(argv)
     top = max(args.top, 0)
     gating = args.budget is not None
@@ -368,6 +398,9 @@ def main(argv=None):
     sys.stdout.write(render_text(agg, top))
     if args.csv:
         write_csv(agg, args.csv)
+    if args.shard_weights:
+        with open(args.shard_weights, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(render_shard_weights(agg, args.shard_weights_min))
     result = evaluate_budget(tests, args.budget, pins) if gating else None
     if result is not None:
         sys.stdout.write("\n" + render_budget(result, args.allowlist))
