@@ -546,6 +546,48 @@ namespace Parsek.Tests
             Assert.False(LedgerOrchestrator.RecalculateIfKerbalReservationReleaseDue(402.0, "t"));
         }
 
+        // catches: a walk that throws while a hold is due running again on every frame, and a
+        // failed release never being tried again.
+        [Theory]
+        [InlineData("SeedInitialFunds")]     // before the walk
+        [InlineData("Reservation released")] // in it, after the reservations were cleared
+        public void ReleaseDueCheck_AWalkThatThrows_IsTriedOnce_AndAgainAfterAnotherWalk(string throwAt)
+        {
+            CommitFlight(KerbalEndState.Recovered);
+            double clock = 200.0;
+            KerbalsModule.LiveClockUTProviderForTesting = () => clock;
+            LedgerOrchestrator.RecalculateAndPatch();
+
+            bool broken = true;
+            int thrown = 0;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                logLines.Add(line);
+                if (broken && line.Contains(throwAt))
+                {
+                    thrown++;
+                    throw new InvalidOperationException("the walk is broken");
+                }
+            };
+            Action<double> frame = ut =>
+            {
+                clock = ut;
+                try { LedgerOrchestrator.RecalculateIfKerbalReservationReleaseDue(ut, "t"); }
+                catch (InvalidOperationException) { }
+            };
+            for (int i = 0; i < 20; i++)
+                frame(301.0 + i);
+            Assert.Equal(1, thrown);
+            Assert.Single(logLines, l => l.Contains("Kerbal reservation release due"));
+
+            broken = false;
+            clock = 200.0; // a walk that puts the hold back
+            LedgerOrchestrator.RecalculateAndPatch();
+            frame(330.0);
+            AssertReleased("330");
+        }
+
         [Fact]
         public void ResolveLastTriggeredReleaseUT_ForgetsTheTriggerOnceAnotherWalkRan()
         {
