@@ -108,6 +108,8 @@ namespace Parsek
         // carries an orbit to a given UT refuses a path whose search stopped before that UT.
         public bool childEntrySearchIncomplete;
         public double childEntrySearchStoppedUT;
+        // Distance samples every child-entry search of the run spent together.
+        public int childEntrySamplesSpent;
     }
 
     internal sealed class ExtrapolationBody
@@ -366,7 +368,6 @@ namespace Parsek
                 + Math.Max(0.0, limits.maxHorizonYears) * ResolveHorizonSecondsPerYear(limits);
             var currentState = startState;
             int soiTransitions = 0;
-            int childEntrySamplesSpent = 0;
             string suppressedImmediateChildEntryBodyName = initialSuppressedChildEntryBodyName;
             string suppressedImmediateParentExitBodyName = initialSuppressedParentExitParentBodyName;
             double suppressedImmediateUT =
@@ -511,7 +512,7 @@ namespace Parsek
                     suppressedImmediateChildEntryBodyName,
                     suppressedImmediateUT,
                     ref childSearchStoppedUT,
-                    ref childEntrySamplesSpent);
+                    ref result.childEntrySamplesSpent);
                 NoteChildEntrySearchStop(ref result, childEntry, childSearchStoppedUT, currentBody.Name);
 
                 if (TryEndAtGroundScanEnd(

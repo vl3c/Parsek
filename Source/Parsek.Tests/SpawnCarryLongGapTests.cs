@@ -283,23 +283,37 @@ namespace Parsek.Tests
         [Fact]
         public void TotalSampleBudget_IsSharedByEveryConicOfOneRun()
         {
-            // The Minmus debris' carry meets the Mun many times; each conic's search is cheap,
-            // so only a total shared across the conics can run out.
+            // The Minmus debris' carry meets the Mun several times. The path is chaotic (the
+            // runtime's floating point picks the Mun phase whose path it is), so the bound is
+            // taken from the run itself: one sample short of what the whole carry spent stops
+            // it, although the per-conic budget is far above what any conic spent.
             BallisticStateVector start = StartState(Minmus9Debris(), KerbinMu, Minmus9DebrisEndUT);
             ExtrapolationLimits limits = ExtrapolationLimits.Default;
             limits.maxHorizonYears = (Minmus9LateSpawnUT - Minmus9DebrisEndUT) / BallisticExtrapolator.SecondsPerYear;
             limits.maxSoiTransitions = EscapeTrajectoryTerminal.SpawnCarryMaxSoiTransitions;
             limits.maxChildEntrySamples = EscapeTrajectoryTerminal.SpawnCarryMaxChildEntrySamples;
 
-            ExtrapolationResult unbounded = BallisticExtrapolator.Extrapolate(
-                start, KerbinSystem(0.0), limits, warnOnSubSurfaceStart: false, stopOnFinalConic: false);
-            Assert.False(unbounded.childEntrySearchIncomplete);
-            Assert.True(unbounded.segments.Count > 9, "segments=" + unbounded.segments.Count);
+            Dictionary<string, ExtrapolationBody> bodies = null;
+            ExtrapolationResult unbounded = default(ExtrapolationResult);
+            for (int i = 0; i < 24 && bodies == null; i++)
+            {
+                Dictionary<string, ExtrapolationBody> candidate = KerbinSystem(2.0 * Math.PI * i / 24.0);
+                ExtrapolationResult r = BallisticExtrapolator.Extrapolate(
+                    start, candidate, limits, warnOnSubSurfaceStart: false, stopOnFinalConic: false);
+                if (!r.childEntrySearchIncomplete && r.segments.Count >= 4 && r.childEntrySamplesSpent > 1)
+                {
+                    bodies = candidate;
+                    unbounded = r;
+                }
+            }
+            Assert.NotNull(bodies);
+            Assert.True(unbounded.childEntrySamplesSpent < limits.maxChildEntrySamples);
 
-            limits.maxTotalChildEntrySamples = 3000;
+            limits.maxTotalChildEntrySamples = unbounded.childEntrySamplesSpent - 1;
             ExtrapolationResult bounded = BallisticExtrapolator.Extrapolate(
-                start, KerbinSystem(0.0), limits, warnOnSubSurfaceStart: false, stopOnFinalConic: false);
+                start, bodies, limits, warnOnSubSurfaceStart: false, stopOnFinalConic: false);
             Assert.True(bounded.childEntrySearchIncomplete);
+            Assert.True(bounded.childEntrySamplesSpent <= limits.maxTotalChildEntrySamples);
             Assert.True(bounded.childEntrySearchStoppedUT > Minmus9DebrisEndUT
                 && bounded.childEntrySearchStoppedUT < Minmus9LateSpawnUT,
                 "stoppedUT=" + bounded.childEntrySearchStoppedUT);

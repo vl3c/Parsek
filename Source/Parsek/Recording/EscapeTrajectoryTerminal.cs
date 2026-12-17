@@ -351,7 +351,7 @@ namespace Parsek
             ParsekLog.Verbose(LogTag, string.Format(
                 CultureInfo.InvariantCulture,
                 "Spawn carry path computed: body={0} startUT={1:F3} spawnUT={2:F3} horizonUT={3:F3} " +
-                "terminalUT={4:F3} terminalBody={5} state={6} segments={7} searchIncomplete={8} failure={9} cached={10}",
+                "terminalUT={4:F3} terminalBody={5} state={6} segments={7} searchIncomplete={8} searchSamples={9} failure={10} cached={11}",
                 terminal.bodyName ?? "(null)",
                 startState.ut,
                 spawnUT,
@@ -361,6 +361,7 @@ namespace Parsek
                 result.terminalState,
                 result.segments?.Count ?? 0,
                 result.childEntrySearchIncomplete,
+                result.childEntrySamplesSpent,
                 result.failureReason,
                 carryPathCache.Count));
             return result;
