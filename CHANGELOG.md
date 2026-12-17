@@ -21,6 +21,11 @@ Not released yet.
 
 - **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.
 
+### Performance
+
+- **Fewer short freezes in flight in a big career:** Parsek no longer builds throwaway memory
+  for every recording on every frame. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+
 ---
 
 ## 1.0.5

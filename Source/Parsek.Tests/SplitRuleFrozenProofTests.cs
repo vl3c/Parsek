@@ -247,15 +247,43 @@ namespace Parsek.Tests
             {
                 var node = new ConfigNode("RECORDING_TREE");
                 tree.Save(node);
-                sb.Append(node.ToString()).Append('\n');
+                AppendNodeText(sb, node, "");
+                sb.Append('\n');
                 foreach (Recording rec in tree.Recordings.Values.OrderBy(r => r.RecordingId, StringComparer.Ordinal))
                 {
                     var traj = new ConfigNode("TRAJECTORY");
                     TrajectoryTextSidecarCodec.SerializeTrajectoryInto(traj, rec);
-                    sb.Append(rec.RecordingId).Append('\n').Append(traj.ToString()).Append('\n');
+                    sb.Append(rec.RecordingId).Append('\n');
+                    AppendNodeText(sb, traj, "");
+                    sb.Append('\n');
                 }
             }
             return sb.ToString();
+        }
+
+        /// <summary>Appends exactly the text ConfigNode.ToString() returns for
+        /// <paramref name="node"/> (stock ToStringRecursive: the name, " (id)" unless the id is
+        /// "", " // comment" when there is one, the braces, each value as "name = value" one tab
+        /// in, each child node recursively), into one builder. Stock builds the same text by
+        /// concatenating a new string per value, which is quadratic in the node's size and was
+        /// most of this class's time on the long trajectories.</summary>
+        internal static void AppendNodeText(StringBuilder sb, ConfigNode node, string indent)
+        {
+            sb.Append(indent).Append(node.name);
+            if (node.id != "") sb.Append(" (").Append(node.id).Append(')');
+            if (!string.IsNullOrEmpty(node.comment)) sb.Append(" // ").Append(node.comment);
+            sb.Append('\n').Append(indent).Append("{\n");
+            string inner = indent + "\t";
+            for (int i = 0; i < node.values.Count; i++)
+            {
+                ConfigNode.Value v = node.values[i];
+                sb.Append(inner).Append(v.name).Append(" = ").Append(v.value);
+                if (!string.IsNullOrEmpty(v.comment)) sb.Append(" // ").Append(v.comment);
+                sb.Append('\n');
+            }
+            for (int i = 0; i < node.nodes.Count; i++)
+                AppendNodeText(sb, node.nodes[i], inner);
+            sb.Append(indent).Append("}\n");
         }
 
         // Todo COMMITTED-ROW-IMMUTABILITY-GAPS: a save already at the pass's fixed point loads
@@ -272,21 +300,9 @@ namespace Parsek.Tests
         [InlineData(3)]
         public void FixedPointSave_ASecondPassLeavesEveryTreeByteEqual(int version)
         {
-            int fixtures = 0;
-            var moved = new List<string>();
-            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
-            {
-                OptimizerRepeatPassSweepTests.Reset();
-                if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
-                fixtures++;
-                RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), version);
-                CommittedListOptimizer.RunOptimizationPass();
-                string settled = SerializeCommittedTrees();
-                CommittedListOptimizer.RunOptimizationPass();
-                if (SerializeCommittedTrees() != settled)
-                    moved.Add(Path.GetFileName(saveDir));
-            }
-            OptimizerRepeatPassSweepTests.Reset();
+            Sweep sweep = SweepAt(version);
+            int fixtures = sweep.Fixtures;
+            IReadOnlyList<string> moved = sweep.Moved;
             Assert.True(fixtures >= 50, "fixtures=" + fixtures);
             Assert.True(moved.Count == 0, "a second pass changed the saved bytes of " + moved.Count
                 + " settled fixture(s) at version " + version + ": " + string.Join(", ", moved));
@@ -294,43 +310,110 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ the row pins
 
+        /// <summary>What one walk over the fixtures at a forced version gives every cell of this
+        /// class that reads that version: the rows after the first pass and after the second
+        /// (<see cref="RowsAfterPass"/>), and for versions 1 to 3 the fixtures whose serialized
+        /// trees the second pass changed. Strings and counts only, so no loaded recording
+        /// outlives the walk.</summary>
+        internal sealed class Sweep
+        {
+            internal int Fixtures;
+            internal IReadOnlyList<string> RowsAfterOnePass;
+            internal IReadOnlyList<string> RowsAfterTwoPasses;
+            internal IReadOnlyList<string> Moved;
+        }
+
+        private static readonly object SweepGate = new object();
+        private static readonly Dictionary<int, Sweep> Sweeps = new Dictionary<int, Sweep>();
+
+        /// <summary>The walk at <paramref name="forcedVersion"/>, run once per test process and
+        /// shared by the cells that read it. Each fixture is loaded fresh, forced, run through
+        /// the real pass, its rows read, its trees serialized (versions 1 to 3), run through a
+        /// second pass and read again: the same steps, in the same order, as
+        /// RowsAfterPass(version, 1), RowsAfterPass(version, 2) and the fixed-point walk each
+        /// took on its own. Reading rows or serializing changes no recording, so one walk gives
+        /// all three. A walk that throws is not kept, so every cell that reads it throws.</summary>
+        internal static Sweep SweepAt(int forcedVersion)
+        {
+            lock (SweepGate)
+            {
+                if (Sweeps.TryGetValue(forcedVersion, out Sweep done)) return done;
+                bool serialize = forcedVersion != SplitRuleV4.Version;
+                var once = new List<string>();
+                var twice = new List<string>();
+                var moved = new List<string>();
+                int fixtures = 0;
+                string root = OptimizerRepeatPassSweepTests.RepoRoot();
+                try
+                {
+                    foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+                    {
+                        OptimizerRepeatPassSweepTests.Reset();
+                        if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
+                        fixtures++;
+                        var before = new HashSet<string>(
+                            RecordingStore.CommittedRecordings.Select(r => r.RecordingId), StringComparer.Ordinal);
+                        RecordingOptimizer.ForceSplitRuleVersionForTesting(
+                            RecordingStore.CommittedRecordings.ToList(), forcedVersion);
+                        if (forcedVersion == SplitRuleV4.Version)
+                        {
+                            // Version 4 (current since build step 5; the hook keeps the cell independent of it), every
+                            // row pending as its first stamp leaves it, the commit's marker per tree.
+                            SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
+                            foreach (Recording r in RecordingStore.CommittedRecordings) r.SplitPending = true;
+                            foreach (RecordingTree t in RecordingStore.CommittedTrees) SplitRuleV4.MarkCommitEnds(t, null);
+                        }
+                        string header = "# " + saveDir.Substring(root.Length).TrimStart('/', '\\').Replace('\\', '/');
+                        CommittedListOptimizer.RunOptimizationPass();
+                        once.Add(header);
+                        once.AddRange(RowLines(before, forcedVersion));
+                        string settled = serialize ? SerializeCommittedTrees() : null;
+                        CommittedListOptimizer.RunOptimizationPass();
+                        twice.Add(header);
+                        twice.AddRange(RowLines(before, forcedVersion));
+                        if (serialize && SerializeCommittedTrees() != settled)
+                            moved.Add(Path.GetFileName(saveDir));
+                    }
+                }
+                finally
+                {
+                    OptimizerRepeatPassSweepTests.Reset();
+                }
+                var sweep = new Sweep
+                {
+                    Fixtures = fixtures,
+                    RowsAfterOnePass = once.AsReadOnly(),
+                    RowsAfterTwoPasses = twice.AsReadOnly(),
+                    Moved = moved.AsReadOnly(),
+                };
+                Sweeps[forcedVersion] = sweep;
+                return sweep;
+            }
+        }
+
+        private static IEnumerable<string> RowLines(HashSet<string> before, int forcedVersion)
+        {
+            return RecordingStore.CommittedRecordings
+                .Select(r => string.Join("|",
+                    r.TreeId ?? "",
+                    before.Contains(r.RecordingId) ? r.RecordingId : "new",
+                    r.StartUT.ToString("R", CultureInfo.InvariantCulture),
+                    r.EndUT.ToString("R", CultureInfo.InvariantCulture),
+                    r.SegmentRole ?? "")
+                    + (forcedVersion == SplitRuleV4.Version ? (r.SplitPending ? "|pending" : "") + (r.SplitCommitEnd ? "|end" : "") : ""))
+                .OrderBy(l => l, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        /// <summary>Every fixture's rows after <paramref name="passes"/> (1 or 2) real passes at
+        /// the forced version, each fixture headed by its path.</summary>
         internal static List<string> RowsAfterPass(int forcedVersion, out int fixtures, int passes = 1)
         {
-            var lines = new List<string>();
-            fixtures = 0;
-            string root = OptimizerRepeatPassSweepTests.RepoRoot();
-            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
-            {
-                OptimizerRepeatPassSweepTests.Reset();
-                if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
-                fixtures++;
-                var before = new HashSet<string>(
-                    RecordingStore.CommittedRecordings.Select(r => r.RecordingId), StringComparer.Ordinal);
-                RecordingOptimizer.ForceSplitRuleVersionForTesting(
-                    RecordingStore.CommittedRecordings.ToList(), forcedVersion);
-                if (forcedVersion == SplitRuleV4.Version)
-                {
-                    // Version 4 (current since build step 5; the hook keeps the cell independent of it), every
-                    // row pending as its first stamp leaves it, the commit's marker per tree.
-                    SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
-                    foreach (Recording r in RecordingStore.CommittedRecordings) r.SplitPending = true;
-                    foreach (RecordingTree t in RecordingStore.CommittedTrees) SplitRuleV4.MarkCommitEnds(t, null);
-                }
-                for (int p = 0; p < passes; p++)
-                    CommittedListOptimizer.RunOptimizationPass();
-                lines.Add("# " + saveDir.Substring(root.Length).TrimStart('/', '\\').Replace('\\', '/'));
-                lines.AddRange(RecordingStore.CommittedRecordings
-                    .Select(r => string.Join("|",
-                        r.TreeId ?? "",
-                        before.Contains(r.RecordingId) ? r.RecordingId : "new",
-                        r.StartUT.ToString("R", CultureInfo.InvariantCulture),
-                        r.EndUT.ToString("R", CultureInfo.InvariantCulture),
-                        r.SegmentRole ?? "")
-                        + (forcedVersion == SplitRuleV4.Version ? (r.SplitPending ? "|pending" : "") + (r.SplitCommitEnd ? "|end" : "") : ""))
-                    .OrderBy(l => l, StringComparer.Ordinal));
-            }
-            OptimizerRepeatPassSweepTests.Reset();
-            return lines;
+            if (passes != 1 && passes != 2)
+                throw new ArgumentOutOfRangeException(nameof(passes), passes, "the shared walk reads one or two passes");
+            Sweep sweep = SweepAt(forcedVersion);
+            fixtures = sweep.Fixtures;
+            return new List<string>(passes == 1 ? sweep.RowsAfterOnePass : sweep.RowsAfterTwoPasses);
         }
 
         private static void AssertRowPins(int version, string file)

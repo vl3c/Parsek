@@ -22,7 +22,9 @@ concurrency:
 # takes as long as the slowest job instead of the sum of all:
 # - `tests` ("tests (C# IL graph)") builds Parsek and runs the compiled-IL
 #   architecture graph (and, on main, the metrics row);
-# - `xunit` ("tests (xUnit)") builds Parsek and runs the xUnit suite;
+# - `xunit` ("tests (xUnit)") builds Parsek, runs the xUnit suite and then
+#   prints the slowest tests and classes into the job summary
+#   (scripts/ci_test_timings.py, a report only);
 # - `harness` ("tests (harness N/3)") runs the stdlib-only harness Python
 #   suites in three shards by test class (scripts/ci_unittest_shard.py);
 # - `arch` ("tests (arch map)") runs the DLL-free architecture map;
@@ -244,13 +246,15 @@ jobs:
           retention-days: 14
 
   # The xUnit suite, in parallel with the IL graph above: same runner choice,
-  # its own build.
+  # its own build. The serial mono run takes tens of minutes on ubuntu-latest,
+  # so the limit leaves room above it; the Slowest tests step names where the
+  # time goes.
   xunit:
     name: tests (xUnit)
     needs: route
     if: needs.route.outputs.csharp != 'skip'
     runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       # Same readable refusal for a fork PR as the IL graph job.
       - name: Check ksp-refs access
@@ -288,10 +292,19 @@ jobs:
       - name: Install mono
         run: scripts/ci-install-mono.sh
 
+      # cloud-test.sh cds into the test output folder before it starts xunit,
+      # so the results path must be absolute.
       - name: Build + run xUnit suite
         env:
           KSPDIR: ${{ github.workspace }}/ksp-refs
-        run: scripts/cloud-test.sh
+        run: scripts/cloud-test.sh -xml "$RUNNER_TEMP/xunit-results.xml"
+
+      # Report only: the slowest tests and classes of the run above, in the
+      # job summary. A missing results file (the build failed) prints one line
+      # and passes; the step above already reds the job.
+      - name: Slowest tests
+        if: always()
+        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY"
 
   # The harness suites: stdlib-only Python, no KSP reference DLLs, no secrets.
   # Always on GitHub's hosted runners. harness/lib (about 6,000 tests, six and

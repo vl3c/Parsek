@@ -52,9 +52,33 @@ namespace Parsek.Tests
     /// (<see cref="ParsekScenarioOnLoadCharacterizationTests"/>) pins their order in source.</para>
     /// </summary>
     [Collection("Sequential")]
-    public partial class ParsekScenarioOnLoadStepOrderTests : IDisposable
+    public partial class ParsekScenarioOnLoadStepOrderTests
+        : IDisposable, IClassFixture<ParsekScenarioOnLoadStepOrderTests.SeamFixture>
     {
-        private const string HarmonyId = "parsek.tests.onload-step-order";
+        // The seams every test runs under (InstallSeams) are the same for every test, and
+        // patching then unpatching them was nine tenths of the class's time, so they are
+        // installed once for the class (SeamFixture, under SeamHarmonyId) and removed after its
+        // last test. A test's own extra patches go on the per-test instance (HarmonyId), applied
+        // after the seams as before, and are removed in Dispose.
+        private const string SeamHarmonyId = "parsek.tests.onload-step-order";
+        private const string HarmonyId = "parsek.tests.onload-step-order.test";
+
+        /// <summary>The class's seams, installed before its first test and removed after its
+        /// last (the Sequential collection runs no other class in between).</summary>
+        public sealed class SeamFixture : IDisposable
+        {
+            private readonly Harmony seams = new Harmony(SeamHarmonyId);
+
+            public SeamFixture()
+            {
+                InstallSeams(seams);
+            }
+
+            public void Dispose()
+            {
+                seams.UnpatchAll(SeamHarmonyId);
+            }
+        }
         private const string GoldenFile = "ParsekScenario.OnLoad.steps.txt";
 
         /// <summary>Methods skipped headless (Unity natives below them).</summary>
@@ -107,8 +131,9 @@ namespace Parsek.Tests
         private readonly Game priorGame;
         private readonly FlightDriver.StartupBehaviours priorStartup;
 
-        public ParsekScenarioOnLoadStepOrderTests()
+        public ParsekScenarioOnLoadStepOrderTests(SeamFixture seams)
         {
+            Assert.NotNull(seams);
             priorInitialLoadDone = (bool)StaticField("initialLoadDone").GetValue(null);
             priorLastOnSaveScene = (GameScenes)StaticField("lastOnSaveScene").GetValue(null);
             priorScene = HighLogic.LoadedScene;
@@ -120,7 +145,6 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
             StepRecorder.Steps = null;
-            InstallSeams();
         }
 
         public void Dispose()
@@ -654,7 +678,7 @@ namespace Parsek.Tests
             return found;
         }
 
-        private void InstallSeams()
+        private static void InstallSeams(Harmony harmony)
         {
             var transpiler = new HarmonyMethod(typeof(StepRecorder), nameof(StepRecorder.Transpile));
             foreach (MethodInfo method in OnLoadFlowMethods())

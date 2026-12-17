@@ -791,8 +791,21 @@ namespace Parsek.Tests
             return dir;
         }
 
+        // The production tree does not change while the suite runs, so the comment-stripped
+        // files are read once per process; each caller gets its own dictionary over the same
+        // strings, so the per-file results cached by text identity below are reused.
+        private static readonly object ProductionSourcesLock = new object();
+        private static Dictionary<string, string> productionSourcesOnce;
+
         /// <summary>Every production .cs file, comment-stripped, keyed by its path under Source/Parsek.</summary>
-        private static Dictionary<string, string> ProductionSources() => ProductionSources(SourceRoot());
+        private static Dictionary<string, string> ProductionSources()
+        {
+            lock (ProductionSourcesLock)
+            {
+                if (productionSourcesOnce == null) productionSourcesOnce = ProductionSources(SourceRoot());
+                return new Dictionary<string, string>(productionSourcesOnce, StringComparer.Ordinal);
+            }
+        }
 
         /// <summary>Every .cs file under <paramref name="dir"/> (bin/ and obj/ left out), read as
         /// the gate reads a checkout (LF text, comment-stripped), keyed by its relative path.</summary>
@@ -812,6 +825,104 @@ namespace Parsek.Tests
             return files;
         }
 
+        // The checker runs once per mutation (Checker_RedsOnEachMutation) over the whole tree,
+        // and a mutation changes one file. Every result below is a pure function of its input
+        // text, so it is cached by the text's identity (a file a mutation left alone is the same
+        // string instance; the renderer class is joined again only when one of its files
+        // changed, see Joined), so an unchanged text keeps its masked instance and with it the
+        // method lookups cached on that instance.
+        private sealed class Verdicts
+        {
+            internal readonly Dictionary<string, List<string>> ByKey = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, Verdicts> FileVerdicts =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, Verdicts>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, Verdicts> ArcFileVerdicts =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, Verdicts>();
+
+        private static List<string> PerFile(System.Runtime.CompilerServices.ConditionalWeakTable<string, Verdicts> table,
+            string key, string text, Func<KeyValuePair<string, string>, List<string>> verdict)
+        {
+            Verdicts v = table.GetValue(text, _ => new Verdicts());
+            lock (v)
+            {
+                if (!v.ByKey.TryGetValue(key, out List<string> found))
+                {
+                    found = verdict(new KeyValuePair<string, string>(key, text));
+                    v.ByKey[key] = found;
+                }
+                return found;
+            }
+        }
+
+        // The LF form of a text, by its identity; a text without a CR is its own LF form, so a
+        // file a mutation left alone keeps its instance and with it the per-file verdicts.
+        private sealed class NormalForm { internal string Text; }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, NormalForm> NormalForms =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, NormalForm>();
+
+        private static string Normalized(string text)
+            => NormalForms.GetValue(text, t => new NormalForm
+            {
+                Text = t.IndexOf('\r') >= 0 ? SourceScanText.NormalizeLineEndings(t) : t,
+            }).Text;
+
+        // The masked form of a text, by its identity.
+        private sealed class MaskedForm { internal string Text; }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, MaskedForm> MaskedForms =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, MaskedForm>();
+
+        /// <summary><see cref="SourceScanText.StripCommentsAndMaskLiterals"/>, computed once per
+        /// text instance.</summary>
+        private static string Masked(string text)
+            => MaskedForms.GetValue(text, t => new MaskedForm { Text = SourceScanText.StripCommentsAndMaskLiterals(t) }).Text;
+
+        // The renderer class (its files joined in path order) and its masked form, by the
+        // identity of the joined files: a check whose mutation is in another file gets the
+        // instances of the last check that joined the same files. Bounded: a mutated join is
+        // seen once.
+        private sealed class JoinedClass
+        {
+            internal string[] Parts;
+            internal string Text;
+            internal string MaskedText;
+        }
+
+        private const int JoinedClassLimit = 4;
+        private static readonly List<JoinedClass> JoinedClasses = new List<JoinedClass>();
+
+        private static JoinedClass Joined(string[] parts)
+        {
+            lock (JoinedClasses)
+            {
+                foreach (JoinedClass j in JoinedClasses)
+                {
+                    if (j.Parts.Length != parts.Length) continue;
+                    bool same = true;
+                    for (int k = 0; k < parts.Length && same; k++) same = ReferenceEquals(j.Parts[k], parts[k]);
+                    if (same) return j;
+                }
+                string text = string.Concat(parts);
+                var made = new JoinedClass { Parts = parts, Text = text, MaskedText = Masked(text) };
+                JoinedClasses.Insert(0, made);
+                if (JoinedClasses.Count > JoinedClassLimit) JoinedClasses.RemoveAt(JoinedClasses.Count - 1);
+                return made;
+            }
+        }
+
+        // MethodBody / MethodParameters answers per masked text instance and name (null kept).
+        private sealed class MethodAnswers
+        {
+            internal readonly Dictionary<string, string> Bodies = new Dictionary<string, string>(StringComparer.Ordinal);
+            internal readonly Dictionary<string, string> Parameters = new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, MethodAnswers> MethodAnswersByText =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, MethodAnswers>();
+
         private static int Count(string text, string needle)
         {
             int n = 0;
@@ -821,11 +932,45 @@ namespace Parsek.Tests
             return n;
         }
 
+        private static bool IsAsciiWordChar(char c)
+            => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+
+        // Words and MemberReads count what their regexes count (kept below as the reference for
+        // a word that is not a plain identifier), by an ordinal scan: the regex interpreter took
+        // most of a check over the renderer class.
         private static int Words(string text, string word)
-            => Regex.Matches(text, @"(?<![A-Za-z0-9_])" + Regex.Escape(word) + @"(?![A-Za-z0-9_])").Count;
+        {
+            if (!Identifier.IsMatch(word))
+                return Regex.Matches(text, @"(?<![A-Za-z0-9_])" + Regex.Escape(word) + @"(?![A-Za-z0-9_])").Count;
+            // An identifier bounded on both sides cannot overlap another such match.
+            int n = 0;
+            for (int i = text.IndexOf(word, StringComparison.Ordinal); i >= 0;
+                 i = text.IndexOf(word, i + 1, StringComparison.Ordinal))
+            {
+                int end = i + word.Length;
+                if ((i == 0 || !IsAsciiWordChar(text[i - 1])) && (end >= text.Length || !IsAsciiWordChar(text[end])))
+                    n++;
+            }
+            return n;
+        }
 
         private static int MemberReads(string text, string member)
-            => Regex.Matches(text, @"\.\s*" + member + @"(?![A-Za-z0-9_])").Count;
+        {
+            if (!Identifier.IsMatch(member))
+                return Regex.Matches(text, @"\.\s*" + member + @"(?![A-Za-z0-9_])").Count;
+            // A match starts at a '.', which the member and the white space after the dot do
+            // not contain, so matches never overlap.
+            int n = 0;
+            for (int dot = text.IndexOf('.'); dot >= 0; dot = text.IndexOf('.', dot + 1))
+            {
+                int k = dot + 1;
+                while (k < text.Length && char.IsWhiteSpace(text[k])) k++;
+                if (k + member.Length > text.Length || string.CompareOrdinal(text, k, member, 0, member.Length) != 0) continue;
+                int end = k + member.Length;
+                if (end >= text.Length || !IsAsciiWordChar(text[end])) n++;
+            }
+            return n;
+        }
 
         /// <summary>The gate. Returns every violation; empty means the group reaches the draw
         /// only through the named functions.</summary>
@@ -835,16 +980,17 @@ namespace Parsek.Tests
             // The anchors below are LF text; a CRLF checkout reads the same.
             var files = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, string> kv in input)
-                files[kv.Key] = SourceScanText.NormalizeLineEndings(kv.Value);
+                files[kv.Key] = Normalized(kv.Value);
             string renderer = files[RendererMain];
-            string rendererClass = string.Concat(files
+            JoinedClass joined = Joined(files
                 .Where(kv => kv.Key.StartsWith(RendererDir + "/GhostTrajectoryPolylineRenderer", StringComparison.Ordinal))
-                .OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Value));
-            string maskedClass = SourceScanText.StripCommentsAndMaskLiterals(rendererClass);
+                .OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Value).ToArray());
+            string rendererClass = joined.Text;
+            string maskedClass = joined.MaskedText;
 
             int sig = renderer.IndexOf(ForwardSig, StringComparison.Ordinal);
             if (sig < 0) { bad.Add("forward pass not found"); return bad; }
-            string masked = SourceScanText.StripCommentsAndMaskLiterals(renderer);
+            string masked = Masked(renderer);
             int open = masked.IndexOf('{', sig);
             string maskedBody = SourceScanText.BraceMatchedBlock(masked, open);
             string body = renderer.Substring(open, maskedBody.Length);
@@ -1024,25 +1170,31 @@ namespace Parsek.Tests
             // 8. Files: steps 5 to 7's decisions are named only by their own file; the window
             // decisions only by DecideForwardRunWindow; the lookup only by its owners.
             foreach (KeyValuePair<string, string> kv in files)
+                bad.AddRange(PerFile(FileVerdicts, kv.Key, kv.Value, FileVerdict));
+            return bad;
+        }
+
+        // Step 8 for one file: what it reports depends only on the file's path and text.
+        private static List<string> FileVerdict(KeyValuePair<string, string> kv)
+        {
+            var bad = new List<string>();
+            if (LookupOwnerFiles.Contains(kv.Key))
+                foreach (Match st in MutableStatic.Matches(Masked(kv.Value)))
+                    bad.Add("mutable static in a lookup owner file " + kv.Key + ": " + st.Groups[1].Value);
+            if (kv.Key == "Display/MapLineGroups.cs") return bad;
+            foreach (string d in LaterDrawDecisions)
             {
-                if (LookupOwnerFiles.Contains(kv.Key))
-                    foreach (Match st in MutableStatic.Matches(SourceScanText.StripCommentsAndMaskLiterals(kv.Value)))
-                        bad.Add("mutable static in a lookup owner file " + kv.Key + ": " + st.Groups[1].Value);
-                if (kv.Key == "Display/MapLineGroups.cs") continue;
-                foreach (string d in LaterDrawDecisions)
-                {
-                    int allowed = LegClipCallers.TryGetValue(d, out KeyValuePair<string, string> caller) && caller.Key == kv.Key ? 1 : 0;
-                    if (Count(kv.Value, "MapLineGroups." + d) != allowed || (kv.Key == LookupFile && kv.Value.Contains(d)))
-                        bad.Add("draw decision named in " + kv.Key + ": " + d);
-                }
-                foreach (string d in WindowDecisions)
-                    if (Count(kv.Value, "MapLineGroups." + d) != (kv.Key == ForwardArcsFile ? 1 : 0))
-                        bad.Add("window decision named in " + kv.Key + ": " + d);
-                bool lookupOwner = kv.Key == LookupFile || kv.Key == RendererMain
-                    || kv.Key == "Controllers/ParsekFlight.cs" || kv.Key == "Controllers/ParsekTrackingStation.cs";
-                if (!lookupOwner && (kv.Value.Contains("MapGroupLookup") || kv.Value.Contains("MapGroupAnswer")))
-                    bad.Add("map group lookup named outside its owners: " + kv.Key);
+                int allowed = LegClipCallers.TryGetValue(d, out KeyValuePair<string, string> caller) && caller.Key == kv.Key ? 1 : 0;
+                if (Count(kv.Value, "MapLineGroups." + d) != allowed || (kv.Key == LookupFile && kv.Value.Contains(d)))
+                    bad.Add("draw decision named in " + kv.Key + ": " + d);
             }
+            foreach (string d in WindowDecisions)
+                if (Count(kv.Value, "MapLineGroups." + d) != (kv.Key == ForwardArcsFile ? 1 : 0))
+                    bad.Add("window decision named in " + kv.Key + ": " + d);
+            bool lookupOwner = kv.Key == LookupFile || kv.Key == RendererMain
+                || kv.Key == "Controllers/ParsekFlight.cs" || kv.Key == "Controllers/ParsekTrackingStation.cs";
+            if (!lookupOwner && (kv.Value.Contains("MapGroupLookup") || kv.Value.Contains("MapGroupAnswer")))
+                bad.Add("map group lookup named outside its owners: " + kv.Key);
             return bad;
         }
 
@@ -1128,7 +1280,7 @@ namespace Parsek.Tests
         private static void CheckArcWiring(string maskedClass, IReadOnlyDictionary<string, string> files, List<string> bad)
         {
             if (!files.TryGetValue(ArcPatchFile, out string patch)) { bad.Add("arc patch not found"); return; }
-            string maskedPatch = SourceScanText.StripCommentsAndMaskLiterals(patch);
+            string maskedPatch = Masked(patch);
             int cls = maskedPatch.IndexOf("internal static class GhostOrbitArcPatch", StringComparison.Ordinal);
             if (cls < 0) { bad.Add("GhostOrbitArcPatch not found"); return; }
             string arc = SourceScanText.BraceMatchedBlock(maskedPatch, maskedPatch.IndexOf('{', cls));
@@ -1144,15 +1296,7 @@ namespace Parsek.Tests
                     bad.Add("the arc Prefix names " + n + " outside the one bounds read");
             CheckArcPrefixReadsThePlan(arc, patch, bad);
             foreach (KeyValuePair<string, string> kv in files)
-            {
-                if (kv.Key == "Display/MapLineGroups.cs") continue;
-                if (Count(kv.Value, "MapLineGroups.ResolveGhostArcClip(") != (kv.Key == ForwardArcsFile ? 1 : 0))
-                    bad.Add("arc clip decision named in " + kv.Key);
-                if (Count(kv.Value, "MapLineGroups." + ArcPlan + "(") != (kv.Key == ArcPatchFile ? 1 : 0))
-                    bad.Add("arc draw decision named in " + kv.Key);
-                if (kv.Key != RendererMain && kv.Key != ArcPatchFile && kv.Value.Contains(ArcAnswer + "("))
-                    bad.Add("stored run answer read outside the arc Prefix: " + kv.Key);
-            }
+                bad.AddRange(PerFile(ArcFileVerdicts, kv.Key, kv.Value, ArcFileVerdict));
             if (Count(MethodBody(maskedClass, StockStay) ?? "", ArcFacts + "(pid)") != 1
                 || Count(maskedClass, ArcFacts + "(") != 2)
                 bad.Add(ArcFacts + ": expected one definition and one call in the renderer, from " + StockStay);
@@ -1226,6 +1370,20 @@ namespace Parsek.Tests
                 bad.Add("the seam bridges must skip a leg side the clip leaves undrawn (" + BridgeSide + ")");
         }
 
+        // The arc wiring's walk over every file, for one file.
+        private static List<string> ArcFileVerdict(KeyValuePair<string, string> kv)
+        {
+            var bad = new List<string>();
+            if (kv.Key == "Display/MapLineGroups.cs") return bad;
+            if (Count(kv.Value, "MapLineGroups.ResolveGhostArcClip(") != (kv.Key == ForwardArcsFile ? 1 : 0))
+                bad.Add("arc clip decision named in " + kv.Key);
+            if (Count(kv.Value, "MapLineGroups." + ArcPlan + "(") != (kv.Key == ArcPatchFile ? 1 : 0))
+                bad.Add("arc draw decision named in " + kv.Key);
+            if (kv.Key != RendererMain && kv.Key != ArcPatchFile && kv.Value.Contains(ArcAnswer + "("))
+                bad.Add("stored run answer read outside the arc Prefix: " + kv.Key);
+            return bad;
+        }
+
         // The arc Prefix after its plan (3.3, step 6 fix-up): what it samples, logs and taps is the
         // plan's window, never the bounds again; and its log lines build nothing on a frame that
         // prints nothing (composed keys built once per pid, formatters run only on a print). Since
@@ -1289,7 +1447,7 @@ namespace Parsek.Tests
         // log returns before it composes anything.
         private static void CheckLookupLogging(string lookup, List<string> bad)
         {
-            string masked = SourceScanText.StripCommentsAndMaskLiterals(lookup);
+            string masked = Masked(lookup);
             int plain = Regex.Matches(masked, @"ParsekLog\.Verbose\(").Count;
             int guarded = Regex.Matches(masked, @"if\s*\([^()]*ParsekLog\.IsVerboseEnabled\)\s*ParsekLog\.Verbose\(").Count;
             if (plain != guarded)
@@ -1365,10 +1523,128 @@ namespace Parsek.Tests
         /// <summary>The parameter list text of the method declared with this name, or null.</summary>
         private static string MethodParameters(string masked, string name)
         {
-            Match decl = Regex.Match(masked,
-                @"(?:private|internal|public|protected)\s[^;{}=()]*?(?<![A-Za-z0-9_])" + Regex.Escape(name) + @"\s*\(");
-            if (!decl.Success) return null;
-            int open = decl.Index + decl.Length - 1, depth = 0, i = open;
+            MethodAnswers a = MethodAnswersByText.GetValue(masked, _ => new MethodAnswers());
+            lock (a)
+            {
+                if (!a.Parameters.TryGetValue(name, out string found))
+                {
+                    found = MethodParametersUncached(masked, name);
+                    a.Parameters[name] = found;
+                }
+                return found;
+            }
+        }
+
+        // A declaration: a modifier, then no ; { } = ( ) up to the first identifier followed by
+        // its parenthesis. Between the modifier and that parenthesis no other parenthesis may
+        // stand, so the identifier is the one right before the first ( after the modifier:
+        // every match of this pattern names one method, and the first match for a name is the
+        // match Regex.Match(masked, modifier + "..." + name + "\\s*\\(") returns (a start inside
+        // an earlier match reaches the same parenthesis and so the same name).
+        private static readonly Regex AnyDeclaration = new Regex(
+            @"(?:private|internal|public|protected)\s[^;{}=()]*?(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*\(");
+
+        private static readonly Regex Identifier = new Regex(@"^[A-Za-z_]\w*$");
+
+        private sealed class DeclarationIndex
+        {
+            internal readonly Dictionary<string, KeyValuePair<int, int>> First =
+                new Dictionary<string, KeyValuePair<int, int>>(StringComparer.Ordinal);
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, DeclarationIndex> DeclarationIndexes =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, DeclarationIndex>();
+
+        private static DeclarationIndex BuildDeclarationIndex(string text)
+        {
+            var built = new DeclarationIndex();
+            bool ascii = true;
+            foreach (char c in text)
+                if (c > 127) { ascii = false; break; }
+            if (!ascii)
+            {
+                // Regex \w and \s take non-ASCII characters the scan below does not model.
+                foreach (Match m in AnyDeclaration.Matches(text))
+                    if (!built.First.ContainsKey(m.Groups[1].Value))
+                        built.First[m.Groups[1].Value] = new KeyValuePair<int, int>(m.Index, m.Length);
+                return built;
+            }
+            foreach (KeyValuePair<string, KeyValuePair<int, int>> m in ScanDeclarations(text))
+                if (!built.First.ContainsKey(m.Key))
+                    built.First[m.Key] = m.Value;
+            return built;
+        }
+
+        private static readonly string[] DeclarationModifiers = { "private", "internal", "public", "protected" };
+        private static readonly char[] DeclarationStops = { ';', '{', '}', '=', '(', ')' };
+
+        private static bool IsAsciiSpace(char c) => c == ' ' || (c >= '\t' && c <= '\r');
+
+        /// <summary>
+        /// The matches of <see cref="AnyDeclaration"/> over an ASCII text, in order, as (name,
+        /// (index, length)), found without the regex interpreter: at each modifier that is
+        /// followed by white space, the first of ; { } = ( ) after it must be the (, and the name
+        /// is the identifier right before it (white space between allowed). A start that does
+        /// not match moves on one character, a match moves past its (, as Regex.Matches does.
+        /// </summary>
+        private static IEnumerable<KeyValuePair<string, KeyValuePair<int, int>>> ScanDeclarations(string text)
+        {
+            int n = text.Length;
+            var next = new int[DeclarationModifiers.Length];
+            for (int m = 0; m < next.Length; m++) next[m] = text.IndexOf(DeclarationModifiers[m], StringComparison.Ordinal);
+            int pos = 0;
+            while (true)
+            {
+                int p = -1, which = -1;
+                for (int m = 0; m < next.Length; m++)
+                {
+                    if (next[m] >= 0 && next[m] < pos)
+                        next[m] = text.IndexOf(DeclarationModifiers[m], pos, StringComparison.Ordinal);
+                    if (next[m] >= 0 && (p < 0 || next[m] < p)) { p = next[m]; which = m; }
+                }
+                if (p < 0) yield break;
+                int q = p + DeclarationModifiers[which].Length;
+                int r = q < n && IsAsciiSpace(text[q]) ? text.IndexOfAny(DeclarationStops, q + 1) : -1;
+                if (r < 0 || text[r] != '(') { pos = p + 1; continue; }
+                int e = r;
+                while (e > q + 1 && IsAsciiSpace(text[e - 1])) e--;
+                int s0 = e;
+                while (s0 > q + 1 && IsAsciiWordChar(text[s0 - 1])) s0--;
+                // The identifier starts at a letter or _ (s0 - 1 is white space, never a word char).
+                if (s0 == e || char.IsDigit(text[s0])) { pos = p + 1; continue; }
+                yield return new KeyValuePair<string, KeyValuePair<int, int>>(
+                    text.Substring(s0, e - s0), new KeyValuePair<int, int>(p, r + 1 - p));
+                pos = r + 1;
+            }
+        }
+
+        /// <summary>The first declaration of <paramref name="name"/> in <paramref name="masked"/>:
+        /// its index and length as the per-name regex reads them. The whole text is indexed in
+        /// one pass the first time it is asked, so a name with no declaration costs a lookup,
+        /// not a scan of the text.</summary>
+        private static bool FindDeclaration(string masked, string name, out int index, out int length)
+        {
+            index = length = 0;
+            if (!Identifier.IsMatch(name))
+            {
+                Match decl = Regex.Match(masked,
+                    @"(?:private|internal|public|protected)\s[^;{}=()]*?(?<![A-Za-z0-9_])" + Regex.Escape(name) + @"\s*\(");
+                if (!decl.Success) return false;
+                index = decl.Index;
+                length = decl.Length;
+                return true;
+            }
+            DeclarationIndex idx = DeclarationIndexes.GetValue(masked, BuildDeclarationIndex);
+            if (!idx.First.TryGetValue(name, out KeyValuePair<int, int> at)) return false;
+            index = at.Key;
+            length = at.Value;
+            return true;
+        }
+
+        private static string MethodParametersUncached(string masked, string name)
+        {
+            if (!FindDeclaration(masked, name, out int declIndex, out int declLength)) return null;
+            int open = declIndex + declLength - 1, depth = 0, i = open;
             for (; i < masked.Length; i++)
             {
                 if (masked[i] == '(') depth++;
@@ -1382,10 +1658,33 @@ namespace Parsek.Tests
             typeof(MapGroupLookup).Assembly, typeof(int).Assembly, typeof(UnityEngine.Vector3).Assembly,
         };
 
+        // A type name's answer is fixed for the life of the process (the assemblies are loaded
+        // once); asking it again re-listed every type of three assemblies.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool?> ValueTypeNameAnswers =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, bool?>(StringComparer.Ordinal);
+
+        private static readonly Lazy<Type[]> TypeAssemblyTypes = new Lazy<Type[]>(() =>
+        {
+            var all = new List<Type>();
+            foreach (Assembly a in TypeAssemblies)
+            {
+                Type[] types;
+                try { types = a.GetTypes(); }
+                catch (ReflectionTypeLoadException e) { types = e.Types.Where(x => x != null).ToArray(); }
+                all.AddRange(types);
+            }
+            return all.ToArray();
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
+
         /// <summary>Whether a declared type's text names a value type; null when it cannot tell.</summary>
         internal static bool? IsValueTypeName(string type)
         {
             if (string.IsNullOrEmpty(type)) return null;
+            return ValueTypeNameAnswers.GetOrAdd(type, IsValueTypeNameUncached);
+        }
+
+        private static bool? IsValueTypeNameUncached(string type)
+        {
             if (type.StartsWith("(", StringComparison.Ordinal)) return true;
             if (type.EndsWith("[]", StringComparison.Ordinal)) return false;
             if (type.EndsWith("?", StringComparison.Ordinal)) return true;
@@ -1412,14 +1711,7 @@ namespace Parsek.Tests
                 }
                 name += "`" + arity.ToString(CultureInfo.InvariantCulture);
             }
-            var found = new List<Type>();
-            foreach (Assembly a in TypeAssemblies)
-            {
-                Type[] types;
-                try { types = a.GetTypes(); }
-                catch (ReflectionTypeLoadException e) { types = e.Types.Where(x => x != null).ToArray(); }
-                found.AddRange(types.Where(x => x.Name == name));
-            }
+            var found = TypeAssemblyTypes.Value.Where(x => x.Name == name).ToList();
             if (found.Count == 0) return null;
             if (found.All(x => x.IsValueType)) return true;
             if (found.All(x => !x.IsValueType)) return false;
@@ -1429,10 +1721,22 @@ namespace Parsek.Tests
         /// <summary>The body of the method declared with this name, or null.</summary>
         private static string MethodBody(string masked, string name)
         {
-            Match decl = Regex.Match(masked,
-                @"(?:private|internal|public|protected)\s[^;{}=()]*?(?<![A-Za-z0-9_])" + Regex.Escape(name) + @"\s*\(");
-            if (!decl.Success) return null;
-            int depth = 0, i = decl.Index + decl.Length - 1;
+            MethodAnswers a = MethodAnswersByText.GetValue(masked, _ => new MethodAnswers());
+            lock (a)
+            {
+                if (!a.Bodies.TryGetValue(name, out string found))
+                {
+                    found = MethodBodyUncached(masked, name);
+                    a.Bodies[name] = found;
+                }
+                return found;
+            }
+        }
+
+        private static string MethodBodyUncached(string masked, string name)
+        {
+            if (!FindDeclaration(masked, name, out int declIndex, out int declLength)) return null;
+            int depth = 0, i = declIndex + declLength - 1;
             for (; i < masked.Length; i++)
             {
                 if (masked[i] == '(') depth++;
