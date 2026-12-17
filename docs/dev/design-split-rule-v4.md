@@ -1358,7 +1358,7 @@ For an organized version-4 row (R-LATER, "Never"):
   inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
   pid, so a reader of the link never asks for a child with the same pid
   (`RecordingTree.ChildFliesVesselOn`). The load puts back the link version 1.0.5 dropped
-  (`SplitParentLinks.RestoreLostSwitchLinks`).
+  (`SplitParentLinks.RestoreLostSwitchLinks`), never on a row a supersede row names as replaced.
 - THE OLD TIP'S TERMINAL FIELDS ARE COMMIT EVIDENCE, NOT AN ENDING (revision 5, review answer 2a).
   Version 4's tier 2 reads them at that commit end; nothing that acts on an ending may. On a
   version-4 recording that has a chain successor (a later piece of its `ChainId`;

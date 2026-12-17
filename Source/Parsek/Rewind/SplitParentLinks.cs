@@ -422,14 +422,24 @@ namespace Parsek
         /// staging inside the row that the link had replaced (<see cref="LinkLostToAStaging"/>).
         /// Set only when exactly one such branch point lies at or after the row's recorded end,
         /// names the row as a parent and has a child in the tree; a row with a later chain piece
-        /// ends there instead. Any other disagreement stays as it is, with one Warn. Only the link
+        /// ends there instead. Any other disagreement stays as it is, with one Warn. A row that
+        /// <paramref name="supersedes"/> names as replaced keeps its link: its Re-Fly slot goes on in
+        /// the recording that replaced it, and a link would lead the slot past that one, close it and
+        /// reap its rewind point. The load that starts a Re-Fly installs the real rows only after its
+        /// trees, so nothing is repaired during it; a later load does. Only the link
         /// is written, in memory: no file is marked dirty, a flight that hangs under the wrong
         /// parent is not moved, and a second run finds nothing. Runs after sidecar hydration (it
         /// reads the recorded end) and before anything reads the tree. Returns the links set.
         /// </summary>
-        internal static int RestoreLostSwitchLinks(RecordingTree tree, string context)
+        internal static int RestoreLostSwitchLinks(RecordingTree tree, string context,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
         {
             if (tree?.Recordings == null || tree.BranchPoints == null) return 0;
+            if (RewindInvokeContext.Pending)
+            {
+                ParsekLog.Verbose(Tag, $"{context ?? "load"}: lost switch links not looked for, tree={tree.Id}: a Re-Fly is starting");
+                return 0;
+            }
 
             SortedDictionary<string, List<BranchPoint>> flownOn = null;
             for (int b = 0; b < tree.BranchPoints.Count; b++)
@@ -463,6 +473,13 @@ namespace Parsek
                 Recording rec = tree.Recordings[kv.Key];
                 string old = rec.ChildBranchPointId;
                 if (kv.Value.Exists(bp => string.Equals(bp.Id, old, StringComparison.Ordinal))) continue;
+                if (EffectiveState.IsSupersededByRelation(rec, supersedes))
+                {
+                    ParsekLog.Info(Tag,
+                        $"{context ?? "load"}: lost switch link left rec={kv.Key} tree={tree.Id} " +
+                        $"link={(string.IsNullOrEmpty(old) ? "none" : old)} reason=replaced-by-a-re-fly");
+                    continue;
+                }
                 bool lost = LinkLostToNothing(rec) || LinkLostToAStaging(tree, rec);
                 if (kv.Value.Count != 1 || !lost)
                 {

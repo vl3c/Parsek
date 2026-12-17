@@ -128,7 +128,7 @@ namespace Parsek
             SplitParentLinks.RepairStaleParents(tree, "TryRestorePendingTreeNode");
             // Version 1.0.5 dropped the link from a saved recording to the flight that flew its
             // ship on; put it back before anything reads the tree.
-            SplitParentLinks.RestoreLostSwitchLinks(tree, "TryRestorePendingTreeNode");
+            SplitParentLinks.RestoreLostSwitchLinks(tree, "TryRestorePendingTreeNode", Instance?.RecordingSupersedes);
 
             if (preserveDuringActiveRestore)
                 PendingTreeSlot.PreservePendingTreeFromSaveDuringActiveRestore(tree);
@@ -277,7 +277,7 @@ namespace Parsek
             SplitParentLinks.RepairStaleParents(tree, "TryRestoreActiveTreeNode");
             // Version 1.0.5 dropped the link from a saved recording to the flight that flew its
             // ship on; put it back before anything reads the tree.
-            SplitParentLinks.RestoreLostSwitchLinks(tree, "TryRestoreActiveTreeNode");
+            SplitParentLinks.RestoreLostSwitchLinks(tree, "TryRestoreActiveTreeNode", Instance?.RecordingSupersedes);
         }
 
         /// <summary>

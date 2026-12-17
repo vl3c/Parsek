@@ -284,7 +284,7 @@ namespace Parsek
                     SplitParentLinks.RepairStaleParents(tree, "LoadRecordingTrees");
                     // Version 1.0.5 dropped the link from a saved recording to the flight that flew its
                     // ship on; put it back before anything reads the tree.
-                    SplitParentLinks.RestoreLostSwitchLinks(tree, "LoadRecordingTrees");
+                    SplitParentLinks.RestoreLostSwitchLinks(tree, "LoadRecordingTrees", Instance?.RecordingSupersedes);
 
                     // Phase 8 review-pass-3: deferred co-bubble sweeps
                     // moved out of the per-tree loop. Cross-tree co-bubble
