@@ -5071,7 +5071,8 @@ range is PROPOSED, not measured). Owner, 2026-12-16: "we should keep the flames 
 around us up to 100x if there are up to 3, or at least up to 10x if there are many and performance
 could be bad".
 
-The rule, as a player meets it:
+The rule, as a player meets it (about 2.3 km is the proposed reach; no flight has measured its cost or
+its look yet):
 - The 4 nearest burning ghosts within about 2.3 km of the camera wear the full fire. Every other
   burning ghost whose model is drawn with its effects (out to 10 km) wears the faint glow.
 - This holds at every warp a ghost is drawn at. Up to 50x every ghost is drawn. Between 50x and 100x
@@ -5114,8 +5115,9 @@ As built:
   resolver (`GhostPlaybackEngine.NearWarpViewer.cs`): the watched ghost's transform still holds last
   frame's place, and in a near watch at 100x that is 2 s of flight behind, which made a stage beside
   it strobe above about 1150 m/s (review of PR #3278). A looped watched ghost is read on its own
-  clock, one held past its end where its hold draws it, one anchored to a live vessel where it
-  stands on that vessel; on a frame it has no place (it blew up, or nothing holds it yet) the near
+  clock, one held past its end where its hold draws it. The exception is a looped one anchored to a
+  live vessel: it is read from its transform, so from last frame's place (todo
+  NEAR-WARP-ANCHORED-WATCH-LAG); on a frame it has no place (it blew up, or nothing holds it yet) the near
   ghosts keep the answers they had. Without a watch the viewer is your ship. The detail level of a
   ghost between 50x and 100x is judged from the same place.
 - Near counts drawn moving timeline ghosts, burning or not. A hidden ghost's fire is never worked out,
@@ -5127,7 +5129,7 @@ As built:
   owner has the same lead. Warp rule: a near ghost leaves 15 per cent farther than it enters, and a
   fourth one has to stay for 10 frames before the three go.
 - Copied cameras. The depth and FX copies' far clip stays stock's until a ghost beyond it draws, then
-  reaches that ghost (`CopyFarClip`), so near fires cost what they did. The masking keeps stock's reach.
+  reaches that ghost (`CopyFarClip`), so near fires should cost what they did (not measured). The masking keeps stock's reach.
   The per-ghost velocity camera's stand-off is held at 300 m or less, so a far ghost's own occlusion
   keeps its texels.
 - Cost, proposed until lane GFR-1 has flown. Known from logs: 2 fires near 250 m cost 0.998 ms of main

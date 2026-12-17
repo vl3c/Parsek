@@ -1155,13 +1155,15 @@ namespace Parsek
             ApplyWarpCeiling();
 
             ParsekLog.VerboseRateLimited(DroneTag, "far-watch-tick",
-                FarWatchTransitions.FormatTickSummary(
+                $"{FormatTickLine()}", TickSummaryIntervalSeconds);
+        }
+
+        private string FormatTickLine()
+            => FarWatchTransitions.FormatTickSummary(
                     winTicks, winWrites, winSkips, winFloorClamps, winMaxDev, winHoldRenewals,
                     ghostDevMax, ghostDevSamples, ghostDevSkips)
-                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips)
-                    + FarWatchTransitions.FormatRecentreSuffix(winRecentres),
-                TickSummaryIntervalSeconds);
-        }
+                + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips)
+                + FarWatchTransitions.FormatRecentreSuffix(winRecentres);
 
         /// <summary>
         /// 6.3 step 6: the packed drone has no Krakensbane, so every physics tick, after the

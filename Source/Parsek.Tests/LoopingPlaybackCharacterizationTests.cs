@@ -286,7 +286,9 @@ namespace Parsek.Tests
             e.ghostStates[0] = PendingState(0);
             Run("warp-not-suppressed-pending", e, 0, LoopTraj("w"), Ctx(150, 1000f), false, false);
 
-            AssertGolden("2237A9A00CCC98B7", 40);
+            // The override that stands in for the Unity destroy also skips the name read of the
+            // object, so the two loaded cells run to the end of DestroyGhost: two lines each.
+            AssertGolden("5D03528FFE8CB6AB", 44);
         }
 
         [UnityEntryFact]

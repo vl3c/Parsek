@@ -426,7 +426,8 @@ namespace Parsek.Tests
             DateTime old = DateTime.UtcNow.AddHours(-2);
             string save = MakeFolder("p1", 40, 512, old);
             string point = Path.Combine(tempDir, "Rewatch", "p1");
-            var marker = new RewatchMarker { SaveFolder = "p1", ProcessSessionId = "p", StartedUtcTicks = DateTime.UtcNow.Ticks };
+            // A second back, see ReturnPoint_PrepareThenRestorePutsTheFolderBack.
+            var marker = new RewatchMarker { SaveFolder = "p1", ProcessSessionId = "p", StartedUtcTicks = DateTime.UtcNow.AddSeconds(-1).Ticks };
             Assert.Null(RewatchReturnPoint.Prepare(save, point, marker, null));
 
             string same = Path.Combine(save, "Parsek", "Recordings", "03", "r0003.prec");

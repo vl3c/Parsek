@@ -12,8 +12,22 @@ Not released yet.
 
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
+- **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
+  cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
+  the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
+
+### Space Center and career
+
+- **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
+  a reserved kerbal is also freed on time while you are in flight.
+
+### Performance
+
+- **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
+  every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 
 ---
 

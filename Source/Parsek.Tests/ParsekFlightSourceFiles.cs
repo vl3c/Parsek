@@ -71,6 +71,7 @@ namespace Parsek.Tests
             "ParsekFlightMergeFlow.cs",
             "ParsekFlightPostSwitchAutoRecord.cs",
             "ParsekFlightPlaybackHost.cs",
+            "ParsekFlightPlaybackHost.SeamHandover.cs",
             "ParsekFlightSpawnHost.cs",
             "ParsekFlightSplitBrancher.cs",
             "ParsekFlightSurfaceCapture.cs",
@@ -108,9 +109,7 @@ namespace Parsek.Tests
         internal static string ReadAll(string parsekSourceDir)
         {
             string dir = PartialClassSourceFiles.FamilyDir(parsekSourceDir, "ParsekFlight.cs", ModuleFolder);
-            return string.Join("\n", Paths(dir)
-                .Concat(ServicePaths(dir))
-                .Select(File.ReadAllText));
+            return SourceTextCache.ReadJoined(Paths(dir).Concat(ServicePaths(dir)), "\n");
         }
 
         /// <summary>
@@ -127,7 +126,7 @@ namespace Parsek.Tests
                 return ReadAll(Path.GetDirectoryName(path));
             if (string.Equals(name, ParsekFlightGhostPositionerSourceFiles.MainFileName, StringComparison.Ordinal))
                 return ParsekFlightGhostPositionerSourceFiles.ReadAll(Path.GetDirectoryName(path));
-            return File.ReadAllText(path);
+            return SourceTextCache.ReadAllText(path);
         }
     }
 }

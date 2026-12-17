@@ -48,9 +48,11 @@ namespace Parsek
         /// committed career) with the live UT here. When null, the cutoff (or the last
         /// action's UT) is the deadline clock, as before.
         /// </param>
+        /// <param name="timing">Optional: receives the time of the projection walk.</param>
         internal static void Recalculate(
             RecalculationModuleSet modules,
-            List<GameAction> actions, double? utCutoff = null, double? deadlineClockUT = null)
+            List<GameAction> actions, double? utCutoff = null, double? deadlineClockUT = null,
+            RecalculationTiming timing = null)
         {
             if (modules == null)
                 modules = new RecalculationModuleSet();
@@ -107,6 +109,7 @@ namespace Parsek
                 if (needsFloorPlans)
                     floorPlans = BuildReservedFloorPlans(modules, projectedTimeline, LedgerRowSet(actions), logPlans: true);
             }
+            timing?.Mark(RecalculationPhase.Project);
 
             // The Timeline's Funds / Science columns read each pool's balance after every row.
             List<IResourceModule> curveModules = CollectSpendableCurveModules(modules);

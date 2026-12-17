@@ -88,6 +88,40 @@ class FixtureFactsTests(unittest.TestCase):
         raw = il_method(ilgraph.parse_il(il), "Parsek.Sw", "Pick")
         self.assertEqual((raw["switchTargets"], raw["switchArms"], raw["branches"]), (2, 3, 1))
 
+    def test_only_the_compilers_string_handler_guard_is_not_a_decision(self):
+        attribute = ("  .custom instance void System.Runtime.CompilerServices."
+                     "InterpolatedStringHandlerAttribute::.ctor() = ( 01 00 00 00 )")
+        new = "newobj     instance void Parsek.%s::.ctor(int32,\n          int32,\n          string,\n          bool&)"
+        guard = ["ldloca.s   V_3", new % "Text", "stloc.s    V_2", "ldloc.s    V_3"]
+        plain = ["ldloca.s   V_3", new % "Plain", "stloc.s    V_2", "ldloc.s    V_3"]
+        bodies = {
+            # One `$"..."` text: the compiler's branch, and nothing the source decides.
+            "Guard": (guard + ["brfalse.s  IL_0010", "ret"], 0, 1),
+            # Two texts in one call, and the long form of the branch.
+            "Two": (guard + ["brfalse.s  IL_0010"] + guard + ["brfalse    IL_0020", "ret"], 0, 2),
+            # A `?:` in a hole and an `if` around the call are the source's own.
+            "Hole": (["ldarg.0", "brfalse    IL_0030"] + guard
+                     + ["brfalse.s  IL_0020", "ldarg.0", "brtrue.s   IL_0018", "ret"], 2, 1),
+            # The same shape over a type that is not a string handler.
+            "OtherType": (plain + ["brfalse.s  IL_0010", "ret"], 1, 0),
+            # The same constructor, then a test of something else.
+            "OtherLocal": (guard[:3] + ["ldloc.s    V_4", "brfalse.s  IL_0010", "ret"], 1, 0),
+            "Between": (guard[:3] + ["nop", "ldloc.s    V_3", "brfalse.s  IL_0010", "ret"], 1, 0),
+            "BranchTrue": (guard + ["brtrue.s   IL_0010", "ret"], 1, 0),
+            "Compared": (guard + ["ldc.i4.0", "ceq", "brfalse.s  IL_0010", "ret"], 1, 0),
+        }
+        il = test_semantic._class("Parsek.User", *(
+            test_semantic._method(name, body, params="bool a") for name, (body, _d, _g) in bodies.items()))
+        # The handler stands after its users, as it can in a real dump.
+        il += "\n".join([".class public sealed Parsek.Text", "       extends [mscorlib]System.ValueType", "{",
+                         attribute, "} // end of class Parsek.Text", ""])
+        il += test_semantic._class("Parsek.Plain")
+        parsed = ilgraph.parse_il(il)
+        for name, (_body, expected, guards) in bodies.items():
+            with self.subTest(method=name):
+                raw = il_method(parsed, "Parsek.User", name)
+                self.assertEqual((ilfacts.decisions(raw), raw["stringHandlerGuards"]), (expected, guards))
+
     def test_a_quoted_generated_name_keeps_its_angle_brackets(self):
         self.assertEqual(
             ilgraph.split_declaring("Parsek.EngineFxBuilder/'<>c'"),

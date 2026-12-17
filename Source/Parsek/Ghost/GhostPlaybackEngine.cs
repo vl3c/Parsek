@@ -190,16 +190,14 @@ namespace Parsek
             new List<DeferredStaleCleanup>();
 
         /// <summary>
-        /// One postponed stale cleanup. The chain inputs are the ones the loop computed for the
-        /// slot, so the chain bridge-hold decision sees the same continuation state it would
-        /// have seen in the loop (a continuation spawned later in the same loop pass must not
-        /// release the head a frame early).
+        /// One postponed stale cleanup. The continuation SLOT is the one the loop resolved; whether it
+        /// has a ghost is read when the cleanup runs, because the new piece's slot usually runs after the
+        /// old one's and builds its ghost later in the same loop pass.
         /// </summary>
         private struct DeferredStaleCleanup
         {
             public PlaybackCompletedEvent Completion;
             public int ChainNextIndex;
-            public bool ContinuationHasActiveGhost;
         }
 
         // Dedup: prevent completed events from firing every frame for past-end recordings.
@@ -733,14 +731,7 @@ namespace Parsek
             if (suppressGhosts && GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(
                     ctx.warpRate, traj, ctx.currentUT))
             {
-                if (ghostActive && state.ghost.activeSelf)
-                {
-                    state.ghost.SetActive(false);
-                    ResetGhostAppearanceTracking(state);
-                }
-                DestroyAllOverlapGhosts(i);
-                DropEndedUnbuiltGhostAtWarp(i, traj, f, ctx, state);
-                CountFrameSkip(GhostPlaybackSkipReason.WarpHidden);
+                HideEntryAtWarp(i, traj, f, ctx, state, ghostActive);
                 return;
             }
 
@@ -775,8 +766,9 @@ namespace Parsek
             // scans the whole committed list, so an ended slot with no ghost state, the common
             // case for most of a long career, skips it (todo PLAYBACK-MAINLOOP-COST-PER-RECORDING).
             int chainNextIndex = ResolveChainNextIndexForEntry(i, inRange, state);
-            bool continuationHasActiveGhost = chainNextIndex >= 0
-                && HasActiveGhost(chainNextIndex);
+            // Drawn, not only built: a next ghost still in its first-frame hide (a relative start,
+            // two frames or more) neither shadows nor releases the old one.
+            bool continuationIsDrawn = chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex);
             // Defensive: never shadow the watched head. WatchModeController
             // already coordinates the chain transition via its own destroy
             // path (`auto-followed during hold`) and only fires after the
@@ -802,7 +794,7 @@ namespace Parsek
             if (inRange
                 && (IsGhostHeld == null || !IsGhostHeld(i))
                 && ChainHandoffLogic.DecideShadow(
-                    chainNextIndex, continuationHasActiveGhost))
+                    chainNextIndex, continuationIsDrawn))
             {
                 ShadowChainHead(i, traj, ctx, state, ghostActive, chainNextIndex);
                 return;
@@ -849,7 +841,33 @@ namespace Parsek
             // postpone its cleanup to RunStalePastEndCleanupsAfterCompletionDelivery,
             // which re-evaluates it after FireDeferredFrameEvents in this same frame.
             ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state,
-                chainNextIndex, continuationHasActiveGhost);
+                chainNextIndex, continuationIsDrawn);
+        }
+
+        /// <summary>
+        /// The warp-hide exit of <see cref="UpdatePlaybackEntry"/>: hides the mesh, drops overlap copies and an
+        /// ended ghost that was never built, and runs the past-end cleanup for a ghost whose completion was
+        /// already sent. The caller returns after it, so without that step a ghost left for the next frame (a
+        /// chain bridge) kept its mesh for the rest of the warp (todo SEAM-DOUBLE-GHOST). A ghost whose
+        /// completion has not been sent is left to the past-end step, which runs once the hide lifts.
+        /// </summary>
+        internal void HideEntryAtWarp(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
+            FrameContext ctx, GhostPlaybackState state, bool ghostActive)
+        {
+            if (ghostActive && IsGhostMeshActive(state))
+            {
+                DeactivateGhostMesh(state);
+                ResetGhostAppearanceTracking(state);
+            }
+            DestroyAllOverlapGhosts(i);
+            DropEndedUnbuiltGhostAtWarp(i, traj, f, ctx, state);
+            if (ctx.currentUT > traj.EndUT && ghostStates.ContainsKey(i) && completedEventFired.Contains(i))
+            {
+                int chainNextIndex = ResolveChainNextIndexForEntry(i, inRange: false, state: state);
+                ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state, chainNextIndex,
+                    chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex));
+            }
+            CountFrameSkip(GhostPlaybackSkipReason.WarpHidden);
         }
 
         /// <summary>
@@ -1648,14 +1666,14 @@ namespace Parsek
                     ghostActive: state != null, hasPointData: false);
 
             int chainNextIndex = ResolveChainNextIndex != null ? ResolveChainNextIndex(index) : -1;
-            bool continuationHasActiveGhost = chainNextIndex >= 0 && HasActiveGhost(chainNextIndex);
             ApplyStalePastEndCleanupStep(index, traj, flags, currentUT, state,
-                chainNextIndex, continuationHasActiveGhost);
+                chainNextIndex, chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex));
             FireDeferredFrameEvents(out _, out _);
             RunStalePastEndCleanupsAfterCompletionDelivery(currentUT);
         }
 
         internal bool IsCompletionFiredForTesting(int index) => completedEventFired.Contains(index);
+        internal void MarkCompletionFiredForTesting(int index) => completedEventFired.Add(index);
 
         /// <summary>Has the slot's past-end completion fired (and not been re-armed by a rewind)?</summary>
         internal bool HasPastEndCompletionFired(int index) => completedEventFired.Contains(index);

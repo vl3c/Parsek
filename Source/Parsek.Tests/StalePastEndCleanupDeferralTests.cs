@@ -401,12 +401,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void FrameTail_ChainHead_BridgeDecisionUsesTheLoopTimeContinuationState()
+        public void FrameTail_ChainHead_BridgeDecisionUsesTheLoopTimeContinuationSlot()
         {
-            // A mid-chain head the policy leaves alive: the bridge-hold decision must use the
-            // continuation state the LOOP saw (so the head keeps the same-frame timing it had
-            // before the fix), not a post-loop recomputation. The resolver answers differently
-            // after delivery; only the loop-time answer (continuation #1, inactive) bridge-holds.
+            // The continuation SLOT is the one the loop resolved (a subscriber may commit or
+            // remove recordings); whether that slot has a ghost is read after delivery. The
+            // resolver answers differently after delivery; only the loop's slot #1 bridge-holds.
             var rec = MakeRecording();
             var engine = MakeEngine();
             engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
@@ -419,6 +418,231 @@ namespace Parsek.Tests
 
             Assert.True(engine.HasGhost(0));
             Assert.Contains(logLines, l => l.Contains("chain-bridge-hold: waiting for continuation slot #1"));
+        }
+
+        private static UnityEngine.GameObject FakeLoadedGhost()
+        {
+            var ghost = (UnityEngine.GameObject)FormatterServices.GetUninitializedObject(
+                typeof(UnityEngine.GameObject));
+            typeof(UnityEngine.Object).GetField("m_CachedPtr",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.SetValue(ghost, new IntPtr(1));
+            return ghost;
+        }
+
+        [Fact]
+        public void FrameTail_ContinuationSpawnsLaterInTheSeamFrame_OldGhostFreedThatFrame()
+        {
+            // Todo SEAM-DOUBLE-GHOST: the old piece's slot runs before the new piece's, so the loop
+            // sees a continuation with no ghost. The new ghost is built later in the same frame; the
+            // postponed cleanup must see it and free the old one, not open a bridge for it.
+            var rec = MakeRecording();
+            var engine = MakeEngine();
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
+            engine.IsGhostHeld = idx => false;
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+            engine.OnPlaybackCompleted += evt =>
+                engine.ghostStates[1] = new GhostPlaybackState { ghost = FakeLoadedGhost() };
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.0, queueCompletion: true);
+
+            Assert.False(engine.HasGhost(0));
+            Assert.True(engine.HasGhost(1));
+            Assert.DoesNotContain(logLines, l => l.Contains("chain-bridge-hold"));
+        }
+
+        [Fact]
+        public void FrameTail_WatchLeavesTheHeadInTheSeamFrame_OldGhostFreedThatFrame()
+        {
+            // The case of the played career (#304 -> #305, 18.8 s): the watch holds the old piece while
+            // its slot runs, and follows the new piece when that ghost is created, later in the frame.
+            var rec = MakeRecording();
+            var engine = MakeEngine();
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
+            int watched = 0;
+            engine.IsGhostHeld = idx => idx == watched;
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+            engine.OnPlaybackCompleted += evt =>
+            {
+                engine.ghostStates[1] = new GhostPlaybackState { ghost = FakeLoadedGhost() };
+                watched = 1;
+            };
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.0, queueCompletion: true);
+
+            Assert.False(engine.HasGhost(0));
+            Assert.True(engine.HasGhost(1));
+        }
+
+        [Fact]
+        public void FrameTail_WatchStaysOnTheHead_OldGhostKept()
+        {
+            var rec = MakeRecording();
+            var engine = MakeEngine();
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
+            engine.IsGhostHeld = idx => idx == 0;
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+            engine.OnPlaybackCompleted += evt =>
+                engine.ghostStates[1] = new GhostPlaybackState { ghost = FakeLoadedGhost() };
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.0, queueCompletion: true);
+
+            Assert.True(engine.HasGhost(0));
+        }
+
+        [Fact]
+        public void FrameTail_ContinuationBuiltButStillHidden_BridgeHoldsUntilItIsShown()
+        {
+            // A new piece that starts in a relative section stays hidden for at least two frames;
+            // freeing the old ghost in any of them would leave a frame with no ghost at all.
+            var rec = MakeRecording();
+            var engine = MakeEngine();
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
+            engine.IsGhostHeld = idx => false;
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+            engine.OnPlaybackCompleted += evt => engine.ghostStates[1] = new GhostPlaybackState
+                { ghost = FakeLoadedGhost(), deferVisibilityUntilPlaybackSync = true };
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.0, queueCompletion: true);
+
+            Assert.True(engine.HasGhost(0));
+            Assert.Contains(logLines, l => l.Contains("chain-bridge-hold"));
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.02, queueCompletion: false);
+            Assert.True(engine.HasGhost(0)); // the new ghost is still hidden in the second frame
+
+            engine.ghostStates[1].deferVisibilityUntilPlaybackSync = false;
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.04, queueCompletion: false);
+            Assert.False(engine.HasGhost(0));
+        }
+
+        [Fact]
+        public void FrameTail_ContinuationStaysHidden_BridgeEndsAfterItsSecond()
+        {
+            var rec = MakeRecording();
+            var engine = MakeEngine();
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
+            engine.ghostStates[1] = new GhostPlaybackState
+                { ghost = FakeLoadedGhost(), deferVisibilityUntilPlaybackSync = true };
+            engine.IsGhostHeld = idx => false;
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.0, queueCompletion: true);
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.9, queueCompletion: false);
+            Assert.True(engine.HasGhost(0));
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 102.1, queueCompletion: false);
+
+            Assert.False(engine.HasGhost(0));
+            Assert.Contains(logLines, l => l.Contains("chain-bridge-expired"));
+        }
+
+        [Fact]
+        public void FrameTail_ContinuationGoneByDelivery_BridgeStillHolds()
+        {
+            // The mirror: a continuation the loop saw drawn but a subscriber destroyed before the
+            // postponed cleanup leaves no ghost on screen, so the old one is bridged.
+            var rec = MakeRecording();
+            var engine = MakeEngine();
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = rec.VesselName };
+            engine.ghostStates[1] = new GhostPlaybackState { ghost = FakeLoadedGhost() };
+            engine.IsGhostHeld = idx => false;
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+            engine.OnPlaybackCompleted += evt => engine.ghostStates.Remove(1);
+
+            engine.RunPastEndFrameTailForTesting(0, rec, MakeFlags(rec), 101.0, queueCompletion: true);
+
+            Assert.True(engine.HasGhost(0));
+            Assert.Contains(logLines, l => l.Contains("chain-bridge-hold: waiting for continuation slot #1"));
+        }
+
+        // ---- the warp hide: a hidden slot still cleans up its ended ghost ----
+
+        private static FrameContext WarpCtx(double ut) => new FrameContext
+        {
+            currentUT = ut, warpRate = 100f, protectedIndex = -1, protectedLoopCycleIndex = -1
+        };
+
+        // The next frame starts with empty event lists, as UpdatePlayback's does.
+        private static void StartNextFrame(GhostPlaybackEngine engine, IPlaybackTrajectory traj,
+            TrajectoryPlaybackFlags flags)
+            => engine.RunPastEndFrameTailForTesting(99, traj, flags, 0.0, queueCompletion: false);
+
+        private GhostPlaybackEngine EngineWithBridgedGhost(out MockTrajectory traj, out TrajectoryPlaybackFlags flags)
+        {
+            traj = new MockTrajectory().WithTimeRange(0, 100);
+            traj.RecordingId = "rec-bridged";
+            traj.VesselName = "Bridged";
+            flags = new TrajectoryPlaybackFlags { recordingId = traj.RecordingId, chainEndUT = 500.0 };
+            var engine = MakeEngine();
+            engine.IsGhostHeld = idx => false;
+            engine.ResolveChainNextIndex = idx => idx == 0 ? 1 : -1;
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = "Bridged", ghost = FakeLoadedGhost() };
+            engine.RunPastEndFrameTailForTesting(0, traj, flags, 100.5, queueCompletion: true);
+            Assert.True(engine.HasGhost(0)); // bridged: the continuation has no ghost yet
+            StartNextFrame(engine, traj, flags);
+            logLines.Clear();
+            return engine;
+        }
+
+        [Fact]
+        public void WarpHide_BridgedGhostPastItsEnd_IsFreedWhenTheBridgeRunsOut()
+        {
+            GhostPlaybackEngine engine = EngineWithBridgedGhost(out var traj, out var flags);
+
+            engine.HideEntryAtWarp(0, traj, flags, WarpCtx(102.5), engine.ghostStates[0], ghostActive: false);
+
+            Assert.False(engine.HasGhost(0));
+            Assert.Contains(logLines, l => l.Contains("chain-bridge-expired"));
+            Assert.Contains(logLines, l => l.Contains("destroyed (stale past-end ghost (no longer held))"));
+        }
+
+        [Fact]
+        public void WarpHide_BridgedGhostPastItsEnd_IsFreedWhenTheContinuationIsDrawn()
+        {
+            GhostPlaybackEngine engine = EngineWithBridgedGhost(out var traj, out var flags);
+            engine.ghostStates[1] = new GhostPlaybackState { ghost = FakeLoadedGhost() };
+
+            engine.HideEntryAtWarp(0, traj, flags, WarpCtx(100.6), engine.ghostStates[0], ghostActive: false);
+
+            Assert.False(engine.HasGhost(0));
+            Assert.True(engine.HasGhost(1));
+        }
+
+        [Fact]
+        public void WarpHide_BridgedGhost_IsKeptWhileTheContinuationIsBuiltButHidden()
+        {
+            GhostPlaybackEngine engine = EngineWithBridgedGhost(out var traj, out var flags);
+            engine.ghostStates[1] = new GhostPlaybackState
+                { ghost = FakeLoadedGhost(), deferVisibilityUntilPlaybackSync = true };
+
+            engine.HideEntryAtWarp(0, traj, flags, WarpCtx(100.6), engine.ghostStates[0], ghostActive: false);
+            Assert.True(engine.HasGhost(0));
+
+            engine.HideEntryAtWarp(0, traj, flags, WarpCtx(102.5), engine.ghostStates[0], ghostActive: false);
+            Assert.False(engine.HasGhost(0)); // the bridge's second is over
+        }
+
+        [Theory]
+        [InlineData(true, true, 102.5)]   // the policy holds it (blocked spawn, watch)
+        [InlineData(false, false, 102.5)] // its completion has not been sent: the past-end step runs when the hide lifts
+        [InlineData(false, true, 99.0)]   // debris that died early, still inside its recording
+        public void WarpHide_KeepsAGhostThatIsNotDue(bool held, bool completed, double ut)
+        {
+            var traj = new MockTrajectory().WithTimeRange(0, 100);
+            traj.RecordingId = "rec-kept";
+            var flags = new TrajectoryPlaybackFlags { recordingId = "rec-kept", chainEndUT = 100.0 };
+            var engine = MakeEngine();
+            var held0 = new HashSet<int> { 0 };
+            engine.IsGhostHeld = idx => held0.Contains(idx);
+            engine.ghostStates[0] = new GhostPlaybackState { ghost = FakeLoadedGhost() };
+            if (completed)
+                engine.RunPastEndFrameTailForTesting(0, traj, flags, 100.5, queueCompletion: true);
+            StartNextFrame(engine, traj, flags);
+            if (!held) held0.Clear();
+
+            engine.HideEntryAtWarp(0, traj, flags, WarpCtx(ut), engine.ghostStates[0], ghostActive: false);
+
+            Assert.True(engine.HasGhost(0));
         }
 
         // ---- policy log honesty ----
