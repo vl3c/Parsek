@@ -158,20 +158,12 @@ namespace Parsek.Tests
                 string v = Path.Combine(dir, rec.RecordingId + "_vessel.craft");
                 string g = Path.Combine(dir, rec.RecordingId + "_ghost.craft");
                 if (!File.Exists(v) && !File.Exists(g)) continue;
-                try { RecordingSidecarStore.LoadSnapshotSidecarsFromPaths(rec, v, g); }
+                try { FixtureCorpus.LoadSnapshotSidecars(rec, v, g); }
                 catch (Exception) { }
             }
         }
 
-        internal static ConfigNode ScenarioAt(string saveDir)
-        {
-            ConfigNode root = ConfigNode.Load(Path.Combine(saveDir, "persistent.sfs"));
-            ConfigNode game = root?.GetNode("GAME") ?? root;
-            if (game == null) return null;
-            foreach (ConfigNode scen in game.GetNodes("SCENARIO"))
-                if (scen.GetValue("name") == "ParsekScenario") return scen;
-            return null;
-        }
+        internal static ConfigNode ScenarioAt(string saveDir) => FixtureCorpus.ScenarioNode(saveDir);
 
         internal static List<RecordingTree> Trees()
             => RecordingStore.CommittedTrees.GroupBy(t => t.Id).Select(g => g.First()).ToList();

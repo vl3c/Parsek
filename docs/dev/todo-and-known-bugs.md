@@ -35,6 +35,66 @@ Left open: a burn keeps the line. Samples under thrust are 0.28 s apart at the m
 
 ---
 
+## TEST-SUITE-SLOW-FIXTURE-SWEEPS: the xUnit suite grew from about 3 minutes to 13 on the PC CI runner in two weeks, and no output named the slow tests [FILED 2026-12-16 from a timed full run; OPEN, steps 1 and 2 of 4 done on branch `claude/project-thread-tzi2s5`; owner decisions taken 2026-12-16; tests, CI, medium]
+
+Measured on main `0df7ca53fa` in a cloud container, serial under mono: 49,974 tests, 32.5 minutes of test time. The 31 tests over 10 s take 74% of it; the 50 fixture-sweep classes (tests that reload every harness fixture save) take 76%. Slowest classes: `SplitRuleV4Phase0Tests` 577 s, `SplitRuleFrozenProofTests` 327 s, `SplitRuleV4FixtureAlignmentTests` 123 s, `MapGroupDrawGateTests` 112 s, `SplitRuleV4FactLayerPinTests` 90 s. The process peaked at 5.7 GB. The sweeps arrived with #3025, #3042, #3063 and #2976. The cloud CI job `tests (xUnit)` took 21 to 29 minutes against a 30-minute limit.
+
+Owner decisions (2026-12-16): agent sessions run only the test classes for the code they changed and CI runs the whole suite (`.claude/CLAUDE.md` "Post-change checklist" item 4); every CI run reports its slowest tests.
+
+Steps:
+
+1. ~~A slowest-tests report on every CI run and a higher cloud limit.~~ Done: `scripts/ci_test_timings.py` (xUnit XML or TRX; the totals, the tests over 10 s / 1 s / 0.1 s, the slowest tests and classes; report only, unit cells in `scripts/test_ci_test_timings.py`) runs after the xUnit step and writes the job summary, and the job's limit is 45 minutes.
+2. ~~Load the fixture saves once and share them across the sweep classes, and make the slowest gates cheaper.~~ Done, with no test removed, renamed or weakened (the test names of a full run before and after were compared). `FixtureCorpus` (`Source/Parsek.Tests/FixtureCorpus.cs`) parses each fixture save, trajectory and snapshot file once per test process and hands every caller a fresh copy; `SplitRuleFrozenProofTests` walks the fixtures once per forced version; `SourceTextCache` reads each mod source file once, `SourceScanText` strips a text once, the `MapGroupDrawGateTests` checker judges a file once per text, `GrepAuditTests`' managed fallbacks read the tree once and `ParsekScenarioOnLoadStepOrderTests` installs its seams once per class. Under mono's default collector the whole suite went from 1,932 s of test time to 926 s. `scripts/cloud-test.sh` now also sets `MONO_GC_PARAMS=nursery-size=64m,soft-heap-limit=3g` when the caller set none: mono's 4 MB default nursery was the largest single cost left, and with the shared caches the process peak had gone from 5.7 GB to 7.3 GB, against the 6 GB at which the PC runners are throttled. With the setting the same run takes 614 s of test time (662 s wall) and peaks at 5.2 GB. Still slow: `SplitRuleV4Phase0Tests` 223 s for 8 tests (most of it is the judging itself: R3 judges each line twice and R4 judges again per fence run), `SplitRuleFrozenProofTests` 42 s, `SplitRuleV4FactLayerPinTests` 40 s, `SplitRuleV4FixtureAlignmentTests` 32 s; 14 tests are over 10 s.
+3. A 10-second budget per test, with an allowlist of the tests pinned above it (the report's aggregate is the input; the `--budget` / `--allowlist` options are not built).
+4. Run the suite in several test processes, and run release.py's Debug and Release passes side by side.
+
+Also owed (owner approved): delete or merge the tests the 2026-09-14 test-quality audit (`docs/dev/test-quality-audit-2026-09-14.md`) marked `duplicate` or `vacuous` and that are still open.
+
+Seen while proving step 2 and not followed up: with any one of three changes planted in the mod (`BriefTouchdownMaxSeconds = 0`, `MaxMergeSplitRounds = 1`, the `WouldSplitRulesCutJoin` refusal removed from `CanAutoMerge`) the 19 fixture sweep classes stayed green, before and after this work alike. The rest of the suite was not run against them, so whether any test covers those three rules is open.
+
+---
+
+## SWITCH-LINK-LOST-AT-COMMIT: flying on with a ship from a saved mission leaves the saved recording without its link to the new one [FILED 2026-12-17, found by lane FW-24 while it was flown for `hitch-flags-garbage`; not caused by it]
+
+What: `FW-24-watch-coasts-to-switch-child` is red on one required line, `IsContinuationOwnershipLeaf: recording A ... switch-continuation branch point`. The watch itself works in all three acts: the ghost coasts and hands over, and every other pattern matches. Red on plain main c56d94b1c6 (run 2026-12-16_2332) and on the branch (run 2026-12-16_2311); last green 2026-12-03_2132.
+
+Why: the player flies on with a ship of a committed mission (Tracking Station Fly). The live tree is a copy of the committed one, and the live copy of the old recording gets the new `ChildBranchPointId`. At the commit `TreeCommitService.AppendLaterFlightsOfVersion4Rows` (#3060, 2026-12-06) keeps the committed old recording whole in place of the live copy (`keptWhole=1`), so the `VesselSwitchContinuation` branch point names the old recording as its parent, but the old recording no longer names the branch point. The produced save of 2026-12-16_2311 holds exactly that pair.
+
+Effect: not yet proven beyond the missing line. To check first: the end spawn of the kept recording, the Re-Fly slot tip, the parent chosen for a third flight of the same ship, and the Missions rows.
+
+Fix (decided, own PR on branch `switch-link-at-commit`): at that commit the kept recording takes the link, only when it has none and only to the branch point that names it as parent; nothing else of it changes. The same rule at load for saves that already hold the pair.
+
+---
+
+## ~~PLAYBACK-FLAGS-GARBAGE-PER-FRAME~~: the playback flags pass built about 0.8 MB of garbage per frame in a 404-recording career [FILED and FIXED 2026-12-16 from the owner's Steam play log of 2026-12-16 (logs on the owner's PC, `logs/steam-play/2026-12-16_mun-horizon`), branch `hitch-flags-garbage` (1.0.6); xUnit `PlaybackFlagsPassAllocationTests`; not flown; playback, garbage, performance, medium]
+
+Seen: short freezes in flight that line up with garbage collections (KSP's mono stops the game for a whole collection). The per-frame pass `ParsekFlightPlaybackHost.ComputePlaybackFlags` runs over every committed recording, dormant ones included, and allocated for each of them.
+
+Measured by the test that now guards it, on mono 6.12 in Debug (the .NET Framework test host has no per-thread allocation counter, so on Windows the cells run the pass and check nothing about bytes), as bytes per frame before and after:
+
+- 400 synthetic dormant recordings: 829,520 -> 0.
+- The same 400 after a rewind, each ended at least once: 371,704 -> 0.
+- The owner's save of that day (404 recordings): 837,888 -> 856. After a rewind to its start: 82,232 -> 856.
+
+What allocated: a new flags array each frame; `skipReasonDetail` (a formatted sentence per skipped recording) and `segmentLabel` (a label per recording), which nothing in the mod read; the skip line's identity, key and message built before the on-change check dropped them; the timeline-inactive map rebuilt from scratch; the spawn gate's reason strings; `Guid.ToString("N")` and a normalizing copy of every launch guid compared; LINQ in the linked-old-tip check; the keys and closures of the pass's rate-limited summaries.
+
+Fix: the array is kept while the committed count holds and every element is written whole each pass, so a changed list shows nothing of the frame before; the two unread fields are gone; the log lines use the composed-key entry points of `ParsekLog` (same text, same on-change rule, same `| suppressed=N`); `EffectiveState.ComputeTimelineInactiveRecordingIds` answers the live lists from a cache keyed like the retired-ids cache plus the lists' identity and lengths; the reason and guid texts are memoized (bounded).
+
+In the same change:
+
+- The `OnSave: ...` line on the `Diagnostics` tag ends with `gc=N in S.Ss (R/min) managedHeap=XMB`: collections since the previous OnSave and the managed heap (`GcRateMeter`), so the next play log shows the rate over a flight.
+- `Ghost FX warp policy: ...` printed on every frame of a warp ramp (3,064 lines in that log). It now prints when what is drawn changes and when a rate holds for two frames; the text is unchanged.
+
+Left as is:
+
+- 856 bytes per frame remain on that save: one recording's `IsNonLeafInTree` safety-net line, formatted each frame and then dropped by the rate limit. A dropped log line still costs its string at that site, at `ShouldSuppressSpawnForChain`, the two keyed external-ghost lines, the Step-2 and predicted-tail lines and the rewind-suppression lift line; they belong to the logger change that follows.
+- The vessel pid cache is still dropped at the start of each frame. It is a set cleared and refilled in place, so it makes no garbage, and no single event was found that covers every way `FlightGlobals.Vessels` and the ghost map vessel set change, so keeping it across frames could not be shown correct.
+- The freeze itself is not proven gone: the numbers above are the pass in a test host, not a frame in KSP.
+
+---
+
+---
+
 ## ~~SEAM-DOUBLE-GHOST~~: at a piece change the old ghost outlived the new one, for a frame or for the whole warp [FILED and FIXED 2026-12-16 from the ghost hitch report, branch `hitch-double-ghost` (1.0.6); xUnit `StalePastEndCleanupDeferralTests`; no flight yet, lanes MRW-14 and FW-5 owed; ghosts, watch, low]
 
 What: the optimizer cuts one flight into chain pieces, and each piece has its own ghost. In the played career log of 2026-12-16 (17 watched piece changes) the old piece's ghost was never freed in the frame that drew the new one: 13 times it went 0.026 s or more later, and under 100x warp four stayed 3.6, 8.2, 10.4 and 18.8 s (#304, spawned over at 18:34:36.6, was freed at 18:34:55.4 with #305 and #306, when the warp fell under 50x).
@@ -51,7 +111,7 @@ Looked at for a reference to the freed ghost: the watch, far watch and map marke
 
 ---
 
-## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation; the rest of the walk and the crew-only crossings are open]
+## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation, and the flight clock passes crew assignment rows without one; the cost of the crossings that remain is open]
 
 What: while a rewatch or a warp runs past committed rows in FLIGHT, `CareerLedgerClockCursor` recalculates the whole ledger in one frame at each row it reaches (`ParsekFlight.RecalculateLedgerAtFlightClockCrossing`). Seen on a career of 1011 rows and 404 recordings: 23 crossings in one session, median 76 ms, 66 to 135 ms, by the KSP.log stamps.
 
@@ -65,7 +125,11 @@ Step 1 (this entry): the `RecalculateAndPatch complete` line ends with the elaps
 
 Fix, first part: the kerbals walks of one recalculation (projection, live walk, crew recompute) share one reading of the crew names (`KerbalsModule.ShareCrewNames`, opened by `LedgerOrchestrator.WalkLedgerAndReconcile`). It is dropped when the recalculation ends, because crew swaps and stand-in reverse maps edit snapshots in place and no version number moves; nothing between the three walks writes a snapshot or an EVA crew name. Headless, same probe, same 23 crossings, 9 repetitions: median 41 ms to 23 ms per crossing, 948 ms to 533 ms summed over the 23. The digest of every log line and of the whole career state after each recalculation (`CareerStateDump`: every module field, every ledger row, the orchestrator's statics) is the same before and after at all 23 crossings, and at every row of that ledger and of the committed career fixtures.
 
-Still open, in order: do not recalculate for a row whose UT changes nothing (an assignment); only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
+Fix, second part: the flight clock passes `KerbalAssignment` rows with no recalculation (`LedgerOrchestrator.ClockPassesCrewRowsOnly`, a delegate only the flight cursor gives `CareerLedgerClockCursor`; rule and the cases that keep the recalculation in `docs/parsek-game-actions-and-resources-recorder-design.md` 15.5). The earlier claim that a walk at an assignment changes nothing was wrong in one place, found by comparing whole states: the cutoff walk does not see a later committed death, so it gives that kerbal a slot, which the recompute marks gone and the game saves. Such a row keeps its recalculation (`KerbalsModule.ReachedAssignmentLeavesSlots`). The flight clock also got the crew hold release check the Space Center has, so a hold still ends on time with no row near it. A release whose recalculation throws is tried once, not every frame (it was 20 walks in 20 frames, at the Space Center and Tracking Station too), and again after another recalculation or at the next row. `CrewRowCrossingTests` flies each career twice, recalculating at every row and passing the crew rows, and compares the whole state. An incidental repair a recalculation made of other live drift (roster, tech, buildings) at such a row now waits for the next one.
+
+Headless, the 23 crossings of that session replayed through the real cursor: 19 pass in about 0.02 ms each and 4 still recalculate, 672 ms to 115 ms summed (on top of the first part). Over every row of that ledger (1063 clocks) 146 rows pass and the career state is the same after every one of them. In-game milliseconds are owed.
+
+Still open: the cost of the crossings that remain; only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
 
 ---
 

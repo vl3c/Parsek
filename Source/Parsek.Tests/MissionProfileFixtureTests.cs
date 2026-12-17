@@ -482,15 +482,7 @@ namespace Parsek.Tests
             => System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "harness", "fixtures", "saves"));
 
-        internal static ConfigNode ScenarioNode(string fixture)
-        {
-            ConfigNode root = ConfigNode.Load(System.IO.Path.Combine(FixtureRoot(), fixture, "persistent.sfs"));
-            ConfigNode game = root?.GetNode("GAME") ?? root;
-            if (game == null) return null;
-            foreach (ConfigNode scen in game.GetNodes("SCENARIO"))
-                if (scen.GetValue("name") == "ParsekScenario") return scen;
-            return null;
-        }
+        internal static ConfigNode ScenarioNode(string fixture) => FixtureCorpus.HarnessScenarioNode(fixture);
 
         internal static List<Mission> LoadMissions(ConfigNode scenario)
         {
@@ -533,18 +525,7 @@ namespace Parsek.Tests
             }
         }
 
-        internal static List<string> FixturesWithTrees()
-        {
-            var list = new List<string>();
-            foreach (string dir in System.IO.Directory.GetDirectories(FixtureRoot()))
-            {
-                string sfs = System.IO.Path.Combine(dir, "persistent.sfs");
-                if (System.IO.File.Exists(sfs) && System.IO.File.ReadAllText(sfs).Contains("RECORDING_TREE"))
-                    list.Add(System.IO.Path.GetFileName(dir));
-            }
-            list.Sort(StringComparer.Ordinal);
-            return list;
-        }
+        internal static List<string> FixturesWithTrees() => new List<string>(FixtureCorpus.FixturesWithTrees());
 
         // catches: a crash, a broken tiling, or a line set that drifted from the Missions tab's
         // vessel rows, on any committed fixture (section 11.2 sweep; counts report-only).

@@ -19,7 +19,13 @@ Not released yet.
 
 ### Space Center and career
 
-- **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.
+- **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
+  a reserved kerbal is also freed on time while you are in flight.
+
+### Performance
+
+- **Fewer short freezes in flight in a big career:** Parsek no longer builds throwaway memory
+  for every recording on every frame. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 
 ---
 

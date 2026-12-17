@@ -37,29 +37,15 @@ namespace Parsek.Tests.Analyzer
         public LedgerRecalculationCostProbe(ITestOutputHelper output)
         {
             this.output = output;
-            ResetAll();
+            CareerSaveFixture.Reset();
         }
 
         public void Dispose()
         {
-            ResetAll();
+            CareerSaveFixture.Reset();
             KspStatePatcher.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
-        }
-
-        private static void ResetAll()
-        {
-            ParsekLog.ResetTestOverrides();
-            ParsekLog.SuppressLogging = true;
-            RecordingStore.SuppressLogging = true;
-            GameStateStore.SuppressLogging = true;
-            KspStatePatcher.SuppressUnityCallsForTesting = true;
-            GameStateStore.ResetForTesting();
-            GameStateRecorder.ResetForTesting();
-            LedgerOrchestrator.ResetForTesting();
-            RecordingStore.ResetForTesting();
-            ParsekScenario.ResetInstanceForTesting();
         }
 
         [Fact]
@@ -75,7 +61,7 @@ namespace Parsek.Tests.Analyzer
             double[] clocks = (Environment.GetEnvironmentVariable("PARSEK_LEDGER_COST_UTS") ?? "")
                 .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(t => double.Parse(t, IC)).ToArray();
-            LoadCareer(save);
+            CareerSaveFixture.Load(save);
             bool everyRow = clocks.Length == 0;
             if (everyRow)
                 clocks = Ledger.Actions.Select(a => a.UT).Where(ut => ut > 0.0).Distinct().OrderBy(ut => ut).ToArray();
@@ -92,39 +78,13 @@ namespace Parsek.Tests.Analyzer
                 MeasureWholeCrossing(report, clocks);
                 MeasurePhases(report, clocks);
                 MeasurePieces(report);
+                MeasureFlightClock(report, clocks, save);
             }
 
             string results = Environment.GetEnvironmentVariable("PARSEK_LEDGER_COST_RESULTS");
             if (!string.IsNullOrEmpty(results))
                 File.WriteAllText(results, report.ToString());
             output.WriteLine(report.ToString());
-        }
-
-        private static void LoadCareer(string save)
-        {
-            AnalyzerModel model = SaveDirectoryLoader.Load(save, name => null);
-            ConfigNode root = ConfigNode.Load(Path.Combine(save, "persistent.sfs"));
-            ConfigNode game = root.GetNode("FLIGHTSTATE") != null ? root : root.GetNode("GAME");
-            ConfigNode scenario = game.GetNodes("SCENARIO").Single(n => n.GetValue("name") == "ParsekScenario");
-            var branchPoints = scenario.GetNodes("RECORDING_TREE").ToDictionary(
-                n => n.GetValue("id"), n => RecordingTree.Load(n).BranchPoints);
-            // Committed-list order is the save's tree order, as OnLoad adds them.
-            foreach (RecordingTree tree in model.Trees)
-            {
-                tree.BranchPoints = branchPoints[tree.Id];
-                RecordingStore.AddCommittedTreeForTesting(tree);
-                foreach (Recording rec in tree.Recordings.Values)
-                    RecordingStore.AddCommittedInternal(rec);
-            }
-
-            string gameState = Path.Combine(save, "Parsek", "GameState");
-            string events = Path.Combine(gameState, "events.pgse");
-            if (File.Exists(events))
-                GameStateStore.LoadEventsFromSaveNode(ConfigNode.Load(events));
-            foreach (string file in Directory.GetFiles(gameState, "baseline_*.pgsb").OrderBy(f => f, StringComparer.Ordinal))
-                GameStateStore.AddBaseline(GameStateBaseline.DeserializeFrom(ConfigNode.Load(file)));
-            LedgerOrchestrator.Initialize();
-            Assert.True(Ledger.LoadFromFile(Path.Combine(gameState, "ledger.pgld")), "the copied ledger did not load");
         }
 
         private static void Cross(double ut) =>
@@ -151,6 +111,56 @@ namespace Parsek.Tests.Analyzer
                     "digest ut={0:R} lines={1} chars={2} sha256={3} stateLines={4} stateSha256={5}",
                     ut, lines.Count, lines.Sum(l => l.Length), Digest(lines), state.Count, Digest(state)));
             }
+        }
+
+        /// <summary>The crossings as one flight through the real cursor: recalculating at every
+        /// row, then passing the crew rows. The lines of a crossing both make are compared.</summary>
+        private static void MeasureFlightClock(StringBuilder report, double[] clocks, string save)
+        {
+            double[] frames = clocks.OrderBy(ut => ut).ToArray();
+            var ms = new[] { new List<double>[frames.Length], new List<double>[frames.Length] };
+            var ran = new[] { new bool[frames.Length], new bool[frames.Length] };
+            var lines = new[] { new List<string>[frames.Length], new List<string>[frames.Length] };
+            for (int repetition = 0; repetition < Repetitions; repetition++)
+                for (int way = 0; way < 2; way++)
+                {
+                    CareerSaveFixture.Reset();
+                    CareerSaveFixture.Load(save);
+                    var run = new FlightClockRun { PassCrewRows = way == 1, ReleaseHolds = way == 1 };
+                    run.LoadAt(frames[0] - 1.0);
+                    ParsekLog.ClockOverrideForTesting = () => 1000.0;
+                    for (int i = 0; i < frames.Length; i++)
+                    {
+                        var said = new List<string>();
+                        ParsekLog.ResetRateLimitsForTesting();
+                        SetLines(said.Add, true);
+                        int before = run.Recalculated.Count + run.Released.Count;
+                        var watch = Stopwatch.StartNew();
+                        run.Frame(frames[i]);
+                        double elapsed = watch.Elapsed.TotalMilliseconds;
+                        if (repetition == 0)
+                        {
+                            ms[way][i] = new List<double>();
+                            ran[way][i] = run.Recalculated.Count + run.Released.Count > before;
+                            lines[way][i] = said.Select(RecalculationTimingText.Strip).ToList();
+                        }
+                        else ms[way][i].Add(elapsed);
+                    }
+                }
+            report.AppendLine("one flight over the crossings, ms per frame, median (every row | crew rows passed):");
+            double[] sums = { 0.0, 0.0 };
+            for (int i = 0; i < frames.Length; i++)
+            {
+                double a = Percentile(ms[0][i], 0.5), b = Percentile(ms[1][i], 0.5);
+                sums[0] += a;
+                sums[1] += b;
+                List<string> diff = ran[1][i] ? CareerStateDump.Diff(lines[0][i], lines[1][i]) : new List<string>();
+                report.AppendLine(string.Format(IC, "  ut={0:R} {1:F2} | {2:F3} {3}", frames[i], a, b,
+                    !ran[1][i] ? "passed" : diff.Count == 0 ? "recalculated, same lines" : "recalculated, other lines:"));
+                foreach (string line in diff.Take(8))
+                    report.AppendLine("      " + (line.Length > 400 ? line.Substring(0, 400) : line));
+            }
+            report.AppendLine(string.Format(IC, "  sum {0:F0} | {1:F0}", sums[0], sums[1]));
         }
 
         private static string Digest(List<string> lines)

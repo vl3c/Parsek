@@ -554,6 +554,43 @@ namespace Parsek
             return Math.Abs(currentLive - lastPatchedLive) <= epsilon;
         }
 
+        /// <summary>
+        /// Whether any live pool holds something other than what the last patch left there, so a
+        /// patch now would file a stock pool adjustment at this clock (or no patch has measured
+        /// the pool yet). A pool the game mode does not have, or one still loading, has not moved.
+        /// </summary>
+        internal static bool LivePoolsMovedSinceLastPatch()
+        {
+            var provider = LivePoolsMovedProviderForTesting;
+            if (provider != null)
+                return provider();
+            return !SuppressUnityCallsForTesting && ReadLivePoolsMoved();
+        }
+
+        internal static Func<bool> LivePoolsMovedProviderForTesting;
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ReadLivePoolsMoved()
+        {
+            return (Funding.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(Funding.Instance)
+                    && PoolMoved(StockPoolReference.Funds, Funding.Instance.Funds, 0.01))
+                || (ResearchAndDevelopment.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(ResearchAndDevelopment.Instance)
+                    && PoolMoved(StockPoolReference.Science, ResearchAndDevelopment.Instance.Science, 0.001))
+                || (Reputation.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(Reputation.Instance)
+                    && PoolMoved(StockPoolReference.Reputation, Reputation.Instance.reputation, 0.01));
+        }
+
+        /// <summary>Pure: <see cref="IsLiveUnchangedSinceLastPatch"/>, negated, over one pool's reference.</summary>
+        internal static bool PoolMoved(StockPoolReferenceState reference, double live, double epsilon)
+        {
+            return !IsLiveUnchangedSinceLastPatch(
+                live, reference.Initialized ? reference.LastWritten : double.NaN, false, epsilon);
+        }
+
         private static bool ResolveClockCrossingAuthorization(
             string resource, double currentLive, double lastPatchedLive, bool lastPatchClamped,
             double epsilon)
