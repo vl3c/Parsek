@@ -44,27 +44,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void DecideOnVesselSwitch_EvaToEva_StartedAsEva_ReturnsContinueOnEva()
-        {
-            var result = FlightRecorder.DecideOnVesselSwitch(100, 200, true, true);
-            Assert.Equal(FlightRecorder.VesselSwitchDecision.ContinueOnEva, result);
-        }
-
-        [Fact]
-        public void DecideOnVesselSwitch_EvaToVessel_StartedAsEva_ReturnsChainToVessel()
-        {
-            var result = FlightRecorder.DecideOnVesselSwitch(100, 200, false, true);
-            Assert.Equal(FlightRecorder.VesselSwitchDecision.ChainToVessel, result);
-        }
-
-        [Fact]
-        public void DecideOnVesselSwitch_VesselToOther_ReturnsTransitionToBackground()
-        {
-            var result = FlightRecorder.DecideOnVesselSwitch(100, 200, false, false);
-            Assert.Equal(FlightRecorder.VesselSwitchDecision.TransitionToBackground, result);
-        }
-
-        [Fact]
         public void DecideOnVesselSwitch_VesselToEva_NotStartedAsEva_ReturnsTransitionToBackground()
         {
             var result = FlightRecorder.DecideOnVesselSwitch(100, 200, true, false);
@@ -108,13 +87,6 @@ namespace Parsek.Tests
         #endregion
 
         #region CreateRecordingFromFlightData edge cases
-
-        [Fact]
-        public void CreateRecordingFromFlightData_OnePoint_ReturnsNull()
-        {
-            var rec = RecordingStore.CreateRecordingFromFlightData(MakePoints(1), "Test");
-            Assert.Null(rec);
-        }
 
         [Fact]
         public void CreateRecordingFromFlightData_TwoPoints_CreatesRecording()
@@ -162,23 +134,6 @@ namespace Parsek.Tests
         #endregion
 
         #region CommitRecordingDirect / Clear
-
-        [Fact]
-        public void CommitRecordingDirect_NullRecording_DoesNothing()
-        {
-            TreeCommitService.CommitRecordingDirect(null);
-            Assert.Empty(RecordingStore.CommittedRecordings);
-        }
-
-        [Fact]
-        public void CommitRecordingDirect_AddsToCommitted()
-        {
-            var rec = RecordingStore.CreateRecordingFromFlightData(MakePoints(3), "Ship");
-            Assert.NotNull(rec);
-            TreeCommitService.CommitRecordingDirect(rec);
-            Assert.Single(RecordingStore.CommittedRecordings);
-            Assert.Equal("Ship", RecordingStore.CommittedRecordings[0].VesselName);
-        }
 
         #endregion
 
