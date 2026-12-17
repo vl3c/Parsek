@@ -21,6 +21,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## GHOST-COAST-CHORD-BOB: in a rewatch the lander bobbed up and down beside the command ship after the undock in Mun orbit [FILED 2026-12-16 from the owner's Steam rewatch of "Mun 9 - CL2" (logs `logs/steam-play/2026-12-16_mun-horizon`, analysis `logs/analysis/2026-12-16_lander-bob`); FIXED 2026-12-16, branch `lander-bob` (1.0.6); design `docs/parsek-flight-recorder-design.md` 15.11; xUnit `CoastArcTests`; lane MRW-17 flown before and after; open until PR 3271 merges; playback, medium]
+
+Cause: after the undock the command ship's ghost `bce61cff` is recorded every 3.0 s and was drawn on the straight line between samples, which dips `g * dt^2 / 8` = 1.32 m below its orbit at 30 km over the Mun; the lander becomes a real vessel on its orbit at UT 3402967.12, so the pair moved 1.3 m against each other every 3 s. In the owner's career 103 of 404 recordings hold coast pairs that dip more than 0.5 m and 136 more than 0.1 m (worst 126 m, a 16 s gap over Kerbin); in the committed fixtures 90 and 97 of 375.
+
+Fix (playback only): `Trajectory/CoastArc.cs` draws a coast pair on the existing world Hermite (`TrajectoryMath.TryInterpolateWorldHermite`) with end velocities from the two positions and gravity. Hold-out over 30929 dropped samples of dense coasts thinned to 3 s: line p50 2.21 m, p99 21.1 m; arc p50 0.007 m, p99 1.10 m; the same Hermite with the RECORDED velocities p50 568 m, which is why `NormalPlaybackPointHermiteEnabled` stays off (the velocities are in the world axes of the recording moment, 232 of 343 groups inertial and 111 rotating). Gate: an ExoBallistic section's own samples, dip at least 2 cm, acceleration at the neighbouring samples within 10 percent of gravity; it keeps 90 percent (career) and 94 percent (fixtures) of the pairs and none where the arc is further off than the line by 0.1 m or more. Readers: the positioner and its LateUpdate, `TryResolvePointWorldPosition` (far watch), chain ghosts, and `RelativeAnchorResolver` for playback contexts; the recorder contexts keep the line, and `RelativeAnchorCoastArc` keeps the line for a Relative section whose offsets were measured from a ghost anchor on it; while that anchor does not resolve the question stays open and is asked again after 64 calls, then twice as many each time up to 4096, and at once when a reader's own resolve gets through (without that, up to 34 s on the wrong line and then a 1.33 m jump). The pair and its neighbours are read from the section's own samples, so an anchor-local offset at a shared UT in a flat point list is refused by its frame. An anchor resolve on a coast pair now allocates nothing (1384 bytes on the first version of this branch: eight body lookups and the `relative-anchor-live-bind` log line). `[GhostNearVessel]` (with `ghostRenderTracing`) measures a ghost against the real vessel beside it every frame; `harness/tools/ghost_near_vessel.py` reads the swing.
+
+Flown (MRW-17, `2026-12-16_1935` before, `2026-12-16_2002` after, both PASS): the bow of each 3 s pair against the real lander went from 1.31 m to 0.000 m (12 pairs), the largest radial step between two frames from 0.073 to 0.005 m at 1x and from 0.247 to 0.013 m at 10x; the lander itself moves on one orbit within 3 mm. One pair keeps its 0.90 m dip: the last one before the ship's own RCS push at 3403004.64, whose next samples do not measure as gravity.
+
+Leave-one-out on the career (every three consecutive samples of a coast section, the middle one predicted from its two neighbours, 36300 triples): line median 0.083 m, p95 8.35 m; with the arc and its gate 0.004 m, p95 0.114 m. One triple of the 20265 on the arc is worse than the line, by 0.07 m (`0acec76a`, a 0.16 m/s2 push just after the held-out sample, which over the doubled gap reads as 7 percent of gravity; with the sample present the gate refuses that pair, and the next one dips 9 mm).
+
+Left open: a burn keeps the line. Samples under thrust are 0.28 s apart at the median but up to 3.0 s, and 1626 ExoPropulsive pairs in 84 career recordings dip more than 0.5 m (worst 63.8 m around the Sun; up to 4.7 m in `bce61cff`'s own departure burns). Candidate for a follow-up, measured offline only: the same Hermite with the RECORDED velocities turned about the body axis into today's axes. The turn comes from the pair itself (mean of its two velocities against its chord, as a surface or as an inertial velocity), and a pair is used only when the two then agree within 9 percent of the velocity change. Leave-one-out over 4468 thrust triples: line median 0.69 m, p95 60.9 m; candidate 0.006 m, p95 0.54 m, none of the 3981 it uses worse than the line. It leaves the pair that holds that burn's engine cutoff on the line, about 3.6 m off (the engine runs for 0.59 s of its 1.60 s).
+
+---
+
+## FW5-MAP-CLOSED-BEFORE-WATCH-ENTRY: lane FW-5 closed the map a moment before its far watch was entered, so the line it requires never came [FILED 2026-12-17 from flight `2026-12-17_0206`, PARSEK-FAIL(expectations), flown for `lander-bob`, not caused by it; lane fixed the same day, re-flight owed; harness, low]
+
+`FarWatch op=start` answers at state Following, but `EnterWatchMode` runs some frames later. In `_0206` the seam closed the map at 04:07:38.642 and the watch was entered at .644, so `Watch camera map exit` (the first map close of a watch) had nothing to report. In the green `2026-12-17_0040` the watch was entered at 02:41:22.584 and the map closed at .918. The camera was right in both: the takeover carried 30.0 m, and the next map entry read `lastFlightViewDistance=30.0`.
+
+Fix: the lane runs on at 1x to UT 296373 between the start and the first map close, and the wait after the close ends at 296378. No change to the mod; the lane is to be flown again with this wait.
+
+---
+
 ## REENTRY-FIRE-300M-REACH: a separated stage's reentry flames went out at 300 m, and it vanished above 50x warp [FILED 2026-12-16 from the owner's watched Mun return; FIXED on branch `reentry-flame-reach` (PR #3278), FLOWN 2026-12-17: GFR-1, FXC-1 and MRW-5 green, the 2.3 km reach measured and kept; ghosts, medium]
 
 Seen: watching a ghost's reentry, the stage it had just dropped lost its flames. Owner, 2026-12-16: "we should keep the flames visible for vessels around us up to 100x if there are up to 3, or at least up to 10x if there are many and performance could be bad".
@@ -67,7 +89,7 @@ Fix: the spawn carry (`EscapeTrajectoryTerminal.ResolveAtUT`, used by the escape
 
 Not done: the two pieces are not put back into the owner's save 32 by this change; they spawn on his next load that runs the spawn (a rewind or a scene change past their recording end).
 
- a small part the player dropped on purpose (a heat shield, a lander's spare parts) had no recording, so it vanished from the replay [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (a Minmus rewatch; logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues`) and his ruling of 22:24Z ("always record a part you separate on purpose (staging or a decoupler)"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/parsek-flight-recorder-design.md` 3.3; xUnit `DebrisFilterTests`; lane DBR-1 live-proven `2026-12-17_1727`, RW-11 `2026-12-17_1729` green as the crash-fragment control (below); recording, debris, low]
+## ~~DEBRIS-ON-PURPOSE~~: a small part the player dropped on purpose (a heat shield, a lander's spare parts) had no recording, so it vanished from the replay [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (a Minmus rewatch; logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues`) and his ruling of 22:24Z ("always record a part you separate on purpose (staging or a decoupler)"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/parsek-flight-recorder-design.md` 3.3; xUnit `DebrisFilterTests`; lane DBR-1 live-proven `2026-12-17_1727`, RW-11 `2026-12-17_1729` green as the crash-fragment control (below); recording, debris, low]
 
 Seen: a dropped heat shield (HeatShield1, 0.1 t, one part) fell out of the replay at its separation: the debris size filter (`ParsekFlight.ShouldRecordDebris`: under 3 parts and under 0.5 t, no kerbal) skipped it like a crash fragment.
 
@@ -255,6 +277,8 @@ Three state keys in `GhostMapPresence.OrbitLines.cs` that held times as "F3" tex
 `MissionsWindowUI.GetMissionView` (`UI/MissionsWindowUI.ViewData.cs`) empties its caches on the first lookup of each frame, so while the window is open each drawn mission's structure, through-lines, composition, vessel rows and summary facts are built again every frame. The result changes only when the recordings, a name or the mission's own settings change.
 
 First step: measure the bytes and the time per frame with the window open on a career with many missions. If it matters, key the caches on what they read (`RecordingStore.StateVersion`, `DisplayNames.Version` and the mission's own state) instead of the frame number; a live flight's tree changes without a `StateVersion` step, so that case needs its own key.
+
+---
 
 ---
 

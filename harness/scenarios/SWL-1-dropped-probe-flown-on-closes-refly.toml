@@ -5,7 +5,11 @@ tier = "operator"
 # SWL-1 (todo SWITCH-LINK-LOST-AT-COMMIT): a lab and the probe it dropped in an earlier,
 # committed flight are each flown on from the Tracking Station; the probe docks back and is
 # committed. The probe's flight is now finished, so its Re-Fly offer must be gone.
-# AUTHORED 2026-12-17, NEVER FLOWN.
+# AUTHORED 2026-12-17. LIVE-PROVEN 2026-12-17: `2026-12-17_2051` PASS attempt 1 (193 s wall,
+# 6 recordings, mark `swl1-flown-on-1-<rp>-false`, both `takes its live copy's child link`
+# lines), on the fix of #3284 merged with #3291 (scratch d4205ef67f, DLL bdd928d1). The first
+# flight `2026-12-17_2021` was red on the spec's dock regex alone (it took a 32-hex child id,
+# the switch segment's id is a dashed GUID); widened in 770a86bef3.
 #
 # THE DEFECT (version 1.0.5). The commit of a later flight put the committed recording of the
 # ship back in place of its live copy and lost the link to the new flight
@@ -49,13 +53,13 @@ tier = "operator"
 # is 1x by mission policy. (5) none. (6) the dock budget (900 s) and its no-progress watchdog fail a doomed dock fast;
 # retry `once`. (7) count {5,6}: the lab and the tender, a second flight of each, the docked
 # pair, plus one piece a split may add. (8) operator until green (expected about 260 s).
-# (9) flight_efficiency.py after the first green flight.
+# (9) flight_efficiency.py: 193 s wall on the first green flight, under the 260 s expected.
 # =====================================================================================
-description = "SWL-1: in low Kerbin orbit a probe tender separates from the lab (a two-slot rewind point) and the flight is committed with the tender's Re-Fly slot open; the lab and then the tender are flown on from the Tracking Station, the tender is docked back to the lab and committed, and its Re-Fly slot is closed (red before the SWITCH-LINK-LOST-AT-COMMIT fix, where it stayed open)."
+description = "LIVE-PROVEN 2026-12-17 (2026-12-17_2051). SWL-1: in low Kerbin orbit a probe tender separates from the lab (a two-slot rewind point) and the flight is committed with the tender's Re-Fly slot open; the lab and then the tender are flown on from the Tracking Station, the tender is docked back to the lab and committed, and its Re-Fly slot is closed (red before the SWITCH-LINK-LOST-AT-COMMIT fix, where it stayed open)."
 instanceProfile = "stock-minimal"
 tags = ["SWL-1", "switch-segment", "tracking-station-fly", "stock-click", "refly",
         "rewind-to-separation", "separation", "docking-port", "redock", "same-tree",
-        "mechjeb", "split-rule-v4", "scene-ts", "reading-run"]
+        "mechjeb", "split-rule-v4", "scene-ts", "reading-run", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/lab-lko-tender-rcs"

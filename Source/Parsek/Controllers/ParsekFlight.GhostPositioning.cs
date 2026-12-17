@@ -430,6 +430,21 @@ namespace Parsek
             return true;
         }
 
+        // FlightGlobals cannot initialize under xUnit; a test hands in the bodies instead.
+        internal static List<CelestialBody> PlaybackBodiesForTesting;
+
+        /// <summary>The bodies a ghost placement reads.</summary>
+        internal static List<CelestialBody> PlaybackBodies()
+        {
+            return PlaybackBodiesForTesting ?? ReadLiveBodies();
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static List<CelestialBody> ReadLiveBodies()
+        {
+            return FlightGlobals.Bodies;
+        }
+
         /// <summary>
         /// The body lookup the relative-anchor hosts share: the first live
         /// <c>FlightGlobals.Bodies</c> entry named <paramref name="bodyName"/>
@@ -446,12 +461,36 @@ namespace Parsek
 
             try
             {
-                return FlightGlobals.Bodies?.Find(b => b != null && b.name == bodyName);
+                // Runs several times per anchor resolve, every frame: a plain loop, no predicate closure.
+                List<CelestialBody> bodies = PlaybackBodies();
+                for (int i = 0; bodies != null && i < bodies.Count; i++)
+                {
+                    CelestialBody candidate = bodies[i];
+                    if (candidate != null && candidate.name == bodyName)
+                        return candidate;
+                }
+                return null;
             }
             catch (TypeInitializationException)
             {
                 return null;
             }
+        }
+
+        /// <summary>The coast arc's body facts for a playback anchor resolve (<see cref="CoastArc"/>).</summary>
+        internal static readonly CoastArcBodyLookup CoastArcBodies = TryReadCoastArcBody;
+
+        private static bool TryReadCoastArcBody(string bodyName, out CoastArcBody body)
+        {
+            CelestialBody live = FindBodyForAnchorResolver(bodyName);
+            body = live != null ? ReadCoastArcBody(live) : default(CoastArcBody);
+            return live != null;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static CoastArcBody ReadCoastArcBody(CelestialBody body)
+        {
+            return new CoastArcBody(body.position, body.gravParameter, body.angularVelocity);
         }
 
         internal static bool TryResolvePlaybackDistanceReferencePosition(

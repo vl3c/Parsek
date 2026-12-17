@@ -278,7 +278,8 @@ namespace Parsek
                     skipOrbitSegments: true,
                     recordingId: traj.RecordingId,
                     sectionIndex: splineSectionIdx,
-                    pointFrameSource: pointFrameSource);
+                    pointFrameSource: pointFrameSource,
+                    coastScope: CoastArcScope.ForSection(traj.TrackSections[splineSectionIdx]));
                 state.SetInterpolated(interpResult);
                 state.playbackIndex = absolutePlaybackIdx;
                 return;

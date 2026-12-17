@@ -127,7 +127,8 @@ namespace Parsek
                                 section.bodyFixedFrames,
                                 ref absoluteCachedIndex,
                                 playbackUT,
-                                out worldPos);
+                                out worldPos,
+                                coastScope: CoastArcScope.ForSection(section));
                             if (bodyFixedResolved && section.bodyFixedFrames.Count > 0)
                                 worldPos = TurnLoopWorldPositionBack(relativeTurnBack,
                                     section.bodyFixedFrames[0].bodyName, worldPos,
@@ -191,7 +192,8 @@ namespace Parsek
                                 bodyFixedFrames,
                                 ref sectionCachedIndex,
                                 playbackUT,
-                                out worldPos))
+                                out worldPos,
+                                coastScope: CoastArcScope.ForSection(section)))
                             return false;
                         if (bodyFixedFrames.Count > 0)
                             worldPos = TurnLoopWorldPositionBack(state, playbackUT, bodyFixedFrames[0].bodyName,
@@ -404,12 +406,13 @@ namespace Parsek
                 || string.Equals(candidate.bodyName, bodyName, StringComparison.Ordinal);
         }
 
-        bool TryResolvePointWorldPosition(
+        internal bool TryResolvePointWorldPosition(
             List<TrajectoryPoint> points,
             ref int cachedIndex,
             double targetUT,
             out Vector3d worldPos,
-            List<TrackSection> flatPointSections = null)
+            List<TrackSection> flatPointSections = null,
+            CoastArcScope coastScope = default(CoastArcScope))
         {
             worldPos = Vector3d.zero;
             if (points == null || points.Count == 0)
@@ -451,8 +454,9 @@ namespace Parsek
             if (t == 0f && before.ut == after.ut)
                 return TryResolveTrajectoryPointWorldPosition(before, out worldPos);
 
-            CelestialBody bodyBefore = FindBodyByNameOrNull(FlightGlobals.Bodies, before.bodyName);
-            CelestialBody bodyAfter = FindBodyByNameOrNull(FlightGlobals.Bodies, after.bodyName);
+            List<CelestialBody> bodies = ParsekFlight.PlaybackBodies();
+            CelestialBody bodyBefore = FindBodyByNameOrNull(bodies, before.bodyName);
+            CelestialBody bodyAfter = FindBodyByNameOrNull(bodies, after.bodyName);
             if (bodyBefore == null || bodyAfter == null)
                 return false;
 
@@ -462,6 +466,12 @@ namespace Parsek
                 after.latitude, after.longitude, after.altitude);
 
             worldPos = Vector3d.Lerp(posBefore, posAfter, t);
+            // The curve InterpolateAndPosition draws on the same pair.
+            if (coastScope.IsCoast && ReferenceEquals(bodyBefore, bodyAfter)
+                && IsCoastArcPair(coastScope, cachedIndex, before, after, bodyBefore)
+                && CoastArc.TryEvaluate(posBefore, posAfter, after.ut - before.ut, t,
+                    ParsekFlight.ReadCoastArcBody(bodyBefore), out Vector3d arcPosition))
+                worldPos = arcPosition;
             if (double.IsNaN(worldPos.x) || double.IsNaN(worldPos.y) || double.IsNaN(worldPos.z))
                 worldPos = posBefore;
             return true;

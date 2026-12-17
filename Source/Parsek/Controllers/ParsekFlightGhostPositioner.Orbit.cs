@@ -263,7 +263,8 @@ namespace Parsek
             string recordingId = null, int sectionIndex = -1,
             string pointFrameSource = "input",
             List<TrackSection> flatPointSections = null,
-            IPlaybackTrajectory coastTrajectory = null)
+            IPlaybackTrajectory coastTrajectory = null,
+            CoastArcScope coastScope = default(CoastArcScope))
         {
             // Check orbit segments first (unless suppressed for surface vehicles)
             if (!skipOrbitSegments && segments != null && segments.Count > 0)
@@ -314,7 +315,7 @@ namespace Parsek
 
             // Fall through to point-based interpolation
             InterpolateAndPosition(ghost, points, ref cachedIndex, targetUT, allowActivation, out interpResult,
-                recordingId, sectionIndex, pointFrameSource, flatPointSections);
+                recordingId, sectionIndex, pointFrameSource, flatPointSections, coastScope);
         }
 
         internal void ClearOrbitPlaybackCaches()
