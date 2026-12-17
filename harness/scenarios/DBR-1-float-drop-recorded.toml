@@ -2,8 +2,11 @@ schema = 1
 id = "DBR-1-float-drop-recorded"
 # =====================================================================================
 # DBR-1: A SMALL PIECE THE PLAYER DECOUPLED ON PURPOSE GETS ITS OWN DEBRIS RECORDING.
-# AUTHORED 2026-12-17, NEVER FLOWN. Todo DEBRIS-ON-PURPOSE (owner ruling 2026-12-12
-# 22:24Z: "always record a part you separate on purpose (staging or a decoupler)").
+# AUTHORED 2026-12-17. Todo DEBRIS-ON-PURPOSE (owner ruling 2026-12-12 22:24Z: "always
+# record a part you separate on purpose (staging or a decoupler)"). LIVE-PROVEN 2026-12-17 on
+# its first flight, `2026-12-17_1727` PASS attempt 1 (71 s wall): the float read
+# `parts=2 mass=0.463t ... separated on purpose - recorded`, summary `debris=1,
+# skippedTrivial=0, keptOnPurpose=1`.
 # =====================================================================================
 #
 # WHAT IT PROVES. The debris size filter (`ParsekFlight.ShouldRecordDebris`: no kerbal,
@@ -18,12 +21,14 @@ id = "DBR-1-float-drop-recorded"
 # chutes, but `psub-splashed` already drops pieces that small: PSUB-1 (build_psub_craft.py)
 # carries three pairs of FLOATS, each an EMPTY FL-T100 (fuelTankSmallFlat) on a TT-70
 # radial decoupler (radialDecoupler1-2). A TT-70 leaves with the part it holds, so one
-# float is 2 parts of 0.05 + 0.0625 = 0.1125 t (the part cfg masses build_psub_craft.py's
-# docstring tables; this spec takes them from there, it did not look them up) and no
-# command part: uncontrolled debris under both size limits. SUB-3's flight of 2026-11-20
-# (`2026-11-20_2149`) is the old rule's witness on this exact piece: its three float pairs
-# went (`DECOUPLE emitted: ... controlledChildren=0 debris=2` each) and none of the six
-# floats got a recording (PSUB-1 Debris 4 = the two Ore ballast pairs, over 0.5 t).
+# float is 2 parts and no command part. The first flight measured the piece at 0.463 t in
+# game, not the 0.11 t this spec first took from build_psub_craft.py's docstring table: the
+# fixture save stores the TT-70 at `mass = 0.400000006` (the table says 0.05) and the empty
+# FL-T100 at 0.0625, 0.4625 t together. Still under 0.5 t: uncontrolled debris under both
+# size limits. SUB-3's flight of 2026-11-20 (`2026-11-20_2149`) is the old rule's witness
+# on this exact piece: its three float pairs went (`DECOUPLE emitted: ...
+# controlledChildren=0 debris=2` each) and none of the six floats got a recording (PSUB-1
+# Debris 4 = the two Ore ballast pairs, over 0.5 t).
 #
 # THE FLIGHT, seam only (no autopilot, no stage list): load PSUB-1 afloat (UT 26.54),
 # start a fresh recording, press the Decouple button of float pair A's first TT-70
@@ -45,12 +50,11 @@ id = "DBR-1-float-drop-recorded"
 # The structure block (2 or 3 recordings, one `PSUB-1 Debris` recording, one JointBreak,
 # no rewind point) is REPORT-ONLY until a reading run.
 #
-# NOT VERIFIED WITHOUT A FLIGHT: that the debris vessel is named `PSUB-1 Debris` at the
-# breakup (SUB-3's saved debris recordings carry that name, the same vessel name read at
-# the same moment); that the TT-70 keeps persistentId 1700030868 on load (the fixture's
-# pids are the craft's baked ones, no collision expected); the mass's F3 digits (the
-# regex only asks for under 0.5 t); that the dwell to UT 32 is still ahead of the clock
-# after the load (ASR-8 waits to the same UT from the same 26.54 start).
+# READ ON THE FIRST FLIGHT (`2026-12-17_1727`): the debris vessel is named `PSUB-1 Debris`
+# at the breakup; the TT-70 kept persistentId 1700030868 on load (`Decouple fire recorded:
+# decoupler 'radialDecoupler1-2' pid=1700030868 events=1`); the mass is 0.463 t (the regex
+# only asks for under 0.5 t); the dwell to UT 32 was ahead of the clock (the DECOUPLE was
+# emitted at ut=27.92).
 #
 # FAST-LANE CHECKLIST. 1 Reuse: SUB-1..3 fly this host by autopilot and SUB-3 drops floats,
 # but its 245 s dive-and-rise drops them back to back under water with a ballast pair; a
@@ -63,10 +67,10 @@ id = "DBR-1-float-drop-recorded"
 # green flight.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-17, NEVER FLOWN (todo DEBRIS-ON-PURPOSE). On psub-splashed, one press of a TT-70's Decouple drops one PSUB-1 float (an empty FL-T100 on its decoupler: 2 parts, about 0.11 t, no command part), a piece the old debris size filter skipped. Gates the fired Decoupled event, the on-purpose ShouldRecordDebris line, the debris child recording for that piece and the breakup summary debris=1 skippedTrivial=0 keptOnPurpose=1; forbids errors and a skipped piece. Structure block report-only."
+description = "LIVE-PROVEN 2026-12-17 (`2026-12-17_1727`, todo DEBRIS-ON-PURPOSE). On psub-splashed, one press of a TT-70's Decouple drops one PSUB-1 float (an empty FL-T100 on its decoupler: 2 parts, 0.463 t measured, no command part), a piece the old debris size filter skipped. Gates the fired Decoupled event, the on-purpose ShouldRecordDebris line, the debris child recording for that piece and the breakup summary debris=1 skippedTrivial=0 keptOnPurpose=1; forbids errors and a skipped piece. Structure block report-only."
 instanceProfile = "stock-minimal"
 tags = ["DBR", "DBR-1", "debris", "decouple", "staging", "submarine", "water", "splashed",
-        "kerbin", "sandbox", "reading-run", "pending-flight"]
+        "kerbin", "sandbox", "reading-run", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/psub-splashed"
