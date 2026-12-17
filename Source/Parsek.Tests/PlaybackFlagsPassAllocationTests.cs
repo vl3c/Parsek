@@ -211,7 +211,10 @@ namespace Parsek.Tests
             for (int f = 0; f < frames; f++)
                 pass(RecordingStore.CommittedRecordings, ut += 0.02, null);
             long bytes = AllocatedBytes() - before;
-            Assert.Equal(new string[0], logLines.Skip(linesBefore));
+            // The slow-pass Warn reads the wall clock (over 250 ms on a busy machine), not what the
+            // pass decided or allocated, so it is not one of the lines this measurement forbids.
+            Assert.Equal(new string[0], logLines.Skip(linesBefore)
+                .Where(l => !l.Contains("[Diagnostics] Playback flags pass slow:")));
             return bytes / (double)frames;
         }
 
