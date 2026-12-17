@@ -4696,8 +4696,9 @@ Y1 replaces the sparks and the shell with stock's own effect, driven by the ghos
     (up to 2000 live particles, 600 to 4000 emitted a second, noise module, world-space
     simulation, one batched draw) and the shell, 4 `DrawMesh` passes over every mesh (4 x N draw
     calls a frame); the build combined every ghost mesh into one emission mesh.
-  - After, only for a ghost whose scalar is above 0 and within stock's reach of the camera (300 m,
-    or camera distance + 100), whether or not stock's own effect is on, then capped to the 4
+  - After, only for a ghost whose scalar is above 0 and within reach of the camera (stock's 300 m or
+    camera distance + 100 when measured; the near ghost range since 2026-12-16, see "Near ghosts
+    keep their fire" below), whether or not stock's own effect is on, then capped to the 4
     nearest (see "Y1 cap as built" below; uncapped when first built): no
     particles; one draw call per submesh with a material (about N) on the shared FX camera; one
     depth render of the ghost's box into its own depth texture at stock's occlusion size (512 px,
@@ -5028,7 +5029,10 @@ Y1 replaces the sparks and the shell with stock's own effect, driven by the ghos
 Y1 cap as built (2026-11-28, todo GHOST-REENTRY-FIRE-PERF; C# only; flown green 2026-11-28 run `2026-11-28_1853_PPS-20c-fire-cap`: 8 burning ghosts draw 4 sheaths and 4 glows, 8-ghost cost 0.87 to 0.93 ms).
 Owner ruling 2026-11-28 18:15, "Nearest 4, faint glow beyond": full fire on at most the 4 nearest
 burning ghosts within stock's fire range; every other burning ghost wears a cheap faint glow.
-- Range. Stock's own limit, already the gate: its FX camera's far clip,
+(The range half is replaced since 2026-12-16 by "Near ghosts keep their fire" below; the cap of 4
+and the glow stand.)
+- Range (until 2026-12-16; now the floor under the near ghost range, and still the masking's
+  reach). Stock's own limit, already the gate: its FX camera's far clip,
   `max(FXCamera.startFarClipPlane 300, FlightCamera.Distance + farClipPlaneBuffer 100)`
   (`GhostAeroFx.StockReach`, `WithinReach` counting the ghost's bounds radius). Stock has no other
   distance rule for the fire; the U8 sweep saw it on a booster 2.8 km off because that far plane
@@ -5061,6 +5065,95 @@ burning ghosts within stock's fire range; every other burning ghost wears a chea
   `overCap=` the rest and `glow=` the overCap plus outOfReach count, the `deltaMs` with 8 ghosts
   falls to about the 4-ghost figure (+0.75 to +0.9 ms), and the glow is visible but faint on the
   capped ghosts.
+
+Near ghosts keep their fire (2026-12-16, todo REENTRY-FIRE-300M-REACH; flown 2026-12-17 by lanes
+GFR-1, FXC-1 and MRW-5; GFR-1 measured the reach's cost). Owner, 2026-12-16: "we should keep the flames visible for vessels
+around us up to 100x if there are up to 3, or at least up to 10x if there are many and performance
+could be bad".
+
+The rule, as a player meets it (about 2.3 km is the reach; GFR-1 measured its cost, FXC-1 and MRW-5
+flew it in a near watch and a rewatch):
+- The 4 nearest burning ghosts within about 2.3 km of the camera wear the full fire. Every other
+  burning ghost whose model is drawn with its effects (out to 10 km) wears the faint glow.
+- This holds at every warp a ghost is drawn at. Up to 50x every ghost is drawn. Between 50x and 100x
+  the ghosts within about 2.3 km of your ship (of the watched ghost, while watching) stay drawn when
+  at most 3 of them are there; with 4 or more they are hidden, as before. Above 100x, and for ghosts
+  farther out than that above 50x, nothing changed: hidden.
+- The ghost you watch, and the other vessels of its looped mission, stay drawn at any warp, as before.
+
+What it replaces: of the ruling of 2026-11-28 18:15, "Nearest 4, faint glow beyond", the meaning of
+"beyond" (stock's 300 m or camera distance + 100 becomes the near ghost range when that is farther);
+of the 50x hide, the stretch from 50x to 100x for up to 3 near ghosts. It does not touch the ruling of
+2026-12-02 (steady effects show at every warp the ghost is drawn at), which already gives more than
+the "up to 10x if there are many" half asks: many ghosts burn up to 50x.
+
+Why distance. The played log (a far watch, 2026-12-16) has the separated stage going from `Draw` at
+253 m to `OutOfReach (fx=0.586 state=1.00 dist=303m reach=300m)` at 1x, before the 10x warp. Lane
+FXC-1's run of 2026-12-01 has the same switch on its booster (fx=1.000, 305 m). Gate by gate, for a
+stage burning near the viewer:
+
+| Gate | 1x | 10x | 50x | 100x |
+| --- | --- | --- | --- | --- |
+| Reach 300 m (`GhostAeroFx.StockReach`) | put it out | put it out | put it out | put it out |
+| Reach now (`GhostAeroFx.GhostReach`) | full fire to 2.3 km | same | same | same |
+| Nearest 4 (`SelectNearest`) | glow for the fifth on | same | same | same |
+| Steady effect gate (`SteadyFxSuppress`) | open | open | open | open |
+| Mesh hide (`GhostHide`, strictly above 50x) | open | open | open | hid it; open now for up to 3 near |
+| Visual range zones | fire and glow end at 10 km | same | same | same |
+
+A watch in an atmosphere is capped at 100x (design-far-watch.md 8.6), so 100x is also the most such a
+watch reaches. At 100x a separating stage is past 2.3 km within a fraction of a real second, so what
+the rule shows there is short; it lasts for pieces that stay close together.
+
+As built:
+- One number: `DistanceThresholds.GhostFlight.NearGhostRangeMeters` (2300, the physics bubble). It is
+  the fire's reach and the near range of the warp rule. A lane varies the fire's half through
+  `GhostAeroFxRenderer.FullFireReachOverrideForTesting`; there is no setting.
+- Measured from where the viewer is THIS frame. The fire reads the camera and the ghost's drawn
+  bounds in `LateUpdate` after both were placed. The warp rule runs before the ghosts are placed, so
+  it works out the watched ghost's place and every other ghost's at the frame's game time with one
+  resolver (`GhostPlaybackEngine.NearWarpViewer.cs`): the watched ghost's transform still holds last
+  frame's place, and in a near watch at 100x that is 2 s of flight behind, which made a stage beside
+  it strobe above about 1150 m/s (review of PR #3278). A looped watched ghost is read on its own
+  clock, one held past its end where its hold draws it. The exception is a looped one anchored to a
+  live vessel: it is read from its transform, so from last frame's place (todo
+  NEAR-WARP-ANCHORED-WATCH-LAG); on a frame it has no place (it blew up, or nothing holds it yet) the near
+  ghosts keep the answers they had. Without a watch the viewer is your ship. The detail level of a
+  ghost between 50x and 100x is judged from the same place.
+- Near counts drawn moving timeline ghosts, burning or not. A hidden ghost's fire is never worked out,
+  so burning ghosts cannot be counted while hidden, and a ghost flaring up would pop others out. Not
+  counted, because they keep their own rules: the watched ghost, its loop unit, its successor, a
+  coast's takeover, parked ghosts, looped copies and their debris.
+- Against flicker at the edges. Reach: a ghost that drew last frame leaves 5 per cent (at least 10 m)
+  farther than it enters. Nearest 4: the existing lead, now only for a ghost that drew in the frame before. Light: the
+  owner has the same lead. Warp rule: a near ghost leaves 15 per cent farther than it enters, and a
+  fourth one has to stay for 10 frames before the three go. This keeps a ghost sitting on a boundary
+  from blinking; it does not remove every flicker: a watched loop anchored to a live vessel is read
+  from last frame's place (todo NEAR-WARP-ANCHORED-WATCH-LAG), and a ghost that really goes out and
+  comes back goes and comes back (FXC-1's booster, 425 m at UT 73.5).
+- Copied cameras. The depth and FX copies' far clip stays stock's until a ghost beyond it draws, then
+  reaches that ghost (`CopyFarClip`); GFR-1's numbers below include the copies. The masking keeps stock's reach.
+  The per-ghost velocity camera's stand-off is held at 300 m or less, so a far ghost's own occlusion
+  keeps its texels.
+- Cost, measured by lane GFR-1 (`2026-12-17_1943`, stock-minimal, 1280x720, ghosts of 94 meshes at a
+  full scalar; `Fire reach case:` lines, `fireFullMs` the fire's share of a frame, `addedMs` what the
+  longer reach adds over the old 300 m one). One burning ghost: its fire costs 0.62 ms at 250 m, and
+  the longer reach adds 0.46 to 0.58 ms at 550, 1150, 1650 and 2200 m. Four burning ghosts: 3.98 ms
+  at 250 m, and the longer reach adds 3.06 to 4.47 ms at the same distances. So a fire past 300 m
+  costs about what the same fire costs inside it: the reach does not make a fire dearer, it lets up
+  to 4 fires burn that stock put out, and the cap of 4 bounds that. The 2300 m reach stays as built,
+  because a shorter trial reach saves nothing per fire, only the fires it puts out. Before, from logs:
+  0.998 ms with 2 fires near 250 m, 0.801 ms with one of them a glow. Not separated: the scene depth
+  pass out to 2.3 km is inside these numbers, not measured alone, and a slower machine than this PC
+  pays more per fire.
+- Logs. `Ghost aero FX frame` and `reentry sheath:` lines keep their form; `reach=` now reads the
+  ghosts' reach. New: `[Engine] near ghosts at warp: near=<n> limit=3 range=2300m <kept drawn|hidden>
+  warp=<r>x`, on a change, and `near ghosts at warp: rule off, warp=<r>x`.
+- Lanes for the 50x to 100x half: FXC-1's third leg (a near watch at 100x beside the dropped booster)
+  and MRW-5's long jump (a rewatch at 100x beside two stages dropped in space).
+- Tests: `GhostAeroFxCapTests` (the reach section, and the source check that the frame uses it),
+  `NearGhostWarpKeepTests`, `NearGhostWatchClockTests` (two ghosts side by side up to 9500 m/s at 40,
+  60 and 120 fps), `GhostFireReachTimingTests`.
 
 Condensation as built (2026-11-28, branch `p9-condensation`, no flight; xUnit
 `GhostAeroCondensationTests`). The white condensation of a fast craft in dense air needed no new

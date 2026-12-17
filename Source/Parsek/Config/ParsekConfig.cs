@@ -73,6 +73,19 @@ namespace Parsek
             internal const double FullFidelityRangeMeters = 10000.0;
 
             internal const double LoopFullFidelityMeters = FullFidelityRangeMeters;
+
+            /// <summary>
+            /// How far out a ghost counts as "around us" (owner words 2026-12-16; G.7 "Near
+            /// ghosts keep their fire" in docs/dev/design-part-ghost-parity.md): the reach of the
+            /// full reentry fire from the flight camera, and the range inside which a few ghosts
+            /// stay drawn between <see cref="WarpThresholds.GhostHide"/> and
+            /// <see cref="WarpThresholds.NearGhostHide"/>. The physics bubble, proposed and not
+            /// yet measured: lane GFR-1 times the fire with trial reaches from 350 m to this one
+            /// (<see cref="GhostAeroFxRenderer.FullFireReachOverrideForTesting"/>), and the
+            /// largest affordable one goes here. Nothing else states the number.
+            /// </summary>
+            internal const double NearGhostRangeMeters = PhysicsBubbleMeters;
+
             internal const double LoopSimplifiedMeters = 50000.0;
 
             /// <summary>
@@ -409,8 +422,8 @@ namespace Parsek
         /// Warp level above which a ghost's steady effects stop: engine flames and smoke, RCS
         /// jets, the reentry fire and glow, engine sound. Infinite: they show at every warp
         /// the ghost is drawn at (owner ruling 2026-12-02). An effect costs the same per real
-        /// frame at any warp, and above <see cref="GhostHide"/> only a watched or parked ghost
-        /// is drawn at all.
+        /// frame at any warp, and above <see cref="GhostHide"/> only a watched ghost, a parked
+        /// one and, up to <see cref="NearGhostHide"/>, a few near ones are drawn at all.
         /// </summary>
         internal const float SteadyFxSuppress = float.PositiveInfinity;
 
@@ -419,6 +432,17 @@ namespace Parsek
         /// last level where ghost meshes update often enough to be useful).
         /// </summary>
         internal const float GhostHide = 50f;
+
+        /// <summary>
+        /// Warp level up to which the moving ghosts within
+        /// <see cref="DistanceThresholds.GhostFlight.NearGhostRangeMeters"/> stay drawn past
+        /// <see cref="GhostHide"/> when they are at most <see cref="NearGhostKeepLimit"/>
+        /// (owner words 2026-12-16: "up to 100x if there are up to 3").
+        /// </summary>
+        internal const float NearGhostHide = 100f;
+
+        /// <summary>The most near ghosts that stay drawn above <see cref="GhostHide"/>.</summary>
+        internal const int NearGhostKeepLimit = 3;
     }
 
     /// <summary>

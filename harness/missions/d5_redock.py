@@ -10,7 +10,9 @@ two members of one tree - Parsek's two-parent Dock branch point.
 With ``startSeparated = true`` (LAB-13b) it boots on a pair the spec's own seam
 steps already split: it switches from the active half (named ``craftName``) to the
 nearest other loaded vessel, controls that one from its docking port, targets the
-nearest ``craftName`` and docks; the undock phase is never entered.
+nearest ``craftName`` and docks; the undock phase is never entered. With
+``startOnDockingHalf = true`` as well (SWL-1) the active vessel already is the half
+that docks, so there is no switch.
 
 A THIN shell: every decision is the pure ``mlib.rdock_decide`` (which delegates the
 DOCK phase to ``mlib.bdock_decide``) and ``mlib.evaluate_rdock_assertions``; the

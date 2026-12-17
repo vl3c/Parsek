@@ -194,6 +194,9 @@ required = [
   "\\[Rewatch\\] Return restore folder=b2-lko-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Jump arrived .*?\\[Rewatch\\] Jump arrived .*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
+  # The two stages dropped in space before the deorbit stay drawn beside the watched capsule while
+  # the long jump runs at 100x (todo REENTRY-FIRE-300M-REACH; one line per change).
+  "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?near ghosts at warp: near=[1-3] limit=3 range=[0-9]+m kept drawn warp=100x.*?\\[Rewatch\\] Jump arrived",
   # The camera frame hold (item 5): the drone's frame follows the watch camera mode, and stock's
   # own pick flips under it during the long jump (orbit, then the descent) without moving it.
   "\\[CameraFollow\\] far watch camera frame held: watchMode=(Free|HorizonLocked) autoMode=(FREE|ORBITAL) stockAutoMode=[A-Z]+ startFrame=(FREE|ORBITAL) startCarry=(True|False)",

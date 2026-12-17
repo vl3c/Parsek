@@ -43,7 +43,31 @@ Fix: the lane runs on at 1x to UT 296373 between the start and the first map clo
 
 ---
 
-## ~~DEBRIS-ON-PURPOSE~~: a small part the player dropped on purpose (a heat shield, a lander's spare parts) had no recording, so it vanished from the replay [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (a Minmus rewatch; logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues`) and his ruling of 22:24Z ("always record a part you separate on purpose (staging or a decoupler)"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/parsek-flight-recorder-design.md` 3.3; xUnit `DebrisFilterTests`; lane DBR-1 live-proven `2026-12-17_1727`, RW-11 `2026-12-17_1729` green as the crash-fragment control (below); recording, debris, low]
+## REENTRY-FIRE-300M-REACH: a separated stage's reentry flames went out at 300 m, and it vanished above 50x warp [FILED 2026-12-16 from the owner's watched Mun return; FIXED on branch `reentry-flame-reach` (PR #3278), FLOWN 2026-12-17: GFR-1, FXC-1 and MRW-5 green, the 2.3 km reach measured and kept; ghosts, medium]
+
+Seen: watching a ghost's reentry, the stage it had just dropped lost its flames. Owner, 2026-12-16: "we should keep the flames visible for vessels around us up to 100x if there are up to 3, or at least up to 10x if there are many and performance could be bad".
+
+Cause (`logs/steam-play/2026-12-16_mun-horizon/KSP.log`): the full fire reached as far as stock's own FX camera, max(300 m, camera distance + 100 m). Stage ghost #303 drew at 253 m (18:39:34.571) and read `OutOfReach (fx=0.586 state=1.00 dist=303m reach=300m)` at 18:39:36.891, at 1x; 10x was reached at 18:39:38.525. Lane FXC-1's archived run of 2026-12-01 shows the same switch on its booster (fx=1.000, 305 m). Warp puts no fire out by itself (owner ruling 2026-12-02), but above 50x the mesh hide takes every unwatched moving ghost, fire included.
+
+Fix: the near ghost range, one constant (`DistanceThresholds.GhostFlight.NearGhostRangeMeters`, 2300 m). Full fire for the nearest 4 burning ghosts inside it, the faint glow beyond; from 50x to 100x the moving ghosts inside it stay drawn while they are at most 3 (`GhostPlaybackEngine.NearWarpKeep.cs`). Hysteresis on the reach, the pick, the light and the warp rule. Rule, gate table and design: `docs/dev/design-part-ghost-parity.md` G.7 "Near ghosts keep their fire".
+
+Review 2026-12-16, fixed on the same branch: in a near watch at 100x the stage beside the watched ghost strobed. The warp rule took the watched ghost's place from its transform (last frame's) and the stage's from this frame's clock, and one physics tick is 2 s of flight at 100x. A probe of the rule at 1500 m/s and 60 fps: drawn on 31 of 180 frames with 61 on/off changes; after the fix 180 of 180 and none, also at 2200 and 9500 m/s and at 40 and 120 fps. Both places now come from one resolver at one clock (`GhostPlaybackEngine.NearWarpViewer.cs`), for a looped or held watched ghost too; a loop anchored to a live vessel is the exception (NEAR-WARP-ANCHORED-WATCH-LAG). A far watch was not affected (the world moves with the ghost). The fire's own reach compares two positions of the same frame.
+
+Measured (lane GFR-1, `2026-12-17_1943`, 1280x720, ghosts of 94 meshes): one burning ghost's fire costs 0.62 ms a frame at 250 m, and the 2300 m reach adds 0.46 to 0.58 ms at 550 to 2200 m; four burning ghosts cost 3.98 ms at 250 m, and the reach adds 3.06 to 4.47 ms. A fire past 300 m costs what it costs inside it, so the reach stays 2300 m; the cap of 4 bounds the cost. Before, from logs: 0.998 ms with 2 fires near 250 m.
+
+Flown: GFR-1 PASS `2026-12-17_1943` (first flight, pinned whole). FXC-1 PASS `2026-12-17_2036` (the first flight `_1946` was red on the spec's strobe check, which read the booster's one real return, 425 m at UT 73.5, as a strobe; the check now needs a second return). MRW-5 PASS `2026-12-17_1959`. Left: an install whose warp steps skip 100x (BetterTimeWarp's 25x then 125x) gains nothing from the warp half, because 125x is above the limit.
+
+---
+
+## NEAR-WARP-ANCHORED-WATCH-LAG: watching a loop anchored to a live station from the pad, a ghost near it could flicker at 50x to 100x [FILED 2026-12-17 from reading the code; not seen in the game, no test; OPEN; ghosts, low]
+
+What the code does: from 50x to 100x up to 3 moving timeline ghosts within 2300 m of the watched ghost stay drawn (REENTRY-FIRE-300M-REACH). Both places are worked out from the recordings at this frame's clock, except when the watched ghost is a loop with `LoopAnchorVesselId` set: `GhostPlaybackEngine.TryResolveNearViewer` (`Source/Parsek/Ghost/GhostPlaybackEngine.NearWarpViewer.cs`) then reads the ghost's transform, which still holds last frame's place, because the live vessel carries it and the recording does not say where it is now.
+
+What could follow: with the own ship on the pad the station moves through the world, so the distance to the other ghost is off by the station's speed times the game time since the last frame (one physics tick is 2 s at 100x). It can cross the 2300 m limit, and its 15 per cent leave margin, on some frames and not on others, and the other ghost would go on and off. It takes a watched anchored loop, an unlooped ghost near it and a warp between 50x and 100x at once, so it should be rare. A far watch moves the world with the ghost and should not show it.
+
+Fix, when wanted: work the watched copy's place out from the live anchor's place at this frame and the recorded offset, as the positioner does when it draws the copy.
+
+---
 
 ## ~~SPAWN-REFUSAL-LOG-SPAM~~: a refused end-of-recording spawn wrote the same warning four times a second [FILED and FIXED 2026-12-17 from the owner's Steam play log after his Dres mission (logs on the owner's PC, `logs/steam-playtest-2026-12-17/2026-12-17_2215_steam-dres/KSP.log`), branch `fix-steam-dres-log-findings` (1.0.6); xUnit `VesselSpawnerExtractedTests`; not flown; logging, low]
 
@@ -65,7 +89,7 @@ Fix: the spawn carry (`EscapeTrajectoryTerminal.ResolveAtUT`, used by the escape
 
 Not done: the two pieces are not put back into the owner's save 32 by this change; they spawn on his next load that runs the spawn (a rewind or a scene change past their recording end).
 
- a small part the player dropped on purpose (a heat shield, a lander's spare parts) had no recording, so it vanished from the replay [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (a Minmus rewatch; logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues`) and his ruling of 22:24Z ("always record a part you separate on purpose (staging or a decoupler)"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/parsek-flight-recorder-design.md` 3.3; xUnit `DebrisFilterTests`; lane DBR-1 live-proven `2026-12-17_1727`, RW-11 `2026-12-17_1729` green as the crash-fragment control (below); recording, debris, low]
+## ~~DEBRIS-ON-PURPOSE~~: a small part the player dropped on purpose (a heat shield, a lander's spare parts) had no recording, so it vanished from the replay [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (a Minmus rewatch; logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues`) and his ruling of 22:24Z ("always record a part you separate on purpose (staging or a decoupler)"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/parsek-flight-recorder-design.md` 3.3; xUnit `DebrisFilterTests`; lane DBR-1 live-proven `2026-12-17_1727`, RW-11 `2026-12-17_1729` green as the crash-fragment control (below); recording, debris, low]
 
 Seen: a dropped heat shield (HeatShield1, 0.1 t, one part) fell out of the replay at its separation: the debris size filter (`ParsekFlight.ShouldRecordDebris`: under 3 parts and under 0.5 t, no kerbal) skipped it like a crash fragment.
 
@@ -93,11 +117,19 @@ Live proof: MRW-8 `2026-12-17_1720` PASS attempt 1 (stock-minimal, DLL sha256 pr
 
 Not Parsek: the Parallax `ScatterData` NullReferenceExceptions in the same log belong to that mod.
 
+## ~~TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP~~: committing a later flight could make a nearby ship of the same mission vanish [FILED and FIXED 2026-12-17 from lane SWL-1's runs `2026-12-17_0320` / `_0323` (logs on the owner's PC, notes `logs/analysis/2026-12-17_switch-link/swl1-step38.md`), branch `claude/project-thread-84qg7l` (1.0.6); xUnit `TreeLeafSpawnOwnShipTests`; spawn, data loss, high]
+
+What: a commit that runs the tree-leaf spawn pass (`ParsekFlightSpawnHost.SpawnTreeLeaves`, reached from `CommitTreeFlight`: the merge before a map Switch-To or `]` after a Tracking Station Fly, and the seam's `CommitTree`) walks every leaf of the whole tree. A leaf an earlier commit or scene had already adopted (its stamp names the real ship) failed the adoption gate (`TryAdoptExistingSourceVesselForSpawn` refuses once a stamp is set), so `RecoverTimelineSpawnedVessel` matched the leaf's OWN stamp as a timeline spawn of the same vessel and recovered the real, loaded ship; the spawn then re-adopted the dying vessel, which the spawn-death check never retried. In SWL-1 the probe tender separated from the lab was recovered when the lab's later flight was committed, and the lab's own old row (a second leaf through SWITCH-LINK-LOST-AT-COMMIT) fired stock recovery science. Player path (clean-context check 2026-12-17): fly a ship, drop a second ship and leave it close by, go to the Space Center, Fly the first ship from the Tracking Station, change something, then Switch-To or `]` onto the second ship: it was recovered. A far, unloaded ship was not recovered (the recovery needs `vessel.loaded`).
+
+Fix: `SpawnTreeLeaves` skips a leaf whose own stamp names a live vessel that still holds it (`VesselLaunchIdentity.SpawnStampHeldBy`: the same launch or a resumed spawn linked to it; pure core `ShouldKeepLeafsOwnLiveVessel`) before the same-vessel recovery, with one Info line. A leaf with no live ship, or whose pid now belongs to another launch, goes on as before. Lane SWL-1 (PR 3284) is the flight proof: it reached its step 38 only with the tender alive.
+
 ## ~~SEAM-HANDOVER-NEAR-WATCH~~: a ghost watched from a parked ship vanished at a piece change 50 km or more away [FILED 2026-12-17 04:42 (Romania) from a red xUnit test on main 15f42af1ff, flight-confirmed on main by a GS-8 copy with an earlier watch (run `2026-12-17_0258`, diagnostic lane `ZZ-GS-8-near-watch-seam`, kept outside the repo); FIXED 2026-12-17, branch `claude/project-thread-84qg7l` (1.0.6); xUnit `GhostSeamNearWatchTests`, `GhostSeamHandoverTests`; ghosts, watch, high (main only, never in a release)]
 
 What: with SEAM-GHOST-HANDOVER the next piece takes the watched piece's ghost object in the seam frame, but the watch moves to the next piece only after the frame's loop. In between, the watch found no ghost on the piece it watched, so every distance measured from the watched ghost that frame (`ParsekFlightGhostPositioner.ResolveCameraAnchorWorldPosition`) fell back to the parked ship. A handed-over ghost 50 km or more from it was hidden by the distance cut and its mesh torn down, the camera left it, the watch transfer found no ghost to follow (`Mid-chain watch transfer deferred`) and the watch ended after its hold. Seen in the flight: a launch watched from the pad, at the seam where it leaves the atmosphere (81 km). Far watch and Mission Rewatch were not hit: there the active vessel is the drone beside the ghost.
 
 Fix: the emptied slot names the state that took its ghost (`GhostPlaybackState.seamGhostTakenBy`, set by `GhostPlaybackLogic.MoveBuiltGhostForSeam`, cleared with the slot's visual references), and the watch's read-only lookup of its ghost follows it while the slot holds no ghost (`GhostPlaybackLogic.FollowSeamHandover` in `WatchModeController.ResolveWatchedStateReadOnly`). So for the rest of the seam frame every reader of the watched ghost's place (the distance anchor of every later slot, the far watch's drone check, the root pose) reads the one object that is drawn, and the watch moves on after the loop as before (`Auto-following: #0 -> #1`). Readers that only compare the watched index (`IsWatchedGhostState`, the zone's protection index) are unchanged and read the frame as a fresh build's seam did. A watch that starts on the next piece reads that piece's own state, which holds the ghost.
+
+---
 
 ## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; flown 2026-12-17: MRW-14, FW-5 and FW-22 green, SGH-1 and SGH-2 red on the three numbers below, then green (`_0128`, `_0134`) with them fixed; ghosts, watch, medium]
 
@@ -145,15 +177,45 @@ Seen while proving step 2 and not followed up: with any one of three changes pla
 
 ---
 
-## SWITCH-LINK-LOST-AT-COMMIT: flying on with a ship from a saved mission leaves the saved recording without its link to the new one [FILED 2026-12-17, found by lane FW-24 while it was flown for `hitch-flags-garbage`; not caused by it]
+## ~~SWITCH-LINK-LOST-AT-COMMIT~~: flying on with a ship from a saved mission left the saved recording without its link to the new flight [FILED 2026-12-17, found by lane FW-24; FIXED 2026-12-17 on branch `switch-link-at-commit` (1.0.6), for flights committed from 1.0.6 on (owner card 2026-12-17: new saves only; old saves: SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES); only in 1.0.5; owed: FW-24 and SWL-1 flights; missions, Re-Fly, tracking station, medium]
 
-What: `FW-24-watch-coasts-to-switch-child` is red on one required line, `IsContinuationOwnershipLeaf: recording A ... switch-continuation branch point`. The watch itself works in all three acts: the ghost coasts and hands over, and every other pattern matches. Red on plain main c56d94b1c6 (run 2026-12-16_2332) and on the branch (run 2026-12-16_2311); last green 2026-12-03_2132.
+What the player did: flew a mission, saved it, then pressed Fly on its ship in the Tracking Station and saved that flight too. What went wrong in 1.0.5:
 
-Why: the player flies on with a ship of a committed mission (Tracking Station Fly). The live tree is a copy of the committed one, and the live copy of the old recording gets the new `ChildBranchPointId`. At the commit `TreeCommitService.AppendLaterFlightsOfVersion4Rows` (#3060, 2026-12-06) keeps the committed old recording whole in place of the live copy (`keptWhole=1`), so the `VesselSwitchContinuation` branch point names the old recording as its parent, but the old recording no longer names the branch point. The produced save of 2026-12-16_2311 holds exactly that pair.
+- The Re-Fly offer of a dropped probe stayed open after the player had flown the probe on and landed it, when that landing earned nothing (sandbox, or nothing new in a career). A flight that earns something that counts closes the offer by itself. Using the stale offer and merging would have replaced the landed flight too: the merge set is built by vessel (`EffectiveState.BuildSubtreeClosureUncached`, the same-pid pass), so the later flight gets a supersede row like the old one. It would be hidden, not deleted: its files stay.
+- The Missions row of a ship whose saved recording is a later piece of a chain ended at the first flight (27..387 instead of 27..10887 on the save `bdock-relative-recorded`). A ship saved as one piece showed the right row.
+- Ship, probe, ship: after the probe's flight, the ship's third flight was hung under its first flight, not its second.
 
-Effect: not yet proven beyond the missing line. To check first: the end spawn of the kept recording, the Re-Fly slot tip, the parent chosen for a third flight of the same ship, and the Missions rows.
+- A ship that staged in its saved flight, was put back by a rewind, flown on and crashed can come back at its old end. The per-frame spawn-death check clears the claim the commit's superseded mark needs, and the link, still on the staging, does not say the ship flew on. Shown by one test that clears the claim through the production function (`SwitchLink_RespawnedStagedShipLost_OnlyTheLinkRefusesTheOldEnd`); setup not yet checked in game.
 
-Fix (decided, own PR on branch `switch-link-at-commit`): at that commit the kept recording takes the link, only when it has none and only to the branch point that names it as parent; nothing else of it changes. The same rule at load for saves that already hold the pair.
+An early report of a second depot after a rewind was wrong: its test handed a live depot to the end spawn that the game never has there, because the rewind takes the depot out (its committed dock is a claim) with or without the link.
+
+Cause: the live tree is a copy of the committed one, and the switch writer puts the new `ChildBranchPointId` on the live copy of the old recording. `TreeCommitService.AppendLaterFlightsOfVersion4Rows` (#3060, reached by players since #3063, which turned split rule version 4 on) keeps the committed row whole when the live copy has no later data, and so dropped that link. Two shapes: EMPTY when the row has no separation of its own, STALE when its link already named a staging inside the row (a decouple the ship flew on past), which the live writer replaces. Rows of split rules 1 to 3 were never affected: their commit takes the live copy.
+
+Fix, at the commit: a row kept whole takes the link its live copy holds, when that branch point names the row as a parent in the tree that stays committed (`TreeCommitService.KeepLiveChildLinks`). Nothing is inferred, nothing else of the row changes and no file is rewritten. A dock, board or launch link on an unflown live copy is kept the same way; a row flown on in place never lost its link, the cut moves it to the new piece. A row that a supersede row names as replaced takes no link: its Re-Fly slot goes on in the recording that replaced it, and a link would lead the slot past that one, close it and reap its rewind point. A version-4 row now reads as a version-3 row does after the same flight in every reader that finds a staging only through the row's own link (Missions rows and events, rewind point, Re-Fly merge set, debris, watch hand-over, split rule lines and fences: `SwitchLink_RealSave_ReadersAnswerAsForARowBeforeVersion4`).
+
+A ship Parsek put back has a new pid, so the kept row and its later flight differ in pid (found by the review of PR 3284; the first version of this fix let a lost ship come back there, because the new link switched off the safety net that had refused the spawn). The readers that looked for a child with the same pid now take the child of a switch continuation as the same vessel (`RecordingTree.ChildFliesVesselOn`, by branch type, or by `SwitchSegmentSessionId` in a flat list): the spawn gate's leaf check, the coast to the next flight, both watch hand-overs, the Re-Fly merge set, the timeline's spawn row and the rewind's spawn refusal. Version 1 to 3 rows gain the same where a ship was put back twice. A link whose flight is not in the tree still says nothing (`SplitRuleV4JudgmentTests.SwitchLinkPid.cs`).
+
+Saves 1.0.5 already wrote are not repaired (owner card 2026-12-17: "Fix new saves only"): the fix acts at the commit, so a flight committed from 1.0.6 on keeps its link, and a row 1.0.5 already wrote keeps the lost link. That half is its own entry, SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES. A load repair was built on this branch and dropped by that ruling (commit bdc4774aa6 and its review follow-ups hold it).
+
+---
+
+## SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES: saves 1.0.5 wrote keep the lost link from a flown-on ship's saved recording to its next flight [FILED 2026-12-17 from the owner card "Fix new saves only"; OPEN, needs its own plan; missions, Re-Fly, crew, medium]
+
+What stays in a save 1.0.5 wrote (the commit fix of SWITCH-LINK-LOST-AT-COMMIT covers only flights committed from 1.0.6 on): the stale Re-Fly offer on the old row of a probe flown on and landed; the Missions row of a ship whose saved recording is a later chain piece, ending at the first flight; and a crew death on a flown-on ship's crash with the respawn on stays permanent.
+
+A later repair needs its own plan before any code:
+
+- List every reader of `Recording.ChildBranchPointId` by module, each with its answer before and after the link is set (about 70 files in 11 modules).
+- Known extra effect, from the 2026-12-17 review of PR 3284: `KerbalsModule.Walk.cs` (`ResolveSplitHandoffUT` / `CollectSplitHandoffs`) turns the permanent death into a respawn once the link is back (review probe: permanent=True -> False, until=1300). Settle with the owner whether a returning kerbal may change the roster (stand-ins).
+- A merge journal 1.0.5 left mid-merge would supersede more on load once the link is back.
+- Recognise the affected rows by split rule version 4 plus a switch continuation at or after the row's recorded end that names the row as a parent.
+- The dropped load repair (`SplitParentLinks.RestoreLostSwitchLinks`, commit bdc4774aa6 on branch `switch-link-at-commit`, and its tests and the cut 1.0.5 save `Fixtures/SwitchLink105/fw24` from FW-24's red run `2026-12-16_2332`) is a starting point, not a design.
+
+---
+
+## HEAD-KEEPS-SWITCH-LINK-OF-LATER-PIECE: in `interbody-route-recorded` a chain's first piece holds the link to a flight that starts after its last piece [FILED 2026-12-17 from SWITCH-LINK-LOST-AT-COMMIT's fixture walk; OPEN, low]
+
+The save (committed 2026-09-02, rows of split rules before version 4) has a switch continuation at UT 52566541 whose parent, link included, is the chain head ffffab0a; `RepairStaleParents` points the branch point at the tail cc8ec5e4 on load, and the tail's own link still names a decouple inside it (9aded5be, UT 42875328). An older split moved the pieces and not the link. The ship's Missions row ends at UT 49217516 instead of 52566569. `SplitRuleV4.PathSuccessors` already reads this shape. Not repaired: the 1.0.5 load repair covers version-4 rows only.
 
 ---
 
@@ -255,6 +317,8 @@ Fix, second part: the flight clock passes `KerbalAssignment` rows with no recalc
 Headless, the 23 crossings of that session replayed through the real cursor: 19 pass in about 0.02 ms each and 4 still recalculate, 672 ms to 115 ms summed (on top of the first part). Over every row of that ledger (1063 clocks) 146 rows pass and the career state is the same after every one of them. In-game milliseconds are owed.
 
 Still open: the cost of the crossings that remain; only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
+
+---
 
 ---
 
