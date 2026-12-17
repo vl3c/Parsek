@@ -14,6 +14,12 @@ Not released yet.
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
 - **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
   orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
+- **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
+  cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+
+### Space Center and career
+
+- **Shorter pauses in long careers** when a rewatch or time warp reaches a recorded career event.
 
 ---
 
