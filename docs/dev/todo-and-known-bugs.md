@@ -21,6 +21,22 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SEAM-DOUBLE-GHOST~~: at a piece change the old ghost outlived the new one, for a frame or for the whole warp [FILED and FIXED 2026-12-16 from the ghost hitch report, branch `hitch-double-ghost` (1.0.6); xUnit `StalePastEndCleanupDeferralTests`; no flight yet, lanes MRW-14 and FW-5 owed; ghosts, watch, low]
+
+What: the optimizer cuts one flight into chain pieces, and each piece has its own ghost. In the played career log of 2026-12-16 (17 watched piece changes) the old piece's ghost was never freed in the frame that drew the new one: 13 times it went 0.026 s or more later, and under 100x warp four stayed 3.6, 8.2, 10.4 and 18.8 s (#304, spawned over at 18:34:36.6, was freed at 18:34:55.4 with #305 and #306, when the warp fell under 50x).
+
+Why, two causes:
+- The decision was taken too early in the frame. The old piece's slot runs before the new piece's. A watched old ghost is held by the watch at that point, and the watch moves to the new ghost only when that ghost's creation is announced after the loop; an unwatched one saw "the next piece has no ghost yet" and was bridged. Either way the next look was the next frame.
+- Under warp there was no next look. The old ghost, no longer watched, loses its exemption from the warp hide, and the warp hide leaves `UpdatePlaybackEntry` before the past-end cleanup. The hidden mesh stayed until the warp dropped.
+
+Fix: a chain head whose completion is queued this frame is always decided after the events are delivered, held or not (`ApplyStalePastEndCleanupStep`), and whether the next piece has a ghost is read then, not in the loop. A next ghost that is built but still in its first-frame hide (a relative start, two frames or more) counts as not there at every place the question is asked (`HasDrawnGhost`: the loop, the warp hide, the step after the events), so the old one stays until the new one is shown, for at most the bridge's one second. The warp hide (`HideEntryAtWarp`) runs the same cleanup for a ghost past its end whose completion was sent; one whose completion was not sent is left to the past-end step as before.
+
+Still not freed at once: an old ghost whose next piece was so short that the clock stepped over it (the next piece never has a ghost, so the bridge runs its second), and one whose recorded end lies past the next piece's start and is passed while the warp hides it (its completion is sent when the hide lifts, and only then is it freed). The first can stand beside the piece after the skipped one for that second; the second is hidden meanwhile. Neither was seen in the log above.
+
+Looked at for a reference to the freed ghost: the watch, far watch and map markers find ghosts by slot index, the watch camera has moved to the new pivot by then (creation is announced before completion), the map vessel is re-pointed to the new index at creation, and the attitude tracks and axis entries drop a destroyed object by themselves. Loops and mission loop units leave before this step.
+
+---
+
 ## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation, and the flight clock passes crew assignment rows without one; the cost of the crossings that remain is open]
 
 What: while a rewatch or a warp runs past committed rows in FLIGHT, `CareerLedgerClockCursor` recalculates the whole ledger in one frame at each row it reaches (`ParsekFlight.RecalculateLedgerAtFlightClockCrossing`). Seen on a career of 1011 rows and 404 recordings: 23 crossings in one session, median 76 ms, 66 to 135 ms, by the KSP.log stamps.

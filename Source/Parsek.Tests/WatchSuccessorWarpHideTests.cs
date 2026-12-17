@@ -233,9 +233,12 @@ namespace Parsek.Tests
             int hide = body.IndexOf("GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(", StringComparison.Ordinal);
             Assert.True(watched >= 0 && unit > watched && loop > watched && hide > watched,
                 "the watched exemption (which reads the successor's) precedes every dispatch that reads suppressGhosts");
-            int drop = body.IndexOf("DropEndedUnbuiltGhostAtWarp(i, traj, f, ctx, state);", StringComparison.Ordinal);
-            int hidden = body.IndexOf("CountFrameSkip(GhostPlaybackSkipReason.WarpHidden);", StringComparison.Ordinal);
-            Assert.True(drop > hide && hidden > drop, "the warp hide drops an ended ghost that was never built before it returns");
+            Assert.Contains("HideEntryAtWarp(i, traj, f, ctx, state, ghostActive);\n                return;",
+                body.Substring(hide).Replace("\r\n", "\n"));
+            string hideBody = FarWatchSource.Body(engine, "internal void HideEntryAtWarp(");
+            int drop = hideBody.IndexOf("DropEndedUnbuiltGhostAtWarp(i, traj, f, ctx, state);", StringComparison.Ordinal);
+            int hidden = hideBody.IndexOf("CountFrameSkip(GhostPlaybackSkipReason.WarpHidden);", StringComparison.Ordinal);
+            Assert.True(drop >= 0 && hidden > drop, "the warp hide drops an ended ghost that was never built before it returns");
             string helper = FarWatchSource.Body(engine, "private bool ExemptWatchedGhostFromWarpHide(");
             Assert.Contains("return ExemptWatchSuccessorFromWarpHide(i, ctx);", helper);
             string policy = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekPlaybackPolicy.cs"));

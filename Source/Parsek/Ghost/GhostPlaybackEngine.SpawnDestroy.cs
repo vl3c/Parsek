@@ -601,7 +601,8 @@ namespace Parsek
             // Capture ghost root name before the GO is destroyed so we can clear the
             // per-ghost "AudioClip not found" dedupe set (#421). A fresh spawn of this
             // index can then warn once more if the clip is still missing.
-            string ghostRootName = state?.ghost != null ? state.ghost.name : null;
+            string ghostRootName = state?.ghost != null && DestroyGhostResourcesOverrideForTesting == null
+                ? state.ghost.name : null;
 
             // Fire before destroy so subscribers can read state
             OnGhostDestroyed?.Invoke(new GhostLifecycleEvent
