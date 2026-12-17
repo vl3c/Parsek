@@ -21,6 +21,32 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~DEBRIS-ON-PURPOSE~~: a small part the player dropped on purpose (a heat shield, a lander's spare parts) had no recording, so it vanished from the replay [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (a Minmus rewatch; logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues`) and his ruling of 22:24Z ("always record a part you separate on purpose (staging or a decoupler)"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/parsek-flight-recorder-design.md` 3.3; xUnit `DebrisFilterTests`; lane owed (below); recording, debris, low]
+
+Seen: a dropped heat shield (HeatShield1, 0.1 t, one part) fell out of the replay at its separation: the debris size filter (`ParsekFlight.ShouldRecordDebris`: under 3 parts and under 0.5 t, no kerbal) skipped it like a crash fragment.
+
+Fix: a piece separated on purpose is recorded whatever its size. On purpose means an undock, or a decoupler that fired for the piece: only stock's `ModuleDecouple` / `ModuleAnchoredDecoupler` decouple fires `onStageSeparation` (KSP 1.12.5, decompiled), and `DecoupleFireWatch` stamps that part's recorded `Decoupled` event `Fired`. `ParsekFlight.IsSeparatedOnPurpose` looks for that event on one of the piece's parts inside the split window (plus 0.1 s) among the parent recorder's buffered events and the recording's own; `ParsekFlightSplitBrancher.ProcessBreakupEvent` passes the answer to the filter and counts `keptOnPurpose=` in its summary line. Crash fragments (`Part.Die` decouples a dying part's children) and launch clamps (`LaunchClamp.Release`) fire no `onStageSeparation`, read `NotFired`, and keep the filter, so lane RW-11's fins stay skipped.
+
+Lane owed: a pad hop that stages off a heat shield (or another part under 3 parts and 0.5 t) under chutes and requires the `is under the size filter but was separated on purpose - recorded` line, `keptOnPurpose=1` and a debris recording for the piece. No committed fixture carries such a stage today.
+
+## ~~REWATCH-MOD-EC-NOTICES~~: a rewatch kept flashing "Disabling EC Usage" / "Enabling EC Usage" as it warped [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (item 4 of "Fix Mission Rewatch issues from Steam": "enabled/disabled EC notifications were shown while in Rewatch"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/dev/design-mission-rewatch.md` 16; xUnit `RewatchModNoticesTests`; live proof owed (below); rewatch, mods, low]
+
+Cause: not stock. The BetterTimeWarp mod (Continued) posts the pair from its `Update` whenever warp crosses 100x with its default "Standard Warp" set, which turns stock's infinite electricity cheat on above it (decompiled `BetterTimeWarpCont.dll`). A rewatch crosses 100x on every Profile jump and end settle.
+
+Fix: while a rewatch runs, a Harmony prefix on stock's private `ScreenMessages.PostMessage` funnel drops exactly those two texts (`RewatchModNotices.ShouldHide`); everything else shows, and outside a rewatch nothing changes.
+
+Live proof owed: `Rewatch op=probe check=mod-notice` in a visit (any MRW lane on stock-minimal; BetterTimeWarp need not be installed, the probe posts the text itself) must read `rewatch=true hidden=true`.
+
+## REWATCH-LOG-SCAN-2026-12-12: log noise and slow frames read from the owner's rewatch play log of 2026-12-12 [FILED 2026-12-17 from the handoff "Fix Mission Rewatch issues from Steam" (logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues/KSP.log`); OPEN except item a; logging, performance, rewatch, low]
+
+- a. ~~`Display/ForwardRenderWindow.cs` built its "No effective segments at UT=..." text before the rate limit dropped it, about 60 calls a frame.~~ Covered by DROPPED-LOG-LINE-GARBAGE (2026-12-16): the call binds to the unbuilt interpolated overload, so a dropped line builds nothing.
+- b. 37 full ledger recalculations in one rewatch, 68 to 172 ms each, with about 17,000 Verbose `Reservation extended: ...` lines (`Crew/KerbalsModule.Walk.cs`). Part of LEDGER-CLOCK-CROSSING-STALL's open cost; read the next rewatch log for what triggers each one.
+- c. `UnfinishedFlights` log churn: the same lines rewritten on every pass with nothing changed.
+- d. Playback frame budget Warns during the rewatch.
+- e. Non-monotonic points dropped on load (a recording's trajectory read with samples out of time order).
+
+Not Parsek: the Parallax `ScatterData` NullReferenceExceptions in the same log belong to that mod.
+
 ## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; flown 2026-12-17: MRW-14, FW-5 and FW-22 green, SGH-1 and SGH-2 red on the three numbers below, then green (`_0128`, `_0134`) with them fixed; ghosts, watch, medium]
 
 What: a chain seam spawns the next piece's ghost whole in one frame, so that the watched ship does not vanish. In the played career log of 2026-12-16 (17 watched piece changes) the eight largest cost 45.0, 42.3, 37.2, 27.6, 25.6, 18.1, 17.1 and 16.0 ms (pieces 0886b80f, 39ea3a0e, bde90954, b6a7dd24, bacae60c, 4659c0dd, de7c17eb, d11a40c8); in the one of them with a phase breakdown 44.65 of 45.01 ms is making parts.
