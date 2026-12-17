@@ -21,6 +21,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## SWITCH-LINK-LOST-AT-COMMIT: flying on with a ship from a saved mission leaves the saved recording without its link to the new one [FILED 2026-12-17, found by lane FW-24 while it was flown for `hitch-flags-garbage`; not caused by it]
+
+What: `FW-24-watch-coasts-to-switch-child` is red on one required line, `IsContinuationOwnershipLeaf: recording A ... switch-continuation branch point`. The watch itself works in all three acts: the ghost coasts and hands over, and every other pattern matches. Red on plain main c56d94b1c6 (run 2026-12-16_2332) and on the branch (run 2026-12-16_2311); last green 2026-12-03_2132.
+
+Why: the player flies on with a ship of a committed mission (Tracking Station Fly). The live tree is a copy of the committed one, and the live copy of the old recording gets the new `ChildBranchPointId`. At the commit `TreeCommitService.AppendLaterFlightsOfVersion4Rows` (#3060, 2026-12-06) keeps the committed old recording whole in place of the live copy (`keptWhole=1`), so the `VesselSwitchContinuation` branch point names the old recording as its parent, but the old recording no longer names the branch point. The produced save of 2026-12-16_2311 holds exactly that pair.
+
+Effect: not yet proven beyond the missing line. To check first: the end spawn of the kept recording, the Re-Fly slot tip, the parent chosen for a third flight of the same ship, and the Missions rows.
+
+Fix (decided, own PR on branch `switch-link-at-commit`): at that commit the kept recording takes the link, only when it has none and only to the branch point that names it as parent; nothing else of it changes. The same rule at load for saves that already hold the pair.
+
+---
+
 ## ~~PLAYBACK-FLAGS-GARBAGE-PER-FRAME~~: the playback flags pass built about 0.8 MB of garbage per frame in a 404-recording career [FILED and FIXED 2026-12-16 from the owner's Steam play log of 2026-12-16 (logs on the owner's PC, `logs/steam-play/2026-12-16_mun-horizon`), branch `hitch-flags-garbage` (1.0.6); xUnit `PlaybackFlagsPassAllocationTests`; not flown; playback, garbage, performance, medium]
 
 Seen: short freezes in flight that line up with garbage collections (KSP's mono stops the game for a whole collection). The per-frame pass `ParsekFlightPlaybackHost.ComputePlaybackFlags` runs over every committed recording, dormant ones included, and allocated for each of them.
@@ -79,6 +91,42 @@ Three state keys in `GhostMapPresence.OrbitLines.cs` that held times as "F3" tex
 `MissionsWindowUI.GetMissionView` (`UI/MissionsWindowUI.ViewData.cs`) empties its caches on the first lookup of each frame, so while the window is open each drawn mission's structure, through-lines, composition, vessel rows and summary facts are built again every frame. The result changes only when the recordings, a name or the mission's own settings change.
 
 First step: measure the bytes and the time per frame with the window open on a career with many missions. If it matters, key the caches on what they read (`RecordingStore.StateVersion`, `DisplayNames.Version` and the mission's own state) instead of the frame number; a live flight's tree changes without a `StateVersion` step, so that case needs its own key.
+
+---
+
+## ~~SEAM-DOUBLE-GHOST~~: at a piece change the old ghost outlived the new one, for a frame or for the whole warp [FILED and FIXED 2026-12-16 from the ghost hitch report, branch `hitch-double-ghost` (1.0.6); xUnit `StalePastEndCleanupDeferralTests`; no flight yet, lanes MRW-14 and FW-5 owed; ghosts, watch, low]
+
+What: the optimizer cuts one flight into chain pieces, and each piece has its own ghost. In the played career log of 2026-12-16 (17 watched piece changes) the old piece's ghost was never freed in the frame that drew the new one: 13 times it went 0.026 s or more later, and under 100x warp four stayed 3.6, 8.2, 10.4 and 18.8 s (#304, spawned over at 18:34:36.6, was freed at 18:34:55.4 with #305 and #306, when the warp fell under 50x).
+
+Why, two causes:
+- The decision was taken too early in the frame. The old piece's slot runs before the new piece's. A watched old ghost is held by the watch at that point, and the watch moves to the new ghost only when that ghost's creation is announced after the loop; an unwatched one saw "the next piece has no ghost yet" and was bridged. Either way the next look was the next frame.
+- Under warp there was no next look. The old ghost, no longer watched, loses its exemption from the warp hide, and the warp hide leaves `UpdatePlaybackEntry` before the past-end cleanup. The hidden mesh stayed until the warp dropped.
+
+Fix: a chain head whose completion is queued this frame is always decided after the events are delivered, held or not (`ApplyStalePastEndCleanupStep`), and whether the next piece has a ghost is read then, not in the loop. A next ghost that is built but still in its first-frame hide (a relative start, two frames or more) counts as not there at every place the question is asked (`HasDrawnGhost`: the loop, the warp hide, the step after the events), so the old one stays until the new one is shown, for at most the bridge's one second. The warp hide (`HideEntryAtWarp`) runs the same cleanup for a ghost past its end whose completion was sent; one whose completion was not sent is left to the past-end step as before.
+
+Still not freed at once: an old ghost whose next piece was so short that the clock stepped over it (the next piece never has a ghost, so the bridge runs its second), and one whose recorded end lies past the next piece's start and is passed while the warp hides it (its completion is sent when the hide lifts, and only then is it freed). The first can stand beside the piece after the skipped one for that second; the second is hidden meanwhile. Neither was seen in the log above.
+
+Looked at for a reference to the freed ghost: the watch, far watch and map markers find ghosts by slot index, the watch camera has moved to the new pivot by then (creation is announced before completion), the map vessel is re-pointed to the new index at creation, and the attitude tracks and axis entries drop a destroyed object by themselves. Loops and mission loop units leave before this step.
+
+---
+
+## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation; the rest of the walk and the crew-only crossings are open]
+
+What: while a rewatch or a warp runs past committed rows in FLIGHT, `CareerLedgerClockCursor` recalculates the whole ledger in one frame at each row it reaches (`ParsekFlight.RecalculateLedgerAtFlightClockCrossing`). Seen on a career of 1011 rows and 404 recordings: 23 crossings in one session, median 76 ms, 66 to 135 ms, by the KSP.log stamps.
+
+Where the time goes, median of the 23 by log stamps: the silent projection walk over every row 20 ms; the kerbals recording scan of the live walk 10 ms; the live walk's rows 18 ms; post-walk reconcile 3 ms; the crew recompute 14 ms (8 ms of it the same recording scan again); the KSP patches 11 ms. The scan is `KerbalsModule.PrePass`, which reads the crew names out of every part of every recording's snapshot (9592 parts, 386159 values) and runs three times per crossing (projection, live walk, `RecomputeAfterCutoffWalk`).
+
+Headless on a copy of the save (`LedgerRecalculationCostProbe`, Release, .NET, no KSP patching, no Unity log write): 41 ms per crossing with the per-action lines on and 40 ms with them off, 45 ms with every line flushed to a file, so building and filtering the lines is not the cost either way: the text is built before the verbose check. One scan is 7 to 12 ms, nearly all of it the crew names. Unity's own log write is only in the game; compared with the headless walk, at most about 10 to 16 ms of the 76.
+
+19 of the 23 crossings reached only `KerbalAssignment` rows. Walking the copy just before and just after each of them gave the same funds, science and spendable amounts and the same authoritative reservation counts and next release.
+
+Step 1 (this entry): the `RecalculateAndPatch complete` line ends with the elapsed time by phase (`RecalculationTiming`), so a flight's log answers this directly.
+
+Fix, first part: the kerbals walks of one recalculation (projection, live walk, crew recompute) share one reading of the crew names (`KerbalsModule.ShareCrewNames`, opened by `LedgerOrchestrator.WalkLedgerAndReconcile`). It is dropped when the recalculation ends, because crew swaps and stand-in reverse maps edit snapshots in place and no version number moves; nothing between the three walks writes a snapshot or an EVA crew name. Headless, same probe, same 23 crossings, 9 repetitions: median 41 ms to 23 ms per crossing, 948 ms to 533 ms summed over the 23. The digest of every log line and of the whole career state after each recalculation (`CareerStateDump`: every module field, every ledger row, the orchestrator's statics) is the same before and after at all 23 crossings, and at every row of that ledger and of the committed career fixtures.
+
+Still open, in order: do not recalculate for a row whose UT changes nothing (an assignment); only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
+
+---
 
 ## ~~GHOST-REMOVAL-LEAKS~~: a removed ghost left its material copies in memory, and its smoke hung on without its material [FIXED 2026-12-16 on branch `ghost-removal-leaks`, flown red and green in H36; from the 1.0.6 ghost hitch audit, items B1, B2, B4 to B7; playback, medium]
 

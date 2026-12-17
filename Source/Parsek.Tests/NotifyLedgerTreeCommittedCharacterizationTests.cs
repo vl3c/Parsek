@@ -162,7 +162,7 @@ namespace Parsek.Tests
             foreach (string line in logLines)
             {
                 string normalized = MaxValuePattern.Replace(GuidPattern.Replace(
-                    ActionIdPattern.Replace(line, "act_<id>"), "<guid>"), "<double.MaxValue>");
+                    ActionIdPattern.Replace(RecalculationTimingText.Strip(line), "act_<id>"), "<guid>"), "<double.MaxValue>");
                 sb.Append("log ").Append(normalized).Append('\n');
             }
         }
