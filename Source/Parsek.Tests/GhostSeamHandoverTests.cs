@@ -608,7 +608,47 @@ namespace Parsek.Tests
         /// <summary>The loop's own order in the seam frame, nothing planted: slot 0 finds its end,
         /// slot 1 spawns and takes the ghost, and the step after the events frees slot 0.</summary>
         [UnityEntryFact]
-        public void TheLoopItself_EndsThePieceHandsTheGhostOver_AndFreesTheOldSlot()
+        public void TheLoopItself_EndsThePieceHandsTheGhostOver_AndFreesTheOldSlot() => RunTheLoopOverTheSeam(1f);
+
+        /// <summary>The same frame at 100x, where only the near-ghost rule keeps the ship drawn
+        /// (todo REENTRY-FIRE-300M-REACH): it must keep the ended piece for that frame, or its end
+        /// is put off and the next piece is built again, and take the next piece in.</summary>
+        [UnityEntryFact]
+        public void TheLoopItself_At100x_ANearShipIsHandedOverToo() => RunTheLoopOverTheSeam(100f);
+
+        private static bool Place100m(
+            int i, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, out Vector3d place)
+        {
+            place = new Vector3d(100.0, 0.0, 0.0);
+            return true;
+        }
+
+        private static FrameContext RunTheNearRuleOverTheSeam(
+            GhostPlaybackEngine engine, List<IPlaybackTrajectory> trajs, float warp)
+        {
+            var ctx = new FrameContext { currentUT = 198.02, warpRate = warp, protectedIndex = -1, protectedLoopCycleIndex = -1 };
+            engine.UpdateNearWarpKeep(trajs, new TrajectoryPlaybackFlags[2], ctx);
+            ctx.currentUT = 200.02;
+            engine.UpdateNearWarpKeep(trajs, new TrajectoryPlaybackFlags[2], ctx);
+            return ctx;
+        }
+
+        /// <summary>The near rule's half of the frame above, on every host: both pieces are kept in
+        /// the seam frame and the ship counts once.</summary>
+        [Fact]
+        public void At100x_TheNearRuleKeepsBothPiecesInTheSeamFrame_AndCountsOneShip()
+        {
+            Seam s = MakeSeam(predecessorEnded: false);
+            s.Engine.ResolvePlaybackPlace = Place100m;
+            Assert.True(GhostPlaybackLogic.ShouldSuppressGhostsInView(false, 100f));
+            RunTheNearRuleOverTheSeam(s.Engine, new List<IPlaybackTrajectory> { s.A, s.B }, 100f);
+            Assert.True(s.Engine.IsNearWarpKept(0));
+            Assert.True(s.Engine.IsNearWarpKept(1));
+            Assert.Contains(logLines, l => l.Contains("near ghosts at warp: near=1 "));
+            Assert.DoesNotContain(logLines, l => l.Contains("near ghosts at warp: near=2 "));
+        }
+
+        private void RunTheLoopOverTheSeam(float warp)
         {
             Seam s = MakeSeam(predecessorEnded: false);
             var engine = new GhostPlaybackEngine(new StopAfterSpawn())
@@ -620,18 +660,20 @@ namespace Parsek.Tests
                 IsGhostHeld = i => false,
                 ResolvePlaybackDistanceOverride = (i, t, st, ut) => 100.0,
                 ResolvePlaybackActiveVesselDistanceOverride = (i, t, st, ut) => 100.0,
+                ResolvePlaybackPlace = Place100m,
             };
             engine.ghostStates[0] = s.Old;
             var trajs = new List<IPlaybackTrajectory> { s.A, s.B };
-            var ctx = new FrameContext { currentUT = 200.02, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 };
+            bool hides = GhostPlaybackLogic.ShouldSuppressGhostsInView(false, warp);
+            FrameContext ctx = RunTheNearRuleOverTheSeam(engine, trajs, warp);
             int processed = 0;
 
             engine.UpdatePlaybackEntry(0, s.A, new TrajectoryPlaybackFlags { recordingId = "a", chainEndUT = 300.0 },
-                trajs, ctx, suppressGhosts: false, suppressVisualFx: true, ref processed);
+                trajs, ctx, suppressGhosts: hides, suppressVisualFx: true, ref processed);
             Assert.Same(s.Ghost, engine.ghostStates[0].ghost);
             Assert.Throws<OperationCanceledException>(() => engine.UpdatePlaybackEntry(1, s.B,
                 new TrajectoryPlaybackFlags { recordingId = "b", chainEndUT = 300.0, isChainSeamSuccessor = true },
-                trajs, ctx, suppressGhosts: false, suppressVisualFx: true, ref processed));
+                trajs, ctx, suppressGhosts: hides, suppressVisualFx: true, ref processed));
 
             Assert.Contains(logLines, l => l.Contains("Ghost seam #0->#1") && l.Contains("handed over"));
             Assert.Same(s.Ghost, engine.ghostStates[1].ghost);

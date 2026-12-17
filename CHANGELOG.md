@@ -12,24 +12,41 @@ Not released yet.
 
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
+- **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
+  orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
+- **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
+  visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
 - **Ghost orbits in the map view and the Tracking Station no longer show Ap, Pe, AN and DN
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
+
+- **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
+  you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 
 ### Mission Rewatch
 
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 
+### Missions and Re-Fly
+
+- **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
+  you land that way leaves the Re-Fly list; saves from 1.0.5 keep it. (SWITCH-LINK-LOST-AT-COMMIT)
+
 ### Space Center and career
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
+
+### Rewind
+
+- **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
+  even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 
 ### Performance
 

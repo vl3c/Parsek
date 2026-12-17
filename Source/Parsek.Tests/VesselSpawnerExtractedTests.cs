@@ -203,6 +203,57 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SpawnOrRecoverIfTooClose_TerminalCannotSpawnSafely_LogsOncePerRecordingAndReasonPerMinute()
+        {
+            double clock = 1000.0;
+            ParsekLog.ClockOverrideForTesting = () => clock;
+            var rec = new Recording
+            {
+                RecordingId = "rec-terminal-cannot-repeat",
+                VesselName = "Refused Debris",
+                SpawnAttempts = 1,
+                TerminalSpawnCannotSpawnSafely = true,
+                TerminalSpawnSafetyReasonCode = TerminalOrbitSpawnSafety.ReasonTerminalOrbitResolutionFailed
+            };
+            var other = new Recording
+            {
+                RecordingId = "rec-terminal-cannot-other",
+                VesselName = "Other Debris",
+                SpawnAttempts = 1,
+                TerminalSpawnCannotSpawnSafely = true,
+                TerminalSpawnSafetyReasonCode = TerminalOrbitSpawnSafety.ReasonTerminalOrbitResolutionFailed
+            };
+
+            for (int i = 0; i < 20; i++)
+            {
+                VesselSpawner.SpawnOrRecoverIfTooClose(rec, 5);
+                VesselSpawner.SpawnOrRecoverIfTooClose(other, 6);
+                clock += 0.25;
+            }
+
+            Assert.Equal(1, logLines.FindAll(l =>
+                l.Contains("[WARN][Spawner]") && l.Contains("Spawn skipped for #5 (Refused Debris)")).Count);
+            Assert.Equal(1, logLines.FindAll(l =>
+                l.Contains("[WARN][Spawner]") && l.Contains("Spawn skipped for #6 (Other Debris)")).Count);
+
+            // A changed reason is a new condition and logs at once.
+            rec.TerminalSpawnSafetyReasonCode = TerminalOrbitSpawnSafety.ReasonPeriapsisBelowSafeAltitude;
+            VesselSpawner.SpawnOrRecoverIfTooClose(rec, 5);
+            Assert.Contains(logLines, l =>
+                l.Contains("Spawn skipped for #5 (Refused Debris)")
+                && l.Contains(TerminalOrbitSpawnSafety.ReasonPeriapsisBelowSafeAltitude));
+
+            // After the interval the standing refusal prints again, carrying the suppressed count.
+            rec.TerminalSpawnSafetyReasonCode = TerminalOrbitSpawnSafety.ReasonTerminalOrbitResolutionFailed;
+            clock += VesselSpawner.TerminalCannotSpawnSafelyLogIntervalSeconds + 1.0;
+            VesselSpawner.SpawnOrRecoverIfTooClose(rec, 5);
+            Assert.Contains(logLines, l =>
+                l.Contains("Spawn skipped for #5 (Refused Debris)")
+                && l.Contains(TerminalOrbitSpawnSafety.ReasonTerminalOrbitResolutionFailed)
+                && l.Contains("suppressed=19"));
+        }
+
+        [Fact]
         public void RejectUnresolvedTerminalOrbitSpawn_MarksCannotSpawnSafely()
         {
             var rec = new Recording

@@ -267,6 +267,12 @@ namespace Parsek.Tests
         /// <summary>Surface points sit on the +x ray, so a pose reads its altitude back.</summary>
         private sealed class RayBodyPoseSource : IAnchorBodyPoseSource
         {
+            public bool TryGetCoastArcBody(string bodyName, out CoastArcBody body)
+            {
+                body = default(CoastArcBody);
+                return false;
+            }
+
             public bool TryGetSurfaceWorldPosition(
                 string bodyName, double latitude, double longitude, double altitude, out Vector3d worldPos)
             {

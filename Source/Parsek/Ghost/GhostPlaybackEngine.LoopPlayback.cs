@@ -1778,10 +1778,15 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ActivateGhostMesh(GhostPlaybackState state) => state.ghost.SetActive(true);
 
-        private double ResolvePlaybackDistance(
+        internal double ResolvePlaybackDistance(
             int recordingIndex, IPlaybackTrajectory traj, GhostPlaybackState state,
             double playbackUT, Vector3d activeVesselPos)
         {
+            // While near ghosts stay drawn at warp, the detail level of every ghost is judged from
+            // the same one-clock viewer, or it would jump between levels as the hide did.
+            if (TryResolveNearViewerDistance(recordingIndex, traj, state, playbackUT, out double nearDistance))
+                return nearDistance;
+
             if (ResolvePlaybackDistanceOverride != null)
             {
                 double resolved = ResolvePlaybackDistanceOverride(

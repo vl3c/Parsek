@@ -77,3 +77,11 @@ type = "bool"
 required = false
 type = "number"
 min = 0.0
+
+# START ON THE DOCKING HALF (SWL-1, with startSeparated). Default false. True: the
+# spec already put the player on the half that docks (a Tracking Station Fly), so the
+# mission makes no switch; it controls the active vessel from its docking port,
+# targets the nearest craftName and runs the DOCK phase.
+[params.startOnDockingHalf]
+required = false
+type = "bool"

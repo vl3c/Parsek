@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using Xunit;
 
@@ -22,6 +25,80 @@ namespace Parsek.Tests
             Assert.True(GhostAeroFx.FullFireHysteresisMinMeters > 0f);
             // TransparentFX: not one of the layers stock's FX camera draws (0 and 17).
             Assert.False(GhostAeroFx.LayerSeenByStockFx(GhostAeroFx.GlowLayer, 0x20001, 1));
+        }
+
+        // --- the reach (owner words 2026-12-16; todo REENTRY-FIRE-300M-REACH) ---
+
+        [Fact]
+        public void TheReachIsTheNearGhostRange()
+            => Assert.Equal((float)DistanceThresholds.GhostFlight.NearGhostRangeMeters, GhostAeroFx.FullFireReachMeters);
+
+        // catches: the watched ship's stage losing its fire 1.6 s after separation (played log
+        // 2026-12-16 18:39:36.891, ghost #303 at 303 m, fx 0.586, at 1x).
+        [Theory]
+        [InlineData(303f, true)]
+        [InlineData(-10f, true)]
+        [InlineData(100f, false)]
+        public void ASeparatedStage_KeepsItsFullFireOutToTheReach(float distance, bool draws)
+        {
+            // The other two are counted from the shipped reach, so the one constant can move.
+            if (distance != 303f) distance += GhostAeroFx.FullFireReachMeters;
+            float reach = GhostAeroFx.GhostReach(GhostAeroFx.StockReach(60f), GhostAeroFx.FullFireReachMeters);
+            GhostAeroSheathDecision d = GhostAeroFx.DecideSheath(0.586f, false, false, 3, true,
+                GhostAeroFx.WithinReach(distance, 5f, GhostAeroFx.ReachFor(reach, false)), 94, false);
+            Assert.Equal(draws ? GhostAeroSheathDecision.Draw : GhostAeroSheathDecision.OutOfReach, d);
+            Assert.Equal(!draws, GhostAeroFx.DecideGlow(d, 94, false));
+        }
+
+        [Theory]
+        [InlineData(300f, 2300f, 2300f)]
+        [InlineData(2986f, 2300f, 2986f)]    // zoomed far out: stock's own rule still wins
+        [InlineData(300f, 300f, 300f)]       // the measurement lane's 300 m pose
+        [InlineData(300f, float.NaN, 300f)]
+        public void GhostReach_IsTheFartherOfTheTwo(float stock, float full, float expected)
+            => Assert.Equal(expected, GhostAeroFx.GhostReach(stock, full));
+
+        // catches: fire and glow swapping every frame for a ghost hovering at the limit.
+        [Fact]
+        public void AGhostHoveringAtTheLimit_SwapsOnce()
+        {
+            bool drew = true;
+            int swaps = 0;
+            for (int f = 0; f < 100; f++)
+            {
+                float distance = 2300f + (f % 2 == 0 ? 8f : -8f);
+                bool draws = GhostAeroFx.WithinReach(distance, 0f, GhostAeroFx.ReachFor(2300f, drew));
+                if (draws != drew) swaps++;
+                drew = draws;
+            }
+            Assert.Equal(0, swaps);
+            Assert.False(GhostAeroFx.WithinReach(2420f, 0f, GhostAeroFx.ReachFor(2300f, true)));
+            Assert.False(GhostAeroFx.WithinReach(2301f, 0f, GhostAeroFx.ReachFor(2300f, false)));
+            // The floor: 5 % of a short reach is less than 10 m.
+            Assert.Equal(110f, GhostAeroFx.ReachFor(100f, true));
+        }
+
+        [Theory]
+        [InlineData(300f, 0f, 300f)]         // nothing far: the clip stock uses
+        [InlineData(300f, 150f, 300f)]
+        [InlineData(300f, 2290f, 2390f)]
+        [InlineData(2986f, 2290f, 2986f)]
+        [InlineData(300f, float.NaN, 300f)]
+        public void CopyFarClip_GrowsOnlyWithAFarDrawnGhost(float stock, float farthest, float expected)
+            => Assert.Equal(expected, GhostAeroFx.CopyFarClip(stock, farthest));
+
+        [Theory]
+        [InlineData(40f, 40f)]
+        [InlineData(300f, 300f)]
+        [InlineData(2300f, 300f)]
+        public void VelocityCamStandoff_IsStocksUpTo300m(float distance, float expected)
+            => Assert.Equal(expected, GhostAeroFx.VelocityCamStandoff(distance));
+
+        [Fact]
+        public void VelocityCamStandoff_LeavesAnUnknownDistanceToTheBox()
+        {
+            Assert.True(float.IsNaN(GhostAeroFx.VelocityCamStandoff(float.NaN)));
+            Assert.True(float.IsPositiveInfinity(GhostAeroFx.VelocityCamStandoff(float.PositiveInfinity)));
         }
 
         // --- FullFireRankDistance ---
@@ -206,6 +283,57 @@ namespace Parsek.Tests
         {
             float expected = baseRadius * GhostAeroFx.GlowRadiusFactor;
             Assert.InRange(GhostAeroFx.GlowHalfSize(radius), expected - 1e-5f, expected + 1e-5f);
+        }
+
+        // The renderer needs Unity, so the calls that carry the reach into the frame are read from
+        // the source. catches: the limit or the copy cameras' far clip put back to stock's 300 m
+        // (every pure cell above stays green then).
+        [Fact]
+        public void TheFrame_DrawsOutToTheReach()
+        {
+            string drive = MethodBody("GhostAeroFxRenderer.cs", "private void DriveFrame()");
+            int at = -1;
+            foreach (string call in new[]
+            {
+                "float stockReach = GhostAeroFx.StockReach(flightCamera.Distance);",
+                "float reach = GhostAeroFx.GhostReach(stockReach, FullFireReachOverrideForTesting ?? GhostAeroFx.FullFireReachMeters);",
+                "CollectMaskCandidates(stockOn, cameraPos, stockReach)",
+                "EvaluateOffers(cameraPos, reach, ",
+                "farthestDrawn = Mathf.Max(farthestDrawn, e.distance + e.bounds.extents.magnitude);",
+                "DriveCameras(mainCamera, GhostAeroFx.CopyFarClip(stockReach, farthestDrawn));",
+            })
+            {
+                int found = drive.IndexOf(call, at + 1, StringComparison.Ordinal);
+                Assert.True(found > at, "missing or out of order in DriveFrame: " + call);
+                at = found;
+            }
+            // Nothing writes the two numbers between.
+            Assert.Equal(1, Occurrences(drive, "reach = "));
+            Assert.Equal(1, Occurrences(drive, "stockReach = "));
+
+            string evaluate = MethodBody("GhostAeroFxRenderer.FireCap.cs", "private int EvaluateOffers(");
+            Assert.Contains("GhostAeroFx.WithinReach(distance, radius, GhostAeroFx.ReachFor(reach, drewLastFrame))", evaluate);
+            Assert.Contains("DecideSheath(o.fx, mapView, thermalDebug, detailLevel, ready, inReach, ", evaluate);
+            Assert.Equal(0, Occurrences(evaluate, "reach = "));
+
+            string cameras = MethodBody("GhostAeroFxRenderer.cs", "private void DriveCameras(");
+            Assert.Contains("depthCamera.farClipPlane = farClip;", cameras);
+            Assert.Contains("fxCamera.farClipPlane = farClip;", cameras);
+        }
+
+        private static int Occurrences(string text, string part)
+            => (text.Length - text.Replace(part, "").Length) / part.Length;
+
+        /// <summary>The method's text, comments dropped and white space runs made one space.</summary>
+        private static string MethodBody(string file, string signature)
+        {
+            string src = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file)).Replace("\r\n", "\n");
+            int start = src.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start > 0, signature + " not found in " + file);
+            int end = src.IndexOf("\n        }\n", start, StringComparison.Ordinal);
+            string body = Regex.Replace(src.Substring(start, end - start), "//[^\n]*", "");
+            return Regex.Replace(body, "\\s+", " ");
         }
     }
 }

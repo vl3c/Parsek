@@ -61,6 +61,14 @@ namespace Parsek
 
         internal PlaybackFlagsPassSample LastPlaybackFlagsPass => playbackFlagsPassTimer.LastPass;
 
+        private readonly GhostNearVesselTrace nearVesselTrace = new GhostNearVesselTrace();
+
+        /// <summary>The per-frame ghost-beside-a-real-vessel measurement (diagnostics only).</summary>
+        internal void SampleGhostsNearVessels()
+        {
+            nearVesselTrace.Sample(host.ghostStates, Planetarium.GetUniversalTime(), Time.frameCount);
+        }
+
         // Per-committed-index relay window inputs, filled by ComputePlaybackFlags.
         private GhostCommNetEligibilityInput[] ghostCommNetInputs = new GhostCommNetEligibilityInput[0];
 
@@ -147,20 +155,20 @@ namespace Parsek
             Vector3d pos;
             if (!host.Positioner.TryComputeLateUpdateSplineWorldPosition(e, out pos))
             {
-                Vector3d posBefore = e.bodyBefore.GetWorldSurfacePosition(
-                    e.latBefore, e.lonBefore, e.altBefore);
-                Vector3d posAfter = e.bodyAfter.GetWorldSurfacePosition(
-                    e.latAfter, e.lonAfter, e.altAfter);
                 if (!ParsekFlight.allowPointHermiteInterpolation(
                         false,
                         splineApplied: false,
                         allowNormalPlaybackHermite: ParsekFlight.NormalPlaybackPointHermiteEnabled,
                         out _))
                 {
-                    pos = Vector3d.Lerp(posBefore, posAfter, e.t);
+                    pos = ParsekFlightGhostPositioner.ResolvePointPairPosition(e);
                 }
                 else
                 {
+                    Vector3d posBefore = e.bodyBefore.GetWorldSurfacePosition(
+                        e.latBefore, e.lonBefore, e.altBefore);
+                    Vector3d posAfter = e.bodyAfter.GetWorldSurfacePosition(
+                        e.latAfter, e.lonAfter, e.altAfter);
                     double hermiteMaxDeviationMeters =
                         ParsekFlightGhostPositioner.ComputePointHermiteMaxDeviationMeters(posBefore, posAfter);
                     if (!TrajectoryMath.TryInterpolateWorldHermite(
@@ -1223,7 +1231,8 @@ namespace Parsek
                         recordingId: bgRec.RecordingId,
                         pointFrameSource: "chain-flat-points",
                         flatPointSections: bgRec.TrackSections,
-                        coastTrajectory: bgRec);
+                        coastTrajectory: bgRec,
+                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT));
 
                     // Update ghost map ProtoVessel orbit if segment changed
                     UpdateChainGhostOrbitIfNeeded(chain, bgRec.OrbitSegments, currentUT);
@@ -2715,7 +2724,9 @@ namespace Parsek
             var context = ParsekFlight.BuildFlightRelativeAnchorResolverContext(
                 focusTree,
                 focusedRecordingId,
-                marker);
+                marker,
+                // The recorder's own anchor poses stay on the straight line.
+                drawCoastArc: false);
 
             foreach (GhostAnchorCandidate candidate in host.engine.GetActiveAnchorCandidates(cachedTrajectories))
             {
@@ -3706,6 +3717,36 @@ namespace Parsek
         private const long WatchedHoldGhostCacheKeyBase = -(1L << 35);
         private long watchedHoldGhostSerial;
         private WatchedHoldGhost watchedHoldGhost;
+
+        /// <summary>
+        /// Where a ghost kept past its recording's end stands at <paramref name="currentUT"/>: on
+        /// the orbit its continuation coast, its policy hold or its watch hold draws it on, or at
+        /// the watch hold's end pose fixed to the body. False when nothing holds it (the frame its
+        /// recording ended on, or a ghost that blew up). Read by the engine before this frame's
+        /// holds run, from what the last frame's holds chose; it places nothing.
+        /// </summary>
+        internal bool TryResolveHeldGhostPlace(
+            int index, IPlaybackTrajectory traj, double currentUT, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            string id = traj?.RecordingId;
+            if (string.IsNullOrEmpty(id))
+                return false;
+            if (host.policy != null
+                && host.policy.continuationCoasts.TryGetValue(id, out ContinuationCoast coast))
+                return host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place);
+            if (heldOrbitGhosts.TryGetValue(id, out HeldOrbitGhost held))
+                return host.Positioner.TryResolveOrbitPlace(held.Segment, held.OrbitCacheKey, currentUT, out place);
+            WatchedHoldGhost h = watchedHoldGhost;
+            if (h == null || !string.Equals(h.RecordingId, id, StringComparison.Ordinal))
+                return false;
+            if (h.Placement == WatchedHoldPlacement.EndOrbit)
+                return host.Positioner.TryResolveOrbitPlace(h.Segment, h.OrbitCacheKey, currentUT, out place);
+            if (h.Placement != WatchedHoldPlacement.BodyFixed || !h.HasPose || h.Body == null)
+                return false;
+            place = h.Body.GetWorldSurfacePosition(h.Lat, h.Lon, h.Alt);
+            return ParsekFlight.IsFiniteVector3d(place);
+        }
 
         private bool HasGhostPosEntryThisFrame(GameObject ghost)
         {

@@ -389,7 +389,8 @@ namespace Parsek
                     allowActivation: allowActivation,
                     skipOrbitSegments: true,
                     recordingId: rec.RecordingId,
-                    sectionIndex: sectionIdx);
+                    sectionIndex: sectionIdx,
+                    coastScope: CoastArcScope.ForSection(rec.TrackSections[sectionIdx]));
                 return;
             }
 

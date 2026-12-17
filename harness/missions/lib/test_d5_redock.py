@@ -31,6 +31,8 @@ import d5_redock                   # noqa: E402
 from test_shells import FakeMissionControl, run, snap  # noqa: E402
 
 SPEC_PATH = os.path.join(_HARNESS, "scenarios", "SD-1-same-tree-redock.toml")
+DOCKING_HALF_SPEC_PATH = os.path.join(
+    _HARNESS, "scenarios", "SWL-1-dropped-probe-flown-on-closes-refly.toml")
 SEPARATED_SPEC_PATH = os.path.join(_HARNESS, "scenarios", "LAB-13b-lab-dock-undock.toml")
 SCHEMA_PATH = os.path.join(_MISSIONS, "d5_redock.schema.toml")
 FIXTURE_SFS = os.path.join(_HARNESS, "fixtures", "saves", "bdock-second-dock-recorded",
@@ -355,6 +357,51 @@ class RDockSeparatedStartTests(unittest.TestCase):
         self.assertEqual((st.phase, actions), (mlib.RDOCK_START, []))
 
 
+class RDockStartOnDockingHalfTests(unittest.TestCase):
+    """`startOnDockingHalf = true` (SWL-1): the spec's Tracking Station Fly already put the
+    player on the half with the RCS, so nothing is switched."""
+
+    PARAMS = mlib.RDockParams(craft_name=LAB, start_separated=True, start_on_docking_half=True,
+                              start_settle_seconds=5.0, backoff_seconds=10.0,
+                              settle_seconds=10.0)
+
+    def test_the_default_is_off(self):
+        self.assertFalse(mlib.RDockParams().start_on_docking_half)
+        self.assertFalse(mlib.rdock_params_from_dict({}).start_on_docking_half)
+        self.assertTrue(mlib.rdock_params_from_dict(
+            {"startOnDockingHalf": True}).start_on_docking_half)
+
+    def test_happy_path_controls_targets_and_docks_without_a_switch(self):
+        frames = [
+            snap(ut=400.0, docking_state="Ready", vessel_count=2, part_count=9),
+            snap(ut=405.0, docking_state="Ready", vessel_count=2, part_count=9),  # -> RD-BACKOFF
+        ] + SEP_HAPPY[4:]
+        st, log = _walk(frames, self.PARAMS)
+        self.assertTrue(st.done)
+        self.assertIsNone(st.verdict, st.flake_reason)
+        self.assertEqual(st.phases_reached, (
+            mlib.RDOCK_START, mlib.RDOCK_BACKOFF, mlib.RDOCK_TARGET,
+            mlib.BDOCK_DOCK, mlib.RDOCK_SETTLE, mlib.RDOCK_TERMINAL))
+        self.assertIn((mlib.RDOCK_BACKOFF, [mlib.ACTION_CONTROL_FROM_DOCKING_PORT]), log)
+        kinds = [k for _p, ks in log for k in ks]
+        self.assertNotIn(mlib.ACTION_SWITCH_TO_NEAREST_OTHER_VESSEL, kinds)
+        outcomes = mlib.evaluate_rdock_assertions([], self.PARAMS, st.phases_reached, st)
+        self.assertEqual([(o.name, o.met) for o in outcomes],
+                         [("startedSeparated", True), ("redocked", True)])
+
+    def test_a_mated_port_never_starts(self):
+        st = mlib.rdock_initial_state(self.PARAMS)
+        for ut in (0.0, 59.0):
+            st, actions = mlib.rdock_decide(st, snap(ut=ut, docking_state="Docked",
+                                                     part_count=9))
+            self.assertEqual((st.phase, actions), (mlib.RDOCK_START, []))
+        st, _ = mlib.rdock_decide(st, snap(ut=61.0, docking_state="Docked", part_count=9))
+        self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
+        outcomes = {o.name: o.met for o in mlib.evaluate_rdock_assertions(
+            [], self.PARAMS, st.phases_reached, st)}
+        self.assertEqual(outcomes, {"startedSeparated": False, "redocked": False})
+
+
 class PickNearestOtherTests(unittest.TestCase):
 
     def test_skips_the_active_vessel_the_skipped_name_and_unread_distances(self):
@@ -431,6 +478,29 @@ class RDockSpecSyncTests(unittest.TestCase):
         self.assertEqual(params["craftName"], LAB)
         p = mlib.rdock_params_from_dict(params)
         self.assertTrue(p.start_separated)
+
+    def test_the_docking_half_spec_names_this_mission_and_satisfies_the_schema(self):
+        with open(DOCKING_HALF_SPEC_PATH, "rb") as fh:
+            spec = tomllib.load(fh)
+        self.assertEqual(spec["driver"]["mission"], "d5_redock")
+        self.assertEqual(spec["fixture"]["saveTemplate"], "fixtures/saves/lab-lko-tender-rcs")
+        with open(SCHEMA_PATH, "rb") as fh:
+            schema = tomllib.load(fh)["params"]
+        params = spec["driver"]["missionParams"]
+        for key, rule in schema.items():
+            if rule.get("required"):
+                self.assertIn(key, params, key)
+        for key in params:
+            self.assertIn(key, schema, "undeclared mission param %s" % key)
+        p = mlib.rdock_params_from_dict(params)
+        self.assertEqual((p.start_separated, p.start_on_docking_half, p.craft_name),
+                         (True, True, LAB))
+        # The spec flies the lab on first, then puts the player on the dropped half.
+        steps = spec["driver"]["steps"]
+        m = next(i for i, s in enumerate(steps) if s.get("phase") == "mission")
+        clicks = [s["args"] for s in steps[:m] if s.get("cmd") == "SimulateStockSwitchClick"]
+        self.assertEqual(clicks, [{"site": "ts", "pid": "2200110055"},
+                                  {"site": "ts", "vessel": LAB + " Probe"}])
 
     def test_the_separated_specs_first_post_mission_warp_is_past_the_mission_bound(self):
         # On MISSION-OK the mission ends no later than its start plus every phase's

@@ -201,9 +201,33 @@ namespace Parsek
         internal const float StockFxReachBuffer = 100f;
 
         // --- The fire cap (owner ruling 2026-11-28 18:15, "Nearest 4, faint glow beyond";
-        // todo GHOST-REENTRY-FIRE-PERF). Full fire is drawn only within StockReach (stock's own
-        // limit, its FX camera's far clip above) and on at most FullFireCap ghosts, the nearest
-        // to the camera; every other burning ghost wears one additive glow quad. ---
+        // todo GHOST-REENTRY-FIRE-PERF). Full fire is drawn only within GhostReach (the near ghost
+        // range, owner words 2026-12-16; stock's own 300 m until then) and on at most FullFireCap
+        // ghosts, the nearest to the camera; every other burning ghost wears one additive glow quad. ---
+
+        /// <summary>
+        /// The full fire's reach from the flight camera (m):
+        /// <see cref="DistanceThresholds.GhostFlight.NearGhostRangeMeters"/>.
+        /// </summary>
+        internal const float FullFireReachMeters = (float)DistanceThresholds.GhostFlight.NearGhostRangeMeters;
+
+        /// <summary>
+        /// A ghost that drew the full sheath last frame keeps it until it is this share of the
+        /// reach past it (or <see cref="ReachHysteresisMinMeters"/>, whichever is more), so a
+        /// ghost hovering at the limit does not swap fire and glow every frame.
+        /// </summary>
+        internal const float ReachHysteresisFraction = 0.05f;
+
+        /// <summary>The smallest slack (m) past the reach for a ghost that drew last frame.</summary>
+        internal const float ReachHysteresisMinMeters = 10f;
+
+        /// <summary>
+        /// The farthest the velocity camera stands off a ghost (m), stock's base reach. The depth
+        /// map covers twice the stand-off with a fixed pixel count, so a stand-off of 2.3 km would
+        /// put a whole stage on a few texels and lose the ghost's self-occlusion; from here the
+        /// flow is parallel already, and nearer ghosts keep stock's own box.
+        /// </summary>
+        internal const float VelocityCamMaxStandoff = StockFxReachMin;
 
         /// <summary>The most ghosts that draw the full sheath in one frame.</summary>
         internal const int FullFireCap = 4;
@@ -612,6 +636,46 @@ namespace Parsek
             return Mathf.Max(StockFxReachMin, flightCameraDistance + StockFxReachBuffer);
         }
 
+        /// <summary>
+        /// How far from the flight camera a ghost draws the full fire: the near ghost range, or
+        /// stock's own reach where the player's zoom pushes that farther out.
+        /// </summary>
+        internal static float GhostReach(float stockReach, float fullFireReach)
+        {
+            if (float.IsNaN(fullFireReach)) return stockReach;
+            return Mathf.Max(stockReach, fullFireReach);
+        }
+
+        /// <summary>
+        /// The reach for one ghost this frame: <paramref name="reach"/>, with the hysteresis slack
+        /// when it drew the full sheath last frame.
+        /// </summary>
+        internal static float ReachFor(float reach, bool drewLastFrame)
+            => drewLastFrame
+                ? reach + Mathf.Max(ReachHysteresisMinMeters, reach * ReachHysteresisFraction)
+                : reach;
+
+        /// <summary>
+        /// The far clip of Parsek's two FX camera copies: stock's reach, or as far as the farthest
+        /// ghost drawn this frame needs (its far side plus stock's buffer for the flame behind
+        /// it). The depth copy draws the scene out to this clip, so a frame with no far fire
+        /// costs what it did before the reach grew.
+        /// </summary>
+        internal static float CopyFarClip(float stockReach, float farthestDrawn)
+        {
+            if (float.IsNaN(farthestDrawn) || float.IsInfinity(farthestDrawn)) return stockReach;
+            return Mathf.Max(stockReach, farthestDrawn + StockFxReachBuffer);
+        }
+
+        /// <summary>
+        /// The camera distance a ghost's velocity camera stands off by: its own, at most
+        /// <see cref="VelocityCamMaxStandoff"/>. An unknown distance passes through
+        /// (<see cref="VelocityCamBox"/> has its fallback).
+        /// </summary>
+        internal static float VelocityCamStandoff(float cameraDistance)
+            => cameraDistance > VelocityCamMaxStandoff && !float.IsInfinity(cameraDistance)
+                ? VelocityCamMaxStandoff : cameraDistance;
+
         /// <summary>Whether a ghost of this radius at this distance from the camera is within reach.</summary>
         internal static bool WithinReach(float cameraDistance, float boundsRadius, float reach)
         {
@@ -644,7 +708,7 @@ namespace Parsek
         /// Whether a ghost may draw its own sheath this frame (owner ruling 2026-11-28 01:06: every
         /// ghost wears its own fire, with its own direction and strength, even while stock's fire
         /// is on). Stock's gates come first (scalar above 0, map closed, thermal-colour debug off,
-        /// detail level above 0), then stock's reach (its FX camera's far clip), visible meshes
+        /// detail level above 0), then the fire's reach (<see cref="GhostReach"/>), visible meshes
         /// and the isolation test mode. A <see cref="GhostAeroSheathDecision.Draw"/> is a
         /// candidate: the renderer then keeps the <see cref="FullFireCap"/> nearest
         /// (<see cref="SelectNearest"/>) and turns the rest into
@@ -667,7 +731,7 @@ namespace Parsek
 
         /// <summary>
         /// Whether a ghost may own the reentry light this frame. Stock lights at any detail level
-        /// while its scalar is above 0 and the map is closed; the ghost light also needs the FX
+        /// while its scalar is above 0 and the map is closed; the ghost light also needs the fire's
         /// reach and a visible mesh (a hidden ghost, a loop pause, lights nothing). Stock's own
         /// light being on does not stop it: the ghost's fire is its own.
         /// </summary>

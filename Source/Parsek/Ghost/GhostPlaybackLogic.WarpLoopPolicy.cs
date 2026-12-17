@@ -217,6 +217,52 @@ namespace Parsek
                 index, watchedIndex, exemption, warpRate.ToString("0.##", ic));
         }
 
+        /// <summary>
+        /// Frames a drawn near ghost outlasts a count over the limit, so two pieces of one ship
+        /// overlapping at a chain seam do not blink the ghosts around the viewer.
+        /// </summary>
+        internal const int NearGhostOverLimitGraceFrames = 10;
+
+        /// <summary>How much farther than it entered a near ghost leaves the near range.</summary>
+        internal const double NearGhostExitFactor = 1.15;
+
+        /// <summary>
+        /// The warp rates at which a few near ghosts stay drawn: above the ghost hide rate, up to
+        /// <see cref="WarpThresholds.NearGhostHide"/>, in flight view (the map hides nothing).
+        /// </summary>
+        internal static bool IsNearGhostWarpBand(bool mapViewEnabled, float warpRate)
+            => ShouldSuppressGhostsInView(mapViewEnabled, warpRate) && warpRate <= WarpThresholds.NearGhostHide;
+
+        /// <summary>
+        /// Is a ghost this far from the viewer near? In at
+        /// <see cref="DistanceThresholds.GhostFlight.NearGhostRangeMeters"/>, out
+        /// <see cref="NearGhostExitFactor"/> farther. An unknown distance is not near.
+        /// </summary>
+        internal static bool IsNearGhostAtWarp(double distanceMeters, bool wasNear)
+        {
+            double limit = DistanceThresholds.GhostFlight.NearGhostRangeMeters * (wasNear ? NearGhostExitFactor : 1.0);
+            return distanceMeters >= 0.0 && distanceMeters <= limit;
+        }
+
+        /// <summary>
+        /// Does a near ghost stay drawn at this warp: all of them while they are at most
+        /// <see cref="WarpThresholds.NearGhostKeepLimit"/>, and the ones already drawn for
+        /// <see cref="NearGhostOverLimitGraceFrames"/> frames past that.
+        /// </summary>
+        internal static bool KeepNearGhostAtWarp(int nearCount, bool wasKept, int overLimitFrames)
+            => nearCount <= WarpThresholds.NearGhostKeepLimit
+                || (wasKept && overLimitFrames <= NearGhostOverLimitGraceFrames);
+
+        /// <summary>
+        /// <c>near ghosts at warp: near=&lt;n&gt; limit=&lt;l&gt; range=&lt;m&gt;m
+        /// &lt;kept drawn|hidden&gt; warp=&lt;r&gt;x</c>, written when the count or the answer changes.
+        /// </summary>
+        internal static string FormatNearGhostWarpLine(int nearCount, bool kept, float warpRate)
+            => string.Format(CultureInfo.InvariantCulture,
+                "near ghosts at warp: near={0} limit={1} range={2:F0}m {3} warp={4:0.##}x",
+                nearCount, WarpThresholds.NearGhostKeepLimit, DistanceThresholds.GhostFlight.NearGhostRangeMeters,
+                kept ? "kept drawn" : "hidden", warpRate);
+
         internal static bool ShouldSuppressGhostMeshAtWarp(
             float currentWarpRate, IPlaybackTrajectory traj, double playbackUT)
         {

@@ -67,6 +67,14 @@ namespace Parsek
         // do not wire it resolve exactly as before.
         public readonly Func<Recording, double, (Vector3d pos, Quaternion rot)?> TryResolveLiveLaunchMatchedAnchorPose;
 
+        // Draws a coasting anchor on its arc between samples, as playback draws that anchor's own
+        // ghost (CoastArc). Null keeps the straight line: the recorders leave it null, so what a
+        // recording stores never depends on how a ghost is drawn.
+        public readonly CoastArcBodyLookup CoastArcBodies;
+        // This resolve measures how a section was recorded (RelativeAnchorCoastArc): the sections
+        // it walks through are not asked the same question again.
+        public readonly bool IsCoastArcProbe;
+
         public RelativeAnchorResolverContext(
             RecordingTree focusTree,
             string focusRecordingId = null,
@@ -79,7 +87,9 @@ namespace Parsek
             Func<TrajectoryPoint, Quaternion> bodyWorldRotationResolver = null,
             TryResolveOrbitalAnchorPose orbitalCheckpointPoseResolver = null,
             Func<uint, string, double, (Vector3d pos, Quaternion rot)?> tryResolveLiveAnchorTransform = null,
-            Func<Recording, double, (Vector3d pos, Quaternion rot)?> tryResolveLiveLaunchMatchedAnchorPose = null)
+            Func<Recording, double, (Vector3d pos, Quaternion rot)?> tryResolveLiveLaunchMatchedAnchorPose = null,
+            CoastArcBodyLookup coastArcBodies = null,
+            bool isCoastArcProbe = false)
         {
             FocusTree = focusTree;
             FocusRecordingId = focusRecordingId;
@@ -95,6 +105,30 @@ namespace Parsek
             OrbitalCheckpointPoseResolver = orbitalCheckpointPoseResolver;
             TryResolveLiveAnchorTransform = tryResolveLiveAnchorTransform;
             TryResolveLiveLaunchMatchedAnchorPose = tryResolveLiveLaunchMatchedAnchorPose;
+            CoastArcBodies = coastArcBodies;
+            IsCoastArcProbe = isCoastArcProbe;
+        }
+
+        /// <summary>This context with a coasting anchor on its straight line between samples.</summary>
+        internal RelativeAnchorResolverContext WithoutCoastArc()
+        {
+            return new RelativeAnchorResolverContext(FocusTree, FocusRecordingId, FocusTreeId, ActiveReFlyMarker,
+                ProvisionalRecordings, PendingTree, SectionAnchorRecordingIdResolver, AbsoluteWorldPositionResolver,
+                BodyWorldRotationResolver, OrbitalCheckpointPoseResolver, TryResolveLiveAnchorTransform,
+                TryResolveLiveLaunchMatchedAnchorPose);
+        }
+
+        /// <summary>
+        /// This context for <see cref="RelativeAnchorCoastArc"/>'s measurement: recorded poses
+        /// only, with or without the arc.
+        /// </summary>
+        internal RelativeAnchorResolverContext ForCoastArcProbe(bool withArc)
+        {
+            return new RelativeAnchorResolverContext(FocusTree, FocusRecordingId, FocusTreeId, ActiveReFlyMarker,
+                ProvisionalRecordings, PendingTree, SectionAnchorRecordingIdResolver, AbsoluteWorldPositionResolver,
+                BodyWorldRotationResolver, OrbitalCheckpointPoseResolver,
+                coastArcBodies: withArc ? CoastArcBodies : null,
+                isCoastArcProbe: true);
         }
     }
 
@@ -352,6 +386,19 @@ namespace Parsek
             FrameProviderForTesting = null;
         }
 
+        // The decision line runs on every anchor resolve: its key is built once per pair, its text
+        // only when it prints.
+        private static readonly Dictionary<(string focus, string anchor), string> liveBindLogKeys =
+            new Dictionary<(string focus, string anchor), string>();
+
+        private static readonly Func<(string focus, string anchor, uint pid, double ut, bool bound), string>
+            FormatLiveBindDecision = s =>
+                "relative-anchor-live-bind: focusRecordingId=" + s.focus
+                + " anchorRecordingId=" + s.anchor
+                + " anchorPid=" + s.pid.ToString(CultureInfo.InvariantCulture)
+                + (s.bound ? " source=live ut=" : " source=recorded reason=no-launch-matched-live ut=")
+                + FormatDoubleR(s.ut);
+
         private static void LogLiveAnchorBindDecision(
             RelativeAnchorResolverContext context,
             Recording recording,
@@ -360,19 +407,14 @@ namespace Parsek
         {
             string anchorRecordingId = recording.RecordingId ?? "(none)";
             string focus = context.FocusRecordingId ?? "(none)";
-            ParsekLog.VerboseRateLimited(
-                "Anchor",
-                "relative-anchor-live-bind|" + focus + "|" + anchorRecordingId,
-                bound
-                    ? "relative-anchor-live-bind: focusRecordingId=" + focus
-                        + " anchorRecordingId=" + anchorRecordingId
-                        + " anchorPid=" + recording.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
-                        + " source=live ut=" + FormatDoubleR(ut)
-                    : "relative-anchor-live-bind: focusRecordingId=" + focus
-                        + " anchorRecordingId=" + anchorRecordingId
-                        + " anchorPid=" + recording.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
-                        + " source=recorded reason=no-launch-matched-live ut=" + FormatDoubleR(ut),
-                5.0);
+            if (!liveBindLogKeys.TryGetValue((focus, anchorRecordingId), out string key))
+            {
+                key = ParsekLog.ComposeKey("Anchor", "relative-anchor-live-bind|" + focus + "|" + anchorRecordingId);
+                liveBindLogKeys[(focus, anchorRecordingId)] = key;
+            }
+            ParsekLog.VerboseRateLimitedComposed(
+                "Anchor", key, (focus, anchorRecordingId, recording.VesselPersistentId, ut, bound),
+                FormatLiveBindDecision, 5.0);
         }
 
         // Post-controlled-child-extension: this predicate is semantically "does the
@@ -1168,6 +1210,7 @@ namespace Parsek
                 recording.RecordingId,
                 section.startUT,
                 section.endUT,
+                CoastArcScope.ForSection(section),
                 out pose,
                 out failure);
         }
@@ -1556,22 +1599,26 @@ namespace Parsek
                     recording.RecordingId,
                     section.startUT,
                     section.endUT,
+                    CoastArcScope.ForSection(section),
                     out pose,
                     out failure);
             }
-            if (!TryResolveRelativeSectionAnchorPose(
-                    context,
-                    recording,
-                    section,
-                    sectionIndex,
-                    ut,
-                    visited,
-                    out AnchorPose parentPose,
-                    out string anchorRecordingId,
-                    out failure))
-            {
+            bool anchorResolved = TryResolveRelativeSectionAnchorPose(
+                RelativeAnchorCoastArc.ContextForSection(context, section),
+                recording,
+                section,
+                sectionIndex,
+                ut,
+                visited,
+                out AnchorPose parentPose,
+                out string anchorRecordingId,
+                out failure);
+            if (RelativeAnchorCoastArc.AnswerChanged(context, section, anchorResolved,
+                    out RelativeAnchorResolverContext settled))
+                anchorResolved = TryResolveRelativeSectionAnchorPose(settled, recording, section, sectionIndex, ut,
+                    visited, out parentPose, out anchorRecordingId, out failure);
+            if (!anchorResolved)
                 return false;
-            }
 
             if (!TryInterpolateRelativeFrame(
                     section.frames,
@@ -1817,6 +1864,7 @@ namespace Parsek
             string resolvedRecordingId,
             double sectionStartUT,
             double sectionEndUT,
+            CoastArcScope coastScope,
             out AnchorPose pose,
             out RelativeAnchorResolveFailure failure)
         {
@@ -1892,11 +1940,21 @@ namespace Parsek
                 return false;
             }
 
+            Vector3d worldPos = Vector3d.Lerp(beforeWorld, afterWorld, t);
+            // The curve the anchor's own ghost is drawn on for the same pair.
+            if (coastScope.IsCoast && context.CoastArcBodies != null
+                && context.CoastArcBodies(before.bodyName, out CoastArcBody coastBody)
+                && CoastArc.IsCoastPair(coastScope, cachedIndex, before, after, beforeWorld, afterWorld,
+                    coastBody, context.AbsoluteWorldPositionResolver, out _)
+                && CoastArc.TryEvaluate(beforeWorld, afterWorld, after.ut - before.ut, t, coastBody,
+                    out Vector3d arcPosition))
+                worldPos = arcPosition;
+
             Quaternion bodyRotation = ResolveBodyWorldRotation(context, before);
             Quaternion surfaceRotation = TrajectoryMath.PureSlerp(before.rotation, after.rotation, t);
             Quaternion worldRotation = TrajectoryMath.PureMultiply(bodyRotation, surfaceRotation);
             pose = new AnchorPose(
-                Vector3d.Lerp(beforeWorld, afterWorld, t),
+                worldPos,
                 worldRotation,
                 resolvedSectionIndex,
                 resolvedRecordingId,

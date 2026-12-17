@@ -672,6 +672,12 @@ namespace Parsek.Tests
         /// </summary>
         private sealed class SphericalBodyPoseSource : IAnchorBodyPoseSource
         {
+            public bool TryGetCoastArcBody(string bodyName, out CoastArcBody body)
+            {
+                body = default(CoastArcBody);
+                return false;
+            }
+
             internal Quaternion BodyRotation = Quaternion.identity;
 
             internal readonly List<(string bodyName, double latitude, double longitude, double altitude)> SurfaceCalls =
