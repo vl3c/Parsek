@@ -54,6 +54,9 @@ namespace Parsek
         // Seconds in one horizon year: the game's calendar (KSPUtil.dateTimeFormatter.Year)
         // from a live caller; 0 = the stock home body's 426-day year.
         public double calendarSecondsPerYear;
+        // Samples one child sphere-of-influence entry search may spend on one conic;
+        // 0 = BallisticExtrapolator.MaxChildEntrySamples.
+        public int maxChildEntrySamples;
 
         public static ExtrapolationLimits Default => new ExtrapolationLimits
         {
@@ -97,7 +100,7 @@ namespace Parsek
         // safety check lets this ending through (Recording.GroundScanEndOrbit).
         public bool endedAtGroundScanEnd;
         // A child sphere-of-influence entry search spent its sample budget
-        // (BallisticExtrapolator.MaxChildEntrySamples) before the event the path then took,
+        // (ExtrapolationLimits.maxChildEntrySamples) before the event the path then took,
         // so an encounter after childEntrySearchStoppedUT may have been missed. A caller that
         // carries an orbit to a given UT refuses a path whose search stopped before that UT.
         public bool childEntrySearchIncomplete;
@@ -1901,12 +1904,18 @@ namespace Parsek
                     continue;
                 }
 
+                // An entry after the earliest one found so far is never the event taken, so
+                // the later children search only up to it.
+                double candidateEndUT = best.HasValue ? Math.Min(endUT, best.Value.UT) : endUT;
+                if (candidateEndUT <= startUT)
+                    continue;
+
                 EventCandidate? hit = FindSingleChildEntry(
                     orbit,
                     candidate,
                     currentBody.GravitationalParameter,
                     startUT,
-                    endUT,
+                    candidateEndUT,
                     limits,
                     suppressedImmediateChildBodyName,
                     suppressedImmediateUT,
@@ -1957,6 +1966,7 @@ namespace Parsek
                     parentGravitationalParameter,
                     startUT,
                     endUT,
+                    ResolveChildEntrySampleBudget(limits),
                     out EventCandidate? bandHit,
                     ref searchStoppedUT))
             {
@@ -1973,8 +1983,15 @@ namespace Parsek
                 suppressedImmediateUT);
         }
 
-        // Per child, per conic: the distance samples the radial-band search may spend.
+        // Per child, per conic: the distance samples the radial-band search may spend, unless
+        // the caller's limits name another budget (ExtrapolationLimits.maxChildEntrySamples).
         internal const int MaxChildEntrySamples = 16384;
+
+        /// <summary>Pure: the child-entry sample budget <paramref name="limits"/> names.</summary>
+        internal static int ResolveChildEntrySampleBudget(ExtrapolationLimits limits)
+        {
+            return limits.maxChildEntrySamples > 0 ? limits.maxChildEntrySamples : MaxChildEntrySamples;
+        }
         private const int ChildEntryMinimumRefineIterations = 60;
 
         /// <summary>
@@ -1985,7 +2002,7 @@ namespace Parsek
         /// no further apart than the time to cross one SOI radius at the largest possible
         /// relative speed, and every local minimum is refined to the closest approach, so a
         /// grazing pass that never puts a sample inside the sphere is still found. Bounded by
-        /// <see cref="MaxChildEntrySamples"/> (logged when spent). Returns false (the caller
+        /// <paramref name="sampleBudget"/> (logged when spent). Returns false (the caller
         /// falls back to the coarse scan) when the band cannot be built.
         /// </summary>
         private static bool TryFindChildEntryInRadialBand(
@@ -1994,6 +2011,7 @@ namespace Parsek
             double parentGravitationalParameter,
             double startUT,
             double endUT,
+            int sampleBudget,
             out EventCandidate? hit,
             ref double searchStoppedUT)
         {
@@ -2057,8 +2075,8 @@ namespace Parsek
                 meanAnomalyWindows.Clear();
                 int fullSamples = 0;
                 bool found = TrySearchChildEntryWindow(
-                    orbit, childBody, startUT, endUT, maxStep, ref fullSamples, out hit);
-                if (!found && fullSamples >= MaxChildEntrySamples)
+                    orbit, childBody, startUT, endUT, maxStep, sampleBudget, ref fullSamples, out hit);
+                if (!found && fullSamples >= sampleBudget)
                     searchStoppedUT = EarliestKnownUT(searchStoppedUT, startUT);
                 ParsekLog.Verbose(LogTag, string.Format(
                     CultureInfo.InvariantCulture,
@@ -2102,6 +2120,7 @@ namespace Parsek
                             clippedStart,
                             clippedEnd,
                             maxStep,
+                            sampleBudget,
                             ref samplesUsed,
                             out EventCandidate? windowHit))
                     {
@@ -2119,7 +2138,7 @@ namespace Parsek
                         return true;
                     }
 
-                    if (samplesUsed >= MaxChildEntrySamples)
+                    if (samplesUsed >= sampleBudget)
                     {
                         // The window the budget ran out in may be only partly searched.
                         searchStoppedUT = EarliestKnownUT(searchStoppedUT, clippedStart);
@@ -2244,6 +2263,7 @@ namespace Parsek
             double windowStartUT,
             double windowEndUT,
             double maxStep,
+            int sampleBudget,
             ref int samplesUsed,
             out EventCandidate? hit)
         {
@@ -2260,7 +2280,7 @@ namespace Parsek
             samplesUsed++;
             for (int i = 1; i <= steps; i++)
             {
-                if (samplesUsed >= MaxChildEntrySamples)
+                if (samplesUsed >= sampleBudget)
                     return false;
 
                 double t = i == steps ? windowEndUT : windowStartUT + step * i;
