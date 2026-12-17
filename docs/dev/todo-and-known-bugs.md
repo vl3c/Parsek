@@ -67,6 +67,8 @@ Steps:
 
 Also owed (owner approved): delete or merge the tests the 2026-09-14 test-quality audit (`docs/dev/test-quality-audit-2026-09-14.md`) marked `duplicate` or `vacuous` and that are still open.
 
+5. ~~Clean up the tests the audit marked `duplicate` or `vacuous`.~~ Done: all 606 rows reconciled against main `d1e14ec95` in `docs/dev/done/research/test-quality-audit-2026-09-14/cleanup-2026-12.csv` (README there has the table). 307 were already gone, 118 already fixed, 103 deleted (each names its surviving test), 9 fixed (each proven by a planted mutation), 69 kept (31 not duplicates, 38 adjudicated, folded into a Theory or unsure). The touched classes went from 2,225 xUnit cases to 2,122; no production code changed.
+
 Seen while proving step 2 and not followed up: with any one of three changes planted in the mod (`BriefTouchdownMaxSeconds = 0`, `MaxMergeSplitRounds = 1`, the `WouldSplitRulesCutJoin` refusal removed from `CanAutoMerge`) the 19 fixture sweep classes stayed green, before and after this work alike. The rest of the suite was not run against them, so whether any test covers those three rules is open.
 
 ---
