@@ -22,8 +22,8 @@ Not released yet.
 
 ### Performance
 
-- **Fewer short freezes in flight in a big career:** Parsek no longer builds throwaway memory
-  for every recording on every frame. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+- **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
+  every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 
 ---
 

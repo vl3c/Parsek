@@ -63,11 +63,7 @@ namespace Parsek
                 if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
                     return;
 
-                if (PlaybackOrbitDiagnostics.TryBuildPlaybackPredictedTailLog(
-                    index, traj, seg, ut, out string logKey, out string logMessage))
-                {
-                    ParsekLog.VerboseRateLimited("Playback", logKey, logMessage, 1.0);
-                }
+                PlaybackOrbitDiagnostics.NotePlaybackPredictedTail(index, traj, seg, ut);
 
                 long orbitTailCacheKey = index * 10000 + Math.Max(0, segmentIndex);
                 // A loop cycle replays a ground-ending predicted tail turned with the planet

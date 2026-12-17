@@ -299,15 +299,37 @@ def _parameter_index(method, opcode, operand):
 def simulate(method, on_call):
     """Two forward passes over `method`'s instructions. The first learns what
     each local slot ever holds (flow-insensitive: a slot that holds two values
-    in one method reads unknown); the second follows the stack and calls
+    in one method reads unknown; a slot copied from another holds what that one
+    does); the second follows the stack and calls
     `on_call(opcode, shape, args)` at every call whose shape is known, with the
     argument values (deepest first, `this` dropped). Returns {static field key:
     set of values stored} (read for a `.cctor`)."""
     locals_seen = defaultdict(set)
     stores = defaultdict(set)
-    for phase in (0, 1):
-        _pass(method, phase, locals_seen, stores, on_call)
+    _pass(method, 0, locals_seen, stores, on_call)
+    _pass(method, 1, _follow_copies(locals_seen), stores, on_call)
     return stores
+
+
+def _follow_copies(locals_seen):
+    """`locals_seen` with every ("loc", slot) replaced by the values that slot
+    holds. The compiler copies a tag through two locals when the message of the
+    call is an interpolated string handler. A slot nothing was stored to adds
+    the unknown value; a cycle of copies adds nothing of its own."""
+    resolved = {}
+    for slot in list(locals_seen):
+        values = set()
+        seen = {slot}
+        todo = [slot]
+        while todo:
+            for value in locals_seen.get(todo.pop()) or (OTHER,):
+                if value[0] != "loc":
+                    values.add(value)
+                elif value[1] not in seen:
+                    seen.add(value[1])
+                    todo.append(value[1])
+        resolved[slot] = values
+    return resolved
 
 
 def _pass(method, phase, locals_seen, stores, on_call):
@@ -353,8 +375,12 @@ def _pass(method, phase, locals_seen, stores, on_call):
             index = _parameter_index(method, opcode, operand)
             stack.append(("arg", index) if index is not None else OTHER)
         elif opcode.startswith("ldloc") and not opcode.startswith("ldloca"):
-            values = locals_seen.get(ilgraph.local_index(opcode, operand)) if phase == 1 else None
-            stack.append(next(iter(values)) if values and len(values) == 1 else OTHER)
+            slot = ilgraph.local_index(opcode, operand)
+            if phase == 0:
+                stack.append(("loc", slot))
+            else:
+                values = locals_seen.get(slot)
+                stack.append(next(iter(values)) if values and len(values) == 1 else OTHER)
         elif opcode.startswith("stloc"):
             value = pop(1)[0]
             if phase == 0:
