@@ -427,6 +427,11 @@ default = "process"
 reason = "ERS / ELS / suppression / retired / timeline-inactive caches keyed on RecordingStore.StateVersion, Ledger.StateVersion, the supersede and tombstone versions and the marker identity; a cold load bumps the static counters"
 
 [[type]]
+name = "Parsek.EscapeTrajectoryTerminal"
+default = "process"
+reason = "the spawn carry's path cache, keyed on the seed's elements, the start UT, the boundary suppressions and every body's constants and position at the start UT; a path depends on nothing else, so no load makes an entry wrong"
+
+[[type]]
 name = "Parsek.OrbitClearance"
 default = "process"
 reason = "per-body deletion altitude bisected once from the body's pressure curve; celestial bodies do not change inside a KSP process"
