@@ -69,6 +69,15 @@ echo "== Running tests under mono ($RUNNER)"
 # it sits under RUNNER_TEMP, which is on disk and which the runner empties at
 # every job, so a killed job's leftovers go too. No `exec`: the trap needs the
 # shell to outlive mono.
+#
+# Mono's default nursery is 4 MB, and with it the collector is the largest
+# single cost of this suite and the process grows past the 6 GB at which the
+# PC's CI runners are throttled (scripts/ci-runner-hardening.conf). Measured on
+# the whole suite, serial, 4 cores: default 1004 s wall and a 7.3 GB peak;
+# nursery-size=64m 551 s and 5.9 GB; with soft-heap-limit=3g added 662 s and
+# 5.2 GB. The limit is soft: past it mono collects more often and never refuses
+# an allocation. A caller's own MONO_GC_PARAMS wins.
+export MONO_GC_PARAMS="${MONO_GC_PARAMS:-nursery-size=64m,soft-heap-limit=3g}"
 RUN_TMP="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/parsek-xunit.XXXXXX")"
 trap 'rm -rf "$RUN_TMP"' EXIT
 cd "$OUT"
