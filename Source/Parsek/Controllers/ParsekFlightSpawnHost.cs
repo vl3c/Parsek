@@ -497,14 +497,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Finds and recovers any in-scene vessel that was timeline-spawned from a
-        /// committed recording of the same vessel as <paramref name="leaf"/>
-        /// (<see cref="IsTimelineSpawnOfLeafVessel"/>). Prevents overlap collisions when
-        /// a tree commit spawns a vessel on top of an already-spawned timeline vessel.
-        /// </summary>
-        /// <summary>
         /// True when <paramref name="leaf"/>'s own spawn stamp names a vessel that is still in the
-        /// game and is the same launch (<see cref="VesselLaunchIdentity.LiveVesselIsRecordedSpawn"/>).
+        /// game and still holds that stamp (<see cref="VesselLaunchIdentity.SpawnStampHeldBy"/>: the
+        /// same launch, or a resumed spawn linked to it).
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(
             System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -521,16 +516,22 @@ namespace Parsek
 
         /// <summary>
         /// Pure core of <see cref="LeafHoldsItsOwnLiveVessel"/>: the leaf is marked spawned and its
-        /// stamp names <paramref name="livePid"/>, a live vessel of the leaf's own launch. Such a
+        /// stamp names <paramref name="livePid"/>, a live vessel that holds it. Such a
         /// leaf needs no spawn, and the same-vessel recovery before a spawn must not touch it.
         /// </summary>
         internal static bool ShouldKeepLeafsOwnLiveVessel(Recording leaf, uint livePid, string liveGuid)
         {
             if (leaf == null || !leaf.VesselSpawned || leaf.SpawnedVesselPersistentId == 0 || livePid == 0)
                 return false;
-            return VesselLaunchIdentity.LiveVesselIsRecordedSpawn(leaf, livePid, liveGuid);
+            return VesselLaunchIdentity.SpawnStampHeldBy(leaf, livePid, liveGuid);
         }
 
+        /// <summary>
+        /// Finds and recovers any in-scene vessel that was timeline-spawned from a
+        /// committed recording of the same vessel as <paramref name="leaf"/>
+        /// (<see cref="IsTimelineSpawnOfLeafVessel"/>). Prevents overlap collisions when
+        /// a tree commit spawns a vessel on top of an already-spawned timeline vessel.
+        /// </summary>
         void RecoverTimelineSpawnedVessel(Recording leaf)
         {
             string vesselName = leaf?.VesselName;

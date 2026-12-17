@@ -8,8 +8,13 @@ namespace Parsek.Tests
     /// that already holds its own live ship alone, instead of recovering that ship as a "timeline
     /// spawn of the same vessel" and re-adopting the dying vessel.
     /// </summary>
-    public class TreeLeafSpawnOwnShipTests
+    [Collection("Sequential")]
+    public class TreeLeafSpawnOwnShipTests : IDisposable
     {
+        public TreeLeafSpawnOwnShipTests() { VesselNameStore.ResetForTesting(); }
+
+        public void Dispose() { VesselNameStore.ResetForTesting(); }
+
         private const uint SourcePid = 747171445u;
         private const string GuidA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         private const string GuidB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -47,6 +52,16 @@ namespace Parsek.Tests
         {
             // The craft-baked pid on a different launch is not the leaf's ship.
             Assert.False(ParsekFlightSpawnHost.ShouldKeepLeafsOwnLiveVessel(
+                Leaf(true, SourcePid), SourcePid, GuidB));
+        }
+
+        [Fact]
+        public void ResumedSpawnLinkedToTheLeaf_IsKept()
+        {
+            // A resumed spawned ship: the stamp reads as an adoption while the live ship carries
+            // the spawn's own guid, linked to the leaf's launch.
+            Assert.True(VesselNameStore.AddLink(GuidB, GuidA, VesselIdentityLinkKind.Resume, "test"));
+            Assert.True(ParsekFlightSpawnHost.ShouldKeepLeafsOwnLiveVessel(
                 Leaf(true, SourcePid), SourcePid, GuidB));
         }
 
