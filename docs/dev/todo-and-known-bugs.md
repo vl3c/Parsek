@@ -202,6 +202,10 @@ Flown 2026-12-16 on stock-minimal, one attempt each, the same test file in both 
 
 ---
 
+## ~~REWATCH-RETURN-TEST-CLOCK~~: a Rewatch return test failed on the Linux runner when it ran fast [FILED and FIXED 2026-12-17, branch `hitch-ghost-handover` (PR 3282); test only, low]
+
+`MissionRewatchTests.ReturnPoint_PrepareThenRestorePutsTheFolderBack` failed twice in CI on one commit (`Expected: 2, Actual: 0`, files deleted). The restore leaves a file alone when it is older than the visit's start. Linux stamps a file with the time of the last timer tick: measured in the runner's WSL, 397 of 400 new files were stamped before a clock read taken just before the write, up to 3.98 ms. When the test's entry copy took less than that, both files the visit wrote read as older. Confirmed by moving the start 500 ms ahead on Windows: the same failure, the other 751 Rewatch tests green. The test, and the one beside it with the same shape, now start the visit a second back. No mod code changed: a real visit copies the save and loads a game before it writes.
+
 ## CODEC-GOLDEN-TEST-INTERMITTENT: one ledger codec test fails now and then in a full xUnit run [FILED 2026-12-16; OPEN, cause unknown; tests, low]
 
 `GameActionCodecGoldenTests.Write_IsTheExactPinnedKeyValueSequence` failed in full runs on 2026-12-01, 2026-12-12 and 2026-12-16 (branches of unrelated work) and passes when run alone. Not looked into.
