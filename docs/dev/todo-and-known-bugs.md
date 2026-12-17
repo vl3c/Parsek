@@ -33,6 +33,8 @@ The map vessel goes over too. It is re-pointed to the next piece when that ghost
 
 Found while the state was listed: a replayed control surface deflection wrote over the built pose of a deployable on the same part, and an engine nozzle took its first recorded glow as its built level. Both are now put back.
 
+Found by the first flight of SGH-1 (2026-12-17 00:38): a thruster that fires too faintly to draw at the seam forgot which nozzles fire, so all of them would have puffed when the power rose (seam cd455703 of the Mun save). Two more numbers differed with nothing to see: where a servo starts counting, and the last smoke fade written. All three now start as in a fresh build (`StopThrustersLeftOff`, `RestoreBuiltServoValues`, `RestartSmokeTrailFades`). The reset between loop cycles is unchanged; it leaves the servo number and the smoke level different too, and nothing draws from either.
+
 Left out of this version, on purpose:
 - Seams with a gap or an overlap over 0.01 s: 8 small gaps (0.02 to 0.24 s, 94 parts) and 6 overlaps of debris (0.06 to 0.76 s, 60 parts) in the owner's save. The ghost would have to be held or moved back in time.
 - A piece whose predecessor carries an ending of its own (a later flight went on from a committed end): none in the owner's save, 4 pairs with 265 parts in the fixtures that pass every other check. What happened to the ship between the two flights is not in either piece.

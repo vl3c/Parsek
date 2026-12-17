@@ -109,6 +109,8 @@ namespace Parsek
                 foreach (DeployableGhostInfo info in state.deployableInfos.Values)
                     RestoreBuiltSurfaceDeflection(info);
 
+            RestartSmokeTrailFades(state);
+
             // One default entry a lamp, as PopulateLightInfos makes.
             state.lightPlaybackStates = null;
             if (state.lightInfos != null)
@@ -154,6 +156,7 @@ namespace Parsek
             state.launchDustInfo = null;
             ReapplySpawnTimeModuleBaselinesForLoopCycle(state, traj);
             state.launchDustInfo = dust;
+            RestoreBuiltServoValues(state);
             LightOrphanEngineNozzles(state, traj);
 
             InitializeInventoryPlacementVisibility(traj, state);
@@ -187,6 +190,25 @@ namespace Parsek
             }
         }
 
+        /// <summary>A built smoke trail has no fade written yet, so the first frame that drives it
+        /// writes one. The loop reset keeps the last one, which says what the object shows.</summary>
+        internal static void RestartSmokeTrailFades(GhostPlaybackState state)
+        {
+            if (state?.engineInfos == null) return;
+            foreach (EngineGhostInfo info in state.engineInfos.Values)
+                for (int i = 0; info?.smokeTrailFades != null && i < info.smokeTrailFades.Count; i++)
+                    if (info.smokeTrailFades[i] != null) info.smokeTrailFades[i].appliedLevel = -1;
+        }
+
+        /// <summary>A built servo that has no pose in the snapshot starts from the number its part
+        /// prefab holds. The loop reset starts it from its rest pose; both stand the mesh alike.</summary>
+        internal static void RestoreBuiltServoValues(GhostPlaybackState state)
+        {
+            if (state?.roboticInfos == null) return;
+            foreach (RoboticGhostInfo info in state.roboticInfos.Values)
+                if (info != null && !info.hasSnapshotBaseline) info.currentValue = info.builtValue;
+        }
+
         /// <summary>The nozzle half of the orphan auto-start, which the loop reset leaves out
         /// because its glows keep the power; a re-bind starts them from 0.</summary>
         private static void LightOrphanEngineNozzles(GhostPlaybackState state, IPlaybackTrajectory traj)
@@ -211,12 +233,25 @@ namespace Parsek
                     if (info != null && !(info.currentPower > 0f))
                         SetEngineEmission(state, new PartEvent
                         { partPersistentId = info.partPersistentId, moduleIndex = info.moduleIndex }, 0f);
-            if (state.rcsInfos != null)
-                foreach (RcsGhostInfo info in new List<RcsGhostInfo>(state.rcsInfos.Values))
-                    if (info != null && !(info.currentPower > 0f))
-                        SetRcsEmission(state, new PartEvent
-                        { partPersistentId = info.partPersistentId, moduleIndex = info.moduleIndex }, 0f);
+            StopThrustersLeftOff(state);
             EnforceLoopedAudioPlaybackCap(state);
+        }
+
+        /// <summary>
+        /// The thruster half. The nozzle mask stays: a power too faint to draw puffs comes with the
+        /// nozzles that fire, and the next power event draws them without naming them again.
+        /// </summary>
+        internal static void StopThrustersLeftOff(GhostPlaybackState state)
+        {
+            if (state.rcsInfos == null) return;
+            foreach (RcsGhostInfo info in new List<RcsGhostInfo>(state.rcsInfos.Values))
+            {
+                if (info == null || info.currentPower > 0f) continue;
+                int mask = info.nozzleMask;
+                SetRcsEmission(state, new PartEvent
+                { partPersistentId = info.partPersistentId, moduleIndex = info.moduleIndex }, 0f);
+                info.nozzleMask = mask;
+            }
         }
 
         #endregion

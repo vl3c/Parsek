@@ -171,14 +171,17 @@ namespace Parsek.Tests
         // nozzle re-bind starts it again; Carry = describes what is applied to the object; Written =
         // remembers the last write to the object or the air it was sized in, and the in-game cells
         // compare the object; BehindFlag = read only behind a flag that is reset, and compared there
-        // only while the flag is on; LogOnce = only words or a log line's timing; InGame = reset by a
+        // only while the flag is on; LogOnce = only words or a log line's timing; Redriven = what was
+        // last written for the lamp's level and the air, which the new piece's first frame writes
+        // again (Waterfall installs only, which no seam lane flies); InGame = reset by a
         // Unity write, pinned by the in-game equality cells, which also compare every Built field.
         private static readonly Dictionary<Type, string> PartInfoFields = new Dictionary<Type, string>
         {
             { typeof(EngineGhostInfo), "currentPower:Reset thrustFraction:BehindFlag thrustAirSerial:Written thrustThrottle:BehindFlag partPersistentId:Built moduleIndex:Built partName:Built fxSource:Built effectsNodeSystemCount:Built supplementSystemCount:Built legacySystemCount:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built fxRules:Built engine:Built usesThrustFraction:Built smokeTrailFades:Built surfaceFx:Built" },
+            { typeof(GhostSmokeTrailFade), "appliedLevel:Reset renderer:Built maxAlpha:Built fadeStartDns:Built fadeEndDns:Built shaderColorName:Built fadedColor:Built fadeToColor:Built material:Written" },
             { typeof(RcsGhostInfo), "currentPower:Reset nozzleMask:Reset recordedNozzles:Built partPersistentId:Built moduleIndex:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built emissionScale:Built speedScale:Built fxRules:Built activeNozzles:Built maskUsable:Built mappedNozzleMask:Built kspEmitterNozzles:Built fxRuleNozzles:Built particleThrusters:Built" },
             { typeof(AudioGhostInfo), "currentPower:Reset partPersistentId:Built moduleIndex:Built selectionOrder:Built priorityClass:Built audioSource:Built clip:Built volumeCurve:Built pitchCurve:Built" },
-            { typeof(RoboticGhostInfo), "currentValue:Reset active:Reset lastUpdateUT:Reset hasSegment:Reset steeringAngleDegrees:Reset segStartUT:BehindFlag segStartValue:BehindFlag segEndUT:BehindFlag segEndValue:BehindFlag followerReposeLogged:LogOnce rotorSpinLogged:LogOnce interpolationLogged:LogOnce partPersistentId:Built moduleIndex:Built moduleName:Built servoTransform:Built axisLocal:Built stowedPos:Built stowedRot:Built visualMode:Built poseAngleOffsetDegrees:Built spawnValue:Built hasSnapshotBaseline:Built wheelRadius:Built servoAttachConfig:Built hasSnapshotGeometryPose:Built snapshotGeometryPos:Built snapshotGeometryRot:Built followers:Built transformConstraints:Built nestedServos:Built pistonSlaves:Built pistonBaseLocalPos:Built" },
+            { typeof(RoboticGhostInfo), "currentValue:Restored builtValue:Built active:Reset lastUpdateUT:Reset hasSegment:Reset steeringAngleDegrees:Reset segStartUT:BehindFlag segStartValue:BehindFlag segEndUT:BehindFlag segEndValue:BehindFlag followerReposeLogged:LogOnce rotorSpinLogged:LogOnce interpolationLogged:LogOnce partPersistentId:Built moduleIndex:Built moduleName:Built servoTransform:Built axisLocal:Built stowedPos:Built stowedRot:Built visualMode:Built poseAngleOffsetDegrees:Built spawnValue:Built hasSnapshotBaseline:Built wheelRadius:Built servoAttachConfig:Built hasSnapshotGeometryPose:Built snapshotGeometryPos:Built snapshotGeometryRot:Built followers:Built transformConstraints:Built nestedServos:Built pistonSlaves:Built pistonBaseLocalPos:Built" },
             { typeof(DeployableGhostInfo), "transitionActive:Reset transitionDurationSeconds:Reset transitionEventUT:Reset transitionStartUT:BehindFlag transitionStartFraction:BehindFlag transitionTargetFraction:BehindFlag clipLengthSeconds:Restored surfaceClipAngleDeg:Restored builtSurfaceDeployedRots:Reset builtSurfaceClipLengthSeconds:BehindFlag builtSurfaceClipAngleDeg:BehindFlag deployFraction:InGame currentDeployed:InGame breakSubtreeHidden:InGame partPersistentId:Built transforms:Built lookAtConstraints:Built colors:Built breakSubtreeRoot:Built extendMotionSeconds:Built retractMotionSeconds:Built surfaceComposition:Built snapsOnEvent:Built" },
             { typeof(WheelDamageGhostInfo), "damaged:InGame partPersistentId:Built damagedTransforms:Built undamagedTransforms:Built" },
             { typeof(GimbalGhostInfo), "currentDeflection:Reset lookAtDeflection:InGame partPersistentId:Built gimbalTransforms:Built neutralRotations:Built gimbalRangeDegrees:Built lookAtConstraints:Built" },
@@ -187,6 +190,8 @@ namespace Parsek.Tests
             { typeof(ConverterLoopGhostInfo), "active:InGame activeSinceUT:InGame partPersistentId:Built transforms:Built clipLengthSeconds:Built followsDeploy:Built" },
             { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built" },
             { typeof(LightGhostInfo), "level:InGame lensFlareWritten:Written lensFlareWrittenOn:Written partPersistentId:Built lights:Built lensMaterials:Built lensOnColor:Built flareMaterials:Built stockDriven:Built onIntensities:Built brightenSpeed:Built dimSpeed:Built animationDim:Built waterfallFx:Built" },
+            { typeof(WaterfallLightFxSet), "appliedLight:Redriven appliedAir:Redriven airInput:Redriven drives:Built roots:Built materials:Built usesAir:Built controllerLightDriven:Built controllerLightAuthoredIntensity:Built" },
+            { typeof(WaterfallLightFxDrive), "written:Redriven lastValue:Redriven lastDrawn:Redriven renderer:Built material:Built property:Built testIntensity:Built initial:Built steps:Built" },
             { typeof(ColorChangerGhostInfo), "peakCharIntensity:Reset partPersistentId:Built shaderProperty:Built isCabinLight:Built isAblationChar:Built materials:Built throttleGlow:Built throttleGlowUnder:Built" },
             { typeof(HeatGhostInfo), "partPersistentId:Built transforms:Built materialStates:Built nozzleGlows:Built throttleGlowsOnly:Built heatClipMissing:Built" },
             { typeof(JettisonGhostInfo), "shroudHidden:InGame partPersistentId:Built jettisonTransforms:Built spawnHiddenTransforms:Built partName:Built carrierAttachIndex:Built carrierPartPersistentId:Built carriedTransforms:Built carriedShroudNames:Built" },
@@ -197,6 +202,19 @@ namespace Parsek.Tests
             { typeof(EvaJetpackPlumeInfo), "plumeObject:Built particles:Built" },
             { typeof(ReentryFxInfo), "lastIntensity:Carry aeroState:Carry lastInputs:Carry fullFireFrame:Carry lastSeenAeroRegime:Carry lastLoggedAeroRegime:LogOnce aeroRegimeChangesUnlogged:LogOnce regimeLogKey:LogOnce regimeLogKeyIdx:LogOnce intensityLogKey:LogOnce intensityLogKeyIdx:LogOnce sheathMaterialsLogged:LogOnce sheathLogKey:LogOnce sheathLogKeyIdx:LogOnce lastSheathDecision:LogOnce isolationArmed:Carry fireHiddenForIsolation:Carry fireShellMeshes:InGame glowMaterials:Built vesselLength:Built" },
             { typeof(NozzleGlowInfo), "modulePowers:Restart initialLevel:Restored initialUT:Restored initialRamp:Restored basePower:Restored writtenBy:Restored builtValuesKept:Built builtLevel:Built builtRamp:Built builtUT:Built startLevel:Restart startRamp:Restart targetLevel:Restart startUT:Restart writtenLevel:Written partPersistentId:Built moduleName:Built animationName:Built isRcs:Built moduleKeys:Built powerScale:Built approachRate:Built colors:Built vesselThrottleUnrecorded:Built vesselThrottle:Built isColorChanger:Built samples:Built under:Built setterOrder:Built rampOrder:Built ramps:Built rampRate:Built settledShowsScalar:Built pose:Built spin:Built" },
+            { typeof(NozzlePoseClip), "startWeight:Restart targetWeight:Restart weightUT:Restart writtenLevel:Written writtenWeight:Restart layer:Built weighted:Built weightRate:Built transforms:Built tracks:Built" },
+            { typeof(EngineSpin), "startPhase:Restart writtenPhase:Restart baseSpeed:Built speedMult:Built clipSeconds:Built transforms:Built" },
+        };
+
+        // What a part info holds in lists and playback only reads. A type that playback writes
+        // belongs in the table above.
+        private static readonly HashSet<Type> ReadOnlyAfterBuild = new HashSet<Type>
+        {
+            typeof(GhostEngineFxRule), typeof(GhostEngineFxCurves), typeof(GhostFxCurve), typeof(GhostSurfaceFxSource),
+            typeof(ServoAttachConfig), typeof(ServoFollower), typeof(LookAtConstraintGhostInfo),
+            typeof(ConverterLoopTransformState), typeof(WaterfallFloatStep), typeof(ThrottleGlowCurve),
+            typeof(CanopyBonePose), typeof(CanopyGrowthCurve), typeof(CanopyBoneCurve),
+            typeof(NozzlePoseTrack), typeof(FairingStructureNodeGhostInfo),
         };
 
         public GhostSeamHandoverStateTests()
@@ -366,6 +384,18 @@ namespace Parsek.Tests
             }
             // The baselines are read from the snapshot at build and never written again.
             held.Remove(typeof(SnapshotPartBaseline));
+            // And what those infos hold themselves: a smoke trail's fade lives in a list of its engine.
+            foreach (Type info in PartInfoFields.Keys)
+            {
+                // Entry glow and launch dust run on over a seam whole.
+                if (info == typeof(ReentryFxInfo) || info == typeof(LaunchDustInfo)) continue;
+                foreach (FieldInfo f in FieldsOf(info))
+                {
+                    Type t = f.FieldType;
+                    while (t.IsGenericType || t.IsArray) t = t.IsArray ? t.GetElementType() : t.GetGenericArguments().Last();
+                    if (t.IsClass && t.Namespace == "Parsek" && !ReadOnlyAfterBuild.Contains(t)) held.Add(t);
+                }
+            }
             Assert.Empty(held.Where(t => !PartInfoFields.ContainsKey(t)).Select(t => t.Name));
         }
 
@@ -452,9 +482,12 @@ namespace Parsek.Tests
                 },
             };
 
+            state.engineInfos[1].smokeTrailFades.Add(Filled<GhostSmokeTrailFade>());
+
             GhostPlaybackLogic.ResetHandedOverNumbers(state);
 
             AssertResetFields(state.engineInfos[1], new EngineGhostInfo());
+            AssertResetFields(state.engineInfos[1].smokeTrailFades[0], new GhostSmokeTrailFade());
             AssertResetFields(state.rcsInfos[1], new RcsGhostInfo());
             AssertResetFields(state.audioInfos[1], new AudioGhostInfo());
             AssertResetFields(state.roboticInfos[1], new RoboticGhostInfo());
@@ -520,6 +553,99 @@ namespace Parsek.Tests
         [InlineData(false, false, false)]
         public void ABuiltEntryEffect_IsNeverBuiltASecondTime(bool built, bool potential, bool pending)
             => Assert.Equal(pending, GhostPlaybackEngine.NeedsReentryFxBuild(built, potential));
+
+        private static List<string> DifferencesBetween(object handedOver, object fresh)
+        {
+            var differences = new List<string>();
+            InGameTests.GhostLookComparer.CompareValues(handedOver, fresh, handedOver.GetType().Name, differences);
+            return differences;
+        }
+
+        /// <summary>The piece before left its smoke hidden (vacuum) or tinted (thin air).</summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(3)]
+        public void ASmokeTrail_StartsWithNoFadeWritten(int leftAt)
+        {
+            Func<int, EngineGhostInfo> engine = level => new EngineGhostInfo
+            { smokeTrailFades = { new GhostSmokeTrailFade { fadeStartDns = 0.1f, appliedLevel = level } } };
+            var state = new GhostPlaybackState
+            { engineInfos = new Dictionary<ulong, EngineGhostInfo> { { 1, engine(leftAt) } } };
+
+            GhostPlaybackLogic.ResetHandedOverNumbers(state);
+
+            Assert.Empty(DifferencesBetween(state.engineInfos[1], engine(-1)));
+        }
+
+        /// <summary>The steps of ResetHandedOverGhost that write the number, in its order (the order
+        /// is held by GhostSeamHandoverTests.Wiring). A landing leg's suspension is the first row.</summary>
+        [Theory]
+        [InlineData("ModuleWheelSuspension", false, -0.95f, 0f, -0.95f)]
+        [InlineData("ModuleRoboticServoPiston", false, 0.4f, 0f, 0.4f)]
+        [InlineData("ModuleRoboticServoPiston", true, 0.4f, 1.5f, 1.5f)]
+        public void AServo_StartsFromTheNumberAFreshBuildStartsFrom(
+            string module, bool posedBySnapshot, float prefabValue, float spawnValue, float freshValue)
+        {
+            Func<float, RoboticGhostInfo> servo = value => new RoboticGhostInfo
+            {
+                partPersistentId = 5, moduleName = module, visualMode = RoboticVisualMode.Linear,
+                builtValue = prefabValue, spawnValue = spawnValue, hasSnapshotBaseline = posedBySnapshot,
+                currentValue = value,
+            };
+            RoboticGhostInfo moved = servo(0.8f);
+            moved.active = true;
+            moved.lastUpdateUT = 150.0;
+            var state = new GhostPlaybackState
+            { roboticInfos = new Dictionary<ulong, RoboticGhostInfo> { { 1, moved } } };
+
+            GhostPlaybackLogic.ResetHandedOverNumbers(state);
+            GhostPlaybackLogic.RestoreRoboticSpawnBaselines(state);
+            GhostPlaybackLogic.RestoreBuiltServoValues(state);
+
+            Assert.Empty(DifferencesBetween(moved, servo(freshValue)));
+        }
+
+        /// <summary>A power under the recorder's deadband is recorded with the nozzles that fire and
+        /// draws nothing; when it rises, the recording does not name the nozzles again. A hand-over
+        /// in between that forgot them would light all eight (seam cd455703 of the Mun save).</summary>
+        [Fact]
+        public void AFaintThrusterAtTheSeam_LightsItsOwnNozzlesWhenThePowerRises()
+        {
+            Func<RcsGhostInfo> pod = () => new RcsGhostInfo
+            { partPersistentId = 5, recordedNozzles = 8, activeNozzles = 8, maskUsable = true, mappedNozzleMask = 0xFF };
+            Func<RcsGhostInfo, GhostPlaybackState> ghost = info => new GhostPlaybackState
+            {
+                rcsInfos = new Dictionary<ulong, RcsGhostInfo>
+                { { FlightRecorder.EncodeEngineKey(info.partPersistentId, 0), info } },
+            };
+            Action<GhostPlaybackState> seamEvents = s =>
+            {
+                GhostPlaybackLogic.ApplyRcsNozzleMaskWithOutcome(s, new PartEvent
+                { partPersistentId = 5, eventType = PartEventType.RCSNozzles, value = 55f });
+                GhostPlaybackLogic.SetRcsEmission(s, new PartEvent
+                { partPersistentId = 5, eventType = PartEventType.RCSActivated, value = 0.028f }, 0.028f);
+            };
+            Action<GhostPlaybackState> powerRises = s => GhostPlaybackLogic.SetRcsEmission(s, new PartEvent
+            { partPersistentId = 5, eventType = PartEventType.RCSThrottle, value = 0.4f }, 0.4f);
+
+            GhostPlaybackState fresh = ghost(pod());
+            seamEvents(fresh);
+
+            GhostPlaybackState handedOver = ghost(pod());
+            handedOver.rcsInfos.Values.First().nozzleMask = 0xC3;
+            handedOver.rcsInfos.Values.First().currentPower = 0.7f;
+            GhostPlaybackLogic.ResetHandedOverNumbers(handedOver);
+            seamEvents(handedOver);
+            GhostPlaybackLogic.StopThrustersLeftOff(handedOver);
+
+            RcsGhostInfo kept = handedOver.rcsInfos.Values.First(), built = fresh.rcsInfos.Values.First();
+            Assert.Equal(0f, kept.currentPower);
+            Assert.Empty(DifferencesBetween(kept, built));
+            powerRises(fresh);
+            powerRises(handedOver);
+            Assert.Equal(55, GhostPlaybackLogic.ResolveRcsDrawnNozzleMask(built));
+            Assert.Equal(55, GhostPlaybackLogic.ResolveRcsDrawnNozzleMask(kept));
+        }
 
         [Fact]
         public void RecordedSurfaceDeflection_GoesBackToTheBuiltPose()

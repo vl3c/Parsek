@@ -633,6 +633,12 @@ namespace Parsek.Tests
             Assert.True(attempt > 0 && build > attempt);
             Assert.Contains("if (buildType != HeaviestSpawnBuildType.SeamHandover)\n"
                 + "                PrimeLoadedGhostForPlaybackUT(index, traj, state, playbackUT);", visuals);
+            // The loop reset's servo step writes the rest pose's number, so the built one comes after.
+            string reset = read("Ghost/GhostPlaybackLogic.SeamHandover.cs");
+            int baselines = reset.IndexOf("ReapplySpawnTimeModuleBaselinesForLoopCycle(state, traj);", StringComparison.Ordinal);
+            int servos = reset.IndexOf("\n            RestoreBuiltServoValues(state);", StringComparison.Ordinal);
+            Assert.True(baselines > 0 && servos > baselines);
+            Assert.Contains("\n            StopThrustersLeftOff(state);", reset);
             string host = read("Controllers/ParsekFlightPlaybackHost.cs");
             int ahead = host.IndexOf("CompareSeamSnapshotsAhead(committed, RecordingStore.StateVersion);", StringComparison.Ordinal);
             int run = host.IndexOf("host.engine.UpdatePlayback(cachedTrajectories, flags, ctx);", StringComparison.Ordinal);
