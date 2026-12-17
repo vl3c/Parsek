@@ -414,12 +414,31 @@ ADJACENT windows W1 (earlier) and W2 belong to one visit when ALL of these hold:
 4. The transport is the same craft: the two transport part sets intersect. A role-flipped window
    does not merge (D6 stays as it is until decided).
 5. Nothing else happened between them: no cargo window at another vessel (true by adjacency) and
-   no contributing mining window starting in `(W1.UndockUT, W2.DockUT)`.
+   no contributing mining window overlapping `(W1.UndockUT, W2.DockUT)` (one that started before
+   W1's undock and ran on counts too).
 6. The vessel is in the same place: same body, same surface/orbit flag, and for a surface vessel
    the recorded positions agree within the tolerance the endpoint resolver already uses for
    "the craft standing at the recorded dock spot".
 
 No time limit (owner decision 2).
+
+Clauses 1 and 5 are the owner's rule (decision 2: only a dock at another vessel, or mining, in
+between starts a new stop). Clauses 2, 4 and 6, and the "in doubt" half of clause 1, are
+ENGINEERING FALLBACKS, not part of what the owner was asked: in three rare shapes the fold cannot
+be trusted, so the two docks stay two stops exactly as today, with one Info line naming the clause
+(`Route visits: not folded window=<id> reason=<clause>`, the clause one of kind, transport, place,
+identity):
+
+- kind: a port dock and a claw grab at the same vessel (the claw has its own rules: never an
+  origin or a start, an empty grab is dropped);
+- transport: the second dock was flown from the other half (D6, undecided until its
+  characterization test);
+- place: the vessel docked to is somewhere else at the second dock (a base that drove away, a
+  station on another orbit), where one delivery spot for both docks would be wrong;
+- identity: an old window without a root part id whose vessel pid changed across the re-dock.
+
+A fallback never makes cargo: an unfolded pair is today's two gross stops. If play shows one of
+them splitting stops the owner expects merged, that clause is the thing to revisit.
 
 A visit's cargo, per resource: `net = sum(delivery_i) - sum(load_i)` over its windows; above the
 existing 1e-9 epsilon it is the visit's delivery, below minus epsilon its pickup, else nothing.
@@ -439,14 +458,23 @@ Where the folds apply:
   windows at that same vessel before any other vessel join it; on a stop start the chosen VISIT is
   the origin. The origin's load is the visit's net load.
 - An empty dock at the same vessel as a real one is absorbed by that visit and refuses nothing.
-- A visit with no net cargo at all (every dock empty, or put in and taken back in full) is, by
-  construction, at a different vessel than every neighbouring visit. It is dropped as a non-stop,
+- A visit with no net cargo at all (every dock empty, or put in and taken back in full) is
+  normally at a different vessel than its neighbours (at the same vessel only when a fallback
+  clause above kept two docks apart). Either way it is dropped as a non-stop,
   like an empty claw grab today (owner decision 3). The recorded flight still docks there, so the
   route ship is still seen to dock there on every run unless the dock comes after the last stop
   (the run ends at the last stop's dock) or instant docks skip the stay. A flight whose every
   visit is empty still has no route ("No delivery").
-- A run whose every window is one visit at the origin vessel is refused (the route goes nowhere;
-  the existing `EveryStopIsOrigin` refusal). Today that shape builds a depot-to-itself route.
+- A run whose every window is one visit at the origin vessel is refused (the route goes nowhere).
+  The `EveryStopIsOrigin` refusal exists today on the trim path only
+  (`RouteAnalysisEngine.Trim.cs`); the default path gains the same refusal. Today that shape
+  builds a depot-to-itself route.
+- A START visit is judged by its net like any other: when its docks net to a delivery of a
+  resource (deliver 100 at dock 1, load 50 of the same resource at dock 2), the start has no load
+  of that resource. If nothing else was loaded, a trim that starts there is refused with the
+  existing "start has no load" reason, where today a start at the second dock alone is accepted
+  (origin load 50). Rare (the same resource both ways at the start depot), conservative, and the
+  same as how one docked stretch already nets; pinned by a test in PR 3.
 
 ### 5.2 Where the code goes and what it reads
 
@@ -506,6 +534,9 @@ PR 0. Tests only, no behaviour change.
 - Characterization tests for today's behaviour at one vessel: 2.a (two stops), 2.c (refusal),
   2.d (deliver + pickup), the mid-tree double loading dock (D2 worst case: assert the cost
   manifest), a role-flipped second window (D6: record what the analysis returns).
+- `AW_KscRun_EmptyFirstDockWindow_NotExempt` has both windows on the shared endpoint, so by
+  identity it is the SAME-vessel bounce. Split it into two cells here: empty dock at the same
+  vessel (folds in PR 2) and empty dock at another vessel (changes in PR 2b).
 - Give the synthetic multi-window helpers DISTINCT endpoints where a test means "different
   stops". Today the helpers share pid 9001 and one `Endpoint()`
   (`Source/Parsek.Tests/RouteAnalysisEngineTests.AnalyzeWindows.cs:41-58`,
@@ -524,7 +555,7 @@ change. CHANGELOG entry; design doc.
 
 PR 3. The trim paths and the Trim window rows (start visit, end visit, id resolution, choice
 comparison). Re-pin `RouteTrimTests` cells that use two windows at one depot (line 443 becomes
-"both loading docks are the start's load").
+"both loading docks are the start's load"). Pin the start visit that nets to a delivery (5.1).
 
 PR 4. The middle-visit station render and the transporter-line fix (D3). xUnit over the two-parent
 tree shape `RouteTrimRedockStartDepotTests` already builds; an in-game or lane check of the map
@@ -541,12 +572,12 @@ Follow the fast-lane checklist in `harness/README.md`.
 PR 6. D2, on its own: the default depot origin pays the clamp-style draw over all stops. Own
 todo entry, own lane (a depot route with two delivering stops; depot loss equals station gains).
 
-PR 2b. The empty visit at another vessel is dropped as a non-stop (owner decision 3). Re-pin
-`AW_KscRun_EmptyFirstDockWindow_NotExempt`: the flight becomes eligible with the delivery stop
-only. Keep a cell for "every visit empty" still refusing. Check the mid-tree origin exemption still
-holds (a parked empty ORIGIN window is the origin, not a dropped visit), and that an empty visit
-BETWEEN two visits at one vessel does not let those two fold (another vessel's dock lies between;
-the fold rule reads the windows before the drop).
+PR 2b. The empty visit at another vessel is dropped as a non-stop (owner decision 3). Re-pin the
+other-vessel cell PR 0 split out of `AW_KscRun_EmptyFirstDockWindow_NotExempt`: the flight becomes
+eligible with the delivery stop only. Keep a cell for "every visit empty" still refusing. Check
+that the mid-tree origin exemption still holds (a parked empty ORIGIN window is the origin, not a
+dropped visit), and that an empty visit BETWEEN two visits at one vessel does not let those two
+fold (another vessel's dock lies between; the fold rule reads the windows before the drop).
 
 Later, after its characterization test: D6.
 
@@ -597,6 +628,10 @@ owner.
    keeps them; creating the route again, or applying a trim, gives the single stop. (Card "Leave
    them as they are". Not chosen: convert when the save loads.)
 
+Not asked, engineering: the three rare shapes where two docks at one vessel stay two stops as
+today (section 5.1, the fallback clauses: a port dock and a claw grab, a re-dock flown from the
+other half, a vessel that is somewhere else at the second dock).
+
 Taken from the owner's note, not asked: "unified transfer inventory" is the NET total. Put 100 in,
 undock, dock again and take 40 back: each run delivers 60 and the station needs room for 60. Said
 back to the owner in the thread on 2026-12-17; no objection so far.
@@ -605,8 +640,8 @@ back to the owner in the thread on 2026-12-17; no objection so far.
 
 - Recordings are never rewritten; a committed row is fixed at its commit (owner statement
   2026-12-03, CLAUDE.md "Split rule versions"; instant-docks plan section 8). So: analysis time.
-- Cargo arrives when the route's ship is seen to dock (todo ROUTES-FINISH-1-0-6 A2,
-  `docs/dev/todo-and-known-bugs.md:232`). So: a dock instant, not an undock.
+- Cargo arrives when the route's ship is seen to dock (todo ROUTES-FINISH-1-0-6 item A2). So: a
+  dock instant, not an undock.
 - Docked time does not count in a run; loading is instantaneous (instant-docks O1, 2026-12-13).
 - A dock where no cargo moved is treated like any other stop when skipping stays (O7, 2026-12-16).
 - A station stop waits for the station's lap, a ground stop about 10 s (O5, O6); a stay that
@@ -639,6 +674,8 @@ Read, not run (every `[read]` tag above). The ones the recommendation leans on:
 2. An empty dock window after the real one also refuses (2.c); only "empty first" is test-pinned.
 3. Gross capacity summing at dispatch (2.a) and the lost take-back cargo (2.d).
 4. D2: the depot debit is the first stop's delivery only on a default non-KSC multi-stop route.
+   A second, independent read (the PR's review) found the same and no other origin debit path;
+   still not run.
 5. D3: the station's leg between undock and re-dock is not excluded from the loop render.
 6. A module left behind or taken makes the undock fail to complete the window (2.f).
 7. Window roles follow the recorded vessel, so a re-dock flown from the station half flips them;
