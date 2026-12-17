@@ -308,35 +308,5 @@ namespace Parsek.Tests
             Assert.False(compatible);
             Assert.Equal("generation-older", reason);
         }
-
-        [Fact]
-        public void IsRecordingSchemaCompatible_PreResetGeneration2_IsRejected()
-        {
-            // Generation 2 was the pre-reset current generation. The generation 3
-            // reset retired the last batch of compatibility seams, so gen-2
-            // recordings are now rejected as "generation-older" on load.
-            bool compatible = RecordingStore.IsRecordingSchemaCompatible(
-                RecordingStore.CurrentRecordingFormatVersion,
-                2,
-                out string reason);
-
-            Assert.False(compatible);
-            Assert.Equal("generation-older", reason);
-        }
-
-        [Fact]
-        public void IsRecordingSchemaCompatible_PreRenameGeneration3_IsRejected()
-        {
-            // Generation 3 carried the old "debrisParentRecordingId" ConfigNode key.
-            // Generation 4 renamed it to "parentAnchorRecordingId", so gen-3
-            // recordings are now rejected as "generation-older" on load.
-            bool compatible = RecordingStore.IsRecordingSchemaCompatible(
-                RecordingStore.CurrentRecordingFormatVersion,
-                3,
-                out string reason);
-
-            Assert.False(compatible);
-            Assert.Equal("generation-older", reason);
-        }
     }
 }

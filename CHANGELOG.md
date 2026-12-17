@@ -16,6 +16,13 @@ Not released yet.
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
+- **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
+  parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
+
+### Mission Rewatch
+
+- **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
+  each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 
 ### Missions and Re-Fly
 

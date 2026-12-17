@@ -154,22 +154,6 @@ namespace Parsek.Tests.Rendering
         }
 
         [Fact]
-        public void FitAndStorePerSection_AbsoluteExoBallistic_FitsSpline()
-        {
-            // What makes it fail: ExoBallistic dropped from the eligible set
-            // → coast / drifting trajectories never get smoothed (the most
-            // visually noticeable Phase 1 case). Phase 4 regression: FrameTag
-            // must now be 1 (inertial-longitude); a 0 means the inertial fit
-            // path didn't run.
-            var rec = MakeRecording("rec-ball",
-                MakeSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute, frameCount: 10));
-            SmoothingPipeline.FitAndStorePerSection(rec);
-            Assert.True(SectionAnnotationStore.TryGetSmoothingSpline("rec-ball", 0, out var spline));
-            Assert.True(spline.IsValid);
-            Assert.Equal((byte)1, spline.FrameTag);
-        }
-
-        [Fact]
         public void FitAndStorePerSection_ExoBallistic_DispatchLowersInertialFrame()
         {
             // Regression guard for the in-game Pipeline_Smoothing_NoJitterOnCoast

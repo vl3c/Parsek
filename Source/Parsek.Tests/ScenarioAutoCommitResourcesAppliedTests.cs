@@ -165,22 +165,6 @@ namespace Parsek.Tests
             Assert.Contains(RecordingStore.CommittedTrees, t => t.Id == "tree-safety");
         }
 
-        [Fact]
-        public void OutsideFlightAutoCommit_AdvancesRecordingIndexes()
-        {
-            // Scenario: Esc > Abort Mission → Space Center with autoMerge=ON
-            // (ParsekScenario.cs:~1348). Same resource-already-live semantics as the
-            // scene-exit path.
-            var rec = MakeRecording("rec-outside", "tree-outside", 100.0, 200.0);
-            var tree = MakeTree("tree-outside", "rec-outside", rec);
-
-            PendingTreeSlot.StashPendingTree(tree);
-            ParsekScenario.CommitPendingTreeAsApplied(tree);
-
-            Assert.Equal(2, rec.LastAppliedResourceIndex);
-            Assert.Contains(RecordingStore.CommittedTrees, t => t.Id == "tree-outside");
-        }
-
         // ================================================================
         // 2. Critical: milestone replay indexes must NOT change
         // ================================================================

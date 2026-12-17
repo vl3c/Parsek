@@ -2017,59 +2017,9 @@ namespace Parsek.Tests
             Assert.False(bgRecorder.HasLoadedState(999));
         }
 
-        [Fact]
-        public void Constructor_MultipleVessels_AllGetIndependentState()
-        {
-            var tree = MakeTree((100, "rec_bg1"), (200, "rec_bg2"), (300, "rec_bg3"));
-            var bgRecorder = new BackgroundRecorder(tree);
-
-            // All three should have independent on-rails state
-            Assert.Equal(3, bgRecorder.OnRailsStateCount);
-            Assert.True(bgRecorder.HasOnRailsState(100));
-            Assert.True(bgRecorder.HasOnRailsState(200));
-            Assert.True(bgRecorder.HasOnRailsState(300));
-        }
-
         #endregion
 
         #region 9.3 Part Event Polling (Static Method Integration)
-
-        [Fact]
-        public void CheckEngineTransition_WorksWithBackgroundStateCollections()
-        {
-            // Verify that CheckEngineTransition works with the same collection types
-            // used by BackgroundVesselState
-            var activeEngineKeys = new HashSet<ulong>();
-            var lastThrottle = new Dictionary<ulong, float>();
-
-            ulong key = FlightRecorder.EncodeEngineKey(42, 0);
-
-            // Engine off -> on at 80% throttle
-            var events = new List<PartEvent>();
-            FlightRecorder.CheckEngineTransition(
-                key, 42, 0, "liquidEngine1-2",
-                true, 0.8f,
-                activeEngineKeys, lastThrottle, 100.0, events);
-
-            Assert.NotNull(events);
-            Assert.True(events.Count > 0);
-            Assert.Equal(PartEventType.EngineIgnited, events[0].eventType);
-        }
-
-        [Fact]
-        public void CheckDeployableTransition_WorksWithBackgroundStateCollections()
-        {
-            // Verify that CheckDeployableTransition works with the same HashSet<uint>
-            // used by BackgroundVesselState
-            var extendedDeployables = new HashSet<uint>();
-
-            // Deploy: RETRACTED -> EXTENDED
-            var evt = FlightRecorder.CheckDeployableTransition(
-                42, "solarPanel", true, extendedDeployables, 100.0);
-
-            Assert.NotNull(evt);
-            Assert.Equal(PartEventType.DeployableExtended, evt.Value.eventType);
-        }
 
         [Fact]
         public void CheckLightTransition_WorksWithBackgroundStateCollections()

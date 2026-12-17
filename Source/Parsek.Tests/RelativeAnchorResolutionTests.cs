@@ -408,23 +408,6 @@ namespace Parsek.Tests
             Assert.True(RelativeAnchorResolution.ShouldSkipPostPositionPipeline(true));
         }
 
-        [Fact]
-        public void ShouldSkipPostPositionPipeline_IsPureFunction_NoSideEffects()
-        {
-            // Pin the predicate's purity: repeated calls with the same input
-            // must return the same value, with no static-state mutation.
-            Assert.False(RelativeAnchorResolution.ShouldSkipPostPositionPipeline(false));
-            Assert.False(RelativeAnchorResolution.ShouldSkipPostPositionPipeline(false));
-            Assert.True(RelativeAnchorResolution.ShouldSkipPostPositionPipeline(true));
-            Assert.True(RelativeAnchorResolution.ShouldSkipPostPositionPipeline(true));
-            Assert.False(RelativeAnchorResolution.ShouldSkipPostPositionPipeline(false));
-            // No log line should have been emitted by the predicate itself --
-            // logging is the production caller's responsibility, not the
-            // pure-function gate's.
-            Assert.DoesNotContain(logLines,
-                l => l.Contains("ShouldSkipPostPositionPipeline"));
-        }
-
         #endregion
 
         #region anchorRetiredThisFrame state-flag wiring

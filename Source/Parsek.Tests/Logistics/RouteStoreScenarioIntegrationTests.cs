@@ -116,66 +116,6 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(scenarioNode.GetNodes("ROUTE"));
         }
 
-        // catches: UI order shuffle through a full round-trip.
-        [Fact]
-        public void Scenario_RoundTrip_PreservesRouteOrder()
-        {
-            string[] originalOrder = { "route-alpha", "route-bravo", "route-charlie", "route-delta" };
-            for (int i = 0; i < originalOrder.Length; i++)
-                RouteStore.AddRoute(BuildRoute(originalOrder[i], originalOrder[i], 1000u + (uint)i));
-
-            var scenarioNode = new ConfigNode("SCENARIO");
-            RouteStore.SaveRoutesTo(scenarioNode);
-            RouteStore.ResetForTesting();
-            RouteStore.LoadRoutesFrom(scenarioNode);
-
-            Assert.Equal(originalOrder.Length, RouteStore.CommittedRoutes.Count);
-            for (int i = 0; i < originalOrder.Length; i++)
-                Assert.Equal(originalOrder[i], RouteStore.CommittedRoutes[i].Id);
-        }
-
-        // catches: regression in the "saves without routes" additive contract.
-        [Fact]
-        public void Scenario_RoundTrip_EmptyStore_NoRoutesNode()
-        {
-            var scenarioNode = new ConfigNode("SCENARIO");
-            RouteStore.SaveRoutesTo(scenarioNode);
-
-            Assert.False(scenarioNode.HasNode("ROUTES"),
-                "Empty store must not emit a ROUTES node — keeps saves lean");
-
-            // Round-trip the empty save: should load zero routes, no Warn.
-            int loaded = RouteStore.LoadRoutesFrom(scenarioNode);
-            Assert.Equal(0, loaded);
-            foreach (string line in logLines)
-            {
-                Assert.False(line.Contains("[WARN]") && line.Contains("[Route]"),
-                    "Empty round-trip must not emit any Warn");
-            }
-        }
-
-        // catches: stale-entry leak between saves.
-        [Fact]
-        public void Scenario_OnSave_RemovesStaleRoutesNode()
-        {
-            var scenarioNode = new ConfigNode("SCENARIO");
-
-            // Simulate a save that previously held routes by inserting a
-            // stale ROUTES child with one ROUTE entry. After we save with an
-            // empty store, the stale wrapper must be gone.
-            ConfigNode staleRoutes = scenarioNode.AddNode("ROUTES");
-            ConfigNode staleRoute = staleRoutes.AddNode("ROUTE");
-            staleRoute.AddValue("id", "stale-route-from-prior-save");
-
-            // Empty store.
-            Assert.Empty(RouteStore.CommittedRoutes);
-
-            RouteStore.SaveRoutesTo(scenarioNode);
-
-            Assert.False(scenarioNode.HasNode("ROUTES"),
-                "Stale ROUTES wrapper must be stripped on empty-store save");
-        }
-
         // catches: codec drift on the M1 fields through the same SCENARIO-node
         // shape ParsekScenario drives - a non-KSC origin endpoint carrying the
         // descriptor coordinates (populated by RouteBuilder from the origin

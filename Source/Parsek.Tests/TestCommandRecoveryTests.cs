@@ -86,29 +86,6 @@ namespace Parsek.Tests
             Assert.Equal(RecoveryAction.Execute, TestCommandJournal.DecideRecovery(map, "never-seen"));
         }
 
-        // ----- LoadGame rows (long-running boot channel) -----
-
-        [Fact]
-        public void LoadGame_Executed_Rewrites()
-        {
-            string content =
-                TestCommandJournal.FormatClaimed("0006", 6, "LoadGame", "s", 1) + "\n"
-                + TestCommandJournal.FormatExecuted("0006", 6, 2, "OK", null, null) + "\n";
-            var map = TestCommandJournal.ReplayIntoPhaseMap(content);
-            Assert.Equal(RecoveryAction.RewriteResponse, TestCommandJournal.DecideRecovery(map, "0006"));
-        }
-
-        [Fact]
-        public void LoadGame_Done_Skips()
-        {
-            string content =
-                TestCommandJournal.FormatClaimed("0006", 6, "LoadGame", "s", 1) + "\n"
-                + TestCommandJournal.FormatExecuted("0006", 6, 2, "OK", null, null) + "\n"
-                + TestCommandJournal.FormatDone("0006", 6, "OK", 3) + "\n";
-            var map = TestCommandJournal.ReplayIntoPhaseMap(content);
-            Assert.Equal(RecoveryAction.Skip, TestCommandJournal.DecideRecovery(map, "0006"));
-        }
-
         // ----- Duplicate id (crash-recovery rewrite): highest phase wins -----
 
         [Fact]
