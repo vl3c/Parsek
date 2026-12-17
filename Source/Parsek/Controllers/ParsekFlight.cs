@@ -1411,6 +1411,8 @@ namespace Parsek
             // A part a kerbal placed whose recording starts before its first sample stands at
             // that sample from its placement on (todo PLACED-PART-GHOST-LATE-START).
             engine.IsPlacedGroundPart = GroundPartPlacement.IsCommittedPlacedPartMember;
+            // A chain seam hands the ended piece's ghost to the next piece (todo SEAM-GHOST-HANDOVER).
+            engine.ResolveSeamHandoverPair = idx => PlaybackHost.ResolveSeamHandoverPair(idx);
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.

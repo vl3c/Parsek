@@ -14,6 +14,8 @@ Not released yet.
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
+  the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 
 ### Space Center and career
 

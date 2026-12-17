@@ -21,6 +21,31 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; flown 2026-12-17: MRW-14, FW-5 and FW-22 green, SGH-1 and SGH-2 red on the three numbers below, then green (`_0128`, `_0134`) with them fixed; ghosts, watch, medium]
+
+What: a chain seam spawns the next piece's ghost whole in one frame, so that the watched ship does not vanish. In the played career log of 2026-12-16 (17 watched piece changes) the eight largest cost 45.0, 42.3, 37.2, 27.6, 25.6, 18.1, 17.1 and 16.0 ms (pieces 0886b80f, 39ea3a0e, bde90954, b6a7dd24, bacae60c, 4659c0dd, de7c17eb, d11a40c8); in the one of them with a phase breakdown 44.65 of 45.01 ms is making parts.
+
+Why it is waste: the optimizer's split gives each piece a copy of the launch snapshot, so the second build makes the object the first one already is. Counted over the owner's save (404 recordings): 171 forced chain seams, 5504 parts; 155 of them (5322 parts, 97 percent) have byte-equal snapshots and nothing else against a hand-over. Over the 87 committed fixture saves: 53 seams, 48 qualify (3202 of 3553 parts).
+
+Fix: at the seam the next piece's ghost state takes the ended piece's object (`GhostPlaybackEngine.TryHandOverSeamGhost`), the object is put back to the look a fresh build starts from (`GhostPlaybackLogic.ResetHandedOverGhost`) and the next piece's own events are replayed on it, as on a fresh build. The ended piece keeps an empty slot, which the cleanup of SEAM-DOUBLE-GHOST removes in the same frame. The same root object moves, so what hangs on the root (its material, mesh and texture copies) stays with the drawn ghost, and a built reentry effect is carried and never built again (`NeedsReentryFxBuild`). Whether a pair qualifies is the pure `GhostSeamHandover.DecidePair` / `DecideLive`, one reason per refusal; every refusal, and a transfer that throws, builds the ghost as before. The snapshots are compared ahead of the seam, one pair a frame, once per pair of snapshot nodes and per version of the committed list (`GhostSeamSnapshotMemo`; 0.18 ms median, 1.6 ms at 91 parts). Every seam logs one line on the `Engine` tag: `Ghost seam #P->#S rec=... "name": handed over ms=...` or `built, reason=... ms=...`. No recording is changed.
+
+The map vessel goes over too. It is re-pointed to the next piece when that ghost is announced; a next piece with no map source at its start waits for the per-frame map pass, and since SEAM-DOUBLE-GHOST the ended piece took the vessel away before that pass ran. The ended piece now lets the waiting one take its turn first (`GhostMapPresence.HandMapVesselToPendingChainSuccessor`), so icon, target and map focus stay. With still no source at that clock the vessel goes, and the next piece gets its own when it has one.
+
+Found while the state was listed: a replayed control surface deflection wrote over the built pose of a deployable on the same part, and an engine nozzle took its first recorded glow as its built level. Both are now put back.
+
+Found by the first flights of SGH-1 and SGH-2 (2026-12-17 00:38 and 00:51): a thruster that fires too faintly to draw at the seam forgot which nozzles fire, so all of them would have puffed when the power rose (seam cd455703 of the Mun save). Two more numbers differed with nothing to see: where a servo starts counting, and the last smoke fade written. All three now start as in a fresh build (`StopThrustersLeftOff`, `RestoreBuiltServoValues`, `RestartSmokeTrailFades`). The reset between loop cycles is unchanged; it leaves the servo number and the smoke level different too, and nothing draws from either.
+
+Left out of this version, on purpose:
+- Seams with a gap or an overlap over 0.01 s: 8 small gaps (0.02 to 0.24 s, 94 parts) and 6 overlaps of debris (0.06 to 0.76 s, 60 parts) in the owner's save. The ghost would have to be held or moved back in time.
+- A piece whose predecessor carries an ending of its own (a later flight went on from a committed end): none in the owner's save, 4 pairs with 265 parts in the fixtures that pass every other check. What happened to the ship between the two flights is not in either piece.
+- A ghost that plays as a loop copy, is simplified by distance, or has exploded.
+
+Not built: the plan's PR 6 (spread the build of the next piece over the frames before the seam). After the hand-over it would cover 16 small cases, 182 parts, in the owner's save.
+
+Proof: the state table (carry, reset or derive for every field of `GhostPlaybackState`) is walked by reflection, so a field added without a decision is a red test. Meshes, materials, particles and sounds cannot run in xUnit: the in-game category compares a handed-over ghost with a fresh build there (meshes, textures, every value a material holds, property blocks), on a made-up ship and on every qualifying seam of the loaded save. The ship carries what no recorded seam has with something to undo: a turned servo, a broken wheel, a lit cabin light, a charred heat shield, a stand-in canopy, an engine no seed names and a kerbal kept in his seat; the log line says what its first piece left untouched. It also follows the copies the ghost owns: the root keeps its `GhostAssetOwner` across the seam, nothing is freed while the ghost still owns it, and every copy is freed when the ghost goes.
+
+---
+
 ## TEST-SUITE-SLOW-FIXTURE-SWEEPS: the xUnit suite grew from about 3 minutes to 13 on the PC CI runner in two weeks, and no output named the slow tests [FILED 2026-12-16 from a timed full run; OPEN, steps 1 and 2 of 4 done on branch `claude/project-thread-tzi2s5`; owner decisions taken 2026-12-16; tests, CI, medium]
 
 Measured on main `0df7ca53fa` in a cloud container, serial under mono: 49,974 tests, 32.5 minutes of test time. The 31 tests over 10 s take 74% of it; the 50 fixture-sweep classes (tests that reload every harness fixture save) take 76%. Slowest classes: `SplitRuleV4Phase0Tests` 577 s, `SplitRuleFrozenProofTests` 327 s, `SplitRuleV4FixtureAlignmentTests` 123 s, `MapGroupDrawGateTests` 112 s, `SplitRuleV4FactLayerPinTests` 90 s. The process peaked at 5.7 GB. The sweeps arrived with #3025, #3042, #3063 and #2976. The cloud CI job `tests (xUnit)` took 21 to 29 minutes against a 30-minute limit.
@@ -176,6 +201,10 @@ Flown 2026-12-16 on stock-minimal, one attempt each, the same test file in both 
 - Held part (noseCone, BlackAndWhite): its 1 material left behind after the hold ended unfixed, 0 left fixed, and still alive while the part was drawn off its ghost.
 
 ---
+
+## ~~REWATCH-RETURN-TEST-CLOCK~~: a Rewatch return test failed on the Linux runner when it ran fast [FILED and FIXED 2026-12-17, branch `hitch-ghost-handover` (PR 3282); test only, low]
+
+`MissionRewatchTests.ReturnPoint_PrepareThenRestorePutsTheFolderBack` failed twice in CI on one commit (`Expected: 2, Actual: 0`, files deleted). The restore leaves a file alone when it is older than the visit's start. Linux stamps a file with the time of the last timer tick: measured in the runner's WSL, 397 of 400 new files were stamped before a clock read taken just before the write, up to 3.98 ms. When the test's entry copy took less than that, both files the visit wrote read as older. Confirmed by moving the start 500 ms ahead on Windows: the same failure, the other 751 Rewatch tests green. The test, and the one beside it with the same shape, now start the visit a second back. No mod code changed: a real visit copies the save and loads a game before it writes.
 
 ## CODEC-GOLDEN-TEST-INTERMITTENT: one ledger codec test fails now and then in a full xUnit run [FILED 2026-12-16; OPEN, cause unknown; tests, low]
 

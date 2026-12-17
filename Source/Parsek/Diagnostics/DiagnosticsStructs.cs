@@ -46,7 +46,9 @@ namespace Parsek
         None = 0,
         RecordingStartSnapshot = 1,
         VesselSnapshot = 2,
-        SphereFallback = 3
+        SphereFallback = 3,
+        // Nothing was built: a chain seam took over the ended piece's ghost.
+        SeamHandover = 4
     }
 
     /// <summary>
@@ -64,6 +66,7 @@ namespace Parsek
                 case HeaviestSpawnBuildType.RecordingStartSnapshot: return "recording-start-snapshot";
                 case HeaviestSpawnBuildType.VesselSnapshot: return "vessel-snapshot";
                 case HeaviestSpawnBuildType.SphereFallback: return "sphere-fallback";
+                case HeaviestSpawnBuildType.SeamHandover: return "seam-handover";
                 default: return "none";
             }
         }

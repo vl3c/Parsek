@@ -71,6 +71,7 @@ namespace Parsek.Tests
             "ParsekFlightMergeFlow.cs",
             "ParsekFlightPostSwitchAutoRecord.cs",
             "ParsekFlightPlaybackHost.cs",
+            "ParsekFlightPlaybackHost.SeamHandover.cs",
             "ParsekFlightSpawnHost.cs",
             "ParsekFlightSplitBrancher.cs",
             "ParsekFlightSurfaceCapture.cs",

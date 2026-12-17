@@ -19,6 +19,8 @@ namespace Parsek
 
         internal bool Add(T asset) => asset != null && assets.Add(asset);
 
+        internal void CopyTo(List<T> into) => into.AddRange(assets);
+
         /// <summary>Hands one asset to another owner; false when this one does not hold it.</summary>
         internal bool MoveTo(T asset, OwnedAssetSet<T> other)
         {
@@ -159,6 +161,11 @@ namespace Parsek
             }
             return moved;
         }
+
+        /// <summary>What this owner frees, for a check of who holds what.</summary>
+        internal void CopyOwnedTo(List<UnityEngine.Object> into) => assets.CopyTo(into);
+
+        internal bool Holds(UnityEngine.Object asset) => assets.Contains(asset);
 
         private void OnDestroy()
         {

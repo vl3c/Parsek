@@ -425,6 +425,10 @@ namespace Parsek
         public SurfaceDeflectionComposition surfaceComposition;
         /// <summary>The deflection (degrees, unsigned) the current clip length was sized for.</summary>
         public float surfaceClipAngleDeg;
+        // The three values above and below a recorded deflection rewrites, as built (null = none did).
+        public Quaternion[] builtSurfaceDeployedRots;
+        public float builtSurfaceClipLengthSeconds;
+        public float builtSurfaceClipAngleDeg;
         /// <summary>
         /// True for a stock surface that reaches its deploy pose in one physics frame (a
         /// displaceVelocity prop / rotor blade, whose deploy angle is added straight onto the
@@ -964,6 +968,10 @@ namespace Parsek
         public Quaternion stowedRot;
         public RoboticVisualMode visualMode;
         public float currentValue;
+        /// <summary>The number the part prefab's module held at build, which
+        /// <see cref="currentValue"/> starts from when the snapshot names no pose. The mesh does not
+        /// stand at it (<see cref="spawnValue"/> says where that stands); a seam hand-over reads it.</summary>
+        public float builtValue;
         public bool active;
         public double lastUpdateUT = double.NaN;
         /// <summary>
