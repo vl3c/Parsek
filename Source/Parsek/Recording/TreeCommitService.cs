@@ -282,7 +282,7 @@ namespace Parsek
 
             // Here the commit is certain and `tree` is the object that stays committed: a row kept
             // whole takes the link its live copy got when the vessel was flown on from it.
-            SplitParentLinks.KeepLiveChildLinks(tree, keptLiveLinks, "CommitTree");
+            KeepLiveChildLinks(tree, keptLiveLinks);
 
             // Read before the session merge touches the tree: a route source this commit
             // carries unchanged keeps its sidecars and epoch (design 4.7 / 10.16).

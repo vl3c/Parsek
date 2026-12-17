@@ -1353,7 +1353,7 @@ For an organized version-4 row (R-LATER, "Never"):
   saved one to it; nothing else of the saved piece changes. When the new flight is a recording of
   its own (a Tracking Station Fly, a switch continuation branch point) the saved row has no later
   data to cut, and the link is its `ChildBranchPointId`: the commit keeps the committed row and
-  takes the value its live copy holds (`SplitParentLinks.KeepLiveChildLinks`, todo
+  takes the value its live copy holds (`TreeCommitService.KeepLiveChildLinks`, todo
   SWITCH-LINK-LOST-AT-COMMIT). A link to a staging inside the row is replaced, as the live writer
   always did. The load puts back the link version 1.0.5 dropped
   (`SplitParentLinks.RestoreLostSwitchLinks`).

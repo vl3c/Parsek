@@ -101,7 +101,7 @@ namespace Parsek
         /// is not written here: the link's writes on it come back in <paramref name="links"/>,
         /// for <see cref="ApplyLaterFlightLinks"/> once the commit is certain to go through.
         /// A row kept whole comes back in <paramref name="liveLinks"/> with the child link its live
-        /// copy holds, for <see cref="SplitParentLinks.KeepLiveChildLinks"/> at the same point: a
+        /// copy holds, for <see cref="KeepLiveChildLinks"/> at the same point: a
         /// ship flown on in a recording of its own (a Tracking Station Fly) wrote that link only.
         /// Run only when <see cref="ShouldRunLaterFlightAppend"/> says so.
         /// </summary>
@@ -253,6 +253,47 @@ namespace Parsek
                 $"chained={chained.ToString(CultureInfo.InvariantCulture)} " +
                 $"predictedPartsDropped={predictedDropped.ToString(CultureInfo.InvariantCulture)} " +
                 $"crewEndStatesCleared={crewCleared.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>
+        /// The link of a ship flown on in a recording of its own (design 5.4): each committed row the commit
+        /// kept in place of its live copy takes the child link the live copy holds
+        /// (<paramref name="liveLinks"/>: recording id to <see cref="Recording.ChildBranchPointId"/>),
+        /// when that branch point is in <paramref name="tree"/>, the tree that stays committed, and
+        /// names the row as a parent. A row with a later chain piece ends at that piece and is
+        /// skipped. Only the link is written: no file is marked dirty. Returns the links written.
+        /// </summary>
+        internal static int KeepLiveChildLinks(RecordingTree tree, Dictionary<string, string> liveLinks)
+        {
+            if (tree?.Recordings == null || tree.BranchPoints == null || liveLinks == null || liveLinks.Count == 0)
+                return 0;
+            var ic = CultureInfo.InvariantCulture;
+            int written = 0;
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (bp?.ParentRecordingIds == null || string.IsNullOrEmpty(bp.Id)) continue;
+                for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                {
+                    string id = bp.ParentRecordingIds[p];
+                    if (string.IsNullOrEmpty(id) || !liveLinks.TryGetValue(id, out string link)
+                        || !string.Equals(link, bp.Id, StringComparison.Ordinal)
+                        || !tree.Recordings.TryGetValue(id, out Recording rec) || rec == null
+                        || string.Equals(rec.ChildBranchPointId, bp.Id, StringComparison.Ordinal)
+                        || SplitRuleV4.HasChainSuccessor(rec, tree.Recordings.Values))
+                        continue;
+                    string old = rec.ChildBranchPointId;
+                    rec.ChildBranchPointId = bp.Id;
+                    written++;
+                    ParsekLog.Verbose("RecordingStore",
+                        $"CommitTree: kept rec={id} takes its live copy's child link '{bp.Id}' " +
+                        $"type={bp.Type} ut={bp.UT.ToString("R", ic)} was={(string.IsNullOrEmpty(old) ? "none" : old)}");
+                }
+            }
+            if (written > 0)
+                ParsekLog.Info("RecordingStore",
+                    $"CommitTree: tree={tree.Id} kept rows linked to the later flight={written.ToString(ic)}");
+            return written;
         }
     }
 }
