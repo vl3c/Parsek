@@ -298,7 +298,7 @@ namespace Parsek.Tests
             FlyOn(liveTip, Build("ap-later", commitEnd, Burn(20), Rails(4000, "Kerbin", 900000, 0.05)));
 
             HashSet<string> kept = TreeCommitService.AppendLaterFlightsOfVersion4Rows(
-                committed, live, out List<TreeCommitService.LaterFlightLink> links);
+                committed, live, out List<TreeCommitService.LaterFlightLink> links, out _);
             Assert.Single(links);
             Assert.Contains("ap1", kept);
             Assert.Same(oldTip, live.Recordings["ap1"]);

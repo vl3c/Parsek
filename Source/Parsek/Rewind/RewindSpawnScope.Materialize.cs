@@ -514,7 +514,7 @@ namespace Parsek
             return false;
         }
 
-        /// <summary>Pure: a child of the recording's branch point flies the same vessel.</summary>
+        /// <summary>Pure: a child of the recording's branch point flies the same vessel on.</summary>
         internal static bool HasSamePidContinuationIn(Recording rec, IReadOnlyList<Recording> recordings)
         {
             if (rec == null || recordings == null || string.IsNullOrEmpty(rec.ChildBranchPointId)
@@ -523,9 +523,7 @@ namespace Parsek
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording other = recordings[i];
-                if (other != null && !ReferenceEquals(other, rec)
-                    && other.ParentBranchPointId == rec.ChildBranchPointId
-                    && other.VesselPersistentId == rec.VesselPersistentId)
+                if (!ReferenceEquals(other, rec) && RecordingTree.ChildFliesVesselOn(rec, other))
                     return true;
             }
             return false;

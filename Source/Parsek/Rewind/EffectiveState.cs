@@ -2508,7 +2508,9 @@ namespace Parsek
             // dropping a possibly-legitimate continuation from the closure
             // (and from supersede / tombstone generation). Only the fully
             // known asymmetric case (both PIDs nonzero and different) is
-            // confidently a side-off.
+            // confidently a side-off. A vessel-switch continuation is never one: its child
+            // is the same vessel, under a new PID when Parsek had put the ship back
+            // (RecordingTree.ChildFliesVesselOn).
             //
             // Cross-chain same-PID peers (different ChainId, same PID) are
             // still picked up by EnqueuePidPeerSiblings. Same-chain segments
@@ -2688,7 +2690,7 @@ namespace Parsek
                     if (childRec != null
                         && currentRec.VesselPersistentId != 0
                         && childRec.VesselPersistentId != 0
-                        && childRec.VesselPersistentId != currentRec.VesselPersistentId)
+                        && !RecordingTree.ChildFliesVesselOn(bp, currentRec, childRec))
                     {
                         sideOffSkips++;
                         ParsekLog.Verbose("ReFlySession",

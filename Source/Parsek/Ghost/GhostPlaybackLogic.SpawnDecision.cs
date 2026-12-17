@@ -1176,8 +1176,10 @@ namespace Parsek
 
         /// <summary>
         /// Returns true when a recording with ChildBranchPointId is the effective leaf
-        /// for its vessel — no child recording of that branch point shares the same
-        /// VesselPersistentId. This happens for breakup-continuous foreground recordings
+        /// for its vessel — no child recording of that branch point flies the same vessel on
+        /// (<see cref="RecordingTree.ChildFliesVesselOn(BranchPoint, Recording, Recording)"/>:
+        /// the same VesselPersistentId, or a vessel-switch continuation, whose child can carry
+        /// another one). This happens for breakup-continuous foreground recordings
         /// where ProcessBreakupEvent sets ChildBranchPointId without creating a same-PID
         /// continuation (debris-only breakups on splashdown/landing). (#224)
         /// </summary>
@@ -1201,14 +1203,14 @@ namespace Parsek
                 var bp = tree.BranchPoints[b];
                 if (bp.Id != rec.ChildBranchPointId) continue;
 
-                // Check if any child recording shares the same vessel PID
+                // Check if any child recording flies this vessel on
                 for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
                 {
                     Recording childRec;
                     if (tree.Recordings.TryGetValue(bp.ChildRecordingIds[c], out childRec))
                     {
-                        if (childRec.VesselPersistentId == rec.VesselPersistentId)
-                            return false; // Same-PID continuation exists — NOT effective leaf
+                        if (RecordingTree.ChildFliesVesselOn(bp, rec, childRec))
+                            return false; // The vessel goes on in the child — NOT effective leaf
                     }
                 }
 
@@ -1227,7 +1229,7 @@ namespace Parsek
         /// read by the watch's continuation coast and CommNet's gap hold): a recording with no
         /// child branch point, a breakup-continuous one (<see cref="IsEffectiveLeafForVessel(Recording, RecordingTree)"/>),
         /// or one whose child branch point is a <see cref="BranchPointType.VesselSwitchContinuation"/>
-        /// whose same-PID children are all the same launch
+        /// none of whose children is another launch that reuses the craft's PID
         /// (<see cref="VesselLaunchIdentity.RecordingsShareLaunch"/>). A switch continuation is a
         /// later recording of the same vessel linked into the tree (a Tracking Station Fly or a
         /// Switch-To onto a vessel left coasting), not a split: the vessel coasts on rails from
@@ -1257,8 +1259,9 @@ namespace Parsek
 
         /// <summary>
         /// True when <paramref name="rec"/>'s child branch point is a vessel-switch continuation
-        /// and every child recording of it with the recording's vessel PID is the same launch
-        /// (at least one exists). False for any other branch type, an unresolvable tree or
+        /// and every child recording of it is the same launch (at least one exists): the same
+        /// vessel PID and a launch guid that does not differ, or another PID, which the ship has
+        /// after Parsek put it back. False for any other branch type, an unresolvable tree or
         /// branch point, or a same-PID child of another launch.
         /// </summary>
         internal static bool IsSwitchContinuationParentOfSameLaunch(Recording rec, RecordingTree treeContext,
@@ -1283,10 +1286,10 @@ namespace Parsek
                 {
                     Recording child;
                     if (tree.Recordings == null
-                        || !tree.Recordings.TryGetValue(bp.ChildRecordingIds[c], out child) || child == null
-                        || child.VesselPersistentId != rec.VesselPersistentId)
+                        || !tree.Recordings.TryGetValue(bp.ChildRecordingIds[c], out child) || child == null)
                         continue;
-                    if (!VesselLaunchIdentity.RecordingsShareLaunch(rec, child))
+                    if (child.VesselPersistentId == rec.VesselPersistentId
+                        && !VesselLaunchIdentity.RecordingsShareLaunch(rec, child))
                         return false;
                     sameLaunch++;
                     if (firstChild == null)
