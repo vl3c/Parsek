@@ -214,6 +214,15 @@ class BudgetTests(unittest.TestCase):
         result = timings.evaluate_budget(self.tests(), 10.0, {"A.slow": 14, "A.pinned": 11, "A.grew": 25})
         self.assertEqual(result["offenders"], [])
 
+    def test_a_theory_pin_matches_escaped_and_plain_quotes(self):
+        T = timings.TestTiming
+        pins = timings.parse_allowlist('C.Case(fixture: \\"X\\")\t30\n')
+        for name in ('C.Case(fixture: \\"X\\")', 'C.Case(fixture: "X")'):
+            result = timings.evaluate_budget([T(name, "C", 31.0, "Pass")], 10.0, pins)
+            self.assertEqual((result["offenders"], result["absent"]), ([], []), name)
+        result = timings.evaluate_budget([T('C.Case(fixture: "X")', "C", 6.0, "Pass")], 10.0, pins)
+        self.assertEqual(result["under"], [('C.Case(fixture: "X")', 6.0, 30.0)])
+
     def test_growth_is_strictly_over_the_factor(self):
         T = timings.TestTiming
         result = timings.evaluate_budget([T("A.x", "A", 15.0, "Pass")], 10.0, {"A.x": 10.0})

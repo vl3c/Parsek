@@ -256,6 +256,14 @@ def render_shard_weights(agg, min_seconds=SHARD_WEIGHT_MIN):
     return "\n".join(lines) + "\n"
 
 
+def budget_key(name):
+    """The name a test is pinned and matched by. xunit.console's XML writes a
+    Theory argument's quotes escaped (`fixture: \\"C1Career\\"`), a VSTest .trx
+    writes them plain (`fixture: "C1Career"`); both read as the plain form, so
+    one allowlist line matches the same case in either results format."""
+    return name.replace('\\"', '"')
+
+
 def parse_allowlist(text):
     """The allowlist as {display name: pinned seconds}. Raises AllowlistError
     on a line without a TAB and a number, or on a name listed twice."""
@@ -265,7 +273,7 @@ def parse_allowlist(text):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         name, sep, seconds_text = line.rpartition("\t")
-        name = name.strip()
+        name = budget_key(name.strip())
         if not sep or not name:
             raise AllowlistError("line %d: expected <test display name><TAB><seconds>: %r" % (number, line))
         try:
@@ -298,8 +306,9 @@ def evaluate_budget(tests, budget, pins, growth=GROWTH_FACTOR):
     with its longest time."""
     longest = {}
     for test in tests:
-        if test.seconds > longest.get(test.name, -1.0):
-            longest[test.name] = test.seconds
+        key = budget_key(test.name)
+        if test.seconds > longest.get(key, -1.0):
+            longest[key] = test.seconds
     offenders, grown, under, absent = [], [], [], []
     for name, seconds in longest.items():
         pin = pins.get(name)

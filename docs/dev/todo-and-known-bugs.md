@@ -164,7 +164,7 @@ Proof: the state table (carry, reset or derive for every field of `GhostPlayback
 
 ---
 
-## TEST-SUITE-SLOW-FIXTURE-SWEEPS: the xUnit suite grew from about 3 minutes to 13 on the PC CI runner in two weeks, and no output named the slow tests [FILED 2026-12-16 from a timed full run; OPEN, steps 1 to 4 done (1 and 2 on branch `claude/project-thread-tzi2s5`, 3 and 4 on `claude/project-thread-n5xwdd`), the audit deletions still owed; owner decisions taken 2026-12-16; tests, CI, medium]
+## ~~TEST-SUITE-SLOW-FIXTURE-SWEEPS~~: the xUnit suite grew from about 3 minutes to 13 on the PC CI runner in two weeks, and no output named the slow tests [FILED 2026-12-16 from a timed full run; FIXED 2026-12-17, steps 1 to 6 done (PRs #3283, #3288, #3289 and the step 6 follow-up); owner decisions taken 2026-12-16; tests, CI, medium]
 
 Measured on main `0df7ca53fa` in a cloud container, serial under mono: 49,974 tests, 32.5 minutes of test time. The 31 tests over 10 s take 74% of it; the 50 fixture-sweep classes (tests that reload every harness fixture save) take 76%. Slowest classes: `SplitRuleV4Phase0Tests` 577 s, `SplitRuleFrozenProofTests` 327 s, `SplitRuleV4FixtureAlignmentTests` 123 s, `MapGroupDrawGateTests` 112 s, `SplitRuleV4FactLayerPinTests` 90 s. The process peaked at 5.7 GB. The sweeps arrived with #3025, #3042, #3063 and #2976. The cloud CI job `tests (xUnit)` took 21 to 29 minutes against a 30-minute limit.
 
@@ -180,8 +180,17 @@ Steps:
 Also owed (owner approved): delete or merge the tests the 2026-09-14 test-quality audit (`docs/dev/test-quality-audit-2026-09-14.md`) marked `duplicate` or `vacuous` and that are still open.
 
 5. ~~Clean up the tests the audit marked `duplicate` or `vacuous`.~~ Done: all 606 rows reconciled against main `d1e14ec95` in `docs/dev/done/research/test-quality-audit-2026-09-14/cleanup-2026-12.csv` (README there has the table). 307 were already gone, 118 already fixed, 103 deleted (each names its surviving test), 9 fixed (each proven by a planted mutation), 69 kept (31 not duplicates, 38 adjudicated, folded into a Theory or unsure). The touched classes went from 2,225 xUnit cases to 2,122; no production code changed.
+6. ~~One timed Windows run.~~ Done 2026-12-17 on the owner's PC, quiet (no KSP, no lease), main `4a3b454549`: `dotnet test --no-build` 523 s wall, 50,366 tests (280 skipped), 666 s of test time; 14 tests over 10 s take 42% of it. `SplitRuleV4Phase0Tests` is 158 s of it (EdgeTable 71.7 s, R3 31.7 s). `release.py`'s two passes side by side: 549 s wall with both builds (Debug 8 min 21 s, Release 7 min 51 s, then the dev-save writers 8 s), no error from the concurrency code. It found one Windows-only test-order bug: `GameActionCodecGoldenTests.Write_IsTheExactPinnedKeyValueSequence` failed inside the full run and passed alone, because `FieldRoundTrip.GetFields` seeded values in `Type.GetFields` order, which the .NET Framework host changes once other tests have reflected over the type (mono keeps declaration order, so CI stayed green); the fields are now taken in metadata-token (declaration) order, which leaves the pinned values as mono had them. It also found that an allowlist line for a Theory case with quoted arguments matched only xunit.console's escaped form; `ci_test_timings.py` now matches it in the TRX's plain form too. On Windows four unpinned tests ran over 10 s (the two pwsh grep-audit gates, which take the managed path on Linux, `MapRenderPhaseSpineDriveAudit_StaysDeletedRepoWide` and `InjectAllRecordings`, skipped in CI) and 11 pins ran under it; the gate runs in CI only, and the list stays as it is because on the 4-core cloud box (as GitHub's runners) all but one pin still ran over 10 s, while the PC runner runs 18 of the 22 under it. The first three-shard CI run on GitHub's runners (PR #3295; 345 s for the slowest shard, 5.9 GB summed peak, 50,369 tests) failed the gate on five grep-audit gates (11 to 35 s): those runners have pwsh, so the gates run the pwsh scripts there instead of the managed scan. The second run (475 s slowest shard, 6.8 GB summed peak) put three more over 10 s and some pwsh gates took twice their first time, so every gate that runs a whole-tree pwsh scan is pinned (11 lines).
 
-Seen while proving step 2 and not followed up: with any one of three changes planted in the mod (`BriefTouchdownMaxSeconds = 0`, `MaxMergeSplitRounds = 1`, the `WouldSplitRulesCutJoin` refusal removed from `CanAutoMerge`) the 19 fixture sweep classes stayed green, before and after this work alike. The rest of the suite was not run against them, so whether any test covers those three rules is open.
+Seen while proving step 2: three optimizer rules no fixture sweep catches when broken, filed as SPLIT-RULE-MUTATIONS-UNCAUGHT.
+
+---
+
+## SPLIT-RULE-MUTATIONS-UNCAUGHT: three optimizer rules may have no test that fails when they break [FILED 2026-12-17 from TEST-SUITE-SLOW-FIXTURE-SWEEPS step 2; OPEN; tests, optimizer, low]
+
+With any one of three changes planted in the mod (`BriefTouchdownMaxSeconds = 0`, `MaxMergeSplitRounds = 1`, the `WouldSplitRulesCutJoin` refusal removed from `CanAutoMerge`) the 19 fixture sweep classes stayed green, on the code before and after the step 2 sharing alike. The rest of the suite was not run against them, so whether any test covers those rules is open.
+
+Fix: plant each change, run the optimizer test classes (and the whole suite once on CI); where nothing goes red, add a cell that pins the rule.
 
 ---
 
