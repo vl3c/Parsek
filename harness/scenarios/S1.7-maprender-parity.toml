@@ -374,6 +374,9 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=line pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=conic-2 pid=\\d+ mode=Conic lineActive=True drawMode=REDRAW_[A-Z_]+ drawIcons=OBJ marker=False orbitFinite=True",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=terminal-early pid=\\d+ mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True",
+  # Todo GHOST-ORBIT-NODE-MARKERS (2026-12-17): past the end the terminal-visible conic shows the
+  # vessel icon alone (OBJ), as stock draws an unselected vessel; it read ALL before.
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: step=terminal-past-end pid=\\d+ mode=Conic [^\\r\\n]*drawIcons=OBJ marker=",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementHandoff: terminal pid=\\d+ branch=terminal-visible pose=Recorded staleMeters=[1-9][0-9]{3,} placedMeters=[0-9]+\\.\\d{3}",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementUnderground: step=clipped pid=\\d+ mode=Conic branch=[a-z-]+ lineRule=clipped lineActive=True drawMode=REDRAW_[A-Z_]+ drawIcons=[A-Z]+ marker=False forwardArcKey=False",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] IconPlacementUnderground: step=held pid=\\d+ mode=Fallback branch=terminal-visible lineRule=held-underground lineActive=False drawMode=OFF drawIcons=NONE marker=True forwardArcKey=True",

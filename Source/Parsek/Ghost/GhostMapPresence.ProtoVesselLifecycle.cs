@@ -2140,7 +2140,7 @@ namespace Parsek
                 if (v.orbitRenderer != null)
                 {
                     v.orbitRenderer.drawMode = OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE;
-                    v.orbitRenderer.drawIcons = OrbitRendererBase.DrawIcons.ALL;
+                    v.orbitRenderer.drawIcons = GhostConicDrawIcons;
                     if (!v.orbitRenderer.enabled)
                     {
                         rendererForceEnabled = true;

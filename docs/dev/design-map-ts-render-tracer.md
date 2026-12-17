@@ -586,7 +586,7 @@ Representative lines:
 phase=GhostCreated  surface=ProtoIcon      pid=100037 frame=1182 currentUT=1234.500 effUT=1234.500 vessel=Munar_Probe body=Mun
 phase=FirstPosition surface=ProtoOrbitLine pid=100037 frame=1183 worldPos=(...) sma=... ecc=... reason=first-apply
 phase=SegmentApplied surface=ProtoOrbitLine pid=100037 segIndex=3 source=Segment body=Mun sma=... ecc=... soiChanged=true loopShift=0.000
-phase=LineVisibilityChange surface=ProtoOrbitLine pid=100037 lineActive=true drawIcons=ALL reason=visible-body-frame bounds=[...]
+phase=LineVisibilityChange surface=ProtoOrbitLine pid=100037 lineActive=true drawIcons=OBJ reason=visible-body-frame bounds=[...]
 phase=Reconcile     surface=ProtoOrbitLine pid=100037 reason=line-toggled-after-decision intended=lineActive:true actual=lineActive:false  (IMPORTANT)
 phase=Anomaly       surface=ProtoIcon      pid=100037 reason=icon-jump dPos=34211883m expectedDP=2860m warpRate=1000  (IMPORTANT)
 ```

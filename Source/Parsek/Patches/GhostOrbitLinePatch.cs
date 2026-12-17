@@ -1604,13 +1604,14 @@ namespace Parsek.Patches
                 return d;
             }
 
-            // Terminal-orbit population (not spine-modeled): the full stock icon set (ALL). A hidden
+            // Terminal-orbit population (not spine-modeled): the vessel icon alone, as stock draws an
+            // unselected vessel (GhostMapPresence.GhostConicDrawIcons; no Ap / Pe / AN / DN). A hidden
             // icon (the placement pass held it off its conic last frame) is driven onto the conic by
             // the pass once the frame is Conic; a Placed frame never pays for that drive.
             d.RevealPending = GhostMapPresence.IsIconSuppressed(pid);
             GhostMapPresence.ghostsWithSuppressedIcon.Remove(pid);
             d.LineActive = true;
-            d.Icons = OrbitRendererBase.DrawIcons.ALL;
+            d.Icons = GhostMapPresence.GhostConicDrawIcons;
             d.Terminal = true;
             d.Reason = "terminal-visible";
             return d;

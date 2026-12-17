@@ -22,6 +22,8 @@ Not released yet.
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
+- **Ghost orbits in the map view and the Tracking Station no longer show Ap, Pe, AN and DN
+  markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)

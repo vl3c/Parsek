@@ -993,7 +993,7 @@ or `TracedPathTreatment`.
   disjunct is the KEPT PERMANENT no-conic / suppressed-icon fallback (see the polyline entry).
 - A flight map vessel the no-segment arm keeps past its recorded segments is parked on its
   end orbit (`ParkRetainedGhostOnTerminalOrbit`: the end spawn's orbit applied, every segment
-  bound dropped, so the line takes the `terminal-visible` branch with the full icon set) in two
+  bound dropped, so the line takes the `terminal-visible` branch with the vessel icon) in two
   cases: through a continuation gap until the later recording takes over
   (`ShouldRetainMapPresenceForContinuationHold`), and past the recording's end while its own
   terminal real spawn waits, a warp-deferred or blocked spawn
@@ -1388,7 +1388,11 @@ every real vessel run stock unchanged), each skip behind one pure decision (`Gho
   driver) runs stock.
 - Orbit nodes (`GhostOrbitNodeSkipPatch`): `DrawNodes` always updates the vessel icon node and
   leaves out an AN / DN / Ap / Pe `NodeUpdate` only when stock would answer hidden and the node
-  already is hidden, inactive, not hovered and not pinned.
+  already is hidden, inactive, not hovered and not pinned. Every ghost renderer shows the vessel
+  icon alone (`GhostMapPresence.GhostConicDrawIcons` = `OBJ`, what stock gives a vessel nobody
+  selected; owner request 2026-12-17, todo GHOST-ORBIT-NODE-MARKERS), so a ghost's Ap / Pe and
+  AN / DN nodes are always hidden and always skipped; `GhostConicDrawIconsTests` reds on a
+  production write of `ALL` or `OBJ_PE_AP`.
 - One rate-limited `GhostStockSkip` summary line of cumulative counts; measured by the FrameProbe's
   stock timers (`design-autotest-command-seam.md`).
 

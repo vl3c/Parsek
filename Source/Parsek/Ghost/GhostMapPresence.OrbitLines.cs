@@ -14,6 +14,18 @@ namespace Parsek
     // and visible orbit bounds.
     internal static partial class GhostMapPresence
     {
+        /// <summary>
+        /// The stock icon set a ghost's orbit renderer shows while its conic is drawn: the vessel icon
+        /// alone, as stock draws a vessel nobody selected. KSP 1.12.5 (decompiled): the field
+        /// initializer of <c>OrbitRendererBase.drawIcons</c>, <c>Vessel.AttachPatchedConicsSolver</c> /
+        /// <c>DetachPatchedConicsSolver</c> and <c>SpaceTracking.SetVessel</c> only ever write
+        /// <c>OBJ</c> to a vessel's renderer; the Ap / Pe nodes need <c>OBJ_PE_AP</c> and the AN / DN
+        /// nodes <c>ALL</c> (<c>ApNode_OnUpdateIcon</c>, <c>ANDNNodes_OnUpdateIcon</c>), which stock
+        /// gives only to contract target orbits (<c>OrbitTargetRenderer.Setup</c>). A selected vessel's
+        /// Ap / Pe come from its patched conic renderer, which a ghost never has.
+        /// </summary>
+        internal const OrbitRendererBase.DrawIcons GhostConicDrawIcons = OrbitRendererBase.DrawIcons.OBJ;
+
         // Resolves the OrbitSegment list the map orbit line / icon should follow for a committed
         // recording this frame: for a re-aim loop unit member that carries a heliocentric leg, the
         // per-window list with that leg RE-AIMED; otherwise the recorded segments. Applies to ANY member
@@ -386,7 +398,7 @@ namespace Parsek
                 if (v.orbitRenderer != null)
                 {
                     v.orbitRenderer.drawMode = OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE;
-                    v.orbitRenderer.drawIcons = OrbitRendererBase.DrawIcons.ALL;
+                    v.orbitRenderer.drawIcons = GhostConicDrawIcons;
                     if (!v.orbitRenderer.enabled)
                         v.orbitRenderer.enabled = true;
                 }
