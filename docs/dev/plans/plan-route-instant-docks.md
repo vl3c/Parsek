@@ -22,7 +22,7 @@ cadence. A ship may have stayed docked for years while the player did something 
 recorded that way is useless as logistics. Cargo already moves at the instant of the dock
 (`RouteLoopClock.IsDockCrossing`).
 
-## 1. Owner rulings (2026-12-13)
+## 1. Owner rulings (2026-12-13 and 2026-12-16)
 
 - O1 (19:30Z). Docked time must not count in a route's length; loading and unloading are
   instantaneous events.
@@ -178,7 +178,7 @@ steps 1 to 3 have flown.
   that is NOT whole orbits, expected to jump).
 - Result: section 4 confirmed or corrected.
 
-### Step 2: ground docks are instant
+### Step 2: ground docks shrink to a short pause
 
 - The loop builder adds a cut per landed stay whose remaining run stays on the ground, leaving the
   fixed pause of about 10 s (O5) (first use of cuts on the FlatInterval basis).

@@ -87,7 +87,7 @@ LSD, RS and AST rows and GUI-25 / GUI-26. Not green today: LSD-5.
 
 Standing:
 
-- 2026-10-21: logistics has no money; a route only moves resources. Todo `LOGISTICS-WITHOUT-MONEY`,
+- 2026-10-21: logistics has no money; a route only moves resources. Todo `LOGISTICS-WITHOUT-MONEY` (closed, in the done todo volumes),
   design header "Route money removed".
 - 2026-11-20: a deleted route loses the cargo it has taken (warned in the dialog).
 - 2026-12-03: committed recordings are immutable; a route never rewrites one.
