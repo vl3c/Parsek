@@ -173,7 +173,9 @@ not failed.
 - **Methods** by `Type::Name(param types)` (``Name``N`` when generic), the
   parameters normalized so a declaration and a call site print the same text.
   Instruction count, decisions (conditional branches + distinct `switch`
-  targets + catch and filter handlers; complexity is decisions + 1), the
+  targets + catch and filter handlers; complexity is decisions + 1; the one
+  branch the compiler emits per interpolated string handler, over the appends
+  of a `$"..."` log text, is no decision of the source and is left out), the
   in-assembly members called (`call` / `callvirt` / `newobj` / `ldftn` /
   `ldvirtftn`), static reads / writes / address-takes, the external types
   named by the body, the locals and the signature (`assembly|type`, the BCL
@@ -1080,7 +1082,8 @@ It walks every method of the ikdasm dump and follows the evaluation stack to
 each call of a `ParsekLog` emitter (`Info`, `Verbose`, `Warn`, `Error`, the
 rate-limited and on-change variants, and `Write`, whose tag is its second
 argument). The tag argument resolves when it is a literal (a `const` compiles to
-one), a local that only ever held one literal, a `static readonly` string whose
+one), a local that only ever held one literal (or a copy of such a local, which
+is how the compiler passes the tag next to a `$"..."` message), a `static readonly` string whose
 type constructor stores exactly one literal, or a parameter of a forwarding
 helper (`FileIOUtils.SafeWriteConfigNode(..., tag)`, the `PartStateSeeder`
 seeders), whose own callers then count as sites of the literal they pass, to a

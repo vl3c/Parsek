@@ -581,6 +581,7 @@ name = "Parsek.ParsekLog"
 reason = "the logger's switches"
 [type.fields]
 SuppressLogging = "scoped: SuppressLoggingScope sets it and its Dispose restores it; tests also set it directly"
+t_freeKeyBuffers = "process: this thread's spare key buffers (at most MaxPooledKeyBuffers of them); a buffer leaves the pool while a key is in it and its old characters are never read, so no load makes one wrong"
 
 [[type]]
 name = "Parsek.DockEventGraph"

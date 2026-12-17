@@ -729,27 +729,12 @@ namespace Parsek
                     out bool carriedAcrossGap))
             {
                 ParsekLog.VerboseOnChange(Tag,
-                    string.Format(ic, "visible-window-segment|{0}", vesselPid),
-                    string.Format(ic,
-                        "segment|rec={0}|segment={1:F3}-{2:F3}|gap={3}",
-                        recordingIndex,
-                        segment.startUT,
-                        segment.endUT,
-                        carriedAcrossGap ? "gap" : "segment"),
-                    string.Format(ic,
-                        "Map-visible orbit window pid={0} recIndex={1} ut={2:F2} body={3} " +
-                        "segmentUT={4:F2}-{5:F2} windowUT={6:F2}-{7:F2} windowIndices={8}-{9} gapCarry={10}",
-                        vesselPid,
-                        recordingIndex,
-                        currentUT,
-                        segment.bodyName,
-                        segment.startUT,
-                        segment.endUT,
-                        startUT,
-                        endUT,
-                        firstVisibleIndex,
-                        lastVisibleIndex,
-                        carriedAcrossGap));
+                    $"visible-window-segment|{vesselPid}",
+                    $"segment|rec={recordingIndex}|segment={MillisecondsForStateKey(segment.startUT)}-{MillisecondsForStateKey(segment.endUT)}|gap={(carriedAcrossGap ? "gap" : "segment")}",
+                    ic,
+                    $"Map-visible orbit window pid={vesselPid} recIndex={recordingIndex} ut={currentUT:F2} body={segment.bodyName} " +
+                    $"segmentUT={segment.startUT:F2}-{segment.endUT:F2} windowUT={startUT:F2}-{endUT:F2} " +
+                    $"windowIndices={firstVisibleIndex}-{lastVisibleIndex} gapCarry={carriedAcrossGap}");
 
                 if (PlaybackOrbitDiagnostics.TryBuildMapPredictedTailLog(
                     recordingIndex,
@@ -821,11 +806,9 @@ namespace Parsek
                 startUT = bf.startUT;
                 endUT = bf.endUT;
                 ParsekLog.VerboseOnChange(Tag,
-                    string.Format(ic, "body-frame-bounds|{0}", vesselPid),
-                    string.Format(ic, "body-frame|cached|{0:F3}-{1:F3}", startUT, endUT),
-                    string.Format(ic,
-                        "Body-frame orbit bounds pid={0} source=cached ut={1:F2} bodyFrameUT={2:F2}-{3:F2}",
-                        vesselPid, currentUT, startUT, endUT));
+                    $"body-frame-bounds|{vesselPid}",
+                    $"body-frame|cached|{MillisecondsForStateKey(startUT)}-{MillisecondsForStateKey(endUT)}", ic,
+                    $"Body-frame orbit bounds pid={vesselPid} source=cached ut={currentUT:F2} bodyFrameUT={startUT:F2}-{endUT:F2}");
                 return true;
             }
 
@@ -870,12 +853,24 @@ namespace Parsek
             else
                 source = "stored-bounds-fallback";
             ParsekLog.VerboseOnChange(Tag,
-                string.Format(ic, "visible-window-stored-bounds|{0}|{1}", vesselPid, reason),
-                string.Format(ic, "stored-bounds|{0}|{1:F3}-{2:F3}", reason, startUT, endUT),
-                string.Format(ic,
-                    "Map-visible orbit window pid={0} source={1} ut={2:F2} windowUT={3:F2}-{4:F2}",
-                    vesselPid, source, currentUT, startUT, endUT));
+                $"visible-window-stored-bounds|{vesselPid}|{reason}",
+                $"stored-bounds|{reason}|{MillisecondsForStateKey(startUT)}-{MillisecondsForStateKey(endUT)}",
+                ic,
+                $"Map-visible orbit window pid={vesselPid} source={source} ut={currentUT:F2} windowUT={startUT:F2}-{endUT:F2}");
             return true;
+        }
+
+        /// <summary>
+        /// A UT for an on-change state key, at the millisecond step of an "F3" text. A whole number
+        /// is written into the key without a string; a formatted double is not. The three
+        /// non-finite values stay apart from each other and from every real UT.
+        /// </summary>
+        internal static long MillisecondsForStateKey(double ut)
+        {
+            if (double.IsNaN(ut)) return long.MinValue + 1;
+            if (double.IsPositiveInfinity(ut)) return long.MaxValue;
+            if (double.IsNegativeInfinity(ut)) return long.MinValue;
+            return (long)Math.Round(ut * 1000.0, MidpointRounding.AwayFromZero);
         }
 
         /// <summary>

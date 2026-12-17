@@ -237,6 +237,11 @@ namespace Parsek
         internal bool positionedThisFrame;
         public Transform cameraPivot; // child of ghost; centroid of active parts — camera targets this
         public Transform horizonProxy; // child of cameraPivot; horizon-aligned rotation for locked camera mode
+        /// <summary>The successor state that took this state's ghost at a chain seam (todo
+        /// SEAM-HANDOVER-NEAR-WATCH). Read only while this state holds no ghost, so the watch, which
+        /// moves to the successor after the frame's loop, reads the ghost where it went for the rest
+        /// of that frame. Cleared with the visual references.</summary>
+        internal GhostPlaybackState seamGhostTakenBy;
         public PendingGhostVisualBuild pendingVisualBuild; // bug #450 B2: multi-frame snapshot build in progress
         public PendingSpawnLifecycle pendingSpawnLifecycle; // first-spawn / loop / overlap lifecycle event to fire when pending build completes
         public TrajectoryPlaybackFlags pendingSpawnFlags; // persisted with the lifecycle so watch-forced completion still fires the correct event payload
@@ -398,6 +403,7 @@ namespace Parsek
             positionedThisFrame = false;
             cameraPivot = null;
             horizonProxy = null;
+            seamGhostTakenBy = null;
             pendingVisualBuild = null;
             pendingSpawnLifecycle = PendingSpawnLifecycle.None;
             pendingSpawnFlags = default;

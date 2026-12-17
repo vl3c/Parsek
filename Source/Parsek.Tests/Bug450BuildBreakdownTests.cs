@@ -121,6 +121,7 @@ namespace Parsek.Tests
         [InlineData((byte)1, "recording-start-snapshot")] // HeaviestSpawnBuildType.RecordingStartSnapshot
         [InlineData((byte)2, "vessel-snapshot")]          // HeaviestSpawnBuildType.VesselSnapshot
         [InlineData((byte)3, "sphere-fallback")]          // HeaviestSpawnBuildType.SphereFallback
+        [InlineData((byte)4, "seam-handover")]            // HeaviestSpawnBuildType.SeamHandover
         [InlineData((byte)0, "none")]                     // HeaviestSpawnBuildType.None
         public void BuildTypeEnum_RendersAsHumanReadableString(
             byte buildTypeByte, string expectedToken)

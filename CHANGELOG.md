@@ -16,6 +16,8 @@ Not released yet.
   orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
+  the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 
 ### Space Center and career
 
@@ -24,8 +26,8 @@ Not released yet.
 
 ### Performance
 
-- **Fewer short freezes in flight in a big career:** Parsek no longer builds throwaway memory
-  for every recording on every frame. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+- **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
+  every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 
 ---
 
