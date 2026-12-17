@@ -424,7 +424,7 @@ armed = "load-transition: consumed by the scene-exit finalize; OnLoad clears a l
 [[type]]
 name = "Parsek.EffectiveState"
 default = "process"
-reason = "ERS / ELS / suppression / retired caches keyed on RecordingStore.StateVersion, Ledger.StateVersion, the supersede and tombstone versions and the marker identity; a cold load bumps the static counters"
+reason = "ERS / ELS / suppression / retired / timeline-inactive caches keyed on RecordingStore.StateVersion, Ledger.StateVersion, the supersede and tombstone versions and the marker identity; a cold load bumps the static counters"
 
 [[type]]
 name = "Parsek.OrbitClearance"
@@ -839,6 +839,20 @@ SnapshotHydrateRule = "process: dependency-inversion rule installed once by Reco
 linkRowsVersion = "process: version counter VesselNameStore moves through NoteLinkRowsChanged whenever the link rows change; caches key on it, never reset"
 JoinedGuidsRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
 linkRowCount = "process: mirror of VesselNameStore's link row count, written by NoteLinkRowsChanged on every add, load and clear of the rows"
+LaunchGuidText = "process: memo of Guid.ToString(N), a pure function of its key; bounded, emptied when full"
+
+[[type]]
+name = "Parsek.SpawnRejectReasonText"
+reason = "the spawn gate's reason texts, each a pure function of its key, so no load can make one stale"
+[type.fields]
+SupersededByText = "process: memo per superseding recording id; bounded, emptied when full"
+AlreadySpawnedText = "process: memo per spawned vessel pid; bounded, emptied when full"
+
+[[type]]
+name = "Parsek.GhostCommNetMath"
+reason = "the ghost CommNet rules; only the static below is tagged"
+[type.fields]
+ContinuationHoldLogSlots = "process: last printed state and composed log key of the continuation-hold line per recording id (a log key, no game state); bounded, emptied when full"
 
 [[type]]
 name = "Parsek.WarpToTimeRequest"

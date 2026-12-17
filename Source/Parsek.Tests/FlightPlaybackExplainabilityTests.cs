@@ -1094,7 +1094,7 @@ namespace Parsek.Tests
             Assert.Equal("stale-recording-id", decision.reason);
         }
 
-        private static ParsekFlight CreateFlightHostForPlaybackFlagTests()
+        internal static ParsekFlight CreateFlightHostForPlaybackFlagTests()
         {
             var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
             SetPrivateField(host, "activeGhostChains", new Dictionary<uint, GhostChain>());

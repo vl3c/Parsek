@@ -21,6 +21,45 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## SWITCH-LINK-LOST-AT-COMMIT: flying on with a ship from a saved mission leaves the saved recording without its link to the new one [FILED 2026-12-17, found by lane FW-24 while it was flown for `hitch-flags-garbage`; not caused by it]
+
+What: `FW-24-watch-coasts-to-switch-child` is red on one required line, `IsContinuationOwnershipLeaf: recording A ... switch-continuation branch point`. The watch itself works in all three acts: the ghost coasts and hands over, and every other pattern matches. Red on plain main c56d94b1c6 (run 2026-12-16_2332) and on the branch (run 2026-12-16_2311); last green 2026-12-03_2132.
+
+Why: the player flies on with a ship of a committed mission (Tracking Station Fly). The live tree is a copy of the committed one, and the live copy of the old recording gets the new `ChildBranchPointId`. At the commit `TreeCommitService.AppendLaterFlightsOfVersion4Rows` (#3060, 2026-12-06) keeps the committed old recording whole in place of the live copy (`keptWhole=1`), so the `VesselSwitchContinuation` branch point names the old recording as its parent, but the old recording no longer names the branch point. The produced save of 2026-12-16_2311 holds exactly that pair.
+
+Effect: not yet proven beyond the missing line. To check first: the end spawn of the kept recording, the Re-Fly slot tip, the parent chosen for a third flight of the same ship, and the Missions rows.
+
+Fix (decided, own PR on branch `switch-link-at-commit`): at that commit the kept recording takes the link, only when it has none and only to the branch point that names it as parent; nothing else of it changes. The same rule at load for saves that already hold the pair.
+
+---
+
+## ~~PLAYBACK-FLAGS-GARBAGE-PER-FRAME~~: the playback flags pass built about 0.8 MB of garbage per frame in a 404-recording career [FILED and FIXED 2026-12-16 from the owner's Steam play log of 2026-12-16 (logs on the owner's PC, `logs/steam-play/2026-12-16_mun-horizon`), branch `hitch-flags-garbage` (1.0.6); xUnit `PlaybackFlagsPassAllocationTests`; not flown; playback, garbage, performance, medium]
+
+Seen: short freezes in flight that line up with garbage collections (KSP's mono stops the game for a whole collection). The per-frame pass `ParsekFlightPlaybackHost.ComputePlaybackFlags` runs over every committed recording, dormant ones included, and allocated for each of them.
+
+Measured by the test that now guards it, on mono 6.12 in Debug (the .NET Framework test host has no per-thread allocation counter, so on Windows the cells run the pass and check nothing about bytes), as bytes per frame before and after:
+
+- 400 synthetic dormant recordings: 829,520 -> 0.
+- The same 400 after a rewind, each ended at least once: 371,704 -> 0.
+- The owner's save of that day (404 recordings): 837,888 -> 856. After a rewind to its start: 82,232 -> 856.
+
+What allocated: a new flags array each frame; `skipReasonDetail` (a formatted sentence per skipped recording) and `segmentLabel` (a label per recording), which nothing in the mod read; the skip line's identity, key and message built before the on-change check dropped them; the timeline-inactive map rebuilt from scratch; the spawn gate's reason strings; `Guid.ToString("N")` and a normalizing copy of every launch guid compared; LINQ in the linked-old-tip check; the keys and closures of the pass's rate-limited summaries.
+
+Fix: the array is kept while the committed count holds and every element is written whole each pass, so a changed list shows nothing of the frame before; the two unread fields are gone; the log lines use the composed-key entry points of `ParsekLog` (same text, same on-change rule, same `| suppressed=N`); `EffectiveState.ComputeTimelineInactiveRecordingIds` answers the live lists from a cache keyed like the retired-ids cache plus the lists' identity and lengths; the reason and guid texts are memoized (bounded).
+
+In the same change:
+
+- The `OnSave: ...` line on the `Diagnostics` tag ends with `gc=N in S.Ss (R/min) managedHeap=XMB`: collections since the previous OnSave and the managed heap (`GcRateMeter`), so the next play log shows the rate over a flight.
+- `Ghost FX warp policy: ...` printed on every frame of a warp ramp (3,064 lines in that log). It now prints when what is drawn changes and when a rate holds for two frames; the text is unchanged.
+
+Left as is:
+
+- 856 bytes per frame remain on that save: one recording's `IsNonLeafInTree` safety-net line, formatted each frame and then dropped by the rate limit. A dropped log line still costs its string at that site, at `ShouldSuppressSpawnForChain`, the two keyed external-ghost lines, the Step-2 and predicted-tail lines and the rewind-suppression lift line; they belong to the logger change that follows.
+- The vessel pid cache is still dropped at the start of each frame. It is a set cleared and refilled in place, so it makes no garbage, and no single event was found that covers every way `FlightGlobals.Vessels` and the ghost map vessel set change, so keeping it across frames could not be shown correct.
+- The freeze itself is not proven gone: the numbers above are the pass in a test host, not a frame in KSP.
+
+---
+
 ## ~~SEAM-DOUBLE-GHOST~~: at a piece change the old ghost outlived the new one, for a frame or for the whole warp [FILED and FIXED 2026-12-16 from the ghost hitch report, branch `hitch-double-ghost` (1.0.6); xUnit `StalePastEndCleanupDeferralTests`; no flight yet, lanes MRW-14 and FW-5 owed; ghosts, watch, low]
 
 What: the optimizer cuts one flight into chain pieces, and each piece has its own ghost. In the played career log of 2026-12-16 (17 watched piece changes) the old piece's ghost was never freed in the frame that drew the new one: 13 times it went 0.026 s or more later, and under 100x warp four stayed 3.6, 8.2, 10.4 and 18.8 s (#304, spawned over at 18:34:36.6, was freed at 18:34:55.4 with #305 and #306, when the warp fell under 50x).

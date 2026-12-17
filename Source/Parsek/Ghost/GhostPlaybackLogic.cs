@@ -136,6 +136,8 @@ namespace Parsek
         // because Unity native properties crash in the test environment.
         private static HashSet<uint> cachedVesselPids;
         private static bool vesselCacheValid;
+        private static readonly string VesselCacheRebuildKey =
+            ParsekLog.ComposeKey("Flight", "vessel-cache-rebuild");
 
         /// <summary>
         /// Injectable override for chain-ghosted vessel checks (null = assume not ghosted).
@@ -213,8 +215,8 @@ namespace Parsek
                         cachedVesselPids.Add(FlightGlobals.Vessels[i].persistentId);
                 }
                 vesselCacheValid = true;
-                ParsekLog.VerboseRateLimited("Flight", "vessel-cache-rebuild",
-                    $"RealVesselExists: rebuilt vessel PID cache ({cachedVesselPids.Count} vessels)");
+                ParsekLog.VerboseRateLimitedComposed("Flight", VesselCacheRebuildKey, cachedVesselPids.Count,
+                    count => $"RealVesselExists: rebuilt vessel PID cache ({count} vessels)");
             }
 
             return cachedVesselPids.Contains(vesselPersistentId);
@@ -383,7 +385,9 @@ namespace Parsek
                         && v.persistentId == vesselPersistentId
                         && !GhostMapPresence.IsGhostMapVessel(v.persistentId))
                     {
-                        return v.id != System.Guid.Empty ? v.id.ToString("N") : null;
+                        return v.id != System.Guid.Empty
+                            ? VesselLaunchIdentity.LaunchGuidToText(v.id)
+                            : null;
                     }
                 }
             }
