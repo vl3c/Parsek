@@ -379,6 +379,7 @@ namespace Parsek
             ResourceScanLiveUtProviderForTesting = null;
             UpgradeUnlockLiveUtProviderForTesting = null;
             AllowNegativeCurrencyProviderForTesting = null;
+            LivePoolsMovedProviderForTesting = null;
             protoTechNodesReflectionWarnEmitted = false;
             scienceSubjectsReflectionWarnEmitted = false;
             contractParameterStateReflectionWarnEmitted = false;

@@ -293,7 +293,8 @@ namespace Parsek
         private readonly CareerLedgerClockCursor flightLedgerClock = new CareerLedgerClockCursor(
             "flight",
             recalculate: RecalculateLedgerAtFlightClockCrossing,
-            afterRecalculate: ApplyCrossedBuildingRowsAtFlightClockCrossing);
+            afterRecalculate: ApplyCrossedBuildingRowsAtFlightClockCrossing,
+            passesWithoutRecalculation: LedgerOrchestrator.ClockPassesCrewRowsOnly);
         // Pid of the active vessel the M-A2 DiscardTree seam verb asked to leave idle
         // (0 = none). While it matches the active vessel, TryRestoreCommittedTreeForSpawnedActiveVessel
         // refuses to re-adopt that vessel's committed tree; otherwise the 1 Hz Update
@@ -1496,7 +1497,12 @@ namespace Parsek
                 // An unready clock reads 0: seeding there would make the first crossing window
                 // fold all history (and repair a building the live tree knocked down).
                 if (flightClockUT > 0.0)
+                {
                     flightLedgerClock.Advance(flightClockUT);
+                    // After the cursor, so every row up to this clock is already applied.
+                    if (ReleaseKerbalHoldsAtFlightClock(flightClockUT))
+                        flightLedgerClock.NoteRecalculated(flightClockUT);
+                }
             }
 
             // Vessel name decisions re-applied when the committed set moved or (1 Hz) the

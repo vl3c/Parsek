@@ -109,7 +109,7 @@ Looked at for a reference to the freed ghost: the watch, far watch and map marke
 
 ---
 
-## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation; the rest of the walk and the crew-only crossings are open]
+## LEDGER-CLOCK-CROSSING-STALL: one frame of 65 to 134 ms each time the flight clock reaches a committed ledger row [FILED 2026-12-16, PARTLY FIXED 2026-12-16: the crew names are read once per recalculation, and the flight clock passes crew assignment rows without one; the cost of the crossings that remain is open]
 
 What: while a rewatch or a warp runs past committed rows in FLIGHT, `CareerLedgerClockCursor` recalculates the whole ledger in one frame at each row it reaches (`ParsekFlight.RecalculateLedgerAtFlightClockCrossing`). Seen on a career of 1011 rows and 404 recordings: 23 crossings in one session, median 76 ms, 66 to 135 ms, by the KSP.log stamps.
 
@@ -123,7 +123,11 @@ Step 1 (this entry): the `RecalculateAndPatch complete` line ends with the elaps
 
 Fix, first part: the kerbals walks of one recalculation (projection, live walk, crew recompute) share one reading of the crew names (`KerbalsModule.ShareCrewNames`, opened by `LedgerOrchestrator.WalkLedgerAndReconcile`). It is dropped when the recalculation ends, because crew swaps and stand-in reverse maps edit snapshots in place and no version number moves; nothing between the three walks writes a snapshot or an EVA crew name. Headless, same probe, same 23 crossings, 9 repetitions: median 41 ms to 23 ms per crossing, 948 ms to 533 ms summed over the 23. The digest of every log line and of the whole career state after each recalculation (`CareerStateDump`: every module field, every ledger row, the orchestrator's statics) is the same before and after at all 23 crossings, and at every row of that ledger and of the committed career fixtures.
 
-Still open, in order: do not recalculate for a row whose UT changes nothing (an assignment); only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
+Fix, second part: the flight clock passes `KerbalAssignment` rows with no recalculation (`LedgerOrchestrator.ClockPassesCrewRowsOnly`, a delegate only the flight cursor gives `CareerLedgerClockCursor`; rule and the cases that keep the recalculation in `docs/parsek-game-actions-and-resources-recorder-design.md` 15.5). The earlier claim that a walk at an assignment changes nothing was wrong in one place, found by comparing whole states: the cutoff walk does not see a later committed death, so it gives that kerbal a slot, which the recompute marks gone and the game saves. Such a row keeps its recalculation (`KerbalsModule.ReachedAssignmentLeavesSlots`). The flight clock also got the crew hold release check the Space Center has, so a hold still ends on time with no row near it. A release whose recalculation throws is tried once, not every frame (it was 20 walks in 20 frames, at the Space Center and Tracking Station too), and again after another recalculation or at the next row. `CrewRowCrossingTests` flies each career twice, recalculating at every row and passing the crew rows, and compares the whole state. An incidental repair a recalculation made of other live drift (roster, tech, buildings) at such a row now waits for the next one.
+
+Headless, the 23 crossings of that session replayed through the real cursor: 19 pass in about 0.02 ms each and 4 still recalculate, 672 ms to 115 ms summed (on top of the first part). Over every row of that ledger (1063 clocks) 146 rows pass and the career state is the same after every one of them. In-game milliseconds are owed.
+
+Still open: the cost of the crossings that remain; only then quieter lines. Delaying a crossing is last, because a save, a scene change, a rewind or a stock spend must not land in between. In-game milliseconds are owed: the new line gives them on the next flight that crosses rows.
 
 ---
 
