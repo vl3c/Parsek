@@ -1,9 +1,10 @@
-"""Unit tests for scripts/ci_test_timings.py (the slowest-tests report).
+"""Unit tests for scripts/ci_test_timings.py (the slowest-tests report and gate).
 
 Run by the `arch` job of .github/workflows/tests.yml:
     python3 -m unittest discover -s scripts -p 'test_ci_*.py' -q
 """
 
+import contextlib
 import csv
 import io
 import os
@@ -156,6 +157,85 @@ class RenderTests(unittest.TestCase):
         self.assertIn("a\\|b", timings.render_markdown(agg, 5))
 
 
+class AllowlistTests(unittest.TestCase):
+    def test_reads_names_with_tabs_and_seconds_and_skips_comments(self):
+        pins = timings.parse_allowlist(
+            "# slow on purpose\n\n"
+            "Parsek.Tests.SlowTests.Sweep\t12.0\n"
+            '  # indented comment\n'
+            'Parsek.Tests.SlowTests.Pins(version: 1, name: "a.b, c")\t10.5\r\n')
+        self.assertEqual(pins, {"Parsek.Tests.SlowTests.Sweep": 12.0,
+                                'Parsek.Tests.SlowTests.Pins(version: 1, name: "a.b, c")': 10.5})
+
+    def test_a_name_may_hold_a_tab_the_seconds_are_after_the_last_one(self):
+        pins = timings.parse_allowlist("A.x(s: \"p\tq\")\t11\n")
+        self.assertEqual(pins, {"A.x(s: \"p\tq\")": 11.0})
+
+    def test_bad_lines_and_duplicates_raise(self):
+        for text in ("A.x 12\n", "A.x\tslow\n", "\t12\n", "A.x\t12\nA.x\t13\n"):
+            with self.assertRaises(timings.AllowlistError):
+                timings.parse_allowlist(text)
+
+    def test_no_file_is_an_empty_list_and_a_missing_file_raises(self):
+        self.assertEqual(timings.read_allowlist(None), {})
+        with self.assertRaises(timings.AllowlistError):
+            timings.read_allowlist(os.path.join(tempfile.gettempdir(), "no-such-allowlist-file.txt"))
+
+
+class BudgetTests(unittest.TestCase):
+    def tests(self):
+        T = timings.TestTiming
+        return [T("A.slow", "A", 14.0, "Pass"), T("A.pinned", "A", 11.0, "Pass"),
+                T("A.grew", "A", 25.0, "Pass"), T("A.fast_now", "A", 3.0, "Pass"),
+                T("A.edge", "A", 10.0, "Pass"), T("B.quick", "B", 0.2, "Pass")]
+
+    def test_only_unpinned_tests_over_the_budget_offend(self):
+        pins = {"A.pinned": 12.0, "A.grew": 12.0, "A.fast_now": 11.0, "A.gone": 20.0}
+        result = timings.evaluate_budget(self.tests(), 10.0, pins)
+        self.assertEqual(result["offenders"], [("A.slow", 14.0)])
+        self.assertEqual(result["grown"], [("A.grew", 25.0, 12.0)])
+        self.assertEqual(result["under"], [("A.fast_now", 3.0, 11.0)])
+        self.assertEqual(result["absent"], [("A.gone", 20.0)])
+
+    def test_exactly_the_budget_passes(self):
+        result = timings.evaluate_budget(self.tests(), 10.0, {"A.slow": 14, "A.pinned": 11, "A.grew": 25})
+        self.assertEqual(result["offenders"], [])
+
+    def test_growth_is_strictly_over_the_factor(self):
+        T = timings.TestTiming
+        result = timings.evaluate_budget([T("A.x", "A", 15.0, "Pass")], 10.0, {"A.x": 10.0})
+        self.assertEqual(result["grown"], [])
+        result = timings.evaluate_budget([T("A.x", "A", 15.1, "Pass")], 10.0, {"A.x": 10.0})
+        self.assertEqual(result["grown"], [("A.x", 15.1, 10.0)])
+
+    def test_a_name_seen_twice_counts_with_its_longest_time(self):
+        T = timings.TestTiming
+        result = timings.evaluate_budget([T("A.x", "A", 2.0, "Pass"), T("A.x", "A", 12.0, "Pass")], 10.0, {})
+        self.assertEqual(result["offenders"], [("A.x", 12.0)])
+
+    def test_a_theory_case_is_keyed_by_its_full_display_name(self):
+        T = timings.TestTiming
+        tests = [T("A.t(n: 1)", "A", 12.0, "Pass"), T("A.t(n: 2)", "A", 13.0, "Pass")]
+        result = timings.evaluate_budget(tests, 10.0, {"A.t(n: 1)": 12.0})
+        self.assertEqual(result["offenders"], [("A.t(n: 2)", 13.0)])
+
+    def test_render_names_offenders_and_how_to_pin_and_every_report(self):
+        pins = {"A.pinned": 12.0, "A.grew": 12.0, "A.fast_now": 11.0, "A.gone": 20.0}
+        text = timings.render_budget(timings.evaluate_budget(self.tests(), 10.0, pins), "allow.txt")
+        self.assertIn("FAIL: 1 tests ran over the 10 s budget and are not on allow.txt", text)
+        self.assertIn("14.00 s  A.slow", text)
+        self.assertIn("add `<display name><TAB><seconds>` to allow.txt", text)
+        self.assertIn("ran over 1.5 times their pin", text)
+        self.assertIn("within 10 s now; drop them", text)
+        self.assertIn("not in the results", text)
+        self.assertIn("A.gone", text)
+
+    def test_render_of_a_clean_run_is_one_line(self):
+        T = timings.TestTiming
+        text = timings.render_budget(timings.evaluate_budget([T("A.x", "A", 1.0, "Pass")], 10.0, {}), None)
+        self.assertEqual(text, "Budget: no unpinned test over 10 s.\n")
+
+
 class MainTests(TempDirTestCase):
     def run_main(self, argv):
         out = io.StringIO()
@@ -195,6 +275,66 @@ class MainTests(TempDirTestCase):
             rows = list(csv.reader(handle))
         self.assertEqual(len(rows), 7)
         self.assertEqual(rows[1][1], "Parsek.Tests.SlowTests.Sweep")
+
+
+    def test_several_files_are_read_as_one_run(self):
+        first = self.write("a.xml", XUNIT)
+        second = self.write("b.trx", TRX)
+        code, out = self.run_main([first, second, "--top", "1"])
+        self.assertEqual(code, 0)
+        self.assertIn("9 tests", out)
+
+    def test_report_mode_reports_the_files_it_can_read(self):
+        code, out = self.run_main([os.path.join(self.dir, "absent.xml"), self.write("a.xml", XUNIT)])
+        self.assertEqual(code, 0)
+        self.assertIn("no results file", out)
+        self.assertIn("6 tests", out)
+
+    def test_budget_fails_on_an_unpinned_slow_test(self):
+        code, out = self.run_main([self.write("r.xml", XUNIT), "--budget", "10"])
+        self.assertEqual(code, 1)
+        self.assertIn("12.00 s  Parsek.Tests.SlowTests.Sweep", out)
+        self.assertIn("pin it", out)
+
+    def test_budget_passes_when_the_slow_test_is_pinned_and_writes_the_summary(self):
+        allow = self.write("allow.txt", "# pinned\nParsek.Tests.SlowTests.Sweep\t11.8\nParsek.Tests.Gone.Test\t15\n")
+        summary = os.path.join(self.dir, "summary.md")
+        code, out = self.run_main([self.write("r.xml", XUNIT), "--budget", "10", "--allowlist", allow,
+                                   "--summary", summary])
+        self.assertEqual(code, 0)
+        self.assertIn("no unpinned test over 10 s", out)
+        self.assertIn("Parsek.Tests.Gone.Test", out)
+        with open(summary, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("## Slowest tests", text)
+        self.assertIn("## Test time budget", text)
+
+    def test_budget_fails_when_a_results_file_is_missing(self):
+        code, out = self.run_main([os.path.join(self.dir, "absent.xml"), "--budget", "10"])
+        self.assertEqual(code, 1)
+        self.assertIn("budget was not checked", out)
+        code, out = self.run_main([self.write("r.xml", XUNIT), os.path.join(self.dir, "absent.xml"),
+                                   "--budget", "100"])
+        self.assertEqual(code, 1)
+
+    def test_budget_with_a_bad_or_missing_allowlist_exits_two(self):
+        results = self.write("r.xml", XUNIT)
+        code, out = self.run_main([results, "--budget", "10", "--allowlist", os.path.join(self.dir, "none.txt")])
+        self.assertEqual(code, 2)
+        self.assertIn("cannot read", out)
+        code, out = self.run_main([results, "--budget", "10", "--allowlist", self.write("bad.txt", "no tab here\n")])
+        self.assertEqual(code, 2)
+
+    def test_allowlist_without_budget_is_a_usage_error(self):
+        with self.assertRaises(SystemExit):
+            with redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                timings.main([self.write("r.xml", XUNIT), "--allowlist", self.write("a.txt", "")])
+
+    def test_the_committed_allowlist_parses(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "slow-tests-allowlist.txt")
+        pins = timings.read_allowlist(path)
+        for name, seconds in pins.items():
+            self.assertGreater(seconds, 0, name)
 
 
 if __name__ == "__main__":

@@ -23,8 +23,9 @@ concurrency:
 # - `tests` ("tests (C# IL graph)") builds Parsek and runs the compiled-IL
 #   architecture graph (and, on main, the metrics row);
 # - `xunit` ("tests (xUnit)") builds Parsek, runs the xUnit suite and then
-#   prints the slowest tests and classes into the job summary
-#   (scripts/ci_test_timings.py, a report only);
+#   prints the slowest tests and classes into the job summary and fails on a
+#   test over 10 s that scripts/slow-tests-allowlist.txt does not pin
+#   (scripts/ci_test_timings.py --budget);
 # - `harness` ("tests (harness N/3)") runs the stdlib-only harness Python
 #   suites in three shards by test class (scripts/ci_unittest_shard.py);
 # - `arch` ("tests (arch map)") runs the DLL-free architecture map;
@@ -247,8 +248,8 @@ jobs:
 
   # The xUnit suite, in parallel with the IL graph above: same runner choice,
   # its own build. The serial mono run takes tens of minutes on ubuntu-latest,
-  # so the limit leaves room above it; the Slowest tests step names where the
-  # time goes.
+  # so the limit leaves room above it; the last step names where the time
+  # goes and holds the 10 s budget per test.
   xunit:
     name: tests (xUnit)
     needs: route
@@ -299,12 +300,14 @@ jobs:
           KSPDIR: ${{ github.workspace }}/ksp-refs
         run: scripts/cloud-test.sh -xml "$RUNNER_TEMP/xunit-results.xml"
 
-      # Report only: the slowest tests and classes of the run above, in the
-      # job summary. A missing results file (the build failed) prints one line
-      # and passes; the step above already reds the job.
-      - name: Slowest tests
-        if: always()
-        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY"
+      # The slowest tests and classes of the run above, in the job summary,
+      # and the owner's budget: a test over 10 s that
+      # scripts/slow-tests-allowlist.txt does not pin fails the job. Runs
+      # after a red test step too, so a slow test shows with the failure; a
+      # missing results file (the build failed) fails this step as well.
+      - name: Slowest tests and the 10 s budget
+        if: success() || failure()
+        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt
 
   # The harness suites: stdlib-only Python, no KSP reference DLLs, no secrets.
   # Always on GitHub's hosted runners. harness/lib (about 6,000 tests, six and

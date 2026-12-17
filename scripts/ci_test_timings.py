@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Report where the time of an xUnit run goes: the slowest tests and classes.
+"""Report where the time of an xUnit run goes, and gate the slowest tests.
 
 Usage:
-    python3 scripts/ci_test_timings.py RESULTS [--top N] [--csv DIR] [--summary FILE]
+    python3 scripts/ci_test_timings.py RESULTS [RESULTS ...] [--top N] [--csv DIR]
+        [--summary FILE] [--budget SECONDS [--allowlist FILE]]
 
 RESULTS is either the xUnit v2 console XML (`xunit.console.exe ... -xml FILE`,
 root element `assemblies`) or a VSTest `.trx` file (`dotnet test --logger trx`,
 root element `TestRun`); the format is read from the root element, not the
-file name.
+file name. Several files are read as one run.
 
 The report gives the test count and summed test time, how many tests ran
 longer than 10 s, 1 s and 0.1 s and how much time they took, the N slowest
@@ -16,10 +17,30 @@ slowest-tests.csv (every class and every test, slowest first) into DIR.
 `--summary FILE` appends the report as GitHub-flavoured markdown, for
 $GITHUB_STEP_SUMMARY.
 
-It is a report only: a missing or unreadable results file prints one line and
-exits 0, because a run that wrote no results already failed in the step that
-ran it. The work is split into pure functions (parse -> aggregate -> render) so
-a later gate can read the same aggregate.
+Without --budget it is a report only: a missing or unreadable results file
+prints one line and exits 0, because a run that wrote no results already
+failed in the step that ran it.
+
+With `--budget SECONDS` it is also a gate (owner decision: a single test over
+10 s fails the run unless it is pinned). Every test whose time is over the
+budget and is not on the allowlist (`--allowlist FILE`, normally
+scripts/slow-tests-allowlist.txt) is printed with its time and the run exits
+1; so does a missing or unreadable results file, since then nothing was
+checked. The allowlist is one test per line, `<display name><TAB><seconds>`,
+`#` comments and blank lines ignored. A test is keyed by its full display
+name as the results file gives it, so each case of a Theory (its name carries
+its arguments) is pinned on its own, and a renamed test or a changed argument
+is a new key. The seconds are what the test measured when it was pinned:
+informational, not a ceiling. Three report-only lines keep the list honest: a
+pinned test that ran over 1.5 times its pin, a pinned test now within the
+budget (drop it), and a pinned test absent from the results (renamed or
+deleted, or filtered out of this run; drop it if it is gone). Keep the budget
+for the slowest runner CI uses: a test pinned at 8 s on a fast box can take
+over 10 s on a busy one.
+
+The work is split into pure functions (parse -> aggregate -> render, and
+parse_allowlist -> evaluate_budget -> render_budget) so each part is tested on
+its own.
 """
 
 import argparse
@@ -30,6 +51,7 @@ import xml.etree.ElementTree as ET
 
 THRESHOLDS = (10.0, 1.0, 0.1)
 DEFAULT_TOP = 25
+GROWTH_FACTOR = 1.5
 TRX_NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
 
@@ -50,6 +72,10 @@ class TestTiming:
 
 class ResultsError(Exception):
     """The results file is missing or is not a format this script reads."""
+
+
+class AllowlistError(Exception):
+    """The allowlist file is missing or has a line this script cannot read."""
 
 
 def local_name(tag):
@@ -203,28 +229,154 @@ def write_csv(agg, directory):
             writer.writerow(["%.3f" % test.seconds, test.name, test.cls, test.result])
 
 
+def parse_allowlist(text):
+    """The allowlist as {display name: pinned seconds}. Raises AllowlistError
+    on a line without a TAB and a number, or on a name listed twice."""
+    pins = {}
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.rstrip("\r")
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        name, sep, seconds_text = line.rpartition("\t")
+        name = name.strip()
+        if not sep or not name:
+            raise AllowlistError("line %d: expected <test display name><TAB><seconds>: %r" % (number, line))
+        try:
+            seconds = float(seconds_text)
+        except ValueError:
+            raise AllowlistError("line %d: %r is not a number of seconds" % (number, seconds_text))
+        if name in pins:
+            raise AllowlistError("line %d: %s is listed twice" % (number, name))
+        pins[name] = seconds
+    return pins
+
+
+def read_allowlist(path):
+    if path is None:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return parse_allowlist(handle.read())
+    except OSError as error:
+        raise AllowlistError("cannot read %s: %s" % (path, error))
+
+
+def evaluate_budget(tests, budget, pins, growth=GROWTH_FACTOR):
+    """The gate's findings as a dict of lists, each slowest first:
+    offenders [(name, seconds)]: over the budget and not pinned (these fail);
+    grown [(name, seconds, pin)]: pinned and over `growth` times the pin;
+    under [(name, seconds, pin)]: pinned but within the budget now;
+    absent [(name, pin)]: pinned but not in the results.
+    A name that occurs more than once (the same case in two files) counts
+    with its longest time."""
+    longest = {}
+    for test in tests:
+        if test.seconds > longest.get(test.name, -1.0):
+            longest[test.name] = test.seconds
+    offenders, grown, under, absent = [], [], [], []
+    for name, seconds in longest.items():
+        pin = pins.get(name)
+        if pin is None:
+            if seconds > budget:
+                offenders.append((name, seconds))
+            continue
+        if seconds <= budget:
+            under.append((name, seconds, pin))
+        elif seconds > growth * pin:
+            grown.append((name, seconds, pin))
+    for name, pin in pins.items():
+        if name not in longest:
+            absent.append((name, pin))
+    by_time = lambda row: (-row[1], row[0])
+    return {"budget": budget, "growth": growth,
+            "offenders": sorted(offenders, key=by_time), "grown": sorted(grown, key=by_time),
+            "under": sorted(under, key=by_time), "absent": sorted(absent, key=by_time)}
+
+
+def render_budget(result, allowlist_path):
+    budget = format_threshold(result["budget"])
+    listed = allowlist_path or "the allowlist"
+    lines = []
+    if result["offenders"]:
+        lines.append("FAIL: %d tests ran over the %s budget and are not on %s:"
+                     % (len(result["offenders"]), budget, listed))
+        for name, seconds in result["offenders"]:
+            lines.append("  %9.2f s  %s" % (seconds, name))
+        lines.append("  Make the test faster, or pin it: add `<display name><TAB><seconds>` to %s." % listed)
+    else:
+        lines.append("Budget: no unpinned test over %s." % budget)
+    if result["grown"]:
+        lines.append("Report: %d pinned tests ran over %g times their pin:" % (len(result["grown"]), result["growth"]))
+        for name, seconds, pin in result["grown"]:
+            lines.append("  %9.2f s (pinned %.2f s)  %s" % (seconds, pin, name))
+    if result["under"]:
+        lines.append("Report: %d pinned tests are within %s now; drop them from %s:"
+                     % (len(result["under"]), budget, listed))
+        for name, seconds, pin in result["under"]:
+            lines.append("  %9.2f s (pinned %.2f s)  %s" % (seconds, pin, name))
+    if result["absent"]:
+        lines.append("Report: %d pinned tests are not in the results (renamed, deleted or filtered out); "
+                     "drop them from %s if they are gone:" % (len(result["absent"]), listed))
+        for name, pin in result["absent"]:
+            lines.append("  (pinned %.2f s)  %s" % (pin, name))
+    return "\n".join(lines) + "\n"
+
+
+def render_budget_markdown(result, allowlist_path):
+    return "## Test time budget\n\n```\n" + render_budget(result, allowlist_path) + "```\n\n"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("results", help="xUnit v2 console XML or VSTest .trx file")
+    parser.add_argument("results", nargs="+", help="xUnit v2 console XML or VSTest .trx files, read as one run")
     parser.add_argument("--top", type=int, default=DEFAULT_TOP, help="rows in each list (default %d)" % DEFAULT_TOP)
     parser.add_argument("--csv", metavar="DIR", help="also write class-timings.csv and slowest-tests.csv here")
     parser.add_argument("--summary", metavar="FILE", help="append the report as markdown (e.g. $GITHUB_STEP_SUMMARY)")
+    parser.add_argument("--budget", type=float, metavar="SECONDS",
+                        help="fail when a test not on the allowlist ran longer than this")
+    parser.add_argument("--allowlist", metavar="FILE", help="tests pinned over the budget (with --budget)")
     args = parser.parse_args(argv)
     top = max(args.top, 0)
+    gating = args.budget is not None
+    if args.allowlist and not gating:
+        parser.error("--allowlist needs --budget")
 
-    try:
-        tests = parse_results(args.results)
-    except ResultsError as error:
-        print("ci_test_timings: %s; no timing report." % error)
+    pins = {}
+    if gating:
+        try:
+            pins = read_allowlist(args.allowlist)
+        except AllowlistError as error:
+            print("ci_test_timings: %s" % error)
+            return 2
+
+    tests = []
+    unread = 0
+    for path in args.results:
+        try:
+            tests.extend(parse_results(path))
+        except ResultsError as error:
+            unread += 1
+            print("ci_test_timings: %s; %s." % (error, "nothing to check" if gating else "no timing report"))
+    if unread == len(args.results) and not gating:
         return 0
+    if unread and gating:
+        print("ci_test_timings: FAIL: %d of %d results files could not be read, so the budget was not checked."
+              % (unread, len(args.results)))
+        return 1
+
     agg = aggregate(tests)
     sys.stdout.write(render_text(agg, top))
     if args.csv:
         write_csv(agg, args.csv)
+    result = evaluate_budget(tests, args.budget, pins) if gating else None
+    if result is not None:
+        sys.stdout.write("\n" + render_budget(result, args.allowlist))
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as handle:
             handle.write(render_markdown(agg, top))
-    return 0
+            if result is not None:
+                handle.write(render_budget_markdown(result, args.allowlist))
+    return 1 if result is not None and result["offenders"] else 0
 
 
 if __name__ == "__main__":
