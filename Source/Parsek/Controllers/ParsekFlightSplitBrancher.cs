@@ -2057,12 +2057,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Processes a BREAKUP branch point emitted by the crash coalescer.
-        /// Adds the BREAKUP event as a branch point on the active tree recording and
-        /// creates child recordings for debris and controlled vessels.
-        /// If no active tree exists, the breakup is not recorded.
-        /// </summary>
-        /// <summary>
         /// The parent's part events a split's Decoupled events can live in: the recorder's
         /// buffer while it records and the recording's own list once flushed, both read.
         /// </summary>
@@ -2087,6 +2081,12 @@ namespace Parsek
             return pids;
         }
 
+        /// <summary>
+        /// Processes a BREAKUP branch point emitted by the crash coalescer.
+        /// Adds the BREAKUP event as a branch point on the active tree recording and
+        /// creates child recordings for debris and controlled vessels.
+        /// If no active tree exists, the breakup is not recorded.
+        /// </summary>
         internal void ProcessBreakupEvent(BranchPoint breakupBp, FlightRecorder parentRecorderHint = null)
         {
             if (!TryResolveBreakupActiveRecording(
