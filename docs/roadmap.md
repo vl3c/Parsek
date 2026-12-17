@@ -727,6 +727,11 @@ world is a free supply route source like the KSC, a ship built at a base is its 
 base held as a claimed member, VesselMover not supported) is
 [`docs/dev/plans/launch-site-mod-support-priority.md`](dev/plans/launch-site-mod-support-priority.md).
 
+Planet packs, other star systems and interstellar engines: a ranked list kept for later analysis
+(2026-12-16, nothing built; add-on packs such as Outer Planets Mod and calendar mods first,
+interstellar engines that change an orbit on rails last) is
+[`docs/dev/plans/planet-mod-support-priority.md`](dev/plans/planet-mod-support-priority.md).
+
 Not tried yet:
 
 - **CustomBarnKit, Strategia, Contract Configurator** - untested with the career ledger (todo T43).

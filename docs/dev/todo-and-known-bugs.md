@@ -2407,6 +2407,18 @@ a stock table or a comment:
   policy forbids new repair paths for pre-1.0 data).
 - Comments (7) and the `ParsekKSC.Decisions` log text "off Kerbin".
 
+## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request (analyse which body mods, other star systems and interstellar play Parsek could support); SAVED FOR LATER ANALYSIS by the owner 2026-12-16 ("Nothing now" on the scope card, then a PR to keep the list for later analysis); nothing built; mods, medium]
+
+What: the ranked list is `docs/dev/plans/planet-mod-support-priority.md` (code reading only, nothing
+flown). Top of the list: add-on planet packs (Outer Planets Mod and the like, measure only), calendar
+mods (Kronometer, RSS DateTimeFormatter: `ParsekTimeFormat` assumes a 6 h / 426 d or 24 h / 365 d
+calendar), RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change
+an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model.
+Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system.
+
+Next step when resumed: the owner reviews and reorders the list; then the small fixes (calendar,
+the Sun reads, the remaining "Kerbin" fallbacks) and an Outer Planets Mod test install.
+
 ## SUBMARINE-TEST-KIT: no lane puts a vessel under the water [FILED 2026-11-17 (owner request), branch `wip/sub`, harness only, no C# change; FORGED 2026-11-18: FORGE-psub-pad PASS (run 2026-11-18_0056), `psub-pad` and `psub-splashed` committed, hand-over steps 1-3 done, SUB-1..3 tier operator; READ 2026-11-18 (hand-over a000551b): SUB-1 (run 2026-11-18_0110) and SUB-2 (_0112) PASS and pinned, SUB-3 (_0115 / _0117) INVALID x2 on a psub_dive rise defect, fixed; RE-FLOWN 2026-11-20 (run 2026-11-20_2149) PASS, LIVE-PROVEN; OPEN: SUB-3's gate decision (step 4)]
 
 The recorded-depth end spawn (`VesselSpawner.ResolveSplashedSpawnAltitude`, PR #2715) and the
