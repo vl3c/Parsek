@@ -18,8 +18,9 @@ Last verified: 2026-12-17 against main d1e14ec.
 - Built in the owner's other account, not in this project's threads (owner 2026-12-16): the warp
   catch-up (A1), instant docks (A4), and the two postponed trim features (C5: cutting waiting time
   out of a loop, routes that qualify only once trimmed).
-- Not started: two-station routes locked to the destination (C3), the repeated dock / undock
-  analysis (section 5), the test lanes of section B.
+- Not started: two-station routes locked to the destination (C3), the test lanes of section B.
+- Planned, not built: repeated docks at one stop folded into one stop (A7; plan
+  `plan-route-repeated-docking.md`, every owner question answered 2026-12-17).
 
 ## 2. Documents
 
@@ -44,7 +45,8 @@ Plans:
 | `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered, NOT built (owner's other account). Todo A1. |
 | `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the owner says go. Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged. Todo `ROUTE-DOCKED-TIME-IN-RUN`. |
 | `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers moved to `ROUTES-FINISH-1-0-6` B1, B4, B11. |
-| none yet | C3 two-station routes locked to the destination; the section B lanes; section 5 below. |
+| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), analysis and plan, the owner's four answers in its section 7, NOT built. Todo A7. |
+| none yet | C3 two-station routes locked to the destination; the section B lanes. |
 
 Done plans and research (history only): `docs/dev/done/plans/plan-logistics-*.md`,
 `plan-mmis9-route-branch-freeze.md`, `plan-route-rewind-dormant-visibility.md`,
@@ -132,11 +134,21 @@ Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
   be skipped is replayed and the Trim window says so; transfer windows: launch late, one up-front
   deterministic solve over every wait place; routes first, other looped missions later.
 
+Repeated docking at one stop (plan `plan-route-repeated-docking.md` section 7, 2026-12-17):
+
+- Several docks at one vessel in one flight are ONE stop that moves the net total (100 in, 40
+  taken back = 60), and all of it arrives when the ship first docks; a last stop ends the run there.
+- Only a dock at another vessel, or mining, in between makes the second dock a new stop; no time
+  limit.
+- A dock that moved nothing at another vessel is ignored instead of refusing the flight; the route
+  ship still docks there as flown.
+- Routes created before this is built stay as they are; creating again or trimming gives the
+  single stop.
+
 ## 5. Owner notes not yet analysed
 
-- 2026-12-17 ("so I don't forget"): routes must handle a player who docks and undocks the transport
-  several times at one stop; likely merged into ONE dock event with a unified transfer inventory.
-  Todo `ROUTES-FINISH-1-0-6` item A7. Not analysed or planned.
+None. The 2026-12-17 note on repeated docking is analysed and planned (todo `ROUTES-FINISH-1-0-6`
+item A7, plan `plan-route-repeated-docking.md`).
 
 ## 6. Handoffs and threads
 

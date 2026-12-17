@@ -32,6 +32,11 @@ Not released yet.
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
 
+### Rewind
+
+- **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
+  even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
+
 ### Performance
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
