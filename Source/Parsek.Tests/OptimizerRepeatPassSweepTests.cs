@@ -53,37 +53,15 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
         }
 
-        internal static IEnumerable<string> FixtureSaveDirs()
-        {
-            var roots = new[]
-            {
-                Path.Combine(RepoRoot(), "harness", "fixtures", "saves"),
-                Path.Combine(RepoRoot(), "Source", "Parsek.Tests", "Fixtures"),
-            };
-            foreach (string root in roots)
-            {
-                if (!Directory.Exists(root)) continue;
-                // Sorted on the '/' form of the path, so the order (and every pin that lists
-                // fixtures in it) is the same on Windows: '\' (0x5C) sorts after the letters
-                // and '/' (0x2F) before them, so C2CareerPostFix\ would precede C2Career\.
-                foreach (string sfs in Directory.GetFiles(root, "persistent.sfs", SearchOption.AllDirectories)
-                    .OrderBy(NormalizedSortKey, StringComparer.Ordinal))
-                    yield return Path.GetDirectoryName(sfs);
-            }
-        }
-
-        /// <summary>The fixture sort key: the path with every separator as '/'.</summary>
-        internal static string NormalizedSortKey(string path) => path?.Replace('\\', '/');
+        /// <summary>Every fixture save folder, in the order every pin lists them
+        /// (<see cref="FixtureCorpus.SaveDirs"/>).</summary>
+        internal static IEnumerable<string> FixtureSaveDirs() => FixtureCorpus.SaveDirs();
 
         /// <summary>Loads the committed trees of one fixture save into the store; returns how many
         /// recordings carry track sections.</summary>
         internal static int LoadFixture(string saveDir)
         {
-            ConfigNode root = ConfigNode.Load(Path.Combine(saveDir, "persistent.sfs"));
-            ConfigNode game = root?.GetNode("GAME") ?? root;
-            if (game == null) return 0;
-            ConfigNode scenario = game.GetNodes("SCENARIO")
-                .FirstOrDefault(n => n.GetValue("name") == "ParsekScenario");
+            ConfigNode scenario = FixtureCorpus.ScenarioNode(saveDir);
             if (scenario == null) return 0;
 
             int withSections = 0;
@@ -122,7 +100,7 @@ namespace Parsek.Tests
                 }
                 string textPath = File.Exists(text) ? text : (File.Exists(prec) ? prec : null);
                 if (textPath == null) return;
-                ConfigNode node = ConfigNode.Load(textPath);
+                ConfigNode node = FixtureCorpus.LoadTextNode(textPath);
                 if (node != null) TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(node, rec);
             }
             catch
