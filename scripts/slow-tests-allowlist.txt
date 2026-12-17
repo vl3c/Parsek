@@ -40,10 +40,19 @@ Parsek.Tests.OptimizerTransferCohesionTests.E4_FixtureInventory_NoBodySplitSurvi
 #
 # Grep-audit gates that run pwsh when it is on PATH (GitHub's hosted runners
 # and Windows have it; the PC's Linux runner and the cloud agent box take the
-# managed scan, which shares SourceTextCache and stays under 10 s). Pinned
-# 2026-12-17 from the first three-shard run on GitHub's runners (PR #3295).
-Parsek.Tests.GrepAuditTests.GrepAudit_SourceParsekStartsNoBackgroundThreads	34.91
-Parsek.Tests.GrepAuditTests.GrepAudit_UiComplexityModeVocabularyIsAllowlisted	23.71
-Parsek.Tests.GrepAuditTests.GrepAudit_OnlyTheCollectorDeletesParsekFiles	16.35
-Parsek.Tests.GrepAuditMapRenderPhaseSpineDriveTests.MapRenderPhaseSpineDriveAudit_StaysDeletedRepoWide	15.07
+# managed scan, which shares SourceTextCache and stays under 10 s). On the
+# hosted runners the pwsh scan time varies about twice over between runs, so
+# every gate that runs a whole-tree pwsh scan is pinned, at the slowest time
+# seen in the first two three-shard runs on GitHub's runners (PR #3295,
+# 2026-12-17), or at 10 s where no run has shown it over the budget yet.
+Parsek.Tests.GrepAuditTests.GrepAudit_SourceParsekStartsNoBackgroundThreads	44.67
+Parsek.Tests.GrepAuditTests.GrepAudit_UiComplexityModeVocabularyIsAllowlisted	29.71
+Parsek.Tests.GrepAuditTests.GrepAudit_OnlyTheCollectorDeletesParsekFiles	29.37
+Parsek.Tests.GrepAuditTests.GrepAudit_AllRawAccessIsAllowlisted	14.91
+Parsek.Tests.GrepAuditTests.GrepAudit_RewindFilePathReadsAreAllowlisted	10.00
+Parsek.Tests.GrepAuditTests.GrepAudit_GuiMockWriteSetIsUiOnly	10.00
+Parsek.Tests.GrepAuditMapRenderPhaseSpineDriveTests.MapRenderPhaseSpineDriveAudit_StaysDeletedRepoWide	26.76
+Parsek.Tests.GrepAuditMapRenderDirectorDriveTests.MapRenderDirectorDriveAudit_StaysDeletedRepoWide	24.21
+Parsek.Tests.GrepAuditActiveLegRecordingsTests.ActiveLegRecordingsAudit_StaysDeletedRepoWide	13.36
 Parsek.Tests.GrepAuditRenderReconcilerUnwiredTests.RenderReconcilerComparator_StaysUnwiredRepoWide	11.28
+Parsek.Tests.GrepAuditNonLoopLivePidTests.NonLoopLivePidAudit_AllForbiddenReadsStayDeleted	10.00
