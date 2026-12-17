@@ -137,7 +137,7 @@ namespace Parsek.Tests.SaveRoundTrip
 
         // ---------------------------------------------------------------- reflection helpers
 
-        // Fields in declaration (metadata token) order, per type: the seeded values depend on
+        // Fields in metadata-token order (the compiler's member order), per type: the seeded values depend on
         // the order, and Type.GetFields promises none. Mono returns declaration order; the .NET
         // Framework host returns another order once other tests have reflected over the type,
         // which moved GameActionCodecGoldenTests' pinned values in a full Windows run.
