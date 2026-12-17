@@ -715,7 +715,9 @@ namespace Parsek.Tests
         {
             string save = MakeSave("c1");
             string point = Path.Combine(tempDir, "Rewatch", "c1");
-            var marker = new RewatchMarker { SaveFolder = "c1", ProcessSessionId = "p", StartedUtcTicks = DateTime.UtcNow.Ticks };
+            // The visit starts a second back: Linux stamps a file up to a timer tick (4 ms) behind the
+            // clock, so a file written right after the start can read as older than the visit.
+            var marker = new RewatchMarker { SaveFolder = "c1", ProcessSessionId = "p", StartedUtcTicks = DateTime.UtcNow.AddSeconds(-1).Ticks };
             Assert.Null(RewatchReturnPoint.Prepare(save, point, marker, null));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Return point saved folder=c1 files=2 "));
             Assert.False(File.Exists(Path.Combine(point, "copy", "Backup", "persistent (old).sfs")));

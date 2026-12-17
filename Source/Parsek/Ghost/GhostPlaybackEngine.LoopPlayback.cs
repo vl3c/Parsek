@@ -1775,6 +1775,9 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void DeactivateGhostMesh(GhostPlaybackState state) => state.ghost.SetActive(false);
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ActivateGhostMesh(GhostPlaybackState state) => state.ghost.SetActive(true);
+
         private double ResolvePlaybackDistance(
             int recordingIndex, IPlaybackTrajectory traj, GhostPlaybackState state,
             double playbackUT, Vector3d activeVesselPos)

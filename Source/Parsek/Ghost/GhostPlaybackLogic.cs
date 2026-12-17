@@ -478,7 +478,7 @@ namespace Parsek
             if (realVesselExists)
             {
                 ParsekLog.VerboseRateLimited("Flight",
-                    "external-ghost-skip|" + vesselPersistentId.ToString(CultureInfo.InvariantCulture),
+                    $"external-ghost-skip|{vesselPersistentId}",
                     $"Skipping external vessel ghost: real vessel {vesselPersistentId} exists");
                 return true;
             }

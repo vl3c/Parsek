@@ -1,0 +1,39 @@
+# Tests allowed to run longer than the 10 s budget per test (owner decision
+# 2026-12-16, todo TEST-SUITE-SLOW-FIXTURE-SWEEPS). Read by
+#   python3 scripts/ci_test_timings.py RESULTS --budget 10 --allowlist scripts/slow-tests-allowlist.txt
+# which the `tests (xUnit)` CI job runs after the suite: a test over the budget
+# that is not listed here fails the job.
+#
+# One test per line: its full display name as the xUnit results give it (a
+# Theory case carries its arguments, so each case is listed on its own), a TAB,
+# and the seconds it measured when it was pinned. The seconds are
+# informational, not a ceiling; the gate reports a pinned test that ran over
+# 1.5 times its pin, one now within the budget and one no longer in the results,
+# so the list can shrink. Pinned 2026-12-17 from three whole-suite runs on a
+# 4-core cloud box shared with another session (one serial, two in three
+# shards); each entry is the longest of the three. A test that went over 10 s
+# in any of them is listed; none between 7 and 10 s is (they are first users
+# of a shared cache or fuzzers whose time swung with the load, and a pin would
+# hide a real slowdown).
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_EdgeTable_ProfileEdgesAgainstRowBoundaries	134.54
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R3_TheCutSetDoesNotDependOnTheRows	74.95
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R9_NoRowBoundaryInsideAPredictedTail	49.75
+Parsek.Tests.SplitRuleV4FactLayerPinTests.StoredConicKind_EqualsVersion3ClassifyOrbitKind_OnEveryFixtureSegment	49.41
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R4_TruncationAtEveryFence_OnTheRealSplitterShape	46.91
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_Reaim_EveryTreeThatClassifiesUnderVersionTwo_StillClassifiesUnderVersionFour	38.19
+Parsek.Tests.CrewRowCrossingTests.ACommittedCareer_IsTheSameAfterEveryRow(fixture: \"C1Career\")	31.99
+Parsek.Tests.GhostSeamHandoverTests.Fixtures_TheRefusalsOfEveryPair	28.09
+Parsek.Tests.RecordingLayoutFixtureSweepTests.EveryCommittedFixtureRecording_LoadsAtOne_StaysOne_AndTheSaveGateKeepsItsBytes	23.90
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_G2aSwitch_TheRowsItMoves	22.35
+Parsek.Tests.SplitRuleFrozenProofTests.RowPins_ForcedToVersionOne_EveryFixtureAfterThePass	19.13
+Parsek.Tests.SplitRuleV4FixtureAlignmentTests.R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass	19.02
+Parsek.Tests.SplitRuleV4FixtureAlignmentTests.RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots	18.87
+Parsek.Tests.SplitRuleFrozenProofTests.RowPins_ForcedToVersionThree_EveryFixtureAfterThePass	16.26
+Parsek.Tests.SplitRuleFrozenProofTests.FixedPointSave_ASecondPassLeavesEveryTreeByteEqual(version: 2)	14.98
+Parsek.Tests.MissionProfileFixtureTests.EveryCommittedFixture_BuildsWithoutThrow_TilesAndMatchesTheTabRows	14.38
+Parsek.Tests.SplitRuleV4FactLayerPinTests.MeasuredTier_FrozenCopyEqualsTheLiveMeasurementOnEveryFixtureCoast	14.17
+Parsek.Tests.SplitRuleFrozenProofTests.RowPins_ForcedToVersionFour_ASecondPassChangesNothing	13.13
+Parsek.Tests.MapGroupDrawGateTests.Checker_RedsOnEachMutation	12.75
+Parsek.Tests.TrajectorySidecarV2Tests.LosslessContract_EveryCommittedFixturePrec_V2ReadsAsV1Reads	11.09
+Parsek.Tests.RecalculationFuzzerTests.DeterministicLedgerFuzzer_PrePassMutationMatchesSecondSortDecision	11.01
+Parsek.Tests.OptimizerTransferCohesionTests.E4_FixtureInventory_NoBodySplitSurvivesAnywhere	10.53

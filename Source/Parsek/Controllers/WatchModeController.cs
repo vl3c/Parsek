@@ -158,7 +158,8 @@ namespace Parsek
         private readonly WatchOverlayBox overlayBox = new WatchOverlayBox();
         private string lastLoggedWatchTargetMismatch;
         private string lastLoggedWatchFocusKey;
-        private string lastLoggedHorizonVectorKey;
+        private (string recordingId, long cycle, string body, WatchCameraMode mode, string velocityFrame,
+            HorizonForwardSource source, string alignment)? lastLoggedHorizonVectorKey;
         // The horizon proxy's shown forward and its eased turn (WatchHorizonEase), with the ghost
         // state and camera mode it belongs to: another of either snaps instead of easing.
         private WatchHorizonEaseState horizonEase;
@@ -4496,7 +4497,9 @@ namespace Parsek
 
             if (state == null && ghostStates != null)
                 ghostStates.TryGetValue(watchedRecordingIndex, out state);
-            return state;
+            // In the seam frame the watched piece's ghost belongs to the next piece until the
+            // watch moves on after the loop (todo SEAM-HANDOVER-NEAR-WATCH).
+            return GhostPlaybackLogic.FollowSeamHandover(state);
         }
 
         private bool TryResolveOverlapRetarget()
@@ -4910,16 +4913,29 @@ namespace Parsek
             string velocityFrame = headingFrame ?? HeadingFramePlayback;
 
             string rawAlignment = DescribeHorizonAlignment(forward, rawHorizonVelocity);
-            string key = string.Format(CultureInfo.InvariantCulture,
-                "{0}|{1}|{2}|{3}|{4}|{5}|{6}",
-                watchedRecordingId ?? "null",
-                watchedOverlapCycleIndex,
-                state.lastInterpolatedBodyName ?? "null",
-                currentCameraMode,
-                velocityFrame,
-                source,
-                rawAlignment);
-            string message = string.Format(CultureInfo.InvariantCulture,
+            // Compared as values: this runs every frame of a horizon-locked watch.
+            var key = (watchedRecordingId ?? "null", watchedOverlapCycleIndex,
+                state.lastInterpolatedBodyName ?? "null", currentCameraMode, velocityFrame, source, rawAlignment);
+            if (!lastLoggedHorizonVectorKey.HasValue || !key.Equals(lastLoggedHorizonVectorKey.Value))
+            {
+                lastLoggedHorizonVectorKey = key;
+                ParsekLog.Info("CameraFollow", FormatHorizonBasis(state, forward, horizonVelocity, headingVelocity,
+                    bodyFrameVelocity, velocityFrame, source, rawAlignment));
+            }
+
+            // The mode is HorizonLocked here (the guard above).
+            ParsekLog.VerboseRateLimited(
+                "CameraFollow",
+                $"watch-horizon:{watchedRecordingId ?? "null"}:{watchedOverlapCycleIndex}:{nameof(WatchCameraMode.HorizonLocked)}",
+                $"{FormatHorizonBasis(state, forward, horizonVelocity, headingVelocity, bodyFrameVelocity, velocityFrame, source, rawAlignment)}",
+                minIntervalSeconds: 10.0);
+        }
+
+        private string FormatHorizonBasis(GhostPlaybackState state, Vector3 forward,
+            Vector3 horizonVelocity, Vector3 headingVelocity, Vector3 bodyFrameVelocity,
+            string velocityFrame, HorizonForwardSource source, string rawAlignment)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
                 "Watch horizon basis: rec=#{0} id={1} cycle={2} mode={3} body={4} alt={5:F0}m " +
                 "velocityFrame={6} source={7} rawAlignment={8} playbackVel={9} bodyVel={10} " +
                 "headingVel={11} horizonVel={12} forward={13} surfaceVelSource={14}",
@@ -4938,18 +4954,6 @@ namespace Parsek
                 FormatVector3ForLogs(horizonVelocity),
                 FormatVector3ForLogs(forward),
                 GhostSurfaceVelocity.SourceToken(state.lastInterpolatedSurfaceVelocitySource));
-
-            if (key != lastLoggedHorizonVectorKey)
-            {
-                lastLoggedHorizonVectorKey = key;
-                ParsekLog.Info("CameraFollow", message);
-            }
-
-            ParsekLog.VerboseRateLimited(
-                "CameraFollow",
-                $"watch-horizon:{watchedRecordingId ?? "null"}:{watchedOverlapCycleIndex}:{currentCameraMode}",
-                message,
-                minIntervalSeconds: 10.0);
         }
 
         private static string DescribeHorizonAlignment(Vector3 forward, Vector3 velocity)

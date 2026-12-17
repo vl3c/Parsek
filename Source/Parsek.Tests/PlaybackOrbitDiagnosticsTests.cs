@@ -105,37 +105,25 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryBuildPlaybackPredictedTailLog_AfterPayloadEnd_ReturnsDetails()
+        public void TryFindPlaybackPredictedTail_AfterPayloadEnd_FindsTheTail()
         {
             var traj = BuildPredictedTailTrajectory("rec-playback-tail");
-            OrbitSegment predictedSegment = traj.OrbitSegments[1];
 
-            bool result = PlaybackOrbitDiagnostics.TryBuildPlaybackPredictedTailLog(
-                7, traj, predictedSegment, 350.0, out string key, out string message);
+            bool result = PlaybackOrbitDiagnostics.TryFindPlaybackPredictedTail(
+                traj, traj.OrbitSegments[1], 350.0, out int segmentIndex, out double payloadEndUT);
 
             Assert.True(result);
-            Assert.Equal("predicted-tail-rec-playback-tail", key);
-            Assert.Contains("rec=rec-playback-tail", message);
-            Assert.Contains("index=7", message);
-            Assert.Contains("body=Kerbin", message);
-            Assert.Contains("segmentIndex=1", message);
-            Assert.Contains("ut=350.00", message);
-            Assert.Contains("payloadEndUT=200.00", message);
-            Assert.Contains("segmentUT=200.00-500.00", message);
+            Assert.Equal(1, segmentIndex);
+            Assert.Equal(200.0, payloadEndUT);
         }
 
         [Fact]
-        public void TryBuildPlaybackPredictedTailLog_BeforePayloadEnd_ReturnsFalse()
+        public void TryFindPlaybackPredictedTail_BeforePayloadEnd_ReturnsFalse()
         {
             var traj = BuildPredictedTailTrajectory("rec-no-tail");
-            OrbitSegment actualSegment = traj.OrbitSegments[0];
 
-            bool result = PlaybackOrbitDiagnostics.TryBuildPlaybackPredictedTailLog(
-                3, traj, actualSegment, 150.0, out string key, out string message);
-
-            Assert.False(result);
-            Assert.Null(key);
-            Assert.Null(message);
+            Assert.False(PlaybackOrbitDiagnostics.TryFindPlaybackPredictedTail(
+                traj, traj.OrbitSegments[0], 150.0, out _, out _));
         }
 
         [Fact]
@@ -181,7 +169,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryBuildPlaybackPredictedTailLog_NonPredictedOrbitSegment_ReturnsFalse()
+        public void TryFindPlaybackPredictedTail_NonPredictedOrbitSegment_ReturnsFalse()
         {
             var traj = new MockTrajectory
             {
@@ -211,12 +199,8 @@ namespace Parsek.Tests
             };
             traj.OrbitSegments.Add(recordedOrbitSegment);
 
-            bool result = PlaybackOrbitDiagnostics.TryBuildPlaybackPredictedTailLog(
-                9, traj, recordedOrbitSegment, 350.0, out string key, out string message);
-
-            Assert.False(result);
-            Assert.Null(key);
-            Assert.Null(message);
+            Assert.False(PlaybackOrbitDiagnostics.TryFindPlaybackPredictedTail(
+                traj, recordedOrbitSegment, 350.0, out _, out _));
         }
 
         [Fact]

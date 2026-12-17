@@ -994,9 +994,9 @@ namespace Parsek
             if (rt == null)
                 return;
             float err = Quaternion.Angle(rt.rotation, ghostRotation);
-            ParsekLog.VerboseRateLimited(DroneTag, "far-watch-attitude",
-                string.Format(ic, "drone attitude written rec=#{0} referenceTransformErrDeg={1}",
-                    index, err.ToString("F2", ic)), TickSummaryIntervalSeconds);
+            ParsekLog.VerboseRateLimited(DroneTag, "far-watch-attitude", ic,
+                $"drone attitude written rec=#{index} referenceTransformErrDeg={err:F2}",
+                TickSummaryIntervalSeconds);
         }
 
         // ------------------------------------------------------------------ 7.6

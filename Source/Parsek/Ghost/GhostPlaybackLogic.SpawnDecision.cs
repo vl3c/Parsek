@@ -968,8 +968,8 @@ namespace Parsek
                     rec.RecordingId,
                     $"same-recording spawn suppression lifted for standalone rewind target " +
                     $"rec={rec.RecordingId} vessel=\"{rec.VesselName}\" pid={rec.VesselPersistentId} — " +
-                    "no live same-craft vessel present (plain Rewind-to-Launch not re-flown); " +
-                    "recorded terminal will materialize (#573/#589)");
+                    $"no live same-craft vessel present (plain Rewind-to-Launch not re-flown); " +
+                    $"recorded terminal will materialize (#573/#589)");
             }
             else
             {
@@ -1166,10 +1166,8 @@ namespace Parsek
                     string treeLabel = !string.IsNullOrEmpty(tree.Id) ? tree.Id : (tree.TreeName ?? "(pending)");
                     ParsekLog.VerboseRateLimited("Spawner",
                         $"safety-net-{rec.RecordingId}",
-                        string.Format(CultureInfo.InvariantCulture,
-                            "IsNonLeafInTree: recording {0} is parent of branch point {1} " +
-                            "in tree {2} (ChildBranchPointId was null — safety net triggered)",
-                            rec.RecordingId, bp.Id, treeLabel), 30.0);
+                        $"IsNonLeafInTree: recording {rec.RecordingId} is parent of branch point {bp.Id} " +
+                        $"in tree {treeLabel} (ChildBranchPointId was null — safety net triggered)", 30.0);
                     return true;
                 }
             }
@@ -1219,10 +1217,8 @@ namespace Parsek
                 // No child shares this vessel PID — recording IS the effective leaf
                 ParsekLog.VerboseRateLimited("Spawner",
                     rec.RecordingId,
-                    string.Format(CultureInfo.InvariantCulture,
-                        "IsEffectiveLeafForVessel: recording {0} vessel={1} is effective leaf " +
-                        "(breakup-continuous, no same-PID continuation child)",
-                        rec.RecordingId, rec.VesselPersistentId));
+                    $"IsEffectiveLeafForVessel: recording {rec.RecordingId} vessel={rec.VesselPersistentId} is effective leaf " +
+                    $"(breakup-continuous, no same-PID continuation child)");
                 return true;
             }
             return false;

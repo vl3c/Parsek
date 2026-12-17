@@ -305,6 +305,12 @@ def _method_signature(header):
 CONDITIONAL_BRANCH_RE = re.compile(
     r"^(?:beq|bge|bgt|ble|blt|bne|brtrue|brfalse|brnull|brinst|brzero)(?:\.un)?(?:\.s)?$"
 )
+# The type attribute of an interpolated string handler. A handler whose constructor ends
+# in `out bool shouldAppend` gets one branch per `$"..."` from the compiler, over the
+# appends: `ldloca S; newobj <handler>::.ctor(..., bool&); stloc X; ldloc S; brfalse`.
+# The source holds no decision there (the `if` is in the handler), so exactly that
+# sequence is left out of "branches"; a decision inside a hole still counts.
+STRING_HANDLER_ATTRIBUTE = "System.Runtime.CompilerServices.InterpolatedStringHandlerAttribute"
 SWITCH_TARGET_RE = re.compile(r"\bIL_[0-9a-fA-F]+\b")
 # A switch target continuation line: `IL_02a1,` or the last one, `IL_0268)`.
 SWITCH_CONTINUATION_RE = re.compile(r"^IL_[0-9a-fA-F]+\s*[,)]")
@@ -395,6 +401,25 @@ def local_index(opcode, operand):
         return int(tail)
     match = LOCAL_INDEX_RE.search(operand or "")
     return int(match.group(1)) if match else None
+
+
+def string_handler_guard(recent, opcode, operand):
+    """The type path whose constructor decided the branch `opcode`, when `recent` (the four
+    instructions before it, oldest first) is the compiler's interpolated string handler
+    guard; else None. The caller still has to check the type is a string handler."""
+    if opcode.split(".")[0] != "brfalse" or len(recent) != 4:
+        return None
+    (address, address_operand), (new, constructor), (store, _), (load, load_operand) = recent
+    if not address.startswith("ldloca") or new != "newobj" or not store.startswith("stloc") \
+            or not load.startswith("ldloc") or load.startswith("ldloca") \
+            or local_index(address, address_operand) != local_index(load, load_operand):
+        return None
+    parsed = parse_member_signature(constructor)
+    if parsed is None:
+        return None
+    params = normalize_params(parsed[4]) or ()
+    assembly, path, _generic = split_declaring(parsed[0])
+    return path if assembly is None and params and params[-1] == "bool&" else None
 
 
 class StaticReceiverTracker:
@@ -805,7 +830,8 @@ def parse_il(text):
     A method is {"type": path, "owner": owner path, "name", "arity", "flags",
     "ops": [(opcode, use or None), ...]} plus the member facts ilfacts.py
     reads: "generics" (generic parameter names), "params" (normalized
-    parameter types), "returnType", "attributes", "branches",
+    parameter types), "returnType", "attributes", "branches" (the
+    "stringHandlerGuards" the compiler adds are counted apart, not in it),
     "switchTargets" (distinct targets per switch, summed), "switchArms",
     "catches", "refs" [(opcode, assembly or None, exact declaring path, name,
     generic arity, params or None for a field, normalized return type)] and
@@ -846,6 +872,8 @@ def parse_il(text):
     lines = text.splitlines()
     receivers = [None]  # the current method's StaticReceiverTracker
     last_address = [None]  # (op index, field key) of the current method's last in-assembly ldsflda
+    recent = [[]]  # the current method's last four (opcode, operand), oldest first
+    handler_guards = []  # (method, constructed type) of each branch shaped like a handler guard
 
     def current_path():
         return class_stack[-1][1] if class_stack else None
@@ -922,6 +950,9 @@ def parse_il(text):
         if method is not None:
             if CONDITIONAL_BRANCH_RE.match(opcode):
                 method["branches"] += 1
+                guard = string_handler_guard(recent[0], opcode, operand)
+                if guard is not None:
+                    handler_guards.append((method, guard))
             elif opcode == "switch":
                 targets = SWITCH_TARGET_RE.findall(operand)
                 method["switchTargets"] += len(set(targets))
@@ -983,6 +1014,7 @@ def parse_il(text):
             receivers[0].note(len(method["ops"]), opcode, operand, call_info, external_name, static_field,
                               ref_position)
             method["ops"].append((opcode, use))
+            recent[0] = (recent[0] + [(opcode, operand)])[-4:]
 
     for raw in lines:
         line = strip_strings_and_comments(raw)
@@ -1066,6 +1098,7 @@ def parse_il(text):
                     "returnType": normalize_type_text(return_text, type_generics, generics),
                     "attributes": [],
                     "branches": 0,
+                    "stringHandlerGuards": 0,
                     "switchTargets": 0,
                     "switchArms": 0,
                     "catches": 0,
@@ -1089,6 +1122,7 @@ def parse_il(text):
                 method["staticArgs"] = receivers[0].static_args
                 method["paramArgs"] = receivers[0].param_args
                 last_address[0] = None
+                recent[0] = []
                 methods.append(method)
                 method_depth = depth
                 pending_method = None
@@ -1134,6 +1168,13 @@ def parse_il(text):
             if method is not None:
                 method["catches"] += 1
     flush_instruction()
+    # The handler type can stand after its first use, so its attribute is read here.
+    for guarded, handler in handler_guards:
+        info = type_info.get(handler)
+        if info is not None and any(
+                name.split("|")[-1] == STRING_HANDLER_ATTRIBUTE for name in info["attributes"]):
+            guarded["branches"] -= 1
+            guarded["stringHandlerGuards"] += 1
     return {
         "uses": dict(uses),
         "methods": methods,
