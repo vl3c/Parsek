@@ -98,7 +98,8 @@ namespace Parsek.Tests
                 l.Contains("Sidecar epoch mismatch") &&
                 l.Contains("test-stale") &&
                 l.Contains("expects epoch 1") &&
-                l.Contains("has epoch 3"));
+                l.Contains("has epoch 3") &&
+                l.Contains("sidecar is stale (bug #270)"));
         }
 
         [Fact]

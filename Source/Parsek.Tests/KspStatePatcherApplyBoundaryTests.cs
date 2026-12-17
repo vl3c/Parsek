@@ -296,12 +296,6 @@ namespace Parsek.Tests
             Assert.Equal(30.0, d.EffectiveTarget, 6);
         }
 
-        // ResolveSciencePoolPatch_LeakClamp_FeedsGuardWarnWithPerSubjectNote was deleted
-        // for the reason its Funds sibling was: it re-issued resolve-then-emit in its own
-        // body and passed perSubjectScienceNote itself. Both halves are pinned on the code
-        // that runs - ResolveSciencePoolPatch_MissingEarningLeak_ClampsAndCollapses above
-        // and DrawdownGuardTests.EmitDrawdownGuardClamp_Science_WarnNotesPerSubjectDivergence.
-
         // ================================================================
         // ResolveReputationPatch — Set semantics (absolute, no delta)
         // ================================================================

@@ -197,7 +197,8 @@ namespace Parsek.Tests
             bgRecorder.OnBackgroundPartJointBreak(null, 0f);
 
             Assert.Contains(logLines, l =>
-                l.Contains("[BgRecorder]") && l.Contains("joint, child, or vessel is null"));
+                l.Contains("[BgRecorder]") && l.Contains("OnBackgroundPartJointBreak")
+                && l.Contains("joint, child, or vessel is null"));
         }
 
         #endregion
