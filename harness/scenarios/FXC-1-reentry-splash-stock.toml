@@ -53,11 +53,13 @@ tier = "operator"
 # stands still and both ghosts cross it at about 2.3 km/s) and one warp to 100x. The booster
 # leaves the probe at UT 50 and is inside the near range to about UT 64 (booster=2260m at 64.4 in
 # `2026-12-01_2024`), with the ladder between about 85x and 100x. The engine writes one line per
-# change (`near ghosts at warp: near=N ... kept drawn|hidden`), so the booster reads one near=1
-# and one near=0 after it. Measured against last frame's place of the probe, it strobed.
+# change (`near ghosts at warp: near=N ... kept drawn|hidden`). The booster leaves the range,
+# comes back (it passes 425 m from the probe at UT 73.5, `2026-12-17_1946`) and leaves again, so
+# one return (near=1, 0, 1, 0) is real geometry. Measured against last frame's place of the
+# probe, it strobed: the count flipped back and forth for as long as it stayed in range.
 #
 # REPORT-ONLY. The only gated lines are the rig finishing both legs, the index and the third
-# leg's near=1, with no second near=1 after a near=0. Every
+# leg's near=1, with no second return (near=1, 0, 1, 0, 1). Every
 # picture measure, both aero controls and the splash are READ from the log, never gated:
 #   [FxFlightCompare] control ctl-aero-cold mark=above verdict=ok|bad aero=N noiseMax=N (report-only)
 #   [FxFlightCompare] control ctl-aero-hot mark=m375 verdict=ok|bad aero=N noiseMax=N (report-only)
@@ -154,8 +156,9 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[WARN\\]\\[FxFlightCompare\\] (real|ghost): ABORT",
-  # The booster goes once: a second near=1 after a near=0 is the strobe.
-  "(?s)nearwarp-start.*?near ghosts at warp: near=1 .*?near ghosts at warp: near=0 .*?near ghosts at warp: near=1 ",
+  # One return is real geometry (the booster passes 425 m from the probe at UT 73.5); a strobe
+  # flips back and forth, so a second return is the strobe.
+  "(?s)nearwarp-start.*?near ghosts at warp: near=1 .*?near ghosts at warp: near=0 .*?near ghosts at warp: near=1 .*?near ghosts at warp: near=0 .*?near ghosts at warp: near=1 ",
 ]
 
 [runtime]
