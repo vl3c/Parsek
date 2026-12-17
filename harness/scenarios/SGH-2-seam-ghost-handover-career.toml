@@ -4,7 +4,9 @@ id = "SGH-2-seam-ghost-handover-career"
 # SGH-1 ON THE OWNER'S CAREER: EVERY PIECE CHANGE OF HIS RECORDED SHIPS, AND WHAT EACH ONE
 # COSTS HANDED OVER AND BUILT.
 #
-# AUTHORED 2026-12-16 (todo SEAM-GHOST-HANDOVER, branch `hitch-ghost-handover`). NEVER FLOWN.
+# AUTHORED 2026-12-16 (todo SEAM-GHOST-HANDOVER, branch `hitch-ghost-handover`). LIVE-PROVEN
+# 2026-12-17 `2026-12-17_0134` PASS (182 s wall), after a red flight (`_0051`) on a start value of
+# the landing leg servos that the hand-over now sets as a fresh build does.
 #
 # HOST: the operator-local fixture `mun9-c1` (MRW-14's host). Staged with
 #   python harness/tools/stage_local_fixture.py --from "<saves>/<his career>" --as mun9-c1
@@ -22,9 +24,9 @@ id = "SGH-2-seam-ghost-handover-career"
 # seam's RunTests cap is 540 s) and says how many it did not reach, which this lane pins at 0.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-16, never flown. SGH-1's in-game category on the operator-local fixture mun9-c1: every qualifying piece change of the owner's career hands its ghost over and matches a fresh build, and the eight that stalled his rewatch log their milliseconds both ways."
+description = "LIVE-PROVEN 2026-12-17. SGH-1's in-game category on the operator-local fixture mun9-c1: every qualifying piece change of the owner's career hands its ghost over and matches a fresh build, and the eight that stalled his rewatch log their milliseconds both ways."
 instanceProfile = "c1-career"
-tags = ["SGH-2", "ghost-visual", "chain-handoff", "ingame-batch", "career", "operator-local-fixture", "pending-flight"]
+tags = ["SGH-2", "ghost-visual", "chain-handoff", "ingame-batch", "career", "operator-local-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/mun9-c1"
@@ -51,7 +53,7 @@ gating = false
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GhostSeamHandover scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=GhostSeamHandover scene=FLIGHT",
   "\\[TestRunner\\] GhostSeamHandover: save pairs=[1-9][0-9]+ handedOver=[1-9][0-9]+ built=[0-9]+ notDrawn=0 refused=[0-9]+ notReached=0 seconds=[0-9]+ different=0",
   # ReStock has its own parts, so what the ship's first piece left `untouched` is only logged.
   "\\[TestRunner\\] GhostSeamHandover: synthetic next=FlightGoesOn [^\\n]*handedOver=True differences=0",

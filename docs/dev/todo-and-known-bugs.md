@@ -21,7 +21,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; flown 2026-12-17: MRW-14, FW-5 and FW-22 green, SGH-1 and SGH-2 red on the three numbers below, both owed again; ghosts, watch, medium]
+## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; flown 2026-12-17: MRW-14, FW-5 and FW-22 green, SGH-1 and SGH-2 red on the three numbers below, then green (`_0128`, `_0134`) with them fixed; ghosts, watch, medium]
 
 What: a chain seam spawns the next piece's ghost whole in one frame, so that the watched ship does not vanish. In the played career log of 2026-12-16 (17 watched piece changes) the eight largest cost 45.0, 42.3, 37.2, 27.6, 25.6, 18.1, 17.1 and 16.0 ms (pieces 0886b80f, 39ea3a0e, bde90954, b6a7dd24, bacae60c, 4659c0dd, de7c17eb, d11a40c8); in the one of them with a phase breakdown 44.65 of 45.01 ms is making parts.
 

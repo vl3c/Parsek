@@ -4,7 +4,9 @@ id = "SGH-1-seam-ghost-handover"
 # A SHIP'S GHOST GOES ON AT A PIECE CHANGE INSTEAD OF BEING BUILT AGAIN: THE HANDED-OVER
 # GHOST LOOKS EXACTLY LIKE A FRESH BUILD.
 #
-# AUTHORED 2026-12-16 (todo SEAM-GHOST-HANDOVER, branch `hitch-ghost-handover`). NEVER FLOWN.
+# AUTHORED 2026-12-16 (todo SEAM-GHOST-HANDOVER, branch `hitch-ghost-handover`). LIVE-PROVEN
+# 2026-12-17 `2026-12-17_0128` PASS (95 s wall), after two red flights: `_0035` on a build broken on
+# purpose and `_0038` on three start values the hand-over now sets as a fresh build does.
 #
 # HOST: `mun-landing-recorded-v4` (B13's 2026-12-07 product, sandbox, stock-minimal). Its
 # Kerbal X chain has eight pieces cut by split rule version 4, so seven seams of one 73-part
@@ -29,13 +31,13 @@ id = "SGH-1-seam-ghost-handover"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 no lane boots a
 # chain of this size for an in-game batch, and GS-13's own flight is a loop warp whose live
 # ghosts would share the frame; 2 to 5 no waits, dwells, burns or coasts; 6 retry "none";
-# 7 the tally is the interim form until the first flight (4 of 4 is predicted); 8 operator
-# until measured; 9 flight_efficiency.py owed after the first green flight.
+# 7 the tally is pinned whole (4 of 4); 8 operator,
+# promotion open; 9 flight_efficiency.py on `_0128`: 95 s wall, 46.5 s of it the KSP boot, batch 7.4 s.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-16, never flown. The GhostSeamHandover in-game category on mun-landing-recorded-v4: at a piece change the ghost handed on to the next piece shows exactly what a ghost built for that piece shows, for a made-up ship with every kind of part event and for the host's seven seams of a 73-part ship."
+description = "LIVE-PROVEN 2026-12-17. The GhostSeamHandover in-game category on mun-landing-recorded-v4: at a piece change the ghost handed on to the next piece shows exactly what a ghost built for that piece shows, for a made-up ship with every kind of part event and for the host's seven seams of a 73-part ship."
 instanceProfile = "stock-minimal"
-tags = ["SGH-1", "ghost-visual", "chain-handoff", "ingame-batch", "recorded-fixture", "pending-flight"]
+tags = ["SGH-1", "ghost-visual", "chain-handoff", "ingame-batch", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded-v4"
@@ -62,7 +64,7 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GhostSeamHandover scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=GhostSeamHandover scene=FLIGHT",
   "\\[TestRunner\\] GhostSeamHandover: synthetic next=FlightGoesOn [^\\n]*untouched=none handedOver=True differences=0",
   "\\[TestRunner\\] GhostSeamHandover: synthetic next=EverythingOff [^\\n]*untouched=none handedOver=True differences=0",
   "\\[TestRunner\\] GhostSeamHandover: synthetic next=NoSeeds [^\\n]*untouched=none handedOver=True differences=0",

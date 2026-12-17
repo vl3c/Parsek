@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 177 |
 | seam-only lanes | 671 |
-| LIVE-PROVEN date in status row | 726 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 728 |
+| no LIVE-PROVEN date | 120 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -162,7 +162,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | SDM | 1 | - | - | 1 | - | - | 1 |
 | SE | 1 | - | 1 | - | - | - | 1 |
 | SEAT | 4 | - | 3 | 1 | - | - | 4 |
-| SGH | 2 | - | - | 2 | - | - | - |
+| SGH | 2 | - | - | 2 | - | - | 2 |
 | SH | 1 | - | - | 1 | - | - | 1 |
 | SLM | 3 | - | - | 3 | - | - | 3 |
 | SN | 1 | - | 1 | - | - | - | 1 |
@@ -416,7 +416,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
 | Kerbin | 562 | 145 | 491 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +123 |
-| Mun | 94 | 15 | 82 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, TP 4, MRW 3, SOI 3 +25 |
+| Mun | 94 | 15 | 84 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, TP 4, MRW 3, SOI 3 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -2346,8 +2346,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| SGH-1-seam-ghost-handover | operator | mun-landing-recorded-v4 | seam | Mun | - | GhostSeamHandover | AUTHORED 2026-12-16, FLOWN RED 2026-12-17... |
-| SGH-2-seam-ghost-handover-career | operator | mun9-c1 | seam | Mun | - | GhostSeamHandover | AUTHORED 2026-12-16, FLOWN RED 2026-12-17... |
+| SGH-1-seam-ghost-handover | operator | mun-landing-recorded-v4 | seam | Mun | - | GhostSeamHandover | LIVE-PROVEN 2026-12-17 |
+| SGH-2-seam-ghost-handover-career | operator | mun9-c1 | seam | Mun | - | GhostSeamHandover | LIVE-PROVEN 2026-12-17 |
 
 ### SH (1)
 
