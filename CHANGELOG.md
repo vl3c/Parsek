@@ -19,6 +19,9 @@ Not released yet.
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
 
+- **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
+  you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
+
 ### Mission Rewatch
 
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
