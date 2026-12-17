@@ -21,7 +21,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~DEBRIS-ON-PURPOSE~~: a small part the player dropped on purpose (a heat shield, a lander's spare parts) had no recording, so it vanished from the replay [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (a Minmus rewatch; logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues`) and his ruling of 22:24Z ("always record a part you separate on purpose (staging or a decoupler)"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/parsek-flight-recorder-design.md` 3.3; xUnit `DebrisFilterTests`; lane owed (below); recording, debris, low]
+## ~~DEBRIS-ON-PURPOSE~~: a small part the player dropped on purpose (a heat shield, a lander's spare parts) had no recording, so it vanished from the replay [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (a Minmus rewatch; logs on the owner's PC, `logs/2026-12-12_2153_steam-rewatch-6issues`) and his ruling of 22:24Z ("always record a part you separate on purpose (staging or a decoupler)"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/parsek-flight-recorder-design.md` 3.3; xUnit `DebrisFilterTests`; lane DBR-1 authored, never flown (below); recording, debris, low]
 
 Seen: a dropped heat shield (HeatShield1, 0.1 t, one part) fell out of the replay at its separation: the debris size filter (`ParsekFlight.ShouldRecordDebris`: under 3 parts and under 0.5 t, no kerbal) skipped it like a crash fragment.
 
@@ -29,7 +29,7 @@ Fix: a piece separated on purpose is recorded whatever its size. On purpose mean
 
 Known gaps (review of PR 3287, rare, left): the recorded event names the joint's child part, so a small piece that leaves from the parent side (the vessel's root part is in the dropped piece) is not seen as on purpose; and a coalescer window that mixes an undock with a decouple reads `DECOUPLE`, so a small undocked piece in it has no `Fired` event and is still skipped.
 
-Lane owed: a pad hop that stages off a heat shield (or another part under 3 parts and 0.5 t) under chutes and requires the `is under the size filter but was separated on purpose - recorded` line, `keptOnPurpose=1` and a debris recording for the piece. No committed fixture carries such a stage today.
+Lane: `DBR-1-float-drop-recorded` (authored 2026-12-17, never flown; operator, stock-minimal). No committed fixture stages off a heat shield, but `psub-splashed` drops pieces that small: one seam Decouple press on a PSUB-1 TT-70 drops one float (an empty FL-T100 on its decoupler, 2 parts, about 0.11 t, no command part; SUB-3's flight of 2026-11-20 recorded none of its six). It requires the fired Decoupled event, the `is under the size filter but was separated on purpose - recorded` line, the debris child recording for that pid and `skippedTrivial=0, keptOnPurpose=1`. Owed: its first flight.
 
 ## ~~REWATCH-MOD-EC-NOTICES~~: a rewatch kept flashing "Disabling EC Usage" / "Enabling EC Usage" as it warped [FILED and FIXED 2026-12-17 from the owner's Steam play test of 2026-12-12 (item 4 of "Fix Mission Rewatch issues from Steam": "enabled/disabled EC notifications were shown while in Rewatch"), branch `claude/project-thread-9sf0st` (1.0.6); design `docs/dev/design-mission-rewatch.md` 16; xUnit `RewatchModNoticesTests`; live proof owed (below); rewatch, mods, low]
 
