@@ -166,7 +166,7 @@ namespace Parsek.Tests
                 Path.Combine(repoRoot, "scripts", "ui-complexity-mode-audit-allowlist.txt"));
             var files = LoadParsekSourceFiles(repoRoot);
             int hits;
-            Assert.Empty(AllowlistAuditViolations(allowlist, files, UiComplexityModeLineMatches, out hits));
+            Assert.Empty(AllowlistAuditViolations(allowlist, files, UiComplexityModeLineMatches, out hits, UiComplexityModeTokens));
             Assert.True(hits > 0, "the UI complexity-mode scan saw no hit at all");
 
             const string probe = "            bool basic = ParsekUI.AppliedUiComplexityMode == UiComplexityMode.Basic;";
@@ -184,7 +184,7 @@ namespace Parsek.Tests
                 var lines = new List<string>(planted.TryGetValue(target, out body) ? body : new string[0]);
                 lines.Add(probe);
                 planted[target] = lines.ToArray();
-                List<string> red = AllowlistAuditViolations(allowlist, planted, UiComplexityModeLineMatches, out hits);
+                List<string> red = AllowlistAuditViolations(allowlist, planted, UiComplexityModeLineMatches, out hits, UiComplexityModeTokens);
                 Assert.True(red.Any(v => v.StartsWith(target + ":", StringComparison.Ordinal)),
                     "a mode read planted in " + target + " passes the UI complexity-mode gate");
             }
@@ -193,7 +193,7 @@ namespace Parsek.Tests
             const string drawPath = "Source/Parsek/UI/TimelineWindowUI.cs";
             Assert.True(exempt.ContainsKey(drawPath), "the exempt draw path moved: " + drawPath);
             exempt[drawPath] = new List<string>(exempt[drawPath]) { probe }.ToArray();
-            Assert.Empty(AllowlistAuditViolations(allowlist, exempt, UiComplexityModeLineMatches, out hits));
+            Assert.Empty(AllowlistAuditViolations(allowlist, exempt, UiComplexityModeLineMatches, out hits, UiComplexityModeTokens));
 
             // Each '!' entry names a file that exists and that a prefix would otherwise exempt.
             foreach (string raw in allowlist)
@@ -377,7 +377,7 @@ namespace Parsek.Tests
         {
             RunManagedAllowlistAudit(
                 repoRoot, "ui-complexity-mode-audit-allowlist.txt", "UI complexity-mode",
-                UiComplexityModeLineMatches);
+                UiComplexityModeLineMatches, anyOfTokens: UiComplexityModeTokens);
         }
 
         private static readonly string[] UiComplexityModeTokens =
@@ -403,22 +403,24 @@ namespace Parsek.Tests
         // the sibling gates), allowlisted via
         // scripts/background-threads-audit-allowlist.txt. Zero hits is the
         // healthy state here, so the shared walk runs with expectHits: false.
+        private static readonly string[] BackgroundThreadTokens =
+        {
+            "new Thread(",
+            "Task.Run(",
+            "Task.Factory.StartNew(",
+            "new Task(",
+            ".ContinueWith(",
+            "ThreadPool.QueueUserWorkItem(",
+            "ThreadPool.UnsafeQueueUserWorkItem(",
+            "Parallel.",
+            "System.Threading.Timer",
+            "System.Timers.Timer",
+            "new Timer(",
+        };
+
         private static void RunManagedBackgroundThreadsAudit(string repoRoot)
         {
-            string[] tokens =
-            {
-                "new Thread(",
-                "Task.Run(",
-                "Task.Factory.StartNew(",
-                "new Task(",
-                ".ContinueWith(",
-                "ThreadPool.QueueUserWorkItem(",
-                "ThreadPool.UnsafeQueueUserWorkItem(",
-                "Parallel.",
-                "System.Threading.Timer",
-                "System.Timers.Timer",
-                "new Timer(",
-            };
+            string[] tokens = BackgroundThreadTokens;
             RunManagedAllowlistAudit(
                 repoRoot, "background-threads-audit-allowlist.txt", "background-thread",
                 line =>
@@ -430,6 +432,7 @@ namespace Parsek.Tests
                     return false;
                 },
                 expectHits: false,
+                anyOfTokens: tokens,
                 failureHint:
                     "Parsek must run on KSP's main thread only: the CultureInfo.CreateSpecificCulture(\"en\") "
                     + "pin from HighLogic.Awake is PER-THREAD, so code on any other thread formats ParsekLog "
@@ -445,7 +448,27 @@ namespace Parsek.Tests
             "Directory.Delete(",
         };
 
+        // Every caller here replaces a planted file's array with a new one and never writes
+        // into an array, so the arrays are read once per process and shared; each caller gets
+        // its own dictionary. Shared arrays keep their joined text (RawLinesHoldAny) too.
+        private static readonly object ParsekSourceFilesLock = new object();
+        private static string parsekSourceFilesRoot;
+        private static Dictionary<string, string[]> parsekSourceFiles;
+
         private static Dictionary<string, string[]> LoadParsekSourceFiles(string repoRoot)
+        {
+            lock (ParsekSourceFilesLock)
+            {
+                if (parsekSourceFiles == null || parsekSourceFilesRoot != repoRoot)
+                {
+                    parsekSourceFiles = ReadParsekSourceFiles(repoRoot);
+                    parsekSourceFilesRoot = repoRoot;
+                }
+                return new Dictionary<string, string[]>(parsekSourceFiles, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        private static Dictionary<string, string[]> ReadParsekSourceFiles(string repoRoot)
         {
             string sourceRoot = Path.Combine(repoRoot, "Source", "Parsek");
             Assert.True(Directory.Exists(sourceRoot), "source root not found: " + sourceRoot);
@@ -456,7 +479,7 @@ namespace Parsek.Tests
                 string rel = path.Replace('\\', '/');
                 if (rel.StartsWith(repoRootNorm, StringComparison.OrdinalIgnoreCase))
                     rel = rel.Substring(repoRootNorm.Length).TrimStart('/');
-                files[rel] = File.ReadAllLines(path);
+                files[rel] = SourceTextCache.ReadAllLines(path);
             }
             return files;
         }
@@ -501,6 +524,7 @@ namespace Parsek.Tests
             foreach (var kvp in files.OrderBy(k => k.Key, StringComparer.Ordinal))
             {
                 string rel = kvp.Key;
+                if (!RawLinesHoldAny(kvp.Value, ParsekFileDeleteTokens)) continue;
                 var hits = new List<string>();
                 string[] lines = kvp.Value;
                 for (int i = 0; i < lines.Length; i++)
@@ -680,6 +704,14 @@ namespace Parsek.Tests
             foreach (var kvp in files.OrderBy(k => k.Key, StringComparer.Ordinal))
             {
                 string rel = kvp.Key;
+                // Stripping removes comment text and keeps every other character in order, so a
+                // token in a stripped line is in the raw line too, unless a block comment opened
+                // on that line sat inside it. A file with no "/*" and without both a path token
+                // and a read token in its raw lines therefore has no hit; it is not stripped
+                // (the strip walked every character of every file and was most of the cost).
+                if (!kvp.Value.Any(l => l != null && l.IndexOf("/*", StringComparison.Ordinal) >= 0)
+                    && !(RawLinesHoldAny(kvp.Value, RewindFilePathTokens) && RawLinesHoldAny(kvp.Value, RewindFileReadTokens)))
+                    continue;
                 string[] lines = StripCSharpComments(kvp.Value);
                 bool namesPath = lines.Any(l => RewindFilePathTokens.Any(t => l.IndexOf(t, StringComparison.Ordinal) >= 0));
                 if (!namesPath)
@@ -723,6 +755,23 @@ namespace Parsek.Tests
             return violations;
         }
 
+        private sealed class JoinedLines { internal string Text; }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string[], JoinedLines> JoinedFiles =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string[], JoinedLines>();
+
+        /// <summary>Whether any line holds any of <paramref name="tokens"/> (none of which holds
+        /// a line break). Asked of the file's lines joined once per array (the gates ask the
+        /// same arrays again for every planted variant), which a token in a line is in, so a
+        /// false answer is exact and a true one sends the caller to its own line scan.</summary>
+        private static bool RawLinesHoldAny(string[] lines, string[] tokens)
+        {
+            string text = JoinedFiles.GetValue(lines, l => new JoinedLines { Text = string.Join("\n", l) }).Text;
+            foreach (string token in tokens)
+                if (text.IndexOf(token, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+
         private static void RunManagedRewindFilePathsAudit(string repoRoot)
         {
             string allowlistPath = Path.Combine(repoRoot, "scripts", "rewind-file-paths-allowlist.txt");
@@ -762,7 +811,7 @@ namespace Parsek.Tests
         // kept honest by the source-root existence assert instead.
         private static void RunManagedAllowlistAudit(
             string repoRoot, string allowlistFileName, string label, Func<string, bool> lineMatches,
-            bool expectHits = true, string failureHint = null)
+            bool expectHits = true, string failureHint = null, string[] anyOfTokens = null)
         {
             string allowlistPath = Path.Combine(repoRoot, "scripts", allowlistFileName);
             Assert.True(File.Exists(allowlistPath),
@@ -771,7 +820,7 @@ namespace Parsek.Tests
 
             int hitsTotal;
             List<string> violations = AllowlistAuditViolations(
-                File.ReadAllLines(allowlistPath), files, lineMatches, out hitsTotal);
+                File.ReadAllLines(allowlistPath), files, lineMatches, out hitsTotal, anyOfTokens);
 
             Assert.True(violations.Count == 0,
                 "managed " + label + " audit failed (un-allowlisted reference(s), total pattern hits: "
@@ -796,7 +845,7 @@ namespace Parsek.Tests
         /// </summary>
         internal static List<string> AllowlistAuditViolations(
             IEnumerable<string> allowlistLines, IDictionary<string, string[]> files,
-            Func<string, bool> lineMatches, out int hitsTotal)
+            Func<string, bool> lineMatches, out int hitsTotal, string[] anyOfTokens = null)
         {
             var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var scannedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -826,6 +875,8 @@ namespace Parsek.Tests
             foreach (var file in files.OrderBy(f => f.Key, StringComparer.Ordinal))
             {
                 string rel = file.Key;
+                // A file none of whose lines can match has no hit and no violation.
+                if (anyOfTokens != null && !RawLinesHoldAny(file.Value, anyOfTokens)) continue;
                 bool allowed = !scannedFiles.Contains(rel) && IsAllowedByEntries(rel, allowedFiles, allowedPrefixes);
                 int lineNumber = 0;
                 foreach (string line in file.Value)

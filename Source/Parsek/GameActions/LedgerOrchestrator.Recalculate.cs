@@ -302,9 +302,17 @@ namespace Parsek
                 + next.ToString("R", CultureInfo.InvariantCulture)
                 + " nowUT=" + nowUT.ToString("R", CultureInfo.InvariantCulture)
                 + " reason=" + safeReason + " - recalculating");
-            RecalculateAndPatchForCurrentTimelineIfFutureActions(nowUT, safeReason);
-            var after = kerbalsModule;
-            postWalkCountAfterReservationReleaseTrigger = after != null ? after.PostWalkCount : -1;
+            try
+            {
+                RecalculateAndPatchForCurrentTimelineIfFutureActions(nowUT, safeReason);
+            }
+            finally
+            {
+                // Noted when the walk throws too, or the next frame would run it again. The next
+                // walk that finishes, for any reason, re-arms the release if it is still due.
+                var after = kerbalsModule;
+                postWalkCountAfterReservationReleaseTrigger = after != null ? after.PostWalkCount : -1;
+            }
             return true;
         }
 
@@ -589,6 +597,7 @@ namespace Parsek
             string patchLeftToLoadWalkReason = null)
         {
             var timing = new RecalculationTiming();
+            lastRecalculationUnfinished = true;
             Initialize();
 
             // The rewind lead window (todo REWIND-LEAD-WINDOW-KSC-ACTIONS-LAND-IN-THE-FUTURE):
@@ -642,6 +651,7 @@ namespace Parsek
                         deadlineClockUT,
                         reFlyDiscard);
             }
+            lastPatchDeferred = !string.IsNullOrEmpty(patchDeferralReason);
             timing.Mark(RecalculationPhase.Patch);
 
             // #391 / cutoff-cache follow-up: rebuild committedScienceSubjects from
@@ -658,6 +668,7 @@ namespace Parsek
             LogRecalculateAndPatchComplete(
                 actions, utCutoff, patchDeferralReason, authoritativeRepeatableRecordState, timing);
 
+            lastRecalculationUnfinished = false;
             LedgerTimelineSignal.OnTimelineDataChanged?.Invoke();
         }
 
@@ -1194,26 +1205,9 @@ namespace Parsek
             if (!HasRowOfType(actions, GameActionType.KerbalRescue))
                 return;
             double clockUT = kerbals != null ? kerbals.WalkClockUT : double.NaN;
-            var infoById = new Dictionary<string, RescueFlightRecordingInfo>(StringComparer.Ordinal);
-            var ers = EffectiveState.ComputeERS();
-            if (ers != null)
-            {
-                for (int i = 0; i < ers.Count; i++)
-                {
-                    Recording rec = ers[i];
-                    if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
-                    infoById[rec.RecordingId] = new RescueFlightRecordingInfo(rec.TreeId, rec.EndUT);
-                }
-            }
             string skipReason;
             List<KerbalsModule.RescueToMake> rescues = PlanReachedCommittedRescues(
-                actions, IsCommittedRowRecording,
-                id =>
-                {
-                    RescueFlightRecordingInfo info;
-                    return id != null && infoById.TryGetValue(id, out info)
-                        ? info : (RescueFlightRecordingInfo?)null;
-                },
+                actions, IsCommittedRowRecording, EffectiveRescueFlightInfo(),
                 clockUT, LedgerHeldWindow.HeldThroughUT,
                 RecordingStore.RewindUTAdjustmentPending, out skipReason);
             if (rescues == null)
@@ -1226,6 +1220,28 @@ namespace Parsek
             if (rescues.Count > 0)
                 KerbalsModule.PromoteReachedCommittedRescues(
                     HighLogic.CurrentGame?.CrewRoster, rescues, KspStatePatcher.ReadCrewAboardAnyVessel);
+        }
+
+        /// <summary>The tree and end of every effective recording, by id.</summary>
+        private static Func<string, RescueFlightRecordingInfo?> EffectiveRescueFlightInfo()
+        {
+            var infoById = new Dictionary<string, RescueFlightRecordingInfo>(StringComparer.Ordinal);
+            var ers = EffectiveState.ComputeERS();
+            if (ers != null)
+            {
+                for (int i = 0; i < ers.Count; i++)
+                {
+                    Recording rec = ers[i];
+                    if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
+                    infoById[rec.RecordingId] = new RescueFlightRecordingInfo(rec.TreeId, rec.EndUT);
+                }
+            }
+            return id =>
+            {
+                RescueFlightRecordingInfo info;
+                return id != null && infoById.TryGetValue(id, out info)
+                    ? info : (RescueFlightRecordingInfo?)null;
+            };
         }
 
         /// <summary>
@@ -1927,6 +1943,85 @@ namespace Parsek
             }
 
             return found;
+        }
+
+        /// <summary>
+        /// Whether the flight clock may pass from <paramref name="afterUT"/> (the ledger's now at
+        /// the last row the clock reached, exclusive) to <paramref name="currentUT"/> with no
+        /// recalculation: every row it reached is a crew assignment and nothing else the clock
+        /// decides became due (<see cref="WhyCrossingRecalculates"/>). A crew hold that ends is
+        /// not asked here: the flight clock has its own check
+        /// (<see cref="RecalculateIfKerbalReservationReleaseDue"/>). Asked once per reached row.
+        /// </summary>
+        internal static bool ClockPassesCrewRowsOnly(double afterUT, double currentUT)
+        {
+            Func<string, RescueFlightRecordingInfo?> recordingInfo = null;
+            string why = WhyCrossingRecalculates(Ledger.Actions, afterUT, currentUT, rescue =>
+            {
+                recordingInfo = recordingInfo ?? EffectiveRescueFlightInfo();
+                return ResolveRescueFlightEndUT(Ledger.Actions, rescue, IsCommittedRowRecording, recordingInfo);
+            }, row => kerbalsModule != null
+                && kerbalsModule.ReachedAssignmentLeavesSlots(row.KerbalName, currentUT));
+            // A walk that threw partway, a crew hold release's included, is tried again here.
+            if (why == null && lastRecalculationUnfinished)
+                why = "the last recalculation did not finish";
+            // While a flight tree defers the patch there is none to make here. Otherwise this
+            // clock's patch would bring the game up to a walk that could not patch, and file a
+            // pool that moved as a stock pool adjustment dated here.
+            if (why == null && GetKspPatchDeferralReason() == null)
+                why = lastPatchDeferred ? "the last patch was deferred"
+                    : KspStatePatcher.LivePoolsMovedSinceLastPatch() ? "a stock pool moved since the last patch"
+                    : null;
+            ParsekLog.Verbose(Tag,
+                "Flight clock crossing: window=(" +
+                afterUT.ToString("R", CultureInfo.InvariantCulture) + ", " +
+                currentUT.ToString("R", CultureInfo.InvariantCulture) + "] " +
+                (why == null ? "passed, crew assignments only" : "recalculates for: " + why));
+            return why == null;
+        }
+
+        /// <summary>
+        /// Pure: why the clock moving over (<paramref name="afterUT"/>, <paramref name="currentUT"/>]
+        /// needs a recalculation, or null when it changes nothing. The reservations come from
+        /// every committed assignment whatever the clock, and no pool, contract, building, tech
+        /// or world-first reads one. Needed for: any other row; an assignment whose walk would
+        /// change a crew slot (<see cref="KerbalsModule.ReachedAssignmentLeavesSlots"/>); the
+        /// ledger's last row (from there the walk has no cutoff, and only such
+        /// a walk applies kerbal experience); a contract deadline (the walk charges an unresolved
+        /// contract's penalty at the first clock past it); the end of a flight that rescued a
+        /// kerbal (the pass that makes him crew waits for it).
+        /// </summary>
+        internal static string WhyCrossingRecalculates(
+            IReadOnlyList<GameAction> actions, double afterUT, double currentUT,
+            Func<GameAction, double> rescueFlightEndUT, Func<GameAction, bool> assignmentLeavesSlots)
+        {
+            bool rowAhead = false;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                GameAction a = actions[i];
+                if (a == null || RecalculationEngine.IsSeedType(a.Type))
+                    continue;
+                if (a.UT > currentUT)
+                {
+                    rowAhead = true;
+                    continue;
+                }
+                if (a.UT > afterUT && a.Type != GameActionType.KerbalAssignment)
+                    return a.Type + " row";
+                if (a.UT > afterUT && !assignmentLeavesSlots(a))
+                    return "crew slot of " + a.KerbalName;
+                // At afterUT itself counts: the last walk may have judged it a moment too early.
+                if (a.Type == GameActionType.ContractAccept
+                    && a.DeadlineUT >= afterUT && a.DeadlineUT <= currentUT)
+                    return "contract deadline";
+                if (a.Type == GameActionType.KerbalRescue)
+                {
+                    double endUT = rescueFlightEndUT(a);
+                    if (endUT > afterUT && endUT <= currentUT)
+                        return "end of a rescue flight";
+                }
+            }
+            return rowAhead ? null : "last row of the ledger";
         }
 
         private static string GetKspPatchDeferralReason()
