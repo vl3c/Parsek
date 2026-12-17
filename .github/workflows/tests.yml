@@ -300,11 +300,11 @@ jobs:
       # cloud-test.sh cds into the test output folder before it starts xunit,
       # so the results path must be absolute; with shards it writes the merged
       # results there. Three shards on GitHub's runners (16 GB): together they
-      # peak at about 7 GB. Two on the PC, whose runners are throttled at 6 GB
-      # and killed at 8 GB (scripts/ci-runner-hardening.conf): they peak at
-      # about 6.7 GB, which no mono heap setting lowers (the tests' own live
-      # data); the repository variable CI_PC_TEST_SHARDS overrides the PC's
-      # count (1 = the serial run). The build runs with no compiler server and
+      # peak at about 7 GB. One (the serial run) on the PC, whose runners are
+      # throttled at 6 GB and killed at 8 GB (scripts/ci-runner-hardening.conf):
+      # two shards peak at about 6.7 GB together, which no mono heap setting
+      # lowers (the tests' own live data), so the PC stays serial unless the
+      # repository variable CI_PC_TEST_SHARDS asks for more. The build runs with no compiler server and
       # no reused MSBuild nodes: by default the compiler server outlives the
       # build (measured 3.9 GB resident) and would sit in the runner's memory
       # for the whole test run. Walls and peaks in todo
@@ -312,7 +312,7 @@ jobs:
       - name: Build + run xUnit suite
         env:
           KSPDIR: ${{ github.workspace }}/ksp-refs
-          CLOUD_TEST_SHARDS: ${{ runner.environment == 'github-hosted' && '3' || vars.CI_PC_TEST_SHARDS || '2' }}
+          CLOUD_TEST_SHARDS: ${{ runner.environment == 'github-hosted' && '3' || vars.CI_PC_TEST_SHARDS || '1' }}
           UseSharedCompilation: "false"
           MSBUILDDISABLENODEREUSE: "1"
         run: scripts/cloud-test.sh -xml "$RUNNER_TEMP/xunit-results.xml"
