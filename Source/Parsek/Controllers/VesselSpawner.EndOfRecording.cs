@@ -239,6 +239,19 @@ namespace Parsek
             return 0;
         }
 
+        internal const double TerminalCannotSpawnSafelyLogIntervalSeconds = 60.0;
+
+        /// <summary>
+        /// Rate key for the standing "terminal orbit cannot spawn safely" refusal: per
+        /// recording and reason, so a changed reason or another recording logs at once.
+        /// </summary>
+        internal static string TerminalCannotSpawnSafelyRateKey(Recording rec)
+        {
+            return "terminal-cannot-spawn-safely|"
+                + (rec?.RecordingId ?? "(none)") + "|"
+                + (rec?.TerminalSpawnSafetyReasonCode ?? "(none)");
+        }
+
         public static void SpawnOrRecoverIfTooClose(Recording rec, int index)
         {
             SpawnOrRecoverIfTooClose(rec, index, preserveIdentity: false);
@@ -283,7 +296,11 @@ namespace Parsek
 
             if (rec.TerminalSpawnCannotSpawnSafely)
             {
-                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+                // A standing refusal: the spawn path re-checks it every few frames until
+                // the flag clears, so one line per recording and reason per minute.
+                ParsekLog.WarnRateLimited("Spawner",
+                    TerminalCannotSpawnSafelyRateKey(rec),
+                    string.Format(CultureInfo.InvariantCulture,
                     "Spawn skipped for #{0} ({1}): terminal orbit cannot spawn safely " +
                     "reason={2} currentUT={3:R} propagatedAlt={4:R} safeAlt={5:R} periapsis={6:R}",
                     index,
@@ -292,7 +309,8 @@ namespace Parsek
                     rec.TerminalSpawnSafetyDecisionUT,
                     rec.TerminalSpawnSafetyAltitude,
                     rec.TerminalSpawnSafetySafeAltitude,
-                    rec.TerminalSpawnSafetyPeriapsisAltitude));
+                    rec.TerminalSpawnSafetyPeriapsisAltitude),
+                    TerminalCannotSpawnSafelyLogIntervalSeconds);
                 return;
             }
 
