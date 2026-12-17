@@ -4497,7 +4497,9 @@ namespace Parsek
 
             if (state == null && ghostStates != null)
                 ghostStates.TryGetValue(watchedRecordingIndex, out state);
-            return state;
+            // In the seam frame the watched piece's ghost belongs to the next piece until the
+            // watch moves on after the loop (todo SEAM-HANDOVER-NEAR-WATCH).
+            return GhostPlaybackLogic.FollowSeamHandover(state);
         }
 
         private bool TryResolveOverlapRetarget()

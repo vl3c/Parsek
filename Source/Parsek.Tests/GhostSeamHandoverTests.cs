@@ -113,7 +113,7 @@ namespace Parsek.Tests
             return node;
         }
 
-        private static Recording Piece(string id, int chainIndex, double startUT, double endUT)
+        internal static Recording Piece(string id, int chainIndex, double startUT, double endUT)
         {
             return new Recording
             {
@@ -266,7 +266,7 @@ namespace Parsek.Tests
 
         // ---- the transfer in the engine ----
 
-        private static T Uninitialized<T>(bool alive = true) where T : UnityEngine.Object
+        internal static T Uninitialized<T>(bool alive = true) where T : UnityEngine.Object
         {
             var obj = (T)FormatterServices.GetUninitializedObject(typeof(T));
             if (alive)
@@ -275,7 +275,7 @@ namespace Parsek.Tests
             return obj;
         }
 
-        private sealed class Seam
+        internal sealed class Seam
         {
             public GhostPlaybackEngine Engine;
             public Recording A = Piece("a", 0, 100.0, 200.0), B = Piece("b", 1, 200.0, 300.0);
@@ -288,7 +288,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>Piece a's ghost built, its end found this frame, piece b's spawn under way.</summary>
-        private static Seam MakeSeam(bool predecessorEnded = true)
+        internal static Seam MakeSeam(bool predecessorEnded = true)
         {
             var s = new Seam { Ghost = Uninitialized<GameObject>() };
             s.Engine = new GhostPlaybackEngine(null);
@@ -340,6 +340,41 @@ namespace Parsek.Tests
             Assert.Null(s.Old.cameraPivot);
             Assert.Null(s.Old.horizonProxy);
             Assert.Equal(0, s.Destroyed);
+        }
+
+        [Fact]
+        public void HandOver_TheEmptySlotNamesTheStateThatTookItsGhost_ForTheWatch()
+        {
+            Seam s = MakeSeam();
+            Assert.Same(s.Old, GhostPlaybackLogic.FollowSeamHandover(s.Old));
+
+            Assert.True(s.HandOver());
+
+            // The watch still on the ended piece reads the ghost where it went (todo
+            // SEAM-HANDOVER-NEAR-WATCH); the successor is read as itself.
+            Assert.Same(s.New, s.Old.seamGhostTakenBy);
+            Assert.Same(s.New, GhostPlaybackLogic.FollowSeamHandover(s.Old));
+            Assert.Same(s.New, GhostPlaybackLogic.FollowSeamHandover(s.New));
+            Assert.Null(GhostPlaybackLogic.FollowSeamHandover(null));
+        }
+
+        [Fact]
+        public void FollowSeamHandover_ReadsTheSlotItself_OnceTheTakerHasNoGhostOrTheSlotHasOne()
+        {
+            Seam s = MakeSeam();
+            Assert.True(s.HandOver());
+
+            // The successor's ghost gone (unloaded, destroyed): nothing to follow.
+            s.New.ghost = null;
+            Assert.Same(s.Old, GhostPlaybackLogic.FollowSeamHandover(s.Old));
+
+            // The slot built again: its own ghost wins, and its clear drops the link.
+            s.New.ghost = s.Ghost;
+            s.Old.ghost = Uninitialized<GameObject>();
+            Assert.Same(s.Old, GhostPlaybackLogic.FollowSeamHandover(s.Old));
+            s.Old.ClearLoadedVisualReferences();
+            Assert.Null(s.Old.seamGhostTakenBy);
+            Assert.Same(s.Old, GhostPlaybackLogic.FollowSeamHandover(s.Old));
         }
 
         [Fact]

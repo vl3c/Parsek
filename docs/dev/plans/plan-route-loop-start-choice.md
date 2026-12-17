@@ -1,7 +1,7 @@
 # Plan: trimming a supply route's loop (depot start, mining-site start, Trim window)
 
 Status: PLAN rev 3, 2026-12-12, on main d7d79fd. Owner rulings of 2026-12-12 are binding (section 1).
-Progress (2026-12-13): Steps A to D BUILT and merged (#3179, #3184, #3193, #3204), the start-station pause (R14) merged (#3202), the dropped-stop render follow-up open (#3211); Step E (lanes) OPEN; Step F (docs) BUILT on branch `claude/route-trim-docs`, the PDF rebuild and the final review still owed (section 4).
+Progress: DONE 2026-12-17. Steps A to D merged (#3179, #3184, #3193, #3204), the start-station pause (R14) #3202, the dropped-stop render #3211, the depot-start fix #3222, Step E lanes #3233 (RVR-24, RVR-25, MINE-16 green; LSD-5 not green, todo ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP), Step F docs #3212 and PDFs #3223 / #3237, the window as legs (R15) #3236. Owed lanes moved to todo ROUTES-FINISH-1-0-6 (B1, B4, B11); the follow-up is `plan-route-instant-docks.md`. Index: `docs/dev/supply-routes-index.md`.
 Analysis for the owner: https://claude.ai/artifact/HHP4D7sHptsDWPVVtrzr9M
 
 ## 0. Problem

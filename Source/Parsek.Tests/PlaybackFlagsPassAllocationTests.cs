@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -90,6 +91,14 @@ namespace Parsek.Tests
             MethodInfo method = typeof(ParsekFlightPlaybackHost).GetMethod(
                 "ComputePlaybackFlags", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.NotNull(method);
+            // The pass's own stall timer warns on a pass slower than 250 ms of wall-clock time,
+            // which a loaded test machine reaches (a collection inside a 400-recording pass);
+            // that line is not what these cells pin and would fail their no-new-line check.
+            // A timer that counts a million times fewer milliseconds keeps every other line in it.
+            FieldInfo timer = typeof(ParsekFlightPlaybackHost).GetField(
+                "playbackFlagsPassTimer", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(timer);
+            timer.SetValue(host.PlaybackHost, new PlaybackFlagsPassTimer(Stopwatch.Frequency * 1000000L));
             return (FlagsPass)Delegate.CreateDelegate(typeof(FlagsPass), host.PlaybackHost, method);
         }
 
@@ -211,7 +220,10 @@ namespace Parsek.Tests
             for (int f = 0; f < frames; f++)
                 pass(RecordingStore.CommittedRecordings, ut += 0.02, null);
             long bytes = AllocatedBytes() - before;
-            Assert.Equal(new string[0], logLines.Skip(linesBefore));
+            // The slow-pass Warn reads the wall clock (over 250 ms on a busy machine), not what the
+            // pass decided or allocated, so it is not one of the lines this measurement forbids.
+            Assert.Equal(new string[0], logLines.Skip(linesBefore)
+                .Where(l => !l.Contains("[Diagnostics] Playback flags pass slow:")));
             return bytes / (double)frames;
         }
 
