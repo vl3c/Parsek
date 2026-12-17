@@ -525,26 +525,6 @@ namespace Parsek.Tests
         // rule: Unity-coupled -> in-game).
 
         [Fact]
-        public void MarkerTracedPathDisjunct_TracksIntentSource_SingleStamp()
-        {
-            // The marker decision's TracedPath disjunct tracks the single intent-sourced stamp: an
-            // intent stamp makes the disjunct true; no stamp -> false.
-            const uint pid = 4102u;
-            try
-            {
-                ShadowRenderDriver.SetTracedPathIntentStampForTesting(pid, intentFrame: 90);
-                Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 90));
-
-                ShadowRenderDriver.SetTracedPathIntentStampForTesting(pid, intentFrame: -1);
-                Assert.False(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 90));
-            }
-            finally
-            {
-                ShadowRenderDriver.Reset();
-            }
-        }
-
-        [Fact]
         public void MarkerTracedPathDisjunct_SharedSelector_DecisionConsistent()
         {
             // The no-desync proof for the marker site (Phase 5b single-source collapse): the marker's

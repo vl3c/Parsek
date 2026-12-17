@@ -40,3 +40,26 @@ Regenerate:
 
 (`merge_fragments.py` rewrites only the `verdict` / `register_id` columns, so the committed
 `test-inventory.csv` is a valid input to itself; the seed CSV is not required.)
+
+## Cleanup of the duplicate and vacuous rows (2026-12)
+
+`cleanup-2026-12.csv` reconciles every test the audit marked `duplicate` (348) or `vacuous`
+(258) against main `d1e14ec95`, one row per audited row: file, class, method, verdict, action,
+surviving_test, note. Owner decision of 2026-12-16 (todo TEST-SUITE-SLOW-FIXTURE-SWEEPS): a
+duplicate is deleted only when its twin is still on main and asserts the same or more; a vacuous
+test is fixed when the fix is small and clear, else deleted when the behaviour is pinned
+elsewhere; every deleted row names the test that covers it; no production code changed.
+
+| action | duplicate | vacuous | total |
+|---|---:|---:|---:|
+| `gone-before` (removed by Phase B or earlier) | 198 | 109 | 307 |
+| `kept-already-fixed` (Phase B or a later commit points it at production) | 2 | 116 | 118 |
+| `deleted` (this pass) | 80 | 23 | 103 |
+| `kept-other` (Phase B adjudication kept, folded into a Theory, or unsure) | 37 | 1 | 38 |
+| `kept-not-duplicate` (pins a case its twin does not) | 31 | 0 | 31 |
+| `fixed` (this pass, each with a planted mutation that turns it red) | 0 | 9 | 9 |
+| total | 348 | 258 | 606 |
+
+On the 48 test files touched, the `[Fact]` / `[Theory]` declarations went from 2,071 to 1,961
+(103 deleted, 7 Facts folded into one Theory in `DiscardFateTests`, 2 into one in
+`DebrisParentSamplingCeilingTests`), and the xUnit cases of their 68 classes from 2,225 to 2,122.

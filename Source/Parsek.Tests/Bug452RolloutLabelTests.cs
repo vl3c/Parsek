@@ -241,15 +241,6 @@ namespace Parsek.Tests
             Assert.Equal("Vessel build -5000", desc);
         }
 
-        [Fact]
-        public void GetDescription_OrdinaryRecordingBuildCost_NoSuffix()
-        {
-            // Regression guard: a normal recording-side build action without any
-            // rollout: dedup tag must continue to render unchanged.
-            string desc = GameActionDisplay.GetDescription(MakeOrdinaryBuildAction(cost: 5000f), Game.Modes.CAREER);
-            Assert.Equal("Vessel build -5000", desc);
-        }
-
         // ----------------------------------------------------------------
         // TimelineEntryDisplay.GetGameActionText (Timeline window)
         // ----------------------------------------------------------------
@@ -269,14 +260,6 @@ namespace Parsek.Tests
         {
             string text = TimelineEntryDisplay.GetGameActionText(
                 MakeAdoptedRollout(cost: 5000f), vesselName: null, currentMode: Game.Modes.CAREER);
-            Assert.Equal("Build -5000", text);
-        }
-
-        [Fact]
-        public void TimelineGetGameActionText_OrdinaryRecordingBuildCost_NoSuffix()
-        {
-            string text = TimelineEntryDisplay.GetGameActionText(
-                MakeOrdinaryBuildAction(cost: 5000f), vesselName: null, currentMode: Game.Modes.CAREER);
             Assert.Equal("Build -5000", text);
         }
     }

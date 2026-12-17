@@ -823,46 +823,17 @@ namespace Parsek.Tests
                 $"{type}: empty tag with live recorder is tag drift, direct forward must be suppressed.");
         }
 
-        [Fact]
-        public void TechResearched_PredicateGateMatchesContractHandlers()
+        [Theory]
+        [InlineData(GameStateEventType.TechResearched, "node-part-upgrade")]
+        [InlineData(GameStateEventType.PartPurchased, "liquidEngineMini")]
+        [InlineData(GameStateEventType.CrewHired, "Jebediah Kerman")]
+        [InlineData(GameStateEventType.MilestoneAchieved, "Kerbin/FirstLaunch")]
+        [InlineData(GameStateEventType.StrategyActivated, "AggressiveNegotiations")]
+        [InlineData(GameStateEventType.StrategyDeactivated, "AggressiveNegotiations")]
+        [InlineData(GameStateEventType.FacilityUpgraded, "SPH")]
+        public void GatedHandlerEvent_PredicateGateMatchesContractHandlers(GameStateEventType type, string key)
         {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.TechResearched, "node-part-upgrade");
-        }
-
-        [Fact]
-        public void PartPurchased_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.PartPurchased, "liquidEngineMini");
-        }
-
-        [Fact]
-        public void CrewHired_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.CrewHired, "Jebediah Kerman");
-        }
-
-        [Fact]
-        public void MilestoneAchieved_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.MilestoneAchieved, "Kerbin/FirstLaunch");
-        }
-
-        [Fact]
-        public void StrategyActivated_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.StrategyActivated, "AggressiveNegotiations");
-        }
-
-        [Fact]
-        public void StrategyDeactivated_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.StrategyDeactivated, "AggressiveNegotiations");
-        }
-
-        [Fact]
-        public void FacilityUpgraded_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.FacilityUpgraded, "SPH");
+            AssertPredicatePinsAllThreeScenarios(type, key);
         }
 
         // NAME SCOPE (audit F-recording-tree-033-02): this cell reaches no

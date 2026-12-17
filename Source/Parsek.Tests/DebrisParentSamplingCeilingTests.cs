@@ -247,33 +247,19 @@ namespace Parsek.Tests
 
         // ===== Max backstop cap =====
 
-        [Fact]
-        public void MaxCap_AppliesAtMediumDefault_WhenDebrisAndParentSet()
+        [Theory]
+        [InlineData(SamplingDensity.Medium)] // 3.0 s
+        [InlineData(SamplingDensity.Low)]    // 8.0 s
+        public void MaxCap_AppliesAtPresetDefault_WhenDebrisAndParentSet(SamplingDensity density)
         {
             var rec = new Recording
             {
-                RecordingId = "debris-max-medium",
+                RecordingId = "debris-max-" + density,
                 IsDebris = true,
-                ParentAnchorRecordingId = "parent-max-medium"
+                ParentAnchorRecordingId = "parent-max-" + density
             };
 
-            float configuredMax = ParsekSettings.GetMaxSampleInterval(SamplingDensity.Medium); // 3.0 s
-            float resolved = BackgroundRecorder.ResolveDebrisAwareMaxSampleInterval(configuredMax, rec);
-
-            Assert.Equal((float)ProximityRateSelector.MidInterval, resolved);
-        }
-
-        [Fact]
-        public void MaxCap_AppliesAtLowDefault_WhenDebrisAndParentSet()
-        {
-            var rec = new Recording
-            {
-                RecordingId = "debris-max-low",
-                IsDebris = true,
-                ParentAnchorRecordingId = "parent-max-low"
-            };
-
-            float configuredMax = ParsekSettings.GetMaxSampleInterval(SamplingDensity.Low); // 8.0 s
+            float configuredMax = ParsekSettings.GetMaxSampleInterval(density);
             float resolved = BackgroundRecorder.ResolveDebrisAwareMaxSampleInterval(configuredMax, rec);
 
             Assert.Equal((float)ProximityRateSelector.MidInterval, resolved);

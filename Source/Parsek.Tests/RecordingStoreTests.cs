@@ -174,20 +174,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Recording_VesselSnapshot_StoredAndRetrieved()
-        {
-            var rec = RecordingStore.CreateRecordingFromFlightData(MakePoints(3), "Ship");
-            Assert.NotNull(rec);
-
-            var node = new ConfigNode("VESSEL");
-            node.AddValue("name", "TestVessel");
-            rec.VesselSnapshot = node;
-
-            Assert.NotNull(rec.VesselSnapshot);
-            Assert.Equal("TestVessel", rec.VesselSnapshot.GetValue("name"));
-        }
-
-        [Fact]
         public void Recording_DistanceAndDestroyed_DefaultValues()
         {
             var rec = new Recording();
@@ -210,26 +196,6 @@ namespace Parsek.Tests
             Assert.Equal(0, rec.MaxDistanceFromLaunch);
             Assert.False(string.IsNullOrEmpty(rec.RecordingId));
             Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, rec.RecordingFormatVersion);
-        }
-
-        [Fact]
-        public void Recording_SpawnFields_Roundtrip()
-        {
-            var rec = new Recording();
-            rec.VesselSpawned = true;
-            rec.SpawnedVesselPersistentId = 42u;
-
-            Assert.True(rec.VesselSpawned);
-            Assert.Equal(42u, rec.SpawnedVesselPersistentId);
-        }
-
-        [Fact]
-        public void Recording_LastAppliedResourceIndex_Tracks()
-        {
-            var rec = new Recording();
-            rec.LastAppliedResourceIndex = 5;
-
-            Assert.Equal(5, rec.LastAppliedResourceIndex);
         }
 
         [Fact]
