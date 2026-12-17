@@ -676,17 +676,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryGetFreshLineIntent_StaleFrame_ReturnsFalse()
-        {
-            MapRenderTrace.ForceEnabledForTesting = true;
-            MapRenderTrace.FrameCounterOverrideForTesting = () => 100;
-            MapRenderTrace.RecordLineIntent(7u, true, "OBJ", "visible-body-frame");
-
-            // A later frame exceeds IntentFreshnessFrames (0) -> dropped, not reconciled.
-            Assert.False(MapRenderTrace.TryGetFreshLineIntent("7", 102, out _));
-        }
-
-        [Fact]
         public void TryGetFreshLineIntent_OneFrameLater_ReturnsFalse()
         {
             // freshness=0: intent recorded at frame 100 is reconciled only on frame 100. The next

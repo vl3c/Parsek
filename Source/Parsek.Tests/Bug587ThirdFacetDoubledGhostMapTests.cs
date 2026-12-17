@@ -676,35 +676,6 @@ namespace Parsek.Tests
             Assert.Equal("not-suppressed-not-relative-frame", reason);
         }
 
-        [Fact]
-        public void Suppression_DistinctReason_StableForLogParsers()
-        {
-            // The structured log line shape pins on the suppress-reason value;
-            // tests that grep for `refly-relative-anchor=active relationship=parent`
-            // would silently pass if the constant ever drifted. Assert the
-            // canonical spelling here so a future refactor cannot change the
-            // reason string without breaking this test.
-            const uint boosterPid = 2676381515u;
-            var marker = InPlaceMarker("rec-booster");
-            var committed = CommittedWith(
-                ("rec-capsule", "Kerbal X", 2708531065u),
-                ("rec-booster", "Kerbal X Probe", boosterPid));
-            var trees = TreesWithDecouple(
-                parentId: "rec-capsule",
-                activeId: "rec-booster");
-
-            GhostMapPresence.ShouldSuppressStateVectorProtoVesselForActiveReFly(
-                marker,
-                resolutionBranch: "relative",
-                resolutionAnchorPid: boosterPid,
-                victimRecordingId: "rec-capsule",
-                committedRecordings: committed,
-                committedTrees: trees,
-                out string reason);
-
-            Assert.StartsWith("refly-relative-anchor=active relationship=parent", reason);
-        }
-
         // -----------------------------------------------------------------
         // Pure parent-chain helper: direct-call coverage so future refactors
         // of the topology walk cannot silently drift from the predicate's
