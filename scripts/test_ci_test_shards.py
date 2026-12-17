@@ -101,10 +101,23 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(any("did not select, e.g. D" in p for p in problems))
         self.assertEqual(shards.check(reports, summaries, filtered=True), [])
 
+    def test_a_class_with_fewer_results_than_cases_is_a_problem_unless_filtered(self):
+        reports, summaries = self.good()
+        summaries[0] = shards.summarize_xml(ET.fromstring(results(["A"])))
+        problems = shards.check(reports, summaries)
+        self.assertTrue(any("fewer results than selected cases, e.g. A (1 of 2)" in p for p in problems))
+        self.assertEqual(shards.check(reports, summaries, filtered=True), [])
+
+    def test_more_results_than_cases_is_not_a_problem(self):
+        reports, summaries = self.good()
+        summaries[0] = shards.summarize_xml(ET.fromstring(results(["A", "A", "A"])))
+        self.assertEqual(shards.check(reports, summaries), [])
+
     def test_summary_counts_and_classes_from_the_xml(self):
         summary = shards.summarize_xml(ET.fromstring(results(["A", "B"], total=3, failed=1, skipped=1)))
         self.assertEqual((summary["total"], summary["failed"], summary["skipped"]), (3, 1, 1))
         self.assertEqual(summary["classes"], {"A", "B"})
+        self.assertEqual(summary["class_counts"], {"A": 1, "B": 1})
         self.assertEqual(summary["time"], 1.5)
 
 

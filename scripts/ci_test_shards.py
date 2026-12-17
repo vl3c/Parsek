@@ -19,7 +19,8 @@ Usage:
     class is selected by two shards;
   - a shard's XML is missing or unreadable, or (unless --filtered, for a run
     the caller narrowed with -class / -method / -trait / -namespace) its
-    results do not cover exactly the classes its report selected.
+    results do not cover exactly the classes its report selected, or a class
+    has fewer results than the cases the report selected for it.
 It prints one line per shard: tests run, failed, skipped, test time. The run's
 own pass / fail is the processes' exit codes; this check is about coverage.
 
@@ -75,10 +76,12 @@ def parse_report(text):
 
 def summarize_xml(root):
     """Counts of one xunit.console results document: total, failed, skipped,
-    time (seconds) and the set of test classes that produced a result."""
+    time (seconds), the set of test classes that produced a result and the
+    number of results per class (class_counts)."""
     total = failed = skipped = 0
     seconds = 0.0
     classes = set()
+    class_counts = {}
     for assembly in root.iter("assembly"):
         total += int(assembly.get("total", "0") or 0)
         failed += int(assembly.get("failed", "0") or 0) + int(assembly.get("errors", "0") or 0)
@@ -93,7 +96,9 @@ def summarize_xml(root):
             head = test.get("name", "").split("(", 1)[0]
             cls = head.rsplit(".", 1)[0]
         classes.add(cls)
-    return {"total": total, "failed": failed, "skipped": skipped, "time": seconds, "classes": classes}
+        class_counts[cls] = class_counts.get(cls, 0) + 1
+    return {"total": total, "failed": failed, "skipped": skipped, "time": seconds,
+            "classes": classes, "class_counts": class_counts}
 
 
 def check(reports, summaries, filtered=False):
@@ -141,6 +146,17 @@ def check(reports, summaries, filtered=False):
         if extra:
             problems.append("shard %d/%d: %d classes ran that it did not select, e.g. %s"
                             % (position, count, len(extra), ", ".join(extra[:5])))
+        # A class may report more results than discovered cases (a Theory whose
+        # data cannot be serialized is one discovered case and one result per
+        # row), never fewer: fewer means a selected test produced no result.
+        counts = summary.get("class_counts", {})
+        short = sorted(cls for cls in expected & ran
+                       if counts.get(cls, 0) < reports[position - 1]["classes"][cls])
+        if short:
+            problems.append("shard %d/%d: %d classes have fewer results than selected cases, e.g. %s"
+                            % (position, count, len(short), ", ".join(
+                                "%s (%d of %d)" % (cls, counts.get(cls, 0), reports[position - 1]["classes"][cls])
+                                for cls in short[:5])))
     return problems
 
 
