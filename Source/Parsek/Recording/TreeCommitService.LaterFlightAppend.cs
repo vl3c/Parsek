@@ -261,9 +261,12 @@ namespace Parsek
         /// (<paramref name="liveLinks"/>: recording id to <see cref="Recording.ChildBranchPointId"/>),
         /// when that branch point is in <paramref name="tree"/>, the tree that stays committed, and
         /// names the row as a parent. A row with a later chain piece ends at that piece and is
-        /// skipped. Only the link is written: no file is marked dirty. Returns the links written.
+        /// skipped, and so is a row that a supersede row names as replaced: its Re-Fly slot goes on in the
+        /// recording that replaced it, and a link would lead the slot past that one, which can close it and
+        /// delete its rewind point. Only the link is written: no file is marked dirty. Returns the links written.
         /// </summary>
-        internal static int KeepLiveChildLinks(RecordingTree tree, Dictionary<string, string> liveLinks)
+        internal static int KeepLiveChildLinks(RecordingTree tree, Dictionary<string, string> liveLinks,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
         {
             if (tree?.Recordings == null || tree.BranchPoints == null || liveLinks == null || liveLinks.Count == 0)
                 return 0;
@@ -282,6 +285,13 @@ namespace Parsek
                         || string.Equals(rec.ChildBranchPointId, bp.Id, StringComparison.Ordinal)
                         || SplitRuleV4.HasChainSuccessor(rec, tree.Recordings.Values))
                         continue;
+                    if (RecordingOptimizer.IsSupersededForOptimizer(rec, supersedes))
+                    {
+                        ParsekLog.Info("RecordingStore",
+                            $"CommitTree: kept rec={id} does not take its live copy's child link '{bp.Id}': " +
+                            "a Re-Fly replaced the recording");
+                        continue;
+                    }
                     string old = rec.ChildBranchPointId;
                     rec.ChildBranchPointId = bp.Id;
                     written++;

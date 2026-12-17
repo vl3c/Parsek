@@ -392,7 +392,7 @@ namespace Parsek
                             // does, is the preferred continuation instead of the same-PID child.
                             bool isPidMatch = identityIdx >= 0
                                 ? resolvedIdx == identityIdx
-                                : resolved.VesselPersistentId == currentRec.VesselPersistentId;
+                                : RecordingTree.ChildFliesVesselOn(bp, currentRec, resolved);
 
                             if (isGhostActive(resolvedIdx))
                             {
@@ -771,7 +771,7 @@ namespace Parsek
 
                             bool isPidMatch = identityIdx >= 0
                                 ? resolvedIdx == identityIdx
-                                : candidate.VesselPersistentId == currentRec.VesselPersistentId;
+                                : RecordingTree.ChildFliesVesselOn(bp, currentRec, candidate);
                             bool isAllowedFallback = allowDifferentPidFallback && !candidate.IsDebris;
                             if (!isPidMatch && !isAllowedFallback)
                                 continue;
