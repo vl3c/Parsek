@@ -37,3 +37,13 @@ Parsek.Tests.MapGroupDrawGateTests.Checker_RedsOnEachMutation	12.75
 Parsek.Tests.TrajectorySidecarV2Tests.LosslessContract_EveryCommittedFixturePrec_V2ReadsAsV1Reads	11.09
 Parsek.Tests.RecalculationFuzzerTests.DeterministicLedgerFuzzer_PrePassMutationMatchesSecondSortDecision	11.01
 Parsek.Tests.OptimizerTransferCohesionTests.E4_FixtureInventory_NoBodySplitSurvivesAnywhere	10.53
+#
+# Grep-audit gates that run pwsh when it is on PATH (GitHub's hosted runners
+# and Windows have it; the PC's Linux runner and the cloud agent box take the
+# managed scan, which shares SourceTextCache and stays under 10 s). Pinned
+# 2026-12-17 from the first three-shard run on GitHub's runners (PR #3295).
+Parsek.Tests.GrepAuditTests.GrepAudit_SourceParsekStartsNoBackgroundThreads	34.91
+Parsek.Tests.GrepAuditTests.GrepAudit_UiComplexityModeVocabularyIsAllowlisted	23.71
+Parsek.Tests.GrepAuditTests.GrepAudit_OnlyTheCollectorDeletesParsekFiles	16.35
+Parsek.Tests.GrepAuditMapRenderPhaseSpineDriveTests.MapRenderPhaseSpineDriveAudit_StaysDeletedRepoWide	15.07
+Parsek.Tests.GrepAuditRenderReconcilerUnwiredTests.RenderReconcilerComparator_StaysUnwiredRepoWide	11.28
