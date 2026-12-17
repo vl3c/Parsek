@@ -256,7 +256,16 @@ namespace Parsek
             if (string.IsNullOrEmpty(situationName))
                 return false;
 
-            switch (situationName.Trim().ToUpperInvariant())
+            // Stock writes the names exactly as below, so the spelling clean-up (a string per
+            // call, on a per-frame predicate) runs only for a name that is not one of them.
+            return TryMapStockSituationName(situationName, out terminal)
+                || TryMapStockSituationName(situationName.Trim().ToUpperInvariant(), out terminal);
+        }
+
+        private static bool TryMapStockSituationName(string situationName, out TerminalState terminal)
+        {
+            terminal = TerminalState.SubOrbital;
+            switch (situationName)
             {
                 case "ORBITING":
                     terminal = TerminalState.Orbiting;
@@ -326,7 +335,7 @@ namespace Parsek
             // On revert, SpawnedVesselPersistentId resets to 0 from quicksave so reverts still work.
             if (rec.SpawnedVesselPersistentId != 0)
             {
-                return (false, $"already spawned (pid={rec.SpawnedVesselPersistentId})");
+                return (false, SpawnRejectReasonText.AlreadySpawned(rec.SpawnedVesselPersistentId));
             }
 
             return (true, "");
@@ -346,9 +355,7 @@ namespace Parsek
             reason = "";
             if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
             {
-                reason =
-                    "terminal spawn superseded by recording " +
-                    rec.TerminalSpawnSupersededByRecordingId;
+                reason = SpawnRejectReasonText.SupersededBy(rec.TerminalSpawnSupersededByRecordingId);
                 return true;
             }
 
@@ -571,7 +578,7 @@ namespace Parsek
                 && !IsSpawnableTerminal(rec.TerminalStateValue.Value)
                 && !escapeTerminal)
             {
-                reason = $"terminal state {rec.TerminalStateValue.Value}";
+                reason = SpawnRejectReasonText.TerminalState(rec.TerminalStateValue.Value);
                 return true;
             }
 
@@ -584,10 +591,7 @@ namespace Parsek
             // spawning the vessel too would let the player recover it a second time.
             if (EffectiveState.IsRecoveredByLedgerRowLive(rec))
             {
-                reason =
-                    "recovered after commit (recovery ledger row, terminal " +
-                    (rec.TerminalStateValue.HasValue ? rec.TerminalStateValue.Value.ToString() : "<none>") +
-                    ")";
+                reason = SpawnRejectReasonText.RecoveredAfterCommit(rec.TerminalStateValue);
                 return true;
             }
 
@@ -596,10 +600,7 @@ namespace Parsek
             // Like a recovery, it is never spawned back.
             if (EffectiveState.IsTerminatedByLedgerRowLive(rec))
             {
-                reason =
-                    "terminated by the player after commit (termination ledger row, terminal " +
-                    (rec.TerminalStateValue.HasValue ? rec.TerminalStateValue.Value.ToString() : "<none>") +
-                    ")";
+                reason = SpawnRejectReasonText.TerminatedAfterCommit(rec.TerminalStateValue);
                 return true;
             }
 
@@ -676,9 +677,7 @@ namespace Parsek
                         rec.VesselSnapshot.GetValue("sit"), out mirroredTerminal)
                     && !IsSpawnableTerminal(mirroredTerminal))
                 {
-                    reason =
-                        "unfinalized recording, snapshot situation maps to " +
-                        $"terminal {mirroredTerminal}";
+                    reason = SpawnRejectReasonText.UnfinalizedSituation(mirroredTerminal);
                     return true;
                 }
             }

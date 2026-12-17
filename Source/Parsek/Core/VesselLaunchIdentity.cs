@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -132,9 +133,41 @@ namespace Parsek
             if (string.IsNullOrEmpty(guid)) return null;
             string trimmed = guid.Trim();
             if (trimmed.Length == 0) return null;
+            if (IsCanonicalN(trimmed)) return trimmed;
             return Guid.TryParse(trimmed, out Guid parsed)
                 ? parsed.ToString("N", CultureInfo.InvariantCulture)
                 : trimmed;
+        }
+
+        // Already what ToString("N") gives: 32 lowercase hex digits. Parsek writes guids in this
+        // form, so the per-frame comparisons skip the parse and the new string.
+        private static bool IsCanonicalN(string guid)
+        {
+            if (guid.Length != 32) return false;
+            for (int i = 0; i < guid.Length; i++)
+            {
+                char c = guid[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+            }
+            return true;
+        }
+
+        // A live vessel's launch guid as text, built once per guid (the text depends on the guid alone).
+        private static readonly ConcurrentDictionary<Guid, string> LaunchGuidText =
+            new ConcurrentDictionary<Guid, string>();
+        private const int MaxLaunchGuidTexts = 4096;
+
+        /// <summary><paramref name="launchGuid"/> in the "N" form recordings store, for a caller that asks
+        /// for the same live vessel every frame.</summary>
+        internal static string LaunchGuidToText(Guid launchGuid)
+        {
+            if (LaunchGuidText.TryGetValue(launchGuid, out string text))
+                return text;
+            if (LaunchGuidText.Count >= MaxLaunchGuidTexts)
+                LaunchGuidText.Clear();
+            text = launchGuid.ToString("N", CultureInfo.InvariantCulture);
+            LaunchGuidText[launchGuid] = text;
+            return text;
         }
 
         /// <summary>

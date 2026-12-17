@@ -267,13 +267,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the slot's ghost is built and out of its first-frame hide. A continuation built this
+        /// frame but still hidden (a relative start) draws nothing yet, so the old ghost is bridged.
+        /// </summary>
+        private bool HasDrawnGhost(int index)
+        {
+            return ghostStates.TryGetValue(index, out GhostPlaybackState state)
+                && HasLoadedGhostVisuals(state) && !state.deferVisibilityUntilPlaybackSync;
+        }
+
+        /// <summary>
         /// The per-trajectory loop's stale past-end cleanup step for one slot: keep a held
         /// ghost, postpone a slot whose completion is still queued (see
         /// <see cref="RunStalePastEndCleanupsAfterCompletionDelivery"/>), otherwise clean up.
         /// </summary>
         private void ApplyStalePastEndCleanupStep(int i, IPlaybackTrajectory traj,
             TrajectoryPlaybackFlags f, double currentUT, GhostPlaybackState state,
-            int chainNextIndex, bool continuationHasActiveGhost)
+            int chainNextIndex, bool continuationIsDrawn)
         {
             if (state == null || !completedEventFired.Contains(i))
                 return;
@@ -284,19 +294,23 @@ namespace Parsek
                 completionFired: true,
                 ghostHeld: IsGhostHeld != null && IsGhostHeld(i),
                 completionPendingDelivery: pendingCompletion != null);
-            if (staleDecision == StalePastEndCleanupDecision.DeferUntilCompletionDelivered)
+            // A watched chain head is held here only because the watch moves to its continuation later
+            // in this frame: ask again after that hand-over (todo SEAM-DOUBLE-GHOST).
+            bool heldByThisFramesSeam = staleDecision == StalePastEndCleanupDecision.KeepHeld
+                && pendingCompletion != null && chainNextIndex >= 0;
+            if (staleDecision == StalePastEndCleanupDecision.DeferUntilCompletionDelivered
+                || heldByThisFramesSeam)
             {
                 staleCleanupsAwaitingCompletionDelivery.Add(new DeferredStaleCleanup
                 {
                     Completion = pendingCompletion,
                     ChainNextIndex = chainNextIndex,
-                    ContinuationHasActiveGhost = continuationHasActiveGhost,
                 });
             }
             else if (staleDecision == StalePastEndCleanupDecision.Destroy)
             {
                 RunStalePastEndCleanup(i, traj, f, currentUT,
-                    chainNextIndex, continuationHasActiveGhost);
+                    chainNextIndex, continuationIsDrawn);
             }
         }
 
@@ -351,8 +365,11 @@ namespace Parsek
                         "Stale past-end cleanup after completion delivery: ghost #"
                         + index.ToString(CultureInfo.InvariantCulture)
                         + " \"" + name + "\" not held by the policy, cleaning up");
+                    // Read now, not in the loop: the old piece's slot usually runs before the new
+                    // piece's, whose ghost is built later in the same frame (todo SEAM-DOUBLE-GHOST).
                     RunStalePastEndCleanup(index, evt.Trajectory, evt.Flags, currentUT,
-                        deferred.ChainNextIndex, deferred.ContinuationHasActiveGhost);
+                        deferred.ChainNextIndex,
+                        deferred.ChainNextIndex >= 0 && HasDrawnGhost(deferred.ChainNextIndex));
                 }
                 else if (decision == StalePastEndCleanupDecision.KeepHeld)
                 {
@@ -383,7 +400,7 @@ namespace Parsek
         /// </summary>
         private void RunStalePastEndCleanup(int i, IPlaybackTrajectory traj,
             TrajectoryPlaybackFlags f, double currentUT,
-            int chainNextIndex, bool continuationHasActiveGhost)
+            int chainNextIndex, bool continuationIsDrawn)
         {
             // === Chain-seam handoff: bridge-hold the head when its
             // chain continuation has not yet activated. Collapses the
@@ -397,7 +414,7 @@ namespace Parsek
                 bridgeOpenedUT = double.NaN;
             ChainBridgeAction bridge = ChainHandoffLogic.DecideBridgeHold(
                 chainNextIndex,
-                continuationHasActiveGhost,
+                continuationIsDrawn,
                 currentUT,
                 bridgeOpenedUT,
                 ChainHandoffLogic.DefaultBridgeMaxSeconds);
