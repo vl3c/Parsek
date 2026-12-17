@@ -98,9 +98,43 @@ In the same change:
 
 Left as is:
 
-- 856 bytes per frame remain on that save: one recording's `IsNonLeafInTree` safety-net line, formatted each frame and then dropped by the rate limit. A dropped log line still costs its string at that site, at `ShouldSuppressSpawnForChain`, the two keyed external-ghost lines, the Step-2 and predicted-tail lines and the rewind-suppression lift line; they belong to the logger change that follows.
+- 856 bytes per frame remained on that save: one recording's `IsNonLeafInTree` safety-net line, formatted each frame and then dropped by the rate limit. DROPPED-LOG-LINE-GARBAGE below takes that and the other dropped lines.
 - The vessel pid cache is still dropped at the start of each frame. It is a set cleared and refilled in place, so it makes no garbage, and no single event was found that covers every way `FlightGlobals.Vessels` and the ghost map vessel set change, so keeping it across frames could not be shown correct.
 - The freeze itself is not proven gone: the numbers above are the pass in a test host, not a frame in KSP.
+
+## ~~DROPPED-LOG-LINE-GARBAGE~~: a log line the rate limit drops still cost its key and its text [FILED and FIXED 2026-12-16 from the owner's Steam play log of 2026-12-16 (logs on the owner's PC, `logs/steam-play/2026-12-16_mun-horizon`), branch `hitch-dropped-log-lines` (1.0.6), on top of PLAYBACK-FLAGS-GARBAGE-PER-FRAME; xUnit `DroppedLogLineTests`, `DroppedLogLineSiteTextTests`, `SuppressedCallClaimsNoLogSlotTests`; not flown; logging, garbage, performance, medium]
+
+Seen: in that log the suffix `| suppressed=N` adds up to 3,037,484 dropped lines over 818 line shapes. `ParsekLog.VerboseRateLimited` and `VerboseOnChange` took a finished key and a finished message, so every dropped call had built both, and then built `subsystem|key` to look the key up.
+
+Measured on mono 6.12 in Debug, bytes per dropped call, before and after:
+
+- Rate-limited: constant key and plain text 40 -> 0; constant key and `$"..."` text 288 -> 0; `$"..."` key and text 440 -> 0; `$"..."` key and `string.Format` text 360 -> 256 (the text is still built).
+- On-change: constant everything 32 -> 0; constant keys and `$"..."` text 288 -> 0; `$"..."` identity, state and text 464 -> 0; `$"..."` identity and `string.Format` text 360 -> 320.
+- The playback flags pass over 400 made-up recordings was already at 0 bytes per frame after PLAYBACK-FLAGS-GARBAGE-PER-FRAME and stays there; over the owner's save with 404 recordings it goes from 856 to 0, also after a rewind to its start.
+
+Fix:
+
+- The two helpers have overloads that take an interpolated string unbuilt (C# interpolated string handlers; the two attributes the compiler looks for are declared in `LogIO/ParsekLog.Interpolated.cs`, because net472 lacks them). A call written `ParsekLog.VerboseRateLimited(tag, $"k-{id}", $"text {x}")` binds to them by itself. When the line is dropped, no hole of the message runs and no string is made.
+- The key tables are keyed by `ParsekLog.StateKey`, which compares and hashes as the text `subsystem|key` but can be read from a subsystem and a key, or from a borrowed character buffer, so a lookup makes no string. The table stores only the whole text.
+- The per-frame sites that used `string.Format`, a closure or `"a" + b` were rewritten as interpolated strings with the same text, flight sites first by dropped count, then map sites.
+
+Rules for a new call:
+
+- A hole of a rate-limited or on-change message must only read: it does not run when the line is dropped. All 599 interpolated messages were checked; only `SpawnCollisionDetector`'s `ResolveLocalizedName` did something (it logs), and it now runs before the two calls.
+- Every operand of the message must be an interpolated string. `"a " + $"{x}"` is a plain string and is built on every call; `$"a " + $"{x}"` is not.
+- Pass `CultureInfo.InvariantCulture` before the message for an invariant line.
+
+One difference from before: the interval comes after the message, so the overload drops a line unbuilt only when it is too early for the shortest interval its key was ever used with. The first call that uses a key with a shorter interval than every call before it can be held back once (pinned by a test). No call site does that today: every key is used with one interval.
+
+Left as is, so still building a string on every dropped call, with their dropped lines in that log: the Missions window's summary facts (63,853, only while the window is open, see MISSIONS-WINDOW-REBUILDS-EVERY-FRAME), the key of the canopy shown / hidden line (8,850), `ghost distance to the ship ... no ship` (6,768), `relative-anchor-live-bind` (5,936), `Anchor recording continued through` (3,987), `ghost re-apply would have turned the watch camera` (2,963), `RELATIVE playback: contract=anchor-local` (1,935), `End approach: held` (1,889), and others below 1,000 each: together about 3 in 100 of the dropped lines. Lines with none in that log (the Step-2 route dock lines, `TailLift inactive`, `Ghost node dark`, the map predicted-tail line) keep their old form too; another flight can drop them every frame.
+
+Three state keys in `GhostMapPresence.OrbitLines.cs` that held times as "F3" text (the segment, body-frame and stored-bounds window lines) now hold whole milliseconds (`MillisecondsForStateKey`). Only the log's own print decision reads them. The two change together, except for a time within a microsecond of a half millisecond, which can round the other way; the printed text still uses "F3".
+
+## MISSIONS-WINDOW-REBUILDS-EVERY-FRAME: an open Missions window works out every mission again on every frame [FILED 2026-12-16 from a code read during DROPPED-LOG-LINE-GARBAGE; OPEN, not measured; Missions window, garbage, performance, low]
+
+`MissionsWindowUI.GetMissionView` (`UI/MissionsWindowUI.ViewData.cs`) empties its caches on the first lookup of each frame, so while the window is open each drawn mission's structure, through-lines, composition, vessel rows and summary facts are built again every frame. The result changes only when the recordings, a name or the mission's own settings change.
+
+First step: measure the bytes and the time per frame with the window open on a career with many missions. If it matters, key the caches on what they read (`RecordingStore.StateVersion`, `DisplayNames.Version` and the mission's own state) instead of the frame number; a live flight's tree changes without a `StateVersion` step, so that case needs its own key.
 
 ---
 

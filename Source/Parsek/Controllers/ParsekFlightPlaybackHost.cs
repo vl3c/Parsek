@@ -771,22 +771,17 @@ namespace Parsek
                         terrainHeight,
                         clamped,
                         clearance);
-                    ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost",
-                        string.Format(CultureInfo.InvariantCulture,
-                            "Ghost terrain clamp: alt={0:F2} terrain={1:F2} -> {2:F2} (clearance={3:F2}m floor={4:F1}m recordedClearance={5})",
-                            alt, terrainHeight, clamped, clearance, floorClearance,
-                            e.hasRecordedGroundClearance
-                                ? e.recordedGroundClearance.ToString("F3", CultureInfo.InvariantCulture)
-                                : "none"));
+                    ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost", CultureInfo.InvariantCulture,
+                        $"Ghost terrain clamp: alt={alt:F2} terrain={terrainHeight:F2} -> {clamped:F2} " +
+                        $"(clearance={clearance:F2}m floor={floorClearance:F1}m recordedClearance=" +
+                        $"{(e.hasRecordedGroundClearance ? e.recordedGroundClearance.ToString("F3", CultureInfo.InvariantCulture) : "none")})");
                 }
             }
 
             if (groundedHeld > 0)
             {
-                ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost-grounded",
-                    string.Format(CultureInfo.InvariantCulture,
-                        "Ghost terrain clamp set {0} grounded ghost(s) at the live terrain plus their recorded ground clearance (maxDelta={1:F3}m phase={2})",
-                        groundedHeld, groundedMaxDelta, phase));
+                ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost-grounded", CultureInfo.InvariantCulture,
+                    $"Ghost terrain clamp set {groundedHeld} grounded ghost(s) at the live terrain plus their recorded ground clearance (maxDelta={groundedMaxDelta:F3}m phase={phase})");
             }
 
             LogSkippedNonReFlyCameraPreCull("terrain-clamp", PreCullTerrainClampSkipKey, skippedNonReFlyPreCull);

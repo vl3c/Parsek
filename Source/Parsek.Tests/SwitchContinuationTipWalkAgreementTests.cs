@@ -108,11 +108,9 @@ namespace Parsek.Tests
             Assert.Equal("rec_segment",
                 EffectiveState.EffectiveTipRecordingId("rec_origin", NoSupersedes));
 
-            Assert.Contains(logLines, l =>
-                l.Contains("[Supersede]")
-                && l.Contains("SwitchContinuationWalk: hop from=rec_origin")
-                && l.Contains("to=rec_segment")
-                && l.Contains("bp=" + SwitchBpId));
+            Assert.Contains(logLines, l => l.EndsWith(
+                "[Supersede] SwitchContinuationWalk: hop from=rec_origin to=rec_segment " +
+                "bp=" + SwitchBpId + " hop=1 kind=switch", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -175,10 +173,9 @@ namespace Parsek.Tests
             logLines.Clear();
             Assert.Equal("rec_origin",
                 EffectiveState.EffectiveTipRecordingId("rec_origin", NoSupersedes));
-            Assert.Contains(logLines, l =>
-                l.Contains("[Supersede]")
-                && l.Contains("SwitchContinuationWalk: stop from=rec_origin")
-                && l.Contains("reason=notSwitchBranchPoint"));
+            Assert.Contains(logLines, l => l.EndsWith(
+                "[Supersede] SwitchContinuationWalk: stop from=rec_origin " +
+                "bp=" + SwitchBpId + " reason=notSwitchBranchPoint", StringComparison.Ordinal));
         }
 
         // ------------------------------------------------------------------

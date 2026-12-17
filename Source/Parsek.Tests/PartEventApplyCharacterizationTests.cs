@@ -137,7 +137,7 @@ namespace Parsek.Tests
             var dict = (System.Collections.IDictionary)prop.GetValue(null);
             var keys = new List<string>();
             foreach (object k in dict.Keys)
-                keys.Add((string)k);
+                keys.Add(k.ToString());
             keys.Sort(StringComparer.Ordinal);
             return keys;
         }

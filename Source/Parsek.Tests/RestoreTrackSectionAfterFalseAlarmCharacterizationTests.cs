@@ -164,7 +164,7 @@ namespace Parsek.Tests
             var dict = (IDictionary)prop.GetValue(null);
             var keys = new List<string>();
             foreach (object k in dict.Keys)
-                keys.Add(CanonicalizeNumbers((string)k));
+                keys.Add(CanonicalizeNumbers(k.ToString()));
             keys.Sort(StringComparer.Ordinal);
             return keys;
         }

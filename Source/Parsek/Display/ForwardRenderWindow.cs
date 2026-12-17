@@ -223,9 +223,8 @@ namespace Parsek
             int count = effectiveSegments?.Count ?? 0;
             if (count == 0)
             {
-                ParsekLog.VerboseRateLimited(Tag, "empty",
-                    string.Format(CultureInfo.InvariantCulture,
-                        "No effective segments at UT={0:F1} — no render run", currentUT));
+                ParsekLog.VerboseRateLimited(Tag, "empty", CultureInfo.InvariantCulture,
+                    $"No effective segments at UT={currentUT:F1} — no render run");
                 return window;
             }
 
@@ -238,11 +237,9 @@ namespace Parsek
             if (!double.IsNaN(dataStartUT) && currentUT < dataStartUT - 1.0)
             {
                 window.Reason = ForwardStopReason.BeforeDataStart;
-                ParsekLog.VerboseRateLimited(Tag, "beforestart",
-                    string.Format(CultureInfo.InvariantCulture,
-                        "Head UT={0:F1} is before the recorded data start {1:F1} - no render run " +
-                        "(recording not started, no ghost yet)",
-                        currentUT, dataStartUT));
+                ParsekLog.VerboseRateLimited(Tag, "beforestart", CultureInfo.InvariantCulture,
+                    $"Head UT={currentUT:F1} is before the recorded data start {dataStartUT:F1} - no render run " +
+                    $"(recording not started, no ghost yet)");
                 return window;
             }
 
@@ -270,18 +267,14 @@ namespace Parsek
                         effectiveSegments, count - 1, last.bodyName, muByBody, out int walkedBackPast);
                     window.StopUT = double.PositiveInfinity;
                     window.Reason = ForwardStopReason.EndOfData;
-                    ParsekLog.VerboseRateLimited(Tag, "window",
-                        string.Format(CultureInfo.InvariantCulture,
-                            "Render run (past end) lastIdx={0} body={1} runStart={2:F1} stopUT=Inf " +
-                            "walkedBack={3} segs={4} curUT={5:F1} dataEnd={6:F1}",
-                            window.CurrentIndex, last.bodyName ?? "?", window.RunStartUT,
-                            walkedBackPast, count, currentUT, dataEndUT));
+                    ParsekLog.VerboseRateLimited(Tag, "window", CultureInfo.InvariantCulture,
+                        $"Render run (past end) lastIdx={window.CurrentIndex} body={last.bodyName ?? "?"} " +
+                        $"runStart={window.RunStartUT:F1} stopUT=Inf walkedBack={walkedBackPast} " +
+                        $"segs={count} curUT={currentUT:F1} dataEnd={dataEndUT:F1}");
                     return window;
                 }
-                ParsekLog.VerboseRateLimited(Tag, "nocur",
-                    string.Format(CultureInfo.InvariantCulture,
-                        "No element brackets/follows UT={0:F1} (segs={1} dataEnd={2:F1}) — no render run",
-                        currentUT, count, dataEndUT));
+                ParsekLog.VerboseRateLimited(Tag, "nocur", CultureInfo.InvariantCulture,
+                    $"No element brackets/follows UT={currentUT:F1} (segs={count} dataEnd={dataEndUT:F1}) — no render run");
                 return window;
             }
 
@@ -365,12 +358,10 @@ namespace Parsek
             window.StopUT = stopUT;
             window.Reason = reason;
 
-            ParsekLog.VerboseRateLimited(Tag, "window",
-                string.Format(CultureInfo.InvariantCulture,
-                    "Render run curIdx={0} body={1} runStart={2:F1} curStart={3:F1} stopUT={4:F1} reason={5} " +
-                    "walkedFwd={6} walkedBack={7} bracketed={8} segs={9} curUT={10:F1}",
-                    currentIndex, currentBody ?? "?", window.RunStartUT, window.CurrentElementStartUT,
-                    window.StopUT, window.Reason, walkedFwd, walkedBack, bracketed, count, currentUT));
+            ParsekLog.VerboseRateLimited(Tag, "window", CultureInfo.InvariantCulture,
+                $"Render run curIdx={currentIndex} body={currentBody ?? "?"} runStart={window.RunStartUT:F1} " +
+                $"curStart={window.CurrentElementStartUT:F1} stopUT={window.StopUT:F1} reason={window.Reason} " +
+                $"walkedFwd={walkedFwd} walkedBack={walkedBack} bracketed={bracketed} segs={count} curUT={currentUT:F1}");
 
             return window;
         }

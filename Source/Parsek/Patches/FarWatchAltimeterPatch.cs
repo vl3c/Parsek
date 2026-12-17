@@ -25,9 +25,8 @@ namespace Parsek
             int requested = unlockState;
             unlockState = FarWatchAltimeterBlock.GreyedUnlockState(requested, FarWatchAltimeterBlock.HoldsTheFlightExits());
             if (unlockState != requested)
-                ParsekLog.VerboseRateLimited("FarWatch", "altimeter-unlock-held",
-                    "altimeter buttons held locked during the far watch requested="
-                    + requested.ToString(CultureInfo.InvariantCulture), 5.0);
+                ParsekLog.VerboseRateLimited("FarWatch", "altimeter-unlock-held", CultureInfo.InvariantCulture,
+                    $"altimeter buttons held locked during the far watch requested={requested}", 5.0);
         }
     }
 

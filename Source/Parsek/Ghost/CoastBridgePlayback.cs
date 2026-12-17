@@ -111,8 +111,8 @@ namespace Parsek
         internal static void NoteFlightGhostOnBridge(string recordingId, double ut, double altitudeMeters)
         {
             ParsekLog.VerboseRateLimited(UnrecordedCoastBridge.LogTag,
-                "flight-ghost-on-bridge|" + (recordingId ?? "(null)"),
-                () => UnrecordedCoastBridge.FormatFlightGhostLine(recordingId, ut, altitudeMeters),
+                $"flight-ghost-on-bridge|{recordingId ?? "(null)"}",
+                $"{UnrecordedCoastBridge.FormatFlightGhostLine(recordingId, ut, altitudeMeters)}",
                 PlacementLogIntervalSeconds);
         }
 
@@ -120,8 +120,8 @@ namespace Parsek
         internal static void NoteMapUse(string recordingId, string site)
         {
             ParsekLog.VerboseRateLimited(UnrecordedCoastBridge.LogTag,
-                "map-uses-bridge|" + (recordingId ?? "(null)") + "|" + (site ?? "(none)"),
-                () => UnrecordedCoastBridge.FormatMapUseLine(recordingId, site),
+                $"map-uses-bridge|{recordingId ?? "(null)"}|{site ?? "(none)"}",
+                $"{UnrecordedCoastBridge.FormatMapUseLine(recordingId, site)}",
                 PlacementLogIntervalSeconds);
         }
 
