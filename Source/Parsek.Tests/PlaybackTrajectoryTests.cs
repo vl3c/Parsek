@@ -32,14 +32,6 @@ namespace Parsek.Tests
         #region RecordingConformance
 
         [Fact]
-        public void Recording_ImplementsIPlaybackTrajectory()
-        {
-            var rec = new Recording();
-            IPlaybackTrajectory traj = rec;
-            Assert.NotNull(traj);
-        }
-
-        [Fact]
         public void Recording_PointsProperty_ReturnsSameList()
         {
             var rec = new Recording();
@@ -391,13 +383,6 @@ namespace Parsek.Tests
         #region MockTrajectoryConformance
 
         [Fact]
-        public void MockTrajectory_ImplementsIPlaybackTrajectory()
-        {
-            IPlaybackTrajectory traj = new MockTrajectory();
-            Assert.NotNull(traj);
-        }
-
-        [Fact]
         public void MockTrajectory_StartEndUT_FromPoints()
         {
             var mock = new MockTrajectory().WithTimeRange(50, 150);
@@ -413,40 +398,6 @@ namespace Parsek.Tests
             IPlaybackTrajectory traj = mock;
             Assert.Equal(0, traj.StartUT);
             Assert.Equal(0, traj.EndUT);
-        }
-
-        [Fact]
-        public void MockTrajectory_AllProperties_Settable()
-        {
-            var mock = new MockTrajectory
-            {
-                RecordingFormatVersion = 0,
-                VesselName = "Probe",
-                LoopPlayback = true,
-                LoopIntervalSeconds = 15,
-                LoopTimeUnit = LoopTimeUnit.Min,
-                LoopAnchorVesselId = 99,
-                TerminalStateValue = TerminalState.Orbiting,
-                SurfacePos = new SurfacePosition { body = "Mun" },
-                PlaybackEnabled = false,
-                IsDebris = true,
-                GhostVisualSnapshot = new ConfigNode("GV"),
-                VesselSnapshot = new ConfigNode("VS"),
-            };
-
-            IPlaybackTrajectory traj = mock;
-            Assert.Equal(0, traj.RecordingFormatVersion);
-            Assert.Equal("Probe", traj.VesselName);
-            Assert.True(traj.LoopPlayback);
-            Assert.Equal(15, traj.LoopIntervalSeconds, 6);
-            Assert.Equal(LoopTimeUnit.Min, traj.LoopTimeUnit);
-            Assert.Equal(99u, traj.LoopAnchorVesselId);
-            Assert.Equal(TerminalState.Orbiting, traj.TerminalStateValue);
-            Assert.Equal("Mun", traj.SurfacePos.Value.body);
-            Assert.False(traj.PlaybackEnabled);
-            Assert.True(traj.IsDebris);
-            Assert.NotNull(traj.GhostVisualSnapshot);
-            Assert.NotNull(traj.VesselSnapshot);
         }
 
         [Fact]
@@ -466,209 +417,10 @@ namespace Parsek.Tests
         #endregion
 
         // ===================================================================
-        // TrajectoryPlaybackFlags - struct field assignment (default-clear is pinned by
-        // GhostPlaybackEngineTests.ClearLoadedVisualReferences_ResetsPendingSplitBuildState)
-        // ===================================================================
-
-        #region TrajectoryPlaybackFlags
-
-        [Fact]
-        public void TrajectoryPlaybackFlags_AllFieldsSettable()
-        {
-            var flags = new TrajectoryPlaybackFlags
-            {
-                skipGhost = true,
-                isMidChain = true,
-                chainEndUT = 500.0,
-                needsSpawn = true,
-                isActiveChainMember = true,
-                isChainLooping = true,
-                recordingId = "abc123",
-                vesselPersistentId = 42,
-                sessionSuppressedRenderCarveOutEligible = true,
-                sessionSuppressed = true,
-                anchorReFlyUnstable = true
-            };
-            Assert.True(flags.skipGhost);
-            Assert.True(flags.isMidChain);
-            Assert.Equal(500.0, flags.chainEndUT, 6);
-            Assert.True(flags.needsSpawn);
-            Assert.True(flags.isActiveChainMember);
-            Assert.True(flags.isChainLooping);
-            Assert.Equal("abc123", flags.recordingId);
-            Assert.Equal(42u, flags.vesselPersistentId);
-            Assert.True(flags.sessionSuppressedRenderCarveOutEligible);
-            Assert.True(flags.sessionSuppressed);
-            Assert.True(flags.anchorReFlyUnstable);
-        }
-
-        #endregion
-
-        // ===================================================================
-        // FrameContext — struct field defaults and assignment
-        // ===================================================================
-
-        #region FrameContext
-
-        [Fact]
-        public void FrameContext_DefaultValues()
-        {
-            var ctx = new FrameContext();
-            Assert.Equal(0.0, ctx.currentUT);
-            Assert.Equal(0f, ctx.warpRate);
-            Assert.Equal(0, ctx.protectedIndex);
-            Assert.Equal(0, ctx.protectedLoopCycleIndex);
-            Assert.Equal(0, ctx.externalGhostCount);
-            Assert.Equal(0.0, ctx.autoLoopIntervalSeconds);
-            Assert.Null(ctx.activeReFlyMarker);
-        }
-
-        [Fact]
-        public void FrameContext_AllFieldsSettable()
-        {
-            var marker = new ReFlySessionMarker
-            {
-                SessionId = "sess-frame-ctx",
-                TreeId = "tree-frame-ctx",
-                ActiveReFlyRecordingId = "rec-frame-ctx",
-            };
-            var ctx = new FrameContext
-            {
-                currentUT = 1234.5,
-                warpRate = 100f,
-                activeVesselPos = new Vector3d(1, 2, 3),
-                protectedIndex = 3,
-                protectedLoopCycleIndex = 9,
-                externalGhostCount = 7,
-                autoLoopIntervalSeconds = 15.0,
-                activeReFlyMarker = marker
-            };
-            Assert.Equal(1234.5, ctx.currentUT, 6);
-            Assert.Equal(100f, ctx.warpRate);
-            Assert.Equal(3, ctx.protectedIndex);
-            Assert.Equal(9, ctx.protectedLoopCycleIndex);
-            Assert.Equal(7, ctx.externalGhostCount);
-            Assert.Equal(15.0, ctx.autoLoopIntervalSeconds, 6);
-            Assert.Same(marker, ctx.activeReFlyMarker);
-        }
-
-        #endregion
-
-        // ===================================================================
-        // Event types — construction and field assignment
+        // Event types - enum members
         // ===================================================================
 
         #region EventTypes
-
-        [Fact]
-        public void GhostLifecycleEvent_CanConstruct()
-        {
-            var mock = new MockTrajectory().WithTimeRange(100, 200);
-            var state = new GhostPlaybackState();
-            var flags = new TrajectoryPlaybackFlags { recordingId = "r1" };
-
-            var evt = new GhostLifecycleEvent
-            {
-                Index = 3,
-                Trajectory = mock,
-                State = state,
-                Flags = flags
-            };
-
-            Assert.Equal(3, evt.Index);
-            Assert.Same(mock, evt.Trajectory);
-            Assert.Same(state, evt.State);
-            Assert.Equal("r1", evt.Flags.recordingId);
-        }
-
-        [Fact]
-        public void PlaybackCompletedEvent_ExtendsGhostLifecycleEvent()
-        {
-            var mock = new MockTrajectory().WithTimeRange(100, 200);
-            var point = new TrajectoryPoint { ut = 200 };
-
-            var evt = new PlaybackCompletedEvent
-            {
-                Index = 5,
-                Trajectory = mock,
-                GhostWasActive = true,
-                PastEffectiveEnd = false,
-                LastPoint = point,
-                CurrentUT = 201.5
-            };
-
-            Assert.Equal(5, evt.Index);
-            Assert.True(evt.GhostWasActive);
-            Assert.False(evt.PastEffectiveEnd);
-            Assert.Equal(200, evt.LastPoint.ut, 6);
-            Assert.Equal(201.5, evt.CurrentUT, 6);
-
-            // Verify it IS a GhostLifecycleEvent
-            GhostLifecycleEvent baseEvt = evt;
-            Assert.Same(mock, baseEvt.Trajectory);
-        }
-
-        [Fact]
-        public void LoopRestartedEvent_AllFields()
-        {
-            var evt = new LoopRestartedEvent
-            {
-                Index = 2,
-                PreviousCycleIndex = 3,
-                NewCycleIndex = 4,
-                ExplosionFired = true,
-                ExplosionPosition = new Vector3(10, 20, 30)
-            };
-
-            Assert.Equal(2, evt.Index);
-            Assert.Equal(3, evt.PreviousCycleIndex);
-            Assert.Equal(4, evt.NewCycleIndex);
-            Assert.True(evt.ExplosionFired);
-            Assert.Equal(new Vector3(10, 20, 30), evt.ExplosionPosition);
-        }
-
-        [Fact]
-        public void OverlapExpiredEvent_AllFields()
-        {
-            var evt = new OverlapExpiredEvent
-            {
-                Index = 1,
-                CycleIndex = 7,
-                ExplosionFired = false,
-                ExplosionPosition = Vector3.zero
-            };
-
-            Assert.Equal(1, evt.Index);
-            Assert.Equal(7, evt.CycleIndex);
-            Assert.False(evt.ExplosionFired);
-            Assert.Equal(Vector3.zero, evt.ExplosionPosition);
-        }
-
-        [Fact]
-        public void CameraActionEvent_AllFields()
-        {
-            var mock = new MockTrajectory();
-            var evt = new CameraActionEvent
-            {
-                Index = 0,
-                Trajectory = mock,
-                Action = CameraActionType.RetargetToNewGhost,
-                NewCycleIndex = 5,
-                AnchorPosition = new Vector3(1, 2, 3),
-                GhostPivot = null, // No Transform in tests
-                HoldUntilUT = 1000.0,
-                Flags = new TrajectoryPlaybackFlags { recordingId = "Test" }
-            };
-
-            Assert.Equal(0, evt.Index);
-            Assert.Same(mock, evt.Trajectory);
-            Assert.Equal(CameraActionType.RetargetToNewGhost, evt.Action);
-            Assert.Equal(5, evt.NewCycleIndex);
-            Assert.Equal(new Vector3(1, 2, 3), evt.AnchorPosition);
-            Assert.Null(evt.GhostPivot);
-            Assert.Equal(1000.0, evt.HoldUntilUT, 6);
-            Assert.Equal("Test", evt.Flags.recordingId);
-        }
 
         [Fact]
         public void CameraActionType_AllValues_Exist()

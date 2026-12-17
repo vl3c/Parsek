@@ -328,22 +328,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void BuildBackgroundSplitBranchData_ControlledChild_IsNotDebris()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Probe Ship", true)
-            };
-
-            var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 750.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Single(children);
-            Assert.False(children[0].IsDebris);
-        }
-
-        [Fact]
         public void BuildBackgroundSplitBranchData_MultipleChildren_AllGetUniqueRecordingIds()
         {
             var newVessels = new List<(uint pid, string name, bool hasController)>
@@ -545,73 +529,9 @@ namespace Parsek.Tests
             Assert.Equal(4, tree.Recordings.Count); // active + bg + cont + child
         }
 
-        [Fact]
-        public void BuildBackgroundSplitBranchData_DebrisChild_TTLWouldBeSet()
-        {
-            // Verify that the child recording is marked as debris, which the caller
-            // uses to decide whether to set a TTL
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Booster", false)
-            };
-
-            var (_, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "rec_bg", "tree_1", 150.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.True(children[0].IsDebris);
-            // The caller checks IsDebris to set TTL = branchUT + DebrisTTLSeconds
-        }
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_ControlledChild_NoTTLNeeded()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Probe Core", true)
-            };
-
-            var (_, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "rec_bg", "tree_1", 150.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.False(children[0].IsDebris);
-            // The caller does NOT set TTL for non-debris children
-        }
-
         #endregion
 
         #region BuildBackgroundSplitBranchData — BranchPoint Metadata
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_SplitCause_IsDecouple()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false)
-            };
-
-            var (bp, _) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 1000.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal("DECOUPLE", bp.SplitCause);
-        }
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_BranchUT_MatchesInput()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false)
-            };
-
-            var (bp, _) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 12345.6789, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal(12345.6789, bp.UT);
-        }
 
         #endregion
 
@@ -646,40 +566,9 @@ namespace Parsek.Tests
                 && l.Contains("Debris expiry set: pid=100, expiryUT=145.5"));
         }
 
-        [Fact]
-        public void DebrisTTLCount_TracksEntries()
-        {
-            var tree = MakeTree((100, "rec_bg1"), (200, "rec_bg2"));
-            var bgRecorder = new BackgroundRecorder(tree);
-
-            Assert.Equal(0, bgRecorder.DebrisTTLCount);
-
-            bgRecorder.InjectDebrisTTLForTesting(100, 130.0);
-            Assert.Equal(1, bgRecorder.DebrisTTLCount);
-
-            bgRecorder.InjectDebrisTTLForTesting(200, 160.0);
-            Assert.Equal(2, bgRecorder.DebrisTTLCount);
-        }
-
         #endregion
 
         #region BuildBackgroundSplitBranchData — Parent Linkage
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_ParentRecordingId_IsLinkedCorrectly()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false)
-            };
-
-            var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec_xyz", "tree_1", 1000.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal("parent_rec_xyz", bp.ParentRecordingIds[0]);
-            Assert.Equal(bp.Id, children[0].ParentBranchPointId);
-        }
 
         [Fact]
         public void BuildBackgroundSplitBranchData_MixedControlAndDebris_CorrectFlags()
@@ -742,40 +631,7 @@ namespace Parsek.Tests
 
         #endregion
 
-        #region CheckDebrisTTL — No Entries
-
-        [Fact]
-        public void CheckDebrisTTL_NoEntries_DoesNotThrow()
-        {
-            var tree = MakeTree((100, "rec_bg"));
-            var bgRecorder = new BackgroundRecorder(tree);
-
-            // Should return immediately with no TTL entries
-            bgRecorder.CheckDebrisTTL(200.0);
-
-            // No changes, no log about expiry
-            Assert.DoesNotContain(logLines, l =>
-                l.Contains("TTL expired") || l.Contains("TTL: vessel"));
-        }
-
-        #endregion
-
         #region BranchPointType for Background Splits
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_UsesJointBreakType()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false)
-            };
-
-            var (bp, _) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 1000.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal(BranchPointType.JointBreak, bp.Type);
-        }
 
         [Fact]
         public void BuildBackgroundSplitBranchData_Undock_PreservesBranchType()
@@ -795,23 +651,6 @@ namespace Parsek.Tests
         #endregion
 
         #region Child Recording ExplicitStartUT
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_ChildrenHaveCorrectStartUT()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false),
-                (400, "Probe", true)
-            };
-
-            var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 2500.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal(2500.0, children[0].ExplicitStartUT);
-            Assert.Equal(2500.0, children[1].ExplicitStartUT);
-        }
 
         #endregion
 

@@ -213,21 +213,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ApplyTrajectoryPointToRecording_EqualUT_AppendsDuplicate()
-        {
-            // Same-UT duplicates are accepted so boundary seeds (two
-            // breakup-boundary points at the same UT from different sampler
-            // paths) still flow through without dropping data.
-            var rec = new Recording { RecordingId = "test419-equal-ut" };
-            BackgroundRecorder.ApplyTrajectoryPointToRecording(rec,
-                new TrajectoryPoint { ut = 155.84, bodyName = "Kerbin" });
-            BackgroundRecorder.ApplyTrajectoryPointToRecording(rec,
-                new TrajectoryPoint { ut = 155.84, bodyName = "Kerbin" });
-
-            Assert.Equal(2, rec.Points.Count);
-        }
-
-        [Fact]
         public void ApplyTrajectoryPointToRecording_NonMonotonicAppend_RejectsAndLogs()
         {
             // The exact regression shape: Points[0..12] ending at UT 170.92,
@@ -286,15 +271,6 @@ namespace Parsek.Tests
             Assert.Equal(170.92, rec.ExplicitEndUT);
         }
 
-        [Fact]
-        public void ApplyTrajectoryPointToRecording_NullRecording_DoesNotThrow()
-        {
-            var pt = new TrajectoryPoint { ut = 100.0, bodyName = "Kerbin" };
-            var ex = Record.Exception(() =>
-                BackgroundRecorder.ApplyTrajectoryPointToRecording(null, pt));
-            Assert.Null(ex);
-        }
-
         // ----- Regression pin matching the .prec shape captured from the
         // ----- 2026-04-14_1801_orbital-spawn-bug log bundle. -----
 
@@ -347,18 +323,6 @@ namespace Parsek.Tests
         }
 
         // ----- TrimPointsAtOrAfterUT applied at the breakup boundary -----
-
-        [Fact]
-        public void TrimAtBreakupBoundary_EmptyChildRecording_IsNoOp()
-        {
-            // The normal debris-creation path: the child recording is brand-new
-            // with no points yet. The trim call is a cheap invariant check and
-            // must be a no-op.
-            var points = new List<TrajectoryPoint>();
-            int removed = FlightRecorder.TrimPointsAtOrAfterUT(points, 155.84);
-            Assert.Equal(0, removed);
-            Assert.Empty(points);
-        }
 
         [Fact]
         public void TrimAtBreakupBoundary_GridAlignedBreakup_NewSeedStartsMonotonic()

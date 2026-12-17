@@ -2057,6 +2057,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The parent's part events a split's Decoupled events can live in: the recorder's
+        /// buffer while it records and the recording's own list once flushed, both read.
+        /// </summary>
+        private static IReadOnlyList<PartEvent> ResolveBreakupParentPartEvents(
+            FlightRecorder parentRecorder, Recording activeRec)
+        {
+            var events = new List<PartEvent>();
+            if (parentRecorder != null) events.AddRange(parentRecorder.PartEvents);
+            if (activeRec?.PartEvents != null) events.AddRange(activeRec.PartEvents);
+            return events;
+        }
+
+        private static HashSet<uint> CollectVesselPartPids(Vessel v)
+        {
+            var pids = new HashSet<uint>();
+            if (v?.parts == null) return pids;
+            for (int i = 0; i < v.parts.Count; i++)
+            {
+                Part p = v.parts[i];
+                if (p != null) pids.Add(p.persistentId);
+            }
+            return pids;
+        }
+
+        /// <summary>
         /// Processes a BREAKUP branch point emitted by the crash coalescer.
         /// Adds the BREAKUP event as a branch point on the active tree recording and
         /// creates child recordings for debris and controlled vessels.
@@ -2248,6 +2273,8 @@ namespace Parsek
 
             // Also create debris child recordings for new debris from this breakup
             int skippedDebris = 0;
+            int keptOnPurpose = 0;
+            IReadOnlyList<PartEvent> breakupParentEvents = null;
             var debrisPids = host.crashCoalescer.LastEmittedDebrisPids;
             if (debrisPids != null && debrisPids.Count > 0)
             {
@@ -2257,10 +2284,24 @@ namespace Parsek
                     uint pid = debrisPids[i];
                     Vessel debrisVessel = FlightRecorder.FindVesselByPid(pid);
 
-                    if (debrisVessel != null && !ParsekFlight.ShouldRecordDebris(debrisVessel))
+                    if (debrisVessel != null)
                     {
-                        skippedDebris++;
-                        continue;
+                        bool separatedOnPurpose = ParsekFlight.IsSeparatedOnPurpose(
+                            breakupBp.Type,
+                            breakupBp.SplitCause,
+                            breakupParentEvents ?? (breakupParentEvents =
+                                ResolveBreakupParentPartEvents(parentRecorder, activeRec)),
+                            CollectVesselPartPids(debrisVessel),
+                            breakupBp.UT,
+                            breakupBp.UT + breakupBp.BreakupDuration);
+                        if (!ParsekFlight.ShouldRecordDebris(debrisVessel, separatedOnPurpose))
+                        {
+                            skippedDebris++;
+                            continue;
+                        }
+                        if (separatedOnPurpose && !ParsekFlight.ShouldRecordDebris(
+                                debrisVessel.parts?.Count ?? 0, (float)debrisVessel.totalMass))
+                            keptOnPurpose++;
                     }
 
                     // Use the coalescer's split-time snapshot for ghost visuals even when
@@ -2311,7 +2352,7 @@ namespace Parsek
                 $"ProcessBreakupEvent: {breakupBp.Type} attached to tree={host.activeTree.Id}, " +
                 $"parentRec={activeRecId}, bpId={breakupBp.Id}, " +
                 $"cause={breakupBp.BreakupCause ?? breakupBp.SplitCause ?? "?"}, debris={breakupBp.DebrisCount}, " +
-                $"skippedTrivial={skippedDebris}, " +
+                $"skippedTrivial={skippedDebris}, keptOnPurpose={keptOnPurpose}, " +
                 $"duration={breakupBp.BreakupDuration:F3}s");
         }
 

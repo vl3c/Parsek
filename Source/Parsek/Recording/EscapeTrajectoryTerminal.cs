@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 
 namespace Parsek
 {
@@ -50,6 +51,8 @@ namespace Parsek
     {
         internal const string SnapshotSituationEscaping = "ESCAPING";
 
+        private const string LogTag = "Extrapolator";
+
         /// <summary>Spawn UTs this close to the terminal orbit's own UT need no propagation.</summary>
         internal const double NoPropagationEpsilonSeconds = 1e-3;
 
@@ -59,6 +62,21 @@ namespace Parsek
         internal const string RefusalSoiTransitionCap = "soi-transition-cap-before-spawn";
         internal const string RefusalExtrapolationFailed = "extrapolation-failed";
         internal const string RefusalChildEncounterSearchIncomplete = "child-encounter-search-incomplete-before-spawn";
+
+        // Bounds of the spawn carry (ResolveAtUT): sphere changes followed, and distance
+        // samples all its encounter searches may spend together (one search may spend them
+        // all). Each sample is one Kepler solve of the vessel and one of the moon, about 2 us
+        // headless, so a carry costs at most about a second once; one that needs more is
+        // refused (soi-transition-cap-before-spawn /
+        // child-encounter-search-incomplete-before-spawn).
+        internal const int SpawnCarryMaxSoiTransitions = 4096;
+        internal const int SpawnCarryMaxChildEntrySamples = 524288;
+        // A computed carry path reaches this far past its spawn UT (a fraction of the gap, at
+        // least the minimum), so the next retries read it instead of carrying again.
+        internal const double SpawnCarryHorizonMarginFraction = 0.1;
+        internal const double SpawnCarryHorizonMarginMinSeconds = 21600.0;
+        // Carry paths kept (one per seed, start and body table); the oldest goes first.
+        internal const int CarryPathCacheCapacity = 128;
 
         /// <summary>
         /// Relative distance from a sphere-of-influence boundary within which a start state
@@ -195,16 +213,8 @@ namespace Parsek
                     out suppressedParentExit, out suppressedChildEntry);
             }
 
-            ExtrapolationLimits limits = ExtrapolationLimits.Default;
-            // The horizon is the spawn UT itself (plus a hair so the last conic reaches it).
-            limits.maxHorizonYears = (spawnUT - startUT + 1.0) / BallisticExtrapolator.SecondsPerYear;
-            // The carry follows the path all the way to the spawn UT: a stable conic reached on
-            // the way is not an ending here, an encounter beyond its first period still counts.
-            ExtrapolationResult extrapolated = BallisticExtrapolator.Extrapolate(
-                startState, bodies, limits, warnOnSubSurfaceStart: false,
-                initialSuppressedParentExitParentBodyName: suppressedParentExit,
-                initialSuppressedChildEntryBodyName: suppressedChildEntry,
-                stopOnFinalConic: false);
+            ExtrapolationResult extrapolated = ExtrapolateCarryPath(
+                terminal, startState, bodies, spawnUT, suppressedParentExit, suppressedChildEntry);
 
             // PqsUnavailable is a soft fallback (the surface scan used sea level), not a
             // broken chain; every other reason means the path could not be followed.
@@ -276,6 +286,190 @@ namespace Parsek
             resolution.Segment = chosen;
             resolution.BodyName = chosen.bodyName;
             return resolution;
+        }
+
+        /// <summary>
+        /// The patched-conic path from <paramref name="startState"/> to at least
+        /// <paramref name="spawnUT"/>, or to where it ends before then. A path already
+        /// computed from the same seed, start and bodies is reused while it answers the spawn
+        /// UT: it reaches past it, or it ended before its own horizon (a crash, the transition
+        /// bound, an encounter search that stopped), which a longer horizon would end the same
+        /// way. A blocked spawn retries every second, so a long carry runs once, not on every
+        /// retry, and every retry reads the same path. A new path reaches
+        /// <see cref="SpawnCarryHorizonMarginFraction"/> of the gap (at least
+        /// <see cref="SpawnCarryHorizonMarginMinSeconds"/>) past the spawn UT, so a retry a few
+        /// seconds later still reads it.
+        /// </summary>
+        private static ExtrapolationResult ExtrapolateCarryPath(
+            OrbitSegment terminal,
+            BallisticStateVector startState,
+            IReadOnlyDictionary<string, ExtrapolationBody> bodies,
+            double spawnUT,
+            string suppressedParentExit,
+            string suppressedChildEntry)
+        {
+            string key = BuildCarryPathKey(terminal, startState.ut, bodies, suppressedParentExit, suppressedChildEntry);
+            if (carryPathCache.TryGetValue(key, out CarryPath cached)
+                && CarryPathAnswers(cached.Result, cached.HorizonUT, spawnUT))
+            {
+                ParsekLog.VerboseRateLimited(LogTag, "carry-path-reuse|" + (terminal.bodyName ?? "") + "|"
+                    + terminal.epoch.ToString("R", CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Spawn carry path reused: body={0} startUT={1:F3} spawnUT={2:F3} horizonUT={3:F3} " +
+                        "terminalUT={4:F3} segments={5}",
+                        terminal.bodyName ?? "(null)",
+                        startState.ut,
+                        spawnUT,
+                        cached.HorizonUT,
+                        cached.Result.terminalUT,
+                        cached.Result.segments?.Count ?? 0));
+                return cached.Result;
+            }
+
+            double horizonUT = spawnUT + Math.Max(
+                SpawnCarryHorizonMarginMinSeconds,
+                SpawnCarryHorizonMarginFraction * (spawnUT - startState.ut));
+            ExtrapolationLimits limits = ExtrapolationLimits.Default;
+            // The horizon is past the spawn UT (plus a hair so the last conic reaches it).
+            limits.maxHorizonYears = (horizonUT - startState.ut + 1.0) / BallisticExtrapolator.SecondsPerYear;
+            // Stock keeps a vessel on rails through every sphere change however long the gap,
+            // so the carry follows every one too (a debris orbit crossing a moon's path can
+            // meet it many times over years) and searches each conic for encounters over the
+            // whole gap; both bounds only stop a runaway carry.
+            limits.maxSoiTransitions = SpawnCarryMaxSoiTransitions;
+            limits.maxChildEntrySamples = SpawnCarryMaxChildEntrySamples;
+            limits.maxTotalChildEntrySamples = SpawnCarryMaxChildEntrySamples;
+            // The carry follows the path all the way: a stable conic reached on the way is not
+            // an ending here, an encounter beyond its first period still counts.
+            ExtrapolationResult result = BallisticExtrapolator.Extrapolate(
+                startState, bodies, limits, warnOnSubSurfaceStart: false,
+                initialSuppressedParentExitParentBodyName: suppressedParentExit,
+                initialSuppressedChildEntryBodyName: suppressedChildEntry,
+                stopOnFinalConic: false);
+
+            StoreCarryPath(key, new CarryPath { Result = result, HorizonUT = horizonUT });
+            ParsekLog.Verbose(LogTag, string.Format(
+                CultureInfo.InvariantCulture,
+                "Spawn carry path computed: body={0} startUT={1:F3} spawnUT={2:F3} horizonUT={3:F3} " +
+                "terminalUT={4:F3} terminalBody={5} state={6} segments={7} searchIncomplete={8} searchSamples={9} failure={10} cached={11}",
+                terminal.bodyName ?? "(null)",
+                startState.ut,
+                spawnUT,
+                horizonUT,
+                result.terminalUT,
+                result.terminalBodyName ?? "(null)",
+                result.terminalState,
+                result.segments?.Count ?? 0,
+                result.childEntrySearchIncomplete,
+                result.childEntrySamplesSpent,
+                result.failureReason,
+                carryPathCache.Count));
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: a path computed to <paramref name="horizonUT"/> answers
+        /// <paramref name="spawnUT"/> when it reaches past it, or when it ended before its
+        /// own horizon (a failure, a crash, the transition bound or an encounter search that
+        /// stopped), an ending a later spawn UT would meet the same way.
+        /// </summary>
+        internal static bool CarryPathAnswers(ExtrapolationResult result, double horizonUT, double spawnUT)
+        {
+            if (spawnUT <= horizonUT)
+                return true;
+            if (result.failureReason != ExtrapolationFailureReason.None
+                && result.failureReason != ExtrapolationFailureReason.PqsUnavailable)
+            {
+                return true;
+            }
+            if (result.childEntrySearchIncomplete && result.childEntrySearchStoppedUT < horizonUT)
+                return true;
+            return result.terminalUT < horizonUT - 1.0;
+        }
+
+        /// <summary>
+        /// Pure: the identity of a carry: the seed's elements, the start UT, the boundary
+        /// suppressions and every body's constants and position at the start UT (bodies on
+        /// rails are fixed by those), all round-trip formatted.
+        /// </summary>
+        internal static string BuildCarryPathKey(
+            OrbitSegment terminal,
+            double startUT,
+            IReadOnlyDictionary<string, ExtrapolationBody> bodies,
+            string suppressedParentExit,
+            string suppressedChildEntry)
+        {
+            var sb = new StringBuilder(256);
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            sb.Append(terminal.bodyName).Append('|')
+                .Append(terminal.semiMajorAxis.ToString("R", ic)).Append('|')
+                .Append(terminal.eccentricity.ToString("R", ic)).Append('|')
+                .Append(terminal.inclination.ToString("R", ic)).Append('|')
+                .Append(terminal.longitudeOfAscendingNode.ToString("R", ic)).Append('|')
+                .Append(terminal.argumentOfPeriapsis.ToString("R", ic)).Append('|')
+                .Append(terminal.meanAnomalyAtEpoch.ToString("R", ic)).Append('|')
+                .Append(terminal.epoch.ToString("R", ic)).Append('|')
+                .Append(startUT.ToString("R", ic)).Append('|')
+                .Append(suppressedParentExit).Append('|')
+                .Append(suppressedChildEntry);
+            if (bodies != null)
+            {
+                var names = new List<string>(bodies.Keys);
+                names.Sort(StringComparer.Ordinal);
+                for (int i = 0; i < names.Count; i++)
+                {
+                    ExtrapolationBody b = bodies[names[i]];
+                    sb.Append("||").Append(names[i]);
+                    if (b == null)
+                        continue;
+                    sb.Append('|').Append(b.ParentBodyName)
+                        .Append('|').Append(b.GravitationalParameter.ToString("R", ic))
+                        .Append('|').Append(b.Radius.ToString("R", ic))
+                        .Append('|').Append(b.SphereOfInfluence.ToString("R", ic))
+                        .Append('|').Append(b.AtmosphereDepth.ToString("R", ic))
+                        .Append('|').Append(b.DeletionAltitude.ToString("R", ic))
+                        .Append('|').Append(b.MaxTerrainAltitude.ToString("R", ic));
+                    if (b.ParentFrameState != null)
+                    {
+                        b.ParentFrameState(startUT, out Vector3d p, out Vector3d v);
+                        sb.Append('|').Append(p.x.ToString("R", ic)).Append(',').Append(p.y.ToString("R", ic))
+                            .Append(',').Append(p.z.ToString("R", ic))
+                            .Append('|').Append(v.x.ToString("R", ic)).Append(',').Append(v.y.ToString("R", ic))
+                            .Append(',').Append(v.z.ToString("R", ic));
+                    }
+                }
+            }
+            return sb.ToString();
+        }
+
+        private struct CarryPath
+        {
+            public ExtrapolationResult Result;
+            public double HorizonUT;
+        }
+
+        private static readonly Dictionary<string, CarryPath> carryPathCache =
+            new Dictionary<string, CarryPath>(StringComparer.Ordinal);
+        // Keys in the order they were first stored, for oldest-first eviction.
+        private static readonly Queue<string> carryPathOrder = new Queue<string>();
+
+        private static void StoreCarryPath(string key, CarryPath path)
+        {
+            if (!carryPathCache.ContainsKey(key))
+            {
+                while (carryPathCache.Count >= CarryPathCacheCapacity && carryPathOrder.Count > 0)
+                    carryPathCache.Remove(carryPathOrder.Dequeue());
+                carryPathOrder.Enqueue(key);
+            }
+            carryPathCache[key] = path;
+        }
+
+        internal static int CarryPathCacheCountForTesting => carryPathCache.Count;
+
+        internal static void ResetCarryPathCacheForTesting()
+        {
+            carryPathCache.Clear();
+            carryPathOrder.Clear();
         }
 
         /// <summary>

@@ -18,11 +18,23 @@ Not released yet.
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
+- **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
+  parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
+
+### Mission Rewatch
+
+- **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
+  each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 
 ### Space Center and career
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
+
+### Rewind
+
+- **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
+  even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 
 ### Performance
 

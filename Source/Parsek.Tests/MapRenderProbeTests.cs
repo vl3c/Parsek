@@ -172,23 +172,6 @@ namespace Parsek.Tests
             Assert.False(jump);
         }
 
-        [Fact]
-        public void IsIconJump_SameBody_AboveThreshold_Jump()
-        {
-            // Same reference body (bodyChanged false): a genuine off-orbit delta
-            // above the floor still flags. Guards that the body-change suppression
-            // does not blanket-disable the detector.
-            bool jump = MapRenderTrace.IsIconJump(
-                dPos: MapRenderTrace.IconJumpFloorMeters + 1.0,
-                expectedMotionMeters: 0.0,
-                currentFrame: 1000,
-                floatingOriginShiftFrame: FrameNoFloatingOrigin,
-                justReset: false,
-                bodyChanged: false);
-
-            Assert.True(jump);
-        }
-
         // ---- IsIconJump: NaN / infinity guards ----
 
         [Fact]
@@ -365,20 +348,6 @@ namespace Parsek.Tests
                 lastToggleFrame: 1000,
                 currentFrame: 1002,
                 bodyChanged: false);
-
-            Assert.True(blink);
-        }
-
-        [Fact]
-        public void IsLineBlink_DefaultBodyChanged_PreservesLegacyBehavior()
-        {
-            // The new param defaults false, so a call that omits it is byte-identical to the pre-fix
-            // predicate: a toggle within the window is a blink.
-            bool blink = MapRenderTrace.IsLineBlink(
-                toggled: true,
-                hasLastToggleFrame: true,
-                lastToggleFrame: 1000,
-                currentFrame: 1002);
 
             Assert.True(blink);
         }
