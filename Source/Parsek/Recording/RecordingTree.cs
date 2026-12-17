@@ -601,6 +601,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when <paramref name="child"/>, a child of <paramref name="branchPoint"/>, flies
+        /// <paramref name="parent"/>'s vessel on: the same vessel PID, or any child of a
+        /// <see cref="BranchPointType.VesselSwitchContinuation"/>, which is the same vessel
+        /// whatever its PID. A ship Parsek put back at its recorded end has a new PID, and so has
+        /// the recording of its next flight, while the recording it continues keeps the old one.
+        /// </summary>
+        internal static bool ChildFliesVesselOn(BranchPoint branchPoint, Recording parent, Recording child)
+            => parent != null && child != null
+               && (child.VesselPersistentId == parent.VesselPersistentId
+                   || (branchPoint != null && branchPoint.Type == BranchPointType.VesselSwitchContinuation));
+
+        /// <summary>
+        /// <see cref="ChildFliesVesselOn(BranchPoint, Recording, Recording)"/> for a reader that
+        /// holds a flat recording list and no branch points: <paramref name="child"/> starts at the
+        /// branch point <paramref name="parent"/> ends at. The stamp
+        /// <see cref="Recording.SwitchSegmentSessionId"/> stands for the branch type, because only
+        /// the switch segment builder starts a recording with it.
+        /// </summary>
+        internal static bool ChildFliesVesselOn(Recording parent, Recording child)
+            => parent != null && child != null
+               && !string.IsNullOrEmpty(parent.ChildBranchPointId)
+               && string.Equals(child.ParentBranchPointId, parent.ChildBranchPointId, StringComparison.Ordinal)
+               && (child.VesselPersistentId == parent.VesselPersistentId
+                   || !string.IsNullOrEmpty(child.SwitchSegmentSessionId));
+
+        /// <summary>
         /// The branch-point half of <see cref="IsVesselLineEnd(Recording)"/>, ignoring chain
         /// segments: true when <paramref name="rec"/>'s child branch point is in the tree, is a
         /// type that can leave its parent running (<see cref="BranchTypeCanLeaveParentRecording"/>),

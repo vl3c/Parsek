@@ -716,7 +716,8 @@ namespace Parsek
 
         /// <summary>
         /// Returns true if the recording has a ChildBranchPointId and another recording
-        /// in the list is a child of that branch point with the same VesselPersistentId.
+        /// in the list is a child of that branch point that flies the same vessel on
+        /// (<see cref="RecordingTree.ChildFliesVesselOn(Recording, Recording)"/>).
         /// This means the vessel continues in a tree child — the parent is a mid-tree
         /// segment and should not produce a spawn entry. (#227)
         /// Flat-list equivalent of <see cref="GhostPlaybackLogic.IsEffectiveLeafForVessel"/>
@@ -729,8 +730,7 @@ namespace Parsek
             for (int i = 0; i < recordings.Count; i++)
             {
                 var other = recordings[i];
-                if (other.ParentBranchPointId == rec.ChildBranchPointId
-                    && other.VesselPersistentId == rec.VesselPersistentId)
+                if (RecordingTree.ChildFliesVesselOn(rec, other))
                     return true;
             }
             return false;
