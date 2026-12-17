@@ -2346,8 +2346,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| SGH-1-seam-ghost-handover | operator | mun-landing-recorded-v4 | seam | Mun | - | GhostSeamHandover | AUTHORED 2026-12-16, NOT FLOWN. |
-| SGH-2-seam-ghost-handover-career | operator | mun9-c1 | seam | Mun | - | GhostSeamHandover | AUTHORED 2026-12-16, NOT FLOWN. |
+| SGH-1-seam-ghost-handover | operator | mun-landing-recorded-v4 | seam | Mun | - | GhostSeamHandover | AUTHORED 2026-12-16, FLOWN RED 2026-12-17... |
+| SGH-2-seam-ghost-handover-career | operator | mun9-c1 | seam | Mun | - | GhostSeamHandover | AUTHORED 2026-12-16, FLOWN RED 2026-12-17... |
 
 ### SH (1)
 

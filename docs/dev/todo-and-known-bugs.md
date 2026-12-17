@@ -21,7 +21,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; no flight yet, lanes SGH-1, SGH-2, MRW-14, FW-5 and FW-22 owed; ghosts, watch, medium]
+## ~~SEAM-GHOST-HANDOVER~~: every piece change built the same ship a second time, 16 to 45 ms in one frame [FILED and BUILT 2026-12-16 from the ghost hitch report, branch `hitch-ghost-handover` (1.0.6), stacked on SEAM-DOUBLE-GHOST; xUnit `GhostSeamHandoverTests` / `GhostSeamHandoverStateTests`, in-game category `GhostSeamHandover`; flown 2026-12-17: MRW-14, FW-5 and FW-22 green, SGH-1 and SGH-2 red on the three numbers below, both owed again; ghosts, watch, medium]
 
 What: a chain seam spawns the next piece's ghost whole in one frame, so that the watched ship does not vanish. In the played career log of 2026-12-16 (17 watched piece changes) the eight largest cost 45.0, 42.3, 37.2, 27.6, 25.6, 18.1, 17.1 and 16.0 ms (pieces 0886b80f, 39ea3a0e, bde90954, b6a7dd24, bacae60c, 4659c0dd, de7c17eb, d11a40c8); in the one of them with a phase breakdown 44.65 of 45.01 ms is making parts.
 
@@ -33,7 +33,7 @@ The map vessel goes over too. It is re-pointed to the next piece when that ghost
 
 Found while the state was listed: a replayed control surface deflection wrote over the built pose of a deployable on the same part, and an engine nozzle took its first recorded glow as its built level. Both are now put back.
 
-Found by the first flight of SGH-1 (2026-12-17 00:38): a thruster that fires too faintly to draw at the seam forgot which nozzles fire, so all of them would have puffed when the power rose (seam cd455703 of the Mun save). Two more numbers differed with nothing to see: where a servo starts counting, and the last smoke fade written. All three now start as in a fresh build (`StopThrustersLeftOff`, `RestoreBuiltServoValues`, `RestartSmokeTrailFades`). The reset between loop cycles is unchanged; it leaves the servo number and the smoke level different too, and nothing draws from either.
+Found by the first flights of SGH-1 and SGH-2 (2026-12-17 00:38 and 00:51): a thruster that fires too faintly to draw at the seam forgot which nozzles fire, so all of them would have puffed when the power rose (seam cd455703 of the Mun save). Two more numbers differed with nothing to see: where a servo starts counting, and the last smoke fade written. All three now start as in a fresh build (`StopThrustersLeftOff`, `RestoreBuiltServoValues`, `RestartSmokeTrailFades`). The reset between loop cycles is unchanged; it leaves the servo number and the smoke level different too, and nothing draws from either.
 
 Left out of this version, on purpose:
 - Seams with a gap or an overlap over 0.01 s: 8 small gaps (0.02 to 0.24 s, 94 parts) and 6 overlaps of debris (0.06 to 0.76 s, 60 parts) in the owner's save. The ghost would have to be held or moved back in time.
