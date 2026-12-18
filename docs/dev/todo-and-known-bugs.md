@@ -21,6 +21,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## REAIM-ECCENTRIC-FIXED-VINF-SEARCH: looped Moho / Eeloo windows that draw the transfer ending off the planet, and whether a fixed v-infinity search helps [FILED 2026-12-18 from the owner's question about the kspmga planner; PLAN and first measurement only, nothing built; plan `docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md`; missions, re-aim, medium]
+
+- Measured (`ReaimEccentricWindowMeasurementTests`, a headless model of the direct-path window search over the committed `moho-orbit-recorded` and `eeloo-orbit-recorded` recordings, 20 loop windows each): the recorded time of flight is taken in 18 of 20 Moho windows and 12 of 20 Eeloo windows; the rest take another band candidate, whose drawn leg ends 5.7 to 114 SOI radii from the planet, or fall back faithful (1 Eeloo window). No window fails because the band is too narrow.
+- Two causes, both with a small repair in the plan: the Newton iteration of `UvLambert.Solve` leaves the single-revolution branch on arcs over 180 degrees (Eeloo's recorded arc sweeps 242) although a solution exists, and a tilt re-pin that then misses the planet loses the candidate instead of keeping the conic it started from. With both, every window in the sample takes the recorded time of flight.
+- The fixed v-infinity search itself is not recommended: on the direct path nothing can move the arrival, and at Eeloo the transfer that keeps the recorded burn's speed arrives a median of 106 Kerbin days off the recorded arrival and does not exist in 5 of 20 windows.
+- Next: the owner's answers to the plan's five questions; then plan steps 1 to 3 (bracketed Lambert fallback, keep-on-miss, the in-game 20-window sweep).
+
+---
+
 ## ~~GHOST-ORBIT-NODE-MARKERS~~: a ghost on its final orbit showed Ap / Pe and AN / DN markers that a real unselected vessel does not [FILED and FIXED 2026-12-17 from the owner's screenshot of the Tracking Station (Kerbol view, many ghost orbits each with Ap, Pe, AN and DN) and his request "lets remove them so it looks cleaner", branch `claude/project-thread-ec9cvu` (1.0.6); xUnit `GhostConicDrawIconsTests`, lane S1.7 `2026-12-17_2108` PASS; map, tracking station, ghosts, low]
 
 - Cause: the orbit line Postfix's `terminal-visible` branch (a ghost with no recorded segment bounds, parked on its terminal orbit) gave the stock renderer `DrawIcons.ALL`, and the ghost ProtoVessel create and the renderer repair seeded `ALL` too. Stock (KSP 1.12.5, decompiled) only ever writes `OBJ` to a vessel's renderer (field initializer, `Vessel.Attach/DetachPatchedConicsSolver`, `SpaceTracking.SetVessel`); Ap / Pe need `OBJ_PE_AP` and AN / DN need `ALL` (`ApNode_OnUpdateIcon`, `ANDNNodes_OnUpdateIcon`), which stock gives only to contract target orbits (`OrbitTargetRenderer.Setup`). A selected vessel's Ap / Pe come from its patched conic renderer, which a ghost never gets. Every other branch already wrote `OBJ`.
