@@ -4212,16 +4212,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The coast arc (GHOST-COAST-CHORD-BOB): RelativeAnchorCoastArc measures a section
         # through RelativeAnchorResolver, which asks it, and GhostNearVesselTrace reads the ghost
         # map vessel set and is owned by the playback host, so both join: 483.
-        # The install-time contract adoption: PreLedgerContractAdoption (filed by the
-        # orchestrator, read by the ledger's save and load), its live probe
-        # (LedgerOrchestrator.ContractAdoptionProbe) and ParsekStartMoment (read by the
-        # Timeline builder and the adoption, reading the seed rows) join: 486.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [486, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [483, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4461,12 +4457,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # the cut drops it (481 -> 446).
         # RelativeAnchorCoastArc sits on the uncut side of all four, GhostNearVesselTrace on
         # the knot side of the first only (483 -> 447, 447 -> 421, 421 -> 401, 401 -> 382).
-        # The contract adoption's three types sit on the uncut side of all four, each three
-        # higher (486 -> 450, 450 -> 424, 424 -> 404, 404 -> 385).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 486)
-        self.assertEqual(first["sizeAfter"], 450)
+        self.assertEqual(first["sizeBefore"], 483)
+        self.assertEqual(first["sizeAfter"], 447)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4474,8 +4468,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 450)
-        self.assertEqual(second["sizeAfter"], 424)
+        self.assertEqual(second["sizeBefore"], 447)
+        self.assertEqual(second["sizeAfter"], 421)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4505,14 +4499,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 424)
-        self.assertEqual(third["sizeAfter"], 404)
+        self.assertEqual(third["sizeBefore"], 421)
+        self.assertEqual(third["sizeAfter"], 401)
         self.assertEqual(
             third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "ParsekScenario")
-        self.assertEqual(fourth["sizeBefore"], 404)
-        self.assertEqual(fourth["sizeAfter"], 385)
+        self.assertEqual(fourth["sizeBefore"], 401)
+        self.assertEqual(fourth["sizeAfter"], 382)
         self.assertIn("CommittedListOptimizer", fourth["droppedReferences"])
 
     def test_cut_sequence_halves_the_largest_knot(self):

@@ -134,7 +134,7 @@ namespace Parsek
             }
 
             PreLedgerContractAdoption.AdoptionStats stats;
-            List<PreLedgerContractAdoption.Adoption> adoptions = PreLedgerContractAdoption.SelectAdoptions(
+            List<PreLedgerContractAdoption.Adoption> adoptions = SelectContractAdoptions(
                 probe.Contracts, ledgerActions, CollectCapturedGameStateEvents(), adoptionUT, out stats);
 
             var rows = new List<GameAction>(adoptions.Count);
@@ -164,6 +164,76 @@ namespace Parsek
             if (rows.Count > 0)
                 LedgerTimelineSignal.OnTimelineDataChanged?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// Pure: the contracts to adopt (<see cref="PreLedgerContractAdoption.SelectAdoptableContracts"/>),
+        /// each as an ordinary untagged ContractAccept row at <paramref name="adoptionUT"/> with
+        /// no advance. A captured <see cref="GameStateEventType.ContractAccepted"/> event owns its
+        /// contract the same as a ledger row.
+        /// </summary>
+        internal static List<PreLedgerContractAdoption.Adoption> SelectContractAdoptions(
+            IReadOnlyList<PreLedgerContractAdoption.LiveContract> live,
+            IReadOnlyList<GameAction> ledgerActions,
+            IEnumerable<GameStateEvent> events,
+            double adoptionUT,
+            out PreLedgerContractAdoption.AdoptionStats stats)
+        {
+            stats = default(PreLedgerContractAdoption.AdoptionStats);
+            var acceptIds = new List<string>();
+            if (events != null)
+            {
+                foreach (GameStateEvent e in events)
+                {
+                    if (e.eventType == GameStateEventType.ContractAccepted && !string.IsNullOrEmpty(e.key))
+                        acceptIds.Add(e.key);
+                }
+            }
+
+            List<PreLedgerContractAdoption.LiveContract> picks =
+                PreLedgerContractAdoption.SelectAdoptableContracts(live, ledgerActions, acceptIds, ref stats);
+            var result = new List<PreLedgerContractAdoption.Adoption>(picks.Count);
+            for (int i = 0; i < picks.Count; i++)
+            {
+                GameAction row = BuildAdoptedContractAcceptRow(picks[i], adoptionUT);
+                if (row == null)
+                {
+                    stats.ConvertFailed++;
+                    continue;
+                }
+                result.Add(new PreLedgerContractAdoption.Adoption { Row = row, Snapshot = picks[i].Snapshot });
+                stats.Adopted++;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: the accept row of one adopted contract, converted from the same event the
+        /// accept handler would have captured (so every field an ordinary accept row carries
+        /// is filled the same way), then untagged, dated at <paramref name="adoptionUT"/> and
+        /// stripped of its advance. The capture number is cleared so the ledger stamps it as
+        /// a row written now.
+        /// </summary>
+        internal static GameAction BuildAdoptedContractAcceptRow(
+            PreLedgerContractAdoption.LiveContract c, double adoptionUT)
+        {
+            var evt = new GameStateEvent
+            {
+                ut = adoptionUT,
+                eventType = GameStateEventType.ContractAccepted,
+                key = c.Guid,
+                detail = c.Detail ?? ("title=" + (c.Title ?? ""))
+            };
+            GameAction row = GameStateEventConverter.ConvertEvent(evt, null);
+            if (row == null || row.Type != GameActionType.ContractAccept)
+                return null;
+            row.UT = adoptionUT;
+            row.RecordingId = null;
+            row.AdvanceFunds = 0f;
+            row.CaptureSequence = 0;
+            if (string.IsNullOrEmpty(row.ContractTitle) && !string.IsNullOrEmpty(c.Title))
+                row.ContractTitle = c.Title;
+            return row;
         }
 
         /// <summary>

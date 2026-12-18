@@ -155,22 +155,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the contracts to adopt, each as an ordinary untagged ContractAccept row at
-        /// <paramref name="adoptionUT"/> with no advance. Skipped: a contract that is not
-        /// Active, has no guid, repeats a guid already seen, or is named by any ledger row
-        /// (any contract row type, any state) or by any captured ContractAccepted event (a
-        /// pending flight's accept, which the ledger is about to own). An event or row with
-        /// no matching live contract is ignored.
+        /// Pure: the live contracts to adopt. Skipped: a contract that is not Active, has no
+        /// guid, repeats a guid already seen, or is named by any ledger row (any contract row
+        /// type, any state) or by a captured ContractAccepted event
+        /// (<paramref name="capturedAcceptIds"/>: a pending flight's accept, which the ledger
+        /// is about to own). A row or event with no matching live contract is ignored. The
+        /// caller turns each pick into its accept row
+        /// (<c>LedgerOrchestrator.SelectContractAdoptions</c>), which counts
+        /// <see cref="AdoptionStats.Adopted"/> and <see cref="AdoptionStats.ConvertFailed"/>.
         /// </summary>
-        internal static List<Adoption> SelectAdoptions(
+        internal static List<LiveContract> SelectAdoptableContracts(
             IReadOnlyList<LiveContract> live,
             IReadOnlyList<GameAction> ledgerActions,
-            IEnumerable<GameStateEvent> events,
-            double adoptionUT,
-            out AdoptionStats stats)
+            IEnumerable<string> capturedAcceptIds,
+            ref AdoptionStats stats)
         {
-            stats = default(AdoptionStats);
-            var result = new List<Adoption>();
+            var result = new List<LiveContract>();
             if (live == null || live.Count == 0)
                 return result;
 
@@ -186,12 +186,12 @@ namespace Parsek
             }
 
             var eventIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (events != null)
+            if (capturedAcceptIds != null)
             {
-                foreach (GameStateEvent e in events)
+                foreach (string id in capturedAcceptIds)
                 {
-                    if (e.eventType == GameStateEventType.ContractAccepted && !string.IsNullOrEmpty(e.key))
-                        eventIds.Add(e.key);
+                    if (!string.IsNullOrEmpty(id))
+                        eventIds.Add(id);
                 }
             }
 
@@ -225,45 +225,9 @@ namespace Parsek
                     stats.OwnedByEvent++;
                     continue;
                 }
-
-                GameAction row = BuildAdoptedAcceptRow(c, adoptionUT);
-                if (row == null)
-                {
-                    stats.ConvertFailed++;
-                    continue;
-                }
-                result.Add(new Adoption { Row = row, Snapshot = c.Snapshot });
-                stats.Adopted++;
+                result.Add(c);
             }
             return result;
-        }
-
-        /// <summary>
-        /// Pure: the accept row of one adopted contract, converted from the same event the
-        /// accept handler would have captured (so every field an ordinary accept row carries
-        /// is filled the same way), then untagged, dated at <paramref name="adoptionUT"/> and
-        /// stripped of its advance. The capture number is cleared so the ledger stamps it as
-        /// a row written now.
-        /// </summary>
-        internal static GameAction BuildAdoptedAcceptRow(LiveContract c, double adoptionUT)
-        {
-            var evt = new GameStateEvent
-            {
-                ut = adoptionUT,
-                eventType = GameStateEventType.ContractAccepted,
-                key = c.Guid,
-                detail = c.Detail ?? ("title=" + (c.Title ?? ""))
-            };
-            GameAction row = GameStateEventConverter.ConvertEvent(evt, null);
-            if (row == null || row.Type != GameActionType.ContractAccept)
-                return null;
-            row.UT = adoptionUT;
-            row.RecordingId = null;
-            row.AdvanceFunds = 0f;
-            row.CaptureSequence = 0;
-            if (string.IsNullOrEmpty(row.ContractTitle) && !string.IsNullOrEmpty(c.Title))
-                row.ContractTitle = c.Title;
-            return row;
         }
 
         /// <summary>Invariant summary of one adoption's counters.</summary>

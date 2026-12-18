@@ -32,7 +32,7 @@ namespace Parsek
             for (int i = 0; i < actions.Count; i++)
             {
                 GameAction a = actions[i];
-                if (a == null || !RecalculationEngine.IsSeedType(a.Type))
+                if (a == null || !IsSeedRow(a.Type))
                     continue;
                 double ut = a.ParsekStartUT;
                 if (double.IsNaN(ut) || double.IsInfinity(ut))
@@ -41,6 +41,15 @@ namespace Parsek
                     start = ut;
             }
             return start;
+        }
+
+        // The three seed row types (RecalculationEngine.IsSeedType), spelled out here so this
+        // display helper reads no recalculation type.
+        private static bool IsSeedRow(GameActionType type)
+        {
+            return type == GameActionType.FundsInitial
+                || type == GameActionType.ScienceInitial
+                || type == GameActionType.ReputationInitial;
         }
 
         /// <summary>

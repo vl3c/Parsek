@@ -125,7 +125,7 @@ namespace Parsek.Tests
         [Fact]
         public void SelectAdoptions_ActiveContract_IsAnUntaggedAcceptAtTheInstallMomentWithNoAdvance()
         {
-            var adoptions = PreLedgerContractAdoption.SelectAdoptions(
+            var adoptions = LedgerOrchestrator.SelectContractAdoptions(
                 new[] { Live(GuidA) }, new List<GameAction>(), new List<GameStateEvent>(),
                 2_000_000.5, out var stats);
 
@@ -168,7 +168,7 @@ namespace Parsek.Tests
                 Live("0f6b1a3e-4444-4c1e-9a55-000000000004"),
             };
 
-            var adoptions = PreLedgerContractAdoption.SelectAdoptions(live, ledger, events, 3000.0, out var stats);
+            var adoptions = LedgerOrchestrator.SelectContractAdoptions(live, ledger, events, 3000.0, out var stats);
 
             var adoption = Assert.Single(adoptions);
             Assert.Equal("0f6b1a3e-4444-4c1e-9a55-000000000004", adoption.Row.ContractId);
@@ -189,7 +189,7 @@ namespace Parsek.Tests
         {
             var c = Live(GuidA);
             c.Detail = null;
-            var adoptions = PreLedgerContractAdoption.SelectAdoptions(
+            var adoptions = LedgerOrchestrator.SelectContractAdoptions(
                 new[] { c }, null, null, 100.0, out _);
 
             var row = Assert.Single(adoptions).Row;
