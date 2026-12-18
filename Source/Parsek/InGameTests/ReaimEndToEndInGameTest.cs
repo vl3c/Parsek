@@ -342,6 +342,7 @@ namespace Parsek.InGameTests
             long declinedBefore = ReaimTransferSynthesizer.DeclinedCorrectionCount;
             long unreachableBefore = ReaimTransferSynthesizer.UnreachablePlaneDeclineCount;
             long retainedBefore = ReaimTransferSynthesizer.RetainedTiltCount;
+            long repinMissBefore = ReaimTransferSynthesizer.RepinMissRetainedCount;
             double firstEcc = double.NaN, firstSma = double.NaN;
             double firstInc = double.NaN, lastInc = double.NaN;
             double firstLan = double.NaN, lastLan = double.NaN;
@@ -403,6 +404,11 @@ namespace Parsek.InGameTests
             // trips this assert whether it retains or declines - the tell did not weaken. What DID change is the
             // consequence of a hit: it used to fly the stale faithful transfer, it would now render a tilted
             // conic; either way it is the same frame bug and the same stop-the-line signal.
+            // A fired re-pin that misses Duna would now keep the un-corrected (tilted) conic instead of declining,
+            // so the Duna tilt floor also needs this count at zero: Duna's re-pin always reaches Duna.
+            long repinMissDelta = ReaimTransferSynthesizer.RepinMissRetainedCount - repinMissBefore;
+            InGameAssert.IsTrue(repinMissDelta == 0L,
+                $"a re-aimed Duna window's tilt re-pin must reach Duna (repinMissRetained={repinMissDelta.ToString(ic)} fired={firedDelta.ToString(ic)})");
             InGameAssert.IsTrue(unreachableDelta == 0L,
                 $"a re-aimed Duna window must never hit the unreachable-plane gate branch (fired={firedDelta.ToString(ic)} declined={declinedDelta.ToString(ic)} unreachable={unreachableDelta.ToString(ic)} retained={retainedDelta.ToString(ic)}); " +
                 "a Duna hit means the achievability gate is mis-measuring the target plane, so the transfer is not re-pinned onto Duna's plane (it misses Duna)");
