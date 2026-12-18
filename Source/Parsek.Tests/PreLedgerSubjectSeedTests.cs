@@ -340,6 +340,73 @@ namespace Parsek.Tests
             Assert.Same(seed, Ledger.SubjectSeed);
         }
 
+        // catches: the first capture after a cold load into flight seeding the science an
+        // active, uncommitted tree collected (stock already credited it to R&D, and the save's
+        // PENDING_SCIENCE holds it): seeded, that science would count as earned before Parsek
+        // and the flight's commit would credit it a second time.
+        [Fact]
+        public void ColdLoadIntoFlight_ActiveTreeUncommittedScience_IsNotSeeded()
+        {
+            string saveRoot = Path.Combine(tempDir, "save");
+            Directory.CreateDirectory(saveRoot);
+            RecordingPaths.SaveRootOverrideForTesting = saveRoot;
+            try
+            {
+                // The save: a ledger written before the seed existed (no SUBJECT_SEED child),
+                // one committed earning, and the active tree's uncommitted collection pending.
+                Ledger.AddAction(Earning("a", 3f, 10f));
+                ConfigNode ledgerNode = Ledger.BuildSaveNode();
+                var pendingNode = GameStateRecorder.BuildPendingScienceNode(new List<PendingScienceSubject>
+                {
+                    new PendingScienceSubject
+                    {
+                        subjectId = "b", science = 4f, subjectMaxValue = 8f, recordingId = "active-tree-rec",
+                        captureUT = 900.0
+                    }
+                });
+                var scenarioNode = new ConfigNode("SCENARIO");
+                scenarioNode.AddValue("name", "ParsekScenario");
+                scenarioNode.AddValue("scene", "7, 5, 8, 6");
+                scenarioNode.AddNode("RECORDING_TREE");
+                scenarioNode.AddNode(ParsekScenario.BuildGameStateNode(
+                    ledgerNode, new ConfigNode(GameStateStore.EventsNodeName),
+                    new ConfigNode(MilestoneStore.MilestonesNodeName),
+                    new ConfigNode(ParsekScenario.BaselinesNodeName), pendingNode, null));
+                LedgerOrchestrator.ResetForTesting();
+                GameStateRecorder.PendingScienceSubjects.Clear();
+                Assert.False(Ledger.SubjectSeed.Captured);
+
+                ParsekScenario.LoadGameStateFromNodeOrFiles(scenarioNode);
+                Assert.Single(GameStateRecorder.PendingScienceSubjects);
+                Assert.False(Ledger.SubjectSeed.Captured);
+
+                // Live R&D after the load: 1 before Parsek on a, 3 committed; 2 before Parsek
+                // on b plus the flight's 4; c before Parsek only.
+                LedgerOrchestrator.SubjectSeedProbeForTesting = () => new LedgerOrchestrator.SubjectSeedProbe
+                {
+                    RndPresent = true,
+                    RndLoaded = true,
+                    Subjects = new List<PreLedgerSubjectSeed.SubjectObservation>
+                    {
+                        Live("a", 4f, 10f), Live("b", 6f, 8f), Live("c", 1.5f, 6f)
+                    }
+                };
+                Assert.True(LedgerOrchestrator.EnsurePreLedgerSubjectSeed());
+
+                var seed = Ledger.SubjectSeed;
+                Assert.Equal(1.0, Sci(seed, "a"), 4);
+                Assert.Equal(2.0, Sci(seed, "b"), 4);
+                Assert.Equal(1.5, Sci(seed, "c"), 4);
+                Assert.Contains(logLines, l => l.Contains("PreLedgerSubjectSeed: captured")
+                    && l.Contains("pendingSubjects=1"));
+            }
+            finally
+            {
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                MilestoneStore.ResetForTesting();
+            }
+        }
+
         [Fact]
         public void RecalculateAndPatch_HandsTheSeedToTheWalk_RewoundRowStillLeaves()
         {
