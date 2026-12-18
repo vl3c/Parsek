@@ -232,6 +232,9 @@ namespace Parsek
         /// <summary>Test seam replacing <see cref="ReadProgressSeedProbe"/>. Cleared by ResetForTesting.</summary>
         internal static Func<ProgressSeedProbe> ProgressSeedProbeForTesting;
 
+        /// <summary>Test seam replacing <see cref="ReadSubjectSeedProbe"/>. Cleared by ResetForTesting.</summary>
+        internal static Func<SubjectSeedProbe> SubjectSeedProbeForTesting;
+
         /// <summary>Test seam replacing <see cref="ReadCurrencyPoolProbe"/>. Cleared by ResetForTesting.</summary>
         internal static Func<CurrencyPoolProbe> CurrencyPoolProbeForTesting;
 
@@ -409,6 +412,7 @@ namespace Parsek
             LoadedFlightStateUTForTesting = null;
             ExpectedCurrencySingletonsForTesting = null;
             ProgressSeedProbeForTesting = null;
+            SubjectSeedProbeForTesting = null;
             fundsSeedDone = false;
             scienceSeedDone = false;
             repSeedDone = false;

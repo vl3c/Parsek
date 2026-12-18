@@ -694,6 +694,11 @@ namespace Parsek
             EnsurePreLedgerProgressSeed();
             milestonesModule.SetPreLedgerProgressSeed(Ledger.ProgressSeed);
 
+            // Per science subject, the same: what R&D held before the ledger began. Until it
+            // is captured PatchPerSubjectScience skips, so no subject is written down.
+            EnsurePreLedgerSubjectSeed();
+            scienceModule.SetPreLedgerSubjectSeed(Ledger.SubjectSeed);
+
             // A facility whose rows leave the walk goes back to its level at the install,
             // not level 1 (a career Parsek joined mid-way bought those levels outside the
             // ledger).

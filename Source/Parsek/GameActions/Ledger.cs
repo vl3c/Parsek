@@ -110,6 +110,41 @@ namespace Parsek
             return true;
         }
 
+        // Save-level fact persisted beside the actions, with the same lifetime as progressSeed.
+        private static PreLedgerSubjectSeed subjectSeed = PreLedgerSubjectSeed.NotCaptured;
+
+        /// <summary>
+        /// Per-subject science R&amp;D held before the ledger began (see
+        /// <see cref="PreLedgerSubjectSeed"/>). <see cref="PreLedgerSubjectSeed.NotCaptured"/>
+        /// until the first safe capture for this save.
+        /// </summary>
+        internal static PreLedgerSubjectSeed SubjectSeed => subjectSeed;
+
+        /// <summary>
+        /// Installs the captured pre-ledger subject seed. Captured once per save: a second
+        /// capture is refused, because a later live R&amp;D already holds what the per-subject
+        /// patch wrote. Returns true when installed.
+        /// </summary>
+        internal static bool TrySetSubjectSeed(PreLedgerSubjectSeed seed)
+        {
+            if (seed == null || !seed.Captured)
+            {
+                ParsekLog.Warn("Ledger", "TrySetSubjectSeed: refusing a null or not-captured seed");
+                return false;
+            }
+
+            if (subjectSeed.Captured)
+            {
+                ParsekLog.Verbose("Ledger",
+                    $"TrySetSubjectSeed: seed already captured ({subjectSeed.FormatSummary()}), " +
+                    $"ignoring new seed ({seed.FormatSummary()})");
+                return false;
+            }
+
+            subjectSeed = seed;
+            return true;
+        }
+
         // Phase 2 (Rewind-to-Staging): state-version counter consumed by
         // <see cref="EffectiveState"/> to invalidate the ELS cache. Bumped
         // whenever <see cref="actions"/> mutates.
@@ -780,6 +815,7 @@ namespace Parsek
             // Additive child node: a build that predates it reads only GAME_ACTION
             // nodes, so the ledger version does not change.
             progressSeed.SerializeInto(root);
+            subjectSeed.SerializeInto(root);
             // Additive keys (design 3.15 step 5): the take-back era and the timeline breaks.
             StockShadowTakeBack.SaveInto(root);
             // Additive keys: when the allow-negative-currency setting changed.
@@ -840,6 +876,7 @@ namespace Parsek
             unreadableActionNodes = new List<ConfigNode>();
             heldUnreadableLedgerNode = null;
             progressSeed = PreLedgerProgressSeed.NotCaptured;
+            subjectSeed = PreLedgerSubjectSeed.NotCaptured;
             StockShadowTakeBack.LoadFrom(null, "failed-load");
             CareerSettingsLock.LoadFrom(null, "failed-load");
             BumpStateVersion();
@@ -1043,6 +1080,7 @@ namespace Parsek
             unreadableActionNodes = newUnreadable;
             LoadFaultAfterRowsForTesting?.Invoke(loaded);
             progressSeed = PreLedgerProgressSeed.LoadFrom(loaded, out int seedMalformed);
+            subjectSeed = PreLedgerSubjectSeed.LoadFrom(loaded, out int subjectSeedMalformed);
             StockShadowTakeBack.LoadFrom(loaded, sourceLabel);
             CareerSettingsLock.LoadFrom(loaded, sourceLabel);
             BumpStateVersion();
@@ -1066,6 +1104,18 @@ namespace Parsek
             {
                 ParsekLog.Verbose("Ledger",
                     $"Loaded pre-ledger progress seed: {progressSeed.FormatSummary()}");
+            }
+            if (subjectSeedMalformed > 0)
+            {
+                ParsekLog.Warn("Ledger",
+                    $"Pre-ledger subject seed in '{sourceLabel}' had " +
+                    $"{subjectSeedMalformed.ToString(CultureInfo.InvariantCulture)} unreadable entries (dropped); " +
+                    $"seed={subjectSeed.FormatSummary()}");
+            }
+            else
+            {
+                ParsekLog.Verbose("Ledger",
+                    $"Loaded pre-ledger subject seed: {subjectSeed.FormatSummary()}");
             }
             return true;
         }
@@ -1578,6 +1628,7 @@ namespace Parsek
             unreadableActionNodes = new List<ConfigNode>();
             heldUnreadableLedgerNode = null;
             progressSeed = PreLedgerProgressSeed.NotCaptured;
+            subjectSeed = PreLedgerSubjectSeed.NotCaptured;
             LoadFaultAfterRowsForTesting = null;
             BumpStateVersion();
             CaptureSequence.ResetForTesting();

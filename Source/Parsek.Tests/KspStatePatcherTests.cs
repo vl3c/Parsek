@@ -647,6 +647,8 @@ namespace Parsek.Tests
                 ScienceAwarded = 10f,
                 SubjectMaxValue = 50f
             });
+            // Past the pre-ledger subject seed gate (PreLedgerSubjectSeedTests pins the gate).
+            module.SetPreLedgerSubjectSeed(PreLedgerSubjectSeed.CreateCaptured(null));
 
             KspStatePatcher.PatchPerSubjectScience(module);
 

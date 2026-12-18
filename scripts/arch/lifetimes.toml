@@ -139,6 +139,7 @@ NowUtProviderForTesting = "test-hook"
 OnRecordingCommittedFaultInjector = "test-hook: fault injector"
 OnRecordingCommittedPostSciencePersistFaultInjector = "test-hook: fault injector"
 ProgressSeedProbeForTesting = "test-hook"
+SubjectSeedProbeForTesting = "test-hook"
 LoadedFlightStateUTForTesting = "test-hook"
 UncommittedRecordingIdsForTesting = "test-hook"
 

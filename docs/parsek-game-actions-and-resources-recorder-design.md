@@ -258,6 +258,8 @@ RecalculateAndPatch():
      - SeedInitialReputation from Reputation.Instance.reputation
      Capture the pre-ledger progress seed (once per save, once ProgressTracking
      has loaded; see 4.5).
+     Capture the pre-ledger subject seed (once per save, once R&D has
+     loaded; see 4.5).
      Update slot limits from current facility levels.
   1. Reset all derived state to zero/default.
   2. Collect all game actions from the ledger file.
@@ -751,6 +753,23 @@ PROGRESS_SEED
 
 No `PROGRESS_SEED` node means not captured yet (a new save, or one saved by an older build), and the next recalculation captures it; a captured seed may be empty, which on a save that has always run Parsek is the normal case. A ledger load replaces it with the file's content and a test reset clears it; `Ledger.Clear()` keeps it, because its callers restore an action list of the same save. Until it is captured, `PatchMilestones` skips entirely, so nothing is cleared before it can be recorded. How the walk uses it is in 9 (7.7).
 
+**Subject seed.** Per-experiment science has the same problem: `PatchPerSubjectScience` writes each subject's collected science to the walk's credited total, which only `ScienceEarning` rows build, so a subject collected partly before Parsek was installed was written down to its post-install part (the Science Archive lost it and the experiment paid again). `PreLedgerSubjectSeed` records, once per save at the first recalculation after R&D's OnLoad has provably run, per subject the live collected science minus what every `ScienceEarning` row naming it (any state, full `scienceAwarded`, no cap) and every pending captured subject (`PENDING_SCIENCE`, a flight not yet committed) credit it, clamped at 0 and dropped below 0.001 as float noise; the cap stored is the larger of the live `scienceCap` and the rows' `subjectMaxValue`. Both sides are summed generously, so a doubt makes the seed smaller: too small keeps today's write-down, too large would cap later earnings early. A save that always ran Parsek captures an empty seed, because its subjects already sit at their credited totals. `ScienceModule` starts a seeded subject's credited total at its seed (under that cap) at the subject's first earning row of the walk (`SubjectState.SeededTotal` holds the seed part), so the patch writes seed plus walked earnings and a later row earns only the headroom R&D really had; a subject whose rows all left the walk (a rewind past them, a discard) goes back to its seed instead of 0, and a subject only the seed names is not written at all. The seed never creates a missing R&D subject: only a ledger-earned part does. It never becomes pool science (the `ScienceInitial` seed already holds the pool). Stored beside the progress seed, additive:
+
+```
+SUBJECT_SEED
+{
+    captured = True
+    SUBJECT
+    {
+        id = crewReport@KerbinSrfLandedLaunchPad
+        science = 1.5
+        cap = 5
+    }
+}
+```
+
+The node's lifetime is the progress seed's (no node: capture again; `Ledger.Clear()` keeps it). Until it is captured `PatchPerSubjectScience` skips, so no subject is written down before it can be recorded.
+
 ### 4.6 Pre-Parsek save backup
 
 Parsek rewrites `persistent.sfs` (patched funds, science, reputation, crew, tech, contracts, facilities, plus its own `ParsekScenario` node), so the first time it opens an existing save it keeps a copy of that save as it was before Parsek touched it (`PreParsekBackup.cs`). The backup is unconditional; its old setting was removed.
@@ -786,7 +805,7 @@ Each module has a corresponding KSP internal state that must agree with the ledg
 
 **Implementation note: the orbital survey bonus.** `ModuleOrbitalSurveyor.CompleteSurvey` is the one other stock payout with no science subject (decompiled KSP 1.12.5: `AddScience(SciBonus * mainBody.scienceValues.RecoveryValue, ScienceTransmission)`, then the body's resource map unlock). It rides the lab channel: a prefix / postfix pair reads the pool and that bonus and emits a `ScienceLabCredited` event whose detail starts with `survey=<body>`, which converts to a `ScienceLabEarning` row with the body in `ScanBodyName` (shown as "Orbital survey of <body>"; a lab row has none, so its key and its save shape are unchanged). It is tagged to the live flight like a lab transmission: the survey runs on a loaded vessel the flight or its EVA kerbal works. Before this the pool check kept the bonus as an untagged adjustment dated to the check. Todo ORBITAL-SURVEY-SCIENCE-NEVER-LEDGERED.
 
-The Science Archive in the R&D building reads from `ResearchAndDevelopment.Instance`. Patching the per-subject collected totals ensures the Science Archive progress bars reflect the recalculated timeline, not KSP's stale state.
+The Science Archive in the R&D building reads from `ResearchAndDevelopment.Instance`. Patching the per-subject collected totals ensures the Science Archive progress bars reflect the recalculated timeline, not KSP's stale state. A subject collected before Parsek was installed keeps that part through the pre-ledger subject seed (4.5).
 
 **Implementation status (v0.6):** All resource types fully patched — Science (balance + per-subject collected totals), Funds, Reputation, Facilities (level + destruction/repair visual state), Milestones (`ProgressTracking`), and Contracts (`ContractSystem` with ConfigNode snapshot restoration). Kerbals are patched via `KerbalsModule.ApplyToRoster()` (called by orchestrator after the engine walk, separate from `KspStatePatcher`).
 
