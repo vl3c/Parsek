@@ -117,5 +117,212 @@ namespace Parsek.Logistics
             }
             return visits;
         }
+
+        /// <summary>
+        /// One entry per visit, in dock order: a single-window visit is its window's entry
+        /// unchanged (so a run with no repeated dock is byte-identical); a visit of several
+        /// docks is its first window and source with the NET manifests of all its docks
+        /// (plan 5.1: <c>sum(delivery) - sum(load)</c> per resource and per stored-part kind)
+        /// and its members kept in <see cref="PerWindowManifests.Members"/>.
+        /// </summary>
+        private static List<PerWindowManifests> MergeVisits(
+            List<PerWindowManifests> built,
+            List<RouteVisit> visits,
+            RouteAnalysisLogMode logMode = RouteAnalysisLogMode.Quiet)
+        {
+            var merged = new List<PerWindowManifests>(visits.Count);
+            for (int v = 0; v < visits.Count; v++)
+            {
+                RouteVisit visit = visits[v];
+                if (visit.Count == 1)
+                {
+                    merged.Add(built[visit.First]);
+                    continue;
+                }
+                var members = new List<PerWindowManifests>(visit.Count);
+                var deliveries = new List<Dictionary<string, double>>(visit.Count);
+                var loads = new List<Dictionary<string, double>>(visit.Count);
+                var inventoryDeliveries = new List<List<InventoryPayloadItem>>(visit.Count);
+                var inventoryLoads = new List<List<InventoryPayloadItem>>(visit.Count);
+                for (int m = 0; m < visit.Count; m++)
+                {
+                    PerWindowManifests w = built[visit.Members[m]];
+                    members.Add(w);
+                    deliveries.Add(w.Resources);
+                    loads.Add(w.LoadResources);
+                    inventoryDeliveries.Add(w.Inventory);
+                    inventoryLoads.Add(w.LoadInventory);
+                }
+                RouteVisits.NetResources(deliveries, loads,
+                    out Dictionary<string, double> netDelivery, out Dictionary<string, double> netLoad);
+                RouteVisits.NetInventory(inventoryDeliveries, inventoryLoads,
+                    out List<InventoryPayloadItem> netInventoryDelivery, out List<InventoryPayloadItem> netInventoryLoad);
+                PerWindowManifests first = members[0];
+                var entry = new PerWindowManifests
+                {
+                    Source = first.Source,
+                    Window = first.Window,
+                    Resources = netDelivery,
+                    Inventory = netInventoryDelivery,
+                    LoadResources = netLoad,
+                    LoadInventory = netInventoryLoad,
+                    Members = members
+                };
+                merged.Add(entry);
+                Diag(logMode,
+                    $"Route visits: one stop for windows={FormatVisitWindowIds(entry)} " +
+                    $"firstDockUT={first.Window.DockUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"lastUndockUT={VisitLastWindow(entry).UndockUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"netDelivery=[{FormatAmounts(netDelivery)}] netLoad=[{FormatAmounts(netLoad)}] " +
+                    $"netParts={(netInventoryDelivery?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}/" +
+                    $"{(netInventoryLoad?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}");
+            }
+            return merged;
+        }
+
+        /// <summary>
+        /// Owner decision 3 (2026-12-17): a visit that moved nothing in total, past the
+        /// origin, is not a stop when another visit past the origin moved something; it is
+        /// marked <see cref="PerWindowManifests.NonStop"/> in <paramref name="allVisits"/>
+        /// (its windows still pass the stored-part gate) and left out of the returned list.
+        /// When no visit past the origin moved anything nothing is dropped, so the run keeps
+        /// refusing with "no delivery" at the first empty one.
+        /// </summary>
+        private static List<PerWindowManifests> DropEmptyVisits(
+            List<PerWindowManifests> allVisits,
+            int stopStartIndex,
+            RouteAnalysisLogMode logMode)
+        {
+            bool anyCargoStop = false;
+            for (int i = stopStartIndex; i < allVisits.Count && !anyCargoStop; i++)
+                anyCargoStop = HasAnyCargo(allVisits[i]);
+            if (!anyCargoStop)
+                return allVisits;
+
+            List<PerWindowManifests> kept = null;
+            int dropped = 0;
+            for (int i = 0; i < allVisits.Count; i++)
+            {
+                PerWindowManifests v = allVisits[i];
+                if (i >= stopStartIndex && !HasAnyCargo(v))
+                {
+                    v.NonStop = true;
+                    allVisits[i] = v;
+                    if (kept == null)
+                        kept = allVisits.GetRange(0, i);
+                    dropped++;
+                    Diag(logMode,
+                        $"Route visits: empty visit is not a stop window={v.Window.WindowId ?? "<none>"} " +
+                        $"docks={(v.Members?.Count ?? 1).ToString(CultureInfo.InvariantCulture)} " +
+                        $"dockUT={v.Window.DockUT.ToString("R", CultureInfo.InvariantCulture)}");
+                    continue;
+                }
+                kept?.Add(v);
+            }
+            return kept ?? allVisits;
+        }
+
+        /// <summary>
+        /// Plan 5.1: a run whose every stop is at the vessel it started docked to goes
+        /// nowhere and is refused (the default-path mirror of the trim path's
+        /// <see cref="TrimRefusal.EveryStopIsOrigin"/>). The origin is the mid-tree origin
+        /// visit's endpoint, or the start-docked depot by its root part id (only when both
+        /// root ids are known). Null when a stop lies elsewhere.
+        /// </summary>
+        private static RouteAnalysisResult CheckStopsLeaveOrigin(
+            List<PerWindowManifests> visits,
+            int stopStartIndex,
+            bool midTreeDockedOrigin,
+            Recording originRec,
+            RouteAnalysisLogMode logMode)
+        {
+            if (visits.Count <= stopStartIndex)
+                return null;
+            string originKind;
+            if (midTreeDockedOrigin)
+            {
+                RouteConnectionWindow originWindow = VisitLastWindow(visits[0]);
+                if (!originWindow.EndpointAtDock.HasValue)
+                    return null;
+                RouteEndpoint origin = originWindow.EndpointAtDock.Value;
+                for (int i = stopStartIndex; i < visits.Count; i++)
+                {
+                    if (!visits[i].Window.EndpointAtDock.HasValue
+                        || !IsSameEndpointVessel(visits[i].Window.EndpointAtDock.Value, origin))
+                        return null;
+                }
+                originKind = "mid-tree";
+            }
+            else
+            {
+                uint originRoot = HasDockedOriginProof(originRec)
+                    ? originRec.RouteOriginProof.StartDockedOriginRootPartUId
+                    : 0u;
+                if (originRoot == 0u)
+                    return null;
+                for (int i = stopStartIndex; i < visits.Count; i++)
+                {
+                    RouteConnectionWindow w = visits[i].Window;
+                    uint root = w.EndpointRootPartUId != 0u
+                        ? w.EndpointRootPartUId
+                        : (w.EndpointAtDock.HasValue ? w.EndpointAtDock.Value.RootPartUId : 0u);
+                    if (root == 0u || root != originRoot)
+                        return null;
+                }
+                originKind = "start-docked";
+            }
+
+            PerWindowManifests anchor = visits[stopStartIndex];
+            Diag(logMode,
+                $"RouteAnalysis rejected: every stop is at the origin vessel origin={originKind} " +
+                $"stops={(visits.Count - stopStartIndex).ToString(CultureInfo.InvariantCulture)} " +
+                $"source={anchor.Source?.RecordingId ?? "<none>"} window={anchor.Window.WindowId ?? "<none>"}");
+            return new RouteAnalysisResult
+            {
+                Status = RouteAnalysisStatus.NoDeliveryManifest,
+                SourceRecording = anchor.Source,
+                ConnectionWindow = anchor.Window
+            };
+        }
+
+        /// <summary>The visit's last dock (its undock starts a loop that begins there).</summary>
+        private static RouteConnectionWindow VisitLastWindow(PerWindowManifests visit)
+        {
+            return visit.Members != null ? visit.Members[visit.Members.Count - 1].Window : visit.Window;
+        }
+
+        private static Recording VisitLastSource(PerWindowManifests visit)
+        {
+            return visit.Members != null ? visit.Members[visit.Members.Count - 1].Source : visit.Source;
+        }
+
+        private static List<RouteConnectionWindow> VisitWindows(PerWindowManifests visit)
+        {
+            if (visit.Members == null)
+                return new List<RouteConnectionWindow> { visit.Window };
+            var windows = new List<RouteConnectionWindow>(visit.Members.Count);
+            for (int i = 0; i < visit.Members.Count; i++)
+                windows.Add(visit.Members[i].Window);
+            return windows;
+        }
+
+        private static List<Recording> VisitSources(PerWindowManifests visit)
+        {
+            if (visit.Members == null)
+                return new List<Recording> { visit.Source };
+            var sources = new List<Recording>(visit.Members.Count);
+            for (int i = 0; i < visit.Members.Count; i++)
+                sources.Add(visit.Members[i].Source);
+            return sources;
+        }
+
+        private static string FormatVisitWindowIds(PerWindowManifests visit)
+        {
+            List<RouteConnectionWindow> windows = VisitWindows(visit);
+            var ids = new List<string>(windows.Count);
+            for (int i = 0; i < windows.Count; i++)
+                ids.Add(windows[i].WindowId ?? "<none>");
+            return string.Join(",", ids);
+        }
     }
 }

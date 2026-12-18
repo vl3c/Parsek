@@ -126,64 +126,173 @@ namespace Parsek.Tests
             return tree;
         }
 
-        // 2.a: two docks at one station, each delivering.
+        // 2.a: two docks at one station, each delivering: one stop, at the first dock, with
+        // the sum (owner decision 1).
         [Fact]
-        public void RD_SameStation_TwoDeliveries_TwoStopsToday()
+        public void RD_SameStation_TwoDeliveries_OneStopWithTheSum()
         {
             RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
                 RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 100.0)),
                 RdWindow("a2", 300.0, 360.0, deliver: Rd("LiquidFuel", 50.0))));
 
             Assert.True(result.IsEligible, $"got {result.Status}");
-            Assert.Equal(2, result.Stops.Count);
-            Assert.Equal(100.0, result.Stops[0].ResourceDeliveryManifest["LiquidFuel"], 6);
-            Assert.Equal(50.0, result.Stops[1].ResourceDeliveryManifest["LiquidFuel"], 6);
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Equal(150.0, stop.ResourceDeliveryManifest["LiquidFuel"], 6);
+            Assert.Null(stop.ResourceLoadManifest);
+            Assert.Equal("a1", stop.ConnectionWindow.WindowId);
+            Assert.Equal(100.0, stop.DockUT);
+            Assert.Equal(new[] { "a1", "a2" }, WindowIds(stop.MemberWindows));
+            Assert.Equal(150.0, result.ResourceDeliveryManifest["LiquidFuel"], 6);
+            Assert.Contains(logLines, l => l.Contains("Route visits: one stop for windows=a1,a2 ") &&
+                l.Contains("netDelivery=[LiquidFuel:150]"));
+            Assert.Contains(logLines, l => l.Contains("Route visits: windows=2 visits=1 folded=1"));
         }
 
-        // 2.c, same vessel: a bounce dock with no transfer, then the real dock.
+        // A single dock keeps its own manifests (the same dictionary), so a run with no
+        // repeated dock builds exactly what it built before.
         [Fact]
-        public void RD_SameStation_EmptyFirstDock_RefusedToday()
+        public void RD_SingleDock_KeepsItsOwnManifests()
+        {
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
+                RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 100.0)),
+                RdWindow("b1", 300.0, 360.0, deliver: Rd("LiquidFuel", 50.0), atB: true)));
+
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            Assert.Equal(2, result.Stops.Count);
+            Assert.Same(result.ResourceDeliveryManifest, result.Stops[0].ResourceDeliveryManifest);
+            Assert.Single(result.Stops[0].MemberWindows);
+            Assert.Equal(0, CountLines("Route visits: one stop"));
+        }
+
+        // 2.c, same vessel: a bounce dock with no transfer, then the real dock: one stop at
+        // the bounce (the first dock) carrying the real dock's cargo.
+        [Fact]
+        public void RD_SameStation_EmptyFirstDock_AbsorbedIntoTheStop()
         {
             RouteConnectionWindow bounce = RdWindow("bounce", 100.0, 120.0);
             RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
                 bounce, RdWindow("a1", 300.0, 360.0, deliver: Rd("LiquidFuel", 100.0))));
 
-            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, result.Status);
-            Assert.Same(bounce, result.ConnectionWindow);
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Same(bounce, stop.ConnectionWindow);
+            Assert.Equal(100.0, stop.ResourceDeliveryManifest["LiquidFuel"], 6);
+            Assert.Equal(0, CountLines("empty visit is not a stop"));
         }
 
-        // 2.c, another vessel: dock at A moving nothing, deliver at B.
+        // 2.c, another vessel: dock at A moving nothing, deliver at B: the empty dock is
+        // ignored (owner decision 3).
         [Fact]
-        public void RD_OtherVessel_EmptyDock_RefusedToday()
+        public void RD_OtherVessel_EmptyDock_IgnoredRouteToB()
         {
             RouteConnectionWindow empty = RdWindow("a-empty", 100.0, 160.0);
             RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
                 empty, RdWindow("b1", 300.0, 360.0, deliver: Rd("LiquidFuel", 100.0), atB: true)));
 
-            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, result.Status);
-            Assert.Same(empty, result.ConnectionWindow);
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Equal("b1", stop.ConnectionWindow.WindowId);
+            Assert.Equal(RdStationBPid, stop.EndpointAtDock.VesselPersistentId);
+            Assert.Contains(logLines, l => l.Contains("Route visits: empty visit is not a stop window=a-empty"));
         }
 
-        // 2.d: put 100 in, undock, re-dock and take 40 back.
+        // Every dock empty: still no route.
         [Fact]
-        public void RD_SameStation_DeliverThenTakeBack_DeliveryAndPickupToday()
+        public void RD_EveryVisitEmpty_StillRefused()
+        {
+            RouteConnectionWindow empty = RdWindow("a-empty", 100.0, 160.0);
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
+                empty, RdWindow("b-empty", 300.0, 360.0, atB: true)));
+
+            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, result.Status);
+            Assert.Same(empty, result.ConnectionWindow);
+            Assert.Equal(0, CountLines("empty visit is not a stop"));
+        }
+
+        // An empty dock at B between two docks at A keeps them two stops (the visits are
+        // grouped before the empty one is dropped).
+        [Fact]
+        public void RD_EmptyOtherVesselBetween_KeepsTwoStopsAtA()
+        {
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
+                RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 50.0)),
+                RdWindow("b-empty", 300.0, 360.0, atB: true),
+                RdWindow("a2", 500.0, 560.0, deliver: Rd("LiquidFuel", 50.0))));
+
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            Assert.Equal(2, result.Stops.Count);
+            Assert.Equal("a1", result.Stops[0].ConnectionWindow.WindowId);
+            Assert.Equal("a2", result.Stops[1].ConnectionWindow.WindowId);
+        }
+
+        // 2.d: put 100 in, undock, re-dock and take 40 back: one stop delivering 60.
+        [Fact]
+        public void RD_SameStation_DeliverThenTakeBack_DeliversTheNet()
         {
             RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
                 RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 100.0)),
                 RdWindow("a2", 300.0, 360.0, load: Rd("LiquidFuel", 40.0))));
 
             Assert.True(result.IsEligible, $"got {result.Status}");
-            Assert.Equal(2, result.Stops.Count);
-            Assert.Equal(100.0, result.Stops[0].ResourceDeliveryManifest["LiquidFuel"], 6);
-            Assert.Null(result.Stops[0].ResourceLoadManifest);
-            Assert.Null(result.Stops[1].ResourceDeliveryManifest);
-            Assert.Equal(40.0, result.Stops[1].ResourceLoadManifest["LiquidFuel"], 6);
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Equal(60.0, stop.ResourceDeliveryManifest["LiquidFuel"], 6);
+            Assert.Null(stop.ResourceLoadManifest);
         }
 
-        // 2.h: a depot (A) loads 60, re-dock loads 40, the station (B) gets 100. Today the
-        // second loading dock is a pickup stop at the route's own origin.
+        // Mirror: take 40 first, then put 100 in: still 60 delivered.
         [Fact]
-        public void RD_MidTree_DoubleLoadingDock_PickupStopAtOriginToday()
+        public void RD_SameStation_TakeThenDeliver_DeliversTheNet()
+        {
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
+                RdWindow("a1", 100.0, 160.0, load: Rd("LiquidFuel", 40.0)),
+                RdWindow("a2", 300.0, 360.0, deliver: Rd("LiquidFuel", 100.0))));
+
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Equal(60.0, stop.ResourceDeliveryManifest["LiquidFuel"], 6);
+            Assert.Null(stop.ResourceLoadManifest);
+        }
+
+        // Mirror: take 100, give 40 back: one pickup of 60.
+        [Fact]
+        public void RD_SameStation_TakeThenGiveBack_PicksUpTheNet()
+        {
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
+                RdWindow("a1", 100.0, 160.0, load: Rd("LiquidFuel", 100.0)),
+                RdWindow("a2", 300.0, 360.0, deliver: Rd("LiquidFuel", 40.0)),
+                RdWindow("b1", 500.0, 560.0, deliver: Rd("LiquidFuel", 60.0), atB: true)));
+
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            Assert.Equal(2, result.Stops.Count);
+            Assert.Null(result.Stops[0].ResourceDeliveryManifest);
+            Assert.Equal(60.0, result.Stops[0].ResourceLoadManifest["LiquidFuel"], 6);
+            Assert.Equal(60.0, result.Stops[1].ResourceDeliveryManifest["LiquidFuel"], 6);
+        }
+
+        // Put in and taken back in full: the visit moved nothing. Alone it refuses; with a
+        // real stop elsewhere it is not a stop.
+        [Fact]
+        public void RD_SameStation_PutInAndTakenBackInFull_IsAnEmptyVisit()
+        {
+            RouteAnalysisResult alone = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
+                RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 50.0)),
+                RdWindow("a2", 300.0, 360.0, load: Rd("LiquidFuel", 50.0))));
+            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, alone.Status);
+            Assert.Equal("a1", alone.ConnectionWindow.WindowId);
+
+            RouteAnalysisResult withB = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
+                RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 50.0)),
+                RdWindow("a2", 300.0, 360.0, load: Rd("LiquidFuel", 50.0)),
+                RdWindow("b1", 500.0, 560.0, deliver: Rd("LiquidFuel", 20.0), atB: true)));
+            Assert.True(withB.IsEligible, $"got {withB.Status}");
+            RouteAnalysisStop stop = Assert.Single(withB.Stops);
+            Assert.Equal("b1", stop.ConnectionWindow.WindowId);
+        }
+
+        // 2.h: a depot (A) loads 60, re-dock loads 40, the station (B) gets 100: the two
+        // loading docks are the origin; the loop starts at the second undock.
+        [Fact]
+        public void RD_MidTree_DoubleLoadingDock_IsTheOrigin()
         {
             RecordingTree tree = RdMidTreeTree(
                 RdWindow("a1", 100.0, 160.0, load: Rd("Ore", 60.0)),
@@ -194,17 +303,62 @@ namespace Parsek.Tests
 
             Assert.True(result.IsEligible, $"got {result.Status}");
             Assert.True(result.IsMidTreeDockedOrigin);
-            Assert.Equal("a1", result.OriginConnectionWindow.WindowId);
-            Assert.Equal(2, result.Stops.Count);
-            Assert.Equal("a2", result.Stops[0].ConnectionWindow.WindowId);
-            Assert.Equal(40.0, result.Stops[0].ResourceLoadManifest["Ore"], 6);
-            Assert.Equal(100.0, result.Stops[1].ResourceDeliveryManifest["Ore"], 6);
+            Assert.Equal("a2", result.OriginConnectionWindow.WindowId);
+            Assert.Equal(260.0, result.OriginConnectionWindow.UndockUT);
+            Assert.Equal(new[] { "a1", "a2" }, WindowIds(result.OriginVisitWindows));
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Equal("b1", stop.ConnectionWindow.WindowId);
+            Assert.Equal(100.0, stop.ResourceDeliveryManifest["Ore"], 6);
+            Assert.Contains(logLines, l => l.Contains("mid-tree docked origin resolved") &&
+                l.Contains("window=a2") && l.Contains("originDocks=2"));
+        }
+
+        // A run whose every stop is at the vessel it started docked to goes nowhere: two
+        // visits at A kept apart by a fallback (another transport part) are refused.
+        [Fact]
+        public void RD_MidTree_EveryStopAtTheOrigin_Refused()
+        {
+            RouteConnectionWindow second = RdWindow("a2", 300.0, 360.0, deliver: Rd("Ore", 40.0));
+            second.TransportPartPersistentIds = new List<uint> { 7999 };
+            RecordingTree tree = RdMidTreeTree(
+                RdWindow("a1", 100.0, 160.0, load: Rd("Ore", 60.0)), second);
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
+
+            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, result.Status);
+            Assert.Same(second, result.ConnectionWindow);
+            Assert.Contains(logLines, l => l.Contains("Route visits: not folded window=a2 after=a1 reason=transport"));
+            Assert.Contains(logLines, l => l.Contains("every stop is at the origin vessel origin=mid-tree"));
+        }
+
+        // The start-docked (M1) mirror: the origin depot is named by its root part id.
+        [Fact]
+        public void RD_StartDocked_EveryStopAtTheOriginDepot_Refused()
+        {
+            Recording rec = AwKscRecording(
+                RdWindow("a1", 100.0, 160.0, deliver: Rd("Ore", 40.0)));
+            rec.LaunchSiteName = null;
+            rec.RouteOriginProof = new RouteOriginProof
+            {
+                StartDockedOriginVesselPid = RdStationAPid,
+                StartDockedOriginRootPartUId = RdStationARoot,
+                StartDockedTransportRootPartUId = RdShipRoot,
+                StartDockedOriginBindState = StartDockedOriginBindState.BoundAtUndock,
+                StartDockedOriginPickupValidated = true,
+                StartDockedOriginPickupKind = OriginPickupKind.Gain
+            };
+            Assert.True(RouteAnalysisEngine.HasDockedOriginProof(rec), "fixture must carry a valid origin proof");
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(rec);
+
+            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, result.Status);
+            Assert.Contains(logLines, l => l.Contains("every stop is at the origin vessel origin=start-docked"));
         }
 
         // D6: the re-dock flown from the station half. The second window names the ship as
-        // its endpoint; today it is simply a second stop.
+        // its endpoint; it is kept a second stop (the transport fallback).
         [Fact]
-        public void RD_RoleFlippedRedock_SecondStopToday()
+        public void RD_RoleFlippedRedock_StaysASecondStop()
         {
             RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
                 RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 100.0)),
@@ -245,6 +399,15 @@ namespace Parsek.Tests
 
             Assert.True(result.IsEligible, $"got {result.Status}");
             Assert.Equal(2, result.Stops.Count);
+            Assert.Contains(logLines, l => l.Contains("Route visits: not folded window=a2 after=a1 reason=mining"));
+        }
+
+        private static string[] WindowIds(List<RouteConnectionWindow> windows)
+        {
+            var ids = new string[windows.Count];
+            for (int i = 0; i < windows.Count; i++)
+                ids[i] = windows[i].WindowId;
+            return ids;
         }
     }
 }

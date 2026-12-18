@@ -121,6 +121,17 @@ namespace Parsek.Logistics
         public double DockUT;
         /// <summary>The source recording this window lives on (varies per stop in AnalyzeTree).</summary>
         public Recording SourceRecording;
+
+        /// <summary>
+        /// Every dock of this stop's visit, in dock order (todo A7: several docks at one
+        /// vessel are one stop; <see cref="ConnectionWindow"/> is the first). One entry for
+        /// a single dock. In memory only, never stored. Null on a stop a trimmed analysis
+        /// built before visits applied to it.
+        /// </summary>
+        public List<RouteConnectionWindow> MemberWindows;
+
+        /// <summary>The source recording of each <see cref="MemberWindows"/> entry.</summary>
+        public List<Recording> MemberSources;
     }
 
     internal sealed class RouteAnalysisResult
@@ -246,6 +257,13 @@ namespace Parsek.Logistics
         /// <see cref="IsMidTreeDockedOrigin"/>.
         /// </summary>
         public Recording OriginSourceRecording;
+
+        /// <summary>
+        /// Every dock of the origin visit of a mid-tree docked-origin run, in dock order
+        /// (todo A7); <see cref="OriginConnectionWindow"/> is its LAST, whose undock starts
+        /// the loop. Null unless <see cref="IsMidTreeDockedOrigin"/> on the default path.
+        /// </summary>
+        public List<RouteConnectionWindow> OriginVisitWindows;
 
         /// <summary>
         /// The start the analysis was asked for (plan-route-loop-start-choice.md
@@ -569,6 +587,21 @@ namespace Parsek.Logistics
             public List<InventoryPayloadItem> Inventory;
             public Dictionary<string, double> LoadResources;
             public List<InventoryPayloadItem> LoadInventory;
+
+            /// <summary>
+            /// A visit of several docks at one vessel (todo A7, <see cref="RouteVisits"/>):
+            /// its member windows in dock order, <see cref="Window"/> / <see cref="Source"/>
+            /// being the first and the four manifests the net of all of them. Null for a
+            /// single window, which keeps its own manifests untouched.
+            /// </summary>
+            public List<PerWindowManifests> Members;
+
+            /// <summary>
+            /// A visit that moved nothing in total, at a vessel other than the origin: not a
+            /// stop (owner decision 3, 2026-12-17). Kept in the visit list so its windows still
+            /// pass the stored-part gate.
+            /// </summary>
+            public bool NonStop;
         }
 
         /// <summary>
@@ -614,12 +647,17 @@ namespace Parsek.Logistics
             if (reject != null)
                 return reject;
 
-            // Repeated docks at one vessel (todo A7): grouped and logged; nothing reads
-            // the visits yet.
-            GroupVisits(built, CollectVisitMining(tree, ordered), logMode);
+            // Repeated docks at one vessel (todo A7, plan-route-repeated-docking.md 5.2):
+            // the PHYSICAL window list keeps feeding the proof gates (run-level gain check,
+            // stored-part gain, flow closure); the VISIT list feeds the origin, the "moved
+            // nothing" check, the harvest caps and the stops. A run with no repeated dock has
+            // one single-window visit per window and is unchanged.
+            List<RouteVisit> visitGroups = GroupVisits(built, CollectVisitMining(tree, ordered), logMode);
+            List<PerWindowManifests> allVisits = MergeVisits(built, visitGroups, logMode);
 
-            bool midTreeDockedOrigin = ResolveMidTreeDockedOrigin(built, originRec, tree, logMode);
+            bool midTreeDockedOrigin = ResolveMidTreeDockedOrigin(allVisits, originRec, tree, logMode);
             int stopStartIndex = midTreeDockedOrigin ? 1 : 0;
+            List<PerWindowManifests> visits = DropEmptyVisits(allVisits, stopStartIndex, logMode);
 
             // Two distinct anchors (plan D2/D3):
             //  - The SCALAR anchor (the FIRST / min-DockUT window) populates the
@@ -633,7 +671,7 @@ namespace Parsek.Logistics
             //    accumulated transport cargo, so an over-accumulation shows here.
             // For a single-window run first == last, so both collapse to the one
             // window and the analysis is byte-identical to pre-M4.
-            PerWindowManifests anchor = built[stopStartIndex];
+            PerWindowManifests anchor = visits[stopStartIndex];
             PerWindowManifests gainAnchor = built[built.Count - 1];
 
             // M2 gain-side flow closure (plan D6 / D3): run the gain check ONCE
@@ -672,7 +710,11 @@ namespace Parsek.Logistics
                 return RejectUndockedStartOrigin(
                     built, anchor, originRec, tree, sourcePathIds, logMode);
 
-            reject = CheckWindowDirections(built, midTreeDockedOrigin, logMode);
+            reject = CheckWindowDirections(allVisits, midTreeDockedOrigin, logMode);
+            if (reject != null)
+                return reject;
+
+            reject = CheckStopsLeaveOrigin(visits, stopStartIndex, midTreeDockedOrigin, originRec, logMode);
             if (reject != null)
                 return reject;
 
@@ -700,17 +742,17 @@ namespace Parsek.Logistics
             if (harvestEngaged && !midTreeDockedOrigin && IsUndockedStartOrigin(originRec))
             {
                 reject = CheckHarvestRefinedUndockedStart(
-                    built, anchor, gainAnchor, gainCheck, originRec, tree, sourcePathIds, logMode);
+                    built, anchor, visits[visits.Count - 1], gainCheck, originRec, tree, sourcePathIds, logMode);
                 if (reject != null)
                     return reject;
                 isHarvestOrigin = true;
             }
 
             List<HarvestCapEntry> harvestCaps = ResolveHarvestCaps(
-                built, stopStartIndex, harvestEngaged, isHarvestOrigin, gainCheck, originRec, logMode);
+                visits, stopStartIndex, harvestEngaged, isHarvestOrigin, gainCheck, originRec, logMode);
 
             return BuildEligibleResult(
-                built, stopStartIndex, anchor, midTreeDockedOrigin,
+                visits, stopStartIndex, anchor, midTreeDockedOrigin,
                 harvestEngaged, isHarvestOrigin, gainCheck, harvestCaps, logMode);
         }
 
@@ -939,20 +981,25 @@ namespace Parsek.Logistics
             bool midTreeDockedOrigin = false;
             if (IsUndockedStartOrigin(originRec))
             {
+                // The origin is the first VISIT: the loop starts at its LAST undock.
                 var orderedWindows = new List<RouteConnectionWindow>(built.Count);
                 for (int i = 0; i < built.Count; i++)
-                    orderedWindows.Add(built[i].Window);
+                    orderedWindows.Add(i == 0 ? VisitLastWindow(built[0]) : built[i].Window);
                 midTreeDockedOrigin =
                     IsSupportedMidTreeDockedOrigin(orderedWindows, tree != null);
                 if (midTreeDockedOrigin)
                 {
+                    RouteConnectionWindow originWindow = VisitLastWindow(built[0]);
                     Diag(logMode,
                         $"RouteAnalysis: mid-tree docked origin resolved " +
-                        $"originWindowSource={built[0].Source?.RecordingId ?? "<none>"} " +
-                        $"window={built[0].Window.WindowId ?? "<none>"} " +
-                        $"dockUT={built[0].Window.DockUT.ToString("R", CultureInfo.InvariantCulture)} " +
-                        $"undockUT={built[0].Window.UndockUT.ToString("R", CultureInfo.InvariantCulture)} " +
-                        $"stops={built.Count - 1}");
+                        $"originWindowSource={VisitLastSource(built[0])?.RecordingId ?? "<none>"} " +
+                        $"window={originWindow.WindowId ?? "<none>"} " +
+                        $"dockUT={originWindow.DockUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                        $"undockUT={originWindow.UndockUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                        $"stops={built.Count - 1}" +
+                        (built[0].Members != null
+                            ? $" originDocks={built[0].Members.Count.ToString(CultureInfo.InvariantCulture)}"
+                            : string.Empty));
                 }
             }
             return midTreeDockedOrigin;
@@ -1036,38 +1083,43 @@ namespace Parsek.Logistics
         {
             for (int i = 0; i < built.Count; i++)
             {
-                PerWindowManifests w = built[i];
-
-                // M3 direction classification (plan D2/D7): an unwitnessed
-                // transport inventory gain (gain with no matching endpoint loss)
-                // fails closed window-locally - stored cargo has no harvested
-                // provenance, so it can never be admitted as a load term. Matching
-                // is by KIND key (2026-09-02 ruling), so a part stock re-serialized
-                // in transit no longer reads as a gain out of nowhere.
-                if (HasUnwitnessedInventoryGain(w.Window, out string inventoryPickupReason))
+                PerWindowManifests visit = built[i];
+                int memberCount = visit.Members?.Count ?? 1;
+                for (int m = 0; m < memberCount; m++)
                 {
-                    // Info, NOT Diag: a silent refusal here cost the operator a
-                    // whole hand-flown session (the Diag below is log-mode-gated
-                    // and was absent from that KSP.log). Rate-limited because the
-                    // Logistics window re-analyses at about 1 Hz while it is open
-                    // and a refusal is a STANDING condition; the key carries the
-                    // window AND the reason, so a CHANGED reason prints at once.
-                    ParsekLog.InfoRateLimited("Route",
-                        $"unwitnessed-inventory|{w.Window.WindowId ?? "<none>"}|{inventoryPickupReason}",
-                        $"RouteAnalysis reject reason: unwitnessed inventory gain " +
-                        $"source={w.Source?.RecordingId ?? "<none>"} " +
-                        $"window={w.Window.WindowId ?? "<none>"} {inventoryPickupReason}",
-                        60.0);
-                    Diag(logMode,
-                        $"RouteAnalysis rejected: unwitnessed inventory gain " +
-                        $"source={w.Source?.RecordingId ?? "<none>"} " +
-                        $"window={w.Window.WindowId ?? "<none>"} {inventoryPickupReason}");
-                    return new RouteAnalysisResult
+                    PerWindowManifests w = visit.Members != null ? visit.Members[m] : visit;
+
+                    // M3 direction classification (plan D2/D7): an unwitnessed
+                    // transport inventory gain (gain with no matching endpoint loss)
+                    // fails closed window-locally - stored cargo has no harvested
+                    // provenance, so it can never be admitted as a load term. Matching
+                    // is by KIND key (2026-09-02 ruling), so a part stock re-serialized
+                    // in transit no longer reads as a gain out of nowhere.
+                    if (HasUnwitnessedInventoryGain(w.Window, out string inventoryPickupReason))
                     {
-                        Status = RouteAnalysisStatus.MixedPickupDelivery,
-                        SourceRecording = w.Source,
-                        ConnectionWindow = w.Window
-                    };
+                        // Info, NOT Diag: a silent refusal here cost the operator a
+                        // whole hand-flown session (the Diag below is log-mode-gated
+                        // and was absent from that KSP.log). Rate-limited because the
+                        // Logistics window re-analyses at about 1 Hz while it is open
+                        // and a refusal is a STANDING condition; the key carries the
+                        // window AND the reason, so a CHANGED reason prints at once.
+                        ParsekLog.InfoRateLimited("Route",
+                            $"unwitnessed-inventory|{w.Window.WindowId ?? "<none>"}|{inventoryPickupReason}",
+                            $"RouteAnalysis reject reason: unwitnessed inventory gain " +
+                            $"source={w.Source?.RecordingId ?? "<none>"} " +
+                            $"window={w.Window.WindowId ?? "<none>"} {inventoryPickupReason}",
+                            60.0);
+                        Diag(logMode,
+                            $"RouteAnalysis rejected: unwitnessed inventory gain " +
+                            $"source={w.Source?.RecordingId ?? "<none>"} " +
+                            $"window={w.Window.WindowId ?? "<none>"} {inventoryPickupReason}");
+                        return new RouteAnalysisResult
+                        {
+                            Status = RouteAnalysisStatus.MixedPickupDelivery,
+                            SourceRecording = w.Source,
+                            ConnectionWindow = w.Window
+                        };
+                    }
                 }
 
                 // Gate fix (a) (plan D4): reject only when NO cargo flowed in
@@ -1081,18 +1133,22 @@ namespace Parsek.Logistics
                 // filter never contend: an empty grapple window was dropped
                 // before origin resolution, so the exempted window here is
                 // always a DOCK window.
+                // A visit (todo A7) is judged by its net cargo; an empty visit at another
+                // vessel was marked a non-stop when another stop remains.
                 if (midTreeDockedOrigin && i == 0)
                     continue;
-                if (!HasAnyCargo(w))
+                if (visit.NonStop)
+                    continue;
+                if (!HasAnyCargo(visit))
                 {
                     Diag(logMode,
-                        $"RouteAnalysis rejected: no delivery or load manifest source={w.Source?.RecordingId ?? "<none>"} " +
-                        $"window={w.Window.WindowId ?? "<none>"}");
+                        $"RouteAnalysis rejected: no delivery or load manifest source={visit.Source?.RecordingId ?? "<none>"} " +
+                        $"window={visit.Window.WindowId ?? "<none>"}");
                     return new RouteAnalysisResult
                     {
                         Status = RouteAnalysisStatus.NoDeliveryManifest,
-                        SourceRecording = w.Source,
-                        ConnectionWindow = w.Window
+                        SourceRecording = visit.Source,
+                        ConnectionWindow = visit.Window
                     };
                 }
             }
@@ -1384,8 +1440,9 @@ namespace Parsek.Logistics
                 FirstHarvestWindow = harvestEngaged ? gainCheck.FirstHarvestWindow : null,
                 Stops = stops,
                 IsMidTreeDockedOrigin = midTreeDockedOrigin,
-                OriginConnectionWindow = midTreeDockedOrigin ? built[0].Window : null,
-                OriginSourceRecording = midTreeDockedOrigin ? built[0].Source : null
+                OriginConnectionWindow = midTreeDockedOrigin ? VisitLastWindow(built[0]) : null,
+                OriginSourceRecording = midTreeDockedOrigin ? VisitLastSource(built[0]) : null,
+                OriginVisitWindows = midTreeDockedOrigin ? VisitWindows(built[0]) : null
             };
         }
 
@@ -1416,7 +1473,9 @@ namespace Parsek.Logistics
                     InventoryLoadManifest = wHasInventoryLoad ? w.LoadInventory : null,
                     EndpointAtDock = w.Window.EndpointAtDock.Value,
                     DockUT = w.Window.DockUT,
-                    SourceRecording = w.Source
+                    SourceRecording = w.Source,
+                    MemberWindows = VisitWindows(w),
+                    MemberSources = VisitSources(w)
                 });
             }
             return stops;

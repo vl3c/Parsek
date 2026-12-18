@@ -855,6 +855,19 @@ Future route analysis produces:
   Round-trip: Yes
 ```
 
+#### 5.5.1 Several docks at one vessel are one stop (todo ROUTES-FINISH-1-0-6 A7)
+
+**AS BUILT 2026-12-18 (branch `claude/project-thread-5g96ul-route-visits`, not flown yet), owner decisions of 2026-12-17, plan `docs/dev/plans/plan-route-repeated-docking.md`.** A player who docks, undocks and docks again at the same vessel in one flight made one stop there, not one per dock. Every dock and undock still records its own `RouteConnectionWindow`; the stop is derived when the route is analysed (`Logistics/RouteVisits.cs`, pure, called from `RouteAnalysisEngine.AnalyzeWindows`), so recordings, windows, stored routes and proof hashes are untouched and no save key changed.
+
+- **A visit.** After the windows are ordered by dock time and the empty claw grabs are dropped, a window joins the visit of the window before it when: (1) it is the same vessel (both endpoint root part ids equal; without a root id on one side, equal target pids AND an endpoint part in common); (2) the same connection kind; (3) the earlier window is complete and undocks before the later docks; (4) the same transport (a transport part in common); (5) no mining that put a routable resource aboard overlaps the gap (one that started before the undock and ran on counts); (6) the vessel is in the same place (same body and surface / orbit flag; a surface vessel within 100 m, the endpoint resolver's radius). No time limit. A dock at another vessel in between ends the visit by adjacency.
+- **Owner rule and fallbacks.** Clauses 1 (other vessel) and 5 (mining) are the owner's rule: only a dock at another vessel, or mining, in between starts a new stop. The others (kind, transport, place, and a same-pid vessel whose identity cannot be confirmed) are engineering fallbacks: the two docks stay two stops, as before, and one Diagnostic line names the reason (`Route visits: not folded window=<id> after=<id> reason=<kind|transport|place|identity|order|mining>`). One summary per analysis: `Route visits: windows=N visits=M folded=K mining=J`.
+- **Cargo and time.** A visit's cargo is the net of its docks per resource and per stored-part kind (`sum(delivery) - sum(load)`): put 100 in and take 40 back is a delivery of 60; take 40 and then put 100 in is also 60; take 100 and give 40 back is a pickup of 60. The stop fires at its FIRST dock, and when it is the last stop the run ends there. Its `ConnectionWindow` (id, endpoint, source recording) is the first dock's; `RouteAnalysisStop.MemberWindows` lists every dock (in memory only).
+- **The proof gates read the docks.** The run-level gain check, the stored-part gain check and the flow closure still read every physical window; the visit list feeds the origin, the "moved nothing" check, the harvest caps and the stops.
+- **The origin.** On a mid-tree docked origin the first VISIT is the origin: the loop starts at its LAST undock (`OriginConnectionWindow` is the last dock, `OriginVisitWindows` all of them). A start-docked (M1) origin is not folded with later docks at the same depot: such a dock stays a pickup or delivery stop at the depot, as before.
+- **A visit that moved nothing** (every dock empty, or put in and taken back in full) is not a stop when the flight has another stop: the empty dock at another vessel is ignored (owner decision 3). A flight whose every visit is empty is refused as before ("No delivery"). The empty visit's docks still pass the stored-part gain check.
+- **A route that goes nowhere.** When every stop is at the vessel the run started docked to (the mid-tree origin's endpoint, or the start-docked depot by its root part id) the analysis refuses with "No delivery", the default-path mirror of the trim path's `every-stop-is-origin`.
+- **Existing routes stay as they are.** A stored route keeps its stops; re-creating it, or trimming it, gives the single stop.
+
 ### 5.6 Choosing where the loop starts and ends (the player's story)
 
 *The game rules of the loop trim, told as the player meets them (owner rulings of 2026-12-12, `docs/dev/plans/plan-route-loop-start-choice.md` section 1; todo ROUTE-LOOP-TRIM). How it is built, the refusals and what is saved: 6.8. The station pauses: 7.2.*
@@ -1203,9 +1216,13 @@ A discard WITHOUT a load - the merge dialog's Discard and Re-Fly discard, the tr
 **Scenario:** Player docks and undocks without transferring delivery cargo.
 **Behavior:** Validation fails. Tooltip: "No resource or inventory transfer detected."
 
+**As built since todo A7 (5.5.1):** only when no dock of the flight moved anything. A dock that moved nothing is absorbed by its visit when the transport docks to the same vessel again, and an empty visit at another vessel is not a stop when the flight has another stop (owner decision 3, 2026-12-17).
+
 ### 10.10 Multiple connection windows in one recording chain
 **Scenario:** Supply Run has dock-transfer-undock-dock-transfer-undock.
 **Behavior:** Validation fails for v1. UI explains that multiple delivery stops were detected and multi-stop route execution is deferred. The player can re-fly or split the mission into one-stop Supply Runs.
+
+**Superseded:** multi-stop delivery shipped in M4a (19.4), so several windows make several stops; since todo A7 (5.5.1) several windows at the SAME vessel in a row make one stop with their net cargo.
 
 ### 10.11 Route dispatch while player is at destination
 **Scenario:** Player at Mun base when delivery arrives.
@@ -1219,7 +1236,7 @@ A discard WITHOUT a load - the merge dialog's Discard and Re-Fly discard, the tr
 **Scenario:** Two routes deliver to the same base on the same scheduler tick. The destination can accept one delivery but not both.
 **Behavior:** v1 processes route events in deterministic FIFO order: `NextDispatchUT`, then route `Id` as a stable tie-breaker. (As implemented, the deterministic order is `RouteStore` commit-list order — see the 10.12 note.) Each route recomputes capacity immediately before its own delivery. The first route may fill the destination, causing the later route to partially deliver or report undelivered cargo. v1 does not reserve shared destination capacity across routes.
 
-**Multi-stop routes (owner ruling 2026-10-25).** Each stop gets its recorded amount. Room at every stop is checked once, at dispatch; a later stop that filled between dispatch and its window (another route, ISRU, the player) takes what fits, the rest is lost and shown as a partial delivery ("Last delivery was partial"). Deliveries are free, so no reservation or re-check is made (todo ROUTE-MULTISTOP-LATER-WINDOW-OVERFLOW).
+**Multi-stop routes (owner ruling 2026-10-25).** Each stop gets its recorded amount (since todo A7, a stop of several docks at one vessel gets their net amount, 5.5.1). Room at every stop is checked once, at dispatch; a later stop that filled between dispatch and its window (another route, ISRU, the player) takes what fits, the rest is lost and shown as a partial delivery ("Last delivery was partial"). Deliveries are free, so no reservation or re-check is made (todo ROUTE-MULTISTOP-LATER-WINDOW-OVERFLOW).
 
 ### 10.14 Linked route partner paused
 **Scenario:** Route A and B linked. Player pauses B.

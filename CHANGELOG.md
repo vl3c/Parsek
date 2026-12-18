@@ -53,6 +53,11 @@ Not released yet.
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 
+### Supply routes
+
+- **Docking several times at one station in a flight now makes one route stop** with the net cargo;
+  a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
+
 ---
 
 ## 1.0.5
