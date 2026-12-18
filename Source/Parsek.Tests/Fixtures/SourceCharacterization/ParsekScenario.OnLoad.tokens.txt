@@ -199,7 +199,9 @@ C:SeedRecorderResourceBaselinesWhenReady
 A:ctx.Phase
 S:"initial-baseline"
 C:SubscribeVesselLifecycleEvents
+A:installBaselineFacilityRetry
 C:CaptureInitialBaseline
+C:StartCoroutine
 A:node
 A:recordings
 A:ctx.Phase

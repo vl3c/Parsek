@@ -111,6 +111,9 @@ namespace Parsek.Tests.SaveRoundTrip
             yield return new FieldSpec(typeof(ContractSnapshot))
                 .Fill("contractNode", () => ContractNode("snap"));
             yield return new FieldSpec(typeof(GameStateBaseline))
+                .NotPersisted("why this capture could not read stock's facility levels; consumed in the same "
+                    + "session by the install baseline's facility retry (TryCompleteDeferredFacilityLevels), "
+                    + "never saved", "facilityLevelsDeferral")
                 .Fill("activeContracts", () => new List<ConfigNode> { ContractNode("a"), ContractNode("b") });
             yield return new FieldSpec(typeof(Milestone))
                 .Fill("UnreadableEventNodes", () => new List<ConfigNode>
