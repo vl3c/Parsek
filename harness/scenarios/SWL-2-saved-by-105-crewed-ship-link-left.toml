@@ -5,7 +5,8 @@ id = "SWL-2-saved-by-105-crewed-ship-link-left"
 # docs/dev/plans/plan-switch-link-old-saves.md rev 2): a game saved by Parsek 1.0.5 whose
 # crewed ship lost its switch link is loaded in a new process; the load-time repair finds the
 # lost link and LEAVES it, because a kerbal is aboard (owner Q2 = C), and touches nothing.
-# AUTHORED 2026-12-18, NEVER FLOWN.
+# AUTHORED 2026-12-18. LIVE-PROVEN 2026-12-18: `2026-12-18_1944` PASS attempt 1 (72 s wall,
+# copy lease on stock-minimal-2, DLL f711df742d9955d0 from the repair branch head 9dd4849c9b).
 #
 # THE HOST `fw24-switch-link-105` is the produced save of FW-24's red run `2026-12-16_2332`
 # (main c56d94b1c6, a 1.0.5-shaped build), harvested `--keep-parsek` from that run's own
@@ -47,7 +48,7 @@ id = "SWL-2-saved-by-105-crewed-ship-link-left"
 # (9) flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Never flown. SWL-2: a new process loads FW-24's produced 1.0.5 save (Kerbal X flown on from the Tracking Station; its committed recording lost the switch link in 1.0.5) at the Space Center; the load-time switch link repair finds the lost link and leaves it because Valentina and Bob are aboard (crew-aboard), writes no link and no save backup."
+description = "LIVE-PROVEN 2026-12-18 (2026-12-18_1944). SWL-2: a new process loads FW-24's produced 1.0.5 save (Kerbal X flown on from the Tracking Station; its committed recording lost the switch link in 1.0.5) at the Space Center; the load-time switch link repair finds the lost link and leaves it because Valentina and Bob are aboard (crew-aboard), writes no link and no save backup."
 instanceProfile = "stock-minimal"
 tags = ["SWL-2", "switch-segment", "split-rule-v4", "cold-load", "old-save", "reload",
         "scene-ksc", "reading-run"]
