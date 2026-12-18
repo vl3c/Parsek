@@ -1,6 +1,25 @@
 # Plan: a time warp delivers every supply route run that came due
 
-Status: PLAN rev 2, 2026-12-16, on main bdf17f1. Not built. Todo ROUTES-FINISH-1-0-6 item A1.
+Status 2026-12-18: still not built; nothing here is redesigned. Three merged changes move what this
+plan reads, and the build reads them as follows:
+- A stop is a VISIT (PR #3297, todo A7, design 5.5.1): consecutive docks at one vessel with no dock
+  elsewhere and no mining between are one `RouteStop` with the net cargo, fired at the visit's FIRST
+  dock. So "one window per stop" below is one window per visit, its instant is that first dock's
+  phase, and a visit's later docks owe nothing; the cursors (`RouteStop.LastFiredCycleIndex`) are
+  per visit already, because the route stores one stop per visit (a route created before that
+  build keeps one stop per dock, and the queue treats it as it stands).
+- The depot origin of a Default-start route with several stops pays for every stop (PR #3296, todo
+  ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY, design 6.5): the dispatch debit of each caught-up run is the
+  whole-run `CostManifest`, now larger on such routes, so R6's per-run origin check (a dry depot
+  holds the run) gates on that total; nothing else in the run queue changes. A route created before
+  that build keeps its stored (short) debit.
+- The epoch-shift time jump no longer turns a loaded station's orbit (PR #3298, todo
+  ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP), so R7's jump no longer holds station routes on a false
+  Moved reading. The forward jump (FF, warp to a time) may still do so: todo
+  FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS; a catch-up lane that crosses it should take the
+  rails warp or check that entry first.
+
+Status as first written: PLAN rev 2, 2026-12-16, on main bdf17f1. Not built. Todo ROUTES-FINISH-1-0-6 item A1.
 Owner rulings of 2026-12-16 are binding (section 1); every question is answered (section 8). Rev 2
 takes in a clean review of rev 1 (section 9). The owner builds it from another account (12-16 13:04Z:
 "the work will be started in the other account, here we just get organized").
@@ -66,7 +85,8 @@ nothing.
 ## 3. Definitions
 
 - A route's RUN k is cycle k of its loop clock (the index `RouteLoopClock.TryGetRouteLoopState`
-  returns). A multi-stop run has one WINDOW per stop, each at that stop's recorded dock phase.
+  returns). A multi-stop run has one WINDOW per stop, each at that stop's recorded dock phase (a
+  stop is a visit since #3297; its dock phase is the visit's first dock).
 - A window's INSTANT is the game UT at which the loop clock, as drawn, reaches that window's dock
   phase in cycle k. It is the moment the ghost docks there (DEL-2), and it is the run's time for every
   check and every row.
