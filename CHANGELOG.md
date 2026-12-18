@@ -38,6 +38,19 @@ Not released yet.
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list; saves from 1.0.5 keep it. (SWITCH-LINK-LOST-AT-COMMIT)
 
+### Installing Parsek into a running career
+
+- **Installing Parsek mid-career keeps what you had:** accepted contracts, building levels,
+  researched tech and the science from each experiment, also after a rewind. (MID-CAREER-INSTALL)
+- **The Timeline shows when Parsek started** in a career it joined later, with the funds, science
+  and reputation you had then.
+- **Loading a save from before Parsek was installed starts Parsek fresh in it,** instead of mixing
+  in the career history recorded after it.
+- **The pre-Parsek backup save stays as it was:** Parsek stays off in it and says so when you
+  load it.
+- **A ship that was already flying before Parsek recorded it** now says so when you try to rewind
+  it or its mission to a launch it never had.
+
 ### Space Center and career
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;

@@ -1579,9 +1579,13 @@ When Parsek needs to prevent the player from interacting with a vessel during a 
 
 ### 12.2 Background Tracks of Existing Vessels
 
-When a pre-existing vessel appears in the physics bubble during recording, Parsek records its trajectory as background data. This serves as anchor reference data for relative-frame positioning, fallback ghost data if the vessel no longer exists at playback time, and validation data to check the vessel is approximately where expected.
+Parsek does not record a vessel outside the recording's tree. A pre-existing vessel (one launched before Parsek was installed, or by another mission) that comes into the physics bubble during a recording gets no trajectory and no recording of its own: the background recorder records only the tree's own members (`RecordingTree.BackgroundMap`: vessels that came from this launch through splits, docks and switch continuations), and has no foreign anchor source.
 
-If the real vessel IS present during playback, Parsek does NOT spawn a ghost for it. The real vessel serves as its own visual presence.
+The one trace such a vessel leaves is as an anchor. On a final approach with no in-tree anchor in range, the active recorder may write a Relative section against the loaded foreign vessel (`ForeignAnchorSelection`; `ForeignAnchorSection.IsForeignAnchored`: `anchorVesselId` set, `anchorRecordingId` empty), naming it by pid with the launch guid kept on the recording's `FOREIGN_ANCHOR` node. Such a section also keeps body-fixed frames, and the non-loop engine, the anchor resolver and the Space Center and map paths draw it from those, so playback never needs the foreign vessel to exist or to be where it was.
+
+No ghost is ever drawn for a vessel Parsek did not record; the real vessel, where it still exists, is its own visual presence.
+
+A pre-existing vessel becomes a recorded one when the player flies it. A Tracking Station Fly, a Space Center marker Fly or a map Switch-To starts a standalone switch continuation recording for it (`SwitchSegmentBuilder.CreateSwitchContinuationSegment` with no parent), recorded as a promotion with no rewind save. That recording, and the tree it roots, have no launch to rewind to; Rewind to Launch and the Mission Rewatch hover say so with `RewindLauncher.FlewBeforeRecordingReason` when the line's start shows no launch (no launch site, a known non-Prelaunch start situation).
 
 ### 12.3 Merge Events with Existing Vessels
 
