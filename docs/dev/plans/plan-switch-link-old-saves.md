@@ -1,7 +1,11 @@
 # Plan: put back the switch link 1.0.5 dropped (old saves)
 
-Status: PLAN rev 1, 2026-12-18, read on main adf18b5. NOT BUILT. Nothing here is built before the
-owner answers section 11: his card of 2026-12-17 "Fix new saves only" stands until then.
+Status: PLAN rev 2, 2026-12-18. Rev 1 (read on main adf18b5) went to the owner; his decision card of
+2026-12-18 17:23Z ("Build the safe repair for games saved by 1.0.5?", answer "Build the safe repair")
+is recorded in section 11 and binds rev 2. Rev 2 rewrites sections 4, 5, 6 and 7 for the safe form
+(a ship whose repair could change a kerbal is skipped on stored data, a Re-Fly offer gate, a save
+backup before the first repair, whole-load gates), marks Q2 option B as broken and section 8 / step 3
+as not decided. Steps 1 and 2 are built on branch `claude/project-thread-5g96ul-switch-link-repair`.
 Todo `SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES` (from the struck `SWITCH-LINK-LOST-AT-COMMIT`); also
 answers `HEAD-KEEPS-SWITCH-LINK-OF-LATER-PIECE` (section 8).
 Starting point: the dropped load repair of PR 3284. Branch `switch-link-at-commit` is deleted; its
@@ -166,79 +170,143 @@ switch continuation.
   `KerbalsModule.cs` (field).
 - InGameTests (5 files): test setup writes only.
 
-## 4. The repair rule
+## 4. The repair rule (rev 2, the safe form)
 
-`SplitParentLinks.RestoreLostSwitchLinks(tree, context, supersedes)`, ported from 1a6272339c with the
-changes marked NEW:
+`LostSwitchLinkRepair.Run(tree, context)` (new file `Source/Parsek/Rewind/LostSwitchLinkRepair.cs`),
+ported from `SplitParentLinks.RestoreLostSwitchLinks` of 1a6272339c with the owner's changes. It is a
+type of its own, called only from `ParsekScenario`, so its references cannot close a cycle in the
+architecture knot (section 9, R16: the dropped version, inside `SplitParentLinks`, raised the semantic
+residue from 123 to 206).
 
 1. Where: inside each of the three tree loads (`ParsekScenario.LoadRecordingTrees`,
    `TryRestorePendingTreeNode`, `TryRestoreActiveTreeNode`), right after
-   `SplitParentLinks.RepairStaleParents` (it needs the hydrated ends and the repaired parent lists)
-   and before anything reads the tree: the optimizer pass, `SwitchSegmentBuilder.RelinkOrphanSegments`,
-   the merge journal finisher, `LoadTimeSweep`, the reaper, the ledger recalculation. All three paths,
-   so a committed tree and its active or pending copy never disagree (R7). An in-session load keeps
-   the committed trees in memory and does not re-read them; it needs nothing.
-2. Which rows: split rule version 4 only (rows of versions 1 to 3 were never affected; their commit
-   took the live copy), no later chain piece, link EMPTY or STALE, exactly one switch continuation at
-   or after the recorded end naming the row as a parent with a child in the tree.
-3. Left alone, with one Info line each (NEW: Info, not the dropped Warn; a refused shape is a designed
-   refusal that repeats on every load, and the log validator reads the WRN surface): a row a supersede
-   row names as replaced (`reason=replaced-by-a-re-fly`); a link that names anything else
-   (`link-names-another-ending`); more than one candidate (`more-than-one`).
-4. Skipped for the whole load, one Verbose line: the load that starts a Re-Fly
-   (`RewindInvokeContext.Pending`: its real supersede rows arrive after the trees); NEW: a tree that
-   an active merge journal names (`ParsekScenario.ActiveMergeJournal` with its marker's tree id, read
-   by `LoadRewindStagingState` before the trees, `ParsekScenario.cs` order 1482 < 2437 < 2706). The
-   finisher completes the merge as 1.0.5 began it; the next load repairs (section 6).
+   `SplitParentLinks.RepairStaleParents` and before anything reads the tree, as in rev 1. The caller
+   (`ParsekScenario.RestoreLostSwitchLinksOnLoad`) builds the context: the supersede rows, the
+   load-level skip reason (rule 4), the committed copy of the tree for an active or pending copy
+   (rule 6) and the backup (rule 7). An in-session load keeps the committed trees in memory and
+   re-reads none of them.
+2. Which rows: split rule version 4, no later chain piece, link EMPTY or STALE, and exactly one
+   switch continuation at or after the recorded end that names the row as a parent and has a child
+   in the tree (rev 1 section 2).
+3. Left alone, one Info line each with the reason, decided again on every load from stored data
+   only (nothing remembered between loads):
+   - `replaced-by-a-re-fly`: a supersede row names the row as replaced.
+   - `more-than-one`: more than one candidate switch continuation (owner Q4 = A).
+   - `link-names-another-ending`: the link names anything else.
+   - `crew-aboard`: the row or a child of its switch continuation carries a kerbal (section 5).
+   - `crew-unknown`: neither snapshot of the row or of that child could be read.
+   - `later-flight-replaced-by-a-re-fly`: a supersede row names the later flight or its tip.
+   - `would-open-a-re-fly`, `re-fly-offer-stays-open`: the offer gate (section 7).
+   - `committed-copy-keeps-it`: an active or pending copy whose committed copy is not linked (rule 6).
+4. Skipped for the whole load, one Verbose line per tree: the load that starts a Re-Fly
+   (`re-fly-starting`, `RewindInvokeContext.Pending`: its real supersede rows arrive after the trees),
+   a load that carries an active Re-Fly session marker (`re-fly-session`), and a load that carries a
+   merge journal (`merge-journal`, section 6). Rev 1 scoped the journal to its tree; rev 2 skips the
+   whole load, which is simpler and a superset. The next load after the session or the merge ends
+   repairs.
 5. Writes only `ChildBranchPointId`, in memory. No file is marked dirty; the next ordinary save
    writes it. A second load finds nothing. One Info line per repaired row with tree, row, old and new
-   link and the branch point UT (InvariantCulture).
-6. Depending on the owner's answers: Q2 option B adds a crew rule (section 5); Q4 option B adds a
-   move of a mis-hung flight (not recommended).
+   link and the branch point UT (InvariantCulture), and one summary line per tree load
+   (`lost switch links: restored=N left=M`, the reasons counted).
+6. An active or pending copy of a committed tree (the committed trees load first) takes exactly the
+   committed copy's answer: a row the committed copy links to the same switch continuation is linked,
+   any other row is left (`committed-copy-keeps-it`). So a committed tree and its copy never disagree
+   (R7). A copy with no committed tree runs the rule itself.
+7. The save is backed up before the first write of a load (section 7.1). A backup that fails stops
+   the repair of that tree with one Warn; nothing is written.
 
-No save format change: the key exists in every format; only a wrong value in a 1.0.5-written row is
-corrected. `docs/dev/design-save-format-policy.md` deletes repairs of pre-1.0 shapes only; this is a
-1.0.5 shape. No `SaveFormat` step, no golden folder. No player-facing message (no new UI rule): the
-changed Missions row, the closed offer and the Kerbals window status are what the player meets.
+No save format change, no `SaveFormat` step, no golden folder (rev 1). No player-facing message.
 
-## 5. Kerbal deaths (owner question Q2)
+### 4.1 The owner's exception to committed-row immutability
 
-`KerbalsModule.ResolveOpenEndedRespawnDeaths` turns a death recorded with stock respawn on into a
-permanent loss when an open-ended hold of the same kerbal starts before the respawn. The lost link
-leaves exactly such a hold on the old row (Aboard, no split handoff), so the crash of the later
-flight reads as permanent today. With the link back the old row's hold ends at the switch, and the
-death is the temporary hold owner ruling S8 gives every respawn-on death: Lost until the respawn,
-then released. The walk is derived on every recalculation, so the change shows on the first load.
-What the roster then does is the existing release rule (`KerbalsModule.PostWalk`, "ApplyToRoster's
-displacement pass deletes the unused stand-in / retires a used one"): the kerbal is Available
-again, a stand-in Parsek hired for his seat is deleted if never flown or shown Retired if flown,
-and kerbals the player hired himself are untouched. Step 1 pins this on a real save; if the walk or
-the roster does anything else, the plan comes back to the owner before step 2.
+Owner rule 2026-12-03: a committed row is organized at its commit and later flying only appends.
+The owner card of 2026-12-18 approves one exception: the load writes the lost link into old committed
+rows once. Recorded in `docs/parsek-flight-recorder-design.md` 14.1 ("What a commit fixes").
 
-Option B of Q2 (he stays lost) is buildable: the repair records which rows it repaired (in memory
-only, set at load), and the walk keeps the 1.0.5 answer for a death whose old row is in that set.
-It costs a second state the walk must carry for ever, and the save then reads differently from the
-same flight flown in 1.0.6.
+## 5. Kerbals (owner Q2 = C)
+
+The owner chose C: a ship whose repair would change any kerbal is not repaired and keeps every
+symptom. No death, roster, ledger or contract change.
+
+What the link changes for a kerbal: `KerbalsModule`'s only reader of the link is
+`ResolveSplitHandoffUT` (`KerbalsModule.Walk.cs`), which ends the row's Aboard / Unknown hold at the
+switch when a child of that switch continuation has a `KerbalAssignment` row for the same kerbal
+(`CollectSplitHandoffs`, keyed by the child's parent branch point). Those rows come from the crew in
+the recording's snapshots (`LedgerOrchestrator.ExtractCrewFromRecording`: ghost snapshot, else vessel
+snapshot, else the EVA kerbal, names reverse-mapped through the crew replacements). So a handoff can
+appear only when the row AND a child of its switch continuation both carry crew.
+
+Built: the conservative form the second opinion recommended. A row is skipped when the row or any
+child of its switch continuation carries crew on stored data (`crew-aboard`: a part `crew` value in
+the vessel or ghost snapshot, an EVA kerbal, a positive start or end crew count, a crew end state),
+or when neither snapshot of one of them was read (`crew-unknown`). The precise form (skip only when
+both sides carry crew, or only when a shared kerbal's later row is Dead or Recovered) is not built:
+it needs the stand-in reverse mapping to match names, and the cost of a miss is a paradox. In
+practice every crewed ship is skipped and uncrewed ships (probes, uncrewed stations) are repaired;
+lane FW-24's Kerbal X (Valentina and Bob aboard) is a skipped ship.
+
+The decision reads stored data only and is made again on every load, so it holds across any number of
+loads: the row keeps its lost link, the walk derives the same holds, a death recorded permanent stays
+permanent.
+
+Q2 option B (repair, but keep the death permanent through an in-memory set of repaired rows) is
+broken and not built: the kerbal walk is re-derived on every recalculation, and after the first save
+the link is stored in the row while the in-memory set is empty on the next load, so the second load
+would bring the kerbal back. A permanent death must never come back (owner safety rule).
 
 ## 6. A merge journal 1.0.5 left mid-merge
 
-`MergeJournalOrchestrator.RunFinisher` (OnLoad, after the trees) drives an interrupted Re-Fly merge
-forward and re-runs `SupersedeCommit.AppendRelations` at phase Supersede and `RebuildSubtree` at
-Tombstone; both recompute the closure, which follows the link (section 3.1). With the link back a
-merge begun by 1.0.5 would supersede the later flight too, which the player's merge never included.
-Rule 4 skips the repair in the journal's tree for that load; the finisher completes the merge as it
-began; the next load repairs, and the supersede rows the merge wrote then exclude the replaced row
-(rule 3). Reachable only when 1.0.5 crashed or was killed inside a merge and the save was loaded by
-the repaired build; pinned by a test per phase.
+Unchanged reason (rev 1): the finisher recomputes the supersede closure, which follows the link. Rev 2
+skips the whole load while a merge journal is present (rule 4); the finisher completes the merge as
+1.0.5 began it, its supersede rows then exclude the replaced row (rule 3), and the next load repairs
+the rest.
 
-## 7. Rewind points (owner question Q3)
+## 7. Rewind points and the Re-Fly offer (owner Q3)
 
-With the link back a stale offer's slot closes, and on the same load `LoadTimeSweep` and
-`RewindPointReaper.ReapOrphanedRPs` delete the rewind point and its quicksave file, as after the
-same flight in 1.0.6. The dropped test `SwitchLinkLoad_RealPoints_OnlyTheStaleOneGoes` showed only
-that point, its slot and its file go on `bdock-relative-recorded` with three real points.
+Owner: the stale offer closes, exactly as after the same flight in 1.0.6; the offer stays open if the
+later flight really did crash. Second opinion: the repair must not open an offer that is not open
+today, and must not change an offer other than closing the stale one.
+
+How an offer is open: `EffectiveState.IsUnfinishedFlight` needs the classifier AND the slot's tip
+`MergeState == CommittedProvisional`; the reaper reaps a point when every slot tip is `Immutable`. The
+link moves the tip of every slot that reaches the row from the row (H) to the tip of the later flight
+(T, `EffectiveState.WalkSlotVessel` over the tree with the link set). A 1.0.6 commit of the later
+flight marks T open (`TreeCommitService.ApplyRewindProvisionalMergeStates`, tip promotion) when the
+classifier qualifies the slot with T's ending; 1.0.5 ran that promotion on the tree without the link,
+so in a 1.0.5 save T is never open. The gate, on stored data:
+
+| H (today) | T | Answer |
+|---|---|---|
+| not open | not open | repair: no offer either side |
+| not open | open | skip, `would-open-a-re-fly` |
+| open | open | repair: the offer stays open and reads the later flight (1.0.6) |
+| open | not open, T ended Landed / Splashed / Recovered / Docked, not a predicted touchdown, no stashed slot in the tree | repair: the stale offer closes (1.0.6's classifier refuses those endings, `stableTerminal`, so its commit left T not open too) |
+| open | not open, any other ending (crashed, orbiting, suborbital, predicted touchdown, none), or a stashed slot in the tree | skip, `re-fly-offer-stays-open`: 1.0.6 would have kept the offer open on T by marking T open at its commit; the repair writes only the link, so the ship keeps today's offer, open on the old row |
+
+So the offer stays open when the later flight crashed (today's offer, on the old row), and closes when
+it landed. Making a crashed later flight's offer read the later flight would need the repair to also
+mark T open (`MergeState`), a write the owner's exception does not cover; it stays an owner question.
+
+When the offer closes, the load-time sweep and `RewindPointReaper.ReapOrphanedRPs` unlist the rewind
+point on the same load (the reaper only removes the point from `REWIND_POINTS` and the slot list).
+Its quicksave file is deleted later by `ParsekFileCollector`, and only once no save file in the save
+folder (`*.sfs`, `Backup/*.sfs`) names the point; the backup of section 7.1 names it, so the file
+stays as long as the backup does.
+
+### 7.1 The backup (owner: "Save backed up first")
+
+Before the first link of a load is written, every top-level `*.sfs` of the save folder (persistent.sfs
+and any quicksave or named save: Parsek cannot tell which file the load read) is copied to
+`<name>.pre-switch-link-repair.sfs` beside it, with `FileIOUtils.SafeWriteBytes` (temp file and
+rename). An existing backup is never overwritten, a backup file is never itself backed up, and a load
+that repairs nothing copies nothing. One Info line names each file written and the folder. The backup
+is a save file of the folder, so the stock load dialog lists it and the file collector keeps every
+recording and rewind point file it names.
 
 ## 8. HEAD-KEEPS-SWITCH-LINK-OF-LATER-PIECE (rows before version 4)
+
+Rev 2: NOT DECIDED. Q5 was not asked on the 2026-12-18 card; step 3 is not built and the todo stays
+open.
 
 On `interbody-route-recorded` (committed 2026-09-02, split rules 1 to 3) a switch continuation names
 the chain head ffffab0a; `RepairStaleParents` re-points it to the tail cc8ec5e4 on load, but the
@@ -276,9 +344,18 @@ clear H's. Only `interbody-route-recorded` of the 56 fixtures may change.
 | R14 | The fix ships while the mis-hang keeps adding ambiguous rows | step 1 pins the mis-hang on an unrepaired save; step 2 shows a fly-on after the repair hangs under the later flight |
 | R15 | Log noise | one Info per row per load; `RepairsLogOnceAndAtInfo` asserts the level and count |
 
+| R16 | The repair's references raise the architecture knot's residue (the dropped version, inside `SplitParentLinks`, gave 206 against the bound 123 on 1a6272339c, CI run 50121599914: `SplitParentLinks` sits in the knot and is not a cut type, so its new outgoing references, unlike a cut type's, stay in the replayed residue graph and can join two of its components) | the rule lives in its own type that only `ParsekScenario` (a cut type) calls; `test_semantic.test_the_semantic_residue_ratchet` on the built DLL |
+| R17 | A kerbal's fate changes, now or on a later load | crewed row skipped on the fw24 save on two loads in a row, the link and the kerbal walk's answer unchanged |
+| R18 | An offer opens, or one closes that 1.0.6 would keep open | the section 7 table, one cell per row; the bdock probe landed (closes, point unlisted) and crashed (stays open) |
+| R19 | The save is not backed up, backed up twice, or a backup overwritten | backup written once before the first repair, not on a second load, not when nothing is repaired, an existing backup kept |
+
 ## 10. Steps (one PR each)
 
 ### Step 1: pin today's answers (test-only, no behaviour change)
+
+Rev 2: built in the same branch as step 2, as characterization tests that run first on the
+unrepaired shapes (the reader digest is narrowed to the readers the owner's answers name: the
+Re-Fly offer and the rewind point, the Missions row, the watch hand-over, the leaf and spawn gates).
 
 - Bring back `Fixtures/SwitchLink105/fw24` from 1a6272339c with its split rule pin rows and layout
   sweep entry.
@@ -308,6 +385,8 @@ clear H's. Only `interbody-route-recorded` of the 56 fixtures may change.
 
 ### Step 3: the head link of pre-version-4 chains (only if Q5 is A)
 
+Rev 2: not decided (Q5 not asked); not built.
+
 - `SplitParentLinks.MoveHeadSwitchLinkToTail` per section 8, called right after `RepairStaleParents`.
 - Tests: `interbody-route-recorded` (Missions row ends at 52566569, readers digest as section 3.1);
   the fixture sweep changes only that fixture; the rule leaves a head whose tail has its own later
@@ -321,6 +400,24 @@ and SWL-1 from PR 3284. Optional new lane after step 2: stage FW-24's 1.0.5 save
 `lost switch link restored` line, no WRN line, and the probe absent from Unfinished Flights.
 
 ## 11. Owner questions
+
+### Answers (owner decision card 2026-12-18 17:23Z, "Build the safe repair", binding)
+
+- Q1 = B: repair games saved by 1.0.5, once, on load, with the save backed up first.
+- Q2 = C: a ship whose repair would change any kerbal is skipped (one Info line) and keeps today's
+  symptoms. No death, roster, ledger or contract change. Built in the conservative form (section 5).
+  Option B is broken (section 5) and was not offered.
+- Q3: the stale offer closes as in 1.0.6 and the reaper handles the rewind point as after the same
+  flight in 1.0.6; the offer stays open if the later flight crashed (section 7).
+- Q4 = A: more than one candidate: repair nothing on that ship, one line.
+- Q5: not asked. Step 3 / section 8 not decided, not built.
+- "Writes the link into old committed rows once, on load": approved as an exception to the owner rule
+  of 2026-12-03 (section 4.1).
+- Owner safety rules that always bind: no time-travel paradox (a kerbal recorded permanently dead
+  never comes back), never retroactively reduce earned value, Re-Fly is the only place past events
+  get rewritten.
+
+### The questions as asked (rev 1)
 
 Q1. Repair games saved by 1.0.5 at all?
 In a game saved by Parsek 1.0.5, a ship from a saved mission that you flew on again (Tracking
