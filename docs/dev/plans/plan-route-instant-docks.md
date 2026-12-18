@@ -1,6 +1,22 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
-Status: PLAN rev 2, 2026-12-17 (rev 1 2026-12-13 on main 5bbe8f6). PAUSED until the owner says go
+Status 2026-12-18: still PAUSED; nothing here is redesigned. Since rev 2, PR #3297 (todo
+ROUTES-FINISH-1-0-6 A7, design 5.5.1, `plan-route-repeated-docking.md`) made a stop a VISIT:
+consecutive docks at one vessel are one stop with the net cargo, fired at the visit's first dock, and
+an empty visit at another vessel is not a stop (owner decision 3 of 2026-12-17; the ship still docks
+there as flown). What that changes here, when the work resumes:
+- The step 1a reader (unmerged branch) lists "every stop's window"; a stop's window is now only the
+  visit's FIRST dock, so the later docks of a middle visit (`RouteAnalysisStop.MemberWindows`) and the
+  ignored empty dock must still be listed (the reader's other source,
+  the source path's complete windows, may already cover them; pin it with a test). Each of them is a docked stay inside the run and, by O7, is
+  skipped like any other; the flight between a visit's undock and its re-dock is flight time and is
+  kept. The 9.1 note that "a Default analysis keeps an empty docking-port window as a stop" is the
+  pre-#3297 reading.
+- A last stop of several docks ends the run at its FIRST dock, so its later docks are outside the
+  run and hold no stay.
+- Depot debit: PR #3296 (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY) charges a Default depot origin for
+  every stop's delivery; instant docks change no amount, so nothing here depends on it.
+Status as first written: PLAN rev 2, 2026-12-17 (rev 1 2026-12-13 on main 5bbe8f6). PAUSED until the owner says go
 (2026-12-16 22:15Z); built from the owner's other account (todo `ROUTES-FINISH-1-0-6` A4). Todo
 `ROUTE-DOCKED-TIME-IN-RUN`. Owner rulings of 2026-12-13 and 2026-12-16 are binding (section 1).
 Step 1a BUILT 2026-12-13 but NOT MERGED: it lives only on branch `claude/project-thread-y3qgsm`
@@ -252,8 +268,8 @@ Which stays are listed. The analysis' own windows (the source path recordings' c
 plus every stop's window, deduplicated by window id) whose dock is at or after the run's start and
 whose undock is before the run's end (1 ms slack). The last stop (its dock IS the run's end) and a
 start depot or mid-tree origin (its undock IS the run's start) are outside. A dock where the route
-moves no cargo is listed: a Default analysis keeps an empty docking-port window as a stop
-(`StopIndex` set, `cargo=no`), a Stop start drops it and the analysis drops an empty claw window
+moves no cargo is listed: a Default analysis kept an empty docking-port window as a stop
+(`StopIndex` set, `cargo=no`; before #3297, see the status at the top), a Stop start drops it and the analysis drops an empty claw window
 (`StopIndex=-1`). A window reaching across one end of the run is listed as `straddles-run-start` /
 `straddles-run-end`.
 

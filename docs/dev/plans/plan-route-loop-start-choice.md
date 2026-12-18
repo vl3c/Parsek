@@ -2,6 +2,17 @@
 
 Status: PLAN rev 3, 2026-12-12, on main d7d79fd. Owner rulings of 2026-12-12 are binding (section 1).
 Progress: DONE 2026-12-17. Steps A to D merged (#3179, #3184, #3193, #3204), the start-station pause (R14) #3202, the dropped-stop render #3211, the depot-start fix #3222, Step E lanes #3233 (RVR-24, RVR-25, MINE-16 green; LSD-5 not green, todo ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP), Step F docs #3212 and PDFs #3223 / #3237, the window as legs (R15) #3236. Owed lanes moved to todo ROUTES-FINISH-1-0-6 (B1, B4, B11); the follow-up is `plan-route-instant-docks.md`. Index: `docs/dev/supply-routes-index.md`.
+Status 2026-12-18: still DONE; two later merges change what parts of it read, and nothing here is
+redesigned. (1) PR #3297 (todo ROUTES-FINISH-1-0-6 A7, design 5.5.1): a trim start or end, a
+harvest start and a Trim window row name a whole STOP, which is a visit (consecutive docks at one
+vessel); a stop start takes the start stop's net load and the loop begins at its LAST undock, an end
+keeps every dock of its stop, and the window draws one docked row per stop (R15's "docked row at each
+stop a leg leaves again" is per visit). A stored trim still names one window id, and any dock of a
+stop names the whole stop. (2) PR #3296 (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY, design 6.5): the
+provenance clamp of section 2.3 also pays a DEFAULT-start route's docked depot origin over every stop,
+with two differences: its origin pool is the cargo aboard at the first stop's first dock less the
+plausible harvest before it, and each delivery draws on pickups and harvest before that pool (origin
+last); the stop start keeps the origin-first order of R2.
 Analysis for the owner: https://claude.ai/artifact/HHP4D7sHptsDWPVVtrzr9M
 
 ## 0. Problem
