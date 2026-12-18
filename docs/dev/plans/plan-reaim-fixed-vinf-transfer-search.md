@@ -1,7 +1,9 @@
 # Plan: re-aim to eccentric targets (Moho, Eeloo) - the fixed v-infinity search, measured
 
-Status 2026-12-18: steps 1 and 2 BUILT (branch `claude/project-thread-9z85s3`), with the in-game
-20-window cell step 3 needs; step 3 owes a flight of lane M2-periodicity-solver. Todo entry
+Status 2026-12-18: steps 1, 2 and 3 DONE (branch `claude/project-thread-9z85s3`, PR #3308). Step 3
+flew M2-periodicity-solver green (20 of 20 loop windows on the planet for Moho and Eeloo, none
+banded) and V11A / V12A / V13A green with their armed tokens unmoved; the band constants are now
+documented as a fallback width. Step 4 stays unbuilt. Todo entry
 REAIM-ECCENTRIC-FIXED-VINF-SEARCH, which also records where the build departed from this plan.
 
 Short answer: the measurement does not support building the fixed v-infinity transfer search. It
