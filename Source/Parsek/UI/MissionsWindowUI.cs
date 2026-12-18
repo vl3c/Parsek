@@ -252,23 +252,22 @@ namespace Parsek
         private string loopPeriodEditText = "";
         private Rect loopPeriodEditRect;
 
-        // Per-frame cache of the derived mission read model (structure + through-line
-        // view) keyed by tree id. OnGUI fires several times per frame (Layout, Repaint,
-        // input events) and multiple missions can target the same tree, so without this
-        // the two builders ran 6-12 times per frame for unchanged trees. The cache is
-        // cleared whenever a new frame starts, so it always reflects the current trees
-        // (no invalidation logic, no staleness) and the Layout and Repaint passes of one
-        // frame see identical data.
+        // Cache of the derived mission read model (structure + through-line view) keyed by
+        // tree id. OnGUI fires several times per frame and every mission row asks for it, so it
+        // is kept across frames and dropped only when what it is built from moves
+        // (RefreshMissionCachesForFrame, MissionViewCacheKey); the Layout and Repaint passes of
+        // one frame always see identical data. missionViewCacheFrame is the last frame that
+        // checked the key.
         private readonly Dictionary<string, (MissionStructure structure, MissionThroughLineView view)>
             missionViewCache =
                 new Dictionary<string, (MissionStructure structure, MissionThroughLineView view)>();
         private int missionViewCacheFrame = -1;
 
-        // Per-frame cache of the composition-over-time trees (one list of root nodes per tree id),
-        // built from the same MissionStructure. Cleared alongside missionViewCache each frame.
-        // M-MIS-8: per-frame caches for the cross-tree partner-journey affordance - the derived
-        // dock links per mission tree, and each link's journey leg ids (keyed by link id).
-        // Cleared together with missionViewCache on the first lookup of a new frame.
+        // Cache of the composition-over-time trees (one list of root nodes per tree id), built
+        // from the same MissionStructure and dropped with missionViewCache.
+        // M-MIS-8: caches for the cross-tree partner-journey affordance - the derived dock links
+        // per mission tree, and each link's journey leg ids (keyed by link id). Dropped with
+        // missionViewCache.
         private readonly Dictionary<string, List<ForeignDockLink>> foreignLinksCache =
             new Dictionary<string, List<ForeignDockLink>>();
         private readonly Dictionary<string, List<string>> journeyLegsCache =
@@ -282,8 +281,8 @@ namespace Parsek
         // pass. DockEventGraphCache itself is signature-gated (it rebuilds only when the
         // committed topology moves) but recomputing that signature per row would still allocate;
         // this reference memo makes a naming lookup a pure dictionary hit. The description memo
-        // is keyed by (tree id, interval key) - the whole row identity - and clears with the
-        // other per-frame caches in GetMissionView.
+        // is keyed by (tree id, interval key) - the whole row identity - and is dropped with
+        // missionViewCache.
         private DockEventGraph dockEventGraphCache;
         private int dockEventGraphCacheFrame = -1;
         private readonly Dictionary<string, string> dockPartnerTextCache =
@@ -338,9 +337,9 @@ namespace Parsek
         private List<MissionChapterEntry> currentChapters;
         private Dictionary<string, int> currentChapterAnchors;
 
-        // Per-frame cache of the T2.2 flattened per-vessel rows, keyed by TREE id (derived from
-        // the composition roots, so every Mission over one tree shares them). Cleared alongside
-        // missionViewCache on the first lookup of a new frame.
+        // Cache of the T2.2 flattened per-vessel rows, keyed by TREE id (derived from the
+        // composition roots, so every Mission over one tree shares them). Dropped with
+        // missionViewCache.
         // Cross-frame: keyed on RecordingStore.StateVersion + the missions' names, so a
         // steady frame reads it and computes nothing (MissionVesselNaming.Cache).
         private readonly MissionVesselNaming.Cache vesselNamingCache = new MissionVesselNaming.Cache();
@@ -425,10 +424,10 @@ namespace Parsek
         private static readonly GUIContent ChapterIncludeCheckboxContent =
             new GUIContent("", MissionPresentation.ChapterIncludeCheckboxTooltip);
 
-        // Per-frame cache of the header summary-line facts (T1.1), keyed by TREE id: the facts are
-        // derived from the tree's read models only (span, vessel count, crew union, terminal word),
-        // never from a Mission's selection, so every Mission over one tree shares them. Cleared
-        // alongside missionViewCache on the first lookup of a new frame.
+        // Cache of the header summary-line facts (T1.1), keyed by TREE id: the facts are derived
+        // from the tree's read models only (span, vessel count, crew union, terminal word), never
+        // from a Mission's selection, so every Mission over one tree shares them. Dropped with
+        // missionViewCache.
         private readonly Dictionary<string, MissionPresentation.MissionSummaryFacts> summaryFactsCache =
             new Dictionary<string, MissionPresentation.MissionSummaryFacts>();
 
@@ -567,12 +566,12 @@ namespace Parsek
         /// <summary>
         /// The flattened per-vessel rows for a tree, for the automation-only
         /// <c>UiAction op=select</c> seam op: the SAME list the draw pass reads, through the
-        /// same per-frame cache, so the rows the op writes inclusion for are the rows the
-        /// capture beside it photographs.
+        /// same cache, so the rows the op writes inclusion for are the rows the capture beside
+        /// it photographs.
         ///
-        /// <para>Safe from outside a draw pass: the cache behind it is keyed on
-        /// <c>Time.frameCount</c> and the first lookup in a new frame rebuilds, so a caller
-        /// in <c>Update</c> gets this frame's rows rather than the previous frame's.</para>
+        /// <para>Safe from outside a draw pass: the first lookup in a new frame checks what the
+        /// cache was built from (MissionViewCacheKey) and rebuilds when it moved, so a caller in
+        /// <c>Update</c> gets current rows.</para>
         /// </summary>
         internal List<MissionVesselRow> VesselRowsForTesting(RecordingTree tree)
             => tree == null || string.IsNullOrEmpty(tree.Id)

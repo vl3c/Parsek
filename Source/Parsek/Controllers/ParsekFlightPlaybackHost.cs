@@ -1906,6 +1906,7 @@ namespace Parsek
                 var spawnResult = GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
                     rec, isActiveChainMember: false, treeContext: null,
                     liveSameLaunchVesselPresent);
+                passTimer.MarkEndSpawn();
 
                 var chainSuppressed = host.activeGhostChains != null
                     ? GhostPlaybackLogic.ShouldSuppressSpawnForChain(host.activeGhostChains, rec)

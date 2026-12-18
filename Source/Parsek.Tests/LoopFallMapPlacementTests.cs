@@ -347,5 +347,92 @@ namespace Parsek.Tests
             int slideAt = slideHelper.IndexOf("TryComputeTailSlideWorldPosition(", StringComparison.Ordinal);
             Assert.True(turnAt >= 0 && slideAt > turnAt, "the slide end is turned before the slide is computed");
         }
+
+        // ---- the flight map's per-launch overlap copies (todo LOOP-MAP-FLIGHT-OVERLAP-MARKER-UNTURNED) ----
+
+        // The resolver's tail helpers read a headless body as missing (see above), so the cell
+        // reads what the copy's placement asked the planet turn for: the turn the Tracking
+        // Station's overlap marker asks for, where the unturned call asked for none.
+        [Fact]
+        public void FlightOverlapCopy_OnALoopedCrashTail_AsksForTheTrackingStationsTurn()
+        {
+            Recording rec = Crash();
+            var committed = new List<Recording> { rec };
+            var requested = new List<double>();
+            GhostMapPlacementResolver resolver = Resolver(FakeTurn(requested));
+            var cache = new LoopTurnBackBodiesCache();
+            cache.BeginFrame();
+
+            // The copy's head is drawn at 250 while the live clock reads 7450.
+            int cached = -1;
+            ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
+                resolver, committed, 0, 250.0, 7450.0, GhostPlaybackLogic.LoopUnitSet.Empty, cache,
+                ref cached, out GhostMapPlacementResolver.GhostMapPlacement flight);
+            Assert.Equal(new List<double> { -7200.0 }, requested);
+            Assert.Contains(logLines, l => l.Contains("[TrackingStation]")
+                && l.Contains("loop tail turned with the planet") && l.Contains("rec=loop-crash")
+                && l.Contains("shiftSeconds=-7200.00"));
+
+            // The Tracking Station's overlap marker: the same resolver with the turn-back of the
+            // sample seam's offset asks for the same turn and lands on the same answer.
+            requested.Clear();
+            LoopTurnBack tsTurnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                0, 7450.0, 250.0, committed, GhostPlaybackLogic.LoopUnitSet.Empty, cache);
+            Assert.True(tsTurnBack.IsActive);
+            int tsCached = -1;
+            resolver.TryResolve(rec, 0, 250.0, 0.0, ref tsCached,
+                out GhostMapPlacementResolver.GhostMapPlacement ts, tsTurnBack);
+            Assert.Equal(new List<double> { -7200.0 }, requested);
+            Assert.Equal(ts.Source, flight.Source);
+            Assert.Equal(ts.Refusal, flight.Refusal);
+            Assert.Equal(ts.WorldPos.x, flight.WorldPos.x);
+            Assert.Equal(ts.WorldPos.y, flight.WorldPos.y);
+            Assert.Equal(ts.WorldPos.z, flight.WorldPos.z);
+
+            // The call the flight copy made before (no turn-back) asks for no turn.
+            requested.Clear();
+            int plainCached = -1;
+            resolver.TryResolve(rec, 0, 250.0, 0.0, ref plainCached, out _);
+            Assert.Empty(requested);
+
+            // A copy on the live clock (no offset) is not turned either.
+            int liveCached = -1;
+            ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
+                resolver, committed, 0, 250.0, 250.0, GhostPlaybackLogic.LoopUnitSet.Empty, cache,
+                ref liveCached, out _);
+            Assert.Empty(requested);
+
+            // No recording at the index: refused, nothing asked.
+            int missingCached = -1;
+            Assert.False(ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
+                resolver, committed, 3, 250.0, 7450.0, GhostPlaybackLogic.LoopUnitSet.Empty, cache,
+                ref missingCached, out GhostMapPlacementResolver.GhostMapPlacement missing));
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.RecordingNull, missing.Refusal);
+            Assert.Empty(requested);
+        }
+
+        [Fact]
+        public void FlightOverlapMarker_ResolvesItsHeadThroughTheTurnedHelper_AtTheLiveUT()
+        {
+            string markers = ReadSource("Source", "Parsek", "Controllers", "ParsekFlightMapMarkers.cs");
+            string draw = System.Text.RegularExpressions.Regex.Replace(
+                MethodBody(markers, "private bool DrawOneOverlapInstanceMarker("), @"\s+", " ");
+            Assert.Contains("TryResolveOverlapInstanceHead( placementResolver, committed, recordingIndex, headUT, currentUT,", draw);
+            Assert.DoesNotContain("TryComputeGhostWorldPosition(", draw);
+            string helper = System.Text.RegularExpressions.Regex.Replace(
+                MethodBody(markers, "internal static bool TryResolveOverlapInstanceHead("), @"\s+", " ");
+            Assert.Contains("GhostPlaybackLogic.ResolveSampleLoopTurnBack( recordingIndex, liveUT, headUT, committed, units, turnBackCache)", helper);
+
+            // Both overlap call sites hand the frame's live UT over.
+            Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(
+                System.Text.RegularExpressions.Regex.Replace(markers, @"\s+", " "),
+                @"DrawOneOverlapInstanceMarker\( ?kvp\.Key, committed, \w+, \w+, currentUT\)").Count);
+
+            // The Tracking Station's twin turns its copy by the same call.
+            string ts = System.Text.RegularExpressions.Regex.Replace(
+                MethodBody(ReadSource("Source", "Parsek", "Controllers", "ParsekTrackingStation.cs"),
+                    "private bool DrawOneTsOverlapInstanceMarker("), @"\s+", " ");
+            Assert.Contains("GhostPlaybackLogic.ResolveSampleLoopTurnBack( recordingIndex, currentUT, headUT, committed,", ts);
+        }
     }
 }

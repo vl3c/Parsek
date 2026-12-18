@@ -1109,6 +1109,17 @@ namespace Parsek.Tests
             };
         }
 
+        // The depot a shuttle starts docked to: another vessel than Endpoint(), so a
+        // route from it to Endpoint() goes somewhere (todo A7: a run whose every stop is
+        // at the origin vessel is refused).
+        private static RouteEndpoint DepotEndpoint()
+        {
+            RouteEndpoint e = Endpoint();
+            e.VesselPersistentId = 8001;
+            e.Latitude = 5.0;
+            return e;
+        }
+
         private static string BuildPayloadHash(string partName)
         {
             ConfigNode storedPart = new ConfigNode("STOREDPART");
@@ -2402,6 +2413,24 @@ namespace Parsek.Tests
             }
         }
 
+        // catches (todo A7): three pickups at ONE depot are one stop loading the sum, at
+        // the first dock, while the gain check still reads every physical window's load.
+        [Fact]
+        public void AnalyzeTree_MultiPickupAtOneDepot_OneStopLoadingTheSum()
+        {
+            RecordingTree tree = BuildThreePickupTree(oneDepot: true);
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
+
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Equal(150.0, stop.ResourceLoadManifest["Ore"], 6);
+            Assert.Null(stop.ResourceDeliveryManifest);
+            Assert.Equal(100.0, stop.DockUT);
+            Assert.Equal(3, stop.MemberWindows.Count);
+            Assert.Equal("pickup-300", stop.MemberWindows[2].WindowId);
+        }
+
         // catches (D2, no-regression): a SINGLE-window run analyzing differently
         // than pre-M4. The scalar fields must be unchanged (a single-stop build
         // is byte-identical) and Stops must carry exactly one entry mirroring the
@@ -2573,7 +2602,7 @@ namespace Parsek.Tests
         // holds 100 (the first two pickups), so the gain check sees a 100 gain
         // that is covered only when ALL THREE loads sum (150). Complete run
         // manifests so the harvest check engages.
-        private static RecordingTree BuildThreePickupTree()
+        private static RecordingTree BuildThreePickupTree(bool oneDepot = false)
         {
             var root = new Recording
             {
@@ -2613,6 +2642,19 @@ namespace Parsek.Tests
                     OrePickupWindowAt(300.0, dockTransport: 100.0, undockTransport: 150.0, pickup: 50.0)
                 }
             };
+            if (!oneDepot)
+            {
+                // Three depots: each pickup at its own vessel (todo A7: pickups at one
+                // vessel in a row are one stop).
+                for (int i = 1; i < merge.RouteConnectionWindows.Count; i++)
+                {
+                    RouteConnectionWindow w = merge.RouteConnectionWindows[i];
+                    w.TransferTargetVesselPid = (uint)(9001 + i);
+                    RouteEndpoint e = w.EndpointAtDock.Value;
+                    e.VesselPersistentId = (uint)(9001 + i);
+                    w.EndpointAtDock = e;
+                }
+            }
             var tree = new RecordingTree
             {
                 Id = "tree-tp",
@@ -2814,6 +2856,8 @@ namespace Parsek.Tests
                     BuildDeliveryWindowAt("delivery", 300.0, 360.0)
                 }
             };
+            source.RouteConnectionWindows[0].EndpointAtDock = DepotEndpoint();
+            source.RouteConnectionWindows[0].TransferTargetVesselPid = 8001;
             var tree = new RecordingTree
             {
                 Id = "tree-shuttle",
@@ -2929,7 +2973,7 @@ namespace Parsek.Tests
                         UndockEndpointResources = OreAmount(0.0),
                         DockTransportResources = OreAmount(0.0),
                         UndockTransportResources = OreAmount(80.0),
-                        EndpointAtDock = Endpoint(),
+                        EndpointAtDock = DepotEndpoint(),
                         TransferEndpointSituation = 1
                     }
                 }

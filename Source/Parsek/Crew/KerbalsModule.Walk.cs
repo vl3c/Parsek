@@ -137,7 +137,8 @@ namespace Parsek
                     rawCrewRecordings,
                     rawCrewMembers,
                     loopingChainIds.Count)
-                + " walkClockUT=" + FormatClockUT(walkClockUT));
+                + " walkClockUT=" + FormatClockUT(walkClockUT)
+                + TakeCrewNameCacheCounts());
 
             int closureRows = CollectRecoveryClosures(actions, recoveryClosures);
             if (closureRows > 0)
@@ -449,12 +450,9 @@ namespace Parsek
                     && (double.IsNaN(existing.DeathRespawnUT) || deathRespawnUT > existing.DeathRespawnUT))
                     existing.DeathRespawnUT = deathRespawnUT;
                 existing.LatestRowStartUT = LaterRowStartUT(existing.LatestRowStartUT, meta.StartUT);
-                ParsekLog.Verbose(Tag,
-                    $"Reservation extended: '{name}' endUT->{existing.ReservedUntilUT:F1} " +
-                    $"(permanent={existing.IsPermanent})" +
-                    (double.IsNaN(existing.DeathRespawnUT)
-                        ? ""
-                        : $" respawnUT={FormatClockUT(existing.DeathRespawnUT)}"));
+                int extendedRows;
+                extendedRowCounts.TryGetValue(name, out extendedRows);
+                extendedRowCounts[name] = extendedRows + 1;
             }
             else
             {
@@ -798,6 +796,8 @@ namespace Parsek
         /// </summary>
         public void PostWalk()
         {
+            LogExtendedReservations();
+
             // Permanent-loss state is derived from the current reservation walk, not
             // sticky historical state. Rebuild it each pass from the current timeline.
             foreach (var slot in slots.Values)
@@ -955,6 +955,37 @@ namespace Parsek
                 + (provisional ? " provisional=True" : "")
                 + " walkClockUT=" + FormatClockUT(walkClockUT)
                 + " nextReleaseUT=" + FormatClockUT(nextReservationReleaseUT));
+        }
+
+        /// <summary>
+        /// One line per kerbal whose reservation later rows of this walk extended, with the
+        /// merged reservation as the rows left it (the reserved-until UT only grows, so the
+        /// line says what the last per-row line used to), then forgets the counts.
+        /// </summary>
+        private void LogExtendedReservations()
+        {
+            if (extendedRowCounts.Count == 0)
+                return;
+            foreach (var kvp in reservations)
+            {
+                if (!ParsekLog.WritesVerbose)
+                    break;
+                int rows;
+                if (!extendedRowCounts.TryGetValue(kvp.Key, out rows))
+                    continue;
+                ParsekLog.Verbose(Tag, FormatReservationExtended(kvp.Key, kvp.Value, rows));
+            }
+            extendedRowCounts.Clear();
+        }
+
+        internal static string FormatReservationExtended(string name, KerbalReservation reservation, int rows)
+        {
+            return $"Reservation extended: '{name}' endUT->{reservation.ReservedUntilUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                $"(permanent={reservation.IsPermanent})" +
+                (double.IsNaN(reservation.DeathRespawnUT)
+                    ? ""
+                    : $" respawnUT={FormatClockUT(reservation.DeathRespawnUT)}") +
+                " rows=" + rows.ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>

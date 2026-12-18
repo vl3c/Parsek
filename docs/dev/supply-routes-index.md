@@ -19,8 +19,9 @@ Last verified: 2026-12-17 against main d1e14ec.
   catch-up (A1), instant docks (A4), and the two postponed trim features (C5: cutting waiting time
   out of a loop, routes that qualify only once trimmed).
 - Not started: two-station routes locked to the destination (C3), the test lanes of section B.
-- Planned, not built: repeated docks at one stop folded into one stop (A7; plan
-  `plan-route-repeated-docking.md`, every owner question answered 2026-12-17).
+- Built 2026-12-18, not flown: repeated docks at one stop folded into one stop (A7; plan
+  `plan-route-repeated-docking.md` PRs 0 to 4 on branch `claude/project-thread-5g96ul-route-visits`; PR 5, the fixture and lane,
+  needs the PC; PR 6, the depot origin debit, is its own entry).
 
 ## 2. Documents
 
@@ -45,7 +46,7 @@ Plans:
 | `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered, NOT built (owner's other account). Todo A1. |
 | `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the owner says go. Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged. Todo `ROUTE-DOCKED-TIME-IN-RUN`. |
 | `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers moved to `ROUTES-FINISH-1-0-6` B1, B4, B11. |
-| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), analysis and plan, the owner's four answers in its section 7, NOT built. Todo A7. |
+| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), analysis and plan, the owner's four answers in its section 7. PRs 0 to 4 BUILT 2026-12-18 on branch `claude/project-thread-5g96ul-route-visits`, not flown; PR 5 (fixture and lane) owed on the PC; PR 6 separate. Todo A7. |
 | none yet | C3 two-station routes locked to the destination; the section B lanes. |
 
 Done plans and research (history only): `docs/dev/done/plans/plan-logistics-*.md`,

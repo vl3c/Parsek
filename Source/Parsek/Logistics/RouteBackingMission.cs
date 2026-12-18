@@ -2025,7 +2025,11 @@ namespace Parsek.Logistics
                     $"(dockUT={(last != null ? last.RecordedDockUT.ToString("R", ic) : "<null>")}) -> nothing trimmed");
                 return result;
             }
-            HashSet<string> transporterLine = CollectAncestorRecordingIds(tree, lastDock.ParentRecordingIds);
+            // At a two-parent dock (the transport docking back into a vessel of the tree, a
+            // re-dock at a stop included) only the transport's parent is on its line, so the
+            // station's leg between the undock and the re-dock is found as the station's.
+            HashSet<string> transporterLine = ResolveTransporterLine(tree, last.RecordedDockUT, out int unresolvedMerges)
+                ?? new HashSet<string>(StringComparer.Ordinal);
 
             int resolved = 0;
             int unresolved = 0;
@@ -2092,7 +2096,8 @@ namespace Parsek.Logistics
                 $"resolved={resolved.ToString(ic)} unresolved={unresolved.ToString(ic)} " +
                 $"stationLegRecordings={result.StationLegRecordingIds.Count.ToString(ic)} " +
                 $"excludedKeys={result.ExcludedIntervalKeys.Count.ToString(ic)} " +
-                $"hiddenPartRecordings={result.HiddenPartPidsByRecordingId.Count.ToString(ic)}");
+                $"hiddenPartRecordings={result.HiddenPartPidsByRecordingId.Count.ToString(ic)} " +
+                $"unresolvedMerges={unresolvedMerges.ToString(ic)}");
             return result;
         }
 
@@ -2163,7 +2168,7 @@ namespace Parsek.Logistics
                         string childId = undock.ChildRecordingIds[c];
                         if (string.IsNullOrEmpty(childId) || transporterLine.Contains(childId))
                             continue;
-                        CollectDescendantRecordingIds(tree, childId, stopLegs);
+                        CollectDescendantRecordingIds(tree, childId, stopLegs, transporterLine);
                         stationLegs++;
                     }
                     if (stopLegs.Count > 0)
@@ -2222,7 +2227,9 @@ namespace Parsek.Logistics
             BranchPoint lastDock = last != null ? FindDockBranchPoint(tree, last.RecordedDockUT) : null;
             if (lastDock == null)
                 return dockUTs;
-            HashSet<string> transporterLine = CollectAncestorRecordingIds(tree, lastDock.ParentRecordingIds);
+            HashSet<string> transporterLine = ResolveTransporterLine(tree, last.RecordedDockUT, out _);
+            if (transporterLine == null)
+                return dockUTs;
             double before = last.RecordedDockUT - StopDockMatchToleranceSeconds;
             foreach (string id in transporterLine)
             {
@@ -2246,6 +2253,36 @@ namespace Parsek.Logistics
                 }
             }
             dockUTs.Sort();
+            return dockUTs;
+        }
+
+        /// <summary>
+        /// The docks of an untrimmed route that are not its stops but lie between its first
+        /// and its last stop on the transporter's line (todo ROUTES-FINISH-1-0-6 A7): the
+        /// later docks of a middle stop made of several docks at one vessel, and a dock that
+        /// moved nothing at another vessel. The transport still docks there in the recording,
+        /// so each is rendered like a middle stop (its station parts hidden, the station's
+        /// leg after its undock not drawn). A route stored before A7 has every such dock as
+        /// a stop, so this is empty for it. Empty when the first stop has no dock UT. Pure.
+        /// </summary>
+        internal static List<double> CollectVisitRedockUTs(RecordingTree tree, IList<RouteStop> stops)
+        {
+            if (stops == null || stops.Count < 2)
+                return new List<double>();
+            double firstDockUT = stops[0]?.RecordedDockUT ?? -1.0;
+            if (!(firstDockUT >= 0.0) || double.IsInfinity(firstDockUT))
+                return new List<double>();
+            List<double> dockUTs = CollectDroppedStopDockUTs(tree, stops, firstDockUT);
+            if (dockUTs.Count > 0)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < dockUTs.Count; i++)
+                    sb.Append(i == 0 ? "" : ",").Append(dockUTs[i].ToString("R", ic));
+                ParsekLog.Verbose(Tag,
+                    $"IntermediateStopRender: tree={tree?.Id ?? "<null>"} non-stop docks between the stops " +
+                    $"count={dockUTs.Count.ToString(ic)} dockUTs=[{sb}] -> rendered like middle stops");
+            }
             return dockUTs;
         }
 
@@ -2386,50 +2423,22 @@ namespace Parsek.Logistics
             return null;
         }
 
-        // Every recording on the way to the given recordings: chain predecessors and the
-        // parents of each recording's parent branch point, transitively.
-        private static HashSet<string> CollectAncestorRecordingIds(RecordingTree tree, List<string> startIds)
-        {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var stack = new Stack<string>();
-            if (startIds != null)
-            {
-                for (int i = 0; i < startIds.Count; i++)
-                    if (!string.IsNullOrEmpty(startIds[i])) stack.Push(startIds[i]);
-            }
-            while (stack.Count > 0)
-            {
-                string id = stack.Pop();
-                if (!seen.Add(id))
-                    continue;
-                Recording rec = FindRecording(tree, id);
-                if (rec == null)
-                    continue;
-                Recording prev = FindChainPredecessor(tree, rec);
-                if (prev != null && !string.IsNullOrEmpty(prev.RecordingId))
-                    stack.Push(prev.RecordingId);
-                {
-                    BranchPoint bp = FindParentBranchPoint(tree, rec);
-                    if (bp?.ParentRecordingIds != null)
-                    {
-                        for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
-                            if (!string.IsNullOrEmpty(bp.ParentRecordingIds[p])) stack.Push(bp.ParentRecordingIds[p]);
-                    }
-                }
-            }
-            return seen;
-        }
-
         // rootId and every recording descending from it: chain successors and the children
-        // of each recording's child branch point, transitively.
-        private static void CollectDescendantRecordingIds(RecordingTree tree, string rootId, HashSet<string> into)
+        // of each recording's child branch point, transitively, never entering a recording
+        // on transporterLine (null: no limit).
+        private static void CollectDescendantRecordingIds(
+            RecordingTree tree, string rootId, HashSet<string> into, HashSet<string> transporterLine)
         {
             var stack = new Stack<string>();
             stack.Push(rootId);
             while (stack.Count > 0)
             {
                 string id = stack.Pop();
-                if (string.IsNullOrEmpty(id) || !into.Add(id))
+                // The station's leg ends where it docks back into the transport (a re-dock
+                // at the same stop): the merged recording and everything after it are the
+                // transporter's.
+                if (string.IsNullOrEmpty(id) || (transporterLine != null && transporterLine.Contains(id))
+                    || !into.Add(id))
                     continue;
                 Recording rec = FindRecording(tree, id);
                 if (rec == null)
@@ -2519,6 +2528,10 @@ namespace Parsek.Logistics
             {
                 renderStops = WithLastDockUT(route.Stops, route.RecordedDockUT);
                 droppedStopDockUTs = CollectDroppedStopDockUTs(tree, renderStops, loopStartUT);
+            }
+            else
+            {
+                droppedStopDockUTs = CollectVisitRedockUTs(tree, renderStops);
             }
             RouteIntermediateStopRender derived =
                 ComputeIntermediateStopRender(tree, renderStops, route.Id, droppedStopDockUTs);
