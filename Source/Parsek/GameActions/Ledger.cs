@@ -1482,9 +1482,9 @@ namespace Parsek
 
                     // Update a stale 0-value seed: during a previous load, the seed may
                     // have been created with 0 before KSP populated Funding.Instance.
-                    if (actions[i].InitialFunds == 0f && initialFunds != 0.0)
+                    if (actions[i].InitialFunds == 0.0 && initialFunds != 0.0)
                     {
-                        actions[i].InitialFunds = (float)initialFunds;
+                        actions[i].InitialFunds = initialFunds;
                         // MUST bump: this repair path MUTATES a row's value, and the
                         // FundsInitial seed is the base of every running funds balance
                         // the reconstruction computes. Readers cache derived values
@@ -1512,7 +1512,7 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.FundsInitial,
-                InitialFunds = (float)initialFunds,
+                InitialFunds = initialFunds,
                 ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             };
 
@@ -1537,7 +1537,7 @@ namespace Parsek
                 if (existing.Type != GameActionType.FundsInitial)
                     continue;
 
-                if (existing.InitialFunds != 0f || existing.InitialFundsConfirmedZero)
+                if (existing.InitialFunds != 0.0 || existing.InitialFundsConfirmedZero)
                 {
                     ParsekLog.Verbose("Ledger",
                         $"SeedConfirmedZeroFunds: FundsInitial already settled " +
@@ -1558,7 +1558,7 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.FundsInitial,
-                InitialFunds = 0f,
+                InitialFunds = 0.0,
                 InitialFundsConfirmedZero = true,
                 ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             });
@@ -1581,7 +1581,7 @@ namespace Parsek
         /// reintroduce the regression. A second call with any value logs a
         /// WARN and returns without mutation.
         /// </summary>
-        internal static void SeedInitialScience(float initialScience, double parsekStartUT = double.NaN)
+        internal static void SeedInitialScience(double initialScience, double parsekStartUT = double.NaN)
         {
             for (int i = 0; i < actions.Count; i++)
             {
@@ -1631,7 +1631,7 @@ namespace Parsek
         /// <param name="parsekStartUT">The game UT of this first read (<see cref="GameAction.ParsekStartUT"/>);
         /// NaN records none.</param>
         internal static void SeedInitialReputation(
-            float initialReputation,
+            double initialReputation,
             IList<string> pendingRecordingIds = null,
             double captureUT = double.NaN,
             double parsekStartUT = double.NaN)

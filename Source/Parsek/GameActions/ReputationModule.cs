@@ -548,7 +548,8 @@ namespace Parsek
         /// </summary>
         internal void ProcessReputationInitial(GameAction action)
         {
-            float initial = action.InitialReputation;
+            // Stock reputation is a float; a seed read off it is exact as a double.
+            float initial = (float)action.InitialReputation;
             runningRep += initial;
             hasInitialSeed = true;
 

@@ -1193,10 +1193,10 @@ Unlike science (which starts at 0), funds start at a non-zero value determined b
 
 ```
 FundsInitial (seed — not a player action)
-  initialFunds:   float — extracted from the save file at career creation
+  initialFunds:   double — extracted from the save file at career creation
 ```
 
-The seed is extracted once when Parsek first initializes on a career save. It is immutable. Parsek must not assume a default value — it reads whatever the save file reports as the career starting funds.
+The seed is extracted once when Parsek first initializes on a career save. It is immutable. Parsek must not assume a default value — it reads whatever the save file reports as the career starting funds. The three seed amounts (`initialFunds`, `initialScience`, `initialReputation`) are stored as doubles under the same keys: a float rounded a large funds pool by up to its last float step. A seed an older build wrote as a float string parses to the decimal it wrote (within half a step of its ninth significant digit, under 0.01 funds below 10M), so the funds patch moves an older save's pool by at most that once, with no guard clamp and no stock pool adjustment (seeds are not stock pool rows). The reputation walk still starts from the float stock holds.
 
 ### 5.3 Earning sources
 
@@ -1238,15 +1238,15 @@ FundsSpending (recording-associated or KSC spending action)
 
 FundsInitial (seed — created once at career start)
   ut:             0 (always)
-  initialFunds:   float — extracted from the save file at career creation
+  initialFunds:   double — extracted from the save file at career creation
 
 ScienceInitial (seed — handles mid-career Parsek install)
   ut:             0 (always)
-  initialScience: float — extracted from ResearchAndDevelopment.Instance.Science
+  initialScience: double — extracted from ResearchAndDevelopment.Instance.Science
 
 ReputationInitial (seed — handles mid-career Parsek install)
   ut:             0 (always)
-  initialRep:     float — extracted from Reputation.Instance.reputation
+  initialRep:     double — extracted from Reputation.Instance.reputation
 ```
 
 ### 15.6 Reservation system

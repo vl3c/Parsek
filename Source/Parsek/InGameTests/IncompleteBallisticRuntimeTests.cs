@@ -1829,7 +1829,7 @@ namespace Parsek.InGameTests
             {
                 UT = 0.0,
                 Type = GameActionType.FundsInitial,
-                InitialFunds = (float)running,
+                InitialFunds = running,
             });
             return m;
         }
@@ -1841,7 +1841,7 @@ namespace Parsek.InGameTests
             {
                 UT = 0.0,
                 Type = GameActionType.ScienceInitial,
-                InitialScience = (float)running,
+                InitialScience = running,
             });
             return m;
         }

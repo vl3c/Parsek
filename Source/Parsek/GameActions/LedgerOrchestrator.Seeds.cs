@@ -336,14 +336,14 @@ namespace Parsek
         /// </summary>
         internal static FundsSeedDecision DecideInitialFundsSeed(
             bool hasSeed,
-            float existingSeedFunds,
+            double existingSeedFunds,
             bool existingSeedConfirmedZero,
             bool hasInitialBaseline,
             double baselineFunds,
             CurrencyPoolProbe probe,
             bool hasFundsTimelineActions)
         {
-            if (hasSeed && (existingSeedFunds != 0f || existingSeedConfirmedZero))
+            if (hasSeed && (existingSeedFunds != 0.0 || existingSeedConfirmedZero))
                 return FundsSeedDecision.AlreadySeeded;
 
             if (hasInitialBaseline && baselineFunds != 0.0)
@@ -366,7 +366,7 @@ namespace Parsek
             var probe = ReadCurrencyPoolProbe();
             var decision = DecideInitialFundsSeed(
                 hasSeed,
-                hasSeed ? existingSeed.InitialFunds : 0f,
+                hasSeed ? existingSeed.InitialFunds : 0.0,
                 hasSeed && existingSeed.InitialFundsConfirmedZero,
                 hasInitialBaseline,
                 hasInitialBaseline ? initialBaseline.funds : 0.0,
@@ -426,7 +426,7 @@ namespace Parsek
             {
                 if (initialBaseline.IsScienceKnown(ExpectedCurrencySingletonsForBaseline()))
                 {
-                    Ledger.SeedInitialScience((float)initialBaseline.science, ReadParsekStartClockUT());
+                    Ledger.SeedInitialScience(initialBaseline.science, ReadParsekStartClockUT());
                     return true;
                 }
 

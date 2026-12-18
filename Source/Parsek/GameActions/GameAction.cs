@@ -1330,7 +1330,7 @@ namespace Parsek
         // ---- Initial seed fields ----
 
         /// <summary>Career starting funds, extracted from save file.</summary>
-        public float InitialFunds;
+        public double InitialFunds;
 
         /// <summary>
         /// True on a <see cref="GameActionType.FundsInitial"/> seed whose ZERO was read off a
@@ -1343,10 +1343,10 @@ namespace Parsek
         public bool InitialFundsConfirmedZero;
 
         /// <summary>Existing science balance when Parsek is first installed mid-career.</summary>
-        public float InitialScience;
+        public double InitialScience;
 
         /// <summary>Existing reputation when Parsek is first installed mid-career.</summary>
-        public float InitialReputation;
+        public double InitialReputation;
 
         /// <summary>
         /// On a <see cref="GameActionType.ReputationInitial"/> seed read off the LIVE pool:
@@ -2474,7 +2474,7 @@ namespace Parsek
 
         private static void DeserializeFundsInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialFunds", out a.InitialFunds);
+            TryParseDouble(n, "initialFunds", out a.InitialFunds);
             string confirmedZero = n.GetValue(InitialFundsConfirmedZeroKey);
             if (confirmedZero != null)
                 bool.TryParse(confirmedZero, out a.InitialFundsConfirmedZero);
@@ -2498,7 +2498,7 @@ namespace Parsek
 
         private static void DeserializeScienceInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialScience", out a.InitialScience);
+            TryParseDouble(n, "initialScience", out a.InitialScience);
             a.ParsekStartUT = ParseOptionalUT(n, ParsekStartUTKey);
         }
 
@@ -2519,7 +2519,7 @@ namespace Parsek
 
         private static void DeserializeReputationInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialReputation", out a.InitialReputation);
+            TryParseDouble(n, "initialReputation", out a.InitialReputation);
             a.ParsekStartUT = ParseOptionalUT(n, ParsekStartUTKey);
             string captureUT = n.GetValue(SeedCaptureUTKey);
             string[] pending = n.GetValues(SeedPendingRecordingKey);
@@ -2543,6 +2543,18 @@ namespace Parsek
                 return value;
             }
             return double.NaN;
+        }
+
+        // The seed amounts are stored as doubles (a funds pool is a double, and a float seed
+        // rounded a large pool by up to its last float step). Same keys: a value an older
+        // build wrote as a float string parses to the decimal it wrote, within half a step
+        // of its ninth significant digit of the float that build held.
+        private static bool TryParseDouble(ConfigNode n, string key, out double result)
+        {
+            result = 0.0;
+            string val = n.GetValue(key);
+            if (val == null) return false;
+            return double.TryParse(val, NS, IC, out result);
         }
 
         private static bool TryParseFloat(ConfigNode n, string key, out float result)
