@@ -117,6 +117,13 @@ namespace Parsek
         public static bool IsVerboseEnabled =>
             VerboseOverrideForTesting ?? (VerboseProvider?.Invoke() ?? true);
 
+        /// <summary>
+        /// True when a <see cref="Verbose"/> line would be written now: verbose is on and no
+        /// suppress scope is open. A per-row site of a ledger walk checks it before building a
+        /// line that a hidden walk (the projection, a probe) or verbose off would drop.
+        /// </summary>
+        public static bool WritesVerbose => !SuppressLogging && IsVerboseEnabled;
+
         // Test-reset callbacks published by satellite log helpers (RecorderStateLog)
         // whose own sequence/transition state must clear with this class's overrides.
         // Registered from the helper's static constructor, so a helper no test ever
