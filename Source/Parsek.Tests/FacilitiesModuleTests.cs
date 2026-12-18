@@ -427,6 +427,42 @@ namespace Parsek.Tests
             Assert.False(levels.ContainsKey("SpaceCenter/Runway"));
         }
 
+        // catches: an install level read off a baseline taken after a ledger-paid upgrade, which
+        // keeps that upgrade when its row leaves the walk (a rewind past it, a tombstone).
+        [Fact]
+        public void ResolveInstallLevels_UpgradeRowAtOrBeforeTheBaseline_FallsBackToLevelOne()
+        {
+            var install = new GameStateBaseline { ut = 1000 };
+            install.facilityLevels["SpaceCenter/LaunchPad"] = 0.5f;
+            install.facilityLevels["SpaceCenter/Runway"] = 0.5f;
+            install.facilityLevels["SpaceCenter/MissionControl"] = 0.5f;
+            var rows = new List<GameAction>
+            {
+                MakeUpgrade(500, "SpaceCenter/LaunchPad", 2),
+                // Same UT as the baseline counts too; the short id form names the same facility.
+                MakeUpgrade(1000, "MissionControl", 2),
+                // After the baseline: the baseline's level is the player's own.
+                MakeUpgrade(1500, "SpaceCenter/Runway", 3),
+            };
+            // Any state: a row the walk would skip still says the baseline includes it.
+            rows[0].Effective = false;
+
+            int fallbacks;
+            var levels = FacilitiesModule.ResolveInstallLevels(
+                new List<GameStateBaseline> { install }, rows, out fallbacks);
+
+            Assert.Equal(1, levels["SpaceCenter/LaunchPad"]);
+            Assert.Equal(1, levels["SpaceCenter/MissionControl"]);
+            Assert.Equal(2, levels["SpaceCenter/Runway"]);
+            Assert.Equal(2, fallbacks);
+
+            // No rows: the baseline's reading stands.
+            var plain = FacilitiesModule.ResolveInstallLevels(
+                new List<GameStateBaseline> { install }, null, out fallbacks);
+            Assert.Equal(2, plain["SpaceCenter/LaunchPad"]);
+            Assert.Equal(0, fallbacks);
+        }
+
         [Fact]
         public void ResolveInstallLevels_NoBaselines_Empty()
         {

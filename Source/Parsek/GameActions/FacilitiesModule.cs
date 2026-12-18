@@ -123,6 +123,25 @@ namespace Parsek
         internal static Dictionary<string, int> ResolveInstallLevels(
             IReadOnlyList<GameStateBaseline> baselines)
         {
+            int ledgerPaidFallbacks;
+            return ResolveInstallLevels(baselines, null, out ledgerPaidFallbacks);
+        }
+
+        /// <summary>
+        /// Pure: <see cref="ResolveInstallLevels(IReadOnlyList{GameStateBaseline})"/>, except
+        /// that a facility named by ANY <see cref="GameActionType.FacilityUpgrade"/> row of
+        /// <paramref name="ledgerActions"/> (any state: tombstoned, superseded, unflown) at or
+        /// before the earliest baseline's UT starts at level 1: that baseline was read after a
+        /// ledger-paid upgrade, so its level is not one the player bought outside the ledger,
+        /// and taking it as the default would keep the upgrade when its row leaves the walk.
+        /// <paramref name="ledgerPaidFallbacks"/> counts those facilities.
+        /// </summary>
+        internal static Dictionary<string, int> ResolveInstallLevels(
+            IReadOnlyList<GameStateBaseline> baselines,
+            IReadOnlyList<GameAction> ledgerActions,
+            out int ledgerPaidFallbacks)
+        {
+            ledgerPaidFallbacks = 0;
             var result = new Dictionary<string, int>(System.StringComparer.Ordinal);
             if (baselines == null)
                 return result;
@@ -139,10 +158,33 @@ namespace Parsek
             if (earliest == null || earliest.facilityLevels == null)
                 return result;
 
+            HashSet<string> paidBeforeBaseline = null;
+            if (ledgerActions != null)
+            {
+                for (int i = 0; i < ledgerActions.Count; i++)
+                {
+                    GameAction a = ledgerActions[i];
+                    if (a == null || a.Type != GameActionType.FacilityUpgrade
+                        || string.IsNullOrEmpty(a.FacilityId) || a.UT > earliest.ut)
+                        continue;
+                    if (paidBeforeBaseline == null)
+                        paidBeforeBaseline = new HashSet<string>(System.StringComparer.Ordinal);
+                    paidBeforeBaseline.Add(KspFacilityIds.ToUpgradeableFacilityId(a.FacilityId));
+                }
+            }
+
             foreach (var kvp in earliest.facilityLevels)
             {
-                if (!string.IsNullOrEmpty(kvp.Key))
-                    result[kvp.Key] = LedgerLevelFromNormalized(kvp.Value);
+                if (string.IsNullOrEmpty(kvp.Key))
+                    continue;
+                if (paidBeforeBaseline != null
+                    && paidBeforeBaseline.Contains(KspFacilityIds.ToUpgradeableFacilityId(kvp.Key)))
+                {
+                    result[kvp.Key] = 1;
+                    ledgerPaidFallbacks++;
+                    continue;
+                }
+                result[kvp.Key] = LedgerLevelFromNormalized(kvp.Value);
             }
             return result;
         }
