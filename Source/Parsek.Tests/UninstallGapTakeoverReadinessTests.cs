@@ -42,11 +42,11 @@ namespace Parsek.Tests
 
         private static GapTakeoverRecord Gap() => new GapTakeoverRecord("gap_ready", Resume, LastSave);
 
-        private static LedgerOrchestrator.GapFacilityProbe Saved(string id, string lvl)
-            => new LedgerOrchestrator.GapFacilityProbe { Id = id, RefCount = 0, RefLevelIndex = -1, SavedLvl = lvl };
+        private static StockFacilityProbe Saved(string id, string lvl)
+            => new StockFacilityProbe { Id = id, RefCount = 0, RefLevelIndex = -1, SavedLvl = lvl };
 
-        private static LedgerOrchestrator.GapFacilityProbe Live(string id, int levelIndex)
-            => new LedgerOrchestrator.GapFacilityProbe { Id = id, RefCount = 1, RefLevelIndex = levelIndex, SavedLvl = "0" };
+        private static StockFacilityProbe Live(string id, int levelIndex)
+            => new StockFacilityProbe { Id = id, RefCount = 1, RefLevelIndex = levelIndex, SavedLvl = "0" };
 
         // ---------------------------------------------------------------- facility readiness
 
@@ -55,13 +55,13 @@ namespace Parsek.Tests
         [Fact]
         public void FacilityLevels_NoBuildingRegistered_ReadTheSavedLevel()
         {
-            var probes = new List<LedgerOrchestrator.GapFacilityProbe>
+            var probes = new List<StockFacilityProbe>
             {
                 Saved("SpaceCenter/LaunchPad", "0"),
                 Saved("SpaceCenter/TrackingStation", "0.5"),
                 Saved("SpaceCenter/VehicleAssemblyBuilding", "1"),
             };
-            Dictionary<string, int> levels = LedgerOrchestrator.ResolveGapFacilityLevels(
+            Dictionary<string, int> levels = StockFacilityLevels.ResolveLedgerLevels(
                 probes, out int fromSave, out string deferral);
             Assert.NotNull(levels);
             Assert.Null(deferral);
@@ -75,12 +75,12 @@ namespace Parsek.Tests
         [Fact]
         public void FacilityLevels_LiveBuilding_WinsOverTheSavedLevel()
         {
-            var probes = new List<LedgerOrchestrator.GapFacilityProbe>
+            var probes = new List<StockFacilityProbe>
             {
                 Live("SpaceCenter/TrackingStation", 2),
                 Saved("SpaceCenter/LaunchPad", "0.5"),
             };
-            Dictionary<string, int> levels = LedgerOrchestrator.ResolveGapFacilityLevels(
+            Dictionary<string, int> levels = StockFacilityLevels.ResolveLedgerLevels(
                 probes, out int fromSave, out string deferral);
             Assert.NotNull(levels);
             Assert.Equal(3, levels["SpaceCenter/TrackingStation"]);
@@ -93,10 +93,10 @@ namespace Parsek.Tests
         [Fact]
         public void FacilityLevels_NoFacility_Defers()
         {
-            Assert.Null(LedgerOrchestrator.ResolveGapFacilityLevels(
-                new List<LedgerOrchestrator.GapFacilityProbe>(), out _, out string deferral));
+            Assert.Null(StockFacilityLevels.ResolveLedgerLevels(
+                new List<StockFacilityProbe>(), out _, out string deferral));
             Assert.Contains("no facility", deferral);
-            Assert.Null(LedgerOrchestrator.ResolveGapFacilityLevels(null, out _, out deferral));
+            Assert.Null(StockFacilityLevels.ResolveLedgerLevels(null, out _, out deferral));
             Assert.NotNull(deferral);
         }
 
@@ -108,23 +108,23 @@ namespace Parsek.Tests
         [InlineData("NaN")]
         public void FacilityLevels_OneUnreadable_DefersNamingIt(string lvl)
         {
-            var probes = new List<LedgerOrchestrator.GapFacilityProbe>
+            var probes = new List<StockFacilityProbe>
             {
                 Saved("SpaceCenter/LaunchPad", "0"),
                 Saved("SpaceCenter/TrackingStation", lvl),
             };
-            Assert.Null(LedgerOrchestrator.ResolveGapFacilityLevels(probes, out _, out string deferral));
+            Assert.Null(StockFacilityLevels.ResolveLedgerLevels(probes, out _, out string deferral));
             Assert.Contains("SpaceCenter/TrackingStation", deferral);
         }
 
         [Fact]
         public void FacilityLevels_NullBuildingReference_Defers()
         {
-            var probes = new List<LedgerOrchestrator.GapFacilityProbe>
+            var probes = new List<StockFacilityProbe>
             {
-                new LedgerOrchestrator.GapFacilityProbe { Id = "SpaceCenter/Runway", RefCount = 1, RefLevelIndex = -1, SavedLvl = "0" },
+                new StockFacilityProbe { Id = "SpaceCenter/Runway", RefCount = 1, RefLevelIndex = -1, SavedLvl = "0" },
             };
-            Assert.Null(LedgerOrchestrator.ResolveGapFacilityLevels(probes, out _, out string deferral));
+            Assert.Null(StockFacilityLevels.ResolveLedgerLevels(probes, out _, out string deferral));
             Assert.Contains("SpaceCenter/Runway", deferral);
         }
 

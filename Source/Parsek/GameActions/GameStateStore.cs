@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -1101,25 +1102,100 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Captures a baseline if none exist or if a new one is warranted.
+        /// Captures a baseline if none exist or if a new one is warranted, and returns it (null
+        /// when skipped or failed).
         /// Called from TreeCommitService.CommitRecordingDirect() and FinalizeTreeCommit() as the single funnel point.
         /// Silently skipped in test environments (SuppressLogging = true).
         /// </summary>
-        internal static void CaptureBaselineIfNeeded()
+        internal static GameStateBaseline CaptureBaselineIfNeeded()
         {
             // Skip in test environments where Unity/KSP APIs aren't available
-            if (SuppressLogging) return;
+            if (SuppressLogging) return null;
 
             try
             {
                 ParsekLog.Verbose("GameStateStore", "CaptureBaselineIfNeeded: capturing baseline...");
                 var baseline = GameStateBaseline.CaptureCurrentState();
                 AddBaseline(baseline);
+                return baseline;
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn("GameStateStore", $"Failed to capture baseline: {ex.Message}");
+                return null;
             }
+        }
+
+        /// <summary>
+        /// The install baseline's capture (the cold load's first baseline, which the facilities
+        /// module reads its install levels from): captures it and returns the retry to run as a
+        /// coroutine when its facility levels were deferred in a career (stock's facility
+        /// scenario had not loaded yet: a save whose ParsekScenario node loads before its
+        /// <c>ScenarioUpgradeableFacilities</c> node), else null.
+        /// </summary>
+        internal static IEnumerator CaptureInstallBaseline(bool isCareer)
+        {
+            GameStateBaseline baseline = CaptureBaselineIfNeeded();
+            if (!GameStateBaseline.ShouldRetryDeferredFacilityLevels(baseline, isCareer))
+                return null;
+            ParsekLog.Info("Baseline",
+                "Install baseline at ut=" + baseline.ut.ToString("F0", CultureInfo.InvariantCulture)
+                + " deferred its facility levels (" + baseline.facilityLevelsDeferral
+                + "): reading them again once stock's facility scenario has loaded");
+            return CompleteInstallBaselineFacilityLevels(baseline);
+        }
+
+        private const int InstallBaselineFacilityMaxAttempts = 10;
+
+        /// <summary>
+        /// The deferred install baseline's facility levels: one try a frame later, when the
+        /// scenario load pass has finished, then one a second, at most
+        /// <see cref="InstallBaselineFacilityMaxAttempts"/> tries, then one Warn. The baseline
+        /// keeps the capture's UT; the first try runs before any player action of the scene.
+        /// </summary>
+        private static IEnumerator CompleteInstallBaselineFacilityLevels(GameStateBaseline baseline)
+        {
+            Game game = HighLogic.CurrentGame;
+            string deferral = baseline.facilityLevelsDeferral;
+            for (int attempt = 1; attempt <= InstallBaselineFacilityMaxAttempts; attempt++)
+            {
+                if (attempt == 1)
+                    yield return null;
+                else
+                    yield return new UnityEngine.WaitForSecondsRealtime(1f);
+                if (!ReferenceEquals(game, HighLogic.CurrentGame) || !baselines.Contains(baseline))
+                {
+                    ParsekLog.Info("Baseline",
+                        "Install baseline facility levels: retry stopped (the game or its baselines changed)");
+                    yield break;
+                }
+                List<StockFacilityProbe> probes;
+                try
+                {
+                    probes = StockFacilityLevels.ReadLive();
+                }
+                catch (Exception ex)
+                {
+                    deferral = "reading stock's facilities threw " + ex.GetType().Name;
+                    continue;
+                }
+                int fromSave;
+                if (GameStateBaseline.TryCompleteDeferredFacilityLevels(baseline, probes, out fromSave, out deferral))
+                {
+                    ParsekLog.Info("Baseline",
+                        "Install baseline at ut=" + baseline.ut.ToString("F0", CultureInfo.InvariantCulture)
+                        + " completed after " + attempt.ToString(CultureInfo.InvariantCulture) + " try(s): "
+                        + StockFacilityLevels.FormatReadLevels(baseline.facilityLevels, fromSave, null));
+                    yield break;
+                }
+                if (baseline.facilityLevelsDeferral == null)
+                    yield break;
+            }
+            ParsekLog.Warn("Baseline",
+                "Install baseline at ut=" + baseline.ut.ToString("F0", CultureInfo.InvariantCulture)
+                + " still has no facility levels after "
+                + InstallBaselineFacilityMaxAttempts.ToString(CultureInfo.InvariantCulture)
+                + " tries (" + (deferral ?? "unreadable") + "): a facility whose rows leave the walk defaults to level 1");
         }
 
         internal static int PruneBaselinesAfterUT(

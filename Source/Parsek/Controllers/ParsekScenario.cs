@@ -1591,7 +1591,9 @@ namespace Parsek
 
             ctx.Phase = "initial-baseline";
             SubscribeVesselLifecycleEvents();
-            CaptureInitialBaseline();
+            IEnumerator installBaselineFacilityRetry = CaptureInitialBaseline();
+            if (installBaselineFacilityRetry != null)
+                StartCoroutine(installBaselineFacilityRetry);
         }
 
         /// <summary>

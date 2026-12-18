@@ -433,81 +433,6 @@ namespace Parsek
                 r => r.FacilityId + "->" + r.ToLevel.ToString(CultureInfo.InvariantCulture));
         }
 
-        /// <summary>
-        /// One stock facility as the takeover reads it: its id, how many live buildings stock
-        /// registered for it (<c>ProtoUpgradeable.facilityRefs</c>), the first one's 0-based
-        /// level (-1 when that reference is null) and the <c>lvl</c> value of the save's
-        /// <c>ScenarioUpgradeableFacilities</c> node stock keeps (<c>ProtoUpgradeable.configNode</c>).
-        /// </summary>
-        internal struct GapFacilityProbe
-        {
-            public string Id;
-            public int RefCount;
-            public int RefLevelIndex;
-            public string SavedLvl;
-        }
-
-        /// <summary>
-        /// Pure: the ledger level (1..3) of every stock facility, or null with
-        /// <paramref name="deferral"/> naming why the levels are not readable yet.
-        ///
-        /// <para>A facility with a live building reads that building's level, as before. One
-        /// without (decompiled KSP 1.12.5: the buildings register in
-        /// <c>ScenarioUpgradeableFacilities.RegisterUpgradeable</c> only once the scene's
-        /// facility objects start, after the scenario modules loaded; in the Space Center the
-        /// load's first walks run before that, and the flight scene has none) reads the
-        /// <c>lvl</c> its <c>ProtoUpgradeable</c> keeps from the save, the value stock's own
-        /// <c>ProtoUpgradeable.GetLevel</c> falls back to and loads into each building when it
-        /// registers. No facility at all (stock's scenario has not loaded) or one with neither
-        /// defers.</para>
-        /// </summary>
-        internal static Dictionary<string, int> ResolveGapFacilityLevels(
-            IReadOnlyList<GapFacilityProbe> probes, out int fromSave, out string deferral)
-        {
-            fromSave = 0;
-            deferral = null;
-            if (probes == null || probes.Count == 0)
-            {
-                deferral = "stock's facility scenario holds no facility yet";
-                return null;
-            }
-            var result = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int i = 0; i < probes.Count; i++)
-            {
-                GapFacilityProbe p = probes[i];
-                if (string.IsNullOrEmpty(p.Id))
-                    continue;
-                if (p.RefCount > 0)
-                {
-                    if (p.RefLevelIndex < 0)
-                    {
-                        deferral = "facility " + p.Id + " has a null building reference";
-                        return null;
-                    }
-                    // Ledger levels are 1..3; stock's are 0-based.
-                    result[p.Id] = p.RefLevelIndex + 1;
-                    continue;
-                }
-                float norm;
-                if (p.SavedLvl != null
-                    && float.TryParse(p.SavedLvl, NumberStyles.Float, CultureInfo.InvariantCulture, out norm)
-                    && !float.IsNaN(norm) && !float.IsInfinity(norm))
-                {
-                    result[p.Id] = FacilitiesModule.LedgerLevelFromNormalized(norm);
-                    fromSave++;
-                    continue;
-                }
-                deferral = "facility " + p.Id + " has neither a building nor a saved level";
-                return null;
-            }
-            if (result.Count == 0)
-            {
-                deferral = "stock's facility scenario names no facility";
-                return null;
-            }
-            return result;
-        }
-
         private static Dictionary<string, int> ReadGapFacilityLevels(out string deferral)
         {
             deferral = null;
@@ -519,10 +444,10 @@ namespace Parsek
                     deferral = "test seam: not loaded";
                 return seamed;
             }
-            List<GapFacilityProbe> probes;
+            List<StockFacilityProbe> probes;
             try
             {
-                probes = ReadGapFacilityProbesLive();
+                probes = StockFacilityLevels.ReadLive();
             }
             catch (Exception ex)
             {
@@ -530,41 +455,13 @@ namespace Parsek
                 return null;
             }
             int fromSave;
-            Dictionary<string, int> levels = ResolveGapFacilityLevels(probes, out fromSave, out deferral);
+            Dictionary<string, int> levels = StockFacilityLevels.ResolveLedgerLevels(probes, out fromSave, out deferral);
             if (levels != null && fromSave > 0)
                 ParsekLog.Verbose(UninstallGapTakeover.Tag,
                     "facilities: read " + levels.Count.ToString(CultureInfo.InvariantCulture)
                     + " level(s), " + fromSave.ToString(CultureInfo.InvariantCulture)
                     + " from the save's facility node (no building registered yet)");
             return levels;
-        }
-
-        [System.Runtime.CompilerServices.MethodImpl(
-            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static List<GapFacilityProbe> ReadGapFacilityProbesLive()
-        {
-            var result = new List<GapFacilityProbe>();
-            var protos = ScenarioUpgradeableFacilities.protoUpgradeables;
-            if (protos == null)
-                return result;
-            foreach (var kv in protos)
-            {
-                var proto = kv.Value;
-                var probe = new GapFacilityProbe { Id = kv.Key, RefLevelIndex = -1 };
-                if (proto != null)
-                {
-                    if (proto.facilityRefs != null && proto.facilityRefs.Count > 0)
-                    {
-                        probe.RefCount = proto.facilityRefs.Count;
-                        if (proto.facilityRefs[0] != null)
-                            probe.RefLevelIndex = proto.facilityRefs[0].FacilityLevel;
-                    }
-                    if (proto.configNode != null)
-                        probe.SavedLvl = proto.configNode.GetValue("lvl");
-                }
-                result.Add(probe);
-            }
-            return result;
         }
 
         // ---------------- milestones ----------------

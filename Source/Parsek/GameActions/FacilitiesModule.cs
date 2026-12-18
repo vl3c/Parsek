@@ -101,9 +101,7 @@ namespace Parsek
         /// </summary>
         internal static int LedgerLevelFromNormalized(float normalizedLevel)
         {
-            if (float.IsNaN(normalizedLevel) || float.IsInfinity(normalizedLevel))
-                return 1;
-            return ClampLedgerLevel((int)System.Math.Round(normalizedLevel * 2) + 1);
+            return StockFacilityLevels.LedgerLevelFromNormalized(normalizedLevel);
         }
 
         private static int ClampLedgerLevel(int level)

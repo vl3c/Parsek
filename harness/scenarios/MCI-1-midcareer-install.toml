@@ -89,12 +89,21 @@ required = [
   "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[UninstallGap\\] No gap: reason=saveUT-not-after-stamp ",
   "(?s)\\[harness\\] ---- relaunch: boot 2 .*?PatchContracts: removedStale=0, [^\\n]*ledgerActive=1, ",
   "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[Timeline\\] Showed [1-9][0-9]* seed row\\(s\\) at the Parsek start ut=1857[34][0-9]\\.[0-9]+ \\(mid-career install\\)",
+  # The install baseline reads the four upgraded facilities (todo
+  # INSTALL-BASELINE-FACILITY-LEVELS-EMPTY: it read none in the Space Center, so the install
+  # levels were empty and a rewind wrote them to level 1), in OnLoad or on its retry; the
+  # walk takes them as install levels on boot 1, and boot 2 reads them back from the file.
+  "\\[Baseline\\] (Captured baseline at ut=1857[34][0-9]: [^\\n]*; |Install baseline at ut=1857[34][0-9] completed after [0-9]+ try\\(s\\): )facility levels: [0-9]+ read, [0-9]+ from the save's facility node, 4 above level 1 \\[SpaceCenter/AstronautComplex:2,SpaceCenter/LaunchPad:2,SpaceCenter/MissionControl:2,SpaceCenter/TrackingStation:2\\]",
+  "(?s)\\[LedgerOrchestrator\\] FacilityInstallLevels: [0-9]+ facility level\\(s\\) from the earliest baseline, 4 above level 1 \\[[^\\]\\n]*SpaceCenter/LaunchPad:2[^\\]\\n]*\\].*?\\[harness\\] ---- relaunch: boot 2 ",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[LedgerOrchestrator\\] FacilityInstallLevels: [0-9]+ facility level\\(s\\) from the earliest baseline, 4 above level 1 \\[[^\\]\\n]*SpaceCenter/LaunchPad:2[^\\]\\n]*\\]",
 ]
 forbidden = [
   # No tech relock, no contract removal, no facility written to another level.
   "PatchTechTree: available=[0-9]+, madeAvailable=[0-9]+, madeUnavailable=[1-9]",
   "PatchContracts: removedStale=[1-9]",
   "PatchFacilities: '[^']+' level [0-9]+ -> ",
+  # The install baseline's facility retry gave up (its levels stay empty).
+  "Install baseline at ut=[0-9]+ still has no facility levels after ",
   # The install is not a reinstall, and the round trip reads Parsek's own save.
   "Gap detected: ",
   "OnLoad game state from files \\(no GAME_STATE node\\)",

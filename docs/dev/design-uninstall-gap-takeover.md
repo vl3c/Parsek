@@ -94,7 +94,8 @@ ResumeUT" is the effective ledger at or before ResumeUT; "named by the ledger" i
   building registered (the Space Center registers them only once its facility objects start, after
   the load's walks; the flight scene has none) reads the `lvl` its `ProtoUpgradeable` keeps from the
   save's `ScenarioUpgradeableFacilities` node, stock's own `ProtoUpgradeable.GetLevel` fallback
-  (`LedgerOrchestrator.ResolveGapFacilityLevels`). No facility at all, or one with neither, defers.
+  (`StockFacilityLevels.ResolveLedgerLevels`, which the install baseline's capture also reads
+  through). No facility at all, or one with neither, defers.
 - **Milestones.** One `MilestoneAchievement` row, rewards 0, per one-shot progress node complete in
   stock that neither the progress seed nor any row or captured event knows.
 - **Science subjects.** One `ScienceEarning` row per subject whose live science exceeds the subject

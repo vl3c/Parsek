@@ -227,21 +227,27 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Captures an initial game state baseline if none exist yet and this is the initial load.
+        /// Captures an initial game state baseline if none exist yet and this is the initial load
+        /// (the install baseline). Returns the retry of its facility levels to run as a coroutine
+        /// when the capture deferred them (<see cref="GameStateStore.CaptureInstallBaseline"/>),
+        /// else null.
         /// </summary>
-        private static void CaptureInitialBaseline()
+        private static IEnumerator CaptureInitialBaseline()
         {
             if (!initialLoadDone && GameStateStore.BaselineCount == 0)
             {
                 try
                 {
-                    GameStateStore.CaptureBaselineIfNeeded();
+                    Game game = HighLogic.CurrentGame;
+                    return GameStateStore.CaptureInstallBaseline(
+                        game != null && game.Mode == Game.Modes.CAREER);
                 }
                 catch (System.Exception ex)
                 {
                     ScenarioLog($"[Parsek Scenario] Failed to capture initial baseline: {ex.Message}");
                 }
             }
+            return null;
         }
 
         /// <summary>

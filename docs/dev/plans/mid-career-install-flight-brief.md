@@ -10,11 +10,13 @@ Live-proven). MCI-3 PARSEK-FAIL on two takeover defects (todo
 GAP-TAKEOVER-FACILITIES-NEVER-CAPTURED), fixed in C#; PPB-4 INVALID(seam-timeout) on
 `ExitToMainMenu` at the Space Center, reshaped to a relaunch. Owed: the re-flight of MCI-3
 and PPB-4 on a build that carries the fix (fly only those two ids; the provision step
-below deploys it).
+below deploys it). MCI-1 also gained pins after its PASS (todo
+INSTALL-BASELINE-FACILITY-LEVELS-EMPTY: the install baseline names the four upgraded
+facilities), so fly it again with them.
 
 | Lane | Fixture | What a PASS proves |
 | --- | --- | --- |
-| `MCI-1-midcareer-install` | `preparsek-midcareer` | Installing into a mid-way career: backup taken, fresh start, the Active contract adopted at the install, seeds captured, Timeline shows the Parsek start; a second boot changes nothing again. |
+| `MCI-1-midcareer-install` | `preparsek-midcareer` | Installing into a mid-way career: backup taken, fresh start, the Active contract adopted at the install, seeds captured, the four upgraded buildings read as install levels, Timeline shows the Parsek start; a second boot changes nothing again. |
 | `MCI-2-preinstall-save-fresh-start` | `preparsek-midcareer-folder` | A save from before the install, in a folder holding Parsek files: fresh start, the folder files never read. |
 | `MCI-3-reinstall-gap-takeover` | `mci-reinstall-gap` | A career played on without Parsek: the gap is read, tech and a building taken over as one "Parsek resumed" row, a warp to before the reinstall refused; a second boot keeps it. |
 | `MCI-4-parsek-career-upgrade` | `mci-upgrade-career` | An older build's Parsek career: no fresh start, no gap, no contract adopted. |
@@ -69,7 +71,8 @@ in one call works too: put the five ids in a text file (one per line) and pass
   `Cold load starts Parsek fresh` (MCI-1, MCI-2) or `[UninstallGap]` (MCI-3, MCI-4) or
   `Backup-folder hold` (PPB-4). A log with none of these ran another build. For the MCI-3
   re-flight, the deployed DLL must also carry the fix: grep it for the UTF-16 literal
-  `still open after` (or the UTF-8 name `ResolveGapFacilityLevels`).
+  `still open after` (or the UTF-8 name `ResolveLedgerLevels`). For the MCI-1 re-flight, grep
+  it for the UTF-16 literal ` from the save's facility node, ` (or the UTF-8 name `CaptureInstallBaseline`).
 - A PARSEK-FAIL already survived the lane's one retry: report it, do not re-run it away.
 
 ## What to report back

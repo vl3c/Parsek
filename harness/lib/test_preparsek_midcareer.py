@@ -96,12 +96,25 @@ _PATCH_OK = ("PatchContracts: removedStale=0, removedFinishedTombstoned=0, resto
 _TECH_OK = ("PatchTechTree: available=9, madeAvailable=0, madeUnavailable=0, alreadyAvailable=9, "
             "alreadyUnavailable=0, missingTargets=0, relockRefused=0, utCutoff=185734.04, baselineUt=185734.04")
 
+_INSTALL_FACILITIES = ("facility levels: 10 read, 10 from the save's facility node, 4 above level 1 "
+                      "[SpaceCenter/AstronautComplex:2,SpaceCenter/LaunchPad:2,"
+                      "SpaceCenter/MissionControl:2,SpaceCenter/TrackingStation:2]")
+_BASELINE = ("Captured baseline at ut=185734: tech=9, facilities=10, buildings=11, contracts=1, crew=6, "
+             "science=48.5, reputation=12.3 (currency singletons expected=ResearchAndDevelopment, "
+             "Reputation, loaded=ResearchAndDevelopment, Reputation); " + _INSTALL_FACILITIES)
+_INSTALL_LEVELS = ("FacilityInstallLevels: 10 facility level(s) from the earliest baseline, 4 above level 1 "
+                   "[SpaceCenter/Administration:1,SpaceCenter/AstronautComplex:2,SpaceCenter/FlagPole:1,"
+                   "SpaceCenter/LaunchPad:2,SpaceCenter/MissionControl:2,SpaceCenter/ResearchAndDevelopment:1,"
+                   "SpaceCenter/Runway:1,SpaceCenter/SpaceplaneHangar:1,SpaceCenter/TrackingStation:2,"
+                   "SpaceCenter/VehicleAssemblyBuilding:1]")
+
 SAMPLE_MCI1 = [
     _p("INFO", "Backup", "First-contact backup: save='preparsek-midcareer' footprint=False brandNew=False"),
     _p("INFO", "Backup", "Captured pre-Parsek backup: save='preparsek-midcareer' -> "
        "'preparsek-midcareer (pre-Parsek 2026-12-18 12-00)' files=2 bytes=227791 "
        "dir='C:/KSP/saves/preparsek-midcareer (pre-Parsek 2026-12-18 12-00)' pristineVerdict=Pristine"),
     _p("INFO", "LoadPolicy", _FRESH % "present"),
+    _p("INFO", "Baseline", _BASELINE),
     _p("VERBOSE", "UninstallGap", "No gap: reason=fresh-start saveUT=185734.04058351662 lastParsekSaveUT=NaN"),
     _p("INFO", "LedgerOrchestrator", "PreLedgerSubjectSeed: captured from the live R&D subjects: subjects=14 "
        "withScience=14 seeded=14 seededScience=48.5 ownedByLedger=0 belowNoise=0 ledgerActions=3 pendingSubjects=0"),
@@ -109,6 +122,7 @@ SAMPLE_MCI1 = [
        "nodes=24 liveComplete=20 seededNodes=20 excludedByLedgerRow=0 excludedByEvent=0 seededRecords=2 "
        "seededRecordThresholds=4 recordsOwnedByLedger=0 recordsUnresolved=0 ledgerActions=3"),
     _p("INFO", "ContractAdoption", _ADOPT),
+    _p("VERBOSE", "LedgerOrchestrator", _INSTALL_LEVELS),
     _p("INFO", "KspStatePatcher", _TECH_OK),
     _p("INFO", "KspStatePatcher", _PATCH_OK),
     _p("VERBOSE", "Timeline", _SEEDROWS),
@@ -117,6 +131,7 @@ SAMPLE_MCI1 = [
     _p("INFO", "Backup", "Skip: reason=marker-present save='preparsek-midcareer' "
        "marker='C:/KSP/saves/preparsek-midcareer/Parsek/pre-parsek-backup.txt'"),
     _p("VERBOSE", "UninstallGap", "No gap: reason=saveUT-not-after-stamp saveUT=185790.5 lastParsekSaveUT=185790.5"),
+    _p("VERBOSE", "LedgerOrchestrator", _INSTALL_LEVELS),
     _p("INFO", "KspStatePatcher", _TECH_OK),
     _p("INFO", "KspStatePatcher", _PATCH_OK),
     _p("VERBOSE", "Timeline", _SEEDROWS),
@@ -244,8 +259,12 @@ FAILURES = {
             [_p("INFO", "LoadPolicy", _FRESH % "present")],
         "(?s)Contract adoption: took over .*Contract adoption: took over ":
             [_p("INFO", "ContractAdoption", _ADOPT)],
-        "(?s)PreLedgerSubjectSeed: captured .*PreLedgerSubjectSeed: captured ": [SAMPLE_MCI1[4]],
-        "(?s)PreLedgerProgressSeed: captured .*PreLedgerProgressSeed: captured ": [SAMPLE_MCI1[5]],
+        "(?s)PreLedgerSubjectSeed: captured .*PreLedgerSubjectSeed: captured ": [SAMPLE_MCI1[5]],
+        "(?s)PreLedgerProgressSeed: captured .*PreLedgerProgressSeed: captured ": [SAMPLE_MCI1[6]],
+        "Install baseline at ut=[0-9]+ still has no facility levels after ":
+            [_p("WARN", "Baseline", "Install baseline at ut=185734 still has no facility levels after 10 tries "
+                "(stock's facility scenario holds no facility yet): a facility whose rows leave the walk "
+                "defaults to level 1")],
         "(?s)Captured pre-Parsek backup: .*Captured pre-Parsek backup: ": [SAMPLE_MCI1[1]],
     },
     SPEC_MCI2: {
@@ -329,6 +348,22 @@ SOURCE_LITERALS = (
     ("GameActions/KspStatePatcher.Contracts.cs", "$\"PatchContracts: removedStale={removedStale.ToString(IC)}, \""),
     ("GameActions/KspStatePatcher.Contracts.cs", "$\"ledgerActive={activeIds.Count.ToString(IC)}, \""),
     ("GameActions/FacilityStatePatcher.cs", "$\"PatchFacilities: '{facilityId}' level {currentLevel.ToString(IC)} -> \""),
+    ("GameActions/GameStateBaseline.cs", "ParsekLog.Info(\"Baseline\","),
+    ("GameActions/GameStateBaseline.cs", "$\"Captured baseline at ut={baseline.ut:F0}: tech={baseline.researchedTechIds.Count}, \""),
+    ("GameActions/GameStateBaseline.cs", "$\"loaded={CurrencyScenarioReadiness.Format(loadedCurrencies)}); \" +"),
+    ("GameActions/StockFacilityLevels.cs", "return \"facility levels: \" + count.ToString(CultureInfo.InvariantCulture) + \" read, \""),
+    ("GameActions/StockFacilityLevels.cs", "+ \" from the save's facility node, \" + names.Count.ToString(CultureInfo.InvariantCulture)"),
+    ("GameActions/StockFacilityLevels.cs", "+ \" above level 1 [\" + string.Join(\",\", names.ToArray()) + \"]\";"),
+    ("GameActions/StockFacilityLevels.cs", "names.Add(kvp.Key + \":\" + ledgerLevel.ToString(CultureInfo.InvariantCulture));"),
+    ("GameActions/StockFacilityLevels.cs", "names.Sort(StringComparer.Ordinal);"),
+    ("GameActions/GameStateStore.cs", "\"Install baseline at ut=\" + baseline.ut.ToString(\"F0\", CultureInfo.InvariantCulture)"),
+    ("GameActions/GameStateStore.cs", "+ \" completed after \" + attempt.ToString(CultureInfo.InvariantCulture) + \" try(s): \""),
+    ("GameActions/GameStateStore.cs", "+ \" still has no facility levels after \""),
+    ("GameActions/LedgerOrchestrator.cs", "\"FacilityInstallLevels: \" + levels.Count.ToString(CultureInfo.InvariantCulture) +"),
+    ("GameActions/LedgerOrchestrator.cs", "\" facility level(s) from the earliest baseline, \" +"),
+    ("GameActions/LedgerOrchestrator.cs", "aboveOne.ToString(CultureInfo.InvariantCulture) + \" above level 1 [\" + summary + \"]\" +"),
+    ("GameActions/LedgerOrchestrator.cs", "parts.Add(keys[i] + \":\" + level.ToString(CultureInfo.InvariantCulture));"),
+    ("GameActions/LedgerOrchestrator.cs", "string summary = string.Join(\",\", parts.ToArray())"),
     ("Timeline/TimelineBuilder.cs", "$\"Showed {parsekStartRows.ToString(IC)} seed row(s) at the Parsek start \""),
     ("Timeline/TimelineBuilder.cs", "$\"ut={parsekStartUT.ToString(\"R\", IC)} (mid-career install)\""),
     ("Timeline/TimelineBuilder.cs", "$\"Folded {gapRowsFolded.ToString(IC)} uninstall gap takeover row(s) of \""),
@@ -346,9 +381,9 @@ SOURCE_LITERALS = (
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "\"took over \" + category + \" for \" + gap.Id + \" at ut=\""),
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "\" ids=[\" + KspStatePatcher.ComposeBoundedIdentitySample(sample, 10) + \"]\""),
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "r => r.FacilityId + \"->\" + r.ToLevel.ToString(CultureInfo.InvariantCulture)"),
-    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "result[p.Id] = p.RefLevelIndex + 1;"),
-    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "result[p.Id] = FacilitiesModule.LedgerLevelFromNormalized(norm);"),
-    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "probe.SavedLvl = proto.configNode.GetValue(\"lvl\");"),
+    ("GameActions/StockFacilityLevels.cs", "result[p.Id] = p.RefLevelIndex + 1;"),
+    ("GameActions/StockFacilityLevels.cs", "result[p.Id] = LedgerLevelFromNormalized(norm);"),
+    ("GameActions/StockFacilityLevels.cs", "probe.SavedLvl = proto.configNode.GetValue(\"lvl\");"),
     ("UI/TimelineWindowUI.cs", "\"Warp to time not pressed: button disabled (targetUT={0:F1} reason={1})\""),
     ("UI/TimelineWindowUI.cs", "WarpToTimeRefusalButtonDisabled = \"warp-button-disabled\""),
     ("TestCommands/ParsekTestCommandAddon.UiWarp.cs", "$\"uiaction rejected reason={refusal} window={spec.Name}{detail}\""),
