@@ -43,6 +43,8 @@ Not released yet.
   you land that way leaves the Re-Fly list; saves from 1.0.5 keep it. (SWITCH-LINK-LOST-AT-COMMIT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
+- **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
+  instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 
 ### Space Center and career
 

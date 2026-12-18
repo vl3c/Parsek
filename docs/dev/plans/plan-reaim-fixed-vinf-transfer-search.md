@@ -1,7 +1,8 @@
 # Plan: re-aim to eccentric targets (Moho, Eeloo) - the fixed v-infinity search, measured
 
-Status 2026-12-18: PLAN plus a first measurement. Nothing in the mod changes yet. Todo entry
-REAIM-ECCENTRIC-FIXED-VINF-SEARCH.
+Status 2026-12-18: steps 1 and 2 BUILT (branch `claude/project-thread-9z85s3`), with the in-game
+20-window cell step 3 needs; step 3 owes a flight of lane M2-periodicity-solver. Todo entry
+REAIM-ECCENTRIC-FIXED-VINF-SEARCH, which also records where the build departed from this plan.
 
 Short answer: the measurement does not support building the fixed v-infinity transfer search. It
 shows two smaller defects that cause every bad window in the sample, and both have small repairs.

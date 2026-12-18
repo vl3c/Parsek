@@ -18,13 +18,16 @@ namespace Parsek.Tests
     ///
     /// <para>The live synthesizer needs stock <c>Orbit</c> / <c>CelestialBody</c>, so this is a
     /// MODEL of it, not the product path: the planets are two-body conics built from the stock
-    /// KSP 1.12 elements, the Lambert solve is the product's own <see cref="UvLambert"/>, the
-    /// candidate list is the product's own <see cref="ReaimTofSearch"/>, and the guard chain
-    /// (sane conic, direction, the three tilt dispositions, the 96-sample SOI proximity check)
-    /// calls the synthesizer's pure helpers in the synthesizer's order. Stock's patched-conic fast
-    /// path is not modelled; the proximity check stands in for it. The model is tied to the
-    /// product by the first test: it must reproduce the transfer conics two flown harness lanes
-    /// print for window 0 (V11A Moho, V12A Eeloo).</para>
+    /// KSP 1.12 elements, the Lambert solve is the product's own <see cref="UvLambert"/> (with its
+    /// bracketed fallback, plan step 1), the candidate list is the product's own
+    /// <see cref="ReaimTofSearch"/>, and the guard chain (sane conic, direction, the three tilt
+    /// dispositions, the 96-sample SOI proximity check, and the encounter-miss disposition of plan
+    /// step 2) calls the synthesizer's pure helpers in the synthesizer's order. Stock's
+    /// patched-conic fast path is not modelled; the proximity check plus a fine search near the
+    /// arrival stand in for it. The model is tied to the product by the first test: it must
+    /// reproduce the transfer conics two flown harness lanes print for window 0 (V11A Moho, V12A
+    /// Eeloo). The in-game twin, over the loop's own windows with stock orbits, is
+    /// <c>ReaimEccentricLoopWindowsInGameTest.Reaim_EccentricTargets_LoopWindows_TakeRecordedTofAndArriveInSoi</c>.</para>
     /// </summary>
     [Collection("Sequential")]
     public class ReaimEccentricWindowMeasurementTests : IDisposable
@@ -98,8 +101,8 @@ namespace Parsek.Tests
         {
             internal string Fail;      // null = a transfer the guard chain accepts
             internal double Ecc, Sma, IncDeg, VInf;
-            internal string Tilt;      // noop / retained / fired
-            internal bool NewtonOffBranch;   // UvLambert returned a root other than the single-revolution one
+            internal string Tilt;      // noop / retained / fired / retained-on-miss
+            internal UvLambert.SolveRoute Route;  // Newton, or the bracketed fallback (plan step 1)
             internal double FiredClosestSoi; // a re-pinned conic that missed: closest approach, SOI radii
             internal Vector3d R1, V1;
             internal double DepartureUT;
@@ -108,72 +111,45 @@ namespace Parsek.Tests
         private static bool Conic(Vector3d r, Vector3d v, double epoch, out BallisticExtrapolator.TwoBodyOrbit o)
             => BallisticExtrapolator.TwoBodyOrbit.TryCreate(r.xzy, v.xzy, SunMu, epoch, out o);
 
-        /// <summary>Which synthesizer the model runs.</summary>
-        private enum Variant
+        // The encounter checks on one conic: the product's 96-sample proximity rule, then (standing in
+        // for stock's patched-conic pass, which can find an encounter between two samples) a fine
+        // search near the end of the leg. Returns the closest approach found, in SOI radii.
+        private static bool MeetsTarget(Planet target, BallisticExtrapolator.TwoBodyOrbit conic,
+            double departureUT, double tof, bool fineEncounterSearch, out double closestSoi)
         {
-            /// <summary>The product as it is.</summary>
-            Today,
-            /// <summary>Today, plus a bracketed solve when the Lambert Newton iteration fails.</summary>
-            GuardedSolve,
-            /// <summary>GuardedSolve, plus: a tilt re-pin that then misses the target keeps the
-            /// un-corrected conic (the Retain disposition) instead of losing the candidate.</summary>
-            GuardedSolveAndRetainOnMiss,
-        }
-
-        // A bracketed universal-variable Lambert solve for the single-revolution prograde arc:
-        // the time equation rises with z over (-inf, (2 pi)^2), so bisection on z cannot leave the
-        // single-revolution branch the way the Newton iteration in UvLambert does on a transfer
-        // angle over 180 degrees. Measurement prototype of build step 1; same equations as
-        // UvLambert (Curtis, Algorithm 5.2).
-        private static bool SolveBracketed(Vector3d r1, Vector3d r2, double tof, Vector3d planeNormal, out Vector3d v1)
-        {
-            v1 = Vector3d.zero;
-            double r1m = r1.magnitude, r2m = r2.magnitude;
-            double cosd = Math.Max(-1.0, Math.Min(1.0, Vector3d.Dot(r1, r2) / (r1m * r2m)));
-            double handed = Vector3d.Dot(Vector3d.Cross(r1, r2), planeNormal);
-            double dnu = handed >= 0.0 ? Math.Acos(cosd) : 2.0 * Math.PI - Math.Acos(cosd);
-            double sin = Math.Sin(dnu);
-            if (Math.Abs(sin) < UvLambert.MinSinTransferAngle) return false;
-            double a = (sin > 0.0 ? 1.0 : -1.0) * Math.Sqrt(r1m * r2m * (1.0 + cosd));
-            double sqrtMuTof = Math.Sqrt(SunMu) * tof;
-            Func<double, double> y = z => r1m + r2m + a * (z * UvLambert.StumpffS(z) - 1.0) / Math.Sqrt(UvLambert.StumpffC(z));
-            Func<double, double> f = z =>
+            closestSoi = double.NaN;
+            for (int i = 1; i <= 96; i++)
             {
-                double yz = y(z);
-                if (yz <= 0.0) return double.NegativeInfinity; // below the usable range: z must rise
-                return Math.Pow(yz / UvLambert.StumpffC(z), 1.5) * UvLambert.StumpffS(z) + a * Math.Sqrt(yz) - sqrtMuTof;
-            };
-            double lo = -400.0, hi = 4.0 * Math.PI * Math.PI - 1e-6;
-            if (!(f(lo) < 0.0) || !(f(hi) > 0.0)) return false;
-            for (int i = 0; i < 200 && hi - lo > 1e-13 * Math.Max(1.0, Math.Abs(lo)); i++)
-            {
-                double mid = 0.5 * (lo + hi);
-                if (f(mid) < 0.0) lo = mid; else hi = mid;
+                double t = departureUT + tof * i / 96;
+                target.State(t, out Vector3d dp, out _);
+                if ((conic.GetPositionAtUT(t).xzy - dp).magnitude <= target.Soi)
+                    return true;
             }
-            double zf = 0.5 * (lo + hi);
-            double yf = y(zf);
-            if (!(yf > 0.0)) return false;
-            double fLag = 1.0 - yf / r1m;
-            double gLag = a * Math.Sqrt(yf / SunMu);
-            v1 = (r2 - fLag * r1) / gLag;
-            return !double.IsNaN(v1.x);
+            if (!fineEncounterSearch)
+                return false;
+            double closest = double.MaxValue;
+            for (int i = 0; i <= 1000; i++)
+            {
+                double t = departureUT + tof * (0.8 + 0.2 * i / 1000.0);
+                target.State(t, out Vector3d dp, out _);
+                closest = Math.Min(closest, (conic.GetPositionAtUT(t).xzy - dp).magnitude);
+            }
+            closestSoi = closest / target.Soi;
+            return closest <= target.Soi;
         }
 
+        // The synthesizer's guard chain, in its order, on the product's pure helpers.
         private static Synth Synthesize(Planet launch, Planet target, double departureUT, double tof,
-            Variant variant = Variant.Today, bool fineEncounterSearch = true)
+            bool fineEncounterSearch = true)
         {
             var s = new Synth { DepartureUT = departureUT, Tilt = "noop" };
             launch.State(departureUT, out Vector3d r1, out Vector3d vLaunch);
             target.State(departureUT + tof, out Vector3d r2, out Vector3d vTarget);
             Vector3d launchPlaneNormal = Vector3d.Cross(r1, vLaunch);
-            if (!UvLambert.Solve(SunMu, r1, r2, tof, true, launchPlaneNormal, out Vector3d v1, out _)
-                && (variant == Variant.Today || !SolveBracketed(r1, r2, tof, launchPlaneNormal, out v1)))
+            if (!UvLambert.Solve(SunMu, r1, r2, tof, true, launchPlaneNormal, out Vector3d v1, out _,
+                    out UvLambert.SolveRoute route))
             { s.Fail = "lambert"; return s; }
-            // A Newton answer that is not the single-revolution one (the iteration can settle on a
-            // root past z = (2 pi)^2, which the residual check accepts): counted, never used here.
-            if (variant == Variant.Today && SolveBracketed(r1, r2, tof, launchPlaneNormal, out Vector3d vSingle)
-                && (v1 - vSingle).magnitude > 1e-6 * vSingle.magnitude)
-                s.NewtonOffBranch = true;
+            s.Route = route;
             Vector3d v1Solved = v1;
 
             if (!Conic(r1, v1, departureUT, out var conic)
@@ -184,62 +160,57 @@ namespace Parsek.Tests
             { s.Fail = "direction"; return s; }
 
             double bound = ReaimTransferSynthesizer.InclinationBoundDegrees(launch.Inc, target.Inc);
+            bool safe = false;
+            Vector3d nTarget = Vector3d.zero;
             if (ReaimTransferSynthesizer.IsExcessiveTiltTransfer(inc, bound))
             {
-                Vector3d nTarget = ReaimTransferSynthesizer.ComputeIntendedPlaneNormal(r2, vTarget);
+                nTarget = ReaimTransferSynthesizer.ComputeIntendedPlaneNormal(r2, vTarget);
                 if (nTarget == Vector3d.zero) { s.Fail = "tilt:degenerate-target"; return s; }
-                bool safe = ReaimTransferSynthesizer.ConstrainTransferPlaneIsSafe(
+                safe = ReaimTransferSynthesizer.ConstrainTransferPlaneIsSafe(
                     r1, nTarget, target.Inc, ReaimTransferSynthesizer.InclinationToleranceDegrees);
-                if (!safe)
-                {
-                    s.Tilt = "retained";
-                }
-                else
-                {
-                    if (!ReaimTransferSynthesizer.ConstrainTransferPlane(r1, v1, nTarget, out Vector3d v1c))
-                    { s.Fail = "tilt:degenerate-rotation"; return s; }
-                    v1 = v1c;
-                    if (!Conic(r1, v1, departureUT, out conic)
-                        || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis))
-                    { s.Fail = "tilt:sane-fail"; return s; }
-                    inc = conic.Inclination * 180.0 / Math.PI;
-                    if (ReaimTransferSynthesizer.IsRetrogradeTransfer(inc)) { s.Fail = "tilt:handedness-flip"; return s; }
-                    if (ReaimTransferSynthesizer.IsExcessiveTiltTransfer(inc, bound)) { s.Fail = "tilt:residual"; return s; }
-                    s.Tilt = "fired";
-                }
+            }
+            ReaimTransferSynthesizer.TiltDisposition disposition =
+                ReaimTransferSynthesizer.DecideTiltDisposition(inc, bound, safe);
+            if (disposition == ReaimTransferSynthesizer.TiltDisposition.Retain)
+            {
+                s.Tilt = "retained";
+            }
+            else if (disposition == ReaimTransferSynthesizer.TiltDisposition.Fire)
+            {
+                if (!ReaimTransferSynthesizer.ConstrainTransferPlane(r1, v1, nTarget, out Vector3d v1c))
+                { s.Fail = "tilt:degenerate-rotation"; return s; }
+                if (!Conic(r1, v1c, departureUT, out conic)
+                    || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis))
+                { s.Fail = "tilt:sane-fail"; return s; }
+                double incC = conic.Inclination * 180.0 / Math.PI;
+                if (ReaimTransferSynthesizer.IsRetrogradeTransfer(incC)) { s.Fail = "tilt:handedness-flip"; return s; }
+                if (ReaimTransferSynthesizer.IsExcessiveTiltTransfer(incC, bound)) { s.Fail = "tilt:residual"; return s; }
+                v1 = v1c;
+                inc = incC;
+                s.Tilt = "fired";
             }
 
-            // The proximity check: 96 samples over the transfer, the target within its SOI.
-            bool met = false;
-            for (int i = 1; i <= 96 && !met; i++)
+            // The fine search only stands in for stock on a re-pinned conic (the one a coarse sample
+            // can step over); an un-corrected conic passes through the target's centre at arrival.
+            bool met = MeetsTarget(target, conic, departureUT, tof,
+                fineEncounterSearch && disposition == ReaimTransferSynthesizer.TiltDisposition.Fire,
+                out double closestSoi);
+            ReaimTransferSynthesizer.EncounterMissDisposition next =
+                ReaimTransferSynthesizer.DecideEncounterMissDisposition(disposition, met);
+            if (next == ReaimTransferSynthesizer.EncounterMissDisposition.RetainUncorrected)
             {
-                double t = departureUT + tof * i / 96;
-                Vector3d tp = conic.GetPositionAtUT(t).xzy;
-                target.State(t, out Vector3d dp, out _);
-                met = (tp - dp).magnitude <= target.Soi;
-            }
-            // Stock's patched-conic pass can find an encounter between two of those samples, so a
-            // re-pinned conic is also searched finely near its end before it is called a miss.
-            if (!met && s.Tilt == "fired" && fineEncounterSearch)
-            {
-                double closest = double.MaxValue;
-                for (int i = 0; i <= 1000; i++)
+                s.FiredClosestSoi = closestSoi;
+                if (Conic(r1, v1Solved, departureUT, out conic))
                 {
-                    double t = departureUT + tof * (0.8 + 0.2 * i / 1000.0);
-                    target.State(t, out Vector3d dp, out _);
-                    closest = Math.Min(closest, (conic.GetPositionAtUT(t).xzy - dp).magnitude);
+                    v1 = v1Solved;
+                    inc = conic.Inclination * 180.0 / Math.PI;
+                    s.Tilt = "retained-on-miss";
+                    met = MeetsTarget(target, conic, departureUT, tof, false, out _);
                 }
-                s.FiredClosestSoi = closest / target.Soi;
-                met = closest <= target.Soi;
             }
-            if (!met && s.Tilt == "fired" && variant == Variant.GuardedSolveAndRetainOnMiss
-                && Conic(r1, v1Solved, departureUT, out conic))
+            else if (!met && disposition == ReaimTransferSynthesizer.TiltDisposition.Fire)
             {
-                // The un-corrected conic passes through the target's centre at arrival.
-                v1 = v1Solved;
-                inc = conic.Inclination * 180.0 / Math.PI;
-                s.Tilt = "retained-on-miss";
-                met = true;
+                s.FiredClosestSoi = closestSoi;
             }
             if (!met) { s.Fail = s.Tilt == "fired" ? "no-encounter-after-tilt-fix" : "no-encounter"; return s; }
 
@@ -272,7 +243,7 @@ namespace Parsek.Tests
             var roots = new List<double>();
             Func<double, double> f = tof =>
             {
-                Synth s = Synthesize(launch, target, departureUT, tof, Variant.GuardedSolveAndRetainOnMiss,
+                Synth s = Synthesize(launch, target, departureUT, tof,
                     fineEncounterSearch: false); // the tof scan only needs the v-infinity
                 return s.Fail == null ? s.VInf - vInf : double.NaN;
             };
@@ -330,29 +301,26 @@ namespace Parsek.Tests
 
         /// <summary>The model reproduces the window-0 transfer the product printed in two flown
         /// lanes (the armed tokens of V11A-moho-loop-arrival and V12A-eeloo-loop-arrival). The
-        /// Eeloo arc sweeps 242 degrees, where the Newton iteration of UvLambert leaves the
-        /// single-revolution branch on its first step and wanders; whether it comes back depends on
-        /// the last bits of the inputs (the game converged on this window, this model does not), so
-        /// the Eeloo conic is read through the bracketed solve and the Newton outcome is only
-        /// printed.</summary>
+        /// Eeloo arc sweeps 242 degrees, where the Newton iteration of UvLambert can leave the
+        /// single-revolution branch on its first step and wander; whether it comes back depends on
+        /// the last bits of the inputs (the game converged on this window, this model under mono
+        /// does not), so the route is printed, not asserted: either way the product's solve now
+        /// returns the conic the game printed.</summary>
         [Fact]
         public void Model_ReproducesTheFlownLanesWindowZeroConics()
         {
             Synth moho = Synthesize(Kerbin(), Moho(), 3361722.05233201, 2446149.5876669968);
             output.WriteLine("moho  fail=" + moho.Fail + " sma=" + F(moho.Sma, "R") + " ecc=" + F(moho.Ecc, "F4")
-                + " inc=" + F(moho.IncDeg, "F4") + " tilt=" + moho.Tilt);
+                + " inc=" + F(moho.IncDeg, "F4") + " tilt=" + moho.Tilt + " route=" + moho.Route);
             Assert.Null(moho.Fail);
             Assert.Equal("retained", moho.Tilt);                       // lane: state=retained
             Assert.InRange(moho.Sma / 9076495318.36614, 0.999999, 1.000001); // lane: sma=9076495318.36614
             Assert.InRange(moho.Ecc, 0.50225, 0.50235);                // lane: ecc=0.5023
             Assert.InRange(moho.IncDeg, 23.5905, 23.5907);             // lane: inc-before=23.5906
 
-            double eelooD0 = 54007648.196326263, eelooTof = 95851632.03180024 - 54007648.196326263;
-            Synth newton = Synthesize(Kerbin(), Eeloo(), eelooD0, eelooTof);
-            output.WriteLine("eeloo newton-only fail=" + (newton.Fail ?? "-"));
-            Synth eeloo = Synthesize(Kerbin(), Eeloo(), eelooD0, eelooTof, Variant.GuardedSolve);
+            Synth eeloo = Synthesize(Kerbin(), Eeloo(), EelooD0, EelooRecordedTof);
             output.WriteLine("eeloo fail=" + eeloo.Fail + " sma=" + F(eeloo.Sma, "R") + " ecc=" + F(eeloo.Ecc, "F4")
-                + " inc=" + F(eeloo.IncDeg, "F4") + " tilt=" + eeloo.Tilt);
+                + " inc=" + F(eeloo.IncDeg, "F4") + " tilt=" + eeloo.Tilt + " route=" + eeloo.Route);
             Assert.Null(eeloo.Fail);
             Assert.Equal("noop", eeloo.Tilt);                            // lane: state=noop
             Assert.InRange(eeloo.Sma / 47537901349.02877, 0.99999, 1.00001); // lane: sma=47537901349.02877
@@ -360,26 +328,29 @@ namespace Parsek.Tests
             Assert.InRange(eeloo.IncDeg, 4.0724, 4.0726);                // lane: inc-before=4.0725
         }
 
-        /// <summary>Where the Newton solve converges, the bracketed solve returns the same
-        /// velocity (the prototype is the same equation, not a second answer).</summary>
+        // The loop's own windows as the flown lanes measured them (the MissionLoopUnit and
+        // `re-aimed transfer ready` lines of V11 / V11A and V12A). Moho's schedule is pad-aligned:
+        // ReaimWindowPlanner.PadAlignLaunch quantizes the synodic to a whole Kerbin sidereal day
+        // (135 days) and moves D0 onto it, so the loop's windows are not the model's synodic steps.
+        internal const double MohoLoopD0 = 3361722.05233201;
+        internal const double MohoLoopCadence = 2909172.3997171265;
+        internal const double MohoRecordedTof = 2446149.5876669968;
+        internal const double EelooD0 = 54007648.196326263;
+        internal const double EelooLoopCadence = 48883481.632992938;
+        internal const double EelooRecordedTof = 95851632.03180024 - 54007648.196326263;
+        private const double KerbinSiderealDay = 21549.425183;
+
+        /// <summary>The Moho loop cadence the in-game cell steps is the product's own pad-align of the
+        /// synodic period (not a number copied from a log): PadAlignLaunch on the stock periods gives
+        /// the V11-measured 135 sidereal days.</summary>
         [Fact]
-        public void BracketedSolve_AgreesWithUvLambertWhereNewtonConverges()
+        public void MohoLoopCadence_IsThePadAlignedSynodic()
         {
-            Planet launch = Kerbin(), target = Moho();
-            int compared = 0;
-            for (int k = 0; k < 12; k++)
-            {
-                double d = 434377.6 + k * 2918346.4, tof = 2446149.6;
-                launch.State(d, out Vector3d r1, out Vector3d vl);
-                target.State(d + tof, out Vector3d r2, out _);
-                Vector3d n = Vector3d.Cross(r1, vl);
-                if (!UvLambert.Solve(SunMu, r1, r2, tof, true, n, out Vector3d vNewton, out _)) continue;
-                Assert.True(SolveBracketed(r1, r2, tof, n, out Vector3d vBracketed));
-                Assert.True((vNewton - vBracketed).magnitude <= 1e-6 * vNewton.magnitude,
-                    "window " + k.ToString(IC) + ": " + F((vNewton - vBracketed).magnitude, "R"));
-                compared++;
-            }
-            Assert.True(compared >= 8, "compared " + compared.ToString(IC));
+            double synodic = TransferWindowMath.SynodicPeriodSeconds(Kerbin().Period, Moho().Period);
+            ReaimWindowPlanner.PadAlignResult pad = ReaimWindowPlanner.PadAlignLaunch(
+                MohoLoopD0, synodic, MohoLoopD0, synodic, 0.0, KerbinSiderealDay, double.NaN);
+            Assert.True(pad.Applied);
+            Assert.InRange(pad.CadenceSeconds - MohoLoopCadence, -0.01, 0.01);
         }
 
         private struct WindowPick
@@ -387,43 +358,69 @@ namespace Parsek.Tests
             internal int Used;          // candidate index, -1 = faithful
             internal Synth Accepted;
             internal string Step0Fail, LastFail;
-            internal int OffBranchSolves;   // candidates walked whose Newton answer was off the branch
+            internal int BracketedSolves;   // candidates walked whose Lambert answer came from the fallback
+            internal int RepinMissRetains;  // candidates walked that took the step-2 retain
         }
 
-        private static WindowPick Pick(Planet launch, Planet target, double dk, IReadOnlyList<double> candidates, Variant v)
+        private static WindowPick Pick(Planet launch, Planet target, double dk, IReadOnlyList<double> candidates)
         {
             var p = new WindowPick { Used = -1 };
             for (int c = 0; c < candidates.Count; c++)
             {
-                Synth s = Synthesize(launch, target, dk, candidates[c], v);
+                Synth s = Synthesize(launch, target, dk, candidates[c]);
                 if (c == 0)
                     p.Step0Fail = s.Fail == "no-encounter-after-tilt-fix"
                         ? s.Fail + "(closest=" + F(s.FiredClosestSoi, "F1") + "soi)" : s.Fail;
-                if (s.NewtonOffBranch) p.OffBranchSolves++;
+                if (s.Route == UvLambert.SolveRoute.Bracketed) p.BracketedSolves++;
+                if (s.Tilt == "retained-on-miss") p.RepinMissRetains++;
                 if (s.Fail == null) { p.Used = c; p.Accepted = s; break; }
                 p.LastFail = s.Fail;
             }
             return p;
         }
 
-        /// <summary>The measurement: twenty loop windows per target, the band search as it is and
-        /// under the two candidate repairs, and what a fixed v-infinity search would return. The
-        /// printed table is the plan's data; the asserts hold only what does not depend on the
-        /// Newton iteration's last-bit behaviour.</summary>
+        /// <summary>The measurement: twenty loop windows per target through the product's search, and
+        /// what a fixed v-infinity search would return. With the two repairs every window takes the
+        /// recorded time of flight (candidate 0) and the drawn leg ends inside the target's SOI at the
+        /// recorded arrival. The printed table is the plan's data.</summary>
         [Theory]
-        [InlineData("moho-orbit-recorded", "Moho", 1, 3)]    // cadence multiple as measured by lane V11
-        [InlineData("eeloo-orbit-recorded", "Eeloo", 5, 15)] // cadence multiple as measured by lane V12A
+        // The plan's table: from the recorded departure, one synodic per window (Moho; a sample, not
+        // the loop's windows) and five (Eeloo; the loop's cadence, its w1 is lane V12A's window).
+        [InlineData("moho-orbit-recorded", "Moho", "synodic", 1, 3)]
+        [InlineData("eeloo-orbit-recorded", "Eeloo", "synodic", 5, 15)]
+        // The windows the in-game twin steps: the loop's own, from the flown lanes' D0 (Moho
+        // pad-aligned, V11A; Eeloo V12A). No fixed v-infinity search here (-1).
+        [InlineData("moho-orbit-recorded", "Moho", "loop", 0, -1)]
+        [InlineData("eeloo-orbit-recorded", "Eeloo", "loop", 0, -1)]
         public void WindowRun_BandSearchAndFixedVInfSearch(
-            string fixture, string targetName, int cadenceSynodics, int minWindowsWithNoNearbyFixedVInf)
+            string fixture, string targetName, string windowSet, int cadenceSynodics,
+            int minWindowsWithNoNearbyFixedVInf)
         {
             ReaimMissionPlan plan = PlanFromFixture(fixture, targetName);
             Planet launch = Kerbin();
             Planet target = targetName == "Moho" ? Moho() : Eeloo();
 
             double recTof = plan.RecordedTransferTofSeconds;
-            double d0 = plan.RecordedDepartureUT;
             double synodic = TransferWindowMath.SynodicPeriodSeconds(launch.Period, target.Period);
-            double cadence = cadenceSynodics * synodic;
+            double d0, cadence;
+            if (windowSet == "synodic")
+            {
+                d0 = plan.RecordedDepartureUT;
+                cadence = cadenceSynodics * synodic;
+            }
+            else if (targetName == "Moho")
+            {
+                d0 = MohoLoopD0;
+                cadence = MohoLoopCadence;
+                Assert.InRange(recTof - MohoRecordedTof, -1.0, 1.0);
+            }
+            else
+            {
+                d0 = EelooD0;
+                cadence = EelooLoopCadence;
+                Assert.InRange(recTof - EelooRecordedTof, -100.0, 100.0);
+                Assert.InRange(cadence / synodic, 4.9999, 5.0001);
+            }
             double geomTof = TransferWindowMath.HohmannTransferTimeSeconds(launch.Sma, target.Sma, SunMu);
             IReadOnlyList<double> candidates = ReaimTofSearch.BuildCandidateTofs(recTof, geomTof, target.Ecc);
 
@@ -432,48 +429,43 @@ namespace Parsek.Tests
             if (BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                     plan.HeliocentricLeg, SunMu, out var recLeg))
             {
-                recLeg.GetStateAtUT(d0, out _, out Vector3d vLeg);
-                launch.State(d0, out _, out Vector3d vK);
+                recLeg.GetStateAtUT(plan.RecordedDepartureUT, out _, out Vector3d vLeg);
+                launch.State(plan.RecordedDepartureUT, out _, out Vector3d vK);
                 recordedLegVInf = (vLeg.xzy - vK).magnitude;
             }
-            Synth w0 = Synthesize(launch, target, d0, recTof, Variant.GuardedSolveAndRetainOnMiss);
+            Synth w0 = Synthesize(launch, target, d0, recTof);
             Assert.Null(w0.Fail);
             double vInfRef = w0.VInf;
 
             var sb = new StringBuilder();
             sb.AppendLine(string.Format(IC,
-                "{0}: parkDeparture={1} recDep={2:F1} recTof={3:F1} geomTof={4:F1} synodic={5:F1} cadence={6}x "
-                + "candidates={7} band=+-{8:F3} recordedLegVInf={9:F1} window0VInf={10:F1} helioLegInc={11:F2}",
-                targetName, plan.DepartedFromHeliocentricPark, d0, recTof, geomTof, synodic, cadenceSynodics,
+                "{0} ({1} windows): parkDeparture={2} d0={3:F1} recTof={4:F1} geomTof={5:F1} synodic={6:F1} cadence={7:F1} "
+                + "candidates={8} band=+-{9:F3} recordedLegVInf={10:F1} window0VInf={11:F1} helioLegInc={12:F2}",
+                targetName, windowSet, plan.DepartedFromHeliocentricPark, d0, recTof, geomTof, synodic, cadence,
                 candidates.Count, ReaimTofSearch.HalfWidthFraction(target.Ecc), recordedLegVInf,
                 vInfRef, plan.HeliocentricLeg.inclination));
 
-            var variants = new[] { Variant.Today, Variant.GuardedSolve, Variant.GuardedSolveAndRetainOnMiss };
-            var step0 = new int[3]; var banded = new int[3]; var faithful = new int[3];
-            int vinfFound = 0, vinfWithinDay = 0, offBranchSolves = 0, offBranchPicks = 0;
+            int step0 = 0, banded = 0, faithful = 0, bracketed = 0, repinRetains = 0;
+            int vinfFound = 0, vinfWithinDay = 0;
             double vMin = double.MaxValue, vMax = 0.0, worstMiss = 0.0;
             var shifts = new List<double>();
             for (int k = 0; k < Windows; k++)
             {
                 double dk = d0 + k * cadence;
-                var picks = new WindowPick[3];
-                for (int v = 0; v < 3; v++)
+                WindowPick pick = Pick(launch, target, dk, candidates);
+                if (pick.Used == 0) step0++; else if (pick.Used > 0) banded++; else faithful++;
+                bracketed += pick.BracketedSolves;
+                repinRetains += pick.RepinMissRetains;
+                double miss = pick.Used < 0 ? double.NaN : MissAtRecordedArrivalSoi(target, pick.Accepted, recTof);
+                if (pick.Used >= 0 && miss > worstMiss) worstMiss = miss;
+                if (pick.Used == 0)
                 {
-                    picks[v] = Pick(launch, target, dk, candidates, variants[v]);
-                    if (picks[v].Used == 0) step0[v]++; else if (picks[v].Used > 0) banded[v]++; else faithful[v]++;
-                }
-                WindowPick today = picks[0], repaired = picks[2];
-                offBranchSolves += today.OffBranchSolves;
-                if (today.Used >= 0 && today.Accepted.NewtonOffBranch) offBranchPicks++;
-                double miss = today.Used < 0 ? double.NaN : MissAtRecordedArrivalSoi(target, today.Accepted, recTof);
-                if (today.Used > 0 && miss > worstMiss) worstMiss = miss;
-                if (repaired.Used == 0)
-                {
-                    vMin = Math.Min(vMin, repaired.Accepted.VInf);
-                    vMax = Math.Max(vMax, repaired.Accepted.VInf);
+                    vMin = Math.Min(vMin, pick.Accepted.VInf);
+                    vMax = Math.Max(vMax, pick.Accepted.VInf);
                 }
 
-                List<double> roots = FixedVInfTofs(launch, target, dk, vInfRef, 0.3 * recTof, 2.5 * recTof, 440);
+                List<double> roots = minWindowsWithNoNearbyFixedVInf < 0 ? new List<double>()
+                    : FixedVInfTofs(launch, target, dk, vInfRef, 0.3 * recTof, 2.5 * recTof, 440);
                 if (roots.Count > 0) vinfFound++;
                 string rootText = roots.Count == 0 ? "none" : string.Join(",",
                     roots.Select(r => F((r / recTof - 1.0) * 100.0, "+0.0;-0.0") + "%"));
@@ -486,46 +478,46 @@ namespace Parsek.Tests
                 }
 
                 sb.AppendLine(string.Format(IC,
-                    "  w{0,2} today:{1} tofOff={2} step0Fail={3} missAtRecArrival={4}soi | repaired:{5} ecc={6} vInf={7} tilt={8}"
+                    "  w{0,2} pick:{1} tofOff={2} step0Fail={3} missAtRecArrival={4}soi ecc={5} vInf={6} tilt={7} route={8}"
                     + " | fixedVInf roots={9} nearestShift={10}s",
                     k,
-                    today.Used < 0 ? "FAITHFUL(" + today.LastFail + ")" : "c" + today.Used.ToString(IC),
-                    today.Used < 0 ? "-" : F((candidates[today.Used] / recTof - 1.0) * 100.0, "+0.0;-0.0;0.0") + "%",
-                    today.Step0Fail ?? "-",
-                    today.Used < 0 ? "-" : F(miss, "F1"),
-                    repaired.Used < 0 ? "FAITHFUL(" + repaired.LastFail + ")" : "c" + repaired.Used.ToString(IC),
-                    repaired.Used < 0 ? "-" : F(repaired.Accepted.Ecc, "F3"),
-                    repaired.Used < 0 ? "-" : F(repaired.Accepted.VInf, "F0"),
-                    repaired.Used < 0 ? "-" : repaired.Accepted.Tilt,
+                    pick.Used < 0 ? "FAITHFUL(" + pick.LastFail + ")" : "c" + pick.Used.ToString(IC),
+                    pick.Used < 0 ? "-" : F((candidates[pick.Used] / recTof - 1.0) * 100.0, "+0.0;-0.0;0.0") + "%",
+                    pick.Step0Fail ?? "-",
+                    pick.Used < 0 ? "-" : F(miss, "F1"),
+                    pick.Used < 0 ? "-" : F(pick.Accepted.Ecc, "F3"),
+                    pick.Used < 0 ? "-" : F(pick.Accepted.VInf, "F0"),
+                    pick.Used < 0 ? "-" : pick.Accepted.Tilt,
+                    pick.Used < 0 ? "-" : pick.Accepted.Route.ToString(),
                     rootText,
                     double.IsNaN(nearest) ? "-" : F(nearest, "F0")));
             }
             shifts.Sort();
-            for (int v = 0; v < 3; v++)
-                sb.AppendLine(string.Format(IC, "  SUMMARY {0} {1}: step0={2} banded={3} faithful={4} of {5}",
-                    targetName, variants[v], step0[v], banded[v], faithful[v], Windows));
             sb.AppendLine(string.Format(IC,
-                "  SUMMARY {0}: worst banded miss today={1:F1}soi; step-0 vInf range (repaired)={2:F0}..{3:F0} m/s against {4:F0};"
+                "  SUMMARY {0} ({1}): step0={2} banded={3} faithful={4} of {5}; worstMissAtRecordedArrival={6:F4}soi;"
+                + " bracketed solves={7}; repin-miss retains={8}",
+                targetName, windowSet, step0, banded, faithful, Windows, worstMiss, bracketed, repinRetains));
+            sb.AppendLine(string.Format(IC,
+                "  SUMMARY {0} ({1}): step-0 vInf range={2:F0}..{3:F0} m/s against {4:F0};"
                 + " fixedVInf: a transfer in {5} of {6}, within one Kerbin day of the recorded arrival in {7},"
                 + " median |shift|={8:F0}s max={9:F0}s",
-                targetName, worstMiss, vMin, vMax, vInfRef, vinfFound, Windows, vinfWithinDay,
+                targetName, windowSet, vMin, vMax, vInfRef, vinfFound, Windows, vinfWithinDay,
                 shifts.Count == 0 ? double.NaN : shifts[shifts.Count / 2],
                 shifts.Count == 0 ? double.NaN : shifts[shifts.Count - 1]));
-            sb.AppendLine(string.Format(IC,
-                "  SUMMARY {0}: Newton answers off the single-revolution branch today: {1} candidate solves, {2} accepted picks",
-                targetName, offBranchSolves, offBranchPicks));
             output.WriteLine(sb.ToString());
 
-            // With both repairs every window takes the recorded time of flight (candidate 0), so
-            // the drawn leg ends on the target at the recorded arrival.
-            Assert.Equal(Windows, step0[2]);
-            // The bracketed solve never loses a window the Newton solve had.
-            Assert.True(step0[1] >= step0[0]);
+            // Every window takes the recorded time of flight (candidate 0), so the drawn leg ends on
+            // the target at the recorded arrival: well inside its SOI.
+            Assert.Equal(Windows, step0);
+            Assert.True(worstMiss < 1.0, "worst miss at the recorded arrival " + F(worstMiss, "F4") + " SOI radii");
             // A transfer with the recorded v-infinity that also arrives within a Kerbin day of the
             // recorded arrival is missing in at least this many windows (measured: Moho 6, Eeloo
             // 19): the reason the plan does not select the transfer by v-infinity.
+            if (minWindowsWithNoNearbyFixedVInf < 0)
+                return;
             Assert.True(Windows - vinfWithinDay >= minWindowsWithNoNearbyFixedVInf,
                 "fixed v-infinity within a day in " + vinfWithinDay.ToString(IC) + " windows");
         }
+
     }
 }
