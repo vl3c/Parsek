@@ -54,15 +54,17 @@ Not released yet.
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 
+### Supply routes
+
+- **A depot route with several stops now takes from the depot what the stops get from it:** not just
+  the first stop's cargo, nor cargo picked up on the way. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
+- **Docking several times at one station in a flight now makes one route stop** with the net cargo;
+  a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
+
 ### Performance
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
-
-### Supply routes
-
-- **Docking several times at one station in a flight now makes one route stop** with the net cargo;
-  a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 
 ---
 

@@ -269,7 +269,9 @@ D1. An empty dock refuses the whole route. HIGH. Evidence: `[test]`
 `AW_KscRun_EmptyFirstDockWindow_NotExempt`; code `RouteAnalysisEngine.cs:1082-1093`. A player who
 bumps a port, undocks to re-align and docks again gets no route and the reason "No delivery".
 
-D2. A depot origin is debited for the first stop only. HIGH if confirmed; `[read]`, not run, and
+D2. A depot origin is debited for the first stop only. CONFIRMED by test and FIXED 2026-12-18 (todo
+ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY, xUnit `RouteDepotDebitTests`; the lane of PR 6 is still owed).
+As filed: HIGH if confirmed; `[read]`, not run, and
 adjacent to A7 rather than caused by it. `RouteBuilder.cs:1047-1052` builds the origin debit from
 `analysis.ResourceDeliveryManifest`, which is the FIRST stop's delivery
 (`RouteAnalysisEngine.BuildEligibleResult`); the supply-deficit cap counts shortfalls only
@@ -573,7 +575,8 @@ is offered. Negative: `rover-relay-c-recorded` (two windows at different vessels
 gives two stops. `bdock-second-dock-recorded` (second window incomplete `[scan]`) still gives one.
 Follow the fast-lane checklist in `harness/README.md`.
 
-PR 6. D2, on its own: the default depot origin pays the clamp-style draw over all stops. Own
+PR 6. D2, on its own: the default depot origin pays the clamp-style draw over all stops (BUILT
+2026-12-18, todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY; the lane is still owed). Own
 todo entry, own lane (a depot route with two delivering stops; depot loss equals station gains).
 
 PR 2b. The empty visit at another vessel is dropped as a non-stop (owner decision 3). Re-pin the
