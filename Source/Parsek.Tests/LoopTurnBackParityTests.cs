@@ -401,7 +401,8 @@ namespace Parsek.Tests
         [Fact]
         public void Gate_MapMarkersTrackingStationIconPassAndSpaceCenter_PassTheTurnBack()
         {
-            Assert.Contains("ResolveSampleLoopTurnBack(", Src("Controllers", "ParsekFlightMapMarkers.cs"));
+            // The single marker and the per-launch overlap copies.
+            Assert.True(Count(Src("Controllers", "ParsekFlightMapMarkers.cs"), "ResolveSampleLoopTurnBack(") >= 2);
             Assert.True(Count(Src("Controllers", "ParsekTrackingStation.cs"), "ResolveCommittedSampleLoopTurnBack(") >= 2
                 || Count(Src("Controllers", "ParsekTrackingStation.cs"), "ResolveSampleLoopTurnBack(") >= 2);
             string ksc = Src("Controllers", "ParsekKSC.cs");

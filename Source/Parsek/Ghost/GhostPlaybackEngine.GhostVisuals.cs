@@ -309,7 +309,29 @@ namespace Parsek
                 }
             }
 
-            if (HasLoadedGhostVisuals(state))
+            bool hasLoadedVisuals = HasLoadedGhostVisuals(state);
+            if (hasLoadedVisuals && !overlapGhost && !float.IsNaN(state.warpZoneExemptLastRealtime))
+            {
+                float nowRealtime = ReadRealtimeSinceStartup();
+                bool keep = GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded(
+                    overlapGhost, hasLoadedVisuals, state.warpZoneExemptLastRealtime, nowRealtime);
+                string keepLine = GhostPlaybackLogic.FormatWarpExemptKeepLoadedLine(
+                    index, state.vesselName, keep, state.warpZoneExemptLastRealtime, nowRealtime,
+                    ghostDistance);
+                if (keep)
+                {
+                    if (IsGhostMeshActive(state))
+                        DeactivateGhostMesh(state);
+                    ResetGhostAppearanceTracking(state);
+                    ParsekLog.VerboseRateLimited("Engine",
+                        "warp-exempt-keep-" + index.ToString(CultureInfo.InvariantCulture), keepLine, 30.0);
+                    return false;
+                }
+                ParsekLog.Verbose("Engine", keepLine);
+                state.warpZoneExemptLastRealtime = float.NaN;
+            }
+
+            if (hasLoadedVisuals)
             {
                 // Diagnostic (anchor-distance tracer): the ghost mesh is about to be torn down.
                 // Log the ghost-to-anchor-vehicle distance (state.lastDistance), the render

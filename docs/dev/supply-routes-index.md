@@ -4,7 +4,7 @@ Start here for anything about supply routes (Logistics). This page only points: 
 plans and todo entries it names are the authority for what they say. Each ruling below is one line
 with a link to where it is written in full.
 
-Last verified: 2026-12-17 against main d1e14ec.
+Last verified: 2026-12-18 against main 295080b, written as if PR #3296 (depot debit over every stop) has merged.
 
 ## 1. Where things stand
 
@@ -19,16 +19,24 @@ Last verified: 2026-12-17 against main d1e14ec.
   catch-up (A1), instant docks (A4), and the two postponed trim features (C5: cutting waiting time
   out of a loop, routes that qualify only once trimmed).
 - Not started: two-station routes locked to the destination (C3), the test lanes of section B.
-- Planned, not built: repeated docks at one stop folded into one stop (A7; plan
-  `plan-route-repeated-docking.md`, every owner question answered 2026-12-17).
+- Built 2026-12-18, not flown: repeated docks at one stop folded into one stop (A7; plan
+  `plan-route-repeated-docking.md` PRs 0 to 4, PR #3297; PR 5, the fixture
+  `bdock-redock-transfer-recorded` and two lanes, needs the PC).
+- Fixed 2026-12-18, not flown: a depot route with several stops pays the depot for every stop's
+  cargo, not only the first stop's (`ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY`, plan PR 6, PR #3296; its
+  lane is owed).
+- Fixed 2026-12-18, not flown: a Parsek time jump in low orbit no longer turns a loaded station's
+  orbit, which held station routes (`ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP`, PR #3298); LSD-5
+  (B1) owes a re-flight.
 
 ## 2. Documents
 
 Design and player docs:
 
 - `docs/parsek-logistics-supply-routes-design.md`: the design. Section 0 (routes on Missions) and
-  19 (provenance model, milestones) are authoritative; 5.6 is the player story of trimming; 6.8 the
-  trim as built; 7.2 the station holds; 10.7 (warp) is replaced by the warp catch-up plan when that
+  19 (provenance model, milestones) are authoritative; 5.5.1 several docks at one vessel are one
+  stop; 5.6 is the player story of trimming; 6.5 what a depot origin pays; 6.8 the trim as built;
+  7.2 the station holds and the time jump; 10.7 (warp) is replaced by the warp catch-up plan when that
   is built. PDF: `docs/pdf/parsek-logistics-supply-routes-design.pdf`.
 - `docs/parsek-missions-design.md` 6.1 / 7.3: the route span floor and member clip.
 - `docs/dev/design-logistics-claw-producer.md`: the claw as a connection.
@@ -42,10 +50,10 @@ Plans:
 
 | Plan | Status |
 | --- | --- |
-| `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered, NOT built (owner's other account). Todo A1. |
-| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the owner says go. Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged. Todo `ROUTE-DOCKED-TIME-IN-RUN`. |
-| `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers moved to `ROUTES-FINISH-1-0-6` B1, B4, B11. |
-| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), analysis and plan, the owner's four answers in its section 7, NOT built. Todo A7. |
+| `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered, NOT built (owner's other account); status note 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix). Todo A1. |
+| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the owner says go. Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged; status note 2026-12-18: its reader must read stops as visits (A7). Todo `ROUTE-DOCKED-TIME-IN-RUN`. |
+| `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers moved to `ROUTES-FINISH-1-0-6` B1, B4, B11. Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
+| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), analysis and plan, the owner's four answers in its section 7. PRs 0 to 4 MERGED 2026-12-18 (#3297), PR 6 (depot debit) #3296, not flown; PR 5 (fixture and lanes) owed on the PC; D6 open. Todo A7. |
 | none yet | C3 two-station routes locked to the destination; the section B lanes. |
 
 Done plans and research (history only): `docs/dev/done/plans/plan-logistics-*.md`,
@@ -69,7 +77,9 @@ Open:
 
 - `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
 - `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; plan above, paused.
-- `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP`: blocks lane LSD-5 (B1).
+- `ROUTE-VISIT-ORIGIN-REDOCK-SPAN`: a depot origin docked to twice before leaving builds no route (`origin-span-mismatch`); filed with #3296.
+- `ROUTE-VISIT-EARLY-DOCK-RENDER`: a skipped dock before the first stop, or on a one-stop route, may not render like a middle stop; filed with #3296.
+- `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump may still turn loaded orbits in low orbit (the FF button's twin of the fix below).
 - `LOOPED-DOCK-LIVE-STATION`: leftovers of the live-station approach routes use.
 - `ROUTE-CREATION-TREE-IDS-UNREAD`.
 - Older test-program entries, to re-read against B before work: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
@@ -77,7 +87,9 @@ Open:
   `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH`, `FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`,
   `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING`.
 
-Closed recently (struck in the todo file): `ROUTE-LOOP-TRIM` (2026-12-17),
+Closed recently (struck in the todo file): `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (2026-12-18,
+#3298, LSD-5 re-flight owed), `ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY` (2026-12-18, #3296, lane owed),
+`ROUTE-LOOP-TRIM` (2026-12-17),
 `ROUTE-ORIGIN-PEELED-TRANSPORT-REFUSED`, `ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT`,
 `ROUTE-STATION-SPEED-CHECK-FALSE-MOVED`, `ROUTE-MIDDLE-STOP-STATION-GHOST`,
 `CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE`, `ROUTE-DELETED-MID-CYCLE-LOSES-CARGO`.
@@ -144,6 +156,9 @@ Repeated docking at one stop (plan `plan-route-repeated-docking.md` section 7, 2
   ship still docks there as flown.
 - Routes created before this is built stay as they are; creating again or trimming gives the
   single stop.
+- Built as decided (#3297). Engineering fallbacks, not owner rulings: a port dock and a claw grab at
+  one vessel, a re-dock flown from the other half, a vessel somewhere else at the second dock stay
+  two stops; a re-dock at a start-docked (M1) depot is not folded into the origin.
 
 ## 5. Owner notes not yet analysed
 

@@ -313,8 +313,8 @@ namespace Parsek
             }
             // The watched piece itself ends Boarded or Docked: the watch follows the vessel it
             // went into at once (design 14.1 rule 6), so this line's end is not the watch's end.
-            // A kerbal's recording runs on a little past its Board branch point, so the boarded
-            // vessel's piece can overlap it and land on the person's line as its last piece.
+            // The boarded vessel's piece stays on the person's line as its last piece when the
+            // kerbal's run reached it before the vessel's own run did (the Missions row's rule).
             TerminalState? own = OwnPieceTerminal(line, watchedRecordingId);
             if (own == TerminalState.Docked || own == TerminalState.Boarded)
             {
@@ -399,11 +399,11 @@ namespace Parsek
         // A member line that docks with, or whose kerbal boards, another member line joins it:
         // a piece of the line ending Docked or Boarded whose branch point starts a piece of another
         // member line (the merged vessel's next recording) sets MergesIntoLineId and MergeUT. The
-        // merged vessel's piece can sit on both parents' lines, and the line's own pieces can run
-        // on after the join, so no piece's place in the line decides it; a line with several joins
-        // keeps its latest. A join into its own line only is no join, and neither is the dock's
-        // other parent, whose vessel the merged one continues (same launch identity: the ship a
-        // lander docks to, the lander a kerbal boards).
+        // merged vessel's piece sits on the line whose run reached it first, either parent's, and
+        // the line's own pieces can run on after the join, so no piece's place in the line
+        // decides it; a line with several joins keeps its latest. A join into its own line only
+        // is no join, and neither is the dock's other parent, whose vessel the merged one
+        // continues (same launch identity: the ship a lander docks to, the lander a kerbal boards).
         private static void ResolveMerges(List<MissionProfileLine> all, Dictionary<string, RewatchMemberLine> byId)
         {
             var startedBy = new Dictionary<string, List<KeyValuePair<string, Recording>>>(StringComparer.Ordinal);

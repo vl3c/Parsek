@@ -1,6 +1,15 @@
 # Plan: repeated docking at one supply route stop (todo ROUTES-FINISH-1-0-6 item A7)
 
-Status: analysis and plan, rev 1, 2026-12-17. NOT built. The four owner questions were answered on
+Status 2026-12-18: PRs 0, 1, 2, 2b, 3 and 4 DONE, merged as PR #3297 (branch
+`claude/project-thread-5g96ul-route-visits`; not flown; as built: `docs/parsek-logistics-supply-routes-design.md` 5.5.1).
+PR 6 DONE as PR #3296 (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY; the default depot origin pays the
+clamp's draw over every stop, read over the visits; its lane is owed). PR 5 (the fixture
+`bdock-redock-transfer-recorded` and its two lanes) is OWED and needs the PC. Found while building PR 6
+(filed by #3296): ROUTE-VISIT-ORIGIN-REDOCK-SPAN (a mid-tree depot origin with two docks builds no
+route) and ROUTE-VISIT-EARLY-DOCK-RENDER (a skipped dock before the first stop may not render like a
+middle stop).
+Not built from this plan: the fold of a re-dock into a START-DOCKED (M1) origin (it stays a stop at
+the depot, as before), and D6 (still untraced). Written as analysis and plan, rev 1, 2026-12-17. The four owner questions were answered on
 2026-12-17 (section 7). The analysis was read on main `b7fad44`; nothing in it was run (see the
 evidence tags). A line number below is that commit's.
 
@@ -265,7 +274,9 @@ D1. An empty dock refuses the whole route. HIGH. Evidence: `[test]`
 `AW_KscRun_EmptyFirstDockWindow_NotExempt`; code `RouteAnalysisEngine.cs:1082-1093`. A player who
 bumps a port, undocks to re-align and docks again gets no route and the reason "No delivery".
 
-D2. A depot origin is debited for the first stop only. HIGH if confirmed; `[read]`, not run, and
+D2. A depot origin is debited for the first stop only. CONFIRMED by test and FIXED 2026-12-18 (todo
+ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY, xUnit `RouteDepotDebitTests`; the lane of PR 6 is still owed).
+As filed: HIGH if confirmed; `[read]`, not run, and
 adjacent to A7 rather than caused by it. `RouteBuilder.cs:1047-1052` builds the origin debit from
 `analysis.ResourceDeliveryManifest`, which is the FIRST stop's delivery
 (`RouteAnalysisEngine.BuildEligibleResult`); the supply-deficit cap counts shortfalls only
@@ -528,9 +539,10 @@ probes, part adoption, station timing, split rules, the ledger (routes write no 
 
 ## 6. Build plan
 
-Small PRs, each with its tests. None was started.
+Small PRs, each with its tests. Status 2026-12-18: PRs 0, 1, 2, 2b, 3 and 4 DONE (#3297), PR 6 DONE
+(#3296), PR 5 OWED (PC), D6 open.
 
-PR 0. Tests only, no behaviour change.
+PR 0 (DONE, #3297). Tests only, no behaviour change.
 - Characterization tests for today's behaviour at one vessel: 2.a (two stops), 2.c (refusal),
   2.d (deliver + pickup), the mid-tree double loading dock (D2 worst case: assert the cost
   manifest), a role-flipped second window (D6: record what the analysis returns).
@@ -544,24 +556,24 @@ PR 0. Tests only, no behaviour change.
   multi-stop cell is, by identity, a repeated dock at one vessel and would fold in PR 2. This is
   the largest mechanical cost of the change; do it first and separately.
 
-PR 1. `RouteVisits` (pure) + xUnit for every clause of 5.1 and every shape a to i, plus one Info
+PR 1 (DONE, #3297). `RouteVisits` (pure) + xUnit for every clause of 5.1 and every shape a to i, plus one Info
 line per analysis (`Route visits: windows=N visits=M folded=K`), no consumer. Read the line on the
 committed fixtures to confirm nothing folds there (`[scan]` predicts none: no fixture has two
 complete windows at one vessel).
 
-PR 2. The default analysis path consumes visits (stops, the "moved nothing" check, mid-tree and
+PR 2 (DONE, #3297; the M1 origin fold was not built, see the status). The default analysis path consumes visits (stops, the "moved nothing" check, mid-tree and
 M1 origin folds). Re-pin the PR 0 characterization cells: the diff of those pins IS the behaviour
 change. CHANGELOG entry; design doc.
 
-PR 3. The trim paths and the Trim window rows (start visit, end visit, id resolution, choice
+PR 3 (DONE, #3297). The trim paths and the Trim window rows (start visit, end visit, id resolution, choice
 comparison). Re-pin `RouteTrimTests` cells that use two windows at one depot (line 443 becomes
 "both loading docks are the start's load"). Pin the start visit that nets to a delivery (5.1).
 
-PR 4. The middle-visit station render and the transporter-line fix (D3). xUnit over the two-parent
+PR 4 (DONE, #3297; D3 fixed). The middle-visit station render and the transporter-line fix (D3). xUnit over the two-parent
 tree shape `RouteTrimRedockStartDepotTests` already builds; an in-game or lane check of the map
 geometry dump that no second station is drawn.
 
-PR 5. Fixture and lane. Record `bdock-redock-transfer-recorded`: mission = SD-1's `d5_redock`
+PR 5 (OWED, needs the PC). Fixture and lane. Record `bdock-redock-transfer-recorded`: mission = SD-1's `d5_redock`
 plus `bdock_dock_transfer`'s transfer steps (dock, +100 LiquidFuel, undock, re-dock, -40, undock).
 Lane 1: create the route, assert one stop, net 60, run ends at the first dock, a Send once
 delivers 60. Lane 2 (bounce): dock with no transfer, undock, re-dock, transfer; assert the route
@@ -569,10 +581,11 @@ is offered. Negative: `rover-relay-c-recorded` (two windows at different vessels
 gives two stops. `bdock-second-dock-recorded` (second window incomplete `[scan]`) still gives one.
 Follow the fast-lane checklist in `harness/README.md`.
 
-PR 6. D2, on its own: the default depot origin pays the clamp-style draw over all stops. Own
+PR 6. D2, on its own: the default depot origin pays the clamp-style draw over all stops (BUILT
+2026-12-18, todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY; the lane is still owed). Own
 todo entry, own lane (a depot route with two delivering stops; depot loss equals station gains).
 
-PR 2b. The empty visit at another vessel is dropped as a non-stop (owner decision 3). Re-pin the
+PR 2b (DONE, #3297). The empty visit at another vessel is dropped as a non-stop (owner decision 3). Re-pin the
 other-vessel cell PR 0 split out of `AW_KscRun_EmptyFirstDockWindow_NotExempt`: the flight becomes
 eligible with the delivery stop only. Keep a cell for "every visit empty" still refusing. Check
 that the mid-tree origin exemption still holds (a parked empty ORIGIN window is the origin, not a
