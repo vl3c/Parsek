@@ -223,7 +223,7 @@ namespace Parsek.Tests
             Assert.True(sig >= 0, "OnLoad not found");
             string body = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', sig));
 
-            int hold = body.IndexOf("ShouldKeepBackupHold()", StringComparison.Ordinal);
+            int hold = body.IndexOf("ShouldKeepBackupHold(node)", StringComparison.Ordinal);
             int gate = body.IndexOf("ParsekGameModeGate.CheckInert(", StringComparison.Ordinal);
             Assert.True(hold >= 0, "OnLoad must check the backup hold");
             Assert.True(gate >= 0, "OnLoad must check the game-mode gate");

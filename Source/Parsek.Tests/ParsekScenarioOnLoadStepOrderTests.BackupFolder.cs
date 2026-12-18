@@ -12,7 +12,8 @@ namespace Parsek.Tests
     /// A pre-Parsek backup folder keeps Parsek off (owner ruling 2026-12-18): the real OnLoad of
     /// a save whose folder holds the backup sentinel goes inert, posts one notice, writes no
     /// Parsek folder, and the real OnSave writes the loaded node back verbatim. A scene change
-    /// keeps the hold silently; a load from the main menu checks the sentinel again.
+    /// keeps the hold silently; a load from the main menu checks the sentinel again. A backup
+    /// folder whose save already holds Parsek data loads normally.
     /// </summary>
     public partial class ParsekScenarioOnLoadStepOrderTests
     {
@@ -87,6 +88,26 @@ namespace Parsek.Tests
                 Assert.False(PreParsekBackup.IsAnyHoldArmed);
                 Assert.DoesNotContain(BackupFolderNoticeRow, run.Steps);
                 Assert.Empty(fixture.Notices);
+                Assert.Contains(logLines, l => l.Contains("OnLoad: every save-scoped store loaded (cold)"));
+            }
+        }
+
+        // catches: a sentinel-only hold that switches Parsek off in a backup folder whose save
+        // already holds Parsek data (the player played Parsek there, or copied a Parsek save in).
+        [Fact]
+        public void ABackupFolder_WhoseSaveHoldsParsekData_LoadsNormally_WithOneInfoLine()
+        {
+            using (var fixture = new BackupFolderFixture(this))
+            {
+                fixture.WriteSentinel("Jeb's Career");
+                BackupFolderRun run = fixture.Load(PopulatedSaveNode(), fromMainMenu: true);
+                Assert.False(PreParsekBackup.IsAnyHoldArmed);
+                Assert.DoesNotContain(BackupFolderNoticeRow, run.Steps);
+                Assert.Empty(fixture.Notices);
+                Assert.Single(logLines, l => l.Contains("[INFO][Backup]")
+                    && l.Contains("Backup folder loads normally: save='" + fixture.SaveFolder + "'")
+                    && l.Contains("already holds Parsek data"));
+                Assert.DoesNotContain(logLines, l => l.Contains("Backup-folder hold armed"));
                 Assert.Contains(logLines, l => l.Contains("OnLoad: every save-scoped store loaded (cold)"));
             }
         }

@@ -7,7 +7,7 @@ SURFACE CHANGE 2026-12-18, the pre-Parsek backup folder (owner ruling V 2026-12-
 off in backups"): one message text joins, no producer: `This is the pre-Parsek backup of <save>.
 Parsek stays off in it so it stays as it was.` (`This is a pre-Parsek backup save. ...` when the
 source save is unknown; `PreParsekBackup.FormatBackupFolderScreenMessage`), queued once by the load
-that holds a folder carrying the backup sentinel `parsek_backup_source.txt`
+that holds a folder carrying the backup sentinel `parsek_backup_source.txt` with a save holding no Parsek data
 (`ParsekScenario.TryEnterBackupFolderHold`: the first load, a load from the main menu or a load of
 another save folder; scene changes and quickloads inside the held save post nothing) and posted by
 the existing settled-scene notice site in `ParsekHarmony`, like the backup hold's and the

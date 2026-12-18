@@ -47,7 +47,7 @@ namespace Parsek
     /// </summary>
     internal static class PreParsekBackup
     {
-        private const string Tag = "Backup";
+        internal const string Tag = "Backup";
         private const string PersistentSfsName = "persistent.sfs";
         private const string PersistentLoadMetaName = "persistent.loadmeta";
         private const string ParsekSubdirName = "Parsek";

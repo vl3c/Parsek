@@ -115,6 +115,28 @@ namespace Parsek.Tests
             Assert.Equal(expected, ParsekScenario.ShouldCheckForBackupFolder(initialLoadDone, saveFolder, lastLoaded));
         }
 
+        // catches: a backup folder whose save already holds Parsek data switched off (a live
+        // career frozen), or a sentinel-only check that ignores the save's own node.
+        [Theory]
+        [InlineData(false, false, "NotABackupFolder")]
+        [InlineData(false, true, "NotABackupFolder")]
+        [InlineData(true, false, "Hold")]
+        [InlineData(true, true, "LoadNormallySaveHasParsekData")]
+        public void DecideBackupFolderHold_HoldsOnlyASaveWithNoParsekData(
+            bool sentinel, bool populated, string expected)
+        {
+            Assert.Equal(expected, ParsekScenario.DecideBackupFolderHold(sentinel, populated).ToString());
+        }
+
+        [Fact]
+        public void BackupFolderLoadsNormallyLine_SaysWhy()
+        {
+            string line = ParsekScenario.FormatBackupFolderLoadsNormallyLogLine("Career (pre-Parsek 2026-12-18 1200)");
+            Assert.Equal("Backup folder loads normally: save='Career (pre-Parsek 2026-12-18 1200)' has the pre-Parsek "
+                + "backup sentinel (parsek_backup_source.txt) but its ParsekScenario node already holds Parsek data, "
+                + "so it is no longer the backup as taken and Parsek runs in it", line);
+        }
+
         [Fact]
         public void BackupFolderHold_MakesTheSaveInert_WithInfoLinesOnly()
         {
@@ -191,23 +213,26 @@ namespace Parsek.Tests
             string path = Path.Combine(RepoRoot(), "Source", "Parsek", "Controllers", "ParsekScenario.InertPassthrough.cs");
             string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
 
-            int keepSig = prepared.IndexOf("private bool ShouldKeepBackupHold()", StringComparison.Ordinal);
+            int keepSig = prepared.IndexOf("private bool ShouldKeepBackupHold(ConfigNode loadedNode)", StringComparison.Ordinal);
             Assert.True(keepSig >= 0, "ShouldKeepBackupHold not found");
             string keep = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', keepSig));
             int held = keep.IndexOf("if (initialLoadDone)", StringComparison.Ordinal);
-            int tryEnter = keep.IndexOf("return TryEnterBackupFolderHold(saveFolder);", StringComparison.Ordinal);
+            int tryEnter = keep.IndexOf("return TryEnterBackupFolderHold(saveFolder, loadedNode);", StringComparison.Ordinal);
             Assert.True(held >= 0 && tryEnter > held,
                 "a held save in session must return before the backup-folder check");
 
-            int enterSig = prepared.IndexOf("private bool TryEnterBackupFolderHold(string saveFolder)", StringComparison.Ordinal);
+            int enterSig = prepared.IndexOf("private bool TryEnterBackupFolderHold(string saveFolder, ConfigNode loadedNode)", StringComparison.Ordinal);
             Assert.True(enterSig >= 0, "TryEnterBackupFolderHold not found");
             string enter = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', enterSig));
             int check = enter.IndexOf("ShouldCheckForBackupFolder(", StringComparison.Ordinal);
             int sentinel = enter.IndexOf("PreParsekBackup.IsCurrentSaveAPreParsekBackup(", StringComparison.Ordinal);
+            int decide = enter.IndexOf("DecideBackupFolderHold(", StringComparison.Ordinal);
+            int populated = enter.IndexOf("PreParsekBackup.IsPopulatedParsekScenarioNode(loadedNode)", StringComparison.Ordinal);
             int arm = enter.IndexOf("PreParsekBackup.ArmHold(", StringComparison.Ordinal);
             int notice = enter.IndexOf("ParsekHarmony.QueueNoticeForSettledScene(", StringComparison.Ordinal);
-            Assert.True(check >= 0 && sentinel > check && arm > sentinel && notice > arm,
-                "check the session start, then the sentinel, then arm, then post the one message");
+            Assert.True(check >= 0 && sentinel > check && decide > sentinel && populated > decide
+                    && arm > populated && notice > arm,
+                "check the session start, then the sentinel and the save's own node, then arm, then post the one message");
             Assert.Equal(1, CountOf(enter, "QueueNoticeForSettledScene("));
         }
 

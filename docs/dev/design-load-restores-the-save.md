@@ -275,10 +275,13 @@ load never holds: memory's stores were never reset. The committed-tree guard
 no hold can arm (no save folder).
 
 The same hold has a third kind, `BackupFolder` (owner ruling 2026-12-18): a load that starts a
-save session in a folder holding the pre-Parsek backup sentinel `parsek_backup_source.txt` holds
-it before the game-mode gate (`ParsekScenario.TryEnterBackupFolderHold`), so no store loads, the
-node is written back as loaded and one settled-scene message says the backup stays as it was. A
-load from the main menu clears it and checks the sentinel again
+save session in a folder holding the pre-Parsek backup sentinel `parsek_backup_source.txt`, of a
+save whose own `ParsekScenario` node holds no Parsek data (`PreParsekBackup.IsPopulatedParsekScenarioNode`,
+`ParsekScenario.DecideBackupFolderHold`), holds it before the game-mode gate
+(`ParsekScenario.TryEnterBackupFolderHold`), so no store loads, the node is written back as loaded
+and one settled-scene message says the backup stays as it was. A save in such a folder that already
+holds Parsek data is no longer the backup as taken: it loads normally, with one Info line
+(`Backup folder loads normally: ...`). A load from the main menu clears the hold and checks again
 (`docs/parsek-game-actions-and-resources-recorder-design.md` 4.6).
 
 A pure inventory gate (xUnit) lists every `static` field in `RecordingStore`, `GameStateStore`,

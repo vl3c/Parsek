@@ -1115,7 +1115,7 @@ namespace Parsek
             // stays inert until it is loaded again from the main menu, which retries the
             // backup. Decided ahead of the game-mode gate, which reads the same hold and would
             // otherwise keep the retry load inert too.
-            bool keepBackupHold = ShouldKeepBackupHold();
+            bool keepBackupHold = ShouldKeepBackupHold(node);
             // The teleport test mode (design-teleport-test-mode.md 5): the entry reload marks
             // the node and goes off the timeline, a marked node stays off, and an unmarked node
             // in the save that was off returns through a Cold load. Decided ahead of the gate,
