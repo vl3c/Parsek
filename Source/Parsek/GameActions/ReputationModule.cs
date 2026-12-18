@@ -523,6 +523,16 @@ namespace Parsek
             float nominal = -action.SetupReputationCost;
             if (nominal == 0f)
                 return;
+            if (!action.Effective)
+            {
+                // Owner ruling 9: repeats an activation an uninstall gap takeover kept
+                // (StrategiesModule.MarkTakeoverRepeats); EffectiveRep stays 0.
+                ParsekLog.Verbose(Tag,
+                    $"StrategyActivate rep not charged at UT={action.UT.ToString("F1", IC)}: " +
+                    $"strategyId={action.StrategyId ?? "null"} ({action.NotCountedReason}), " +
+                    $"runningRep={runningRep.ToString("F2", IC)}");
+                return;
+            }
 
             var result = ApplyReputationCurve(nominal, runningRep);
 

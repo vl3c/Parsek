@@ -42,6 +42,12 @@ namespace Parsek
         private readonly HashSet<string> everActivated = new HashSet<string>();
 
         /// <summary>
+        /// The strategies an uninstall gap takeover row deactivated (owner ruling 9): a later
+        /// committed deactivation of one of them repeats the takeover's and is expected.
+        /// </summary>
+        private readonly HashSet<string> endedByTakeover = new HashSet<string>();
+
+        /// <summary>
         /// Administration building slot limit. Determined by building level:
         /// 1 at level 1, 2 at level 2, 3 at level 3. Default 1.
         /// </summary>
@@ -70,14 +76,84 @@ namespace Parsek
             int previousCount = activeStrategies.Count;
             activeStrategies.Clear();
             everActivated.Clear();
+            endedByTakeover.Clear();
             ParsekLog.Verbose(Tag, $"Reset: cleared {previousCount} active strategies");
         }
 
         /// <inheritdoc/>
         public bool PrePass(List<GameAction> actions, double? walkNowUT = null)
         {
-            // No pre-pass needed for strategies; walkNowUT is ignored.
+            // walkNowUT is ignored. The pre-pass runs before any module dispatches a row, so the
+            // science module (first tier) already sees a repeat as not counted.
+            MarkTakeoverRepeats(actions);
             return false;
+        }
+
+        /// <summary>
+        /// Owner ruling 9 (docs/dev/design-uninstall-gap-takeover.md 2.1): an uninstall gap
+        /// takeover activates at the reinstall a strategy stock activated in the gap, and a
+        /// committed activation of the same strategy dated after it repeats that activation.
+        /// Walks <paramref name="sortedActions"/> in walk order and marks such a repeat not
+        /// counted (<see cref="GameActionNotCountedReason.PurchaseAlreadyOwned"/>): no setup
+        /// cost in any pool, and the takeover's activation stays in force. A repeat is an
+        /// activation of a strategy whose activation in force is a takeover row captured
+        /// after it (<see cref="IsCapturedAfter"/>, the purchase state rule's capture order:
+        /// earliest charge wins). Pure over the rows; returns the count.
+        /// </summary>
+        internal static int MarkTakeoverRepeats(IList<GameAction> sortedActions)
+        {
+            if (sortedActions == null || sortedActions.Count == 0)
+                return 0;
+            Dictionary<string, GameAction> inForce = null;
+            int marked = 0;
+            for (int i = 0; i < sortedActions.Count; i++)
+            {
+                GameAction a = sortedActions[i];
+                if (a == null || string.IsNullOrEmpty(a.StrategyId))
+                    continue;
+                if (a.Type == GameActionType.StrategyDeactivate)
+                {
+                    inForce?.Remove(a.StrategyId);
+                    continue;
+                }
+                if (a.Type != GameActionType.StrategyActivate)
+                    continue;
+                GameAction holder;
+                if (inForce != null && inForce.TryGetValue(a.StrategyId, out holder)
+                    && !a.IsGapTakeoverRow
+                    && IsCapturedAfter(holder.CaptureSequence, a.CaptureSequence))
+                {
+                    a.Effective = false;
+                    a.NotCountedReason = GameActionNotCountedReason.PurchaseAlreadyOwned;
+                    marked++;
+                    continue;
+                }
+                if (a.IsGapTakeoverRow)
+                {
+                    if (inForce == null)
+                        inForce = new Dictionary<string, GameAction>(System.StringComparer.Ordinal);
+                    inForce[a.StrategyId] = a;
+                }
+                else
+                {
+                    inForce?.Remove(a.StrategyId);
+                }
+            }
+            if (marked > 0)
+                ParsekLog.Verbose(Tag,
+                    $"PrePass: {marked.ToString(IC)} strategy activation(s) repeat one an uninstall gap " +
+                    "takeover put in force at the reinstall (owner ruling 9): no setup cost, the takeover's stays");
+            return marked;
+        }
+
+        /// <summary>
+        /// Pure: the purchase state rule's capture order (PurchaseStateRule.IsCapturedAfter,
+        /// restated so this module stays out of the walk's type knot): both rows carry a
+        /// capture number and the holder's is higher.
+        /// </summary>
+        internal static bool IsCapturedAfter(long holderSequence, long rowSequence)
+        {
+            return holderSequence > 0 && rowSequence > 0 && holderSequence > rowSequence;
         }
 
         /// <summary>
@@ -110,6 +186,15 @@ namespace Parsek
         {
             string id = action.StrategyId ?? "";
 
+            if (!action.Effective && activeStrategies.ContainsKey(id))
+            {
+                // Owner ruling 9: repeats the activation a gap takeover put in force (PrePass).
+                ParsekLog.VerboseRateLimited(Tag, "activate-kept-" + id,
+                    $"Activate: strategyId='{id}' ut={action.UT.ToString("F1", IC)} repeats the activation an " +
+                    "uninstall gap takeover kept from the reinstall; not counted, no setup cost");
+                return;
+            }
+
             if (activeStrategies.ContainsKey(id))
             {
                 ParsekLog.Warn(Tag,
@@ -127,6 +212,7 @@ namespace Parsek
 
             activeStrategies[id] = state;
             everActivated.Add(id);
+            endedByTakeover.Remove(id);
 
             // Runs once per recalculation walk (every load, commit and clock crossing), so it
             // is a walk diagnostic; the activation event itself is logged once at capture by
@@ -155,6 +241,15 @@ namespace Parsek
 
             if (!activeStrategies.ContainsKey(id))
             {
+                if (endedByTakeover.Contains(id))
+                {
+                    // Owner ruling 9: an uninstall gap takeover already ended it at the
+                    // reinstall; this later committed deactivation repeats that and changes nothing.
+                    ParsekLog.VerboseRateLimited(Tag, "deactivate-kept-" + id,
+                        $"Deactivate: strategyId='{id}' ut={action.UT.ToString("F1", IC)} repeats the " +
+                        "deactivation an uninstall gap takeover kept from the reinstall; nothing to change");
+                    return;
+                }
                 if (IsUnmanagedDeactivate(id, everActivated))
                 {
                     // A strategy active before Parsek was installed: the ledger never
@@ -171,6 +266,8 @@ namespace Parsek
             }
 
             activeStrategies.Remove(id);
+            if (action.IsGapTakeoverRow)
+                endedByTakeover.Add(id);
 
             // Per-walk diagnostic, like the Activate line above.
             ParsekLog.Verbose(Tag,

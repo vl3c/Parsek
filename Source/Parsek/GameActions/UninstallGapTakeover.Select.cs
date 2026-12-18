@@ -18,6 +18,14 @@ namespace Parsek
     /// version counts. The gap's copy is not taken over, a reward stock paid for it is removed
     /// where Parsek can tell its amount (<see cref="DuplicateReward"/>,
     /// <see cref="BuildDuplicateRemovalRows"/>), and a cost stock charged for it stays spent.</para>
+    ///
+    /// <para>Owner ruling 9 (2026-12-18) narrows that for a tech node, a facility level, a
+    /// contract ending and a strategy change the timeline makes AFTER the reinstall: the gap's
+    /// state is kept now. Its row is filed at ResumeUT as it would be without the duplicate,
+    /// and the timeline's later row costs nothing and changes nothing, through the walk's own
+    /// once-per-identity rules (the purchase state rule for tech and facilities, the contract
+    /// module's first-outcome rule, <see cref="StrategiesModule.MarkTakeoverRepeats"/> for
+    /// strategies). Such a result is counted in <see cref="SelectStats.KeptNowIds"/>.</para>
     /// </summary>
     internal static partial class UninstallGapTakeover
     {
@@ -66,6 +74,21 @@ namespace Parsek
             public int Filed;
             public int Duplicates;
             public int Skipped;
+            /// <summary>
+            /// Owner ruling 9: the duplicates whose gap state is kept now (filed at ResumeUT
+            /// while a committed row dated after the reinstall also has them); null when none.
+            /// </summary>
+            public List<string> KeptNowIds;
+
+            /// <summary>The number of <see cref="KeptNowIds"/>.</summary>
+            public int KeptNow => KeptNowIds != null ? KeptNowIds.Count : 0;
+
+            internal void AddKeptNow(string id)
+            {
+                if (KeptNowIds == null)
+                    KeptNowIds = new List<string>();
+                KeptNowIds.Add(id ?? "(none)");
+            }
         }
 
         private static GameAction Stamp(GameAction row, GapTakeoverRecord gap)
@@ -161,8 +184,9 @@ namespace Parsek
         /// one in neither stock list gets a cancel row (stock dropped it) unless its contract
         /// type is no longer registered (<paramref name="isTypeRegistered"/>: a removed mod,
         /// today's skip keeps it). One the committed timeline ends after the reinstall (a
-        /// complete, fail or cancel row dated after it) is a duplicate (owner ruling 8): the
-        /// timeline's ending counts, nothing is filed for the gap's.
+        /// complete, fail or cancel row dated after it) is a duplicate whose gap state is kept
+        /// now (owner ruling 9): its outcome is filed as above, and the timeline's later
+        /// ending changes nothing (the contract module counts a contract's first outcome only).
         /// </summary>
         internal static List<GameAction> SelectContractOutcomes(
             GapTakeoverRecord gap,
@@ -205,16 +229,17 @@ namespace Parsek
                 GameAction accept = active[id];
                 stats.Observed++;
                 FinishedState state;
-                if (!current.Contains(id) && endedLater.Contains(id))
-                {
-                    // Owner ruling 8: the committed timeline ends it later; its ending counts.
+                // Owner ruling 9: the committed timeline ends it later too; the gap's ending is
+                // kept now and the timeline's later one changes nothing.
+                bool keptNow = !current.Contains(id) && endedLater.Contains(id);
+                if (keptNow)
                     stats.Duplicates++;
-                    continue;
-                }
                 if (finished.TryGetValue(id, out state))
                 {
                     rows.Add(Stamp(BuildOutcomeRow(accept, state), gap));
                     stats.Filed++;
+                    if (keptNow)
+                        stats.AddKeptNow(id);
                 }
                 else if (current.Contains(id))
                 {
@@ -233,6 +258,8 @@ namespace Parsek
                         ContractTitle = accept.ContractTitle,
                     }, gap));
                     stats.Filed++;
+                    if (keptNow)
+                        stats.AddKeptNow(id);
                 }
             }
             return rows;
@@ -252,6 +279,13 @@ namespace Parsek
         /// the timeline's ending pays (or charges) its own. Only a contract stock holds
         /// Completed, finished after the last Parsek save when stock knows the date. A penalty
         /// stock charged for a gap failure is a cost and stays spent.
+        ///
+        /// <para>Owner ruling 9: a contract the ledger holds Active at ResumeUT gets the gap's
+        /// completion filed there (<see cref="SelectContractOutcomes"/>), so the gap's reward is
+        /// the earliest and stays paid, and the timeline's later completion pays nothing (the
+        /// contract module's duplicate completion rule). Its reward is not removed. The removal
+        /// stays for a contract the timeline ends inside the gap, or accepts after the
+        /// reinstall (no gap outcome is filed for either).</para>
         /// </summary>
         internal static List<DuplicateReward> SelectContractDuplicateRewards(
             GapTakeoverRecord gap,
@@ -261,6 +295,7 @@ namespace Parsek
             var result = new List<DuplicateReward>();
             if (gap == null || effectiveActions == null || stockFinished == null)
                 return result;
+            Dictionary<string, GameAction> keptNow = LedgerActiveContractsAtResume(effectiveActions, gap);
             var endedLater = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < effectiveActions.Count; i++)
             {
@@ -275,7 +310,7 @@ namespace Parsek
             {
                 FinishedContract c = sorted[i];
                 if (string.IsNullOrEmpty(c.Guid) || c.State != FinishedState.Completed
-                    || !endedLater.Contains(c.Guid) || !seen.Add(c.Guid))
+                    || !endedLater.Contains(c.Guid) || keptNow.ContainsKey(c.Guid) || !seen.Add(c.Guid))
                     continue;
                 if (!double.IsNaN(c.DateFinished) && c.DateFinished > 0.0 && c.DateFinished <= gap.LastParsekSaveUT)
                     continue;
@@ -333,8 +368,10 @@ namespace Parsek
         /// Pure: one <see cref="GameActionType.ScienceSpending"/> row, cost 0, per node stock
         /// holds researched that the ledger's target set at ResumeUT lacks. A node a committed
         /// row dated after the last Parsek save researches is a duplicate (owner ruling 8); one
-        /// an effective row researches after the reinstall is not taken over (the timeline
-        /// researches it then; what stock spent on it in the gap stays spent).
+        /// an effective row researches after the reinstall is kept researched now (owner ruling
+        /// 9): its row is filed, and the timeline's later research is a purchase the walk
+        /// already owns (<see cref="PurchaseStateRule"/>, the takeover row is captured after
+        /// it), so it charges nothing.
         /// </summary>
         internal static List<GameAction> SelectTech(
             GapTakeoverRecord gap,
@@ -372,14 +409,11 @@ namespace Parsek
                     stats.Duplicates++;
                 if (target.Contains(id))
                     continue;
-                if (HasRowAfterResume(gap, effectiveActions, a => a.Type == GameActionType.ScienceSpending
-                        && string.Equals(a.NodeId, id, StringComparison.Ordinal)))
-                {
-                    // Already counted as a duplicate above (the same later committed row).
-                    continue;
-                }
                 rows.Add(Stamp(new GameAction { Type = GameActionType.ScienceSpending, NodeId = id, Cost = 0f }, gap));
                 stats.Filed++;
+                if (HasRowAfterResume(gap, effectiveActions, a => a.Type == GameActionType.ScienceSpending
+                        && string.Equals(a.NodeId, id, StringComparison.Ordinal)))
+                    stats.AddKeptNow(id);
             }
             return rows;
         }
@@ -419,8 +453,10 @@ namespace Parsek
         /// stock holds above the ledger's level at ResumeUT (<paramref name="stockLedgerLevels"/>
         /// in ledger levels 1..3). A facility stock holds below it is reported in
         /// <paramref name="belowWalk"/> (stock has no downgrade to take over). One an effective
-        /// row upgrades to that level or higher after the reinstall is not taken over (owner
-        /// ruling 8: the timeline's upgrade counts; the gap's cost stays spent).
+        /// row also upgrades after the reinstall is kept at the gap's level now (owner ruling 9):
+        /// its row is filed, and the timeline's later upgrade to that level or below is a
+        /// purchase the walk already owns (<see cref="PurchaseStateRule"/>), so it charges
+        /// nothing and changes no level.
         /// </summary>
         internal static List<GameAction> SelectFacilities(
             GapTakeoverRecord gap,
@@ -448,15 +484,7 @@ namespace Parsek
                 if (HasGapRow(gap, ledgerActions, a => a.Type == GameActionType.FacilityUpgrade
                         && string.Equals(a.FacilityId, id, StringComparison.Ordinal)))
                     stats.Duplicates++;
-                if (live > walk && HasRowAfterResume(gap, effectiveActions,
-                        a => a.Type == GameActionType.FacilityUpgrade
-                            && string.Equals(a.FacilityId, id, StringComparison.Ordinal) && a.ToLevel >= live))
-                {
-                    // Owner ruling 8: the timeline upgrades it to this level later; its
-                    // upgrade counts, what stock spent on the gap's stays spent.
-                    // Already counted as a duplicate above (the same later committed row).
-                }
-                else if (live > walk)
+                if (live > walk)
                 {
                     rows.Add(Stamp(new GameAction
                     {
@@ -466,6 +494,11 @@ namespace Parsek
                         FacilityCost = 0f,
                     }, gap));
                     stats.Filed++;
+                    if (HasRowAfterResume(gap, effectiveActions,
+                            a => a.Type == GameActionType.FacilityUpgrade
+                                && string.Equals(a.FacilityId, id, StringComparison.Ordinal)
+                                && a.ToLevel > walk && a.ToLevel <= live))
+                        stats.AddKeptNow(id);
                 }
                 else if (live < walk)
                 {
@@ -618,7 +651,10 @@ namespace Parsek
         /// at ResumeUT (the latest activate / deactivate row at or before it) differs from stock's:
         /// stock-active -> an activate row with stock's commitment and no setup cost;
         /// ledger-active, stock-inactive -> a deactivate row. Unmanaged strategies stay stock's.
-        /// A change an effective row makes after the reinstall is not taken over (owner ruling 8).
+        /// A change an effective row also makes after the reinstall is kept now (owner ruling
+        /// 9): its row is filed, and the timeline's later activation charges nothing and keeps
+        /// the takeover's (<see cref="StrategiesModule.MarkTakeoverRepeats"/>); its later
+        /// deactivation finds the strategy already inactive.
         /// </summary>
         internal static List<GameAction> SelectStrategies(
             GapTakeoverRecord gap,
@@ -674,11 +710,8 @@ namespace Parsek
                 GameActionType repeat = s.IsActive ? GameActionType.StrategyActivate : GameActionType.StrategyDeactivate;
                 if (s.IsActive != ledgerOn && HasRowAfterResume(gap, effectiveActions,
                         a => a.Type == repeat && string.Equals(a.StrategyId, s.Id, StringComparison.Ordinal)))
-                {
-                    // Owner ruling 8: the timeline makes the same change later; its change counts.
-                    // Already counted as a duplicate above (the same later committed row).
-                }
-                else if (s.IsActive && !ledgerOn)
+                    stats.AddKeptNow(s.Id);
+                if (s.IsActive && !ledgerOn)
                 {
                     rows.Add(Stamp(new GameAction
                     {

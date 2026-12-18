@@ -7,7 +7,9 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Owner ruling 8 (2026-12-18), per category: when the uninstall gap repeats a result a
-    /// committed row dated after the last Parsek save has, the timeline's version counts. The
+    /// committed row dated after the last Parsek save has, the timeline's version counts
+    /// (narrowed by owner ruling 9 for tech, facilities, contract endings and strategy changes
+    /// the timeline makes after the reinstall: GapKeptNowTests). The
     /// gap's copy is not taken over, the reward stock paid for it is removed where Parsek can
     /// tell its amount (contracts: stock's completion rewards; milestones: the committed row's
     /// amounts; subjects: the overlap of the two gains), costs stay spent, and a kerbal who
@@ -64,15 +66,16 @@ namespace Parsek.Tests
 
         // ---------------------------------------------------------------- Contracts
 
-        // catches: a contract the committed timeline completes after the reinstall being
-        // closed again by a gap outcome row (it would end twice).
+        // catches: a contract the committed timeline ends inside the gap (before the
+        // reinstall) being closed again by a gap outcome row. A row dated after the reinstall
+        // keeps the gap's outcome now instead (owner ruling 9, GapKeptNowTests).
         [Fact]
-        public void Contracts_EndedByTheTimelineAfterTheReinstall_GetNoGapOutcome()
+        public void Contracts_EndedByTheTimelineInsideTheGap_GetNoGapOutcome()
         {
             var ledger = new List<GameAction>
             {
                 Accept("c-later", 100), Accept("c-plain", 110),
-                new GameAction { Type = GameActionType.ContractComplete, ContractId = "c-later", UT = 8000, RecordingId = "rec" },
+                new GameAction { Type = GameActionType.ContractComplete, ContractId = "c-later", UT = 3000, RecordingId = "rec" },
             };
             var finished = new List<UninstallGapTakeover.FinishedContract> { Done("c-later", 500), Done("c-plain", 500) };
             List<GameAction> rows = UninstallGapTakeover.SelectContractOutcomes(
@@ -80,8 +83,8 @@ namespace Parsek.Tests
 
             GameAction row = Assert.Single(rows);
             Assert.Equal("c-plain", row.ContractId);
-            Assert.Equal(1, stats.Duplicates);
             Assert.Equal(1, stats.Filed);
+            Assert.Equal(0, stats.KeptNow);
         }
 
         [Fact]
@@ -119,30 +122,33 @@ namespace Parsek.Tests
 
         // ---------------------------------------------------------------- Tech / facilities / strategies (costs)
 
-        // catches: a node the timeline researches after the reinstall taken over as free, so
-        // the timeline's research would land on an already researched node.
+        // catches: a node the timeline researches inside the gap (before the reinstall) taken
+        // over again as free. One researched after the reinstall is kept now (owner ruling 9,
+        // GapKeptNowTests).
         [Fact]
-        public void Tech_ResearchedByTheTimelineAfterTheReinstall_IsNotTakenOver()
+        public void Tech_ResearchedByTheTimelineInsideTheGap_IsNotTakenOver()
         {
             var ledger = new List<GameAction>
             {
-                new GameAction { Type = GameActionType.ScienceSpending, NodeId = "basicRocketry", UT = 8000, RecordingId = "rec", Cost = 5f },
+                new GameAction { Type = GameActionType.ScienceSpending, NodeId = "basicRocketry", UT = 3000, RecordingId = "rec", Cost = 5f },
             };
+            // The tech patch's target at ResumeUT holds the timeline's node already.
             List<GameAction> rows = UninstallGapTakeover.SelectTech(Gap(),
-                new[] { "start", "basicRocketry", "engineering101" }, new[] { "start" }, ledger,
+                new[] { "start", "basicRocketry", "engineering101" }, new[] { "start", "basicRocketry" }, ledger,
                 out UninstallGapTakeover.SelectStats stats, ledger);
             Assert.Equal(new[] { "engineering101" }, rows.Select(r => r.NodeId).ToArray());
             Assert.Equal(1, stats.Duplicates);
             Assert.Equal(1, stats.Filed);
+            Assert.Equal(0, stats.KeptNow);
         }
 
         [Fact]
-        public void Facilities_UpgradedByTheTimelineAfterTheReinstall_AreNotTakenOver()
+        public void Facilities_UpgradedByTheTimelineInsideTheGap_AreNotTakenOverAgain()
         {
             var ledger = new List<GameAction>
             {
-                new GameAction { Type = GameActionType.FacilityUpgrade, FacilityId = "LaunchPad", ToLevel = 2, UT = 8000, RecordingId = "rec" },
-                new GameAction { Type = GameActionType.FacilityUpgrade, FacilityId = "VAB", ToLevel = 2, UT = 8000, RecordingId = "rec" },
+                new GameAction { Type = GameActionType.FacilityUpgrade, FacilityId = "LaunchPad", ToLevel = 2, UT = 3000, RecordingId = "rec" },
+                new GameAction { Type = GameActionType.FacilityUpgrade, FacilityId = "VAB", ToLevel = 2, UT = 3000, RecordingId = "rec" },
             };
             var live = new Dictionary<string, int> { { "LaunchPad", 2 }, { "VAB", 3 } };
             List<GameAction> rows = UninstallGapTakeover.SelectFacilities(Gap(), live, ledger, ledger, id => 1,
@@ -151,14 +157,15 @@ namespace Parsek.Tests
             Assert.Equal("VAB", row.FacilityId);
             Assert.Equal(3, row.ToLevel);
             Assert.Equal(2, stats.Duplicates);
+            Assert.Equal(0, stats.KeptNow);
         }
 
         [Fact]
-        public void Strategies_TheSameChangeAfterTheReinstall_IsNotTakenOver()
+        public void Strategies_TheSameChangeInsideTheGap_IsNotTakenOverAgain()
         {
             var ledger = new List<GameAction>
             {
-                new GameAction { Type = GameActionType.StrategyActivate, StrategyId = "OutsourcedRD", UT = 8000, RecordingId = "rec" },
+                new GameAction { Type = GameActionType.StrategyActivate, StrategyId = "OutsourcedRD", UT = 3000, RecordingId = "rec" },
                 new GameAction { Type = GameActionType.StrategyActivate, StrategyId = "PatentsLicensing", UT = 100 },
             };
             var stock = new List<UninstallGapTakeover.LiveStrategy>
@@ -171,6 +178,7 @@ namespace Parsek.Tests
             GameAction row = Assert.Single(rows);
             Assert.Equal("PatentsLicensing", row.StrategyId);
             Assert.Equal(GameActionType.StrategyDeactivate, row.Type);
+            Assert.Equal(0, stats.KeptNow);
         }
 
         // ---------------------------------------------------------------- Milestones

@@ -100,13 +100,34 @@ namespace Parsek
                 + gap.ResumeUT.ToString("R", CultureInfo.InvariantCulture) + ": "
                 + UninstallGapTakeover.FormatStats(stats)
                 + (sample.Count > 0 ? " ids=[" + KspStatePatcher.ComposeBoundedIdentitySample(sample, 10) + "]" : ""));
-            if (stats.Duplicates > 0)
+            LogGapDuplicates(gap, category, stats);
+            return rows.Count;
+        }
+
+        /// <summary>
+        /// The duplicate lines of one category's takeover: one Info line counting the results
+        /// the gap repeated whose timeline version counts (owner ruling 8), and one counting
+        /// those whose gap state is kept now because the timeline's row is dated after the
+        /// reinstall (owner ruling 9), with a bounded id sample.
+        /// </summary>
+        internal static void LogGapDuplicates(GapTakeoverRecord gap, string category,
+            UninstallGapTakeover.SelectStats stats)
+        {
+            int keptNow = stats.KeptNow;
+            int timelineCounts = Math.Max(0, stats.Duplicates - keptNow);
+            if (timelineCounts > 0)
                 ParsekLog.Info(UninstallGapTakeover.Tag,
-                    category + ": " + stats.Duplicates.ToString(CultureInfo.InvariantCulture)
+                    category + ": " + timelineCounts.ToString(CultureInfo.InvariantCulture)
                     + " result(s) the gap repeated that a committed row dated after the last Parsek save also has"
                     + " (owner ruling 8): the timeline's version counts, the gap's copy is not taken over"
                     + (IsGapCostCategory(category) ? " and what stock charged for it stays spent" : ""));
-            return rows.Count;
+            if (keptNow > 0)
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    category + ": kept the gap's result now for " + keptNow.ToString(CultureInfo.InvariantCulture)
+                    + " result(s) a committed row dated after the reinstall also has (owner ruling 9): taken over at ut="
+                    + gap.ResumeUT.ToString("R", CultureInfo.InvariantCulture)
+                    + ", the timeline's later row costs nothing and changes nothing ids=["
+                    + KspStatePatcher.ComposeBoundedIdentitySample(stats.KeptNowIds, 10) + "]");
         }
 
         private static bool IsGapCostCategory(string category)

@@ -1,7 +1,8 @@
 # Uninstall gap takeover: progress made while Parsek was uninstalled
 
 Status: built (todo MID-CAREER-REINSTALL-GAP closed; Q1 closed by owner ruling 7, section 3; Q2 and R1
-closed by owner ruling 8, section 2.1; the leftovers in section 4 are filed as their own todo items).
+closed by owner ruling 8, section 2.1, narrowed by owner ruling 9 for results the timeline repeats after
+the reinstall; the leftovers in section 4 are filed as their own todo items).
 Owner rulings (2026-12-18): progress made while Parsek was uninstalled is taken over at the reinstall,
 the same rule as a first install; it is adopted at the reinstall moment (ResumeUT) and nothing before
 it is rewritten; earned value is never reduced after the fact; no time-travel paradoxes; a spending
@@ -107,7 +108,7 @@ synthetic `ContractFail` whose deadline lies after `LastParsekSaveUT` (stock set
 One Info line per category (`took over <category> for <id> at ut=...: <counters> ids=[...]`, a bounded
 sample), and one Info `takeover <id> complete` once every category is captured.
 
-### 2.1 Results the gap repeated (owner ruling 8, 2026-12-18, closes Q2 and R1)
+### 2.1 Results the gap repeated (owner rulings 8 and 9, 2026-12-18, close Q2 and R1)
 
 When the gap reached a result a committed row dated after the last Parsek save also has (the save
 was behind its committed timeline when Parsek was removed), the timeline's version counts: the gap's
@@ -139,14 +140,43 @@ reward stock paid in the gap for N result(s) the timeline pays (owner ruling 8) 
 line per category counting the duplicates (`... the timeline's version counts, the gap's copy is not
 taken over [and what stock charged for it stays spent]`), which replaced the old Verbose Q2 count.
 
+**Owner ruling 9 (V, 2026-12-18 17:30Z, final): the gap's state is kept now.** When the gap
+researched a tech node, upgraded a facility, completed, failed or cancelled a contract, or changed a
+strategy that a committed row dated AFTER the reinstall (after ResumeUT) also does, the takeover files
+the gap's result at ResumeUT as it would without the duplicate: the node stays researched, the facility
+stays at the gap's level, the contract stays finished as stock has it, the strategy stays as stock has
+it. The timeline's later row then costs nothing and changes nothing, through the walk's own
+once-per-identity rules (earliest charge wins): the takeover row is captured at the reinstall, after
+every committed row, so the purchase state rule (`PurchaseStateRule`, design 3.15 step 6) leaves the
+later tech or facility row not counted (`PurchaseAlreadyOwned`, no cost, no level change); the contract
+module counts a contract's first outcome only (a later completion `ContractAlreadyCompleted`, a later
+fail or cancel `ContractOutcomeAfterEnd`, its parameter rows after the kept completion not counted);
+and `StrategiesModule.MarkTakeoverRepeats` (the strategy pre-pass, before any module dispatches a row)
+marks a later activation of a strategy whose activation in force is a takeover row captured after it
+`PurchaseAlreadyOwned`, so the funds, science and reputation setup costs are not charged and the
+takeover's activation (stock's commitment) stays; a later deactivation of a strategy a takeover row
+ended changes nothing (Verbose, no Warn). Rewards: the gap's completion is now the earliest, so stock's
+completion reward stays paid and the timeline's later completion pays nothing; no removal row is filed
+for a contract the takeover finishes (every reward paid once, `GapKeptNowTests` through the real walk
+and pool reference). Kept now, the timeline's later cost is no longer held back in advance either. One
+Info line per category (`<category>: kept the gap's result now for N result(s) a committed row dated
+after the reinstall also has (owner ruling 9) ... ids=[...]`; `SelectStats.KeptNowIds`). This replaced
+the ruling 8 hold, under which such a contract was put back Active, and such a node or facility level
+taken back, until the timeline's row (todo GAP-DUP-STOCK-HOLDS-UNTIL-ROW). A committed row dated at or
+before ResumeUT keeps ruling 8 (the walk at ResumeUT already holds its result). No reorder case exists:
+going back to before the reinstall is refused (ruling 7, section 3), so no walk sees the timeline's row
+before the kept one.
+
 Per category:
 
 - **Contracts.** A ledger-Active contract the committed timeline ends after the reinstall (complete,
-  fail or cancel row) gets no gap outcome row (its ending counts). The reward removed is stock's own
-  completion reward (`FundsCompletion`, `ScienceCompletion`, `ReputationCompletion` of the finished
-  contract) for every contract stock holds Completed whose later committed row ends it, unless stock
-  dates the finish at or before the last Parsek save (`SelectContractDuplicateRewards`). A gap
-  failure's penalty is a cost and stays spent.
+  fail or cancel row) gets the gap's outcome row at ResumeUT (ruling 9 above). The reward removed is
+  stock's own completion reward (`FundsCompletion`, `ScienceCompletion`, `ReputationCompletion` of the
+  finished contract) for every contract stock holds Completed whose later committed row ends it, unless
+  stock dates the finish at or before the last Parsek save, or the ledger holds it Active at ResumeUT
+  (its gap completion is kept and is the earliest, ruling 9) (`SelectContractDuplicateRewards`). So the
+  removal stays for a contract the timeline ends inside the gap, or accepts and ends after the reinstall.
+  A gap failure's penalty is a cost and stays spent.
 - **Milestones.** The reward removed is the earliest later committed row's credited amounts for each
   one-shot node complete in stock that no row at or before the last save credits and the progress
   seed does not hold (`SelectMilestoneDuplicateRewards`). While the milestones (or subjects) category
@@ -156,9 +186,11 @@ Per category:
   only; the part later committed rows also credit, `min(gain, their science)`, is removed from the
   science pool (`SelectSubjectDuplicateRewards`). The subject takeover row keeps carrying the rest.
 - **Tech, facilities, strategies.** A node an effective row researches after the reinstall, a
-  facility an effective row upgrades to that level or higher after it, and a strategy change an
-  effective row makes after it are not taken over (counted as duplicates); what stock charged in the
-  gap stays spent and the timeline's row charges its own cost.
+  facility level an effective row upgrades to after it (above the ledger's level at ResumeUT, up to the
+  gap's level), and a strategy change an effective row makes after it are taken over at ResumeUT and
+  kept now (ruling 9): what stock charged in the gap stays spent and the timeline's row charges
+  nothing. A node, level or change the timeline reaches inside the gap is already in the walk at
+  ResumeUT and is not taken over again (ruling 8).
 - **Kerbals.** A crew kerbal stock holds Dead or Missing at the reinstall whom a later committed
   flight uses (an effective `KerbalAssignment` row of a recording dated after the last save) died in
   the gap and stays dead from it on: the record lists him (`deadInGap`, `SelectKerbalsDeadInGap`, one
@@ -207,6 +239,9 @@ Per category:
 
 Tests: `ReinstallGoBackGateTests` (ruling 7: every way back), `GapDuplicateRewardPoolTests` (ruling 8:
 cases (a) and (b) through the real walk and pool reference, with and without the removal),
+`GapKeptNowTests` (ruling 9 per category: the selections, the walk and the funds pool for a contract
+completion, a contract fail, a facility, tech and a strategy activation and deactivation, the log line,
+and the ruling 7 refusal that rules out a reorder case),
 `GapDuplicateSelectTests` (ruling 8 per category, the removal rows, dead-in-gap kerbals and their
 spawn refusal), `UninstallGapDetectorTests` (decisions, stamp writer and restamps under de-DE, arming, record
 round trip, patch gates, PrePass hold, R3 classifier), `UninstallGapTakeoverSelectTests` (every
@@ -217,15 +252,18 @@ key), and the harness builder cells.
 ## 4. Risks, open questions and limits
 
 - **Q1 (closed, owner ruling 7):** going back to before the latest reinstall is refused (section 3).
-- **Q2 (closed, owner ruling 8):** the timeline's version counts (section 2.1).
+- **Q2 (closed, owner rulings 8 and 9):** the timeline's version counts, except that a tech node,
+  facility level, contract ending or strategy change the timeline repeats after the reinstall keeps
+  the gap's state now (section 2.1).
 - **R1 (closed, owner ruling 8):** the double pay is real in both cases (a) and (b) and is removed
   where the amount is known (section 2.1).
 - Ruling 8 leftovers (each filed as a small todo item): a contract's advance stock paid at a gap
   accept of the same contract a committed row accepts, and its parameter rewards, are not removed
-  (todo GAP-DUP-CONTRACT-ADVANCE); a contract the timeline ends after the reinstall is put back
-  Active in stock by the contract patch until that ending, and a facility or tech node the timeline
-  gets after the reinstall is taken back to the timeline's level until then (todo
-  GAP-DUP-STOCK-HOLDS-UNTIL-ROW); the reputation removal reads the curve at the live reputation, an
+  (todo GAP-DUP-CONTRACT-ADVANCE; parameter rows dated after a kept gap completion pay nothing,
+  ruling 9); the hold of a contract, tech node or facility level until the timeline's row (todo
+  GAP-DUP-STOCK-HOLDS-UNTIL-ROW) is gone with ruling 9, except for a contract stock accepted and
+  finished inside the gap that the timeline accepts after the reinstall (no gap outcome is filed for
+  it, the timeline's accept and ending count, its gap reward removed); the reputation removal reads the curve at the live reputation, an
   approximation of where stock applied it; a gap-dead kerbal stock later respawns (Missing with
   respawn on) is not made dead again, only kept off the committed flight's spawn; a chain tip or KSC
   spawn of an EVA recording of a gap-dead kerbal is not refused (the EVA paths there skip the crew

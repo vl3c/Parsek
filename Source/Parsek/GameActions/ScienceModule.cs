@@ -1180,6 +1180,17 @@ namespace Parsek
             double cost = (double)action.SetupScienceCost;
             if (cost <= 0.0)
                 return;
+            if (!action.Effective)
+            {
+                // Owner ruling 9: repeats an activation an uninstall gap takeover kept
+                // (StrategiesModule.MarkTakeoverRepeats); charges nothing.
+                UncountPrePassSpending(cost);
+                ParsekLog.Verbose("ScienceModule",
+                    $"StrategyActivate science not charged: strategyId={action.StrategyId ?? "(none)"} " +
+                    $"cost={cost.ToString("R", IC)} ({action.NotCountedReason}), " +
+                    $"runningScience={runningScience.ToString("R", IC)}");
+                return;
+            }
 
             bool affordable = runningScience >= cost;
             runningScience -= cost;
@@ -1445,6 +1456,8 @@ namespace Parsek
                     delta = (double)action.ScienceAwarded - (double)action.LiveOnlyAbsorbed;
                     return true;
                 case GameActionType.StrategyActivate:
+                    // A repeat of an activation an uninstall gap takeover kept charges nothing.
+                    if (!action.Effective) return false;
                     delta = -(double)action.SetupScienceCost;
                     return true;
                 case GameActionType.StockPoolAdjustment:
