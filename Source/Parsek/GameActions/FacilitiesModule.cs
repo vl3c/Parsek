@@ -118,22 +118,12 @@ namespace Parsek
         /// capture of a save is the install, and the rewind prune always keeps it). Only that
         /// baseline is read: a later one holds levels the ledger's own upgrade rows made, so
         /// a facility the earliest baseline does not name (captured where no facility was
-        /// loaded) stays out and starts at level 1, as before.
-        /// </summary>
-        internal static Dictionary<string, int> ResolveInstallLevels(
-            IReadOnlyList<GameStateBaseline> baselines)
-        {
-            int ledgerPaidFallbacks;
-            return ResolveInstallLevels(baselines, null, out ledgerPaidFallbacks);
-        }
-
-        /// <summary>
-        /// Pure: <see cref="ResolveInstallLevels(IReadOnlyList{GameStateBaseline})"/>, except
-        /// that a facility named by ANY <see cref="GameActionType.FacilityUpgrade"/> row of
-        /// <paramref name="ledgerActions"/> (any state: tombstoned, superseded, unflown) at or
-        /// before the earliest baseline's UT starts at level 1: that baseline was read after a
-        /// ledger-paid upgrade, so its level is not one the player bought outside the ledger,
-        /// and taking it as the default would keep the upgrade when its row leaves the walk.
+        /// loaded) stays out and starts at level 1, as before. A facility named by ANY
+        /// <see cref="GameActionType.FacilityUpgrade"/> row of <paramref name="ledgerActions"/>
+        /// (any state: tombstoned, superseded, unflown; null reads as none) at or before that
+        /// baseline's UT starts at level 1: the baseline was read after a ledger-paid upgrade,
+        /// so its level is not one the player bought outside the ledger, and taking it as the
+        /// default would keep the upgrade when its row leaves the walk.
         /// <paramref name="ledgerPaidFallbacks"/> counts those facilities.
         /// </summary>
         internal static Dictionary<string, int> ResolveInstallLevels(

@@ -418,7 +418,7 @@ namespace Parsek.Tests
             install.facilityLevels["SpaceCenter/VehicleAssemblyBuilding"] = 1f;
 
             var levels = FacilitiesModule.ResolveInstallLevels(
-                new List<GameStateBaseline> { later, null, install });
+                new List<GameStateBaseline> { later, null, install }, null, out _);
 
             Assert.Equal(2, levels.Count);
             Assert.Equal(2, levels["SpaceCenter/LaunchPad"]);
@@ -466,8 +466,8 @@ namespace Parsek.Tests
         [Fact]
         public void ResolveInstallLevels_NoBaselines_Empty()
         {
-            Assert.Empty(FacilitiesModule.ResolveInstallLevels(null));
-            Assert.Empty(FacilitiesModule.ResolveInstallLevels(new List<GameStateBaseline>()));
+            Assert.Empty(FacilitiesModule.ResolveInstallLevels(null, null, out _));
+            Assert.Empty(FacilitiesModule.ResolveInstallLevels(new List<GameStateBaseline>(), null, out _));
         }
 
         [Fact]
@@ -476,7 +476,7 @@ namespace Parsek.Tests
             var start = new GameStateBaseline { ut = 0 };
             start.facilityLevels["SpaceCenter/LaunchPad"] = 0f;
             module.SetInstallLevels(FacilitiesModule.ResolveInstallLevels(
-                new List<GameStateBaseline> { start }));
+                new List<GameStateBaseline> { start }, null, out _));
 
             Assert.Equal(1, module.GetFacilityLevel("SpaceCenter/LaunchPad"));
             module.ProcessAction(MakeUpgrade(100, "SpaceCenter/LaunchPad", 2));
