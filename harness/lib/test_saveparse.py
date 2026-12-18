@@ -1591,6 +1591,24 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["77f724bb1d4844c3b132a1ccc00a7df3"],
             "schemaGeneration": 4,
         },
+        # --- A TUG THAT DOCKED TWICE AT ONE STATION (RDK-1's host) --------
+        # PROVENANCE: bdock-redock-transfer-recorded <- RDK-0-redock-transfer-record,
+        # run 2026-12-18_2039, PASS attempt 1, --keep-parsek. On station-pair-lko the
+        # tug docks with Station A and takes 75 Ore, docks with Station B and gives
+        # it 75, undocks, docks with B again and takes 30 back (net 45 at B): three
+        # docks, three undocks, ten recordings in one committed tree; no route.
+        "bdock-redock-transfer-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 30,
+            "recordingIds": ["1533a138346e44d7b71a15a7277efb82",
+                             "53dcd5577eb14798b7fe43435bb1ffe5",
+                             "f97f1ee3bb2e4d80ab7482e42203379a"],
+            "schemaGeneration": 4,
+        },
         # --- THE FIRST JOOL-MOON LOOP SUBJECT ----------------------------
         # PROVENANCE: laythe-orbit-recorded <- B25-laythe-orbit, run
         # 2026-08-19_2039, PASS attempt 1 (mission wall 742 s, the full phase

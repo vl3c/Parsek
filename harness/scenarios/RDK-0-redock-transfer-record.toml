@@ -1,6 +1,8 @@
 schema = 1
 id = "RDK-0-redock-transfer-record"
 tier = "operator"
+# LIVE-PROVEN 2026-12-18: `2026-12-18_2039` PASS attempt 1 (752 s wall, fifth flight), harvested
+# at once into `bdock-redock-transfer-recorded` (committed d52559e42a).
 # =====================================================================================
 # RDK-0: RECORD A REPEATED DOCK AT ONE STATION WITH TRANSFERS BOTH WAYS, the fixture
 # `bdock-redock-transfer-recorded` lane RDK-1 builds its supply route from (todo
@@ -92,7 +94,7 @@ tier = "operator"
 #     MechJeb docks).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "RDK-0 (todo ROUTES-FINISH-1-0-6 A7, plan PR 5): records the fixture bdock-redock-transfer-recorded. A tug docks with Station A and takes 75 Ore, docks with Station B and gives it the 75 Ore, undocks, docks with Station B again and takes 30 Ore back, undocks; the tree is committed unsealed. NEVER FLOWN."
+description = "LIVE-PROVEN 2026-12-18 (2026-12-18_2039). RDK-0 (todo ROUTES-FINISH-1-0-6 A7, plan PR 5): records the fixture bdock-redock-transfer-recorded. A tug docks with Station A and takes 75 Ore, docks with Station B and gives it the 75 Ore, undocks, docks with Station B again and takes 30 Ore back, undocks; the tree is committed unsealed. NEVER FLOWN."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "repeated-dock", "dock", "undock", "mechjeb", "rcs",
         "fixture-producer", "harvest", "RDK-0", "pending-flight"]
@@ -189,7 +191,7 @@ allowedAnomalies = []
 count = { min = 10, max = 10 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY, derived (never flown): three docks, three undocks, one committed tree.
+# REPORT-ONLY, derived: three docks, three undocks, one committed tree.
 gating            = false
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }

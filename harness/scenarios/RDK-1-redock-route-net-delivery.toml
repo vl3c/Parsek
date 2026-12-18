@@ -1,24 +1,23 @@
 schema = 1
 id = "RDK-1-redock-route-net-delivery"
-tier = "pending-fixture"
+tier = "operator"
+# LIVE-PROVEN 2026-12-18: `2026-12-18_2053` PASS attempt 1 (65 s wall, first flight).
 # =====================================================================================
 # RDK-1: A SUPPLY ROUTE MADE FROM A FLIGHT THAT DOCKED TWICE AT ONE STATION HAS ONE STOP
 # THERE, CARRIES THE NET CARGO AND ENDS ITS RUN AT THE FIRST DOCK (todo ROUTES-FINISH-1-0-6
 # item A7, docs/dev/plans/plan-route-repeated-docking.md section 6 PR 5 lane 1; the fold
 # shipped in PR #3297, proven there by xUnit only).
 #
-# AHEAD OF ITS FIXTURE (authored 2026-12-18): `bdock-redock-transfer-recorded` is the
-# harvest of a green RDK-0 flight, not committed yet. Tier "pending-fixture" and listed in
-# `test_hlib.SharedShipsManifestTests.PENDING_FIXTURE_LANES` until then; the harvest commit
-# deletes that entry and flips the tier to "operator" (RDK-0's header has the recipe).
-# NEVER FLOWN. Every log pattern was dry-checked against a line built from its C# format
+# ITS FIXTURE: `bdock-redock-transfer-recorded`, harvested from RDK-0's `2026-12-18_2039` PASS
+# (committed d52559e42a); tier "operator" since.
+# Before the first flight every log pattern was dry-checked against a line built from its C# format
 # string with the values derived here (`re.search` on the sample); the route lines also
 # against LSD-5's measured lines of 2026-12-13_2007 (the same host and route shape with one
 # dock at B).
 #
 # THE FIXTURE (RDK-0's produced save, derived): Station A (pid 2710512000) 150 Ore, Station
 # B (pid 2710513000) 45 Ore, the tug 30 Ore, all parked on the LABX orbit near each other,
-# Station B active, save UT 2900 or a little after. One committed, unsealed tree of 10
+# Station B active, save UT 3900 or a little after. One committed, unsealed tree of 10
 # recordings whose cargo windows are A (75 Ore loaded), B1 (75 Ore delivered) and B2 (30 Ore
 # loaded). The tree id is read with `ListHandles kind=committed` (the fixture holds one
 # tree), so no id is pinned before the harvest.
@@ -39,10 +38,10 @@ tier = "pending-fixture"
 #      `Delivery write ... requested=45 written=45` at B; A 150 -> 105, B 45 -> 90.
 #
 # THE NUMBERS, derived (none measured): Ore A 150 -> 105, B 45 -> 90 (A + B = 195 before and
-#   after). The TimeJump target: the save is at UT >= 2900 (RDK-0's WarpToUT); the route's
+#   after). The TimeJump target: the save is at UT >= 3900 (RDK-0's WarpToUT); the route's
 #   span (A undock -> B1 dock: the switch, 20 s of back-off and coast and MechJeb's approach
 #   from about 80 m, about 100 to 400 s, LSD-5 measured 222 s) puts at least one crossing
-#   inside 2900 -> 7000. The send-once leaves the route Paused after its run (LSD-5's
+#   inside 3900 -> 7000. The send-once leaves the route Paused after its run (LSD-5's
 #   delivered-then-paused).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
@@ -57,7 +56,7 @@ tier = "pending-fixture"
 #     about 1 to 2 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "RDK-1 (todo ROUTES-FINISH-1-0-6 A7, plan PR 5 lane 1): on bdock-redock-transfer-recorded (a tug that took 75 Ore from Station A, gave Station B 75, undocked, re-docked with B and took 30 back) the route has one stop at B with a net delivery of 45 Ore, its run ends at the first dock at B, and one Send moves 45 Ore from A to B. AHEAD OF ITS FIXTURE; NEVER FLOWN."
+description = "LIVE-PROVEN 2026-12-18 (2026-12-18_2053). RDK-1 (todo ROUTES-FINISH-1-0-6 A7, plan PR 5 lane 1): on bdock-redock-transfer-recorded (a tug that took 75 Ore from Station A, gave Station B 75, undocked, re-docked with B and took 30 back) the route has one stop at B with a net delivery of 45 Ore, its run ends at the first dock at B, and one Send moves 45 Ore from A to B. AHEAD OF ITS FIXTURE; NEVER FLOWN."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "repeated-dock", "origin-station", "dock", "RDK-1",
         "awaiting-fixture", "pending-flight"]

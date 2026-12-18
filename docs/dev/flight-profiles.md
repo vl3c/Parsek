@@ -11,9 +11,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | lanes | 855 |
 | tier daily | 39 |
 | tier nightly | 349 |
-| tier operator | 461 |
+| tier operator | 462 |
 | tier longhaul | 5 |
-| tier (other) | 1 |
 | profile stock-minimal | 761 |
 | profile stock-tree | 64 |
 | profile c1-career | 13 |
@@ -22,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 180 |
 | seam-only lanes | 675 |
-| LIVE-PROVEN date in status row | 732 |
-| no LIVE-PROVEN date | 123 |
+| LIVE-PROVEN date in status row | 735 |
+| no LIVE-PROVEN date | 120 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -139,7 +138,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RC | 3 | - | 2 | 1 | - | - | 3 |
 | RCN | 1 | - | 1 | - | - | - | 1 |
 | RCS | 1 | - | 1 | - | - | - | 1 |
-| RDK | 3 | - | - | 2 | - | 2 | - |
+| RDK | 3 | - | - | 3 | - | 2 | 3 |
 | REV | 1 | - | - | 1 | - | - | 1 |
 | RF | 33 | - | 2 | 31 | - | 15 | 31 |
 | RFF | 6 | - | - | 6 | - | - | 6 |
@@ -421,7 +420,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 567 | 148 | 493 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +126 |
+| Kerbin | 567 | 148 | 496 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +126 |
 | Mun | 95 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, MRW 4, TP 4, SOI 3 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2087,9 +2086,9 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| RDK-0-redock-transfer-record | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp | - | AUTHORED 2026-12-18, NEVER FLOWN. |
-| RDK-1-redock-route-net-delivery | pending-fixture | bdock-redock-transfer-recorded | seam | Kerbin | save, time-jump | - | AUTHORED 2026-12-18 AHEAD OF ITS FIXTURE,... |
-| RDK-2-redock-bounce-route-offered | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | AUTHORED 2026-12-18, NEVER FLOWN. |
+| RDK-0-redock-transfer-record | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-18 |
+| RDK-1-redock-route-net-delivery | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, time-jump | - | LIVE-PROVEN 2026-12-18 |
+| RDK-2-redock-bounce-route-offered | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-18 |
 
 ### REV (1)
 
