@@ -3777,6 +3777,12 @@ class TelemetrySnapshot:
     # truncated ~60 chars; "" = unread. What the AP thinks it is doing -- the
     # missing signal the operator called out. Diagnosability only.
     docking_ap_status: str = ""
+    # The TARGET vessel's |angular velocity| (rad/s) in its own orbital frame: the
+    # targeted vessel, or a targeted docking port's vessel. Read only with read_docking
+    # while a target is set; NaN = unread. A turning target swings its port around
+    # (RDK-0's third dock chased one for 600 s), so the DOCK line carries it.
+    # Diagnosability only; no gate reads it.
+    target_angular_velocity: float = float("nan")
     # kRPC Vessel.CrewCount: kerbals aboard the ACTIVE vessel. -1 = UNREAD (the
     # fail-closed sentinel, same discipline as ap_error / vessel_count): a runner
     # that does not opt into the crew read, or whose read faults, can never
@@ -21428,6 +21434,33 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
 # seam steps do the last transfer and the undock. With redock_second off every phase,
 # action and assertion is what it was.
 #
+# STEADYING AFTER AN UNDOCK (stabilize, OFF by default; the re-dock lanes turn it on).
+# RDK-0's first two flights (2026-12-18_1858 / _1914) both lost the third dock the same
+# way, and the logs show why. The tug's ONE radial ore tank puts its centre of mass off
+# the RCS ring's axis, and SP-BACKOFF translated with SAS OFF, so the back-off was a
+# constant torque: the tug's angular velocity ramped linearly through the 10 s back-off
+# (0.07 -> 5.35 rad/s with 75 Ore aboard, 0.30 -> 1.75 rad/s empty) and stayed there
+# through SP-COAST. MechJeb cut the tumble at the next DOCK but flew the whole second
+# approach still turning at 0.3 to 0.5 rad/s, so the docked tug + Station B stack read
+# 0.255 rad/s (0.15 on the second attempt) with nothing holding it, and the undock left
+# Station B with that spin (both halves of a split keep the stack's angular velocity;
+# nothing read B alone then). The third approach chased a moving port: 600 s in
+# "Moving toward the starting point", circling at 3.3 to 3.7 m. With stabilize on:
+#
+#   undock OK -> SP-HOLD    the undocked station (the dominant half stays active) gets
+#                           SAS and must read under steady_max_angv for
+#                           SPAIR_STEADY_FRAMES frames before the switch to the tug; the
+#                           tug being active instead skips the hold (no extra switch, so
+#                           the recording shape does not move)
+#   SP-SWITCH -> SP-STEADY  the tug gets SAS + RCS and must read calm the same way
+#                           before SP-BACKOFF, which keeps SAS on while it translates
+#   SP-COAST  -> SP-STEADY  calm again before the target (SP-TARGET2 / SP-TARGET3)
+#
+# Each hold gives up after steady_timeout with the angular velocity it read (fail fast:
+# a spin SAS cannot kill is a FLAKE, never a 600 s dock against a turning port). Two
+# gate lines per hold carry the measured spin: holdStartAngV (the read on the frame SAS
+# was asked) and holdCalmAngV (the read that passed).
+#
 # The machine never reads what Parsek recorded; the spec's log contract and save
 # facets do. Every wait has its own give-up (fail fast: a missed dock is a FLAKE the
 # retry policy flies again, never a long hang).
@@ -21444,13 +21477,20 @@ SPAIR_TARGET2 = "SP-TARGET2"
 SPAIR_SETTLE2 = "SP-SETTLE2"
 SPAIR_TARGET3 = "SP-TARGET3"
 SPAIR_SETTLE3 = "SP-SETTLE3"
+SPAIR_HOLD = "SP-HOLD"
+SPAIR_STEADY = "SP-STEADY"
 SPAIR_TERMINAL = "SP-TERMINAL"
 # Both legs run B-DOCK's own DOCK phase under its own name, so its flake reasons
 # read the same; ``SPairState.leg`` says which.
 SPAIR_PHASES: Tuple[str, ...] = (
-    SPAIR_START, SPAIR_TARGET1, BDOCK_DOCK, SPAIR_SETTLE1, SPAIR_SEAM, SPAIR_SWITCH,
-    SPAIR_BACKOFF, SPAIR_COAST, SPAIR_TARGET2, SPAIR_SETTLE2, SPAIR_TARGET3, SPAIR_SETTLE3,
-    SPAIR_TERMINAL)
+    SPAIR_START, SPAIR_TARGET1, BDOCK_DOCK, SPAIR_SETTLE1, SPAIR_SEAM, SPAIR_HOLD,
+    SPAIR_SWITCH, SPAIR_STEADY, SPAIR_BACKOFF, SPAIR_COAST, SPAIR_TARGET2, SPAIR_SETTLE2,
+    SPAIR_TARGET3, SPAIR_SETTLE3, SPAIR_TERMINAL)
+# SPairState.steady_next: what SP-STEADY hands over to once the tug reads calm.
+SPAIR_STEADY_THEN_BACKOFF = "backoff"
+SPAIR_STEADY_THEN_TARGET = "target"
+# Consecutive frames (about 0.5 s apart) a held vessel must read under steady_max_angv.
+SPAIR_STEADY_FRAMES = 4
 # The SP-SEAM tags, one wire id per command (the seam skips a repeated id).
 SPAIR_TAG_TRANSFER = "sp-transfer"
 SPAIR_TAG_UNDOCK = "sp-undock"
@@ -21493,6 +21533,11 @@ class SPairParams:
     second_transfer_part: str = ""
     second_transfer_part_pid: str = ""
     second_transfer_resource: str = ""
+    # Steadying after an undock (SP-HOLD / SP-STEADY, see the section comment). Off:
+    # every phase and action is what it was (LSD-5 flies it off).
+    stabilize: bool = False
+    steady_max_angv: float = 0.03
+    steady_timeout: float = 30.0
 
 
 def spair_params_from_dict(params: Dict) -> SPairParams:
@@ -21517,6 +21562,9 @@ def spair_params_from_dict(params: Dict) -> SPairParams:
         second_transfer_part=str(params.get("secondTransferPart", "")),
         second_transfer_part_pid=str(params.get("secondTransferPartPid", "")),
         second_transfer_resource=str(params.get("secondTransferResource", "")),
+        stabilize=_spair_bool(params.get("stabilizeAfterUndock", False)),
+        steady_max_angv=float(params.get("stabilizeMaxAngularVelocity", 0.03)),
+        steady_timeout=float(params.get("stabilizeTimeoutSeconds", 30)),
     )
 
 
@@ -21531,14 +21579,18 @@ def spair_game_time_bound(start_ut: float, p: "SPairParams") -> float:
     """The latest game UT a MISSION-OK run can end at: the mission never warps, so it ends
     no later than its start plus every phase's give-up budget. Two docks, two seam
     commands, one switch, one back-off and coast; the re-dock adds a third dock, two more
-    seam commands, a second switch and a second back-off and coast."""
+    seam commands, a second switch and a second back-off and coast. Steadying adds
+    three holds per turn (the station after the undock, the tug before the back-off and
+    again before the target), each bounded by steady_timeout."""
     docks = 3 if p.redock_second else 2
     seams = 4 if p.redock_second else 2
     turns = 2 if p.redock_second else 1
+    holds = 3 * turns if p.stabilize else 0
     return (start_ut + p.start_settle_seconds
             + docks * (p.target_timeout + p.bdock.dock_timeout + p.settle_seconds)
             + seams * p.seam_timeout
-            + turns * (p.switch_timeout + p.backoff_seconds + p.coast_seconds))
+            + turns * (p.switch_timeout + p.backoff_seconds + p.coast_seconds)
+            + holds * p.steady_timeout)
 
 
 @dataclass(frozen=True)
@@ -21569,6 +21621,18 @@ class SPairState:
     second_transferred: bool = False
     second_undocked: bool = False
     redocked: bool = False
+    # Steadying (stabilize only). hold_name: the vessel SP-HOLD / SP-STEADY holds;
+    # hold_sas_sent: SAS was asked of it; steady_streak: consecutive calm frames;
+    # steady_next: SP-STEADY's hand-over. hold_start_angv / hold_calm_angv: the spin
+    # read on the frame SAS was asked and the read that passed (gate lines, MACHINE_DIFF_FIELDS);
+    # holds_skipped: SP-HOLDs skipped because the tug, not the station, was active.
+    hold_name: str = ""
+    hold_sas_sent: bool = False
+    steady_streak: int = 0
+    steady_next: str = ""
+    hold_start_angv: float = float("nan")
+    hold_calm_angv: float = float("nan")
+    holds_skipped: int = 0
 
 
 def spair_initial_state(params: SPairParams) -> SPairState:
@@ -21667,6 +21731,43 @@ def _spair_second_seam_start(state: SPairState, ut: float) -> Tuple[SPairState, 
             [spair_undock_action(SPAIR_TAG_UNDOCK_2)])
 
 
+def _spair_calm(snapshot: TelemetrySnapshot, p: SPairParams) -> bool:
+    """The active vessel reads under steady_max_angv (an unread NaN is never calm)."""
+    a = snapshot.angular_velocity
+    return _is_finite(a) and a <= p.steady_max_angv
+
+
+def _spair_switch_to_tug(state: SPairState,
+                         snapshot: TelemetrySnapshot) -> List[Action]:
+    """SP-SWITCH's entry action: none when the tug is already the active vessel."""
+    if str(snapshot.vessel_name or "") == state.params.craft_name:
+        return []
+    return [Action(ACTION_SWITCH_TO_NEAREST_NAMED_VESSEL, text=state.params.craft_name)]
+
+
+def _spair_to_target(state: SPairState, ut: float) -> Tuple[SPairState, List[Action]]:
+    """After the coast (and, with stabilize, the calm read): leg 2's target, or with
+    the re-dock leg 3's (the second station again)."""
+    p = state.params
+    if state.leg >= 2:
+        return (_spair_enter(state, SPAIR_TARGET3, ut, leg=3),
+                _spair_target(p.second_target_name))
+    return (_spair_enter(state, SPAIR_TARGET2, ut, leg=2),
+            _spair_target(p.second_target_name))
+
+
+def _spair_backoff_actions(p: SPairParams) -> List[Action]:
+    """SP-BACKOFF's entry: control from the port, RCS on, translate backward. With
+    stabilize SAS is asked again, so the off-axis RCS push cannot spin the tug up."""
+    actions = [Action(ACTION_CONTROL_FROM_DOCKING_PORT)]
+    if p.stabilize:
+        actions.append(Action(ACTION_SET_SAS))
+    actions += [Action(ACTION_SET_RCS, value=1.0),
+                Action(ACTION_SET_TRANSLATION,
+                       translation=(0.0, -abs(p.backoff_translation), 0.0))]
+    return actions
+
+
 def spair_decide(state: SPairState,
                  snapshot: TelemetrySnapshot) -> Tuple[SPairState, List[Action]]:
     """Advance the STATION-PAIR DOCK machine one frame; return (new_state, actions)."""
@@ -21735,24 +21836,84 @@ def spair_decide(state: SPairState,
                     [spair_undock_action(SPAIR_TAG_UNDOCK_2)])
         # The undock answered OK: stock split the pair inside the call.
         if tag == SPAIR_TAG_UNDOCK_2:
-            st = _spair_enter(state, SPAIR_SWITCH, snapshot.ut, second_undocked=True,
-                              seam_tag="", switch_streak=0)
+            evidence = {"second_undocked": True}
+            station = p.second_target_name
         else:
-            st = _spair_enter(state, SPAIR_SWITCH, snapshot.ut, undocked=True, seam_tag="",
-                              switch_streak=0)
-        if str(snapshot.vessel_name or "") == p.craft_name:
-            return st, []
-        return st, [Action(ACTION_SWITCH_TO_NEAREST_NAMED_VESSEL, text=p.craft_name)]
+            evidence = {"undocked": True}
+            station = p.first_target_name
+        if p.stabilize:
+            # SP-HOLD reads the active vessel on its own frames (this one may still
+            # show the split settling).
+            return (_spair_enter(state, SPAIR_HOLD, snapshot.ut, seam_tag="",
+                                 hold_name=station, hold_sas_sent=False, steady_streak=0,
+                                 **evidence), [])
+        st = _spair_enter(state, SPAIR_SWITCH, snapshot.ut, seam_tag="", switch_streak=0,
+                          **evidence)
+        return st, _spair_switch_to_tug(st, snapshot)
+
+    if state.phase == SPAIR_HOLD:
+        name = str(snapshot.vessel_name or "")
+        if name == p.craft_name and not state.hold_sas_sent:
+            # The tug kept the active vessel at the undock: no hold, because a switch
+            # to the station and back would add recording segments to the tree.
+            return (_spair_enter(state, SPAIR_SWITCH, snapshot.ut, switch_streak=0,
+                                 holds_skipped=state.holds_skipped + 1), [])
+        if name == state.hold_name:
+            if not state.hold_sas_sent:
+                return (replace(state, hold_sas_sent=True, steady_streak=0,
+                                hold_start_angv=snapshot.angular_velocity),
+                        [Action(ACTION_SET_SAS)])
+            streak = state.steady_streak + 1 if _spair_calm(snapshot, p) else 0
+            if streak >= SPAIR_STEADY_FRAMES:
+                st = _spair_enter(state, SPAIR_SWITCH, snapshot.ut, switch_streak=0,
+                                  steady_streak=streak,
+                                  hold_calm_angv=snapshot.angular_velocity)
+                return st, _spair_switch_to_tug(st, snapshot)
+            state = replace(state, steady_streak=streak)
+        else:
+            state = replace(state, steady_streak=0)
+        if _spair_elapsed(state, snapshot) > p.steady_timeout:
+            return _spair_flake(state, (
+                "%r still turning at %s rad/s %.0f s after the undock (limit %.3f "
+                "rad/s, SAS asked %s, active vessel %r); its spin never died"
+                % (state.hold_name, _obs_fmt(snapshot.angular_velocity),
+                   p.steady_timeout, p.steady_max_angv, state.hold_sas_sent,
+                   snapshot.vessel_name))), []
+        return state, []
+
+    if state.phase == SPAIR_STEADY:
+        calm = (str(snapshot.vessel_name or "") == p.craft_name
+                and _spair_calm(snapshot, p))
+        streak = state.steady_streak + 1 if calm else 0
+        if streak >= SPAIR_STEADY_FRAMES:
+            done = {"steady_streak": streak, "hold_calm_angv": snapshot.angular_velocity}
+            if state.steady_next == SPAIR_STEADY_THEN_BACKOFF:
+                return (_spair_enter(state, SPAIR_BACKOFF, snapshot.ut, **done),
+                        _spair_backoff_actions(p))
+            return _spair_to_target(replace(state, **done), snapshot.ut)
+        if _spair_elapsed(state, snapshot) > p.steady_timeout:
+            return _spair_flake(state, (
+                "the tug %r still turning at %s rad/s after %.0f s of SAS (limit %.3f "
+                "rad/s, before the %s, active vessel %r); its spin never died"
+                % (p.craft_name, _obs_fmt(snapshot.angular_velocity), p.steady_timeout,
+                   p.steady_max_angv, state.steady_next, snapshot.vessel_name))), []
+        return replace(state, steady_streak=streak), []
 
     if state.phase == SPAIR_SWITCH:
         on_it = str(snapshot.vessel_name or "") == p.craft_name
         streak = state.switch_streak + 1 if on_it else 0
         if streak >= SPAIR_SWITCH_DEBOUNCE:
+            if p.stabilize:
+                return (_spair_enter(state, SPAIR_STEADY, snapshot.ut, switched=True,
+                                     switch_streak=streak, hold_name=p.craft_name,
+                                     hold_sas_sent=True, steady_streak=0,
+                                     steady_next=SPAIR_STEADY_THEN_BACKOFF,
+                                     hold_start_angv=snapshot.angular_velocity),
+                        [Action(ACTION_CONTROL_FROM_DOCKING_PORT), Action(ACTION_SET_SAS),
+                         Action(ACTION_SET_RCS, value=1.0)])
             return (_spair_enter(state, SPAIR_BACKOFF, snapshot.ut, switched=True,
                                  switch_streak=streak),
-                    [Action(ACTION_CONTROL_FROM_DOCKING_PORT), Action(ACTION_SET_RCS, value=1.0),
-                     Action(ACTION_SET_TRANSLATION,
-                            translation=(0.0, -abs(p.backoff_translation), 0.0))])
+                    _spair_backoff_actions(p))
         if _spair_elapsed(state, snapshot) > p.switch_timeout:
             return _spair_flake(state, (
                 "the active vessel never read %r after the undock (vessel_name=%r); "
@@ -21768,11 +21929,13 @@ def spair_decide(state: SPairState,
     if state.phase == SPAIR_COAST:
         if _spair_elapsed(state, snapshot) < p.coast_seconds:
             return state, []
-        if state.leg >= 2:
-            return (_spair_enter(state, SPAIR_TARGET3, snapshot.ut, leg=3),
-                    _spair_target(p.second_target_name))
-        return (_spair_enter(state, SPAIR_TARGET2, snapshot.ut, leg=2),
-                _spair_target(p.second_target_name))
+        if p.stabilize:
+            return (_spair_enter(state, SPAIR_STEADY, snapshot.ut, hold_name=p.craft_name,
+                                 hold_sas_sent=True, steady_streak=0,
+                                 steady_next=SPAIR_STEADY_THEN_TARGET,
+                                 hold_start_angv=snapshot.angular_velocity),
+                    [Action(ACTION_SET_SAS)])
+        return _spair_to_target(state, snapshot.ut)
 
     if state.phase == SPAIR_SETTLE2:
         if _spair_elapsed(state, snapshot) < p.settle_seconds:
@@ -24468,6 +24631,12 @@ MACHINE_DIFF_FIELDS: Tuple[Tuple[str, str], ...] = (
     ("dock_enable_pending", "dockEnablePending"),
     ("dock_enable_reissued", "dockEnableReissued"),
     ("dock_reenabled_after_death", "dockReenabled"),
+    # station_pair_dock's steadying holds (stabilize only; absent elsewhere): the spin
+    # a held vessel read on the frame SAS was asked, and the read that passed the hold.
+    # Two lines per hold, at most six holds per flight.
+    ("hold_start_angv", "holdStartAngV"),
+    ("hold_calm_angv", "holdCalmAngV"),
+    ("holds_skipped", "holdsSkipped"),
     ("transfers_done", "transfersDone"),
     ("current_transfer_started", "transferStarted"),
     ("docked_confirmed", "docked"),

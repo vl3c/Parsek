@@ -108,3 +108,21 @@ type = "string"
 [params.secondTransferResource]
 required = false
 type = "string"
+
+# Steadying after an undock (the re-dock lanes): the undocked station gets SAS and must
+# read under stabilizeMaxAngularVelocity (rad/s, orbital frame) before the switch to the
+# tug, and the tug the same before its back-off and again before its target; each hold
+# gives up after stabilizeTimeoutSeconds. Absent or false: no holds, as LSD-5 flies it.
+[params.stabilizeAfterUndock]
+required = false
+type = "bool"
+
+[params.stabilizeMaxAngularVelocity]
+required = false
+type = "number"
+min = 0.0
+
+[params.stabilizeTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0

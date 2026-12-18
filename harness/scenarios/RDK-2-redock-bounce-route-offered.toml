@@ -25,7 +25,7 @@ tier = "operator"
 #      with Station B (the BOUNCE: nothing moves), undock, switch, back off, coast, dock with
 #      Station B again and settle.
 #   2. Post-mission: the tug's 75 Ore into B's first tank, the undock, a rails warp to UT
-#      2900, commit, seal, `RouteCommand create`, `send-once`, TimeJump to UT 7000, read both
+#      3000, commit, seal, `RouteCommand create`, `send-once`, TimeJump to UT 7000, read both
 #      stations back.
 #
 # WHAT IT GATES:
@@ -40,15 +40,16 @@ tier = "operator"
 #
 # THE NUMBERS, derived (none measured): Ore A 225 -> 150 (mission) -> 75 (Send); B 0 -> 75
 #   (post-mission) -> 150 (Send); the tug 0 -> 75 -> 0. The mission's game-time bound
-#   (mlib.spair_game_time_bound, redock on) is UT 2765, as RDK-0's: four seam timeouts are
-#   budgeted even though the bounce leg runs only its undock. The first post-mission wait
-#   (WarpToUT 2900) is past it plus 30 s; TimeJump 7000 leaves at least one crossing inside
-#   2900 -> 7000 (the span A undock -> first B dock is about 100 to 400 s; LSD-5 measured
-#   222 s). Recordings 10 (Tug 4, A 2, B 4), as RDK-0's shape.
+#   (mlib.spair_game_time_bound, redock and stabilize on) is UT 2945, as RDK-0's: four
+#   seam timeouts are budgeted even though the bounce leg runs only its undock, and six
+#   30 s steadying holds. The first post-mission wait (WarpToUT 3000) is past it plus
+#   30 s; TimeJump 7000 leaves at least one crossing inside 3000 -> 7000 (the span A
+#   undock -> first B dock is about 100 to 400 s; LSD-5 measured 222 s). Recordings 10
+#   (Tug 4, A 2, B 4), as RDK-0's shape.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: LSD-5's host and mission; the only new machine piece is the opt-in re-dock.
-#   2 explicit-UT waits only (WarpToUT 365 / 2900, TimeJump 7000).
+#   2 explicit-UT waits only (WarpToUT 365 / 3000, TimeJump 7000).
 #   3 minimal dwells: start 5 s, settle 5 s, back-off and coast 10 s each.
 #   4 the long waits are one rails warp and one TimeJump.
 #   5 no coast lead needed (every dock starts parked within 80 m).
@@ -93,7 +94,7 @@ steps = [
   { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "2710013003", resource = "Ore" }, label = "tr", expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rdk2-undock" },                        expect = "OK" },
   { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "2900", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "3000", maxRate = "50" },                  expect = "OK", budget = 300 },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rfa", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rfb", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "rft", expect = "OK" },
@@ -134,6 +135,12 @@ backoffTranslation     = 0.3
 coastSeconds           = 10
 # The bounce: leg 2's seam only undocks (no second transfer keys), then the re-dock.
 redockSecondTarget     = true
+# After every undock: the station, then the tug, held under SAS until it turns slower than
+# 0.03 rad/s (30 s give-up each), so no dock starts against a spinning port (RDK-0's two
+# 2026-12-18 flights lost the third dock to a turning Station B).
+stabilizeAfterUndock        = true
+stabilizeMaxAngularVelocity = 0.03
+stabilizeTimeoutSeconds     = 30
 # bdock_dock_transfer's DOCK keys (as LSD-5's).
 dockSpeedMetersPerSec  = 0.5
 dockTimeoutSeconds     = 600
