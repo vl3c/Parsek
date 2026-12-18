@@ -16251,8 +16251,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1559",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
-        # in PatchFacilities. The raise site itself is unchanged.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:177",
+        # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
+        # The raise site itself is unchanged.
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:184",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.
