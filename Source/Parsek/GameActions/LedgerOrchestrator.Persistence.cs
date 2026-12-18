@@ -848,7 +848,7 @@ namespace Parsek
             {
                 // A save with no Parsek data starts the ledger as a first install does with
                 // no ledger file: no rows, no progress seed, no take-back era.
-                Ledger.ClearForFailedLoad();
+                Ledger.ClearForFreshStart();
                 source = "nothing (the save has no Parsek data: empty, as on a first install)";
             }
             else

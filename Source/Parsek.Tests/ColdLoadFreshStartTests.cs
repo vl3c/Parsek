@@ -206,6 +206,10 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
                 && l.Contains("ledger loaded from nothing (the save has no Parsek data"));
             Assert.DoesNotContain(logLines, l => l.Contains("OnLoad game state from files"));
+            // A fresh start is not a failed load: the clear and its dependents say so.
+            Assert.Contains(logLines, l => l.Contains("[Ledger]") && l.Contains("Ledger cleared for a fresh start"));
+            Assert.Contains(logLines, l => l.Contains("Loaded career settings lock from 'fresh-start'"));
+            Assert.DoesNotContain(logLines, l => l.Contains("failed-load"));
 
             // Nothing in the folder was read into memory, written or removed.
             var after = FolderContents(root);

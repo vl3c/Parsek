@@ -905,14 +905,36 @@ namespace Parsek
 
         internal static void ClearForFailedLoad()
         {
+            ClearLoadedState("failed-load");
+        }
+
+        /// <summary>
+        /// Starts the ledger empty for a save with no Parsek data (the cold load's fresh start,
+        /// <c>ParsekScenario.ColdGameStateSource.FreshStart</c>): the same clear as a failed
+        /// load, every save-level fact included (the progress seed, the contract adoption
+        /// marker, the subject seed), so each is captured again from the loaded save, but
+        /// logged as a fresh start.
+        /// </summary>
+        internal static void ClearForFreshStart()
+        {
+            ClearLoadedState("fresh-start");
+            ParsekLog.Verbose("Ledger",
+                "Ledger cleared for a fresh start (the save has no Parsek data): no rows; the progress seed, " +
+                "the contract adoption marker and the subject seed are captured again from this save");
+        }
+
+        // Every save-scoped ledger fact a load replaces; sourceLabel names why in the
+        // dependents' log lines.
+        private static void ClearLoadedState(string sourceLabel)
+        {
             actions.Clear();
             unreadableActionNodes = new List<ConfigNode>();
             heldUnreadableLedgerNode = null;
             progressSeed = PreLedgerProgressSeed.NotCaptured;
             contractAdoption = PreLedgerContractAdoption.NotCaptured;
             subjectSeed = PreLedgerSubjectSeed.NotCaptured;
-            StockShadowTakeBack.LoadFrom(null, "failed-load");
-            CareerSettingsLock.LoadFrom(null, "failed-load");
+            StockShadowTakeBack.LoadFrom(null, sourceLabel);
+            CareerSettingsLock.LoadFrom(null, sourceLabel);
             BumpStateVersion();
         }
 
