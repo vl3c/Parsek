@@ -19,6 +19,13 @@ tier = "operator"
 # dock brought a 0.15 to 0.26 rad/s spin into the B stack, and the third approach chased
 # B's turning port for 600 s. `stabilizeAfterUndock` (mlib's station_pair_dock section)
 # holds the station and then the tug under SAS until calm after every undock.
+# FLOWN TWICE MORE ON 2026-12-18 with it (_1952 and its retry _2020): MISSION-FLAKE at the
+# third dock again, for another reason. Station B and the tug were calm (`holdCalmAngV`
+# 0.008 / 0.013, `tgtAngVel=0.000`), but the tug had given its 75 Ore to B, and the same 10 s
+# back-off threw the empty tug away at about 15 m/s: the third dock began 275 m out
+# (RDK-2, whose tug keeps its Ore, began 107 m out at 5.8 m/s and docked) and MechJeb's
+# curved 0.5 m/s approach had closed to about 117 m when the 600 s ran out. This lane now
+# backs off for 4 s and gives each dock 900 s.
 #
 # THE HOST: `station-pair-lko` (harness/tools/build_station_pair_lko.py is the authority;
 # LSD-5's header has the details), save UT 355.83:
@@ -35,7 +42,7 @@ tier = "operator"
 #      AGAIN and settle (the mission ends docked to B for the second time).
 #   2. Post-mission seam steps: `PartAction transfer ... amount=30` takes 30 Ore back from
 #      B into the tug's tank (the take-back; the seam's `amount=` cap), the undock, a rails
-#      warp to UT 3000, commit, quit. NO seal and NO route: the fixture ships the committed,
+#      warp to UT 3900, commit, quit. NO seal and NO route: the fixture ships the committed,
 #      unsealed tree (the convention of every recorded fixture a route lane reads), and
 #      RDK-1 seals it and makes the route.
 #   3. What the fixture then holds: one tree whose cargo windows are A (the mid-tree docked
@@ -48,10 +55,10 @@ tier = "operator"
 #   Ore: A 225 -> 150; B 0 -> 75 -> 45; the tug 0 -> 75 -> 0 -> 30. A + B + tug = 225 at
 #        every read.
 #   The mission's game-time bound (mlib.spair_game_time_bound, redock and stabilize on):
-#        UT 365 + start 5 + 3 x (target 60 + dock 600 + settle 5) + 4 x seam 60 + 2 x
-#        (switch 60 + back-off 10 + coast 10) + 6 x hold 30 = UT 2945; the first
-#        post-mission wait (WarpToUT 3000) is past it plus 30 s. The save is therefore at
-#        UT 3000 or a little after, and RDK-1's TimeJump to 7000 is ahead of it.
+#        UT 365 + start 5 + 3 x (target 60 + dock 900 + settle 5) + 4 x seam 60 + 2 x
+#        (switch 60 + back-off 4 + coast 10) + 6 x hold 30 = UT 3833; the first
+#        post-mission wait (WarpToUT 3900) is past it plus 30 s. The save is therefore at
+#        UT 3900 or a little after, and RDK-1's TimeJump to 7000 is ahead of it.
 #   Recordings: the tug root, the A dock child (A dominant), the A undock's two children (A,
 #        the tug), the B dock child, the B undock's two children, the second B dock child,
 #        the second B undock's two children: 10 (LSD-5's measured 7 plus the three of the
@@ -75,7 +82,7 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: LSD-5's host and mission; the only new machine piece is the opt-in re-dock.
-#   2 explicit-UT waits only (WarpToUT 365 / 3000).
+#   2 explicit-UT waits only (WarpToUT 365 / 3900).
 #   3 minimal dwells: start 5 s, settle 5 s, back-off and coast 10 s each.
 #   4 the long wait is one rails warp.
 #   5 no coast lead needed (every dock starts parked within 80 m).
@@ -122,7 +129,7 @@ steps = [
   { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "2710011007", resource = "Ore", amount = "30" }, label = "tb", expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rdk0-undock" },                        expect = "OK" },
   { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "3000", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "3900", maxRate = "50" },                  expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "rdk0-parked" },                        expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rfa", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "rfb", expect = "OK" },
@@ -149,7 +156,7 @@ transferPartPid        = "2710011007"
 transferResource       = "Ore"
 seamTimeoutSeconds     = 60
 switchTimeoutSeconds   = 60
-backoffSeconds         = 10
+backoffSeconds         = 4
 backoffTranslation     = 0.3
 coastSeconds           = 10
 # The re-dock: leg 2's seam fills Station B's first tank from the tug, then undocks.
@@ -164,7 +171,7 @@ stabilizeMaxAngularVelocity = 0.03
 stabilizeTimeoutSeconds     = 30
 # bdock_dock_transfer's DOCK keys (as LSD-5's).
 dockSpeedMetersPerSec  = 0.5
-dockTimeoutSeconds     = 600
+dockTimeoutSeconds     = 900
 dockNoProgressSeconds  = 120
 
 [dimensionsCovered]
