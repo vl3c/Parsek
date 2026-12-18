@@ -436,7 +436,12 @@ namespace Parsek
             else
             {
                 inputs.CanRewind = false;
-                inputs.CanRewindReason = null;
+                // A mission whose vessel was already flying when Parsek started recording it
+                // says why it has no launch save; any other missing save keeps the fallback.
+                inputs.CanRewindReason = root != null
+                    && RewindLauncher.LineStartedWithoutLaunch(root, RecordingStore.CommittedTrees)
+                    ? RewindLauncher.FlewBeforeRecordingReason
+                    : null;
             }
             string folder = ReadSaveFolderCore();
             if (inputs.SceneIsSpaceCenter && !string.IsNullOrEmpty(folder))
