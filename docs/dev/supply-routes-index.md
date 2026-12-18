@@ -69,7 +69,7 @@ Open:
 
 - `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
 - `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; plan above, paused.
-- `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP`: blocks lane LSD-5 (B1).
+- ~~`ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP`~~: fixed in code 2026-12-18 (the epoch-shift jump turned an unpacked station's orbit in a rotating frame); lane LSD-5 (B1) owes a re-flight.
 - `LOOPED-DOCK-LIVE-STATION`: leftovers of the live-station approach routes use.
 - `ROUTE-CREATION-TREE-IDS-UNREAD`.
 - Older test-program entries, to re-read against B before work: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
