@@ -1,0 +1,118 @@
+schema = 1
+id = "SWL-2-saved-by-105-crewed-ship-link-left"
+# =====================================================================================
+# SWL-2 (todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES, plan
+# docs/dev/plans/plan-switch-link-old-saves.md rev 2): a game saved by Parsek 1.0.5 whose
+# crewed ship lost its switch link is loaded in a new process; the load-time repair finds the
+# lost link and LEAVES it, because a kerbal is aboard (owner Q2 = C), and touches nothing.
+# AUTHORED 2026-12-18, NEVER FLOWN.
+#
+# THE HOST `fw24-switch-link-105` is the produced save of FW-24's red run `2026-12-16_2332`
+# (main c56d94b1c6, a 1.0.5-shaped build), harvested `--keep-parsek` from that run's own
+# snapshot. Its ParsekScenario node and recording sidecars are byte-for-byte the xUnit fixture
+# `Source/Parsek.Tests/Fixtures/SwitchLink105/fw24` (the harvest clears one dangling
+# `rewindSave = parsek_rw_a5118b` hint and nothing else; `SwitchLink105HostSyncTests` gates
+# it). One committed tree 8770c3dd980446fb9a8774a1ecde58cd, `parsekWrittenBy = 1.0.5.0`:
+#   A 0e4b065b576947f0925ddeb79f447bd7  Kerbal X, 424-470, Orbiting, split rule version 4,
+#     Valentina and Bob aboard, NO childBranchPointId (the link 1.0.5 dropped: EMPTY shape).
+#   B 5e01fa79-3ba5-46b4-9535-4a47359e479c  the Tracking Station Fly onto Kerbal X, 1190-1220,
+#     the child of VesselSwitchContinuation 1909bdd0-8a43-4cbf-8321-f4c93e49653e (UT 1190.16)
+#     whose only parent is A.
+# No rewind point, no supersede row, no Re-Fly marker, no merge journal. The clock is UT
+# 4009.9; the live Kerbal X is B's end spawn (pid 987159674), the active vessel a landed
+# pad debris.
+#
+# THE SUBJECT (LostSwitchLinkRepair.Run over LoadRecordingTrees, the cold load's only tree
+# read): A matches the rule (version 4, no later chain piece, link EMPTY, exactly one switch
+# continuation at or after its end naming it as a parent with a child in the tree), and the
+# crew judge leaves it: one Info line `lost switch link left ... link=none flownOnAt=<bp>
+# reason=crew-aboard` and the summary `restored=0 left=1 (crew-aboard=1) trees=1`. A crewed
+# repair could turn a permanent death into a respawn, so the owner ruled every crewed ship
+# keeps its 1.0.5 link. No backup is written: the backup runs only before the first link the
+# load writes, so `save backed up before the lost switch link repair` must not appear (the
+# file `persistent.pre-switch-link-repair.sfs` itself is not checked: no verifier reads the
+# save folder's file list; the forbidden backup line is the proxy).
+# RED ON A REPAIR THAT IGNORES CREW (it restores A and backs the save up) and on a build
+# without the repair (no `lost switch link` line at all). The uncrewed half (a probe whose
+# link IS restored and whose stale Re-Fly offer closes) needs another host; see the todo.
+#
+# THE LOAD: the first LoadGame of the process is the cold load (`coldReason=boot`), at the
+# Space Center so no flight scene starts a recorder. A ListHandles mark pins the two
+# committed recordings the load kept.
+#
+# FAST-LANE CHECKLIST: (1) reuse: no committed lane loads a 1.0.5 save; FW-24 produced it,
+# but its flight is the defect's cause, not this load. (2) no waits. (3) no dwells. (4) no
+# burns. (5) no coasts. (6) deterministic load: retry "none". (7) count pinned {2,2}, the
+# host's own; rewind windows 0. (8) operator until flown (expected about 60 s: one load).
+# (9) flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Never flown. SWL-2: a new process loads FW-24's produced 1.0.5 save (Kerbal X flown on from the Tracking Station; its committed recording lost the switch link in 1.0.5) at the Space Center; the load-time switch link repair finds the lost link and leaves it because Valentina and Bob are aboard (crew-aboard), writes no link and no save backup."
+instanceProfile = "stock-minimal"
+tags = ["SWL-2", "switch-segment", "split-rule-v4", "cold-load", "old-save", "reload",
+        "scene-ksc", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fw24-switch-link-105"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind  = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c",                                 expect = "OK" },
+  { cmd = "MissionMark", args = { label = "swl2-loaded-${c.count}-${c.rec0}-${c.rec1}-end" },        expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D14 = ["kerbin", "sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's own two recordings: the load neither drops nor adds one.
+count = { min = 2, max = 2 }
+
+# REPORT-ONLY until the reading run: the host holds no rewind point, supersede row or tombstone.
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.logContracts]
+required = [
+  # The process's first load is cold, so LoadRecordingTrees reads the 1.0.5 tree.
+  "Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*\\bcoldReason=boot\\b",
+  # THE SUBJECT: Kerbal X's first recording, link lost, left for its crew.
+  "\\[Parsek\\]\\[INFO\\]\\[SplitParentLinks\\] LoadRecordingTrees: lost switch link left rec=0e4b065b576947f0925ddeb79f447bd7 tree=8770c3dd980446fb9a8774a1ecde58cd link=none flownOnAt=1909bdd0-8a43-4cbf-8321-f4c93e49653e reason=crew-aboard",
+  "\\[Parsek\\]\\[INFO\\]\\[SplitParentLinks\\] LoadRecordingTrees: lost switch links: restored=0 left=1 \\(crew-aboard=1\\) trees=1",
+  # The load keeps both recordings of the tree.
+  "MISSIONMARK label=swl2-loaded-2-0e4b065b576947f0925ddeb79f447bd7-5e01fa79-3ba5-46b4-9535-4a47359e479c-end ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[SplitParentLinks\\]",
+  # A crewed ship repaired, or the save backed up for a load that repaired nothing.
+  "lost switch link restored",
+  "lost switch links: restored=[1-9]",
+  "save backed up before the lost switch link repair",
+  # A whole-load skip (Re-Fly start or session, merge journal, in-session copy).
+  "lost switch links left tree=",
+  # The row judged twice (a second tree read, or an active / pending copy of the tree).
+  "(?s)lost switch link left rec=.*?lost switch link left rec=",
+]
+
+[runtime]
+# LoadGame 300 + ListHandles / MissionMark 120 each + FlushAndQuit 120 = 660. 900 clears it.
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
