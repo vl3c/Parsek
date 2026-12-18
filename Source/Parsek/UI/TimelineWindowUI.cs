@@ -1493,7 +1493,8 @@ namespace Parsek
                 EffectiveState.ComputeELS(),
                 liveUT,
                 CommittedFutureIndexCache.IsAutoAcceptContractSnapshot,
-                ContractSlotReservation.ForecastNow());
+                ContractSlotReservation.ForecastNow(),
+                LedgerOrchestrator.FacilityInstallLevels);
             careerSlotSnapshotUT = liveUT;
             careerSlotSnapshotDirty = false;
             ComposeCareerSlotTooltips(gameMode, careerSlotSnapshot,

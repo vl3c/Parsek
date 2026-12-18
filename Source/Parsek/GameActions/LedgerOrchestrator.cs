@@ -497,6 +497,21 @@ namespace Parsek
             return 1;
         }
 
+        /// <summary>
+        /// The facility install levels the last walk used (<see cref="ApplyFacilityInstallLevels"/>),
+        /// keyed by the stock facility id; empty before the first walk. The Space Center slot
+        /// forecast (<see cref="CareerSlotSummary"/>) reads the same default the walk does.
+        /// </summary>
+        internal static IReadOnlyDictionary<string, int> FacilityInstallLevels
+        {
+            get
+            {
+                if (facilitiesModule == null)
+                    return new Dictionary<string, int>();
+                return facilitiesModule.GetInstallLevels();
+            }
+        }
+
         // The last install-level set logged; empty (no baseline names a facility) is the
         // starting state, so a save without facility readings logs nothing.
         private static string lastFacilityInstallLevelsSummary = "";
