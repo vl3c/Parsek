@@ -37,6 +37,8 @@ Not released yet.
 
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list; saves from 1.0.5 keep it. (SWITCH-LINK-LOST-AT-COMMIT)
+- **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
+  on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 
 ### Space Center and career
 

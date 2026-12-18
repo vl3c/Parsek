@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -55,6 +56,9 @@ namespace Parsek
         public int Bridged;
         public int Hidden;
         public int Anchors;
+        // Merged pieces (a Dock / Board child) a row's run reached after another row's run had
+        // taken them, left to that row although this row's last recording overlaps them.
+        public int MergedPiecesLeft;
     }
 
     /// <summary>
@@ -83,7 +87,7 @@ namespace Parsek
             if (req?.Tree == null || structure == null || rows == null) return lines;
             var byId = new Dictionary<string, MissionProfileLine>(StringComparer.Ordinal);
             foreach (MissionVesselRow row in rows)
-                lines.Add(BuildLine(req, structure, row, 0, null, byId));
+                lines.Add(BuildLine(req, structure, row, 0, null, byId, ref tally));
             var all = new List<MissionProfileLine>(byId.Values);
             foreach (MissionProfileLine line in all) ApplyEffectiveSet(req, structure, line, byId);
             foreach (MissionProfileLine line in all) BuildAnchors(req, structure, line, byId);
@@ -111,7 +115,8 @@ namespace Parsek
         }
 
         private static MissionProfileLine BuildLine(MissionProfileRequest req, MissionStructure structure,
-            MissionVesselRow row, int depth, string parentId, Dictionary<string, MissionProfileLine> byId)
+            MissionVesselRow row, int depth, string parentId, Dictionary<string, MissionProfileLine> byId,
+            ref MissionProfileLineTally tally)
         {
             var line = new MissionProfileLine
             {
@@ -127,18 +132,22 @@ namespace Parsek
                 EndUT = row.EndUT,
             };
             if (!string.IsNullOrEmpty(line.LineId)) byId[line.LineId] = line;
-            CollectPieces(req, structure, row, line);
+            CollectPieces(req, structure, row, line, ref tally);
             CollectExcludedSpans(req, row, line);
             foreach (MissionVesselRow child in row.Children)
-                line.Children.Add(BuildLine(req, structure, child, depth + 1, line.LineId, byId));
+                line.Children.Add(BuildLine(req, structure, child, depth + 1, line.LineId, byId, ref tally));
             return line;
         }
 
-        // The recordings of one row: for each through-line owner its intervals name, the run
-        // of legs from that owner (MissionThroughLineBuilder.ContinuationSuccessor) that the
-        // row's own intervals overlap. An own-side undock's partner half is in another row.
+        // The recordings of one row: for each through-line owner its intervals name, the legs
+        // of that owner's composition run (MissionCompositionNode.RunLegIds) that the row's own
+        // intervals overlap. An own-side undock's partner half is in another row. The run stops
+        // where the composition stopped it: a Dock / Board merged piece another row reached
+        // first is that row's, even when this run's last recording ends a little past the merge
+        // (a kerbal's recording runs on through the boarding animation), so a kerbal's line ends
+        // at his board and a docked ship's line at its dock, exactly as their Missions rows do.
         private static void CollectPieces(MissionProfileRequest req, MissionStructure structure,
-            MissionVesselRow row, MissionProfileLine line)
+            MissionVesselRow row, MissionProfileLine line, ref MissionProfileLineTally tally)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var owners = new List<string>();
@@ -147,9 +156,20 @@ namespace Parsek
                     owners.Add(iv.OwnerHeadId);
             foreach (string owner in owners)
             {
+                IReadOnlyList<string> compositionRun = CompositionRun(row, owner);
                 foreach (MissionLeg leg in Run(structure, owner))
                 {
                     if (seen.Contains(leg.RecordingId) || !OverlapsOwnIntervals(row, owner, leg)) continue;
+                    if (compositionRun != null && !Contains(compositionRun, leg.RecordingId))
+                    {
+                        tally.MergedPiecesLeft++;
+                        ParsekLog.Verbose("Profile", string.Format(CultureInfo.InvariantCulture,
+                            "Profile line stops at a merge: line={0} owner={1} piece={2} origin={3} " +
+                            "pieceStart={4:F2} rowEnd={5:F2} (another row's run holds it)",
+                            line.LineId ?? "<none>", owner, leg.RecordingId,
+                            leg.OriginBranchPointType?.ToString() ?? "none", leg.StartUT, row.EndUT));
+                        continue;
+                    }
                     if (!req.Tree.Recordings.TryGetValue(leg.RecordingId, out Recording rec) || rec == null) continue;
                     seen.Add(leg.RecordingId);
                     line.Pieces.Add(rec);
@@ -158,6 +178,24 @@ namespace Parsek
                 }
             }
             line.Pieces.Sort(ComparePieces);
+        }
+
+        // The run the composition walked for <paramref name="owner"/>, read off the row's own
+        // intervals; null when none carries it (a hand-built node), and the walk then reads
+        // the whole continuation run as before.
+        private static IReadOnlyList<string> CompositionRun(MissionVesselRow row, string owner)
+        {
+            foreach (MissionCompositionNode iv in row.Intervals)
+                if (iv.RunLegIds != null && string.Equals(iv.OwnerHeadId, owner, StringComparison.Ordinal))
+                    return iv.RunLegIds;
+            return null;
+        }
+
+        private static bool Contains(IReadOnlyList<string> ids, string id)
+        {
+            for (int i = 0; i < ids.Count; i++)
+                if (string.Equals(ids[i], id, StringComparison.Ordinal)) return true;
+            return false;
         }
 
         private static int ComparePieces(Recording a, Recording b)
