@@ -68,6 +68,12 @@ namespace Parsek.Tests
                 // The contracts Active at install: stock accepted them and paid the advance before
                 // Parsek existed; the adopted rows carry no advance.
                 ["GameActions/LedgerOrchestrator.ContractAdoption.cs::EnsurePreLedgerContractAdoption"] = new[] { Stock },
+                // The uninstall gap takeover's rows: stock applied what the gap did (the rows
+                // carry no pool value except subject science, which stock credited in the gap).
+                ["GameActions/LedgerOrchestrator.UninstallGapTakeover.cs::FileGapRows"] = new[] { Stock },
+                // Ruling 8's removal of a reward stock paid in the gap for a result the timeline
+                // pays: Parsek authors it, so the pool reference never steps it as a stock payment.
+                ["GameActions/LedgerOrchestrator.UninstallGapTakeover.cs::FileGapDuplicateRemovals"] = new[] { Parsek },
                 // The measured stock pool leak: a change stock already made to the pool.
                 ["GameActions/KspStatePatcher.PoolGuards.cs::FileStockPoolAdjustment"] = new[] { Stock },
                 // The rollout charge stock made at launch.

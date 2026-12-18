@@ -160,10 +160,11 @@ namespace Parsek.Tests.SaveRoundTrip
         [Fact]
         public void GapTakeoverRecord_FieldSetIsTheOneTheSaveWrites()
         {
-            // SerializeInto writes the id, both UTs and each category's captured flag and count.
+            // SerializeInto writes the id, both UTs, each category's captured flag and count and
+            // the kerbals dead in the gap (the round-trip cell above covers each).
             // A new field reds here so it is either saved or classified, not silently dropped.
             var fields = FieldRoundTrip.GetFields(typeof(GapTakeoverRecord)).Select(FieldRoundTrip.LogicalName);
-            Assert.Equal(new[] { "Id", "LastParsekSaveUT", "ResumeUT", "captured", "counts" },
+            Assert.Equal(new[] { "Id", "LastParsekSaveUT", "ResumeUT", "captured", "counts", "deadInGap" },
                 fields.OrderBy(n => n, StringComparer.Ordinal).ToArray());
         }
 
