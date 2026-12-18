@@ -404,6 +404,58 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void GapGlidePair_ASectionsLastFrameBeforeAHole_PairsWithTheSampleBefore()
+        {
+            // Section 0 ends at its last frame (12) and a hole runs to section 1 at 20: the
+            // strict lookup puts 12 in no section, but it is section 0's own frame.
+            List<TrajectoryPoint> points = Track(10, 11, 12, 20, 21);
+            List<TrackSection> sections = Sections((10, 12), (20, 21));
+            Assert.Equal(0, OrbitReseed.FindGapGlideSection(sections, 12.0));
+            Assert.True(OrbitReseed.TrySelectGapGlidePair(
+                points, sections, points[2], out TrajectoryPoint previous, out TrajectoryPoint tail, out string reason), reason);
+            Assert.Equal(11.0, previous.ut);
+            Assert.Equal(12.0, tail.ut);
+
+            // The sample after the hole opens section 1 and still pairs forward, never back
+            // across the hole.
+            Assert.True(OrbitReseed.TrySelectGapGlidePair(
+                points, sections, points[3], out previous, out tail, out reason), reason);
+            Assert.Equal(20.0, previous.ut);
+            Assert.Equal(21.0, tail.ut);
+
+            // A two-frame section: its first frame pairs forward with the last one.
+            List<TrajectoryPoint> pair = Track(5, 10, 12, 20, 21);
+            List<TrackSection> twoFrame = Sections((5, 6), (10, 12), (20, 21));
+            Assert.True(OrbitReseed.TrySelectGapGlidePair(
+                pair, twoFrame, pair[1], out previous, out tail, out reason), reason);
+            Assert.Equal(10.0, previous.ut);
+            Assert.Equal(12.0, tail.ut);
+        }
+
+        [Fact]
+        public void BodyFixedVelocityPair_ARelativeSectionsLastFrameBeforeAHole_IsRefused()
+        {
+            // Anchor-local metres are not body-fixed coordinates: the end frame of a Relative
+            // section must be refused, not paired with its predecessor.
+            List<TrajectoryPoint> points = Track(10, 11, 12, 20, 21);
+            List<TrackSection> sections = Sections((10, 12), (20, 21));
+            TrackSection relative = sections[0];
+            relative.referenceFrame = ReferenceFrame.Relative;
+            sections[0] = relative;
+            Assert.False(OrbitReseed.TrySelectBodyFixedVelocityPair(
+                points, sections, points[2], out _, out _, out _, out string reason));
+            Assert.Equal(OrbitReseed.DeclinePairRelativeSection, reason);
+
+            // The Absolute section after the hole is unaffected.
+            Assert.True(OrbitReseed.TrySelectBodyFixedVelocityPair(
+                points, sections, points[3], out TrajectoryPoint previous, out TrajectoryPoint tail,
+                out bool sampleIsTail, out reason), reason);
+            Assert.Equal(20.0, previous.ut);
+            Assert.Equal(21.0, tail.ut);
+            Assert.False(sampleIsTail);
+        }
+
+        [Fact]
         public void GapGlidePair_APointNotInTheList_Declines()
         {
             List<TrajectoryPoint> points = Track(10, 11, 12);
