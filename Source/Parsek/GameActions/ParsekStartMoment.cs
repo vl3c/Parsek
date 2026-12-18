@@ -6,7 +6,8 @@ namespace Parsek
     /// When Parsek first ran on this save, read off the seed rows' own
     /// <see cref="GameAction.ParsekStartUT"/> stamps. The seed rows keep ledger UT 0 so every
     /// walk applies them first; this moment is only for display (the Timeline's start rows)
-    /// and for dating the contracts adopted at install (<see cref="PreLedgerContractAdoption"/>).
+    /// and for dating the contracts adopted at install (<see cref="PreLedgerContractAdoption"/>),
+    /// both through <see cref="TryResolveInstallMoment"/>.
     /// </summary>
     internal static class ParsekStartMoment
     {
@@ -50,6 +51,38 @@ namespace Parsek
             return type == GameActionType.FundsInitial
                 || type == GameActionType.ScienceInitial
                 || type == GameActionType.ReputationInitial;
+        }
+
+        /// <summary>
+        /// Pure: THE install moment, the one UT both readers use: the Timeline shows the seed
+        /// rows there and the contracts adopted at install are dated there
+        /// (<see cref="PreLedgerContractAdoption.ResolveAdoptionUT"/>), so the two can never
+        /// disagree. A career Parsek joined mid-way (<see cref="IsMidCareerStart"/>) has its
+        /// recorded start (<see cref="ResolveStartUT"/>); every other save with a seed row has
+        /// UT 0, the career start: a new career, and a save whose seeds carry no stamp (written
+        /// before the stamp existed; no stamp is made up for them, so they keep Y1 D1).
+        /// False, with NaN, while the ledger holds no seed row yet: the moment is not known.
+        /// </summary>
+        internal static bool TryResolveInstallMoment(IReadOnlyList<GameAction> actions, out double installUT)
+        {
+            installUT = double.NaN;
+            if (!HasSeedRow(actions))
+                return false;
+            double start = ResolveStartUT(actions);
+            installUT = IsMidCareerStart(start) ? start : 0.0;
+            return true;
+        }
+
+        private static bool HasSeedRow(IReadOnlyList<GameAction> actions)
+        {
+            if (actions == null)
+                return false;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                if (actions[i] != null && IsSeedRow(actions[i].Type))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

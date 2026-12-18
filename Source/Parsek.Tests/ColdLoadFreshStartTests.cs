@@ -273,14 +273,14 @@ namespace Parsek.Tests
 
             // 1. A Parsek save of the folder, loaded earlier in this process: adoption run,
             // subject seed captured, Mission Control at level 3 at its install.
-            Ledger.SeedInitialFunds(900000.0, 1000.0);
-            Assert.True(Ledger.TrySetContractAdoption(PreLedgerContractAdoption.CreateCaptured(1000.0, 1)));
+            Ledger.SeedInitialFunds(900000.0, 90000.0);
+            Assert.True(Ledger.TrySetContractAdoption(PreLedgerContractAdoption.CreateCaptured(90000.0, 1)));
             Assert.True(Ledger.TrySetSubjectSeed(PreLedgerSubjectSeed.CreateCaptured(new[]
             {
                 new KeyValuePair<string, PreLedgerSubjectSeed.Entry>(OldSubject,
                     new PreLedgerSubjectSeed.Entry { Science = 5.0, Cap = 10.0 })
             })));
-            var oldInstall = new GameStateBaseline { ut = 1000.0 };
+            var oldInstall = new GameStateBaseline { ut = 90000.0 };
             oldInstall.facilityLevels[MissionControl] = 1f;
             var baselines = new ConfigNode(ParsekScenario.BaselinesNodeName);
             baselines.AddNode(GameStateStore.BuildBaselineNode(oldInstall));
@@ -307,14 +307,14 @@ namespace Parsek.Tests
             Assert.Empty(LedgerOrchestrator.FacilityInstallLevels);
 
             // 3. Each is captured again from the new save.
-            LedgerOrchestrator.NowUtProviderForTesting = () => 500.0;
-            var newInstall = new GameStateBaseline { ut = 500.0 };
+            LedgerOrchestrator.NowUtProviderForTesting = () => 50000.0;
+            var newInstall = new GameStateBaseline { ut = 50000.0 };
             newInstall.facilityLevels[MissionControl] = 0.5f;
             GameStateStore.AddBaseline(newInstall);
             LedgerOrchestrator.ApplyFacilityInstallLevels();
             Assert.Equal(2, LedgerOrchestrator.FacilityInstallLevels[MissionControl]);
 
-            Ledger.SeedInitialFunds(20000.0, 500.0);
+            Ledger.SeedInitialFunds(20000.0, 50000.0);
             LedgerOrchestrator.ContractAdoptionProbeForTesting = () => new LedgerOrchestrator.ContractAdoptionProbe
             {
                 ContractSystemPresent = true,
@@ -330,7 +330,7 @@ namespace Parsek.Tests
             };
             Assert.True(LedgerOrchestrator.EnsurePreLedgerContractAdoption(false, out var adopted));
             Assert.Equal(new[] { NewContract }, adopted.ToArray());
-            Assert.Equal(500.0, Ledger.ContractAdoption.AdoptionUT);
+            Assert.Equal(50000.0, Ledger.ContractAdoption.AdoptionUT);
 
             LedgerOrchestrator.SubjectSeedProbeForTesting = () => new LedgerOrchestrator.SubjectSeedProbe
             {

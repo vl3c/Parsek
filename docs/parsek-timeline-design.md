@@ -394,7 +394,9 @@ On a career Parsek joined mid-way (the seed rows' install moment is at least one
 UT 0) the three seed rows are drawn at the install moment, not at Y1 D1, and read
 `When Parsek started: <amount> funds` (science, reputation), the amount in the compact column
 form with its sign; the contracts Active at install, adopted then as Space Center accepts, follow
-them at the same moment. The ledger rows keep UT 0. Contract
+them at the same moment (both read the one `ParsekStartMoment.TryResolveInstallMoment`; a save
+installed before the moment was recorded keeps its rows, and its adopted accepts, at Y1 D1). The
+ledger rows keep UT 0. Contract
 `docs/parsek-game-actions-and-resources-recorder-design.md` section 4.5.
 
 A contract fail row reads `Expired: <name>` when it lands at or after the deadline of the

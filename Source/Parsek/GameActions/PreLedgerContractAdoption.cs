@@ -122,10 +122,11 @@ namespace Parsek
         /// Pure: why the adoption must wait, or null when it may run now. Stock's contract
         /// list is only trustworthy once ContractSystem has loaded the save's contracts
         /// (the same signal the contract patch waits for); a held unreadable ledger takes no
-        /// new rows; and the adopted rows need a real UT to be dated at.
+        /// new rows; and the adopted rows need the install moment to be dated at
+        /// (<paramref name="adoptionDeferral"/>, from <see cref="ResolveAdoptionUT"/>).
         /// </summary>
         internal static string DescribeDeferral(
-            bool ledgerHeld, bool contractSystemPresent, bool contractsLoaded, double adoptionUT)
+            bool ledgerHeld, bool contractSystemPresent, bool contractsLoaded, string adoptionDeferral)
         {
             if (ledgerHeld)
                 return "ledger held unreadable";
@@ -133,25 +134,35 @@ namespace Parsek
                 return "ContractSystem.Instance is null";
             if (!contractsLoaded)
                 return "ContractSystem has not loaded the save's contracts";
-            if (double.IsNaN(adoptionUT) || double.IsInfinity(adoptionUT) || adoptionUT < 0.0)
-                return "no usable clock to date the adopted contracts at";
-            return null;
+            return adoptionDeferral;
         }
 
         /// <summary>
-        /// Pure: the UT the adopted accept rows carry. The install moment the seed rows
-        /// recorded (<see cref="ParsekStartMoment.ResolveStartUT"/>) when there is one, so the
-        /// Timeline's start rows and the adopted accepts share one moment; else the clock now.
-        /// The seed moment is used only when it is not ahead of the clock, so an adopted
-        /// accept is never in the committed future.
+        /// Pure: the UT the adopted accept rows carry: the install moment
+        /// (<see cref="ParsekStartMoment.TryResolveInstallMoment"/>), the same UT the Timeline
+        /// shows the seed rows at, never a clock of its own. Deferred (NaN with a reason) while
+        /// no seed row says when Parsek started, and while the clock is before that moment (a
+        /// load behind it in session): an accept dated ahead of the clock would sit in the
+        /// committed future while its contract is Active now. Until it runs the contract patch
+        /// removes no Active contract, so a deferral loses nothing.
         /// </summary>
-        internal static double ResolveAdoptionUT(IReadOnlyList<GameAction> ledgerActions, double clockUT)
+        internal static double ResolveAdoptionUT(
+            IReadOnlyList<GameAction> ledgerActions, double clockUT, out string deferral)
         {
-            double start = ParsekStartMoment.ResolveStartUT(ledgerActions);
-            if (!double.IsNaN(start)
-                && (double.IsNaN(clockUT) || double.IsInfinity(clockUT) || start <= clockUT))
-                return start;
-            return clockUT;
+            deferral = null;
+            double installUT;
+            if (!ParsekStartMoment.TryResolveInstallMoment(ledgerActions, out installUT))
+            {
+                deferral = "the install moment is not known yet (no seed row)";
+                return double.NaN;
+            }
+            if (!double.IsNaN(clockUT) && !double.IsInfinity(clockUT) && clockUT < installUT)
+            {
+                deferral = string.Format(IC, "the clock ut={0} is before the install moment ut={1}",
+                    clockUT.ToString("R", IC), installUT.ToString("R", IC));
+                return double.NaN;
+            }
+            return installUT;
         }
 
         /// <summary>

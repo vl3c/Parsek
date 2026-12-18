@@ -1110,8 +1110,10 @@ namespace Parsek
             int parsekStartRows = 0;
             // A career Parsek joined mid-way shows its seed rows at the install moment, as
             // "When Parsek started: ..." (display only: the rows keep ledger UT 0).
-            double parsekStartUT = ParsekStartMoment.ResolveStartUT(ledgerActions);
-            bool midCareerStart = ParsekStartMoment.IsMidCareerStart(parsekStartUT);
+            // The one install moment the contract adoption dates its accepts at.
+            double parsekStartUT;
+            bool midCareerStart = ParsekStartMoment.TryResolveInstallMoment(ledgerActions, out parsekStartUT)
+                && ParsekStartMoment.IsMidCareerStart(parsekStartUT);
             // One counter per TimelineCareerCategory value (None included), summarised once.
             var categoryCounts = new int[TimelineCareerCategories.Ordered.Length + 1];
             // Outcome rows converted before they carried their own title (and rows whose

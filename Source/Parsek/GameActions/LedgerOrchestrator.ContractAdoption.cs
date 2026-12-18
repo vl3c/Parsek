@@ -119,12 +119,16 @@ namespace Parsek
             bool contractsLoaded =
                 probe.ContractsLoaded || (probe.ContractSystemPresent && stockContractsLoaded);
             // The clock is read only once stock's contracts are ready, so a scene without a
-            // ContractSystem (sandbox, science, headless) never touches it.
-            double adoptionUT = !Ledger.IsHeldUnreadable && probe.ContractSystemPresent && contractsLoaded
-                ? PreLedgerContractAdoption.ResolveAdoptionUT(ledgerActions, ReadParsekStartClockUT())
-                : double.NaN;
+            // ContractSystem (sandbox, science, headless) never touches it. The rows are dated
+            // at the install moment the Timeline shows the seed rows at; the clock only
+            // decides whether that moment has been reached.
+            double adoptionUT = double.NaN;
+            string adoptionDeferral = null;
+            if (!Ledger.IsHeldUnreadable && probe.ContractSystemPresent && contractsLoaded)
+                adoptionUT = PreLedgerContractAdoption.ResolveAdoptionUT(
+                    ledgerActions, ReadParsekStartClockUT(), out adoptionDeferral);
             string deferral = PreLedgerContractAdoption.DescribeDeferral(
-                Ledger.IsHeldUnreadable, probe.ContractSystemPresent, contractsLoaded, adoptionUT);
+                Ledger.IsHeldUnreadable, probe.ContractSystemPresent, contractsLoaded, adoptionDeferral);
             if (deferral != null)
             {
                 ParsekLog.VerboseOnChange(PreLedgerContractAdoption.Tag, "contract-adoption-defer", deferral,

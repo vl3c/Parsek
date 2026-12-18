@@ -146,6 +146,26 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(ParsekStartMoment.ResolveStartUT(null)));
         }
 
+        // catches: the install moment the Timeline and the contract adoption share drifting:
+        // a mid-career stamp is the moment; a new career's stamp, an unstamped seed (an
+        // install before the stamp existed, never backfilled) and a mix with no mid-career
+        // stamp read as the career start; no seed row is unknown.
+        [Fact]
+        public void TryResolveInstallMoment_IsTheStampOrTheCareerStart()
+        {
+            double ut;
+            Assert.True(ParsekStartMoment.TryResolveInstallMoment(Seeds(4_000_000.0), out ut));
+            Assert.Equal(4_000_000.0, ut);
+            Assert.True(ParsekStartMoment.TryResolveInstallMoment(Seeds(120.0), out ut));
+            Assert.Equal(0.0, ut);
+            Assert.True(ParsekStartMoment.TryResolveInstallMoment(Seeds(double.NaN), out ut));
+            Assert.Equal(0.0, ut);
+            Assert.False(ParsekStartMoment.TryResolveInstallMoment(
+                new List<GameAction> { new GameAction { Type = GameActionType.ContractAccept, UT = 10.0 } }, out ut));
+            Assert.True(double.IsNaN(ut));
+            Assert.False(ParsekStartMoment.TryResolveInstallMoment(null, out ut));
+        }
+
         [Theory]
         [InlineData(double.NaN, false)]
         [InlineData(double.PositiveInfinity, false)]

@@ -202,30 +202,52 @@ namespace Parsek.Tests
         // ================================================================
 
         [Theory]
-        [InlineData(true, true, true, 100.0, "ledger held unreadable")]
-        [InlineData(false, false, false, 100.0, "ContractSystem.Instance is null")]
-        [InlineData(false, true, false, 100.0, "ContractSystem has not loaded the save's contracts")]
-        [InlineData(false, true, true, double.NaN, "no usable clock to date the adopted contracts at")]
-        [InlineData(false, true, true, -1.0, "no usable clock to date the adopted contracts at")]
-        [InlineData(false, true, true, 100.0, null)]
-        public void DescribeDeferral_WaitsForTheLoadedContractSystemAndAClock(
-            bool held, bool present, bool loaded, double ut, string expected)
+        [InlineData(true, true, true, null, "ledger held unreadable")]
+        [InlineData(false, false, false, null, "ContractSystem.Instance is null")]
+        [InlineData(false, true, false, null, "ContractSystem has not loaded the save's contracts")]
+        [InlineData(false, true, true, "the install moment is not known yet (no seed row)",
+            "the install moment is not known yet (no seed row)")]
+        [InlineData(false, true, true, null, null)]
+        public void DescribeDeferral_WaitsForTheLoadedContractSystemAndTheInstallMoment(
+            bool held, bool present, bool loaded, string adoptionDeferral, string expected)
         {
-            Assert.Equal(expected, PreLedgerContractAdoption.DescribeDeferral(held, present, loaded, ut));
+            Assert.Equal(expected, PreLedgerContractAdoption.DescribeDeferral(held, present, loaded, adoptionDeferral));
         }
 
+        // catches: the adopted accepts dated at a clock of their own while the Timeline shows
+        // the seed rows at the install moment (or at Y1 D1 for an unstamped seed), so the two
+        // could sit apart.
         [Fact]
-        public void ResolveAdoptionUT_PrefersTheSeedsStartMoment_NeverAheadOfTheClock()
+        public void ResolveAdoptionUT_IsTheTimelinesInstallMoment_NeverAClockOfItsOwn()
         {
+            string deferral;
             var seeded = new List<GameAction> { FundsSeed(1_520_000f, 4_000_000.0) };
+            Assert.Equal(4_000_000.0, PreLedgerContractAdoption.ResolveAdoptionUT(seeded, 4_000_100.0, out deferral));
+            Assert.Null(deferral);
+            Assert.Equal(4_000_000.0, PreLedgerContractAdoption.ResolveAdoptionUT(seeded, double.NaN, out deferral));
+            Assert.Null(deferral);
+            double timelineUT;
+            Assert.True(ParsekStartMoment.TryResolveInstallMoment(seeded, out timelineUT));
+            Assert.Equal(timelineUT, PreLedgerContractAdoption.ResolveAdoptionUT(seeded, 4_000_100.0, out deferral));
 
-            Assert.Equal(4_000_000.0, PreLedgerContractAdoption.ResolveAdoptionUT(seeded, 4_000_100.0));
-            Assert.Equal(4_000_000.0, PreLedgerContractAdoption.ResolveAdoptionUT(seeded, double.NaN));
-            // A seed stamped ahead of the clock (a quickload behind it) dates nothing ahead.
-            Assert.Equal(3_999_000.0, PreLedgerContractAdoption.ResolveAdoptionUT(seeded, 3_999_000.0));
-            // No stamp: the clock.
-            Assert.Equal(777.0, PreLedgerContractAdoption.ResolveAdoptionUT(
-                new List<GameAction> { FundsSeed(25000f, double.NaN) }, 777.0));
+            // A clock behind the install moment (a load behind it in session) waits.
+            Assert.True(double.IsNaN(PreLedgerContractAdoption.ResolveAdoptionUT(seeded, 3_999_000.0, out deferral)));
+            Assert.Equal("the clock ut=3999000 is before the install moment ut=4000000", deferral);
+
+            // An unstamped seed (an install before the stamp existed) is the career start, Y1 D1,
+            // where the Timeline shows it; no stamp is made up from the clock.
+            var unstamped = new List<GameAction> { FundsSeed(25000f, double.NaN) };
+            Assert.Equal(0.0, PreLedgerContractAdoption.ResolveAdoptionUT(unstamped, 777.0, out deferral));
+            Assert.Null(deferral);
+
+            // A new career's stamp inside the first day reads as the career start too.
+            Assert.Equal(0.0, PreLedgerContractAdoption.ResolveAdoptionUT(
+                new List<GameAction> { FundsSeed(25000f, 120.0) }, 500.0, out deferral));
+
+            // No seed row yet: the moment is unknown, so the adoption waits.
+            Assert.True(double.IsNaN(PreLedgerContractAdoption.ResolveAdoptionUT(
+                new List<GameAction>(), 777.0, out deferral)));
+            Assert.Equal("the install moment is not known yet (no seed row)", deferral);
         }
 
         // ================================================================
@@ -287,10 +309,19 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[ContractAdoption]")
                 && l.Contains("deferring - ContractSystem has not loaded the save's contracts"));
 
-            // The patch deferred to stock's onContractsLoaded passes stockContractsLoaded.
+            // The patch deferred to stock's onContractsLoaded passes stockContractsLoaded; with
+            // no seed row the install moment is not known yet, so it still waits.
+            Assert.False(LedgerOrchestrator.EnsurePreLedgerContractAdoption(true, out var early));
+            Assert.Empty(early);
+            Assert.Contains(logLines, l => l.Contains("[ContractAdoption]")
+                && l.Contains("deferring - the install moment is not known yet (no seed row)"));
+
+            // Once the seeds say when Parsek started, it runs and dates the accept there.
+            Ledger.AddAction(FundsSeed(1_520_000f, 790_000.0));
             Assert.True(LedgerOrchestrator.EnsurePreLedgerContractAdoption(true, out var adopted));
             Assert.Equal(GuidA, Assert.Single(adopted));
             Assert.True(Ledger.ContractAdoption.Captured);
+            Assert.Equal(790_000.0, Ledger.ContractAdoption.AdoptionUT);
         }
 
         [Fact]
