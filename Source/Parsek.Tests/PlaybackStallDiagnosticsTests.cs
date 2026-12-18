@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Reflection;
 using System.Threading;
 using Xunit;
 
@@ -32,6 +34,25 @@ namespace Parsek.Tests
         }
 
         private static PlaybackFlagsPassTimer MsTimer() => new PlaybackFlagsPassTimer(1000);
+
+        // The runtime's per-thread allocation counter: mono (CI) has it, the Windows .NET
+        // Framework test host does not (null there, and the allocation check is skipped).
+        private static readonly MethodInfo AllocatedBytesMethod = typeof(GC).GetMethod(
+            "GetAllocatedBytesForCurrentThread",
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly Func<long> AllocatedBytes = AllocatedBytesMethod == null
+            ? null
+            : (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), AllocatedBytesMethod);
+
+        // One pass of one iteration whose spawn part takes spawnMs, starting at t (1 tick = 1 ms).
+        private static long RunPass(PlaybackFlagsPassTimer timer, long t, long spawnMs, int frame)
+        {
+            timer.BeginPassAt(t, 1);
+            timer.MarkLoopStartAt(t, 0);
+            long end = RunIteration(timer, t, 0, "rec-slow", 0, spawnMs, 0, 0);
+            timer.EndPassAt(end, frame);
+            return end;
+        }
 
         // One iteration whose parts take pre / spawn / commnet / flags ms, starting at t; the
         // end-spawn half of spawn takes endSpawn ms (the rest is chain), and the collection count
@@ -195,6 +216,39 @@ namespace Parsek.Tests
 
             Assert.True(timer.LastPass.Valid);
             Assert.DoesNotContain(logLines, l => l.Contains("Playback flags pass slow"));
+        }
+
+        /// <summary>
+        /// A long stall makes every frame's pass slow. Inside the rate-limit interval such a pass
+        /// writes nothing and allocates nothing (the slot is claimed before the text is built), and
+        /// the next line that falls due counts the passes it held back.
+        /// </summary>
+        [Fact]
+        public void SlowPassInsideTheInterval_AllocatesNothing_AndTheNextLineCountsIt()
+        {
+            double clock = 100.0;
+            ParsekLog.ClockOverrideForTesting = () => clock;
+            var timer = MsTimer();
+            long t = RunPass(timer, 0, 400, 1);
+            Assert.Single(logLines, l => l.Contains("Playback flags pass slow:"));
+            Assert.DoesNotContain("suppressed=", logLines.Single());
+
+            // Warm the suppressed path once, then measure it.
+            t = RunPass(timer, t, 400, 2);
+            long before = AllocatedBytes == null ? 0 : AllocatedBytes();
+            for (int f = 3; f < 23; f++)
+                t = RunPass(timer, t, 400, f);
+            long bytes = AllocatedBytes == null ? 0 : AllocatedBytes() - before;
+            Assert.Single(logLines);
+            if (AllocatedBytes != null)
+                Assert.True(bytes == 0, string.Format(CultureInfo.InvariantCulture,
+                    "20 slow passes inside the rate-limit interval allocated {0} bytes", bytes));
+
+            clock += PlaybackFlagsPassTimer.SlowPassWarnIntervalSeconds + 0.5;
+            RunPass(timer, t, 400, 23);
+            Assert.Equal(2, logLines.Count);
+            Assert.Contains("[WARN][Diagnostics] Playback flags pass slow:", logLines[1]);
+            Assert.EndsWith(" frame=23 | suppressed=21", logLines[1]);
         }
 
         [Fact]
