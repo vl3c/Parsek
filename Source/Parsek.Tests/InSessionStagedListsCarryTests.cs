@@ -1854,5 +1854,79 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "bp_rp_1", "bp_without_rp" }, bps.OrderBy(s => s));
             Assert.Equal(new[] { "rp_1" }, rps);
         }
+
+        // =====================================================================
+        // The lost switch link repair (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES) on an in-session load
+        // =====================================================================
+
+        /// <summary>A 1.0.5 copy of tree "tsl": "ship" (version 4, UT 0 to 1000, no crew, no link)
+        /// flown on in "ship-on" under the switch "bp-on" at UT 1500.</summary>
+        private static RecordingTree LostSwitchLinkTree()
+        {
+            var t = new RecordingTree { Id = "tsl", TreeName = "tsl", RootRecordingId = "ship" };
+            foreach (string id in new[] { "ship", "ship-on" })
+            {
+                Recording r = id == "ship"
+                    ? Flown(id, 500u, 1, MergeState.Immutable, 0.0, 500.0, 1000.0)
+                    : Flown(id, 500u, 1, MergeState.Immutable, 1500.0, 1800.0, 2000.0);
+                r.TreeId = t.Id;
+                r.SplitRuleVersion = 4;
+                r.TerminalStateValue = TerminalState.Landed;
+                var vessel = new ConfigNode("VESSEL");
+                vessel.AddValue("type", "Probe");
+                vessel.AddNode("PART").AddValue("name", "probeCoreOcto");
+                r.VesselSnapshot = vessel;
+                r.GhostVisualSnapshot = vessel.CreateCopy();
+                t.AddOrReplaceRecording(r);
+            }
+            t.Recordings["ship-on"].ParentBranchPointId = "bp-on";
+            t.BranchPoints.Add(new BranchPoint { Id = "bp-on", UT = 1500, Type = BranchPointType.VesselSwitchContinuation,
+                ParentRecordingIds = new List<string> { "ship" }, ChildRecordingIds = new List<string> { "ship-on" } });
+            return t;
+        }
+
+        /// <summary>
+        /// An in-session load restores the active and pending copies before step B merges memory's
+        /// rewind points, so the list the repair would read for its offer gate is not yet the one the
+        /// load keeps. A copy with a committed copy only mirrors it and reads no point, so it goes on;
+        /// a copy without one waits for the next cold load (one line). After step B the same copy is
+        /// repaired.
+        /// catches: an in-session copy judged against the save's rewind points before memory's join.
+        /// </summary>
+        [Fact]
+        public void LostSwitchLinkRepair_InSessionCopyWithoutCommittedTree_WaitsUntilThePointsAreFinal()
+        {
+            UseTempSaveRoot();
+            var memory = Memory(s => s.RewindPoints.Add(Rp("rp_t")));
+            ConfigNode saved = SaveNode(null);
+            RecordingTree copy = LostSwitchLinkTree();
+            RecordingTree mirrored = LostSwitchLinkTree();
+            LostSwitchLinkTally waited = null, mirroredTally = null;
+            var loaded = Load(memory, saved, EarlyLoadKind.InSession, afterStepA: fresh =>
+            {
+                Assert.True(fresh.InSessionRewindPointPartitionPendingForTesting);
+                logLines.Clear();
+                waited = ParsekScenario.RestoreLostSwitchLinksOnLoad(copy, "TryRestoreActiveTreeNode", isCopy: true);
+
+                RecordingTree committed = LostSwitchLinkTree();
+                committed.Recordings["ship"].ChildBranchPointId = "bp-on";
+                RecordingStore.AddCommittedTreeForTesting(committed);
+                mirroredTally = ParsekScenario.RestoreLostSwitchLinksOnLoad(mirrored, "TryRestorePendingTreeNode", isCopy: true);
+                RecordingStore.ResetForTesting();
+            });
+
+            Assert.Equal(0, waited.Restored);
+            Assert.Equal(1, waited.Reasons[LostSwitchLinkRepair.SkipRewindPointsNotFinal]);
+            Assert.Null(copy.Recordings["ship"].ChildBranchPointId);
+            string line = Assert.Single(logLines, l => l.Contains("lost switch links left tree=tsl"));
+            Assert.Contains("[INFO][SplitParentLinks] TryRestoreActiveTreeNode: lost switch links left tree=tsl rows=1 " +
+                "reason=rewind-points-not-final recs=ship", line);
+            Assert.Equal(1, mirroredTally.Restored);
+            Assert.Equal("bp-on", mirrored.Recordings["ship"].ChildBranchPointId);
+
+            Assert.False(loaded.InSessionRewindPointPartitionPendingForTesting);
+            Assert.Equal(1, ParsekScenario.RestoreLostSwitchLinksOnLoad(copy, "test", isCopy: true).Restored);
+            Assert.Equal("bp-on", copy.Recordings["ship"].ChildBranchPointId);
+        }
     }
 }

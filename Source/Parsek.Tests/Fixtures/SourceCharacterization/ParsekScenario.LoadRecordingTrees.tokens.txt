@@ -17,6 +17,8 @@ A:treeWithTrackSections
 A:treeWithSnapshots
 A:activeTreeCount
 A:pendingTreeCount
+A:lostSwitchLinks
+C:LostSwitchLinkTally
 A:t
 A:t
 A:treeNode
@@ -77,6 +79,9 @@ S:"LoadRecordingTrees"
 C:tree.RebuildBackgroundMap
 C:SplitParentLinks.RepairStaleParents
 S:"LoadRecordingTrees"
+C:lostSwitchLinks.Add
+C:RestoreLostSwitchLinksOnLoad
+S:"LoadRecordingTrees"
 C:committedTrees.Add
 C:RecordingStore.AddCommittedInternal
 A:treeRecCount
@@ -96,5 +101,7 @@ S:$"{activeTreeCount} active-tree marker(s) + {pendingTreeCount} pending-tree ma
 S:$"{treeTotalPoints} points, "
 S:$"{treeTotalOrbitSegments} orbit segments, {treeTotalPartEvents} part events, "
 S:$"{treeWithTrackSections} with track sections, {treeWithSnapshots} with snapshots"
+C:LostSwitchLinkRepair.LogSummary
+S:"LoadRecordingTrees"
 C:InertRecordingTrees.LogLoadSummary
 C:NoteLoadDroppedRecordings

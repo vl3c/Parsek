@@ -14,6 +14,10 @@ line f8090c31dc494aea98986fbf195f9078/824f7497dd4e4f20b65de63c211f1fd7 rows=2 sp
   edge 196.1 Ascent > Circularization row
   edge 380.3 Circularization > Orbit miss
 line f8090c31dc494aea98986fbf195f9078/bad23dd253c74990965188498a2bd633 rows=1 span=[381.2,386.0]
+# harness/fixtures/saves/fw24-switch-link-105 edges=0 on-row=0
+line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 span=[423.8,1219.8]
+  off-edge 469.9
+  off-edge 1190.2
 # harness/fixtures/saves/mun-landing-recorded-v4 edges=6 on-row=5
 line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 span=[36.0,23292.4]
   edge 36.8 Prelaunch > Ascent miss
@@ -38,6 +42,10 @@ line a10e0000000000000000000000000001/a10e0000000000000000000000000011 rows=3 sp
 line b20f0000000000000000000000000002/b20f0000000000000000000000000021 rows=1 span=[500.0,560.0]
 line c50d0000000000000000000000000001/c50d0000000000000000000000000051 rows=2 span=[700.0,736.0]
   off-edge 724.0
+# Source/Parsek.Tests/Fixtures/SwitchLink105/fw24 edges=0 on-row=0
+line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 span=[423.8,1219.8]
+  off-edge 469.9
+  off-edge 1190.2
 ## lane hosts forced to version 4
 # harness/fixtures/saves/bdock-recorded edges=9 on-row=5
 line 788554a928324f148dd313dd26322638/a32f62f52dc84d6a94daf93460ec6548 rows=2 span=[26.0,387.0]
