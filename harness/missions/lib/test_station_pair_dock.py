@@ -8,9 +8,10 @@ Three groups:
      OK reply), the switch back to the tug, the back-off and coast, the second dock
      from a FRESH B-DOCK state, and a named give-up in each waiting phase.
   2. THE SHELL, driven end to end over a scripted flight with no krpc and no KSP.
-  3. SPEC / SCHEMA SYNC for LSD-5: the mission name, the fixture, every required
-     param present and none undeclared, one mission step after a load, and the first
-     post-mission WarpToUT / TimeJump past the mission's game-time bound.
+  3. SPEC / SCHEMA SYNC for every lane flying it (LSD-5, RDK-0, RDK-2): the mission
+     name, the fixture, every required param present and none undeclared, one mission
+     step after a load, and the first post-mission WarpToUT / TimeJump past the
+     mission's game-time bound.
 
 NO krpc, NO KSP, NO network.
 """
@@ -34,6 +35,10 @@ from test_shells import FakeMissionControl, run, snap  # noqa: E402
 SCHEMA_PATH = os.path.join(_MISSIONS, "station_pair_dock.schema.toml")
 SCENARIOS = os.path.join(_HARNESS, "scenarios")
 LANE = "LSD-5-route-start-station-moved"
+# Every lane that flies this mission; the re-dock lanes (todo ROUTES-FINISH-1-0-6 A7) turn
+# `redockSecondTarget` on.
+LANES = (LANE, "RDK-0-redock-transfer-record", "RDK-2-redock-bounce-route-offered")
+REDOCK_LANES = LANES[1:]
 FIXTURE = "station-pair-lko"
 # The fixture's game UT (harness/tools/build_station_pair_lko.py keeps lab-lko-sandbox's).
 FIXTURE_UT = 355.83
@@ -375,8 +380,8 @@ class SPairShellTests(unittest.TestCase):
         self.assertEqual(station_pair_dock.SPEC.max_physics_warp, 0.0)
 
 
-def _load_spec():
-    with open(os.path.join(SCENARIOS, LANE + ".toml"), "rb") as fh:
+def _load_spec(lane=LANE):
+    with open(os.path.join(SCENARIOS, lane + ".toml"), "rb") as fh:
         return tomllib.load(fh)
 
 
@@ -393,49 +398,69 @@ def _mission_bound(start_ut, p):
 class SPairSpecSyncTests(unittest.TestCase):
 
     def test_the_lane_names_this_mission_its_fixture_and_satisfies_the_schema(self):
-        spec = _load_spec()
         schema = _schema()
-        self.assertEqual(spec["id"], LANE)
-        self.assertEqual(spec["driver"]["kind"], "autopilot")
-        self.assertEqual(spec["driver"]["mission"], "station_pair_dock")
-        self.assertEqual(spec["fixture"]["saveTemplate"], "fixtures/saves/" + FIXTURE)
-        params = spec["driver"]["missionParams"]
-        for key, rule in schema.items():
-            if rule.get("required"):
-                self.assertIn(key, params, key)
-        for key in params:
-            self.assertIn(key, schema, "undeclared mission param %s" % key)
+        for lane in LANES:
+            with self.subTest(lane=lane):
+                spec = _load_spec(lane)
+                self.assertEqual(spec["id"], lane)
+                self.assertEqual(spec["driver"]["kind"], "autopilot")
+                self.assertEqual(spec["driver"]["mission"], "station_pair_dock")
+                self.assertEqual(spec["fixture"]["saveTemplate"], "fixtures/saves/" + FIXTURE)
+                params = spec["driver"]["missionParams"]
+                for key, rule in schema.items():
+                    if rule.get("required"):
+                        self.assertIn(key, params, key)
+                for key in params:
+                    self.assertIn(key, schema, "undeclared mission param %s" % key)
+
+    def test_the_redock_lanes_turn_the_redock_on_and_lsd5_does_not(self):
+        self.assertFalse(mlib.spair_params_from_dict(
+            _load_spec()["driver"]["missionParams"]).redock_second)
+        for lane in REDOCK_LANES:
+            with self.subTest(lane=lane):
+                p = mlib.spair_params_from_dict(_load_spec(lane)["driver"]["missionParams"])
+                self.assertTrue(p.redock_second)
+        # RDK-0 fills Station B's first tank at the first B dock; RDK-2 bounces.
+        rdk0 = mlib.spair_params_from_dict(_load_spec(REDOCK_LANES[0])["driver"]["missionParams"])
+        self.assertEqual(rdk0.second_transfer_part_pid, "2710013003")
+        rdk2 = mlib.spair_params_from_dict(_load_spec(REDOCK_LANES[1])["driver"]["missionParams"])
+        self.assertEqual(rdk2.second_transfer_part, "")
 
     def test_exactly_one_mission_step_after_a_load(self):
-        steps = _load_spec()["driver"]["steps"]
-        missions = [i for i, s in enumerate(steps) if s.get("phase") == "mission"]
-        self.assertEqual(len(missions), 1)
-        self.assertEqual(steps[missions[0]]["expect"], "MISSION-OK")
-        self.assertTrue(any(s.get("cmd") == "LoadGame" for s in steps[:missions[0]]))
+        for lane in LANES:
+            with self.subTest(lane=lane):
+                steps = _load_spec(lane)["driver"]["steps"]
+                missions = [i for i, s in enumerate(steps) if s.get("phase") == "mission"]
+                self.assertEqual(len(missions), 1)
+                self.assertEqual(steps[missions[0]]["expect"], "MISSION-OK")
+                self.assertTrue(any(s.get("cmd") == "LoadGame" for s in steps[:missions[0]]))
 
     def test_the_first_post_mission_warp_is_past_the_mission_bound(self):
-        spec = _load_spec()
-        steps = spec["driver"]["steps"]
-        m = next(i for i, s in enumerate(steps) if s.get("phase") == "mission")
-        p = mlib.spair_params_from_dict(spec["driver"]["missionParams"])
-        # The mission starts after the last pre-mission wait (or at the save's UT).
-        start = max([FIXTURE_UT] + [float(s["args"]["ut"]) for s in steps[:m]
-                                    if s.get("cmd") in ("WarpToUT", "TimeJump")
-                                    and "ut" in s.get("args", {})])
-        bound = _mission_bound(start, p)
-        found = False
-        for s in steps[m + 1:]:
-            if s.get("cmd") in ("WarpToUT", "TimeJump") and "ut" in s.get("args", {}):
-                self.assertGreater(float(s["args"]["ut"]), bound + 30.0)
-                found = True
-                break
-        self.assertTrue(found)
+        for lane in LANES:
+            with self.subTest(lane=lane):
+                spec = _load_spec(lane)
+                steps = spec["driver"]["steps"]
+                m = next(i for i, s in enumerate(steps) if s.get("phase") == "mission")
+                p = mlib.spair_params_from_dict(spec["driver"]["missionParams"])
+                # The mission starts after the last pre-mission wait (or at the save's UT).
+                start = max([FIXTURE_UT] + [float(s["args"]["ut"]) for s in steps[:m]
+                                            if s.get("cmd") in ("WarpToUT", "TimeJump")
+                                            and "ut" in s.get("args", {})])
+                bound = _mission_bound(start, p)
+                found = False
+                for s in steps[m + 1:]:
+                    if s.get("cmd") in ("WarpToUT", "TimeJump") and "ut" in s.get("args", {}):
+                        self.assertGreater(float(s["args"]["ut"]), bound + 30.0)
+                        found = True
+                        break
+                self.assertTrue(found)
 
     def test_the_lane_is_operator_until_flown_and_retries_once(self):
-        spec = _load_spec()
-        self.assertEqual(spec["tier"], "operator")
-        self.assertEqual(spec["retry"]["policy"], "once")
-
+        for lane in LANES:
+            with self.subTest(lane=lane):
+                spec = _load_spec(lane)
+                self.assertEqual(spec["tier"], "operator")
+                self.assertEqual(spec["retry"]["policy"], "once")
 
 if __name__ == "__main__":
     unittest.main()
