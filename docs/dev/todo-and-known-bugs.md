@@ -228,11 +228,15 @@ A later repair needs its own plan before any code:
 - Recognise the affected rows by split rule version 4 plus a switch continuation at or after the row's recorded end that names the row as a parent.
 - The dropped load repair (`SplitParentLinks.RestoreLostSwitchLinks`, commit bdc4774aa6 on branch `switch-link-at-commit`, and its tests and the cut 1.0.5 save `Fixtures/SwitchLink105/fw24` from FW-24's red run `2026-12-16_2332`) is a starting point, not a design.
 
+Plan written 2026-12-18, not built: `docs/dev/plans/plan-switch-link-old-saves.md` (reader table, repair rule, risks with their tests, three PRs). Waits on the owner's answers to its five questions (repair old saves at all, a kerbal coming back, deleting the stale Re-Fly point, the misplaced third flight, HEAD-KEEPS-SWITCH-LINK-OF-LATER-PIECE). The branch is deleted; the repair's last state is commit 1a6272339c, fetchable by sha.
+
 ---
 
 ## HEAD-KEEPS-SWITCH-LINK-OF-LATER-PIECE: in `interbody-route-recorded` a chain's first piece holds the link to a flight that starts after its last piece [FILED 2026-12-17 from SWITCH-LINK-LOST-AT-COMMIT's fixture walk; OPEN, low]
 
 The save (committed 2026-09-02, rows of split rules before version 4) has a switch continuation at UT 52566541 whose parent, link included, is the chain head ffffab0a; `RepairStaleParents` points the branch point at the tail cc8ec5e4 on load, and the tail's own link still names a decouple inside it (9aded5be, UT 42875328). An older split moved the pieces and not the link. The ship's Missions row ends at UT 49217516 instead of 52566569. `SplitRuleV4.PathSuccessors` already reads this shape. Not repaired: the 1.0.5 load repair covers version-4 rows only.
+
+Plan: `docs/dev/plans/plan-switch-link-old-saves.md` section 8 and step 3 (same load pass as SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES, its own rule and PR; owner question Q5). Not built.
 
 ---
 
