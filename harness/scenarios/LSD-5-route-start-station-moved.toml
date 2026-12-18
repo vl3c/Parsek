@@ -10,7 +10,14 @@ tier = "operator"
 # INVALID, the fourth stopped at the Sepratron press on an unloaded Station A; the fifth,
 # `2026-12-13_2007`, PARSEK-FAIL: the create and send-once halves held, the hold half is
 # blocked by todo ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP; the flight record is the row
-# in docs/dev/autotest-status.md). Every log pattern was dry-checked
+# in docs/dev/autotest-status.md). SIXTH FLIGHT `2026-12-18_1815` on main b8ede33ef6 (PR #3298
+# in): the time-jump fix held (Station B read Match after the jump to 6000), but the
+# Sepratron fired 3.4 s after the load (SolidFuel 1 -> 0, flameout, the Z-200 exploded)
+# and Station A did not move: its orbit at the 6020 jump capture equals the 6000 save to
+# 0.01 m in SMA, so the origin stayed Match and cycle-1 fired (todo
+# LSD5-SEPRATRON-NO-PUSH). The burn now waits to UT 6030 (about 28 s after the load) and
+# the jump to 6045; the first dock crossing after the activation is about UT 6223
+# (anchor 6001.52 + span 471.41 .. 693.19), so both stay before it. Every log pattern was dry-checked
 # against a line built from its C# format string with the values derived here (`re.search`
 # on the sample); the ones from the Station A load on are not measured lines yet.
 #
@@ -49,9 +56,9 @@ tier = "operator"
 #      origin reading seeds matched), the route Paused after it (delivered-then-paused).
 #   5. A save and `LoadGame focusPid=2710512000` (Station A active and loaded; the StopRecording
 #      + DiscardTree pair after it drops anything the load started, so no live tree touches
-#      the sealed one), `activate`, a 1x wait to UT 6005 (the route tick runs at 1 Hz game time, so the
+#      the sealed one), `activate`, a 1x wait to UT 6030 (the route tick runs at 1 Hz game time, so the
 #      route's hold memory seeds UNHELD, a Verbose line), the Sepratron fired, a 1x wait to
-#      UT 6020 (the burn lasts about 0.66 s; the next tick rebuilds, reads A Moved, and
+#      UT 6045 (the burn lasts about 0.66 s; the next tick rebuilds, reads A Moved, and
 #      posts the paused screen message), TimeJump to UT 10000 across many dock crossings:
 #      the first one is BLOCKED (EndpointLost, the origin detail, one RouteHeld row), the
 #      jump snaps past the rest, and nothing is debited or delivered. A and B read back
@@ -79,7 +86,7 @@ tier = "operator"
 #        first dock crossing after it falls one span (A undock -> B dock: the switch, 20 s of
 #        back-off and coast and the MechJeb approach of about 80 m, so about 100 to 400 s)
 #        later, past the burn at activation + 5 s. The send-once's TimeJump (about 2000 ->
-#        6000) and the held one (6020 -> 10000) each cover at least one crossing.
+#        6000) and the held one (6045 -> 10000) each cover at least one crossing.
 #   The mission's game-time bound: UT 365 + start 5 + 2 x (target 60 + dock 600 + settle 5)
 #        + 2 x seam 60 + switch 60 + back-off 10 + coast 10 = UT 1900; the first post-mission
 #        wait (WarpToUT 2000) is past it plus 30 s.
@@ -101,7 +108,7 @@ tier = "operator"
 #   1 reuse: no committed flight docks with two stations, and LSD-0 to LSD-2 loop a recorded
 #     tree whose origin is the space center; the host is built so both docks start at rest
 #     40 to 80 m apart.
-#   2 explicit-UT waits only (WarpToUT 365 / 2000 / 6005 / 6020, TimeJump 6000 / 10000).
+#   2 explicit-UT waits only (WarpToUT 365 / 2000 / 6030 / 6045, TimeJump 6000 / 10000).
 #   3 minimal dwells: start 5 s, settle 5 s, back-off and coast 10 s each, 5 s and 15 s
 #     around the burn (the route tick runs at 1 Hz game time).
 #   4 the long waits are a rails warp and two instant TimeJumps.
@@ -181,10 +188,10 @@ steps = [
   { cmd = "MissionMark",         args = { label = "lsd5-station-a" },                     expect = "OK" },
   { cmd = "RouteCommand",        args = { action = "activate", route = "LSD5 Ore Run" },  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd5-active" },                        expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "6005", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "6030", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd5-burn" },                          expect = "OK" },
   { cmd = "PartAction",          args = { button = "activate", part = "sepMotor1", pid = "2710512000" }, label = "sep", expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "6020", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "6045", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "TimeJump",            args = { ut = "10000" },                                 expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "lsd5-held" },                          expect = "OK" },
   # Held: neither station's Ore moved.

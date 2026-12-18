@@ -1,0 +1,79 @@
+version = 1
+MILESTONE
+{
+	id = 7f902446ddd64b8faf352e515530d61e
+	startUT = 0
+	endUT = 356.15153320304404
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 2
+	GAME_STATE_EVENT
+	{
+		ut = 355.87153320304429
+		type = 28
+		key = Kerbin/Orbit
+		detail = kind=unmanned
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 355.87153320304429
+		type = 18
+		key = Kerbin/Rendezvous
+		detail = funds=0;rep=0;sci=0
+		cseq = 2
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 355.87153320304429
+		type = 28
+		key = Kerbin/Rendezvous
+		detail = kind=unmanned
+		cseq = 3
+	}
+}
+MILESTONE
+{
+	id = 16881825449349d0b5fd28e12a9cc511
+	startUT = 356.15153320304404
+	endUT = 471.61153320293903
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 3
+	GAME_STATE_EVENT
+	{
+		ut = 465.051533202945
+		type = 18
+		key = Kerbin/StationConstruction
+		detail = funds=0;rep=0;sci=0
+		recordingId = f97f1ee3bb2e4d80ab7482e42203379a
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 465.051533202945
+		type = 28
+		key = Kerbin/StationConstruction
+		detail = kind=unmanned
+		recordingId = f97f1ee3bb2e4d80ab7482e42203379a
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 465.051533202945
+		type = 18
+		key = Kerbin/Docking
+		detail = funds=0;rep=0;sci=0
+		recordingId = f97f1ee3bb2e4d80ab7482e42203379a
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 465.051533202945
+		type = 28
+		key = Kerbin/Docking
+		detail = kind=unmanned
+		recordingId = f97f1ee3bb2e4d80ab7482e42203379a
+		cseq = 7
+	}
+}

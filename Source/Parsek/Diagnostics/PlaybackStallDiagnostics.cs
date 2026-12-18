@@ -51,7 +51,7 @@ namespace Parsek
     /// <see cref="Stopwatch.GetTimestamp"/> reads, one <see cref="GC.CollectionCount"/> read and
     /// long subtractions: no allocation, no string, no log. The slowest iteration is kept as values (index, recording id reference,
     /// part times); a string is built only when <see cref="EndPass"/> logs a pass slower than
-    /// <see cref="SlowPassThresholdMs"/>.
+    /// <see cref="SlowPassThresholdMs"/>, after the rate limiter admitted the line.
     ///
     /// <para>The <c>...At</c> cores take the timestamp (and, where a collection count is read, the
     /// count) so tests can drive them with synthetic values; the plain methods read
@@ -63,7 +63,10 @@ namespace Parsek
     {
         internal const double SlowPassThresholdMs = 250.0;
         internal const double SlowPassWarnIntervalSeconds = 5.0;
-        internal const string SlowPassRateLimitKey = "playback-flags-pass";
+        // The rate-limit slot, composed once: the slot is claimed before the Warn text is built,
+        // so a slow pass inside the interval (every frame of a long stall) allocates nothing.
+        // TryClaimRateLimitSlot keys carry their own prefix, outside ParsekLog's W| / I| spaces.
+        internal const string SlowPassRateLimitKey = "Diagnostics|playback-flags-pass";
 
         private readonly double ticksPerMs;
 
@@ -207,10 +210,12 @@ namespace Parsek
                 Gc1Delta = GC.CollectionCount(1) - gc1AtStart,
                 Gc2Delta = GC.CollectionCount(2) - gc2AtStart,
             };
-            if (IsSlowPass(LastPass.TotalMs))
+            if (IsSlowPass(LastPass.TotalMs)
+                && ParsekLog.TryClaimRateLimitSlot(SlowPassRateLimitKey, SlowPassWarnIntervalSeconds, out int suppressed))
             {
-                ParsekLog.WarnRateLimited("Diagnostics", SlowPassRateLimitKey,
-                    FormatSlowPass(LastPass), SlowPassWarnIntervalSeconds);
+                ParsekLog.Warn("Diagnostics", suppressed > 0
+                    ? FormatSlowPass(LastPass) + " | suppressed=" + suppressed.ToString(CultureInfo.InvariantCulture)
+                    : FormatSlowPass(LastPass));
             }
         }
 
