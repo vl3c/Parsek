@@ -122,9 +122,16 @@ namespace Parsek
                         stockReferenceNowUT = previousNow;
                     }
                 });
-                RunPatchStep(Tag, "facilities", failedSteps, () => PatchFacilities(facilities));
-                RunPatchStep(Tag, "milestones", failedSteps,
-                    () => PatchMilestones(milestones, authoritativeRepeatableRecordState, walkUtCutoff));
+                RunPatchStep(Tag, "facilities", failedSteps, () =>
+                {
+                    if (!UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Facilities, "PatchFacilities"))
+                        PatchFacilities(facilities);
+                });
+                RunPatchStep(Tag, "milestones", failedSteps, () =>
+                {
+                    if (!UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Milestones, "PatchMilestones"))
+                        PatchMilestones(milestones, authoritativeRepeatableRecordState, walkUtCutoff);
+                });
                 // One clock rule for both committed-row filters: NaN for a cutoff walk (its
                 // state is already the state at the cutoff) and while OnLoad runs (the live
                 // clock is still the pre-load one there).
@@ -146,8 +153,11 @@ namespace Parsek
                 if (strategies != null)
                 {
                     if (committedRowClockResolved)
-                        RunPatchStep(Tag, "strategies", failedSteps,
-                            () => PatchStrategies(strategies, committedRowClockUT));
+                        RunPatchStep(Tag, "strategies", failedSteps, () =>
+                        {
+                            if (!UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Strategies, "PatchStrategies"))
+                                PatchStrategies(strategies, committedRowClockUT);
+                        });
                     else
                         ParsekLog.Warn(Tag,
                             "PatchAll: strategies patch skipped: the committed-row clock did not resolve (contracts step threw)");

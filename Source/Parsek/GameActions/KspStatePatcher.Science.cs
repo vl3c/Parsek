@@ -556,6 +556,8 @@ namespace Parsek
         /// </summary>
         internal static void PatchPerSubjectScience(ScienceModule science)
         {
+            if (UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Subjects, "PatchPerSubjectScience"))
+                return;
             if (science == null)
             {
                 ParsekLog.Warn(Tag, "PatchPerSubjectScience: null ScienceModule — skipping");

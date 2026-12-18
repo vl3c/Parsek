@@ -143,6 +143,12 @@ ContractAdoptionProbeForTesting = "test-hook"
 SubjectSeedProbeForTesting = "test-hook"
 LoadedFlightStateUTForTesting = "test-hook"
 UncommittedRecordingIdsForTesting = "test-hook"
+GapFinishedContractsForTesting = "test-hook"
+GapContractTypeRegisteredForTesting = "test-hook"
+GapResearchedTechForTesting = "test-hook"
+GapFacilityLevelsForTesting = "test-hook"
+GapStrategiesForTesting = "test-hook"
+GapRosterForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.KspStatePatcher"

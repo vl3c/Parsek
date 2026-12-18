@@ -643,9 +643,48 @@ C:MissionStore.EnsureDefaultsForTrees
 C:MissionStore.ReconcileSelections
 C:MissionStore.NormalizeOneLoopPerTree
 A:ctx.Phase
+S:"uninstall-gap-detect"
+A:node
+A:freshStart
+C:DecideColdGameStateSource
+A:decision
+C:UninstallGapDetector.Decide
+C:node.GetValue
+C:ReadLoadedFlightStateUTRaw
+A:armed
+C:UninstallGapDetector.Arm
+C:CurrencyScenarioReadiness.CurrentMode
+C:Ledger.AddGapTakeover
+A:ctx.UninstallGapArmed
+A:line
+C:UninstallGapDetector.FormatDecision
+C:ParsekLog.Info
+C:ParsekLog.Verbose
+C:ParsekLog.Info
+S:"Closing the Re-Fly session the gap save carried (session="
+S:"<no-id>"
+S:" rp="
+S:"<no-rp>"
+S:") for takeover "
+S:": the load-time sweep discards its attempt, no pool is written down"
+C:scenario.ClearActiveReFlySessionMarker
+S:"uninstall-gap"
+C:ParsekLog.Info
+S:"The gap save carries a merge journal (phase="
+S:"): its finisher drives it forward; takeover "
+S:" keeps the pools measured"
+A:open
+C:ParsekLog.Info
+S:"Resuming the open takeover the save carries: "
+C:open.FormatSummary
+A:ctx.Phase
 S:"cold-active-tree-restore"
 C:ClearPendingQuickloadResumeContext
+A:coldActiveTreeRestoredForGap
 C:TryRestoreActiveTreeNode
+C:ShouldCommitRestoredActiveTreeForUninstallGap
+A:coldActiveTreeRestoredForGap
+C:HoldRestoredActiveTreeForUninstallGapCommit
 A:ScheduleActiveTreeRestoreOnFlightReady
 C:ConfigurePendingQuickloadResumeContext
 C:ClearPendingQuickloadResumeContext
@@ -802,6 +841,7 @@ C:keptOwed.ToString
 S:" past-end recording(s) in replay scope for their end spawn"
 A:ctx.Phase
 S:"pending-outside-flight"
+A:commitForUninstallGap
 C:ParsekFlight.IsTreeIdleOnPad
 C:ScenarioLog
 S:"[Parsek Scenario] Idle on pad — auto-discarding pending tree"
@@ -813,6 +853,7 @@ S:$"Idle-on-pad auto-discard skipped: pending tree state is "
 S:$"{PendingTreeSlot.PendingTreeStateValue} (not Finalized), "
 S:"resume/restore flow will run instead"
 C:AutoCommitPendingTreeOutsideFlight
+S:"cold-load uninstall gap"
 S:"cold-load outside-flight"
 A:node
 A:recordings

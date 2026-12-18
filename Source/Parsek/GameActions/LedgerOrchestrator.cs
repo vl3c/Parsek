@@ -413,6 +413,7 @@ namespace Parsek
             ExpectedCurrencySingletonsForTesting = null;
             ProgressSeedProbeForTesting = null;
             ContractAdoptionProbeForTesting = null;
+            ResetUninstallGapSeamsForTesting();
             SubjectSeedProbeForTesting = null;
             fundsSeedDone = false;
             scienceSeedDone = false;

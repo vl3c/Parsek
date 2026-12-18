@@ -52,6 +52,12 @@ LedgerOrchestrator.ContractAdoptionProbeForTesting test seam
 LedgerOrchestrator.SubjectSeedProbeForTesting test seam
 LedgerOrchestrator.LoadedFlightStateUTForTesting test seam
 LedgerOrchestrator.UncommittedRecordingIdsForTesting test seam
+LedgerOrchestrator.GapFinishedContractsForTesting test seam
+LedgerOrchestrator.GapContractTypeRegisteredForTesting test seam
+LedgerOrchestrator.GapResearchedTechForTesting test seam
+LedgerOrchestrator.GapFacilityLevelsForTesting test seam
+LedgerOrchestrator.GapStrategiesForTesting test seam
+LedgerOrchestrator.GapRosterForTesting test seam
 KspStatePatcher.ActiveClockCrossing scoped: set around one clock-advance patch (try/finally), null otherwise
 KspStatePatcher.AllowNegativeCurrencyProviderForTesting test seam
 KspStatePatcher.contractParameterStateField process-lifetime reflection cache of a stock field

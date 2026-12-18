@@ -318,6 +318,22 @@ namespace Parsek
             bool adoptionCaptured = LedgerOrchestrator.EnsurePreLedgerContractAdoption(
                 true, out List<string> adoptedNow);
 
+            // The uninstall gap takeover's contracts (design-uninstall-gap-takeover.md): stock's
+            // contracts are loaded here, so they can be taken over now if the walk's call had to
+            // defer. While they are not, or when this call just filed them (the walk's module
+            // does not hold those rows), the patch leaves stock's contracts as they are.
+            bool gapContractsPendingBefore = UninstallGapTakeover.IsCategoryPending(Ledger.OpenGapTakeover, GapTakeoverRecord.Contracts);
+            if (gapContractsPendingBefore)
+            {
+                LedgerOrchestrator.EnsureUninstallGapTakeover(stockContractsLoaded: true);
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    "PatchContracts: skipped for the uninstall gap takeover (contracts "
+                    + (UninstallGapTakeover.IsCategoryPending(Ledger.OpenGapTakeover, GapTakeoverRecord.Contracts)
+                        ? "still deferred" : "taken over by this patch; the next walk holds their rows")
+                    + "): stock's contracts left as they are");
+                return;
+            }
+
             // Get the set of contract IDs that should be active after the ledger walk,
             // less any the committed timeline accepts only after the clock (a walk past
             // the clock; NaN filters nothing, see ResolveContractAcceptClockUT).

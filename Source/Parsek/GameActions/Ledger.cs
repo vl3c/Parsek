@@ -142,6 +142,41 @@ namespace Parsek
             return true;
         }
 
+        // Save-level facts persisted beside the actions, with the same lifetime as the
+        // progress seed: replaced by a load and by ResetForTesting, kept by Clear().
+        private static List<GapTakeoverRecord> gapTakeovers = new List<GapTakeoverRecord>();
+
+        /// <summary>
+        /// The save's uninstall gaps, oldest first (see <see cref="GapTakeoverRecord"/>).
+        /// </summary>
+        internal static IReadOnlyList<GapTakeoverRecord> GapTakeovers => gapTakeovers;
+
+        /// <summary>The open gap takeover (some category not yet captured), or null.</summary>
+        internal static GapTakeoverRecord OpenGapTakeover => UninstallGapTakeover.FindOpen(gapTakeovers);
+
+        /// <summary>
+        /// Arms a new gap takeover. A takeover still open from an earlier gap is closed first:
+        /// what it did not take over yet is in the save the new gap's takeover reads.
+        /// </summary>
+        internal static void AddGapTakeover(GapTakeoverRecord record)
+        {
+            if (record == null)
+                return;
+            for (int i = 0; i < gapTakeovers.Count; i++)
+            {
+                GapTakeoverRecord older = gapTakeovers[i];
+                if (older != null && !older.Captured)
+                {
+                    ParsekLog.Info(UninstallGapTakeover.Tag,
+                        $"Closing the earlier open takeover {older.Id} (open=[{older.DescribeOpenCategories()}]): " +
+                        $"gap {record.Id} takes over from the save it reads");
+                    older.CloseRemaining();
+                }
+            }
+            gapTakeovers.Add(record);
+            BumpStateVersion();
+        }
+
         // Save-level fact persisted beside the actions, with the same lifetime as progressSeed.
         private static PreLedgerSubjectSeed subjectSeed = PreLedgerSubjectSeed.NotCaptured;
 
@@ -849,6 +884,8 @@ namespace Parsek
             progressSeed.SerializeInto(root);
             contractAdoption.SerializeInto(root);
             subjectSeed.SerializeInto(root);
+            for (int i = 0; i < gapTakeovers.Count; i++)
+                gapTakeovers[i].SerializeInto(root);
             // Additive keys (design 3.15 step 5): the take-back era and the timeline breaks.
             StockShadowTakeBack.SaveInto(root);
             // Additive keys: when the allow-negative-currency setting changed.
@@ -933,6 +970,7 @@ namespace Parsek
             progressSeed = PreLedgerProgressSeed.NotCaptured;
             contractAdoption = PreLedgerContractAdoption.NotCaptured;
             subjectSeed = PreLedgerSubjectSeed.NotCaptured;
+            gapTakeovers = new List<GapTakeoverRecord>();
             StockShadowTakeBack.LoadFrom(null, sourceLabel);
             CareerSettingsLock.LoadFrom(null, sourceLabel);
             BumpStateVersion();
@@ -1143,6 +1181,12 @@ namespace Parsek
                     $"{adoptionMalformed.ToString(CultureInfo.InvariantCulture)} unreadable value(s); " +
                     $"marker={contractAdoption.FormatSummary()}");
             subjectSeed = PreLedgerSubjectSeed.LoadFrom(loaded, out int subjectSeedMalformed);
+            gapTakeovers = GapTakeoverRecord.LoadFrom(loaded, out int gapMalformed);
+            if (gapMalformed > 0)
+                ParsekLog.Warn("Ledger",
+                    $"Uninstall gap takeovers in '{sourceLabel}': " +
+                    $"{gapMalformed.ToString(CultureInfo.InvariantCulture)} unreadable record(s) dropped; " +
+                    $"kept={gapTakeovers.Count.ToString(CultureInfo.InvariantCulture)}");
             StockShadowTakeBack.LoadFrom(loaded, sourceLabel);
             CareerSettingsLock.LoadFrom(loaded, sourceLabel);
             BumpStateVersion();
@@ -1717,6 +1761,7 @@ namespace Parsek
             progressSeed = PreLedgerProgressSeed.NotCaptured;
             contractAdoption = PreLedgerContractAdoption.NotCaptured;
             subjectSeed = PreLedgerSubjectSeed.NotCaptured;
+            gapTakeovers = new List<GapTakeoverRecord>();
             LoadFaultAfterRowsForTesting = null;
             BumpStateVersion();
             CaptureSequence.ResetForTesting();

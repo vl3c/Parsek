@@ -675,6 +675,20 @@ namespace Parsek
         /// <summary>True for a live-only row, gain or loss (<see cref="IncomeReason"/> set).</summary>
         internal bool IsLiveOnlyIncome => !string.IsNullOrEmpty(IncomeReason);
 
+        /// <summary>
+        /// The id of the uninstall gap takeover that filed this row (the ledger's
+        /// <c>GAP_TAKEOVER</c> record id): a row dated at the reinstall moment for what
+        /// the player did while Parsek was uninstalled. Null on every other row. Persisted
+        /// under <see cref="TakeoverIdKey"/>, written only when set; no schema bump.
+        /// </summary>
+        public string TakeoverId;
+
+        /// <summary>ConfigNode key for <see cref="TakeoverId"/>; absent reads null.</summary>
+        internal const string TakeoverIdKey = "takeover";
+
+        /// <summary>True for a row the uninstall gap takeover filed.</summary>
+        internal bool IsGapTakeoverRow => !string.IsNullOrEmpty(TakeoverId);
+
         // ---- Derived fields (recalculated, NOT serialized) ----
 
         /// <summary>
@@ -1501,6 +1515,8 @@ namespace Parsek
                 node.AddValue(ConversionCauseKey, ConversionCause);
             if (!string.IsNullOrEmpty(IncomeReason))
                 node.AddValue(IncomeReasonKey, IncomeReason);
+            if (!string.IsNullOrEmpty(TakeoverId))
+                node.AddValue(TakeoverIdKey, TakeoverId);
 
             switch (Type)
             {
@@ -1695,6 +1711,8 @@ namespace Parsek
             a.ConversionCause = string.IsNullOrEmpty(causeStr) ? null : causeStr;
             string incomeStr = node.GetValue(IncomeReasonKey);
             a.IncomeReason = string.IsNullOrEmpty(incomeStr) ? null : incomeStr;
+            string takeoverStr = node.GetValue(TakeoverIdKey);
+            a.TakeoverId = string.IsNullOrEmpty(takeoverStr) ? null : takeoverStr;
 
             switch (a.Type)
             {

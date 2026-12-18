@@ -702,6 +702,11 @@ namespace Parsek
             // is captured PatchPerSubjectScience skips, so no subject is written down.
             EnsurePreLedgerSubjectSeed();
             scienceModule.SetPreLedgerSubjectSeed(Ledger.SubjectSeed);
+            // An uninstall gap the load detected: take over what the player did while Parsek
+            // was uninstalled, dated at the reinstall, before this walk builds its action list
+            // (design-uninstall-gap-takeover.md). A category not ready yet defers, and its
+            // stock patch is skipped until it runs.
+            EnsureUninstallGapTakeover(false);
 
             // A facility whose rows leave the walk goes back to its level at the install,
             // not level 1 (a career Parsek joined mid-way bought those levels outside the

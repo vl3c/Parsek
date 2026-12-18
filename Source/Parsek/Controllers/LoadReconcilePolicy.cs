@@ -119,6 +119,10 @@ namespace Parsek
         /// income counted once, <c>LiveOnlyIncome.DecideAbsorb</c>) and, on a stock revert or a backwards
         /// load, drops only the ones made after the loaded state was saved.</summary>
         LiveOnlyLedgerRows,
+        /// <summary><c>UninstallGapDetector</c>: the PARSEK node's <c>savedAtUT</c> stamp read
+        /// against the loaded save's clock; a save played on while Parsek was uninstalled arms a
+        /// <c>GAP_TAKEOVER</c> (docs/dev/design-uninstall-gap-takeover.md).</summary>
+        UninstallGapDetection,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -584,6 +588,7 @@ namespace Parsek
                 case LoadStateCategory.UnrecordedDepartures:
                 case LoadStateCategory.RestoredWorldCarry:
                 case LoadStateCategory.LiveOnlyLedgerRows:
+                case LoadStateCategory.UninstallGapDetection:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -648,6 +653,7 @@ namespace Parsek
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
+                case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -1488,6 +1494,32 @@ namespace Parsek
                     return QuickloadOnly(LoadReconcileAction.Memory, RestoredWorldCarryKept);
                 case LoadKind.InSessionOther:
                     return InSessionOtherOnly(LoadReconcileAction.Memory, RestoredWorldCarryKept);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string UninstallGapNotRead =
+            "the savedAtUT stamp is not read: in memory Parsek was installed the whole time, so no uninstall gap "
+            + "can lie behind this load (UninstallGapDetector runs in the Cold flow only)";
+
+        private static LoadReconcileDecision DecideUninstallGapDetection(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.OnLoadPhaseUninstallGapDetect reads the loaded node's savedAtUT against the "
+                        + "save's FLIGHTSTATE clock (UninstallGapDetector.Decide) and arms a GAP_TAKEOVER when the "
+                        + "save was played on without Parsek");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.Keep, UninstallGapNotRead);
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
             }
             throw UnknownKind(kind);
         }

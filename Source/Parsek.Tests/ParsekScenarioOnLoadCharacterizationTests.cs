@@ -311,7 +311,7 @@ namespace Parsek.Tests
             "\"durable-committed-id-hint\"", "\"stale-pending-discard\"", "\"clear-committed\"",
             "\"chain-validation\"", "\"vessel-names\"", "\"recording-trees\"",
             "\"vessel-names-load-apply\"",
-            "\"sanitize-nonloopable-loop\"", "\"missions\"", "\"cold-active-tree-restore\"",
+            "\"sanitize-nonloopable-loop\"", "\"missions\"", "\"uninstall-gap-detect\"", "\"cold-active-tree-restore\"",
             "\"cold-attempt-events\"", "\"vessel-names-restored-tree-apply\"",
             "\"milestones\"", "\"unrecorded-departures-load\"", "\"restored-world-carry-load\"", "\"ledger-load\"", "\"routes\"",
             "\"route-loop-reconcile\"", "\"deferred-seed\"", "\"load-summary\"",

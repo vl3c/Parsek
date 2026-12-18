@@ -439,6 +439,8 @@ namespace Parsek
             IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops = null,
             ICollection<string> ledgerNamedTechIds = null)
         {
+            if (UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Tech, "PatchTechTree"))
+                return;
             if (targetTechIds == null)
             {
                 VerboseStablePatchState("patch-skip|tech-tree|target", "target-null",

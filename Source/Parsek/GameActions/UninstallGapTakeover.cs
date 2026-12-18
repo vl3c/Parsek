@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>
+    /// One uninstall gap Parsek detected on a cold load: the stretch between the last save
+    /// Parsek wrote (<see cref="LastParsekSaveUT"/>) and the save the reinstall loaded
+    /// (<see cref="ResumeUT"/>), during which stock ran without Parsek. What the player did in
+    /// it is taken over at <see cref="ResumeUT"/> (owner ruling V 2026-12-18: the same rule as
+    /// an install, dated at the reinstall moment, nothing before it rewritten). Design:
+    /// <c>docs/dev/design-uninstall-gap-takeover.md</c>.
+    ///
+    /// <para>Created when the gap is detected (<c>UninstallGapDetector</c>, armed by
+    /// <c>ParsekScenario</c>), so a save written before every category ran still carries it
+    /// with <see cref="Captured"/> false and the next load finishes the takeover. Each
+    /// category is captured once, on its own stock readiness; a category the game mode does
+    /// not have is captured at creation with nothing to take over.</para>
+    ///
+    /// <para>Persisted as a <c>GAP_TAKEOVER</c> child of the ledger root (additive, 0..n);
+    /// every row the takeover files carries <see cref="GameAction.TakeoverId"/> = <see cref="Id"/>.</para>
+    /// </summary>
+    internal sealed class GapTakeoverRecord
+    {
+        internal const string NodeName = "GAP_TAKEOVER";
+        internal const string IdKey = "id";
+        internal const string ResumeUTKey = "resumeUT";
+        internal const string LastParsekSaveUTKey = "lastParsekSaveUT";
+        internal const string CapturedKey = "captured";
+        internal const string CategoryCapturedSuffix = "Captured";
+        internal const string CategoryCountSuffix = "Count";
+
+        // Category names, also the persisted key prefixes (<cat>Captured / <cat>Count).
+        internal const string Contracts = "contracts";
+        internal const string Tech = "tech";
+        internal const string Facilities = "facilities";
+        internal const string Milestones = "milestones";
+        internal const string Subjects = "subjects";
+        internal const string Strategies = "strategies";
+        internal const string Kerbals = "kerbals";
+        internal const string FundsPool = "funds";
+        internal const string SciencePool = "science";
+        internal const string ReputationPool = "reputation";
+
+        /// <summary>Every category, in the order the takeover runs them.</summary>
+        internal static readonly string[] AllCategories =
+        {
+            Contracts, Tech, Facilities, Milestones, Subjects, Strategies, Kerbals,
+            FundsPool, SciencePool, ReputationPool,
+        };
+
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+
+        private readonly Dictionary<string, bool> captured = new Dictionary<string, bool>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        internal GapTakeoverRecord(string id, double resumeUT, double lastParsekSaveUT)
+        {
+            Id = string.IsNullOrEmpty(id) ? NewId() : id;
+            ResumeUT = resumeUT;
+            LastParsekSaveUT = lastParsekSaveUT;
+            for (int i = 0; i < AllCategories.Length; i++)
+            {
+                captured[AllCategories[i]] = false;
+                counts[AllCategories[i]] = 0;
+            }
+        }
+
+        internal static string NewId()
+        {
+            return "gap_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+        }
+
+        internal string Id { get; }
+
+        /// <summary>The loaded save's UT: the reinstall moment every takeover row is dated at.</summary>
+        internal double ResumeUT { get; }
+
+        /// <summary>The <c>savedAtUT</c> stamp of the last save Parsek wrote before the gap.</summary>
+        internal double LastParsekSaveUT { get; }
+
+        /// <summary>True once every category is captured (the takeover is complete).</summary>
+        internal bool Captured
+        {
+            get
+            {
+                for (int i = 0; i < AllCategories.Length; i++)
+                    if (!captured[AllCategories[i]])
+                        return false;
+                return true;
+            }
+        }
+
+        internal bool IsCategoryCaptured(string category)
+        {
+            return category != null && captured.TryGetValue(category, out bool c) && c;
+        }
+
+        internal int CategoryCount(string category)
+        {
+            return category != null && counts.TryGetValue(category, out int n) ? n : 0;
+        }
+
+        /// <summary>Marks a category captured with the number of rows it filed.</summary>
+        internal void MarkCaptured(string category, int count)
+        {
+            if (category == null || !captured.ContainsKey(category))
+                throw new ArgumentOutOfRangeException(nameof(category), category, "unknown gap takeover category");
+            captured[category] = true;
+            counts[category] = count < 0 ? 0 : count;
+        }
+
+        /// <summary>Closes every category still open (a later gap took this one over).</summary>
+        internal void CloseRemaining()
+        {
+            for (int i = 0; i < AllCategories.Length; i++)
+                captured[AllCategories[i]] = true;
+        }
+
+        /// <summary>Pure: whether a UT lies inside the gap (after the last Parsek save, up to the reinstall).</summary>
+        internal bool IsInsideGap(double ut)
+        {
+            return ut > LastParsekSaveUT && ut <= ResumeUT;
+        }
+
+        /// <summary>The categories still open, comma separated ("none" when complete).</summary>
+        internal string DescribeOpenCategories()
+        {
+            var open = new List<string>();
+            for (int i = 0; i < AllCategories.Length; i++)
+                if (!captured[AllCategories[i]])
+                    open.Add(AllCategories[i]);
+            return open.Count == 0 ? "none" : string.Join(",", open.ToArray());
+        }
+
+        internal string FormatSummary()
+        {
+            return string.Format(IC, "id={0} resumeUT={1} lastParsekSaveUT={2} captured={3} open=[{4}]",
+                Id, ResumeUT.ToString("R", IC), LastParsekSaveUT.ToString("R", IC), Captured,
+                DescribeOpenCategories());
+        }
+
+        /// <summary>
+        /// Pure: the categories a game mode has nothing to take over in. Career has every
+        /// category; Science sandbox only tech, subject science and the science pool; any other
+        /// mode (sandbox) none. A null mode (headless) is treated as Career.
+        /// </summary>
+        internal static bool IsCategoryApplicable(string category, Game.Modes? mode)
+        {
+            if (!mode.HasValue || mode.Value == Game.Modes.CAREER)
+                return true;
+            if (mode.Value == Game.Modes.SCIENCE_SANDBOX)
+                return category == Tech || category == Subjects || category == SciencePool;
+            return false;
+        }
+
+        // ================================================================
+        // Persistence (a child node of the ledger file root)
+        // ================================================================
+
+        internal void SerializeInto(ConfigNode ledgerRoot)
+        {
+            if (ledgerRoot == null)
+                return;
+            ConfigNode node = ledgerRoot.AddNode(NodeName);
+            node.AddValue(IdKey, Id);
+            node.AddValue(ResumeUTKey, ResumeUT.ToString("R", IC));
+            node.AddValue(LastParsekSaveUTKey, LastParsekSaveUT.ToString("R", IC));
+            node.AddValue(CapturedKey, Captured.ToString());
+            for (int i = 0; i < AllCategories.Length; i++)
+            {
+                string c = AllCategories[i];
+                node.AddValue(c + CategoryCapturedSuffix, captured[c].ToString());
+                node.AddValue(c + CategoryCountSuffix, counts[c].ToString(IC));
+            }
+        }
+
+        /// <summary>
+        /// Reads every <c>GAP_TAKEOVER</c> child back. A record without a readable id or UTs is
+        /// dropped and counted as malformed. A category key missing or unreadable reads as not
+        /// captured (the takeover runs it again, which files nothing for what it already filed:
+        /// those rows name their identities). A record saved complete stays complete.
+        /// </summary>
+        internal static List<GapTakeoverRecord> LoadFrom(ConfigNode ledgerRoot, out int malformed)
+        {
+            malformed = 0;
+            var result = new List<GapTakeoverRecord>();
+            if (ledgerRoot == null)
+                return result;
+            ConfigNode[] nodes = ledgerRoot.GetNodes(NodeName);
+            for (int n = 0; n < nodes.Length; n++)
+            {
+                ConfigNode node = nodes[n];
+                string id = node.GetValue(IdKey);
+                double resume, last;
+                if (string.IsNullOrEmpty(id)
+                    || !TryParseFinite(node.GetValue(ResumeUTKey), out resume)
+                    || !TryParseFinite(node.GetValue(LastParsekSaveUTKey), out last))
+                {
+                    malformed++;
+                    continue;
+                }
+                var rec = new GapTakeoverRecord(id, resume, last);
+                bool allCaptured;
+                bool savedComplete = bool.TryParse(node.GetValue(CapturedKey), out allCaptured) && allCaptured;
+                for (int i = 0; i < AllCategories.Length; i++)
+                {
+                    string c = AllCategories[i];
+                    bool cap;
+                    bool hasCap = bool.TryParse(node.GetValue(c + CategoryCapturedSuffix), out cap);
+                    int count;
+                    if (!int.TryParse(node.GetValue(c + CategoryCountSuffix), NumberStyles.Integer, IC, out count))
+                        count = 0;
+                    if ((hasCap && cap) || savedComplete)
+                        rec.MarkCaptured(c, count);
+                    else
+                        rec.counts[c] = count < 0 ? 0 : count;
+                }
+                result.Add(rec);
+            }
+            return result;
+        }
+
+        private static bool TryParseFinite(string s, out double v)
+        {
+            v = double.NaN;
+            return s != null && double.TryParse(s, NumberStyles.Float, IC, out v)
+                && !double.IsNaN(v) && !double.IsInfinity(v);
+        }
+    }
+
+    /// <summary>
+    /// Pure queries over the save's uninstall gap takeovers (<see cref="GapTakeoverRecord"/>).
+    /// </summary>
+    internal static partial class UninstallGapTakeover
+    {
+        internal const string Tag = "UninstallGap";
+
+        /// <summary>The GameAction sparse key every takeover row carries.</summary>
+        internal const string RowKey = GameAction.TakeoverIdKey;
+
+        /// <summary>
+        /// Pure: the latest reinstall moment of the save's gaps, or NaN when Parsek never saw a
+        /// gap. A rewind / Re-Fly refusal for points made before it reads this (open question
+        /// Q1: a point from before the reinstall sees the gap's progress as committed future).
+        /// </summary>
+        internal static double LatestResumeUT(IReadOnlyList<GapTakeoverRecord> records)
+        {
+            double latest = double.NaN;
+            if (records == null)
+                return latest;
+            for (int i = 0; i < records.Count; i++)
+            {
+                GapTakeoverRecord r = records[i];
+                if (r == null)
+                    continue;
+                if (double.IsNaN(latest) || r.ResumeUT > latest)
+                    latest = r.ResumeUT;
+            }
+            return latest;
+        }
+
+        /// <summary>True while the save's open takeover (<paramref name="open"/>, the ledger's
+        /// <c>OpenGapTakeover</c>) has not captured <paramref name="category"/>.</summary>
+        internal static bool IsCategoryPending(GapTakeoverRecord open, string category)
+        {
+            return open != null && !open.IsCategoryCaptured(category);
+        }
+
+        /// <summary>
+        /// The patch gate: while the open takeover (<paramref name="open"/>, the ledger's
+        /// <c>OpenGapTakeover</c>) has not captured <paramref name="category"/>,
+        /// the stock patch of that state is skipped (the walk does not know what stock gained
+        /// in the gap yet, so a write would take it away). Logs once per change; true = skip.
+        /// </summary>
+        internal static bool SkipPatchWhilePending(GapTakeoverRecord open, string category, string patchName)
+        {
+            // No open takeover (every save but a reinstall's first walks): the gate is silent.
+            // The takeover's own completion line closes the last skip.
+            if (open == null)
+                return false;
+            bool pending = !open.IsCategoryCaptured(category);
+            ParsekLog.VerboseOnChange(Tag, "patch-gate|" + patchName,
+                pending ? "skip|" + open.Id : "run",
+                pending
+                    ? patchName + ": skipped while takeover " + open.Id + " has not captured " + category
+                    : patchName + ": no takeover pending for " + category);
+            return pending;
+        }
+
+        /// <summary>Pure: the takeover category of a stock pool, or null.</summary>
+        internal static string PoolCategory(StockPool pool)
+        {
+            switch (pool)
+            {
+                case StockPool.Funds: return GapTakeoverRecord.FundsPool;
+                case StockPool.Science: return GapTakeoverRecord.SciencePool;
+                case StockPool.Reputation: return GapTakeoverRecord.ReputationPool;
+            }
+            return null;
+        }
+
+        /// <summary>Logs the one completion line when the record's last category is captured.</summary>
+        internal static void LogCompleteIfDone(GapTakeoverRecord record)
+        {
+            if (record == null || !record.Captured)
+                return;
+            int rows = 0;
+            for (int i = 0; i < GapTakeoverRecord.AllCategories.Length; i++)
+                rows += record.CategoryCount(GapTakeoverRecord.AllCategories[i]);
+            ParsekLog.Info(Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "takeover complete id={0} rows={1} resumeUT={2}",
+                record.Id, rows, record.ResumeUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>Pure: the open (not fully captured) record, the latest one when several are.</summary>
+        internal static GapTakeoverRecord FindOpen(IReadOnlyList<GapTakeoverRecord> records)
+        {
+            if (records == null)
+                return null;
+            for (int i = records.Count - 1; i >= 0; i--)
+                if (records[i] != null && !records[i].Captured)
+                    return records[i];
+            return null;
+        }
+
+        /// <summary>Pure: the record with this id, or null.</summary>
+        internal static GapTakeoverRecord FindById(IReadOnlyList<GapTakeoverRecord> records, string id)
+        {
+            if (records == null || string.IsNullOrEmpty(id))
+                return null;
+            for (int i = 0; i < records.Count; i++)
+                if (records[i] != null && string.Equals(records[i].Id, id, StringComparison.Ordinal))
+                    return records[i];
+            return null;
+        }
+    }
+}

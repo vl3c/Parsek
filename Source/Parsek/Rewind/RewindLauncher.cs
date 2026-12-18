@@ -1047,6 +1047,7 @@ namespace Parsek
 
             double saveOwnUT;
             double adjustedUT = WindBackFlightStateUT(flightState, leadTime, out saveOwnUT);
+            SavedAtUTStamp.Restamp(SavedAtUTStamp.FindParsekScenarioNode(gameNode), adjustedUT, "rewind-wind-back");
 
             // What the save holds before anything is stripped from it: the strip resolver keeps
             // committed history only where the save really holds it, and brings back the rest.
