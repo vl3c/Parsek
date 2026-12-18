@@ -360,13 +360,37 @@ namespace Parsek.Tests
                 l.Contains("RouteAnalysis rejected: unwitnessed inventory gain source=aw-ksc window=gain "));
         }
 
-        // catches: the per-window loop walking a window that already failed
-        // (an empty first window rejects before a later inventory gain).
+        // catches: an empty dock that is not a stop (todo A7, owner decision 3) letting a
+        // later window's stored-part gain through: the empty dock is ignored and the gain
+        // still refuses.
         [Fact]
-        public void AW_EmptyFirstWindow_BeatsLaterInventoryGain()
+        public void AW_EmptyFirstWindow_IgnoredLaterInventoryGainStillRefuses()
         {
             RouteConnectionWindow dead = AwEmptyWindow("dead", RouteConnectionKind.DockingPort, 100.0);
-            Recording rec = AwKscRecording(dead, AwInventoryGainWindow("gain", 200.0, "smallCargoContainer"));
+            RouteConnectionWindow gain = AwInventoryGainWindow("gain", 200.0, "smallCargoContainer");
+            Recording rec = AwKscRecording(dead, gain);
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(rec);
+
+            Assert.Equal(RouteAnalysisStatus.MixedPickupDelivery, result.Status);
+            Assert.Same(gain, result.ConnectionWindow);
+            Assert.Contains(logLines, l => l.Contains("Route visits: empty visit is not a stop window=dead"));
+            Assert.Equal(0, CountLines("no delivery or load manifest"));
+        }
+
+        // catches: the per-window loop walking a window that already failed when every
+        // dock is empty (nothing is dropped then): the first empty window refuses before a
+        // later empty window's stored-part gain.
+        [Fact]
+        public void AW_EveryWindowEmpty_FirstBeatsLaterInventoryGain()
+        {
+            RouteConnectionWindow dead = AwEmptyWindow("dead", RouteConnectionKind.DockingPort, 100.0);
+            RouteConnectionWindow gain = AwEmptyWindow("gain", RouteConnectionKind.DockingPort, 200.0);
+            gain.UndockTransportInventory = new List<InventoryPayloadItem>
+            {
+                Payload("phantom-smallCargoContainer", "smallCargoContainer", 1, slotsTaken: 1)
+            };
+            Recording rec = AwKscRecording(dead, gain);
 
             RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(rec);
 
@@ -376,6 +400,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains(
                 "RouteAnalysis rejected: no delivery or load manifest source=aw-ksc window=dead"));
             Assert.Equal(0, CountLines("reject reason"));
+            Assert.Equal(0, CountLines("empty visit is not a stop"));
         }
 
         // catches: the refusal-reason line losing its rate limit (a standing
@@ -434,6 +459,8 @@ namespace Parsek.Tests
         {
             RecordingTree tree = BuildShuttleTree(kscOrigin: false, out Recording source);
             RouteConnectionWindow parked = AwEmptyWindow("parked", RouteConnectionKind.DockingPort, 100.0);
+            parked.EndpointAtDock = DepotEndpoint();
+            parked.TransferTargetVesselPid = 8001;
             RouteConnectionWindow drop = BuildDeliveryWindowAt("delivery", 300.0, 360.0);
             source.RouteConnectionWindows = new List<RouteConnectionWindow> { parked, drop };
 
@@ -451,23 +478,26 @@ namespace Parsek.Tests
                 "inventory=1 inventoryLoad=0 harvestData=0 harvestOrigin=0 midTreeOrigin=1"));
         }
 
-        // catches: the origin exemption applying without a resolved mid-tree
-        // origin (a KSC run's empty first window is a stop and must reject).
+        // catches: the origin exemption applying without a resolved mid-tree origin. A
+        // KSC run's empty first window is no origin; since todo A7 (owner decision 3) an
+        // empty dock is not a stop either, so the run is the delivery alone.
         [Fact]
-        public void AW_KscRun_EmptyFirstDockWindow_NotExempt()
+        public void AW_KscRun_EmptyFirstDockWindow_NotAStop()
         {
             RecordingTree tree = BuildShuttleTree(kscOrigin: true, out Recording source);
             RouteConnectionWindow parked = AwEmptyWindow("parked", RouteConnectionKind.DockingPort, 100.0);
-            source.RouteConnectionWindows = new List<RouteConnectionWindow>
-            {
-                parked, BuildDeliveryWindowAt("delivery", 300.0, 360.0)
-            };
+            RouteConnectionWindow drop = BuildDeliveryWindowAt("delivery", 300.0, 360.0);
+            source.RouteConnectionWindows = new List<RouteConnectionWindow> { parked, drop };
 
             RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
 
-            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, result.Status);
-            Assert.Same(parked, result.ConnectionWindow);
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            Assert.False(result.IsMidTreeDockedOrigin);
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Same(drop, stop.ConnectionWindow);
+            Assert.Same(drop, result.ConnectionWindow);
             Assert.Equal(0, CountLines("mid-tree docked origin resolved"));
+            Assert.Equal(1, CountLines("Route visits: empty visit is not a stop window=parked"));
         }
 
         // catches: a KSC run's scalar / stop fields shifting when no mid-tree
