@@ -255,6 +255,98 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Cold load starts Parsek fresh"));
         }
 
+        // catches: a fresh start in a process that earlier loaded a Parsek save of the same
+        // folder keeping that save's contract adoption marker, subject seed or facility install
+        // levels, so the new save would never adopt its own contracts, would seed its subjects
+        // from the old career and would default its buildings to the old career's levels.
+        [Fact]
+        public void FreshStart_AfterAParsekSaveInTheSameProcess_RecapturesEverySaveLevelFact()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "parsek-fresh-recapture-" + Guid.NewGuid().ToString("N"));
+            tempDirs.Add(root);
+            Directory.CreateDirectory(root);
+            RecordingPaths.SaveRootOverrideForTesting = root;
+            const string OldSubject = "crewReport@MunSrfLanded";
+            const string NewSubject = "temperatureScan@KerbinSrfLandedLaunchPad";
+            const string NewContract = "0f6b1a3e-1111-4c1e-9a55-0000000000aa";
+            const string MissionControl = "SpaceCenter/MissionControl";
+
+            // 1. A Parsek save of the folder, loaded earlier in this process: adoption run,
+            // subject seed captured, Mission Control at level 3 at its install.
+            Ledger.SeedInitialFunds(900000.0, 1000.0);
+            Assert.True(Ledger.TrySetContractAdoption(PreLedgerContractAdoption.CreateCaptured(1000.0, 1)));
+            Assert.True(Ledger.TrySetSubjectSeed(PreLedgerSubjectSeed.CreateCaptured(new[]
+            {
+                new KeyValuePair<string, PreLedgerSubjectSeed.Entry>(OldSubject,
+                    new PreLedgerSubjectSeed.Entry { Science = 5.0, Cap = 10.0 })
+            })));
+            var oldInstall = new GameStateBaseline { ut = 1000.0 };
+            oldInstall.facilityLevels[MissionControl] = 1f;
+            var baselines = new ConfigNode(ParsekScenario.BaselinesNodeName);
+            baselines.AddNode(GameStateStore.BuildBaselineNode(oldInstall));
+            var parsekSave = EmptyInjectedNode();
+            parsekSave.AddNode(ParsekScenario.BuildGameStateNode(
+                Ledger.BuildSaveNode(), new ConfigNode(GameStateStore.EventsNodeName),
+                new ConfigNode(MilestoneStore.MilestonesNodeName), baselines, null, null));
+            ResetStores();
+            RecordingPaths.SaveRootOverrideForTesting = root;
+
+            ParsekScenario.LoadGameStateFromNodeOrFiles(parsekSave);
+            Assert.True(Ledger.ContractAdoption.Captured);
+            Assert.True(Ledger.SubjectSeed.Captured);
+            LedgerOrchestrator.ApplyFacilityInstallLevels();
+            Assert.Equal(3, LedgerOrchestrator.FacilityInstallLevels[MissionControl]);
+
+            // 2. A save of the same folder with no Parsek data: everything starts empty.
+            logLines.Clear();
+            ParsekScenario.LoadGameStateFromNodeOrFiles(EmptyInjectedNode());
+            Assert.False(Ledger.ContractAdoption.Captured);
+            Assert.False(Ledger.SubjectSeed.Captured);
+            Assert.Same(PreLedgerProgressSeed.NotCaptured, Ledger.ProgressSeed);
+            LedgerOrchestrator.ApplyFacilityInstallLevels();
+            Assert.Empty(LedgerOrchestrator.FacilityInstallLevels);
+
+            // 3. Each is captured again from the new save.
+            LedgerOrchestrator.NowUtProviderForTesting = () => 500.0;
+            var newInstall = new GameStateBaseline { ut = 500.0 };
+            newInstall.facilityLevels[MissionControl] = 0.5f;
+            GameStateStore.AddBaseline(newInstall);
+            LedgerOrchestrator.ApplyFacilityInstallLevels();
+            Assert.Equal(2, LedgerOrchestrator.FacilityInstallLevels[MissionControl]);
+
+            Ledger.SeedInitialFunds(20000.0, 500.0);
+            LedgerOrchestrator.ContractAdoptionProbeForTesting = () => new LedgerOrchestrator.ContractAdoptionProbe
+            {
+                ContractSystemPresent = true,
+                ContractsLoaded = true,
+                Contracts = new List<PreLedgerContractAdoption.LiveContract>
+                {
+                    new PreLedgerContractAdoption.LiveContract
+                    {
+                        Guid = NewContract, IsActive = true, Title = "Launch a new vessel",
+                        Detail = "title=Launch a new vessel;deadlineAbsUT=NaN;funds=0;failFunds=0;failRep=0"
+                    }
+                }
+            };
+            Assert.True(LedgerOrchestrator.EnsurePreLedgerContractAdoption(false, out var adopted));
+            Assert.Equal(new[] { NewContract }, adopted.ToArray());
+            Assert.Equal(500.0, Ledger.ContractAdoption.AdoptionUT);
+
+            LedgerOrchestrator.SubjectSeedProbeForTesting = () => new LedgerOrchestrator.SubjectSeedProbe
+            {
+                RndPresent = true,
+                RndLoaded = true,
+                Subjects = new List<PreLedgerSubjectSeed.SubjectObservation>
+                {
+                    new PreLedgerSubjectSeed.SubjectObservation { SubjectId = NewSubject, Science = 2f, ScienceCap = 8f }
+                }
+            };
+            Assert.True(LedgerOrchestrator.EnsurePreLedgerSubjectSeed());
+            Assert.True(Ledger.SubjectSeed.TryGet(NewSubject, out var entry));
+            Assert.Equal(2.0, entry.Science, 4);
+            Assert.False(Ledger.SubjectSeed.TryGet(OldSubject, out _));
+        }
+
         // catches: the fresh-start line losing its reason or folder state (the one line a
         // reader greps for this decision).
         [Theory]
