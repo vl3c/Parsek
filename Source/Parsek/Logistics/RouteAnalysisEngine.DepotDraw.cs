@@ -33,6 +33,13 @@ namespace Parsek.Logistics
         /// where it came aboard, and only the rest on the depot pool, so per
         /// resource depot draw + pickups + harvest = delivered + the pickups and
         /// harvest no stop received (carried home), with nothing paid twice.
+        /// A delivered amount no source covers (a harvest above the plausible
+        /// rate, or a gain the analysis could not witness) is charged to the
+        /// depot too, as the single-stop D8 rule charges the delivery less the
+        /// plausible harvest (owner ruling HARVEST-ROUTE-PLAUSIBILITY-CAP: a
+        /// depot route keeps its delivery and its origin pays the burst; only a
+        /// harvest origin, which has no depot, has its delivery cut). So every
+        /// delivered unit is paid exactly once.
         /// </summary>
         private static RouteProvenanceClampResult ComputeDefaultDepotDraw(
             List<PerWindowManifests> built,
@@ -81,6 +88,8 @@ namespace Parsek.Logistics
             RouteProvenanceClampResult clamp = RouteProvenanceClamp.Apply(
                 pool, first.DockTransportInventory, ClampStops(kept, harvestBefore),
                 RouteProvenanceDrawOrder.OriginLast);
+            Dictionary<string, double> poolDraw = clamp.OriginDraw;
+            ChargeUncoveredToDepot(clamp);
 
             Diag(logMode,
                 $"RouteAnalysis depot draw over stops: origin={(midTreeDockedOrigin ? "midtree" : "start-docked")} " +
@@ -90,10 +99,77 @@ namespace Parsek.Logistics
                 $"pool=[{FormatAmounts(pool)}] " +
                 $"harvestBeforeFirst=[{FormatAmounts(harvestBefore[0])}] " +
                 $"harvestBridges={bridges.ToString(CultureInfo.InvariantCulture)} " +
+                $"fromPool=[{FormatAmounts(poolDraw)}] " +
+                $"uncovered=[{FormatAmounts(clamp.Uncovered)}] " +
+                $"uncoveredParts={clamp.UncoveredInventory.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"uncoveredEntries={(clamp.ReducedEntries + clamp.DroppedEntries).ToString(CultureInfo.InvariantCulture)} " +
                 $"draw=[{FormatAmounts(clamp.OriginDraw)}] order=origin-last " +
-                $"drawParts={clamp.OriginInventoryDraw.Count.ToString(CultureInfo.InvariantCulture)} " +
-                $"uncoveredEntries={(clamp.ReducedEntries + clamp.DroppedEntries).ToString(CultureInfo.InvariantCulture)}");
+                $"drawParts={clamp.OriginInventoryDraw.Count.ToString(CultureInfo.InvariantCulture)}");
             return clamp;
+        }
+
+        /// <summary>
+        /// Adds what the clamp could not cover (<see cref="RouteProvenanceClampResult.Uncovered"/>,
+        /// <see cref="RouteProvenanceClampResult.UncoveredInventory"/>) to its
+        /// origin draw, in place: the Default depot pays for every delivered
+        /// unit no pickup or plausible harvest paid for. The clamped deliveries
+        /// are left as they are (the route delivers the recorded visits). Pure.
+        /// </summary>
+        internal static void ChargeUncoveredToDepot(RouteProvenanceClampResult clamp)
+        {
+            if (clamp == null)
+                return;
+            var draw = new Dictionary<string, double>(StringComparer.Ordinal);
+            AddAmounts(draw, clamp.OriginDraw);
+            AddAmounts(draw, clamp.Uncovered);
+            clamp.OriginDraw = draw;
+
+            if (clamp.UncoveredInventory == null || clamp.UncoveredInventory.Count == 0)
+                return;
+            var parts = new List<InventoryPayloadItem>();
+            var kinds = new List<string>();
+            var totals = new Dictionary<string, int>(StringComparer.Ordinal);
+            var templates = new Dictionary<string, InventoryPayloadItem>(StringComparer.Ordinal);
+            AddPartCounts(clamp.OriginInventoryDraw, kinds, totals, templates);
+            AddPartCounts(clamp.UncoveredInventory, kinds, totals, templates);
+            for (int i = 0; i < kinds.Count; i++)
+                parts.Add(RouteProvenanceClamp.WithAnyQuantity(templates[kinds[i]], totals[kinds[i]]));
+            clamp.OriginInventoryDraw = parts;
+        }
+
+        private static void AddAmounts(Dictionary<string, double> into, Dictionary<string, double> amounts)
+        {
+            if (amounts == null)
+                return;
+            foreach (KeyValuePair<string, double> kvp in amounts)
+            {
+                if (string.IsNullOrEmpty(kvp.Key) || !(kvp.Value > RouteProvenanceClamp.AmountEpsilon))
+                    continue;
+                into.TryGetValue(kvp.Key, out double have);
+                into[kvp.Key] = have + kvp.Value;
+            }
+        }
+
+        private static void AddPartCounts(
+            List<InventoryPayloadItem> items,
+            List<string> kinds,
+            Dictionary<string, int> totals,
+            Dictionary<string, InventoryPayloadItem> templates)
+        {
+            if (items == null)
+                return;
+            for (int i = 0; i < items.Count; i++)
+            {
+                InventoryPayloadItem item = items[i];
+                if (item == null || string.IsNullOrEmpty(item.IdentityHash) || item.Quantity <= 0)
+                    continue;
+                if (!totals.TryGetValue(item.IdentityHash, out int have))
+                {
+                    kinds.Add(item.IdentityHash);
+                    templates[item.IdentityHash] = item;
+                }
+                totals[item.IdentityHash] = have + item.Quantity;
+            }
         }
 
         /// <summary>

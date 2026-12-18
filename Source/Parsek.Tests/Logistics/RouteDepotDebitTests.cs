@@ -87,28 +87,50 @@ namespace Parsek.Tests.Logistics
             List<Dictionary<string, double>> pickups,
             params string[] names)
         {
+            AssertConserved(depotDraw, deliveries, pickups, null, names);
+        }
+
+        /// <summary>
+        /// <see cref="AssertConserved(Route, string[])"/> with harvest: a stop's
+        /// <paramref name="harvests"/> entry is the PLAUSIBLE harvest gained
+        /// before its dock, a paying source like a pickup (the route credits it
+        /// every run, design 19.4 M2). Per resource: depot draw + pickups +
+        /// harvest == delivered + carried home. A delivery above the pickups and
+        /// plausible harvest is the depot's to pay (the D8 rule), so a draw that
+        /// leaves it out creates cargo.
+        /// </summary>
+        private static void AssertConserved(
+            Dictionary<string, double> depotDraw,
+            List<Dictionary<string, double>> deliveries,
+            List<Dictionary<string, double>> pickups,
+            List<Dictionary<string, double>> harvests,
+            params string[] names)
+        {
             foreach (string name in names)
             {
                 double carried = 0.0;
                 double depotOwes = 0.0;
                 double picked = 0.0;
+                double harvested = 0.0;
                 double delivered = 0.0;
                 for (int i = 0; i < deliveries.Count; i++)
                 {
                     double pickup = Amount(pickups[i], name);
+                    double mined = harvests != null ? Amount(harvests[i], name) : 0.0;
                     double wanted = Amount(deliveries[i], name);
                     picked += pickup;
+                    harvested += mined;
                     delivered += wanted;
-                    carried += pickup;
-                    double fromPickups = System.Math.Min(wanted, carried);
-                    carried -= fromPickups;
-                    depotOwes += wanted - fromPickups;
+                    carried += pickup + mined;
+                    double fromCarried = System.Math.Min(wanted, carried);
+                    carried -= fromCarried;
+                    depotOwes += wanted - fromCarried;
                 }
                 double draw = Amount(depotDraw, name);
-                string detail = $"{name}: depot draw {draw} + pickups {picked} vs delivered {delivered} " +
-                    $"+ carried home {carried} (the depot owes {depotOwes})";
+                string detail = $"{name}: depot draw {draw} + pickups {picked} + harvest {harvested} " +
+                    $"vs delivered {delivered} + carried home {carried} (the depot owes {depotOwes})";
                 Assert.True(System.Math.Abs(draw - depotOwes) <= 1e-6, detail);
-                Assert.True(System.Math.Abs(draw + picked - (delivered + carried)) <= 1e-6, detail);
+                Assert.True(System.Math.Abs(draw + picked + harvested - (delivered + carried)) <= 1e-6, detail);
             }
         }
 
@@ -417,6 +439,157 @@ namespace Parsek.Tests.Logistics
                 analysis, tree, F.Inputs(5000.0), Game.Modes.SANDBOX);
             Assert.Null(outcome.Route);
             Assert.Equal("origin-span-mismatch", outcome.RejectReason);
+        }
+
+        private static Dictionary<string, ResourceAmount> OreMetal(double ore, double metal)
+        {
+            return F.R(("Ore", ore), ("Metal", metal));
+        }
+
+        private static RouteConnectionWindow OreMetalWindow(string id, double dockUT, double undockUT,
+            uint pid, uint root, uint part, (double ore, double metal) transportAtDock,
+            (double ore, double metal) transportAtUndock, (double ore, double metal) endpointAtDock,
+            (double ore, double metal) endpointAtUndock)
+        {
+            return At(new RouteConnectionWindow
+            {
+                WindowId = id,
+                DockUT = dockUT,
+                UndockUT = undockUT,
+                TransferTargetVesselPid = pid,
+                TransferKind = RouteConnectionKind.DockingPort,
+                DockTransportResources = OreMetal(transportAtDock.ore, transportAtDock.metal),
+                UndockTransportResources = OreMetal(transportAtUndock.ore, transportAtUndock.metal),
+                DockEndpointResources = OreMetal(endpointAtDock.ore, endpointAtDock.metal),
+                UndockEndpointResources = OreMetal(endpointAtUndock.ore, endpointAtUndock.metal),
+                EndpointAtDock = F.Depot(pid),
+                TransferEndpointSituation = 4
+            }, root, part);
+        }
+
+        private static RouteRunCargoManifest RunManifest(
+            (double ore, double metal) start, (double ore, double metal) end, params uint[] scope)
+        {
+            return new RouteRunCargoManifest
+            {
+                TransportPartPersistentIds = new List<uint>(scope),
+                StartTransportResources = OreMetal(start.ore, start.metal),
+                EndTransportResources = OreMetal(end.ore, end.metal),
+                EndCaptured = true
+            };
+        }
+
+        // A start-docked (M1 proof) depot origin with complete run manifests:
+        // the transport leaves depot B with Metal 50, gives it to station A
+        // (9001), drills Ore 0 -> 50 in UT 520-580 from drills that make
+        // 0.1 Ore/s (plausible 0.1 x 60 x 1.5 = 9: a catch-up burst), and gives
+        // the Ore 50 to station C (9101).
+        private static RecordingTree BuildBurstAfterFirstStopTree()
+        {
+            const uint transportPart = 5001;
+            var tree = new RecordingTree { Id = "tree-trim", RootRecordingId = "root" };
+            int order = 0;
+            Recording Add(string id, string chain, int index, double start, double end)
+            {
+                Recording rec = F.Leg(id, order++, chain, index, start, end);
+                tree.AddOrReplaceRecording(rec);
+                return rec;
+            }
+
+            Recording root = Add("root", "C0", 0, 0.0, 400.0);
+            root.RouteOriginProof = RouteBuilderTests.BoundDockedOriginProof(F.DepotBPid);
+            root.RouteRunManifest = RunManifest((0.0, 50.0), (0.0, 50.0), transportPart);
+            Recording dockedA = Add("dockedA", "C0", 1, 400.0, 500.0);
+            dockedA.RouteRunManifest = RunManifest((0.0, 50.0), (0.0, 0.0), transportPart, 9003);
+            dockedA.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                OreMetalWindow("w-a", 400.0, 500.0, F.DepotAPid, 9002, 9003,
+                    (0.0, 50.0), (0.0, 0.0), (0.0, 0.0), (0.0, 50.0))
+            };
+            Recording transit = Add("transit", "C0", 2, 500.0, 600.0);
+            transit.RouteRunManifest = RunManifest((0.0, 0.0), (50.0, 0.0), transportPart);
+            transit.RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                new RouteHarvestWindow
+                {
+                    WindowId = "drill",
+                    StartUT = 520.0,
+                    EndUT = 580.0,
+                    StartTransportResources = OreMetal(0.0, 0.0),
+                    EndTransportResources = OreMetal(50.0, 0.0),
+                    PlausibleRates = new Dictionary<string, double> { ["Ore"] = 0.1 },
+                    BodyName = "Mun",
+                    SituationAtOpen = 1
+                }
+            };
+            Add("depotA", "C2", 0, 500.0, 550.0);
+            Recording dockedC = Add("dockedC", "C0", 3, 600.0, 700.0);
+            dockedC.RouteRunManifest = RunManifest((50.0, 0.0), (0.0, 0.0), transportPart, 9103);
+            dockedC.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                OreMetalWindow("w-c", 600.0, 700.0, 9101, 9102, 9103,
+                    (50.0, 0.0), (0.0, 0.0), (0.0, 0.0), (50.0, 0.0))
+            };
+            Recording final = Add("final", "C0", 4, 700.0, 800.0);
+            final.RouteRunManifest = RunManifest((0.0, 0.0), (0.0, 0.0), transportPart);
+            Add("depotC", "C3", 0, 700.0, 750.0);
+
+            Dock(tree, "dockA-bp", 400.0, "dockedA", "root");
+            Undock(tree, "undockA-bp", 500.0, "dockedA", "transit", "depotA");
+            Dock(tree, "dockC-bp", 600.0, "dockedC", "transit");
+            Undock(tree, "undockC-bp", 700.0, "dockedC", "final", "depotC");
+            return tree;
+        }
+
+        // catches (follow-up review of PR 3296): ore mined after the first stop
+        // above the plausible rate (a catch-up burst) delivered free. The depot
+        // pool is fixed at the first stop's dock, so the Ore was never in it; the
+        // clamp covered only the plausible 9 and left the other 41 out of the
+        // draw while station C still received the recorded 50: 41 Ore created
+        // per run. The depot pays the remainder, as the single-stop D8 rule
+        // charges a depot the delivery less the plausible harvest (owner ruling
+        // HARVEST-ROUTE-PLAUSIBILITY-CAP: only a harvest origin has its delivery
+        // cut), and the delivery stays what was flown.
+        [Fact]
+        public void Default_StartDockedDepotOrigin_HarvestBurstAfterFirstStop_DepotPaysTheExcess()
+        {
+            RecordingTree tree = BuildBurstAfterFirstStopTree();
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.False(analysis.IsMidTreeDockedOrigin);
+            Assert.False(analysis.IsHarvestOrigin);
+            Assert.Equal(2, analysis.Stops.Count);
+            Assert.Equal(50.0, Amount(analysis.Stops[0].ResourceDeliveryManifest, "Metal"), 6);
+            Assert.Equal(50.0, Amount(analysis.Stops[1].ResourceDeliveryManifest, "Ore"), 6);
+
+            Assert.Equal(50.0, Amount(analysis.DefaultDepotDrawManifest, "Metal"), 6);
+            Assert.Equal(41.0, Amount(analysis.DefaultDepotDrawManifest, "Ore"), 6);
+            var deliveries = new List<Dictionary<string, double>>();
+            var pickups = new List<Dictionary<string, double>>();
+            foreach (RouteAnalysisStop stop in analysis.Stops)
+            {
+                deliveries.Add(stop.ResourceDeliveryManifest);
+                pickups.Add(stop.ResourceLoadManifest);
+            }
+            var harvests = new List<Dictionary<string, double>>
+            {
+                null,
+                new Dictionary<string, double> { ["Ore"] = 9.0 }
+            };
+            AssertConserved(analysis.DefaultDepotDrawManifest, deliveries, pickups, harvests, "Ore", "Metal");
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("depot draw over stops") && l.Contains("fromPool=[Metal:50]")
+                && l.Contains("uncovered=[Ore:41]") && l.Contains("draw=[Metal:50,Ore:41]"));
+
+            RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
+                analysis, tree, F.Inputs(5000.0), Game.Modes.SANDBOX);
+            Assert.True(outcome.Route != null, $"build rejected: {outcome.RejectReason}");
+            Route route = outcome.Route;
+            Assert.Equal(50.0, Delivered(route, "Ore"), 6);
+            Assert.Equal(50.0, Delivered(route, "Metal"), 6);
+            Assert.Equal(41.0, Amount(route.CostManifest, "Ore"), 6);
+            Assert.Equal(50.0, Amount(route.CostManifest, "Metal"), 6);
         }
 
         // catches: the fix moving a single-stop depot route; it keeps the

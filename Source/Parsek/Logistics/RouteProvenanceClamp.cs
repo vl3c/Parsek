@@ -33,6 +33,12 @@ namespace Parsek.Logistics
         public int ReducedEntries;
         /// <summary>Delivery entries lowered to nothing.</summary>
         public int DroppedEntries;
+        /// <summary>Per resource, the delivered amount neither pool covered,
+        /// summed over the stops (what the clamp cut). Never null.</summary>
+        public Dictionary<string, double> Uncovered;
+        /// <summary>Per stored-part kind, the delivered copies neither pool
+        /// covered, summed over the stops. Never null.</summary>
+        public List<InventoryPayloadItem> UncoveredInventory;
     }
 
     /// <summary>
@@ -80,7 +86,9 @@ namespace Parsek.Logistics
                 Deliveries = new List<Dictionary<string, double>>(count),
                 InventoryDeliveries = new List<List<InventoryPayloadItem>>(count),
                 OriginDraw = new Dictionary<string, double>(),
-                OriginInventoryDraw = new List<InventoryPayloadItem>()
+                OriginInventoryDraw = new List<InventoryPayloadItem>(),
+                Uncovered = new Dictionary<string, double>(StringComparer.Ordinal),
+                UncoveredInventory = new List<InventoryPayloadItem>()
             };
 
             var originPool = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -92,6 +100,8 @@ namespace Parsek.Logistics
             AddParts(originParts, originPartTemplates, originInventoryLoad);
             var otherParts = new Dictionary<string, int>(StringComparer.Ordinal);
             var originPartsDrawn = new Dictionary<string, int>(StringComparer.Ordinal);
+            var uncoveredParts = new Dictionary<string, int>(StringComparer.Ordinal);
+            var uncoveredPartTemplates = new Dictionary<string, InventoryPayloadItem>(StringComparer.Ordinal);
 
             int reduced = 0;
             int dropped = 0;
@@ -103,11 +113,21 @@ namespace Parsek.Logistics
                 AddParts(otherParts, null, stop?.InventoryLoad);
 
                 result.Deliveries.Add(ClampResources(
-                    stop?.Delivery, originPool, otherPool, result.OriginDraw, originFirst,
-                    ref reduced, ref dropped));
+                    stop?.Delivery, originPool, otherPool, result.OriginDraw, result.Uncovered,
+                    originFirst, ref reduced, ref dropped));
                 result.InventoryDeliveries.Add(ClampParts(
-                    stop?.InventoryDelivery, originParts, otherParts, originPartsDrawn, originFirst,
-                    ref reduced, ref dropped));
+                    stop?.InventoryDelivery, originParts, otherParts, originPartsDrawn,
+                    uncoveredParts, uncoveredPartTemplates, originFirst, ref reduced, ref dropped));
+            }
+
+            var uncoveredKinds = new List<string>(uncoveredParts.Keys);
+            uncoveredKinds.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < uncoveredKinds.Count; i++)
+            {
+                string kind = uncoveredKinds[i];
+                int missing = uncoveredParts[kind];
+                if (missing > 0 && uncoveredPartTemplates.TryGetValue(kind, out InventoryPayloadItem template))
+                    result.UncoveredInventory.Add(WithAnyQuantity(template, missing));
             }
 
             var drawnNames = new List<string>(originPartsDrawn.Keys);
@@ -131,6 +151,7 @@ namespace Parsek.Logistics
             Dictionary<string, double> originPool,
             Dictionary<string, double> otherPool,
             Dictionary<string, double> originDraw,
+            Dictionary<string, double> uncovered,
             bool originFirst,
             ref int reduced,
             ref int dropped)
@@ -169,6 +190,12 @@ namespace Parsek.Logistics
                     originDraw.TryGetValue(name, out double drawnSoFar);
                     originDraw[name] = drawnSoFar + fromOrigin;
                 }
+                double missing = wanted - kept;
+                if (missing > AmountEpsilon)
+                {
+                    uncovered.TryGetValue(name, out double missingSoFar);
+                    uncovered[name] = missingSoFar + missing;
+                }
 
                 if (kept <= AmountEpsilon)
                 {
@@ -191,6 +218,8 @@ namespace Parsek.Logistics
             Dictionary<string, int> originParts,
             Dictionary<string, int> otherParts,
             Dictionary<string, int> originPartsDrawn,
+            Dictionary<string, int> uncoveredParts,
+            Dictionary<string, InventoryPayloadItem> uncoveredPartTemplates,
             bool originFirst,
             ref int reduced,
             ref int dropped)
@@ -229,6 +258,13 @@ namespace Parsek.Logistics
                     originPartsDrawn.TryGetValue(kind, out int drawnSoFar);
                     originPartsDrawn[kind] = drawnSoFar + fromOrigin;
                 }
+                if (kept < item.Quantity)
+                {
+                    uncoveredParts.TryGetValue(kind, out int missingSoFar);
+                    uncoveredParts[kind] = missingSoFar + (item.Quantity - kept);
+                    if (!uncoveredPartTemplates.ContainsKey(kind))
+                        uncoveredPartTemplates[kind] = item;
+                }
 
                 if (kept <= 0)
                 {
@@ -265,6 +301,26 @@ namespace Parsek.Logistics
             copy.SlotsTaken = ScaleSlots(item.SlotsTaken, quantity, item.Quantity);
             // The stored-part node's own count, written the way the window
             // manifests write it.
+            copy.StoredPartSnapshot?.SetValue(
+                "quantity", quantity.ToString(CultureInfo.InvariantCulture), true);
+            return copy;
+        }
+
+        /// <summary>
+        /// A copy of <paramref name="item"/> carrying <paramref name="quantity"/>
+        /// copies, more or fewer than it has: its slots scale in proportion
+        /// (rounded up, at least one slot) and its stored-part node's quantity
+        /// is rewritten to match.
+        /// </summary>
+        internal static InventoryPayloadItem WithAnyQuantity(InventoryPayloadItem item, int quantity)
+        {
+            if (quantity <= item.Quantity)
+                return WithQuantity(item, quantity);
+            InventoryPayloadItem copy = item.DeepClone();
+            copy.Quantity = quantity;
+            copy.SlotsTaken = item.SlotsTaken <= 0 || item.Quantity <= 0
+                ? item.SlotsTaken
+                : Math.Max(1, (int)Math.Ceiling(item.SlotsTaken * (double)quantity / item.Quantity));
             copy.StoredPartSnapshot?.SetValue(
                 "quantity", quantity.ToString(CultureInfo.InvariantCulture), true);
             return copy;
