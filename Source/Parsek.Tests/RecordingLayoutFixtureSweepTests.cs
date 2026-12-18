@@ -137,6 +137,7 @@ namespace Parsek.Tests
         {
             "bdock-relative-recorded",
             "fw24",
+            "fw24-switch-link-105",
         };
 
         // One committed recording: loads at its stored format, hydrates at it, the save gate

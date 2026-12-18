@@ -1075,8 +1075,34 @@ namespace Parsek.Tests
         }
 
         // The invariant holds in every save a correct build wrote: no committed fixture is changed,
-        // and none is named.
-        public static IEnumerable<object[]> SwFixtures() => SplitParentLinksTests.RecordedFixtures();
+        // and none is named. The harness host of lane SWL-2 is a save 1.0.5 wrote, kept with its
+        // lost link on purpose; it is judged by its own cell below, not by this one.
+        private const string Sw105HarnessFixture = "fw24-switch-link-105";
+
+        public static IEnumerable<object[]> SwFixtures() => SplitParentLinksTests.RecordedFixtures()
+            .Where(f => !string.Equals((string)f[0], Sw105HarnessFixture, StringComparison.Ordinal));
+
+        // The harness copy of the FW-24 save (host of lane SWL-2) holds exactly one lost link, on
+        // Kerbal X, left for its crew; nothing is repaired. Its absence from SwFixtures is not a hole.
+        // catches: the theory's exclusion hiding a fixture that is no longer the 1.0.5 shape, or the
+        // crew skip no longer holding on the harness copy.
+        [Fact]
+        public void SwitchLinkLoad_HarnessHostSavedBy105_OneLinkLeftForCrew_NoneRepaired()
+        {
+            Assert.Contains(SplitParentLinksTests.RecordedFixtures(), f => (string)f[0] == Sw105HarnessFixture);
+            OptimizerRepeatPassSweepTests.Reset();
+            OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(MissionProfileFixtureTests.FixtureRoot(), Sw105HarnessFixture));
+            var total = new LostSwitchLinkTally();
+            foreach (RecordingTree t in RecordingStore.CommittedTrees.ToList())
+                total.Add(SwRepair(t));
+            Assert.Equal(0, total.Restored);
+            Assert.Equal(1, total.Left);
+            Assert.Equal(1, Assert.Single(total.Reasons, kv => kv.Key == LostSwitchLinkRepair.ReasonCrewAboard).Value);
+            string left = Assert.Single(SwLostLines(), l => l.Contains("lost switch link left"));
+            Assert.Contains("rec=" + Sw105First, left);
+            Assert.Contains("reason=crew-aboard", left);
+            Assert.Null(RecordingStore.CommittedTrees.Single(t => t.Id == Sw105Tree).Recordings[Sw105First].ChildBranchPointId);
+        }
 
         [Theory]
         [MemberData(nameof(SwFixtures))]
