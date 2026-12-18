@@ -311,6 +311,18 @@ namespace Parsek.Logistics
         public List<InventoryPayloadItem> OriginDrawInventory;
 
         /// <summary>
+        /// Default start with a docked origin (start-docked proof or mid-tree
+        /// docked origin) and two or more stops: what the provenance clamp draws
+        /// from the depot per run over EVERY stop, the route's CostManifest
+        /// (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY). Null on every other result,
+        /// where the builder keeps the first stop's delivery rule.
+        /// </summary>
+        public Dictionary<string, double> DefaultDepotDrawManifest;
+
+        /// <summary>Stored-part mirror of <see cref="DefaultDepotDrawManifest"/>.</summary>
+        public List<InventoryPayloadItem> DefaultDepotDrawInventory;
+
+        /// <summary>
         /// Harvest start: T, the first contributing harvest window's StartUT, where
         /// the loop and the route span begin (plan 2.4). -1 unless
         /// <see cref="StartKind"/> is Harvest and eligible.
@@ -751,9 +763,18 @@ namespace Parsek.Logistics
             List<HarvestCapEntry> harvestCaps = ResolveHarvestCaps(
                 visits, stopStartIndex, harvestEngaged, isHarvestOrigin, gainCheck, originRec, logMode);
 
-            return BuildEligibleResult(
+            RouteAnalysisResult eligible = BuildEligibleResult(
                 visits, stopStartIndex, anchor, midTreeDockedOrigin,
                 harvestEngaged, isHarvestOrigin, gainCheck, harvestCaps, logMode);
+            RouteProvenanceClampResult depotDraw = ComputeDefaultDepotDraw(
+                built, visits, stopStartIndex, midTreeDockedOrigin, isHarvestOrigin, harvestEngaged,
+                originRec, tree, logMode);
+            if (depotDraw != null)
+            {
+                eligible.DefaultDepotDrawManifest = depotDraw.OriginDraw;
+                eligible.DefaultDepotDrawInventory = depotDraw.OriginInventoryDraw;
+            }
+            return eligible;
         }
 
         /// <summary>

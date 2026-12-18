@@ -1011,7 +1011,9 @@ namespace Parsek.Logistics
         /// applier, never funds and never the dispatch-time origin cost); DOCKED
         /// origin with harvest data (plan D8) -> reduce each delivered resource's
         /// debit basis by its witnessed harvested amount, removing entries that
-        /// reduce to zero. Writes the <paramref name="costManifest"/> /
+        /// reduce to zero; a DOCKED origin with two or more stops instead pays the
+        /// analysis' Default depot draw over every stop (the stop-start clamp,
+        /// ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY). Writes the <paramref name="costManifest"/> /
         /// <paramref name="inventoryCostManifest"/> out params.
         /// </summary>
         private static void BuildRouteCostManifests(
@@ -1041,6 +1043,22 @@ namespace Parsek.Logistics
             {
                 costManifest = new Dictionary<string, double>();
                 inventoryCostManifest = new List<InventoryPayloadItem>();
+            }
+            else if (!isKscOrigin && analysis.DefaultDepotDrawManifest != null)
+            {
+                // A docked depot origin with two or more stops pays for what
+                // every stop receives from it, by the same clamp the stop start
+                // uses (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY). Harvest is already
+                // out of its pool, so the D8 reduction below does not run.
+                costManifest = new Dictionary<string, double>(analysis.DefaultDepotDrawManifest);
+                inventoryCostManifest = analysis.DefaultDepotDrawInventory != null
+                    ? RouteProofMetadata.CloneInventoryPayloadItems(analysis.DefaultDepotDrawInventory)
+                    : new List<InventoryPayloadItem>();
+                ParsekLog.Info(Tag,
+                    $"Default depot draw: stops={(analysis.Stops?.Count ?? 0).ToString(ic)} " +
+                    $"draw=[{FormatCostManifest(costManifest, ic)}] " +
+                    $"drawParts={inventoryCostManifest.Count.ToString(ic)} " +
+                    $"firstStopDelivery=[{FormatCostManifest(analysis.ResourceDeliveryManifest, ic)}]");
             }
             else
             {
