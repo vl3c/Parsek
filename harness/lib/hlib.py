@@ -4572,6 +4572,7 @@ PARTACTION_REC_KEY = "rec"
 PARTACTION_TOLERANCE_KEY = "tolerance"
 PARTACTION_PART_PID_KEY = "partPid"
 PARTACTION_RESOURCE_KEY = "resource"
+PARTACTION_AMOUNT_KEY = "amount"
 PARTACTION_BUTTONS_ACCEPTING_RESOURCE: Tuple[str, ...] = ("transfer",)
 PARTACTION_EXPECT_SNAPSHOT_VALUES: Tuple[str, ...] = ("true", "false")
 PARTACTION_BUTTONS_ACCEPTING_SNAPSHOT: Tuple[str, ...] = ("inspect",)
@@ -4597,6 +4598,7 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-all-arg-invalid", "partaction-all-arg-unexpected",
     "partaction-pid-arg-invalid", "partaction-part-pid-arg-invalid",
     "partaction-resource-arg-missing", "partaction-resource-arg-unexpected",
+    "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid",
@@ -4695,6 +4697,21 @@ def validate_part_action_step(index: int, step_args: Dict) -> List[str]:
                 "seam answers REJECTED partaction-resource-arg-unexpected"
                 % (index, PARTACTION_RESOURCE_KEY,
                    " / ".join(PARTACTION_BUTTONS_ACCEPTING_RESOURCE), act))
+    raw_amount = step_args.get(PARTACTION_AMOUNT_KEY)
+    if raw_amount is not None and str(raw_amount) != "" and "${" not in str(raw_amount):
+        if (act is not None and "${" not in str(act) and str(act) in PARTACTION_BUTTON_VALUES
+                and str(act) not in PARTACTION_BUTTONS_ACCEPTING_RESOURCE):
+            errors.append(
+                "driver.steps[%d].args.%s: only %s reads it, but this step is button=%s; the "
+                "seam answers REJECTED partaction-amount-arg-unexpected"
+                % (index, PARTACTION_AMOUNT_KEY,
+                   " / ".join(PARTACTION_BUTTONS_ACCEPTING_RESOURCE), act))
+        elif not (re.fullmatch(r"[0-9]*\.?[0-9]+|[0-9]+\.", str(raw_amount))
+                  and float(str(raw_amount)) > 0.0):
+            errors.append(
+                "driver.steps[%d].args.%s: %r is not a positive plain decimal; the seam "
+                "answers REJECTED partaction-amount-arg-invalid"
+                % (index, PARTACTION_AMOUNT_KEY, raw_amount))
     errors.extend(_validate_part_action_snapshot_args(index, step_args, act))
     return errors
 
@@ -15169,6 +15186,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "partaction-part-pid-arg-invalid": "driver-arg",
     "partaction-resource-arg-missing": "driver-arg",
     "partaction-resource-arg-unexpected": "driver-arg",
+    # amount= (the transfer cap) malformed, or given on another button.
+    "partaction-amount-arg-invalid": "driver-arg",
+    "partaction-amount-arg-unexpected": "driver-arg",
     # The inspect-only snapshot args: malformed, on another button, or incomplete.
     "partaction-expect-snapshot-arg-invalid": "driver-arg",
     "partaction-snapshot-arg-unexpected": "driver-arg",
@@ -16278,6 +16298,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-part-arg-missing", "partaction-pid-arg-invalid",
     "partaction-part-pid-arg-invalid", "partaction-resource-arg-missing",
     "partaction-resource-arg-unexpected",
+    "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",

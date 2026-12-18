@@ -254,7 +254,7 @@ namespace Parsek.TestCommands
     /// startconverter|stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|
     /// takedata|collectall [part=&lt;part name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
-    /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;]
+    /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;] [amount=&lt;units&gt;]
     /// [expectSnapshot=true|false rec=&lt;recordingId&gt; tolerance=&lt;abs&gt;]</c>. The three snapshot
     /// args are for <c>inspect</c> only (<c>snapshot-arg-unexpected</c> elsewhere, and for
     /// <c>rec=</c> / <c>tolerance=</c> without <c>expectSnapshot=true</c>).
@@ -358,7 +358,11 @@ namespace Parsek.TestCommands
     /// it, in vessel part order, each giving at most what it holds, until the destination is
     /// full (<see cref="PlanTransfer"/>), by writing the <c>PartResource.amount</c>s directly:
     /// what the sources lose the destination gains. A plan that moves nothing (destination full,
-    /// no source) is refused <c>transfer-nothing-moved</c> before anything changes. It is how a
+    /// no source) is refused <c>transfer-nothing-moved</c> before anything changes.
+    /// <c>amount=</c> (transfer only, <c>amount-arg-unexpected</c> elsewhere) caps the move at
+    /// that many units: a positive finite invariant decimal, else <c>amount-arg-invalid</c>;
+    /// absent, the destination is filled as before (<see cref="CapTransferRoom"/>), and a
+    /// capped press appends <c> cap=</c> (F4) to the applied line. It is how a
     /// lane moves a docked transport's cargo into its endpoint (a route's delivery), which a
     /// player does with stock's transfer UI; the applied line appends
     /// <c> resource= moved= sources= destBefore= destAfter= destMax=</c> and the payload the
@@ -397,6 +401,7 @@ namespace Parsek.TestCommands
         internal const string ToleranceKey = "tolerance";
         internal const string PartPidKey = "partPid";
         internal const string ResourceKey = "resource";
+        internal const string AmountKey = "amount";
         /// <summary>The one value <c>all=</c> takes.</summary>
         internal const string AllTrueToken = "true";
 
@@ -514,6 +519,8 @@ namespace Parsek.TestCommands
         internal const string PartPidArgInvalidReason = "partaction-part-pid-arg-invalid";
         internal const string ResourceArgMissingReason = "partaction-resource-arg-missing";
         internal const string ResourceArgUnexpectedReason = "partaction-resource-arg-unexpected";
+        internal const string AmountArgInvalidReason = "partaction-amount-arg-invalid";
+        internal const string AmountArgUnexpectedReason = "partaction-amount-arg-unexpected";
         internal const string ExpectSnapshotArgInvalidReason = "partaction-expect-snapshot-arg-invalid";
         internal const string SnapshotArgUnexpectedReason = "partaction-snapshot-arg-unexpected";
         internal const string ExpectSnapshotNeedsRecReason = "partaction-expect-snapshot-needs-rec";
@@ -573,6 +580,8 @@ namespace Parsek.TestCommands
             "partaction-part-pid-arg-invalid",
             "partaction-resource-arg-missing",
             "partaction-resource-arg-unexpected",
+            "partaction-amount-arg-invalid",
+            "partaction-amount-arg-unexpected",
             "partaction-expect-snapshot-arg-invalid",
             "partaction-snapshot-arg-unexpected",
             "partaction-expect-snapshot-needs-rec",
@@ -933,6 +942,38 @@ namespace Parsek.TestCommands
             }
             return null;
         }
+
+        /// <summary>Parses the OPTIONAL <c>amount=</c>: transfer only (any other button with it is
+        /// <c>amount-arg-unexpected</c>, it would be silently ignored); a positive finite
+        /// invariant decimal (<c>amount-arg-invalid</c> otherwise). Absent or empty: no cap.</summary>
+        internal static string ParseAmount(string raw, PartActionKind kind, out double amount, out bool hasAmount)
+        {
+            amount = 0.0;
+            hasAmount = false;
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (!IsTransferKind(kind)) return AmountArgUnexpectedReason;
+            if (!double.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
+                    out double parsed)
+                || double.IsNaN(parsed) || double.IsInfinity(parsed) || !(parsed > 0.0))
+                return AmountArgInvalidReason;
+            amount = parsed;
+            hasAmount = true;
+            return null;
+        }
+
+        /// <summary>The room a transfer may fill: the destination's free room, capped at
+        /// <paramref name="amount"/> when <c>amount=</c> was given. Never negative.</summary>
+        internal static double CapTransferRoom(double destFree, bool hasAmount, double amount)
+        {
+            double room = destFree > 0.0 && !double.IsNaN(destFree) ? destFree : 0.0;
+            if (hasAmount && amount < room) room = amount;
+            return room;
+        }
+
+        /// <summary>The ` cap=` tail a capped transfer appends to the applied line (after the
+        /// transfer tail); empty without <c>amount=</c>, so an uncapped line is unchanged.</summary>
+        internal static string FormatTransferCapTail(bool hasAmount, double amount)
+            => hasAmount ? " cap=" + amount.ToString("F4", CultureInfo.InvariantCulture) : string.Empty;
 
         /// <summary>
         /// The transfer plan: how much each source gives to a destination with

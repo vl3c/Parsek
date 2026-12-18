@@ -79,6 +79,13 @@ namespace Parsek.TestCommands
                 RejectPartAction(reason, $"button={actArg} resource={resourceArg ?? string.Empty}");
                 return;
             }
+            string amountArg = ArgOrNull(cmd, TestCommandPartAction.AmountKey);
+            reason = TestCommandPartAction.ParseAmount(amountArg, kind, out double transferCap, out bool hasTransferCap);
+            if (reason != null)
+            {
+                RejectPartAction(reason, $"button={actArg} amount={amountArg ?? string.Empty}");
+                return;
+            }
 
             string expectSnapshotArg = ArgOrNull(cmd, TestCommandPartAction.ExpectSnapshotKey);
             string recArg = ArgOrNull(cmd, TestCommandPartAction.RecKey);
@@ -431,15 +438,17 @@ namespace Parsek.TestCommands
                     transferSources.Add(r);
                     amounts.Add(r.amount);
                 }
-                transferTakes = TestCommandPartAction.PlanTransfer(destMax - destBefore, amounts,
-                    out transferMoved);
+                transferTakes = TestCommandPartAction.PlanTransfer(
+                    TestCommandPartAction.CapTransferRoom(destMax - destBefore, hasTransferCap, transferCap),
+                    amounts, out transferMoved);
                 reason = TestCommandPartAction.DecideTransfer(transferMoved);
                 if (reason != null)
                 {
                     RejectPartAction(reason, $"button={actArg} pid={vesselPid} part='{cPartName}' " +
                         $"resource={resourceName} destAmount={destBefore.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)} " +
                         $"destMax={destMax.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)} " +
-                        $"sources={transferSources.Count}");
+                        $"sources={transferSources.Count}" +
+                        TestCommandPartAction.FormatTransferCapTail(hasTransferCap, transferCap));
                     return;
                 }
             }
@@ -595,7 +604,8 @@ namespace Parsek.TestCommands
                 for (int i = 0; i < transferTakes.Length; i++)
                     if (transferTakes[i] > 0.0) sourceCount++;
                 appliedLine += TestCommandPartAction.FormatTransferTail(resourceName, transferMoved,
-                    sourceCount, destBefore, destAfter, destMax);
+                    sourceCount, destBefore, destAfter, destMax)
+                    + TestCommandPartAction.FormatTransferCapTail(hasTransferCap, transferCap);
                 payload.AddRange(TestCommandPartAction.TransferPayloadFields(resourceName, transferMoved,
                     sourceCount, destBefore, destAfter, destMax));
             }

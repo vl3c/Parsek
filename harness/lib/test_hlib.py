@@ -18901,6 +18901,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("internal static bool IsTransferKind(PartActionKind kind)\n"
                       "            => kind == PartActionKind.Transfer;", text)
         self.assertEqual(("transfer",), hlib.PARTACTION_BUTTONS_ACCEPTING_RESOURCE)
+        # The transfer-only amount= cap: a positive decimal, refused on other buttons.
+        self.assertIn('internal const string AmountKey = "%s";' % hlib.PARTACTION_AMOUNT_KEY, text)
+        self.assertIn("if (!IsTransferKind(kind)) return AmountArgUnexpectedReason;", text)
+        self.assertIn("NumberStyles.AllowDecimalPoint", text)
         self.assertEqual(list(hlib.PARTACTION_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
         for reason in hlib.PARTACTION_REASONS:
@@ -19048,6 +19052,9 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, ok))
         self.assertEqual([], v(0, dict(ok, partPid="1158021052")))
         self.assertEqual([], v(0, dict(ok, partPid="${dep.tank}")))
+        self.assertEqual([], v(0, dict(ok, amount="30")))
+        self.assertEqual([], v(0, dict(ok, amount="12.5")))
+        self.assertEqual([], v(0, dict(ok, amount="${tr.moved}")))
         self.assertEqual([], v(0, {"button": "inspect", "part": "RadialOreTank",
                                    "partPid": "1158021052"}))
         cases = (
@@ -19059,6 +19066,12 @@ class PartActionSourceSyncTests(unittest.TestCase):
             (dict(ok, partPid="0"), "partaction-part-pid-arg-invalid"),
             (dict(ok, partPid="12x"), "partaction-part-pid-arg-invalid"),
             (dict(ok, partPid="4294967296"), "partaction-part-pid-arg-invalid"),
+            (dict(ok, amount="0"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="-5"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="1e3"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="abc"), "partaction-amount-arg-invalid"),
+            ({"button": "inspect", "part": "RadialOreTank", "amount": "30"},
+             "partaction-amount-arg-unexpected"),
         )
         for args, reason in cases:
             with self.subTest(args=args):
