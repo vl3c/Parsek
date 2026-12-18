@@ -285,6 +285,118 @@ namespace Parsek.Logistics
             };
         }
 
+        /// <summary>
+        /// The ordered-list indices of the first and last dock of the visit holding
+        /// <paramref name="index"/> (todo A7), grouped exactly as the untrimmed analysis
+        /// groups: over the windows left after the empty claw grabs are dropped, with the
+        /// transport's mining. A trim names a stop by one window id; this widens it to the
+        /// whole stop. Falls back to <paramref name="index"/> itself when the manifests do
+        /// not build (the analysis then refuses on its own).
+        /// </summary>
+        private static void ResolveVisitSpan(
+            List<WindowOnRecording> ordered, RecordingTree tree, int index,
+            out int firstIndex, out int lastIndex)
+        {
+            firstIndex = index;
+            lastIndex = index;
+            if (ordered == null || index < 0 || index >= ordered.Count || ordered.Count < 2)
+                return;
+            if (BuildWindowManifests(ordered, RouteAnalysisLogMode.Quiet, out List<PerWindowManifests> built) != null)
+                return;
+            if (DropEmptyGrappleWindows(ref built, RouteAnalysisLogMode.Quiet, out _, out _) != null)
+                return;
+            var windows = new List<RouteConnectionWindow>(built.Count);
+            for (int i = 0; i < built.Count; i++)
+                windows.Add(built[i].Window);
+            List<RouteVisit> visits = RouteVisits.Group(
+                windows, CollectVisitMining(tree, ordered), null, VisitBodyRadiusMeters);
+            RouteConnectionWindow target = ordered[index].Window;
+            for (int v = 0; v < visits.Count; v++)
+            {
+                bool holds = false;
+                for (int m = 0; m < visits[v].Count && !holds; m++)
+                    holds = ReferenceEquals(windows[visits[v].Members[m]], target);
+                if (!holds)
+                    continue;
+                int first = IndexOfWindowObject(ordered, windows[visits[v].First]);
+                int last = IndexOfWindowObject(ordered, windows[visits[v].Last]);
+                if (first >= 0 && last >= first)
+                {
+                    firstIndex = first;
+                    lastIndex = last;
+                }
+                return;
+            }
+        }
+
+        private static int IndexOfWindowObject(List<WindowOnRecording> ordered, RouteConnectionWindow window)
+        {
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                if (ReferenceEquals(ordered[i].Window, window))
+                    return i;
+            }
+            return -1;
+        }
+
+        /// <summary>Every dock of <paramref name="visits"/>, in order (the physical windows
+        /// the endpoint-proof gate reads).</summary>
+        private static List<PerWindowManifests> VisitMembersOf(List<PerWindowManifests> visits)
+        {
+            var members = new List<PerWindowManifests>(visits.Count);
+            for (int i = 0; i < visits.Count; i++)
+            {
+                if (visits[i].Members != null)
+                    members.AddRange(visits[i].Members);
+                else
+                    members.Add(visits[i]);
+            }
+            return members;
+        }
+
+        /// <summary>
+        /// The load side of a visit's net cargo (todo A7) from its member windows, for a
+        /// reader that holds the windows but not the analysis' manifests (the Trim window's
+        /// origin row). One window: that window's own load manifests, as before. Each output
+        /// is null when it holds nothing. Pure over the windows; logs nothing.
+        /// </summary>
+        internal static void BuildVisitNetLoad(
+            IList<RouteConnectionWindow> members,
+            string recordingId,
+            out Dictionary<string, double> load,
+            out List<InventoryPayloadItem> inventoryLoad)
+        {
+            load = null;
+            inventoryLoad = null;
+            if (members == null || members.Count == 0)
+                return;
+            if (members.Count == 1)
+            {
+                load = BuildResourceLoadManifest(members[0], recordingId, RouteAnalysisLogMode.Quiet);
+                inventoryLoad = BuildInventoryLoadManifest(members[0]);
+            }
+            else
+            {
+                var deliveries = new List<Dictionary<string, double>>(members.Count);
+                var loads = new List<Dictionary<string, double>>(members.Count);
+                var inventoryDeliveries = new List<List<InventoryPayloadItem>>(members.Count);
+                var inventoryLoads = new List<List<InventoryPayloadItem>>(members.Count);
+                for (int i = 0; i < members.Count; i++)
+                {
+                    deliveries.Add(BuildResourceDeliveryManifest(members[i], recordingId, RouteAnalysisLogMode.Quiet));
+                    loads.Add(BuildResourceLoadManifest(members[i], recordingId, RouteAnalysisLogMode.Quiet));
+                    inventoryDeliveries.Add(BuildInventoryDeliveryManifest(members[i]));
+                    inventoryLoads.Add(BuildInventoryLoadManifest(members[i]));
+                }
+                RouteVisits.NetResources(deliveries, loads, out _, out load);
+                RouteVisits.NetInventory(inventoryDeliveries, inventoryLoads, out _, out inventoryLoad);
+            }
+            if (load != null && load.Count == 0)
+                load = null;
+            if (inventoryLoad != null && inventoryLoad.Count == 0)
+                inventoryLoad = null;
+        }
+
         /// <summary>The visit's last dock (its undock starts a loop that begins there).</summary>
         private static RouteConnectionWindow VisitLastWindow(PerWindowManifests visit)
         {

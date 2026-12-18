@@ -201,6 +201,7 @@ namespace Parsek.Logistics
             List<CargoWindow> windows = CollectCargoWindows(defaultAnalysis);
             for (int i = 0; i < windows.Count; i++)
                 set.CargoWindowIds.Add(windows[i].Window.WindowId);
+            Dictionary<string, string> stopIdOfWindow = StopIdOfWindow(windows);
             if (windows.Count == 0)
             {
                 set.Refusal = RouteTrimRefusals.NotEligible;
@@ -221,7 +222,7 @@ namespace Parsek.Logistics
             int startable = FillStartAndEnd(set, tree);
             if (InsertMiningRow(set, tree))
                 startable++;
-            TickForChoice(set, currentTrim);
+            TickForChoice(set, ToStopIds(currentTrim, stopIdOfWindow));
 
             int ticked = 0, docked = 0;
             for (int i = 0; i < set.Rows.Count; i++)
@@ -248,10 +249,19 @@ namespace Parsek.Logistics
             return ids;
         }
 
+        /// <summary>
+        /// One stop of the Default run (or its mid-tree origin): since todo A7 a visit of
+        /// one or more docks at one vessel. <see cref="Window"/> is the FIRST dock (the
+        /// stop's id, endpoint and arrival), <see cref="LastWindow"/> the last (its undock is
+        /// where the next leg leaves); both are the one window of a single dock.
+        /// </summary>
         private struct CargoWindow
         {
             public RouteConnectionWindow Window;
+            public RouteConnectionWindow LastWindow;
             public Recording Source;
+            public Recording LastSource;
+            public List<RouteConnectionWindow> Members;
             public RouteAnalysisStop Stop; // null for a mid-tree Default origin window
         }
 
@@ -260,10 +270,17 @@ namespace Parsek.Logistics
             var windows = new List<CargoWindow>();
             if (analysis.IsMidTreeDockedOrigin && analysis.OriginConnectionWindow != null)
             {
+                List<RouteConnectionWindow> members = analysis.OriginVisitWindows != null
+                    && analysis.OriginVisitWindows.Count > 0
+                    ? analysis.OriginVisitWindows
+                    : new List<RouteConnectionWindow> { analysis.OriginConnectionWindow };
                 windows.Add(new CargoWindow
                 {
-                    Window = analysis.OriginConnectionWindow,
-                    Source = analysis.OriginSourceRecording
+                    Window = members[0],
+                    LastWindow = analysis.OriginConnectionWindow,
+                    Source = analysis.OriginSourceRecording,
+                    LastSource = analysis.OriginSourceRecording,
+                    Members = members
                 });
             }
             List<RouteAnalysisStop> stops = RouteBuilder.ResolveAnalysisStops(analysis);
@@ -271,15 +288,69 @@ namespace Parsek.Logistics
             {
                 if (stops[i]?.ConnectionWindow == null)
                     continue;
+                List<RouteConnectionWindow> members = stops[i].MemberWindows != null && stops[i].MemberWindows.Count > 0
+                    ? stops[i].MemberWindows
+                    : new List<RouteConnectionWindow> { stops[i].ConnectionWindow };
+                Recording lastSource = stops[i].MemberSources != null && stops[i].MemberSources.Count == members.Count
+                    ? stops[i].MemberSources[members.Count - 1]
+                    : stops[i].SourceRecording;
                 windows.Add(new CargoWindow
                 {
                     Window = stops[i].ConnectionWindow,
+                    LastWindow = members[members.Count - 1],
                     Source = stops[i].SourceRecording,
+                    LastSource = lastSource ?? stops[i].SourceRecording,
+                    Members = members,
                     Stop = stops[i]
                 });
             }
             windows.Sort((a, b) => a.Window.DockUT.CompareTo(b.Window.DockUT));
             return windows;
+        }
+
+        // Every dock's window id -> the id of the stop it belongs to (its first dock).
+        private static Dictionary<string, string> StopIdOfWindow(List<CargoWindow> windows)
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < windows.Count; i++)
+            {
+                string stopId = windows[i].Window.WindowId;
+                if (string.IsNullOrEmpty(stopId) || windows[i].Members == null)
+                    continue;
+                for (int m = 0; m < windows[i].Members.Count; m++)
+                {
+                    string id = windows[i].Members[m]?.WindowId;
+                    if (!string.IsNullOrEmpty(id))
+                        map[id] = stopId;
+                }
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// <paramref name="trim"/> with every window id it names replaced by the id of the
+        /// stop holding it (todo A7: a stored trim may name a later dock of a stop the rows
+        /// show by its first dock). The same choice when nothing changes. Pure.
+        /// </summary>
+        private static RouteTrimChoice ToStopIds(RouteTrimChoice trim, Dictionary<string, string> stopIdOfWindow)
+        {
+            if (trim == null || stopIdOfWindow == null || stopIdOfWindow.Count == 0)
+                return trim;
+            string start = trim.Start?.WindowId;
+            string end = trim.EndWindowId;
+            string mappedStart = start != null && stopIdOfWindow.TryGetValue(start, out string s1) ? s1 : start;
+            string mappedEnd = end != null && stopIdOfWindow.TryGetValue(end, out string s2) ? s2 : end;
+            if (string.Equals(mappedStart, start, StringComparison.Ordinal)
+                && string.Equals(mappedEnd, end, StringComparison.Ordinal))
+                return trim;
+            ParsekLog.Verbose(Tag, $"Trim sections: current trim names a later dock of a stop; ticking " +
+                $"start={mappedStart ?? "<none>"} end={mappedEnd ?? "<none>"} " +
+                $"(stored start={start ?? "<none>"} end={end ?? "<none>"})");
+            return new RouteTrimChoice
+            {
+                Start = trim.Start == null ? null : new RouteStartChoice { Kind = trim.Start.Kind, WindowId = mappedStart },
+                EndWindowId = mappedEnd
+            };
         }
 
         private static RouteTrimSection LaunchLegRow(
@@ -316,11 +387,12 @@ namespace Parsek.Logistics
 
         private static RouteTrimSection DockedRow(CargoWindow w, int number, bool isDefaultOrigin)
         {
+            // A stop of several docks (todo A7) is docked from its first dock to its last undock.
             var row = new RouteTrimSection
             {
                 Kind = RouteTrimSectionKind.DockedStop,
                 StartUT = w.Window.DockUT,
-                DurationSeconds = w.Window.UndockUT - w.Window.DockUT,
+                DurationSeconds = (w.LastWindow ?? w.Window).UndockUT - w.Window.DockUT,
                 WindowId = w.Window.WindowId,
                 CargoWindowNumber = number,
                 ConnectionKind = w.Window.TransferKind,
@@ -337,12 +409,13 @@ namespace Parsek.Logistics
             }
             else
             {
-                // The mid-tree Default origin loads here; its own delivery side is dropped.
-                Dictionary<string, double> load = RouteAnalysisEngine.BuildResourceLoadManifest(
-                    w.Window, w.Source?.RecordingId, RouteAnalysisLogMode.Quiet);
-                List<InventoryPayloadItem> inventory = RouteAnalysisEngine.BuildInventoryLoadManifest(w.Window);
-                row.Load = load != null && load.Count > 0 ? load : null;
-                row.InventoryLoad = inventory != null && inventory.Count > 0 ? inventory : null;
+                // The mid-tree Default origin loads here (net over its docks); its own
+                // delivery side is dropped.
+                RouteAnalysisEngine.BuildVisitNetLoad(
+                    w.Members ?? new List<RouteConnectionWindow> { w.Window }, w.Source?.RecordingId,
+                    out Dictionary<string, double> load, out List<InventoryPayloadItem> inventory);
+                row.Load = load;
+                row.InventoryLoad = inventory;
             }
             return row;
         }
@@ -353,8 +426,8 @@ namespace Parsek.Logistics
             var row = new RouteTrimSection
             {
                 Kind = RouteTrimSectionKind.Flight,
-                StartUT = from.Window.UndockUT,
-                DurationSeconds = to.Window.DockUT - from.Window.UndockUT,
+                StartUT = (from.LastWindow ?? from.Window).UndockUT,
+                DurationSeconds = to.Window.DockUT - (from.LastWindow ?? from.Window).UndockUT,
                 WindowId = to.Window.WindowId,
                 FromWindowId = from.Window.WindowId,
                 CargoWindowNumber = arrivalNumber,
@@ -370,7 +443,8 @@ namespace Parsek.Logistics
         {
             // From the last dock: the time docked there is never part of a route either.
             double startUT = last.Window.DockUT;
-            double endUT = CarrierEndUT(tree, last.Source, last.Window.UndockUT);
+            RouteConnectionWindow lastDock = last.LastWindow ?? last.Window;
+            double endUT = CarrierEndUT(tree, last.LastSource ?? last.Source, lastDock.UndockUT);
             return new RouteTrimSection
             {
                 Kind = RouteTrimSectionKind.Tail,

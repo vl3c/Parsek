@@ -132,8 +132,8 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void Fold_SamePidDifferentRoot_IsAnotherVessel()
         {
-            Assert.Equal(RouteVisits.MatchVessel(W("a", 100, 160), W("b", 300, 360, root: 9999)),
-                RouteVisits.VesselMatch.Different);
+            Assert.Equal(RouteVisits.VesselMatch.Different,
+                RouteVisits.MatchVessel(W("a", 100, 160), W("b", 300, 360, root: 9999)));
         }
 
         [Fact]
