@@ -84,6 +84,13 @@ namespace Parsek.Reaim
         internal static long DeclinedCorrectionCount;
         internal static long UnreachablePlaneDeclineCount;
         internal static long RetainedTiltCount;
+        // RepinMissRetainedCount = a FIRED re-pin whose conic then missed the target, so the un-corrected
+        // conic was kept instead (EncounterMissDisposition.RetainUncorrected; plan-reaim-fixed-vinf-
+        // transfer-search.md step 2). Its own counter on purpose: the gate said the target plane WAS
+        // reachable, so this is not an unreachable-plane hit and must never move
+        // UnreachablePlaneDeclineCount, whose zero for Duna is an in-game invariant. It does not touch
+        // RetainedTiltCount either (that one counts the gate's own Retain verdict).
+        internal static long RepinMissRetainedCount;
 
         /// <summary>
         /// The target-derived inclination bound (degrees): the inclination a CORRECT re-aimed transfer
@@ -233,6 +240,61 @@ namespace Parsek.Reaim
             LogTiltCorrection(incBefore, bound, targetInc, incAch, double.NaN, "retained", "unreachable-plane");
             RetainedTiltCount++;
             UnreachablePlaneDeclineCount++;
+        }
+
+        /// <summary>
+        /// What <see cref="TrySynthesizeTransfer"/> does once the encounter checks (stock's patched conics,
+        /// then the proximity sweep) have run on the conic the tilt seam left. <c>Accept</c> = the target
+        /// was found. <c>Decline</c> = it was not, and there is nothing else to try. <c>RetainUncorrected</c>
+        /// = it was not, but the conic checked was a FIRED re-pin: rebuild the conic from the un-corrected
+        /// velocity and run the same checks on it (see <see cref="DecideEncounterMissDisposition"/>).
+        /// </summary>
+        internal enum EncounterMissDisposition
+        {
+            Accept,
+            Decline,
+            RetainUncorrected,
+        }
+
+        /// <summary>
+        /// The encounter seam's decision, pure: target found =&gt; <see cref="EncounterMissDisposition.Accept"/>;
+        /// not found after a <see cref="TiltDisposition.Fire"/> re-pin =&gt;
+        /// <see cref="EncounterMissDisposition.RetainUncorrected"/>; not found otherwise =&gt;
+        /// <see cref="EncounterMissDisposition.Decline"/>.
+        ///
+        /// WHY THE FIRED MISS RETAINS (docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md, step 2). The
+        /// re-pin holds r1 and turns v1 onto the target's plane, so the re-pinned conic no longer passes
+        /// through the target at arrival; measured on the eccentric targets (Moho, Eeloo) it can then pass 8
+        /// to 30 SOI radii away, which would refuse the candidate and send the window down the tof band
+        /// (a line ending off the target) or to the faithful recorded transfer. The un-corrected conic it
+        /// started from is sane, prograde and passes through the target's centre at arrival by
+        /// construction, which is exactly the conic the <see cref="TiltDisposition.Retain"/> arm keeps; this
+        /// is that outcome reached one step later. A <see cref="TiltDisposition.Noop"/> or
+        /// <see cref="TiltDisposition.Retain"/> conic that misses still declines: it already IS the
+        /// un-corrected conic. Pure.
+        /// </summary>
+        internal static EncounterMissDisposition DecideEncounterMissDisposition(
+            TiltDisposition tiltDisposition, bool targetEncountered)
+        {
+            if (targetEncountered)
+                return EncounterMissDisposition.Accept;
+            return tiltDisposition == TiltDisposition.Fire
+                ? EncounterMissDisposition.RetainUncorrected
+                : EncounterMissDisposition.Decline;
+        }
+
+        /// <summary>
+        /// Records the RetainUncorrected outcome: the grep-stable
+        /// <c>tilt-correction ... state=retained reason=repin-missed-target</c> line (inc-after is the kept
+        /// conic's own inclination, the inc-before) and <see cref="RepinMissRetainedCount"/>. Touches none of
+        /// the other tilt counters. Split out of the Unity-bound <see cref="TrySynthesizeTransfer"/> so the
+        /// contract is headless-testable.
+        /// </summary>
+        internal static void RecordRepinMissRetained(
+            double incBefore, double bound, double targetInc, double incAch)
+        {
+            LogTiltCorrection(incBefore, bound, targetInc, incAch, incBefore, "retained", "repin-missed-target");
+            RepinMissRetainedCount++;
         }
 
         /// <summary>
@@ -645,7 +707,8 @@ namespace Parsek.Reaim
                 }
 
                 // Correction FIRED: the plane is re-pinned within tol of the target plane and all re-checks
-                // passed. The conic was already rebuilt from v1Corrected above; nothing downstream reads v1.
+                // passed. The conic was already rebuilt from v1Corrected above; v1 stays the un-corrected
+                // velocity, which the encounter seam below rebuilds from if this re-pin then misses the target.
                 LogTiltCorrection(incBefore, tiltBound, targetInc, incAch, transfer.inclination,
                     "fired", "ok");
                 FiredCorrectionCount++;
@@ -658,13 +721,52 @@ namespace Parsek.Reaim
 
             // Bound the SOI search to the transfer span and propagate through stock patched conics to
             // detect the target encounter (fast path: when stock cleanly promotes it, we get an accurate
-            // SOI-entry UT for free).
+            // SOI-entry UT for free), then the proximity sweep (TryFindTargetEncounter).
+            bool encountered = TryFindTargetEncounter(
+                transfer, launchBody, targetBody, departureUT, arrivalUT, hasDepartureOverride, r1,
+                out soiEntryUT);
+            EncounterMissDisposition next = DecideEncounterMissDisposition(disposition, encountered);
+            if (next == EncounterMissDisposition.RetainUncorrected)
+            {
+                // The re-pinned conic missed the target: keep the conic the solver produced instead (the
+                // Retain outcome, one step later; see DecideEncounterMissDisposition) and run the same
+                // encounter checks on it. A fresh Orbit, so nothing CalculatePatch left on the re-pinned one
+                // carries over; built exactly as the first conic above was.
+                RecordRepinMissRetained(incBefore, tiltBound, targetInc, incAch);
+                transfer = new Orbit();
+                transfer.UpdateFromStateVectors(r1.xzy, v1.xzy, parent, departureUT);
+                encountered = TryFindTargetEncounter(
+                    transfer, launchBody, targetBody, departureUT, arrivalUT, hasDepartureOverride, r1,
+                    out soiEntryUT);
+            }
+            if (encountered)
+            {
+                transferOrbit = transfer;
+                encounterBody = targetBody;
+                return true;
+            }
+
+            soiEntryUT = double.NaN;
+            failReason = $"no target encounter (transition={transfer.patchEndTransition} " +
+                         $"closest={(transfer.closestEncounterBody != null ? transfer.closestEncounterBody.bodyName : "<none>")}; " +
+                         $"proximity check also failed)";
+            return false;
+        }
+
+        // The encounter checks on one conic, in order: stock's patched-conic pass (its SOI-entry instant
+        // validated before it is trusted), then the 96-sample proximity sweep. True with the SOI-entry UT
+        // and the `synth geometry` line on a hit; false (soiEntryUT NaN) when neither finds the target.
+        private static bool TryFindTargetEncounter(
+            Orbit transfer, CelestialBody launchBody, CelestialBody targetBody,
+            double departureUT, double arrivalUT, bool hasDepartureOverride, Vector3d r1,
+            out double soiEntryUT)
+        {
+            soiEntryUT = double.NaN;
             transfer.StartUT = departureUT;
             transfer.EndUT = arrivalUT;
             var nextPatch = new Orbit();
             PatchedConics.CalculatePatch(
                 transfer, nextPatch, departureUT, new PatchedConics.SolverParameters(), targetBody);
-
             if (transfer.patchEndTransition == Orbit.PatchTransitionType.ENCOUNTER
                 && transfer.closestEncounterBody == targetBody)
             {
@@ -682,9 +784,7 @@ namespace Parsek.Reaim
                 if (IsGenuineTargetSoiEntry(
                         fastPathSoiUT, departureUT, fastPathDistance, targetBody.sphereOfInfluence))
                 {
-                    transferOrbit = transfer;
                     soiEntryUT = fastPathSoiUT;
-                    encounterBody = targetBody;
                     LogSynthGeometry(transfer, launchBody, targetBody, departureUT, arrivalUT, soiEntryUT,
                         "patched-conic", hasDepartureOverride, r1);
                     return true;
@@ -706,17 +806,12 @@ namespace Parsek.Reaim
             // the leg and accept if it comes within the target's SOI. Robust to the launch-SOI masking.
             if (TryFindTargetEncounterByProximity(transfer, targetBody, departureUT, arrivalUT, out double geomSoiUT))
             {
-                transferOrbit = transfer;
                 soiEntryUT = geomSoiUT;
-                encounterBody = targetBody;
                 LogSynthGeometry(transfer, launchBody, targetBody, departureUT, arrivalUT, soiEntryUT,
                     "proximity", hasDepartureOverride, r1);
                 return true;
             }
 
-            failReason = $"no target encounter (transition={transfer.patchEndTransition} " +
-                         $"closest={(transfer.closestEncounterBody != null ? transfer.closestEncounterBody.bodyName : "<none>")}; " +
-                         $"proximity check also failed)";
             return false;
         }
 

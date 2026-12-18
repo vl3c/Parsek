@@ -45,6 +45,8 @@ Not released yet.
   where no kerbal is aboard; the save is backed up first. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
+- **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
+  instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 
 ### Space Center and career
 
