@@ -822,11 +822,12 @@ namespace Parsek
 
         /// <summary>
         /// Called on a cold load. Loads the ledger from the save's <c>GAME_STATE/LEDGER</c>
-        /// node when <paramref name="saveLedgerNode"/> is given, else from the ledger file,
-        /// then runs the legacy repairs against the already loaded events (same order on
-        /// both sources) and seeds the KSC sequence counter from the loaded rows.
+        /// node when <paramref name="saveLedgerNode"/> is given, starts it empty (as with no
+        /// ledger file) when <paramref name="saveHasNoParsekData"/> is set, else reads the
+        /// ledger file, then runs the legacy repairs against the already loaded events (same
+        /// order on every source) and seeds the KSC sequence counter from the loaded rows.
         /// </summary>
-        internal static void OnLoad(ConfigNode saveLedgerNode = null)
+        internal static void OnLoad(ConfigNode saveLedgerNode = null, bool saveHasNoParsekData = false)
         {
             Initialize();
 
@@ -842,6 +843,13 @@ namespace Parsek
             {
                 Ledger.LoadFromNode(saveLedgerNode);
                 source = "the save's GAME_STATE node";
+            }
+            else if (saveHasNoParsekData)
+            {
+                // A save with no Parsek data starts the ledger as a first install does with
+                // no ledger file: no rows, no progress seed, no take-back era.
+                Ledger.ClearForFailedLoad();
+                source = "nothing (the save has no Parsek data: empty, as on a first install)";
             }
             else
             {

@@ -1357,8 +1357,7 @@ namespace Parsek
             // the empty node KSP injects on first AddToAllGames contact is NOT data).
             // The settings layer owns what that signal MEANS - this file deliberately
             // names no UI-mode symbol.
-            bool scenarioNodePopulated =
-                node != null && (node.nodes.Count > 0 || node.values.Count > 2);
+            bool scenarioNodePopulated = PreParsekBackup.IsPopulatedParsekScenarioNode(node);
             ParsekSettingsPersistence.ApplyTo(
                 ParsekSettings.Current, scenarioNodePopulated: scenarioNodePopulated);
             // The hidden-but-kept settings (auto-record trio, autoMerge,

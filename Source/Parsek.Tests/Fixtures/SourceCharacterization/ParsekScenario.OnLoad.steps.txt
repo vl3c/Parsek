@@ -22,6 +22,7 @@ phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
 phase settings
+call PreParsekBackup.IsPopulatedParsekScenarioNode
 call ParsekSettingsPersistence.ApplyTo
 call ParsekSettings.ClampHiddenSettingsToShippingValues
 call ParsekScenario.CaptureScenarioRecorderState
@@ -203,6 +204,7 @@ phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
 phase settings
+call PreParsekBackup.IsPopulatedParsekScenarioNode
 call ParsekSettingsPersistence.ApplyTo
 call ParsekSettings.ClampHiddenSettingsToShippingValues
 call ParsekScenario.CaptureScenarioRecorderState
@@ -307,6 +309,7 @@ phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
 phase settings
+call PreParsekBackup.IsPopulatedParsekScenarioNode
 call ParsekSettingsPersistence.ApplyTo
 call ParsekSettings.ClampHiddenSettingsToShippingValues
 call ParsekScenario.CaptureScenarioRecorderState
@@ -477,6 +480,7 @@ phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
 phase settings
+call PreParsekBackup.IsPopulatedParsekScenarioNode
 call ParsekSettingsPersistence.ApplyTo
 call ParsekSettings.ClampHiddenSettingsToShippingValues
 call ParsekScenario.CaptureScenarioRecorderState
@@ -652,6 +656,7 @@ phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
 phase settings
+call PreParsekBackup.IsPopulatedParsekScenarioNode
 call ParsekSettingsPersistence.ApplyTo
 call ParsekSettings.ClampHiddenSettingsToShippingValues
 call ParsekScenario.CaptureScenarioRecorderState
@@ -839,6 +844,7 @@ phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
 phase settings
+call PreParsekBackup.IsPopulatedParsekScenarioNode
 call ParsekSettingsPersistence.ApplyTo
 call ParsekSettings.ClampHiddenSettingsToShippingValues
 call ParsekScenario.CaptureScenarioRecorderState
@@ -1010,6 +1016,7 @@ phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 phase reset-dialog
 phase settings
+call PreParsekBackup.IsPopulatedParsekScenarioNode
 call ParsekSettingsPersistence.ApplyTo
 call ParsekSettings.ClampHiddenSettingsToShippingValues
 call ParsekScenario.CaptureScenarioRecorderState
