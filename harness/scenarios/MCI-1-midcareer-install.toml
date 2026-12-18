@@ -1,6 +1,7 @@
 schema = 1
 id = "MCI-1-midcareer-install"
-# TIER = operator. AUTHORED 2026-12-18, NEVER FLOWN. Two boots, no flight, no warp: the
+# TIER = operator. LIVE-PROVEN 2026-12-18_1802 (PASS) on its first flight;
+# AUTHORED 2026-12-18. Two boots, no flight, no warp: the
 # fast-lane checklist's cheapest shape (one cold load per boot, one synchronous timeline
 # read per boot, the quit). Promote by its measured p50 after the first green flight.
 tier = "operator"

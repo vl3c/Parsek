@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 178 |
 | seam-only lanes | 679 |
-| LIVE-PROVEN date in status row | 732 |
-| no LIVE-PROVEN date | 125 |
+| LIVE-PROVEN date in status row | 735 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -110,7 +110,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
 | MAPBR | 1 | - | - | 1 | - | 1 | 1 |
 | MC | 7 | - | 3 | 4 | - | 1 | 6 |
-| MCI | 4 | - | - | 4 | - | - | - |
+| MCI | 4 | - | - | 4 | - | - | 3 |
 | MF | 1 | - | 1 | - | - | - | 1 |
 | MINE | 15 | - | 15 | - | - | - | 15 |
 | MMV | 1 | - | 1 | - | - | - | 1 |
@@ -424,7 +424,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 569 | 146 | 493 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +126 |
+| Kerbin | 569 | 146 | 496 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +126 |
 | Mun | 95 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, MRW 4, TP 4, SOI 3 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -785,8 +785,8 @@ Lanes per family (rows) per timeline operation (columns).
 | LeaveTrackingStation | 8 | RFF 6, RLH 2 |
 | PlantFlag | 8 | FLG 2, SAVE 2, CX 1, EVA 1, RLH 1, WF 1 |
 | TrackingStationRecover | 7 | RW 2, CI 1, EVA 1, L 1, RF 1, STR 1 |
-| ExitToMainMenu | 6 | LFH 1, MMV 1, PPB 1, QTM 1, RFQ 1, RVR 1 |
 | EvaSeatBoard | 5 | SEAT 4, CX 1 |
+| ExitToMainMenu | 5 | LFH 1, MMV 1, QTM 1, RFQ 1, RVR 1 |
 | CrewTransfer | 4 | CX 3, KB 1 |
 | EvaSeatLeave | 3 | SEAT 3 |
 | MenusKey | 3 | KEY 2, MRW 1 |
@@ -1839,10 +1839,10 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| MCI-1-midcareer-install | operator | preparsek-midcareer | seam | Kerbin | reload, scene-change | - | AUTHORED 2026-12-18, NEVER FLOWN. |
-| MCI-2-preinstall-save-fresh-start | operator | preparsek-midcareer-folder | seam | Kerbin | - | - | AUTHORED 2026-12-18, NEVER FLOWN. |
-| MCI-3-reinstall-gap-takeover | operator | mci-reinstall-gap | seam | Kerbin | reload, scene-change | - | AUTHORED 2026-12-18, NEVER FLOWN. |
-| MCI-4-parsek-career-upgrade | operator | mci-upgrade-career | seam | Kerbin | - | - | AUTHORED 2026-12-18, NEVER FLOWN. |
+| MCI-1-midcareer-install | operator | preparsek-midcareer | seam | Kerbin | reload, scene-change | - | LIVE-PROVEN 2026-12-18 |
+| MCI-2-preinstall-save-fresh-start | operator | preparsek-midcareer-folder | seam | Kerbin | - | - | LIVE-PROVEN 2026-12-18 |
+| MCI-3-reinstall-gap-takeover | operator | mci-reinstall-gap | seam | Kerbin | reload, scene-change | - | FLOWN ONCE 2026-12-18, PARSEK-FAIL; FIX O... |
+| MCI-4-parsek-career-upgrade | operator | mci-upgrade-career | seam | Kerbin | - | - | LIVE-PROVEN 2026-12-18 |
 
 ### MF (1)
 
@@ -1981,7 +1981,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PPB-1-untouched-career-backup | operator | preparsek-untouched-career | seam | - | - | PreParsekBackup | LIVE-PROVEN 2026-08-29 |
 | PPB-2-brandnew-career-skip | operator | preparsek-brandnew-career | seam | Kerbin | - | PreParsekBackup | LIVE-PROVEN 2026-08-29 |
 | PPB-3-backup-failure-hold | operator | preparsek-hold-career | seam | - | reload, save | - | LIVE-PROVEN 2026-11-06 |
-| PPB-4-backup-folder-hold | operator | preparsek-backup-folder | seam | Kerbin | reload, warp, scene-change | - | AUTHORED 2026-12-18, NEVER FLOWN. |
+| PPB-4-backup-folder-hold | operator | preparsek-backup-folder | seam | Kerbin | reload, warp, scene-change | - | FLOWN ONCE 2026-12-18, INVALID(seam-timeo... |
 
 ### PSP (1)
 

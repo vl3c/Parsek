@@ -1,10 +1,16 @@
 # Flight brief: the mid-career install lanes (MCI-1..MCI-4, PPB-4)
 
-Five operator lanes, all authored 2026-12-18 on branch `claude/project-thread-qxd6dp` and
-never flown. None of them flies a vessel: each is one or two cold loads at the Space
-Center on the `stock-minimal` profile. Expected wall time is about 2 to 5 minutes per lane
-(MCI-1 and MCI-3 boot KSP twice). Status rows: `docs/dev/autotest-status.md`, section
-"Committed, not yet green".
+Five operator lanes, all authored 2026-12-18 on branch `claude/project-thread-qxd6dp`.
+None of them flies a vessel: each is one or two cold loads at the Space Center on the
+`stock-minimal` profile. Expected wall time is about 2 to 5 minutes per lane (MCI-1, MCI-3
+and PPB-4 boot KSP twice). Status rows: `docs/dev/autotest-status.md`.
+
+First flights 2026-12-18 (branch head e01c6e40d): MCI-1, MCI-2 and MCI-4 PASS (now
+Live-proven). MCI-3 PARSEK-FAIL on two takeover defects (todo
+GAP-TAKEOVER-FACILITIES-NEVER-CAPTURED), fixed in C#; PPB-4 INVALID(seam-timeout) on
+`ExitToMainMenu` at the Space Center, reshaped to a relaunch. Owed: the re-flight of MCI-3
+and PPB-4 on a build that carries the fix (fly only those two ids; the provision step
+below deploys it).
 
 | Lane | Fixture | What a PASS proves |
 | --- | --- | --- |
@@ -61,7 +67,9 @@ in one call works too: put the five ids in a text file (one per line) and pass
 
 - Confirm the KSP.log of the run came from this branch's DLL: it must contain
   `Cold load starts Parsek fresh` (MCI-1, MCI-2) or `[UninstallGap]` (MCI-3, MCI-4) or
-  `Backup-folder hold` (PPB-4). A log with none of these ran another build.
+  `Backup-folder hold` (PPB-4). A log with none of these ran another build. For the MCI-3
+  re-flight, the deployed DLL must also carry the fix: grep it for the UTF-16 literal
+  `still open after` (or the UTF-8 name `ResolveGapFacilityLevels`).
 - A PARSEK-FAIL already survived the lane's one retry: report it, do not re-run it away.
 
 ## What to report back

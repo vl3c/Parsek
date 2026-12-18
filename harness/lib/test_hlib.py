@@ -11006,25 +11006,22 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "Debt left: the operator -> daily promotion call "
                                        "(the PPB-3 precedent).",
         "MCI-1-midcareer-install.toml":
-                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
-                                       "(todo MID-CAREER-INSTALL). Debt: the first flight, "
-                                       "then the operator -> daily promotion call.",
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1802 (PASS, todo MID-CAREER-INSTALL). "
+                                       "Debt left: the operator -> daily promotion call.",
         "MCI-2-preinstall-save-fresh-start.toml":
-                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
-                                       "(todo MID-CAREER-INSTALL). Debt: the first flight, "
-                                       "then the operator -> daily promotion call.",
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1804 (PASS, todo MID-CAREER-INSTALL). "
+                                       "Debt left: the operator -> daily promotion call.",
         "MCI-3-reinstall-gap-takeover.toml":
-                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
-                                       "(todo MID-CAREER-REINSTALL-GAP). Debt: the first "
-                                       "flight, then the operator -> daily promotion call.",
+                                       "tier=operator, flown once 2026-12-18: PARSEK-FAIL "
+                                       "(todo GAP-TAKEOVER-FACILITIES-NEVER-CAPTURED, fixed). "
+                                       "Debt: the re-flight, then the operator -> daily promotion call.",
         "MCI-4-parsek-career-upgrade.toml":
-                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
-                                       "(the mid-career install control). Debt: the first "
-                                       "flight, then the operator -> daily promotion call.",
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1806 (PASS, the mid-career install control). "
+                                       "Debt left: the operator -> daily promotion call.",
         "PPB-4-backup-folder-hold.toml":
-                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
-                                       "(the backup-folder hold, owner ruling 2026-12-18). "
-                                       "Debt: the first flight, then the operator -> daily "
+                                       "tier=operator, flown once 2026-12-18: INVALID(seam-timeout), "
+                                       "reshaped to a relaunch (the backup-folder hold, owner ruling "
+                                       "2026-12-18). Debt: the re-flight, then the operator -> daily "
                                        "promotion call (the PPB-3 precedent).",
         "PPB-3-backup-failure-hold.toml":
                                        "tier=operator, FLOWN GREEN 2026-11-06_1331 (PASS "

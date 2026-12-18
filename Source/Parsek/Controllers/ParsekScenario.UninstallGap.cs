@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -56,6 +58,69 @@ namespace Parsek
             if (open != null && armed == null)
                 ParsekLog.Info(UninstallGapTakeover.Tag,
                     "Resuming the open takeover the save carries: " + open.FormatSummary());
+        }
+
+        /// <summary>
+        /// The cold load's bounded retry of an uninstall gap takeover its own walk left open
+        /// (<see cref="UninstallGapTakeover.DecideRetry"/>): one ledger walk (the takeover runs
+        /// at its top, and the walk then runs the patches the open categories skipped) every
+        /// <see cref="UninstallGapTakeover.RetryIntervalSeconds"/>, at most
+        /// <see cref="UninstallGapTakeover.RetryMaxAttempts"/> times. Still open after that: one
+        /// Warn naming the open categories; the takeover stays saved open and the next load runs
+        /// it again. Stops when the game changes.
+        /// </summary>
+        private IEnumerator RetryOpenUninstallGapTakeover()
+        {
+            Game game = HighLogic.CurrentGame;
+            int attempts = 0;
+            while (true)
+            {
+                GapTakeoverRecord open = Ledger.OpenGapTakeover;
+                UninstallGapTakeover.RetryDecision decision = UninstallGapTakeover.DecideRetry(
+                    open, attempts, UninstallGapTakeover.RetryMaxAttempts, Ledger.IsHeldUnreadable);
+                if (decision == UninstallGapTakeover.RetryDecision.Done)
+                {
+                    if (attempts > 0)
+                        ParsekLog.Info(UninstallGapTakeover.Tag,
+                            "takeover retry: nothing open after " + attempts.ToString(CultureInfo.InvariantCulture)
+                            + " retry walk(s)");
+                    yield break;
+                }
+                if (decision == UninstallGapTakeover.RetryDecision.GiveUp)
+                {
+                    ParsekLog.Warn(UninstallGapTakeover.Tag,
+                        "takeover " + open.Id + " still open after " + attempts.ToString(CultureInfo.InvariantCulture)
+                        + " retry walk(s) (open=[" + open.DescribeOpenCategories() + "]): stock's state for them"
+                        + " never became readable in this scene; their patches stay skipped and the next load runs"
+                        + " the takeover again");
+                    yield break;
+                }
+                if (attempts == 0)
+                    ParsekLog.Info(UninstallGapTakeover.Tag,
+                        "takeover " + open.Id + " left open by the load's walk (open=[" + open.DescribeOpenCategories()
+                        + "]): retrying every " + UninstallGapTakeover.RetryIntervalSeconds.ToString("R", CultureInfo.InvariantCulture)
+                        + "s, at most " + UninstallGapTakeover.RetryMaxAttempts.ToString(CultureInfo.InvariantCulture) + " times");
+                yield return new WaitForSecondsRealtime(UninstallGapTakeover.RetryIntervalSeconds);
+                if (!ReferenceEquals(game, HighLogic.CurrentGame))
+                {
+                    ParsekLog.Info(UninstallGapTakeover.Tag, "takeover retry stopped: the game changed");
+                    yield break;
+                }
+                attempts++;
+                string openBefore = open.DescribeOpenCategories();
+                double currentUT;
+                bool clockReady = TryReadReadyUniverseTime(out currentUT);
+                if (clockReady && IsCurrentUtCutoffSupportedScene(HighLogic.LoadedScene))
+                    LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineIfFutureActions(
+                        currentUT, "gap-takeover-retry");
+                else
+                    LedgerOrchestrator.RecalculateAndPatch();
+                GapTakeoverRecord after = Ledger.OpenGapTakeover;
+                ParsekLog.Verbose(UninstallGapTakeover.Tag,
+                    "takeover retry walk " + attempts.ToString(CultureInfo.InvariantCulture)
+                    + ": open before=[" + openBefore + "] after=["
+                    + (after != null ? after.DescribeOpenCategories() : "none") + "]");
+            }
         }
 
         /// <summary>

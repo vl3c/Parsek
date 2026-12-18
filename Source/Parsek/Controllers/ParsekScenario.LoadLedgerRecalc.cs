@@ -429,6 +429,13 @@ namespace Parsek
             {
                 deferredSeedWalkPending = false;
             }
+
+            // An uninstall gap takeover this walk left open (a category whose stock state is
+            // not readable yet) gets a bounded retry, so it does not stay open for the scene.
+            if (UninstallGapTakeover.DecideRetry(Ledger.OpenGapTakeover, 0, UninstallGapTakeover.RetryMaxAttempts,
+                    Ledger.IsHeldUnreadable)
+                == UninstallGapTakeover.RetryDecision.Retry)
+                StartCoroutine(RetryOpenUninstallGapTakeover());
         }
 
         /// <summary>

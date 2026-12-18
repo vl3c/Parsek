@@ -68,7 +68,11 @@ committed future, and the clock reaching ResumeUT applies them again.
 Runner: `LedgerOrchestrator.EnsureUninstallGapTakeover`, called from `PrepareRecalculationWalk` after
 the pre-ledger seeds, from the contract patch (stock's contracts are loaded there) and from the
 `StrategySystem.LoadStrategies` postfix. Each category defers on its own stock readiness probe (the
-same probes the install seeds use; Verbose `deferring <category>: <reason>`), and while it is pending
+same probes the install seeds use; Verbose `deferring <category>: <reason>`). A takeover the cold
+load's deferred walk leaves open is retried by one ledger walk a second, at most
+`UninstallGapTakeover.RetryMaxAttempts` (10) times (`ParsekScenario.RetryOpenUninstallGapTakeover`,
+pure `UninstallGapTakeover.DecideRetry`); still open after that, one Warn `takeover <id> still open
+after N retry walk(s) (open=[...])` and the next load runs it again. While a category is pending
 its patch writes nothing (`UninstallGapTakeover.SkipPatchWhilePending`: tech, per-subject science,
 facilities, milestones, strategies; the contract patch returns early). "What the ledger holds at
 ResumeUT" is the effective ledger at or before ResumeUT; "named by the ledger" is any row in any state.
@@ -81,10 +85,16 @@ ResumeUT" is the effective ledger at or before ResumeUT; "named by the ledger" i
   contract on a takeover terminal row whatever the deadline and never runs a reward take-back on it.
   Contracts accepted and finished inside the gap file nothing.
 - **Tech.** One `ScienceSpending` row, cost 0, per node stock holds researched that the tech patch's
-  target set at ResumeUT lacks (no tech baseline: nothing to take over, the patch never re-locks).
+  target set at ResumeUT lacks, that set taken with every effective research row at or before
+  ResumeUT whether or not a walk has marked it affordable (the takeover runs at the walk's top, so on a
+  cold load no row is walked yet) (no tech baseline: nothing to take over, the patch never re-locks).
 - **Facilities.** One `FacilityUpgrade` row, cost 0, per facility stock holds above the ledger's level
   at ResumeUT (its latest upgrade row, else its install level, else 1). A facility below it: one Warn,
-  no row (stock has no downgrade).
+  no row (stock has no downgrade). Stock's level is its registered building's; a facility with no
+  building registered (the Space Center registers them only once its facility objects start, after
+  the load's walks; the flight scene has none) reads the `lvl` its `ProtoUpgradeable` keeps from the
+  save's `ScenarioUpgradeableFacilities` node, stock's own `ProtoUpgradeable.GetLevel` fallback
+  (`LedgerOrchestrator.ResolveGapFacilityLevels`). No facility at all, or one with neither, defers.
 - **Milestones.** One `MilestoneAchievement` row, rewards 0, per one-shot progress node complete in
   stock that neither the progress seed nor any row or captured event knows.
 - **Science subjects.** One `ScienceEarning` row per subject whose live science exceeds the subject

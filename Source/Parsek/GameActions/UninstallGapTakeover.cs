@@ -399,6 +399,43 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>What the cold load's takeover retry does next (<see cref="DecideRetry"/>).</summary>
+        internal enum RetryDecision
+        {
+            /// <summary>No takeover open, or the open one is complete: nothing to retry.</summary>
+            Done,
+            /// <summary>A category is still open: run the takeover (one ledger walk) again.</summary>
+            Retry,
+            /// <summary>Still open after the bound: stop, the next load runs it again.</summary>
+            GiveUp,
+        }
+
+        /// <summary>Attempts the cold load's takeover retry makes after the load's own walk.</summary>
+        internal const int RetryMaxAttempts = 10;
+
+        /// <summary>Seconds (real time) between two retries.</summary>
+        internal const float RetryIntervalSeconds = 1f;
+
+        /// <summary>
+        /// Pure: whether the cold load retries the open takeover after
+        /// <paramref name="attemptsDone"/> retries. Every category defers on a stock readiness
+        /// probe, and only some have a stock hook that runs the takeover again (contracts from
+        /// the contract patch, strategies from <c>StrategySystem.LoadStrategies</c>); a
+        /// category whose stock state becomes readable later in the scene, with no ledger walk
+        /// after it, would stay open (and its patch skipped) until the next load. The retry is
+        /// bounded: <see cref="RetryMaxAttempts"/> walks, then <see cref="RetryDecision.GiveUp"/>.
+        /// A ledger held unreadable is <see cref="RetryDecision.Done"/>: the takeover waits for a
+        /// build that can read it, and no walk in this session changes that.
+        /// </summary>
+        internal static RetryDecision DecideRetry(GapTakeoverRecord open, int attemptsDone, int maxAttempts,
+            bool ledgerHeldUnreadable = false)
+        {
+            // A held ledger defers the whole takeover until a build can read it; no walk here changes that.
+            if (open == null || open.Captured || ledgerHeldUnreadable)
+                return RetryDecision.Done;
+            return attemptsDone >= maxAttempts ? RetryDecision.GiveUp : RetryDecision.Retry;
+        }
+
         /// <summary>Logs the one completion line when the record's last category is captured.</summary>
         internal static void LogCompleteIfDone(GapTakeoverRecord record)
         {

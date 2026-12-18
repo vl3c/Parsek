@@ -197,10 +197,10 @@ SAMPLE_PPB4 = [
     _p("INFO", "Scenario", _HELD_SAVE),
     _p("INFO", "Scenario", _STASH),
     _p("INFO", "Scenario", _HELD_SAVE),
-    _p("INFO", "TestCommands", "exittomainmenu complete scene=MAINMENU game-loaded=false"),
-    _p("INFO", "Backup", "Backup-folder hold cleared: save='preparsek-backup-folder' reason=fresh load "
-       "from the main menu: checking the backup folder again"),
+    _p("INFO", "TestCommands", "flushandquit: saved=true game-loaded=true; quitting"),
+    RELAUNCH,
     _p("INFO", "Backup", _HOLD_ARM),
+    _p("INFO", "GameModeGate", _GATE),
     _p("INFO", "Scenario", _STASH),
     _p("INFO", "Init", _NOTICE),
     _p("INFO", "Scenario", _HELD_SAVE),
@@ -252,6 +252,9 @@ FAILURES = {
         "ownedByLedgerRow=[1-9]": [_ADOPT_OWNED],
     },
     SPEC_MCI3: {
+        "\\[UninstallGap\\] takeover gap_[0-9a-f]{12} still open after ":
+            [_p("WARN", "UninstallGap", "takeover %s still open after 10 retry walk(s) (open=[facilities]): "
+                "stock's state for them never became readable in this scene" % _GAP_ID)],
         "(?s)Gap detected: .*Gap detected: ": [SAMPLE_MCI3[0]],
         "(?s)Takeover gap_[0-9a-f]{12} armed .*Takeover gap_[0-9a-f]{12} armed ": [SAMPLE_MCI3[1]],
         "uiaction warp pressed window=timeline":
@@ -270,9 +273,13 @@ FAILURES = {
             [_p("INFO", "Backup", "Backup folder loads normally: save='preparsek-backup-folder' has the sentinel")],
         "OnSave: pre-Parsek backup folder - wrote the loaded Parsek node back verbatim \\((?!0 entries\\))":
             [_p("INFO", "Scenario", _HELD_SAVE.replace("(0 entries)", "(3 entries)"))],
-        "(?s)(?:Backup-folder hold armed: .*){3}": [_p("INFO", "Backup", _HOLD_ARM)],
-        "(?s)Backup-folder hold cleared: .*Backup-folder hold cleared: ": [SAMPLE_PPB4[8]],
-        "(?s)(?:Startup notice posted [^\\n]*This is the pre-Parsek backup.*){3}": [_p("INFO", "Init", _NOTICE)],
+        "(?s)Backup-folder hold armed: (?:(?!---- relaunch: boot 2 ).)*Backup-folder hold armed: ":
+            [_p("INFO", "Backup", _HOLD_ARM)],
+        "(?s)Startup notice posted [^\\n]*This is the pre-Parsek backup(?:(?!---- relaunch: boot 2 ).)*"
+        "Startup notice posted [^\\n]*This is the pre-Parsek backup": [_p("INFO", "Init", _NOTICE)],
+        "Backup-folder hold cleared: ":
+            [_p("INFO", "Backup", "Backup-folder hold cleared: save='preparsek-backup-folder' reason=fresh load "
+                "from the main menu: checking the backup folder again")],
     },
 }
 
@@ -333,12 +340,15 @@ SOURCE_LITERALS = (
     ("GameActions/UninstallGapTakeover.cs", "\"id={0} resumeUT={1} lastParsekSaveUT={2} captured={3} open=[{4}]\""),
     ("GameActions/UninstallGapTakeover.cs", "Tag = \"UninstallGap\""),
     ("GameActions/UninstallGapTakeover.cs", "\"takeover complete id={0} rows={1} resumeUT={2}\""),
+    ("Controllers/ParsekScenario.UninstallGap.cs", "\"takeover \" + open.Id + \" still open after \""),
     ("GameActions/UninstallGapTakeover.cs", "\"Parsek was removed and reinstalled after this point, so you can't go back to before the reinstall\""),
     ("GameActions/UninstallGapTakeover.Select.cs", "\"observed={0} filed={1} duplicates={2} skipped={3}\""),
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "\"took over \" + category + \" for \" + gap.Id + \" at ut=\""),
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "\" ids=[\" + KspStatePatcher.ComposeBoundedIdentitySample(sample, 10) + \"]\""),
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "r => r.FacilityId + \"->\" + r.ToLevel.ToString(CultureInfo.InvariantCulture)"),
-    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "result[kv.Key] = proto.facilityRefs[0].FacilityLevel + 1;"),
+    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "result[p.Id] = p.RefLevelIndex + 1;"),
+    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "result[p.Id] = FacilitiesModule.LedgerLevelFromNormalized(norm);"),
+    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "probe.SavedLvl = proto.configNode.GetValue(\"lvl\");"),
     ("UI/TimelineWindowUI.cs", "\"Warp to time not pressed: button disabled (targetUT={0:F1} reason={1})\""),
     ("UI/TimelineWindowUI.cs", "WarpToTimeRefusalButtonDisabled = \"warp-button-disabled\""),
     ("TestCommands/ParsekTestCommandAddon.UiWarp.cs", "$\"uiaction rejected reason={refusal} window={spec.Name}{detail}\""),
@@ -348,7 +358,7 @@ SOURCE_LITERALS = (
     ("TestCommands/ParsekTestCommandAddon.UiWarp.cs", "$\"uiaction warp pressed window={spec.Name} date={dateText} \""),
     ("TestCommands/TestCommandUiWarpTime.cs", "default: return \"unreachable\";"),
     ("TestCommands/ParsekTestCommandAddon.cs", "private const string Tag = \"TestCommands\";"),
-    ("TestCommands/ParsekTestCommandAddon.ExitToMainMenu.cs", "$\"exittomainmenu complete scene=MAINMENU game-loaded=false \""),
+    ("TestCommands/ParsekTestCommandAddon.cs", "flushandquit: saved="),
     ("Controllers/ParsekScenario.cs", "$\"OnSave: saving {recordings.Count} committed recordings\""),
 )
 

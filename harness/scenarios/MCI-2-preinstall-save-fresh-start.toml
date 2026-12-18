@@ -1,6 +1,7 @@
 schema = 1
 id = "MCI-2-preinstall-save-fresh-start"
-# TIER = operator. AUTHORED 2026-12-18, NEVER FLOWN. One boot: one cold load, one
+# TIER = operator. LIVE-PROVEN 2026-12-18_1804 (PASS) on its first flight;
+# AUTHORED 2026-12-18. One boot: one cold load, one
 # synchronous timeline read, the quit.
 tier = "operator"
 #

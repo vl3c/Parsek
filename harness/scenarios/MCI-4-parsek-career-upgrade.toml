@@ -1,6 +1,7 @@
 schema = 1
 id = "MCI-4-parsek-career-upgrade"
-# TIER = operator. AUTHORED 2026-12-18, NEVER FLOWN. One boot: one cold load and the quit.
+# TIER = operator. LIVE-PROVEN 2026-12-18_1806 (PASS) on its first flight;
+# AUTHORED 2026-12-18. One boot: one cold load and the quit.
 tier = "operator"
 #
 # WHAT THIS SPEC IS FOR (todo MID-CAREER-INSTALL and MID-CAREER-REINSTALL-GAP, the

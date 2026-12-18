@@ -1,6 +1,8 @@
 schema = 1
 id = "MCI-3-reinstall-gap-takeover"
-# TIER = operator. AUTHORED 2026-12-18, NEVER FLOWN. Two boots, no flight, no warp that
+# TIER = operator. AUTHORED 2026-12-18; first flight PARSEK-FAIL 2026-12-18 (todo
+# GAP-TAKEOVER-FACILITIES-NEVER-CAPTURED: facilities never captured, basicRocketry filed
+# as gap tech), fixed in C#, re-flight owed. Two boots, no flight, no warp that
 # runs: one cold load per boot, the Timeline opened, one refused warp press per boot.
 tier = "operator"
 #
@@ -97,6 +99,9 @@ forbidden = [
   "PatchTechTree: available=[0-9]+, madeAvailable=[0-9]+, madeUnavailable=[1-9]",
   "PatchFacilities: '[^']+' level [0-9]+ -> ",
   "PatchContracts: removedStale=[1-9]",
+  # The takeover never stays open: the load's walk captures every category (the facilities
+  # from the save's facility node while the Space Center's buildings are not registered).
+  "\\[UninstallGap\\] takeover gap_[0-9a-f]{12} still open after ",
   # The press never warped.
   "uiaction warp pressed window=timeline",
   "\\[Parsek\\]\\[ERROR\\]",

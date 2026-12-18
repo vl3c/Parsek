@@ -366,7 +366,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure: one <see cref="GameActionType.ScienceSpending"/> row, cost 0, per node stock
-        /// holds researched that the ledger's target set at ResumeUT lacks. A node a committed
+        /// holds researched that the ledger's target set at ResumeUT lacks (the tech patch's
+        /// target plus every effective research row at or before ResumeUT, walked or not). A node a committed
         /// row dated after the last Parsek save researches is a duplicate (owner ruling 8); one
         /// an effective row researches after the reinstall is kept researched now (owner ruling
         /// 9): its row is filed, and the timeline's later research is a purchase the walk
@@ -388,6 +389,18 @@ namespace Parsek
             var target = ledgerTargetAtResume != null
                 ? new HashSet<string>(ledgerTargetAtResume, StringComparer.Ordinal)
                 : new HashSet<string>(StringComparer.Ordinal);
+            // Every effective research row at or before ResumeUT is the ledger's, whether or not
+            // a walk has marked it affordable: the takeover runs at the top of the walk, so on a
+            // cold load no row has been walked yet and the patch's target set (which skips a row
+            // not marked affordable) lacks every node the ledger researched.
+            if (effectiveActions != null)
+                for (int i = 0; i < effectiveActions.Count; i++)
+                {
+                    GameAction a = effectiveActions[i];
+                    if (a != null && a.Type == GameActionType.ScienceSpending
+                        && !string.IsNullOrEmpty(a.NodeId) && a.UT <= gap.ResumeUT)
+                        target.Add(a.NodeId);
+                }
             var gapNamed = new HashSet<string>(StringComparer.Ordinal);
             if (ledgerActions != null)
                 for (int i = 0; i < ledgerActions.Count; i++)
