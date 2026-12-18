@@ -171,6 +171,13 @@ namespace Parsek.Tests
                 "Mission rewatch / rewind - ship flying before Parsek recorded it");
             yield return Row(RewindLauncher.FlewBeforeRecordingReason, TimelineBudget,
                 "Timeline rewind - ship flying before Parsek recorded it");
+            // Owner ruling 7 (2026-12-18): every way back to before a reinstall is refused
+            // with one reason, on the Timeline (Rewind, Fly, Warp to time) and the
+            // Recordings / Missions rows (Rewind, Re-Fly).
+            yield return Row(UninstallGapTakeover.BeforeReinstallReason, TimelineBudget,
+                "Timeline rewind / Fly / warp - before the latest reinstall");
+            yield return Row(UninstallGapTakeover.BeforeReinstallReason, RecordingsBudget,
+                "Recordings rewind / Re-Fly - before the latest reinstall");
             yield return Row(MissionsWindowUI.MissionWarpToDisabledReason(false, true, false, true, true),
                 RecordingsBudget, "Mission warp - wrong scene");
             yield return Row(MissionsWindowUI.MissionWarpToDisabledReason(true, false, false, true, true),

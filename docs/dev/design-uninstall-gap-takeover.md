@@ -1,6 +1,7 @@
 # Uninstall gap takeover: progress made while Parsek was uninstalled
 
-Status: built (todo MID-CAREER-REINSTALL-GAP, still open for open questions Q1 and Q2 in section 4).
+Status: built (todo MID-CAREER-REINSTALL-GAP, still open for Q2 / R1 in section 4; Q1 closed by owner
+ruling 7, section 3).
 Owner rulings (2026-12-18): progress made while Parsek was uninstalled is taken over at the reinstall,
 the same rule as a first install; it is adopted at the reinstall moment (ResumeUT) and nothing before
 it is rewritten; earned value is never reduced after the fact; no time-travel paradoxes; a spending
@@ -120,10 +121,31 @@ sample), and one Info `takeover <id> complete` once every category is captured.
 - **Save format (additive, no version bump).** PARSEK node key `savedAtUT`; ledger-file child
   `GAP_TAKEOVER` (0..n): `id`, `resumeUT`, `lastParsekSaveUT`, `captured`, `<category>Captured`,
   `<category>Count`; sparse GameAction key `takeover`. An older build ignores all three (R7).
-- **Rewind and Re-Fly points before ResumeUT (Q1).** Not changed. `UninstallGapTakeover.LatestResumeUT`
-  returns the latest takeover's ResumeUT (NaN when none) for the rule the owner picks.
+- **Going back to before a reinstall (owner ruling 7, 2026-12-18, closes Q1).** Blocked like going
+  back to before a first install. Every way of returning the world to a UT before the latest
+  reinstall (`Ledger.LatestReinstallUT`, the latest takeover's ResumeUT, NaN when none; pure test
+  `UninstallGapTakeover.IsBeforeReinstall`, 1 ms slack) is refused with one reason, "Parsek was
+  removed and reinstalled after this point, so you can't go back to before the reinstall"
+  (`UninstallGapTakeover.BeforeReinstallReason`), in the slot that already shows that control's
+  refusal: Rewind to Launch whose launch save (its owner's start) is dated before it
+  (`RewindLauncher.CanRewind` / `CanRewindPreFileCheck`, after the no-save check, before the
+  reasons the player can clear; `InitiateRewind` refuses again before anything is touched), the
+  career start (`InitiateRewindToCareerStart`, and `WarpToTimeController.ResolveRewindTarget` leaves
+  it and every launch save before the reinstall out), Re-Fly points dated before it
+  (`RewindInvoker.CanInvoke`, so the Recordings / Missions / Timeline Fly buttons and the test seam),
+  the Re-Fly Retry (`RevertInterceptor.RetryHandler`), and Warp to time to a date before it
+  (`WarpToTimeMath.DecideWarpPlan` -> Unreachable, the Timeline and the seam). A launch save written
+  just after the reinstall winds back its lead time no further than ResumeUT
+  (`UninstallGapTakeover.ClampWindBackToReinstall`). Each refusal logs one rate-limited Info line
+  (`refused going back to ut=... (<what>): before the latest reinstall at ut=...`). Playback is
+  untouched. A Mission Rewatch stays allowed (`allowBeforeReinstall`): it is a visit that restores the
+  save afterwards. Not covered: stock's own Load Game or F9 of a save made before the gap (not a
+  Parsek control; R8 below). With this rule the review's B1 (a ledger cut before ResumeUT failing a
+  gap-completed contract again) and B2 (zero-value takeover rows and the anonymous leak defeating
+  once-per-identity after a rewind across ResumeUT) are unreachable: both need the clock moved back
+  past the reinstall (`ReinstallGoBackGateTests`, including a defensive cell over every way back).
 
-Tests: `UninstallGapDetectorTests` (decisions, stamp writer and restamps under de-DE, arming, record
+Tests: `ReinstallGoBackGateTests` (ruling 7: every way back), `UninstallGapDetectorTests` (decisions, stamp writer and restamps under de-DE, arming, record
 round trip, patch gates, PrePass hold, R3 classifier), `UninstallGapTakeoverSelectTests` (every
 category's selection, duplicates, the Timeline text and folding), the OnLoad / OnSave step and
 characterization pins, `LoadReconcilePolicyTests`, `GameActionSaveRoundTripTests` (the `takeover`
@@ -131,7 +153,7 @@ key), and the harness builder cells.
 
 ## 4. Risks, open questions and limits
 
-- **Q1 (owner):** rewind and Re-Fly points dated before ResumeUT. Nothing is refused or changed yet.
+- **Q1 (closed, owner ruling 7):** going back to before the latest reinstall is refused (section 3).
 - **Q2 (owner):** a committed future row dated inside the gap that names what the gap also gained (the
   save was behind its committed timeline when Parsek was removed). Today the committed row stands, the
   gap's copy is not taken over, and each category logs one Verbose line counting such duplicates.

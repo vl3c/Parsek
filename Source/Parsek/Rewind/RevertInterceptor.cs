@@ -290,6 +290,18 @@ namespace Parsek
                 return;
             }
 
+            // The reinstall gate (owner ruling 7) is also read by StartInvoke after the teardown;
+            // check it first for the same reason. A gap load closes every session, so only an
+            // injected fixture reaches this.
+            if (RewindLauncher.IsBeforeLatestReinstall(rp.UT, "re-fly retry rp=" + rpId))
+            {
+                ParsekLog.Warn(SessionTag,
+                    $"RetryHandler: rp={rpId} is dated before the latest reinstall - refusing retry, " +
+                    $"session sess={oldSessionId} kept");
+                ReFlyRevertDialog.ClearLock();
+                return;
+            }
+
             ParsekLog.Info(SessionTag,
                 $"End reason=retry sess={oldSessionId} rp={rpId} slot={slot.SlotIndex} target={target}");
 

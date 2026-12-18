@@ -62,7 +62,8 @@ namespace Parsek
             double currentUT = SafeCurrentUT();
             RewindTarget target = ResolveRewindTarget(targetUT, out bool landsAtStart);
             return WarpToTimeMath.DecideWarpPlan(
-                targetUT, currentUT, inFlight, target.Kind != RewindTargetKind.None, landsAtStart);
+                targetUT, currentUT, inFlight, target.Kind != RewindTargetKind.None, landsAtStart,
+                Ledger.LatestReinstallUT);
         }
 
         /// <summary>Entry point from the Timeline "Warp to time" button.</summary>
@@ -73,7 +74,8 @@ namespace Parsek
             double currentUT = SafeCurrentUT();
             RewindTarget target = ResolveRewindTarget(targetUT, out bool landsAtStart);
             var plan = WarpToTimeMath.DecideWarpPlan(
-                targetUT, currentUT, inFlight, target.Kind != RewindTargetKind.None, landsAtStart);
+                targetUT, currentUT, inFlight, target.Kind != RewindTargetKind.None, landsAtStart,
+                Ledger.LatestReinstallUT);
 
             ParsekLog.Info(Tag, string.Format(IC,
                 "RequestWarp: input Y{0} D{1} {2}:{3:00} -> targetUT={4:F1} currentUT={5:F1} " +
@@ -117,7 +119,8 @@ namespace Parsek
             RewindTarget target = ResolveRewindTarget(targetUT, out bool landsAtStart);
             var plan = WarpToTimeMath.DecideWarpPlan(
                 targetUT, currentUT, inFlight: false,
-                target.Kind != RewindTargetKind.None, landsAtStart);
+                target.Kind != RewindTargetKind.None, landsAtStart,
+                Ledger.LatestReinstallUT);
 
             ParsekLog.Info(Tag, string.Format(IC,
                 "ExecuteAtKsc: Y{0} D{1} {2}:{3:00} -> targetUT={4:F1} currentUT={5:F1} " +
@@ -166,8 +169,14 @@ namespace Parsek
             var startUTs = new List<double>();
             var labels = new List<string>();
 
+            // Owner ruling 7: no rewind target lies before the save's latest reinstall (the
+            // career start always does when there is one).
+            double latestResumeUT = Ledger.LatestReinstallUT;
+            int beforeReinstall = 0;
+
             int supersedeCount = ParsekScenario.Instance?.RecordingSupersedes?.Count ?? 0;
-            if (supersedeCount == 0 && CareerStartSnapshot.Exists())
+            if (supersedeCount == 0 && CareerStartSnapshot.Exists()
+                && !UninstallGapTakeover.IsBeforeReinstall(0.0, latestResumeUT))
             {
                 kinds.Add(RewindTargetKind.CareerStart);
                 ownerIds.Add(null);
@@ -191,12 +200,23 @@ namespace Parsek
                 }
                 foreach (var ownerRec in owners.Values)
                 {
+                    if (UninstallGapTakeover.IsBeforeReinstall(ownerRec.StartUT, latestResumeUT))
+                    {
+                        beforeReinstall++;
+                        continue;
+                    }
                     kinds.Add(RewindTargetKind.Launch);
                     ownerIds.Add(ownerRec.RecordingId);
                     startUTs.Add(ownerRec.StartUT);
                     labels.Add(ownerRec.VesselName);
                 }
             }
+
+            if (beforeReinstall > 0)
+                ParsekLog.VerboseRateLimited(Tag, "rewind-target-before-reinstall",
+                    string.Format(IC,
+                        "ResolveRewindTarget: left out {0} launch save(s) dated before the latest reinstall at ut={1}",
+                        beforeReinstall, latestResumeUT.ToString("R", IC)));
 
             if (startUTs.Count == 0)
                 return RewindTarget.None;

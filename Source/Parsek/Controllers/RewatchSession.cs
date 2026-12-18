@@ -430,7 +430,10 @@ namespace Parsek
             if (owner != null)
             {
                 string reason;
-                inputs.CanRewind = RewindLauncher.CanRewind(owner, out reason, isRecording: false);
+                // A rewatch is a visit that puts the save back afterwards, so a launch from before a
+                // reinstall stays watchable (owner ruling 7, 2026-12-18).
+                inputs.CanRewind = RewindLauncher.CanRewind(owner, out reason, isRecording: false,
+                    allowBeforeReinstall: true);
                 inputs.CanRewindReason = reason;
             }
             else
@@ -575,7 +578,7 @@ namespace Parsek
             ownSceneLoadExpected = GameScenes.SPACECENTER.ToString();
             try
             {
-                loaded = RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced);
+                loaded = RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced, allowBeforeReinstall: true);
             }
             catch (Exception ex)
             {

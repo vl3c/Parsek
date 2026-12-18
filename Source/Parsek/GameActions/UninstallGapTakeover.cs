@@ -241,9 +241,49 @@ namespace Parsek
         internal const string RowKey = GameAction.TakeoverIdKey;
 
         /// <summary>
+        /// The refusal of every way back to a UT before the latest reinstall (owner ruling 7,
+        /// 2026-12-18: going back to before a reinstall is blocked, as before a first install).
+        /// Shown in the existing greyed-reason slots (Rewind, Re-Fly Fly, Warp to time) and the
+        /// seams' refusals; constant so it fits the Timeline strip (<c>DisabledReasonWordingTests</c>).
+        /// </summary>
+        internal const string BeforeReinstallReason =
+            "Parsek was removed and reinstalled after this point, so you can't go back to before the reinstall";
+
+        /// <summary>Slack for a UT read back from a save at the reinstall moment itself.</summary>
+        internal const double BeforeReinstallToleranceSeconds = 0.001;
+
+        /// <summary>
+        /// Pure: true when <paramref name="targetUT"/> lies before the latest reinstall moment
+        /// (<paramref name="latestResumeUT"/>, NaN when Parsek never saw a gap). A target at the
+        /// reinstall or later, an unknown target and a save with no gap are not refused.
+        /// </summary>
+        internal static bool IsBeforeReinstall(double targetUT, double latestResumeUT)
+        {
+            if (double.IsNaN(latestResumeUT) || double.IsInfinity(latestResumeUT)
+                || double.IsNaN(targetUT) || double.IsInfinity(targetUT))
+                return false;
+            return targetUT < latestResumeUT - BeforeReinstallToleranceSeconds;
+        }
+
+        /// <summary>
+        /// Pure: the lead-time wind-back of a launch save never lands before the reinstall it
+        /// was written after. A save written at or after <paramref name="latestResumeUT"/> winds
+        /// back no further than it; any other save (and a save with no gap) keeps
+        /// <paramref name="woundBackUT"/>.
+        /// </summary>
+        internal static double ClampWindBackToReinstall(double woundBackUT, double saveOwnUT, double latestResumeUT)
+        {
+            if (double.IsNaN(latestResumeUT) || double.IsInfinity(latestResumeUT)
+                || double.IsNaN(saveOwnUT) || double.IsNaN(woundBackUT))
+                return woundBackUT;
+            if (saveOwnUT < latestResumeUT - BeforeReinstallToleranceSeconds)
+                return woundBackUT;
+            return woundBackUT < latestResumeUT ? Math.Min(saveOwnUT, latestResumeUT) : woundBackUT;
+        }
+
+        /// <summary>
         /// Pure: the latest reinstall moment of the save's gaps, or NaN when Parsek never saw a
-        /// gap. A rewind / Re-Fly refusal for points made before it reads this (open question
-        /// Q1: a point from before the reinstall sees the gap's progress as committed future).
+        /// gap. Every way back in time refuses a target before it (<see cref="IsBeforeReinstall"/>).
         /// </summary>
         internal static double LatestResumeUT(IReadOnlyList<GapTakeoverRecord> records)
         {

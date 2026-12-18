@@ -155,6 +155,13 @@ namespace Parsek
         internal static GapTakeoverRecord OpenGapTakeover => UninstallGapTakeover.FindOpen(gapTakeovers);
 
         /// <summary>
+        /// The save's latest reinstall moment (NaN when Parsek never saw a gap): every way back
+        /// in time refuses a target before it (owner ruling 7,
+        /// <see cref="UninstallGapTakeover.IsBeforeReinstall"/>).
+        /// </summary>
+        internal static double LatestReinstallUT => UninstallGapTakeover.LatestResumeUT(gapTakeovers);
+
+        /// <summary>
         /// Arms a new gap takeover. A takeover still open from an earlier gap is closed first:
         /// what it did not take over yet is in the save the new gap's takeover reads.
         /// </summary>

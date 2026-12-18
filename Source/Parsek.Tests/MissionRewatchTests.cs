@@ -1932,7 +1932,7 @@ namespace Parsek.Tests
             string src = ReadSource("Controllers", "RewatchSession.cs");
             int start = src.IndexOf("internal static bool TryStart(", StringComparison.Ordinal);
             int token = src.IndexOf("ownSceneLoadExpected = GameScenes.SPACECENTER.ToString();", start, StringComparison.Ordinal);
-            int rewind = src.IndexOf("RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced)", start, StringComparison.Ordinal);
+            int rewind = src.IndexOf("RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced, allowBeforeReinstall: true)", start, StringComparison.Ordinal);
             int clear = src.IndexOf("ownSceneLoadExpected = null;", rewind, StringComparison.Ordinal);
             int refused = src.IndexOf("if (!loaded)", rewind, StringComparison.Ordinal);
             Assert.True(start > 0 && token > start && rewind > token && clear > rewind && refused > clear);
@@ -1943,7 +1943,7 @@ namespace Parsek.Tests
         {
             string src = ReadSource("Controllers", "RewatchSession.cs");
             int start = src.IndexOf("internal static bool TryStart(", StringComparison.Ordinal);
-            int rewind = src.IndexOf("RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced)", start, StringComparison.Ordinal);
+            int rewind = src.IndexOf("RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced, allowBeforeReinstall: true)", start, StringComparison.Ordinal);
             int refused = src.IndexOf("if (!loaded)", rewind, StringComparison.Ordinal);
             int gate = src.IndexOf("if (ShouldPostRewindRefusedMessage(damagedSaveAnnounced))", refused, StringComparison.Ordinal);
             int post = src.IndexOf("ParsekLog.ScreenMessage(RewindRefusedMessage, 5f);", gate, StringComparison.Ordinal);

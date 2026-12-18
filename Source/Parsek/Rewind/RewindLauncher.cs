@@ -232,17 +232,63 @@ namespace Parsek
         /// </summary>
         internal static bool CanRewind(Recording rec, out string reason, bool isRecording)
         {
+            return CanRewind(rec, out reason, isRecording, allowBeforeReinstall: false);
+        }
+
+        /// <summary>
+        /// <see cref="CanRewind(Recording, out string, bool)"/>; <paramref name="allowBeforeReinstall"/>
+        /// is true only for a Mission Rewatch, a visit that puts the save back afterwards, so it
+        /// may show a launch from before a reinstall (owner ruling 7, 2026-12-18).
+        /// </summary>
+        internal static bool CanRewind(Recording rec, out string reason, bool isRecording, bool allowBeforeReinstall)
+        {
             string resolvedSave = RecordingStore.GetRewindSaveFileName(rec);
             // Read only when no save resolves: the table calls this per frame for rows that have one.
             bool flewBeforeRecording = string.IsNullOrEmpty(resolvedSave)
                 && LineStartedWithoutLaunch(rec, RecordingStore.CommittedTrees);
-            if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording, flewBeforeRecording))
+            bool beforeReinstall = !allowBeforeReinstall && !string.IsNullOrEmpty(resolvedSave)
+                && IsLaunchRewindBeforeReinstall(rec);
+            if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording, flewBeforeRecording, beforeReinstall))
                 return false;
 
             // The stored save is <name>.sfs.gz or, written before compression or by the plain
             // fallback, <name>.sfs.
             bool saveExists = RecordingPaths.ResolveRewindSavePath(resolvedSave) != null;
-            return CanRewindWithResolvedSaveState(resolvedSave, saveExists, out reason, isRecording);
+            return CanRewindWithResolvedSaveState(resolvedSave, saveExists, out reason, isRecording, beforeReinstall);
+        }
+
+        /// <summary>
+        /// <see cref="UninstallGapTakeover.IsBeforeReinstall"/> against the loaded save's latest
+        /// reinstall (<see cref="Ledger.LatestReinstallUT"/>). Logs the refusal rate-limited per
+        /// <paramref name="what"/>, because the UI gates read it every frame. Every way back in
+        /// time (Rewind to Launch, Re-Fly, its Retry, the career start) asks this.
+        /// </summary>
+        internal static bool IsBeforeLatestReinstall(double targetUT, string what)
+        {
+            double latest = Ledger.LatestReinstallUT;
+            bool before = UninstallGapTakeover.IsBeforeReinstall(targetUT, latest);
+            if (before)
+                ParsekLog.InfoRateLimited(UninstallGapTakeover.Tag, "before-reinstall|" + (what ?? "(none)"),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "refused going back to ut={0} ({1}): before the latest reinstall at ut={2}",
+                        targetUT.ToString("R", CultureInfo.InvariantCulture), what ?? "(none)",
+                        latest.ToString("R", CultureInfo.InvariantCulture)));
+            return before;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="rec"/>'s launch save (its rewind owner's, dated at the owner's
+        /// start) lies before the save's latest reinstall: going back there is refused like going
+        /// back to before a first install (owner ruling 7, 2026-12-18;
+        /// <see cref="UninstallGapTakeover.BeforeReinstallReason"/>). False with no gap.
+        /// </summary>
+        internal static bool IsLaunchRewindBeforeReinstall(Recording rec)
+        {
+            Recording owner = RecordingStore.GetRewindRecording(rec);
+            if (owner == null)
+                return false;
+            return IsBeforeLatestReinstall(owner.StartUT,
+                "rewind-to-launch rec=" + (owner.RecordingId ?? "(none)"));
         }
 
         /// <summary>
@@ -250,9 +296,10 @@ namespace Parsek
         /// existence have already been computed by the caller.
         /// </summary>
         internal static bool CanRewindWithResolvedSaveState(
-            string resolvedSave, bool saveExists, out string reason, bool isRecording)
+            string resolvedSave, bool saveExists, out string reason, bool isRecording,
+            bool beforeReinstall = false)
         {
-            if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording))
+            if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording, false, beforeReinstall))
                 return false;
 
             if (!saveExists)
@@ -350,7 +397,7 @@ namespace Parsek
         }
 
         internal static bool CanRewindPreFileCheck(string resolvedSave, out string reason, bool isRecording,
-            bool flewBeforeRecording = false)
+            bool flewBeforeRecording = false, bool beforeReinstall = false)
         {
             if (CameraDroneIdentity.Exists)
             {
@@ -369,6 +416,14 @@ namespace Parsek
             {
                 reason = flewBeforeRecording ? FlewBeforeRecordingReason : NoRewindSaveReason;
                 // Per-frame logging removed (was 3.7% of all log output); reason returned to caller
+                return false;
+            }
+
+            // A launch save dated before the latest reinstall: going back there is refused for
+            // good (owner ruling 7), so it comes before the reasons the player can clear.
+            if (beforeReinstall)
+            {
+                reason = UninstallGapTakeover.BeforeReinstallReason;
                 return false;
             }
 
@@ -520,7 +575,26 @@ namespace Parsek
         /// </summary>
         internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced)
         {
+            return InitiateRewind(rec, out damagedSaveAnnounced, allowBeforeReinstall: false);
+        }
+
+        /// <summary>
+        /// <see cref="InitiateRewind(Recording, out bool)"/>; <paramref name="allowBeforeReinstall"/>
+        /// is true only for a Mission Rewatch (a visit that puts the save back afterwards). Any
+        /// other rewind to a launch save dated before the latest reinstall is refused here too,
+        /// whatever gate the caller read (owner ruling 7).
+        /// </summary>
+        internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced, bool allowBeforeReinstall)
+        {
             damagedSaveAnnounced = false;
+            if (!allowBeforeReinstall && rec != null && IsLaunchRewindBeforeReinstall(rec))
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Warn("Rewind",
+                        $"InitiateRewind refused for '{rec.VesselName}' (id={rec.RecordingId}): " +
+                        "its launch save is dated before the latest reinstall");
+                return false;
+            }
             // Resolve the rewind save owner — may be the tree root for branch recordings.
             // All save-related fields (filename, resources, UT) come from the owner,
             // since the quicksave was captured at the owner's launch.
@@ -866,6 +940,15 @@ namespace Parsek
                 return false;
             }
 
+            // The career start lies before every reinstall (owner ruling 7).
+            if (IsBeforeLatestReinstall(0.0, "warp-to-game-start"))
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Warn("Rewind",
+                        "InitiateRewindToCareerStart refused: the career start lies before the latest reinstall");
+                return false;
+            }
+
             int supersedeCount = scenario?.RecordingSupersedes?.Count ?? 0;
             if (supersedeCount > 0)
             {
@@ -1103,6 +1186,15 @@ namespace Parsek
             {
                 saveOwnUT = ut;
                 double newUT = Math.Max(0, ut - leadTime);
+                // A launch save written after a reinstall never winds back to before it (owner
+                // ruling 7); an older save (a Mission Rewatch's) keeps the plain wind-back.
+                double clamped = UninstallGapTakeover.ClampWindBackToReinstall(
+                    newUT, ut, Ledger.LatestReinstallUT);
+                if (clamped != newUT && !RecordingStore.SuppressLogging)
+                    ParsekLog.Info("Rewind",
+                        $"UT wind-back held at the latest reinstall: {newUT.ToString("R", CultureInfo.InvariantCulture)} -> " +
+                        $"{clamped.ToString("R", CultureInfo.InvariantCulture)}");
+                newUT = clamped;
                 adjustedUT = newUT;
                 flightState.SetValue("UT", newUT.ToString("R", CultureInfo.InvariantCulture));
                 if (!RecordingStore.SuppressLogging)
