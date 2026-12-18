@@ -614,6 +614,10 @@ namespace Parsek.Logistics
             if (reject != null)
                 return reject;
 
+            // Repeated docks at one vessel (todo A7): grouped and logged; nothing reads
+            // the visits yet.
+            GroupVisits(built, CollectVisitMining(tree, ordered), logMode);
+
             bool midTreeDockedOrigin = ResolveMidTreeDockedOrigin(built, originRec, tree, logMode);
             int stopStartIndex = midTreeDockedOrigin ? 1 : 0;
 
