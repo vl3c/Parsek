@@ -41,12 +41,25 @@ namespace Parsek.Logistics
     /// start. Walking the windows at and after the start in dock order, every
     /// delivery is cut to what the start depot loaded plus what later stops
     /// loaded (and, from Step C, what was plausibly harvested) and has not been
-    /// delivered yet, drawing the start depot's load first. It never invents
-    /// cargo: each delivered unit is at most the recorded delivery and at most
-    /// what was witnessed coming aboard after the start. Resources match by
-    /// name, stored parts by payload kind key
+    /// delivered yet. A stop start draws the start depot's witnessed load first
+    /// (<see cref="RouteProvenanceDrawOrder.OriginFirst"/>); a Default depot
+    /// origin, whose pool is everything aboard at its first stop, draws it last
+    /// (<see cref="RouteProvenanceDrawOrder.OriginLast"/>), so cargo a stop
+    /// loaded (and is debited for there) is never charged to the depot as well.
+    /// It never invents cargo: each delivered unit is at most the recorded
+    /// delivery and at most what was witnessed coming aboard after the start.
+    /// Resources match by name, stored parts by payload kind key
     /// (<see cref="InventoryPayloadItem.IdentityHash"/>). Pure.
     /// </summary>
+    internal enum RouteProvenanceDrawOrder
+    {
+        /// <summary>The origin pool first, then later loads and harvest (the stop start, R2).</summary>
+        OriginFirst,
+        /// <summary>Later loads and harvest first, the origin pool only for the rest
+        /// (the Default depot origin, whose pool is a convention, not a witnessed load).</summary>
+        OriginLast
+    }
+
     internal static class RouteProvenanceClamp
     {
         /// <summary>The amount below which a resource entry counts as zero; the
@@ -57,8 +70,10 @@ namespace Parsek.Logistics
         internal static RouteProvenanceClampResult Apply(
             Dictionary<string, double> originLoad,
             List<InventoryPayloadItem> originInventoryLoad,
-            IList<RouteProvenanceClampStop> stops)
+            IList<RouteProvenanceClampStop> stops,
+            RouteProvenanceDrawOrder order = RouteProvenanceDrawOrder.OriginFirst)
         {
+            bool originFirst = order == RouteProvenanceDrawOrder.OriginFirst;
             int count = stops?.Count ?? 0;
             var result = new RouteProvenanceClampResult
             {
@@ -88,9 +103,11 @@ namespace Parsek.Logistics
                 AddParts(otherParts, null, stop?.InventoryLoad);
 
                 result.Deliveries.Add(ClampResources(
-                    stop?.Delivery, originPool, otherPool, result.OriginDraw, ref reduced, ref dropped));
+                    stop?.Delivery, originPool, otherPool, result.OriginDraw, originFirst,
+                    ref reduced, ref dropped));
                 result.InventoryDeliveries.Add(ClampParts(
-                    stop?.InventoryDelivery, originParts, otherParts, originPartsDrawn, ref reduced, ref dropped));
+                    stop?.InventoryDelivery, originParts, otherParts, originPartsDrawn, originFirst,
+                    ref reduced, ref dropped));
             }
 
             var drawnNames = new List<string>(originPartsDrawn.Keys);
@@ -114,6 +131,7 @@ namespace Parsek.Logistics
             Dictionary<string, double> originPool,
             Dictionary<string, double> otherPool,
             Dictionary<string, double> originDraw,
+            bool originFirst,
             ref int reduced,
             ref int dropped)
         {
@@ -130,9 +148,19 @@ namespace Parsek.Logistics
                 if (!(wanted > 0.0))
                     continue;
 
-                double fromOrigin = Math.Min(wanted, Pool(originPool, name));
+                double fromOrigin;
+                double fromOther;
+                if (originFirst)
+                {
+                    fromOrigin = Math.Min(wanted, Pool(originPool, name));
+                    fromOther = Math.Min(wanted - fromOrigin, Pool(otherPool, name));
+                }
+                else
+                {
+                    fromOther = Math.Min(wanted, Pool(otherPool, name));
+                    fromOrigin = Math.Min(wanted - fromOther, Pool(originPool, name));
+                }
                 originPool[name] = Pool(originPool, name) - fromOrigin;
-                double fromOther = Math.Min(wanted - fromOrigin, Pool(otherPool, name));
                 otherPool[name] = Pool(otherPool, name) - fromOther;
                 double kept = fromOrigin + fromOther;
 
@@ -163,6 +191,7 @@ namespace Parsek.Logistics
             Dictionary<string, int> originParts,
             Dictionary<string, int> otherParts,
             Dictionary<string, int> originPartsDrawn,
+            bool originFirst,
             ref int reduced,
             ref int dropped)
         {
@@ -178,10 +207,20 @@ namespace Parsek.Logistics
                 string kind = item.IdentityHash;
 
                 originParts.TryGetValue(kind, out int originHave);
-                int fromOrigin = Math.Min(item.Quantity, originHave);
-                originParts[kind] = originHave - fromOrigin;
                 otherParts.TryGetValue(kind, out int otherHave);
-                int fromOther = Math.Min(item.Quantity - fromOrigin, otherHave);
+                int fromOrigin;
+                int fromOther;
+                if (originFirst)
+                {
+                    fromOrigin = Math.Min(item.Quantity, originHave);
+                    fromOther = Math.Min(item.Quantity - fromOrigin, otherHave);
+                }
+                else
+                {
+                    fromOther = Math.Min(item.Quantity, otherHave);
+                    fromOrigin = Math.Min(item.Quantity - fromOther, originHave);
+                }
+                originParts[kind] = originHave - fromOrigin;
                 otherParts[kind] = otherHave - fromOther;
                 int kept = fromOrigin + fromOther;
 
