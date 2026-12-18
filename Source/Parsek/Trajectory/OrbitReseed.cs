@@ -482,11 +482,18 @@ namespace Parsek
             return false;
         }
 
-        private static int FindGapGlideSection(List<TrackSection> sections, double ut)
+        /// <summary>
+        /// The section a recorded sample belongs to. A section's last frame sits at its
+        /// <c>endUT</c>, which the strict lookup treats as exclusive for every section but the
+        /// last: with a hole after the section that frame would belong to no section, so its
+        /// own section is found by the end-inclusive boundary lookup. At a shared contiguous
+        /// boundary the strict answer (the later section) still wins.
+        /// </summary>
+        internal static int FindGapGlideSection(List<TrackSection> sections, double ut)
         {
             return sections == null || sections.Count == 0
                 ? -1
-                : TrajectoryMath.FindTrackSectionForUT(sections, ut);
+                : TrajectoryMath.FindTrackSectionForUTWithBoundaryEpsilon(sections, ut);
         }
 
         private static bool IsGapGlidePartner(
@@ -521,7 +528,9 @@ namespace Parsek
             sampleIsTail = false;
             if (sections != null && sections.Count > 0)
             {
-                int sectionIndex = TrajectoryMath.FindTrackSectionForUT(sections, sample.ut);
+                // The same lookup the pair uses, so a Relative section's last frame before a
+                // hole is refused here rather than paired as body-fixed coordinates.
+                int sectionIndex = FindGapGlideSection(sections, sample.ut);
                 if (sectionIndex >= 0 && sections[sectionIndex].referenceFrame == ReferenceFrame.Relative)
                 {
                     declineReason = DeclinePairRelativeSection;

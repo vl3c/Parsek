@@ -322,7 +322,7 @@ namespace Parsek
                     for (int hi = 0; hi < overlapHeadUtBuffer.Count; hi++)
                     {
                         var (cycle, headUT) = overlapHeadUtBuffer[hi];
-                        if (DrawOneOverlapInstanceMarker(kvp.Key, committed, headUT, cycle))
+                        if (DrawOneOverlapInstanceMarker(kvp.Key, committed, headUT, cycle, currentUT))
                             instancesDrawn++;
                     }
                     summary.Drawn += instancesDrawn;
@@ -366,7 +366,7 @@ namespace Parsek
                         currentUT, flight.Engine.CurrentLoopUnits,
                         out double boundarySecondaryUT, out long boundarySecondaryCycle)
                     && DrawOneOverlapInstanceMarker(
-                        kvp.Key, committed, boundarySecondaryUT, boundarySecondaryCycle))
+                        kvp.Key, committed, boundarySecondaryUT, boundarySecondaryCycle, currentUT))
                 {
                     summary.Drawn++;
                 }
@@ -832,7 +832,8 @@ namespace Parsek
         /// label is the shared mission name for all N (they ARE the same mission).
         /// </summary>
         private bool DrawOneOverlapInstanceMarker(
-            int recordingIndex, IReadOnlyList<Recording> committed, double headUT, long cycle)
+            int recordingIndex, IReadOnlyList<Recording> committed, double headUT, long cycle,
+            double currentUT)
         {
             if (committed == null || recordingIndex < 0 || recordingIndex >= committed.Count)
                 return false;
@@ -851,20 +852,26 @@ namespace Parsek
                 return false;
             }
 
-            // Body-fixed head for the instance; skip on failure (out-of-window / between legs),
-            // except where the resolver lets a refusal ride the line (an orbit checkpoint stretch
-            // the polyline draws through its conic gap fill). The instance always rides.
-            if (!TryComputeGhostWorldPosition(
-                    recordingIndex, committed, headUT, out Vector3 markerPos,
-                    out GhostMapPlacementResolver.PlacementRefusal refusal)
-                && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(refusal, true))
+            // Body-fixed head for the instance at its own head UT, turned back by the copy's own
+            // loop offset as the Tracking Station's overlap marker turns it; skip on failure
+            // (out-of-window / between legs), except where the resolver lets a refusal ride the
+            // line (an orbit checkpoint stretch the polyline draws through its conic gap fill).
+            // The instance always rides.
+            if (!mapMarkerCachedIndices.TryGetValue(recordingIndex, out int cachedIdx))
+                cachedIdx = -1;
+            bool placed = TryResolveOverlapInstanceHead(
+                placementResolver, committed, recordingIndex, headUT, currentUT,
+                flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache, ref cachedIdx,
+                out GhostMapPlacementResolver.GhostMapPlacement placement);
+            mapMarkerCachedIndices[recordingIndex] = cachedIdx;
+            if (!placed
+                && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(placement.Refusal, true))
                 return false;
 
             // Ride the SINGLE shared polyline at this instance's head; never draw off-line.
             if (!Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
-                    rec.RecordingId, headUT, out Vector3 onLinePos))
+                    rec.RecordingId, headUT, out Vector3 markerPos))
                 return false;
-            markerPos = onLinePos;
 
             // Per-instance key (hover-collision fix): distinct keys, identical labels are fine
             // (MapMarkerRenderer keys hover/sticky on markerKey, not the label).
@@ -889,6 +896,40 @@ namespace Parsek
                         label, cycle, MapRenderTrace.FormatVector3(markerPos)));
 
             return true;
+        }
+
+        /// <summary>
+        /// The head placement of one per-launch overlap copy: the plain-icon resolver at the
+        /// copy's own <paramref name="headUT"/>, with the copy's loop turn-back
+        /// (<see cref="GhostPlaybackLogic.ResolveSampleLoopTurnBack"/>: offset
+        /// <c>liveUT - headUT</c> over the replay set's bodies), the call the Tracking Station's
+        /// overlap marker makes, so a looped ground-ending predicted tail is turned with the
+        /// planet in both scenes. Pure apart from the resolver's body reads.
+        /// </summary>
+        internal static bool TryResolveOverlapInstanceHead(
+            GhostMapPlacementResolver resolver,
+            IReadOnlyList<Recording> committed,
+            int recordingIndex,
+            double headUT,
+            double liveUT,
+            GhostPlaybackLogic.LoopUnitSet units,
+            LoopTurnBackBodiesCache turnBackCache,
+            ref int cachedIndex,
+            out GhostMapPlacementResolver.GhostMapPlacement placement)
+        {
+            placement = default(GhostMapPlacementResolver.GhostMapPlacement);
+            Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count
+                ? committed[recordingIndex]
+                : null;
+            if (resolver == null || rec == null)
+            {
+                placement.Refusal = GhostMapPlacementResolver.PlacementRefusal.RecordingNull;
+                return false;
+            }
+            LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                recordingIndex, liveUT, headUT, committed, units, turnBackCache);
+            return resolver.TryResolve(
+                rec, recordingIndex, headUT, 0.0, ref cachedIndex, out placement, turnBack);
         }
 
         /// <summary>

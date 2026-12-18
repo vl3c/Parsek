@@ -67,6 +67,12 @@ namespace Parsek
         // atoms (they are not independently selectable). Used by MissionIntervalSelection.
         public string OwnerHeadId;
 
+        // The legs this vessel's run walked, in order (shared by every interval of one run): the
+        // continuation walk from OwnerHeadId, stopped at a leg an earlier run already took (a
+        // Dock / Board merge reached second). Null on roster atoms and on nodes built outside
+        // BuildNode (gallery mocks). The Profile reads a row's recordings from it.
+        public IReadOnlyList<string> RunLegIds;
+
         // True when this node is an independently selectable interval / branch (every node except
         // a roster atom). The interval-level Missions selection (start-trim, branch keep/drop)
         // toggles these by HeadLegId; atoms carry no checkbox.
@@ -199,6 +205,8 @@ namespace Parsek
                 cur = MissionThroughLineBuilder.ContinuationSuccessor(s, leg);
             }
             MissionLeg lastLeg = run[run.Count - 1];
+            var runLegIds = new List<string>(run.Count);
+            for (int r = 0; r < run.Count; r++) runLegIds.Add(run[r].RecordingId);
             double runStart = headLeg.StartUT;
             double runEnd = lastLeg.EndUT;
             double runRecordedEnd = RunRecordedEndUT(run);
@@ -376,6 +384,7 @@ namespace Parsek
                     // All structural intervals of this physical vessel share the through-line head
                     // so the selection can derive ONE render window per vessel from them.
                     OwnerHeadId = headLegId,
+                    RunLegIds = runLegIds,
                     // Person-ness is a property of the RUN (the head leg), not of the interval:
                     // BuildIntervalLeg nulls EvaCrewName past the first interval, so the head is
                     // the only reliable source.

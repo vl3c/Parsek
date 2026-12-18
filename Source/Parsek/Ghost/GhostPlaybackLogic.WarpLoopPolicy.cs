@@ -301,6 +301,40 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether a ghost hidden by the distance LOD keeps its loaded model (hidden, not
+        /// positioned) instead of unloading it, because the warp exemption lifted its hide
+        /// within the last <see cref="GhostPlayback.WarpExemptGhostKeepLoadedSeconds"/> real
+        /// seconds. Without it a far orbital ghost is unloaded every time warp falls to 1x and
+        /// rebuilt (several ms in the spawn phase) every time warp passes 1x again. The held
+        /// state is the one the flight-view warp hide already leaves (mesh loaded and
+        /// deactivated, playback catching up when it is drawn again). Overlap ghosts are left
+        /// to their own unload. Pure.
+        /// </summary>
+        internal static bool ShouldKeepWarpExemptGhostLoaded(
+            bool overlapGhost, bool hasLoadedVisuals, float lastWarpExemptRealtime, float nowRealtime)
+        {
+            if (overlapGhost || !hasLoadedVisuals)
+                return false;
+            if (float.IsNaN(lastWarpExemptRealtime) || float.IsNaN(nowRealtime))
+                return false;
+            float sinceExempt = nowRealtime - lastWarpExemptRealtime;
+            return sinceExempt >= 0f
+                && sinceExempt <= (float)GhostPlayback.WarpExemptGhostKeepLoadedSeconds;
+        }
+
+        internal static string FormatWarpExemptKeepLoadedLine(
+            int index, string vesselName, bool kept, float lastWarpExemptRealtime, float nowRealtime,
+            double distanceMeters)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "Ghost #" + index.ToString(ic) + " \"" + (vesselName ?? "?") + "\" "
+                + (kept ? "model kept loaded (hidden) after warp" : "model unloaded: warp keep-loaded window over")
+                + ": sinceWarpExempt=" + (nowRealtime - lastWarpExemptRealtime).ToString("F1", ic) + "s"
+                + " window=" + GhostPlayback.WarpExemptGhostKeepLoadedSeconds.ToString("F0", ic) + "s"
+                + " dist=" + distanceMeters.ToString("F0", ic) + "m";
+        }
+
+        /// <summary>
         /// Warp-zone hide exemption only applies to true Beyond-zone hiding. It must not
         /// cancel the 50-120 km hidden-mesh tier introduced by distance LOD.
         /// </summary>

@@ -126,6 +126,14 @@ namespace Parsek
         private HashSet<string> retiredKerbals = new HashSet<string>();
 
         /// <summary>
+        /// How many rows of this walk merged into each kerbal's existing reservation; read and
+        /// emptied by <see cref="PostWalk"/>, which logs one line per such kerbal instead of
+        /// one per row (a long career has hundreds of such rows per walk).
+        /// </summary>
+        private readonly Dictionary<string, int> extendedRowCounts =
+            new Dictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>
         /// Set of all crew names appearing in any active committed recording.
         /// Built during ProcessAction for O(1) lookups in ComputeRetiredSet
         /// and IsKerbalInAnyRecording. Includes loop recordings: the per-recording Loop
@@ -366,11 +374,25 @@ namespace Parsek
         /// <summary>
         /// The crew names of each recording's snapshot (by instance; Recording has no Equals of
         /// its own), shared by the walks of the recalculation in progress
-        /// (<see cref="ShareCrewNames"/>), or null outside one: the walk then reads them itself.
-        /// Must never outlive the recalculation: crew swaps and stand-in reverse maps rewrite
-        /// snapshot nodes in place, and no version number moves.
+        /// (<see cref="ShareCrewNames"/>), or null outside one: the walk then asks
+        /// <see cref="crewNameCache"/> itself. Must never outlive the recalculation: crew swaps
+        /// and stand-in reverse maps rewrite snapshot nodes in place, and no version number
+        /// moves, so the next recalculation asks the checked cache again.
         /// </summary>
         private Dictionary<Recording, List<string>> sharedCrewNames;
+
+        /// <summary>
+        /// The crew names kept from one recalculation to the next, each answer checked against
+        /// the snapshot it came from (<see cref="RecordingCrewNameCache"/>). Shared with the
+        /// projection clones.
+        /// </summary>
+        private RecordingCrewNameCache crewNameCache = new RecordingCrewNameCache();
+
+        /// <summary>
+        /// False reads every recording's crew from its snapshot on every walk, the way the
+        /// cache's answers are proven equal to (tests compare whole careers both ways).
+        /// </summary>
+        internal bool CrewNameCacheEnabled = true;
 
         /// <summary>
         /// Runs <paramref name="walks"/> (the projection, live and crew-recompute walks of one
@@ -399,7 +421,12 @@ namespace Parsek
         /// </summary>
         public IResourceModule CreateProjectionClone()
         {
-            return new KerbalsModule { sharedCrewNames = sharedCrewNames };
+            return new KerbalsModule
+            {
+                sharedCrewNames = sharedCrewNames,
+                crewNameCache = crewNameCache,
+                CrewNameCacheEnabled = CrewNameCacheEnabled
+            };
         }
 
         /// <summary>The crew names of <paramref name="rec"/>, shared while a recalculation
@@ -407,14 +434,29 @@ namespace Parsek
         private List<string> CrewNamesOf(Recording rec)
         {
             if (sharedCrewNames == null)
-                return ExtractRawCrewFromRecording(rec);
+                return ReadCrewNames(rec);
             List<string> names;
             if (!sharedCrewNames.TryGetValue(rec, out names))
             {
-                names = ExtractRawCrewFromRecording(rec);
+                names = ReadCrewNames(rec);
                 sharedCrewNames[rec] = names;
             }
             return names;
+        }
+
+        private List<string> ReadCrewNames(Recording rec)
+        {
+            return CrewNameCacheEnabled ? crewNameCache.Get(rec) : ExtractRawCrewFromRecording(rec);
+        }
+
+        /// <summary>How many recordings' crew the checked cache answered and how many it read
+        /// from the snapshot since the last call (the PrePass summary line).</summary>
+        private string TakeCrewNameCacheCounts()
+        {
+            int reused, read;
+            crewNameCache.TakeCounts(out reused, out read);
+            return " crewNamesReused=" + reused.ToString(CultureInfo.InvariantCulture)
+                + " crewNamesRead=" + read.ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -657,6 +699,7 @@ namespace Parsek
             rowKerbalsByRecording.Clear();
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
+            extendedRowCounts.Clear();
         }
 
         /// <summary>

@@ -569,6 +569,8 @@ namespace Parsek
             runningBalance += amount;
             totalEarnings += amount;
 
+            if (!ParsekLog.WritesVerbose)
+                return;
             ParsekLog.Verbose(Tag,
                 $"FundsEarning: +{amount.ToString("R", IC)}, " +
                 $"source={action.FundsSource}, " +
@@ -619,7 +621,7 @@ namespace Parsek
 
             if (affordable)
             {
-                if (cost == 0.0)
+                if (cost == 0.0 || !ParsekLog.WritesVerbose)
                     return;
 
                 ParsekLog.Verbose(Tag,
