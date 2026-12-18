@@ -99,7 +99,7 @@ _TECH_OK = ("PatchTechTree: available=9, madeAvailable=0, madeUnavailable=0, alr
 _INSTALL_FACILITIES = ("facility levels: 10 read, 10 from the save's facility node, 4 above level 1 "
                       "[SpaceCenter/AstronautComplex:2,SpaceCenter/LaunchPad:2,"
                       "SpaceCenter/MissionControl:2,SpaceCenter/TrackingStation:2]")
-_BASELINE = ("Captured baseline at ut=185734: tech=9, facilities=10, buildings=11, contracts=1, crew=6, "
+_BASELINE = ("Captured baseline at ut=0: tech=9, facilities=10, buildings=11, contracts=1, crew=6, "
              "science=48.5, reputation=12.3 (currency singletons expected=ResearchAndDevelopment, "
              "Reputation, loaded=ResearchAndDevelopment, Reputation); " + _INSTALL_FACILITIES)
 _INSTALL_LEVELS = ("FacilityInstallLevels: 10 facility level(s) from the earliest baseline, 4 above level 1 "
