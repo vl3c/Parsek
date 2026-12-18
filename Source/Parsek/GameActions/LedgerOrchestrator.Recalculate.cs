@@ -694,6 +694,11 @@ namespace Parsek
             EnsurePreLedgerProgressSeed();
             milestonesModule.SetPreLedgerProgressSeed(Ledger.ProgressSeed);
 
+            // A facility whose rows leave the walk goes back to its level at the install,
+            // not level 1 (a career Parsek joined mid-way bought those levels outside the
+            // ledger).
+            ApplyFacilityInstallLevels();
+
             // End-state population safety net: catch recordings with unpopulated end states
             PopulateUnpopulatedCrewEndStates();
         }

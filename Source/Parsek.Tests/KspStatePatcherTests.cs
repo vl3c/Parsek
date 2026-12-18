@@ -816,13 +816,139 @@ namespace Parsek.Tests
             var targets = FacilityStatePatcher.BuildFacilityPatchTargets(
                 current,
                 previouslyPatchedFacilityIds: null,
-                knownFacilityIdsToDefault: new[] { "SpaceCenter/LaunchPad", "SpaceCenter/MissionControl" });
+                knownFacilityIdsToDefault: new[] { "SpaceCenter/LaunchPad", "SpaceCenter/MissionControl" },
+                installLevels: null,
+                installDefaultCount: out _);
 
             Assert.Equal(2, targets.Count);
             Assert.Equal(2, targets["SpaceCenter/MissionControl"].Level);
             Assert.False(targets["SpaceCenter/MissionControl"].Destroyed);
             Assert.Equal(1, targets["SpaceCenter/LaunchPad"].Level);
             Assert.False(targets["SpaceCenter/LaunchPad"].Destroyed);
+        }
+
+        // The two pins above keep level 1 for a facility the install reading does not name
+        // (no install levels passed): a new career's earliest baseline holds level 1 for
+        // every facility, and a baseline captured where no facility was loaded names none,
+        // so level 1 stays the default there. The cases below cover a career Parsek joined
+        // mid-way, where the default is the level the facility had at the install.
+
+        [Fact]
+        public void BuildFacilityPatchTargets_PreviouslyPatchedMissingFacility_DefaultsToInstallLevel()
+        {
+            var install = new Dictionary<string, int>
+            {
+                { "SpaceCenter/LaunchPad", 2 },
+                { "SpaceCenter/MissionControl", 3 }
+            };
+
+            int installDefaults;
+            var targets = FacilityStatePatcher.BuildFacilityPatchTargets(
+                currentFacilities: null,
+                previouslyPatchedFacilityIds: new[] { "SpaceCenter/LaunchPad", "SpaceCenter/Runway" },
+                knownFacilityIdsToDefault: null,
+                installLevels: install,
+                installDefaultCount: out installDefaults);
+
+            Assert.Equal(2, targets.Count);
+            Assert.Equal(2, targets["SpaceCenter/LaunchPad"].Level);
+            Assert.False(targets["SpaceCenter/LaunchPad"].Destroyed);
+            // Not in the install reading: today's default.
+            Assert.Equal(1, targets["SpaceCenter/Runway"].Level);
+            Assert.Equal(1, installDefaults);
+        }
+
+        [Fact]
+        public void BuildFacilityPatchTargets_TombstonedFacility_DefaultsToInstallLevel_WalkStateWins()
+        {
+            var install = new Dictionary<string, int>
+            {
+                { "SpaceCenter/LaunchPad", 2 },
+                { "SpaceCenter/MissionControl", 2 }
+            };
+            var current = new Dictionary<string, FacilitiesModule.FacilityState>
+            {
+                {
+                    "SpaceCenter/MissionControl",
+                    new FacilitiesModule.FacilityState { Level = 3, Destroyed = false }
+                }
+            };
+
+            int installDefaults;
+            var targets = FacilityStatePatcher.BuildFacilityPatchTargets(
+                current,
+                previouslyPatchedFacilityIds: null,
+                knownFacilityIdsToDefault: new[] { "SpaceCenter/LaunchPad", "SpaceCenter/MissionControl" },
+                installLevels: install,
+                installDefaultCount: out installDefaults);
+
+            Assert.Equal(2, targets["SpaceCenter/LaunchPad"].Level);
+            Assert.Equal(3, targets["SpaceCenter/MissionControl"].Level);
+            Assert.Equal(1, installDefaults);
+        }
+
+        [Fact]
+        public void ResolveDefaultFacilityLevel_ClampsAndFallsBack()
+        {
+            var install = new Dictionary<string, int> { { "A", 7 }, { "B", 0 }, { "C", 2 } };
+            bool fromInstall;
+            Assert.Equal(3, FacilityStatePatcher.ResolveDefaultFacilityLevel("A", install, out fromInstall));
+            Assert.True(fromInstall);
+            Assert.Equal(1, FacilityStatePatcher.ResolveDefaultFacilityLevel("B", install, out fromInstall));
+            Assert.Equal(2, FacilityStatePatcher.ResolveDefaultFacilityLevel("C", install, out fromInstall));
+            Assert.Equal(1, FacilityStatePatcher.ResolveDefaultFacilityLevel("D", install, out fromInstall));
+            Assert.False(fromInstall);
+            Assert.Equal(1, FacilityStatePatcher.ResolveDefaultFacilityLevel("A", null, out fromInstall));
+            Assert.False(fromInstall);
+        }
+
+        [Fact]
+        public void MidCareerInstall_UpgradeRowCutOff_PatchTargetIsInstallLevelNotLevelOne()
+        {
+            // Install: Launch Pad at level 2 (norm 0.5), Mission Control at level 1. After the
+            // install the player upgrades the pad 2 -> 3 at UT 500. A walk cut before that
+            // row (a rewind) holds no pad state, so the pad defaults: to 2, its install level.
+            var installBaseline = new GameStateBaseline { ut = 100.0 };
+            installBaseline.facilityLevels["SpaceCenter/LaunchPad"] = 0.5f;
+            installBaseline.facilityLevels["SpaceCenter/MissionControl"] = 0f;
+            var laterBaseline = new GameStateBaseline { ut = 900.0 };
+            laterBaseline.facilityLevels["SpaceCenter/LaunchPad"] = 1f;
+            GameStateStore.AddBaseline(laterBaseline);
+            GameStateStore.AddBaseline(installBaseline);
+
+            LedgerOrchestrator.Initialize();
+            LedgerOrchestrator.ApplyFacilityInstallLevels();
+            var module = LedgerOrchestrator.Facilities;
+            module.Reset();
+            var row = new GameAction
+            {
+                UT = 500.0,
+                Type = GameActionType.FacilityUpgrade,
+                FacilityId = "SpaceCenter/LaunchPad",
+                ToLevel = 3
+            };
+
+            Assert.Contains(logLines, l => l.Contains("FacilityInstallLevels: 2 facility level(s)")
+                && l.Contains("1 above level 1"));
+
+            // Full walk: the row applies, from the install level.
+            logLines.Clear();
+            module.ProcessAction(row);
+            Assert.Equal(3, module.GetFacilityLevel("SpaceCenter/LaunchPad"));
+            Assert.Contains(logLines, l => l.Contains("[Facilities]")
+                && l.Contains("facility=SpaceCenter/LaunchPad") && l.Contains("fromLevel=2"));
+
+            // Cutoff walk before the row: nothing walked, the patch defaults to the install level.
+            module.Reset();
+            int installDefaults;
+            var targets = FacilityStatePatcher.BuildFacilityPatchTargets(
+                module.GetAllFacilities(),
+                previouslyPatchedFacilityIds: new[] { "SpaceCenter/LaunchPad" },
+                knownFacilityIdsToDefault: null,
+                installLevels: module.GetInstallLevels(),
+                installDefaultCount: out installDefaults);
+            Assert.Equal(2, targets["SpaceCenter/LaunchPad"].Level);
+            Assert.Equal(2, module.GetFacilityLevel("SpaceCenter/LaunchPad"));
         }
 
         [Fact]

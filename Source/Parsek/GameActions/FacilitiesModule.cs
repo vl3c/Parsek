@@ -18,6 +18,12 @@ namespace Parsek
     /// first-tier, strategy transform, and second-tier modules.
     ///
     /// Pure computation — no KSP state access.
+    ///
+    /// A facility the walk has no row for yet starts at its install level
+    /// (<see cref="SetInstallLevels"/>, the earliest game-state baseline's reading), or at
+    /// level 1 when that baseline does not name it. On a new career the two agree; on a
+    /// career Parsek was installed into, a building upgraded before the install keeps its
+    /// level when its post-install rows leave the walk.
     /// </summary>
     internal class FacilitiesModule : IResourceModule
     {
@@ -26,7 +32,7 @@ namespace Parsek
 
         /// <summary>
         /// Per-facility tracking state: level and destroyed flag.
-        /// Level starts at 1 (default KSP facility level) for unknown facilities.
+        /// Level starts at the facility's install level (else 1) for unknown facilities.
         /// </summary>
         internal struct FacilityState
         {
@@ -44,6 +50,102 @@ namespace Parsek
         /// <see cref="FundsModule"/> charges by, so a level the walk already has is neither
         /// charged nor applied again.</summary>
         private readonly PurchaseOwnershipBook ownership = new PurchaseOwnershipBook();
+
+        /// <summary>Per facility id, the ledger tier it had when Parsek's first baseline was
+        /// captured (the install). Not cleared by <see cref="Reset"/>: the orchestrator sets
+        /// it before every walk.</summary>
+        private readonly Dictionary<string, int> installLevels =
+            new Dictionary<string, int>(System.StringComparer.Ordinal);
+
+        /// <summary>
+        /// Sets the install levels the walk starts an unwalked facility at (see the class
+        /// summary). Null or empty means every facility starts at level 1.
+        /// </summary>
+        internal void SetInstallLevels(IReadOnlyDictionary<string, int> levels)
+        {
+            installLevels.Clear();
+            if (levels == null)
+                return;
+            foreach (var kvp in levels)
+            {
+                if (!string.IsNullOrEmpty(kvp.Key))
+                    installLevels[kvp.Key] = ClampLedgerLevel(kvp.Value);
+            }
+        }
+
+        /// <summary>The install levels (see <see cref="SetInstallLevels"/>).</summary>
+        internal IReadOnlyDictionary<string, int> GetInstallLevels()
+        {
+            return installLevels;
+        }
+
+        /// <summary>The level an unwalked facility starts at: its install level, else 1.</summary>
+        internal int GetInstallLevelOrDefault(string facilityId)
+        {
+            int level;
+            if (facilityId != null && installLevels.TryGetValue(facilityId, out level))
+                return level;
+            return 1;
+        }
+
+        internal bool TryGetInstallLevel(string facilityId, out int level)
+        {
+            level = 1;
+            return facilityId != null && installLevels.TryGetValue(facilityId, out level);
+        }
+
+        /// <summary>
+        /// Pure: the ledger tier (1 = basic, 2 = upgraded, 3 = fully upgraded) of a stock
+        /// normalized facility level (0, 0.5, 1 for stock's three tiers), the same mapping
+        /// the upgrade row converter uses, clamped to 1..3.
+        /// </summary>
+        internal static int LedgerLevelFromNormalized(float normalizedLevel)
+        {
+            if (float.IsNaN(normalizedLevel) || float.IsInfinity(normalizedLevel))
+                return 1;
+            return ClampLedgerLevel((int)System.Math.Round(normalizedLevel * 2) + 1);
+        }
+
+        private static int ClampLedgerLevel(int level)
+        {
+            if (level < 1) return 1;
+            if (level > 3) return 3;
+            return level;
+        }
+
+        /// <summary>
+        /// Pure: the install levels read off the EARLIEST baseline (lowest UT; the first
+        /// capture of a save is the install, and the rewind prune always keeps it). Only that
+        /// baseline is read: a later one holds levels the ledger's own upgrade rows made, so
+        /// a facility the earliest baseline does not name (captured where no facility was
+        /// loaded) stays out and starts at level 1, as before.
+        /// </summary>
+        internal static Dictionary<string, int> ResolveInstallLevels(
+            IReadOnlyList<GameStateBaseline> baselines)
+        {
+            var result = new Dictionary<string, int>(System.StringComparer.Ordinal);
+            if (baselines == null)
+                return result;
+
+            GameStateBaseline earliest = null;
+            for (int i = 0; i < baselines.Count; i++)
+            {
+                var candidate = baselines[i];
+                if (candidate == null)
+                    continue;
+                if (earliest == null || candidate.ut < earliest.ut)
+                    earliest = candidate;
+            }
+            if (earliest == null || earliest.facilityLevels == null)
+                return result;
+
+            foreach (var kvp in earliest.facilityLevels)
+            {
+                if (!string.IsNullOrEmpty(kvp.Key))
+                    result[kvp.Key] = LedgerLevelFromNormalized(kvp.Value);
+            }
+            return result;
+        }
 
         // ================================================================
         // IResourceModule
@@ -117,7 +219,9 @@ namespace Parsek
             if (ownership.IsAlreadyOwned(action, out holder))
             {
                 FacilityState current;
-                int level = facilities.TryGetValue(facilityId, out current) ? current.Level : 1;
+                int level = facilities.TryGetValue(facilityId, out current)
+                    ? current.Level
+                    : GetInstallLevelOrDefault(facilityId);
                 ParsekLog.Info(Tag,
                     $"Upgrade not applied: facility={facilityId} toLevel={toLevel.ToString(IC)} " +
                     $"rebuild={action.FacilityDowngrade.ToString(IC)} is already owned (held by {holder}, " +
@@ -130,7 +234,7 @@ namespace Parsek
             FacilityState state;
             if (!facilities.TryGetValue(facilityId, out state))
             {
-                state = new FacilityState { Level = 1, Destroyed = false };
+                state = new FacilityState { Level = GetInstallLevelOrDefault(facilityId), Destroyed = false };
             }
 
             int previousLevel = state.Level;
@@ -156,7 +260,7 @@ namespace Parsek
             FacilityState state;
             if (!facilities.TryGetValue(facilityId, out state))
             {
-                state = new FacilityState { Level = 1, Destroyed = false };
+                state = new FacilityState { Level = GetInstallLevelOrDefault(facilityId), Destroyed = false };
             }
 
             state.Destroyed = true;
@@ -180,7 +284,7 @@ namespace Parsek
             FacilityState state;
             if (!facilities.TryGetValue(facilityId, out state))
             {
-                state = new FacilityState { Level = 1, Destroyed = false };
+                state = new FacilityState { Level = GetInstallLevelOrDefault(facilityId), Destroyed = false };
             }
 
             bool wasDestroyed = state.Destroyed;
@@ -200,7 +304,7 @@ namespace Parsek
 
         /// <summary>
         /// Returns the current level of a facility.
-        /// Returns 1 (default KSP level) if the facility has not been seen in any action.
+        /// Returns its install level (else 1) if the facility has not been seen in any action.
         /// </summary>
         internal int GetFacilityLevel(string facilityId)
         {
@@ -211,7 +315,7 @@ namespace Parsek
             if (facilities.TryGetValue(facilityId, out state))
                 return state.Level;
 
-            return 1;
+            return GetInstallLevelOrDefault(facilityId);
         }
 
         /// <summary>
@@ -232,7 +336,8 @@ namespace Parsek
 
         /// <summary>
         /// Returns the full state of a facility (level + destroyed flag).
-        /// Returns default state (level=1, destroyed=false) if the facility has not been seen.
+        /// Returns the default state (install level else 1, destroyed=false) if the facility
+        /// has not been seen.
         /// </summary>
         internal FacilityState GetFacilityState(string facilityId)
         {
@@ -243,7 +348,7 @@ namespace Parsek
             if (facilities.TryGetValue(facilityId, out state))
                 return state;
 
-            return new FacilityState { Level = 1, Destroyed = false };
+            return new FacilityState { Level = GetInstallLevelOrDefault(facilityId), Destroyed = false };
         }
 
         internal bool TryGetFacilityState(string facilityId, out FacilityState state)
