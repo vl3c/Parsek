@@ -30,6 +30,7 @@ namespace Parsek
         internal const string CapturedKey = "captured";
         internal const string CategoryCapturedSuffix = "Captured";
         internal const string CategoryCountSuffix = "Count";
+        internal const string DeadInGapKey = "deadInGap";
 
         // Category names, also the persisted key prefixes (<cat>Captured / <cat>Count).
         internal const string Contracts = "contracts";
@@ -54,6 +55,7 @@ namespace Parsek
 
         private readonly Dictionary<string, bool> captured = new Dictionary<string, bool>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly List<string> deadInGap = new List<string>();
 
         internal GapTakeoverRecord(string id, double resumeUT, double lastParsekSaveUT)
         {
@@ -100,6 +102,23 @@ namespace Parsek
         internal int CategoryCount(string category)
         {
             return category != null && counts.TryGetValue(category, out int n) ? n : 0;
+        }
+
+        /// <summary>
+        /// The kerbals who died (or went missing) in the gap while a later committed flight
+        /// uses them (owner ruling 8, 2026-12-18): they stay dead from the gap on and that
+        /// flight only replays (its end spawn is refused). Persisted as repeated
+        /// <see cref="DeadInGapKey"/> values (additive).
+        /// </summary>
+        internal IReadOnlyList<string> DeadInGap => deadInGap;
+
+        /// <summary>Adds a dead-in-gap kerbal once; false when the name is empty or already listed.</summary>
+        internal bool AddDeadInGap(string kerbalName)
+        {
+            if (string.IsNullOrEmpty(kerbalName) || deadInGap.Contains(kerbalName))
+                return false;
+            deadInGap.Add(kerbalName);
+            return true;
         }
 
         /// <summary>Marks a category captured with the number of rows it filed.</summary>
@@ -174,6 +193,8 @@ namespace Parsek
                 node.AddValue(c + CategoryCapturedSuffix, captured[c].ToString());
                 node.AddValue(c + CategoryCountSuffix, counts[c].ToString(IC));
             }
+            for (int i = 0; i < deadInGap.Count; i++)
+                node.AddValue(DeadInGapKey, deadInGap[i]);
         }
 
         /// <summary>
@@ -217,6 +238,9 @@ namespace Parsek
                     else
                         rec.counts[c] = count < 0 ? 0 : count;
                 }
+                string[] dead = node.GetValues(DeadInGapKey);
+                for (int d = 0; d < dead.Length; d++)
+                    rec.AddDeadInGap(dead[d]);
                 result.Add(rec);
             }
             return result;
@@ -299,6 +323,40 @@ namespace Parsek
                     latest = r.ResumeUT;
             }
             return latest;
+        }
+
+        /// <summary>
+        /// Pure: true when any of the save's takeovers lists <paramref name="kerbalName"/> as
+        /// dead in its gap and used by a later committed flight (owner ruling 8): that flight's
+        /// end spawn is refused, so the flight only replays and the kerbal stays dead.
+        /// </summary>
+        internal static bool IsKerbalDeadInGap(IReadOnlyList<GapTakeoverRecord> records, string kerbalName)
+        {
+            if (records == null || string.IsNullOrEmpty(kerbalName))
+                return false;
+            for (int i = 0; i < records.Count; i++)
+            {
+                GapTakeoverRecord r = records[i];
+                if (r == null)
+                    continue;
+                IReadOnlyList<string> dead = r.DeadInGap;
+                for (int k = 0; k < dead.Count; k++)
+                    if (string.Equals(dead[k], kerbalName, StringComparison.Ordinal))
+                        return true;
+            }
+            return false;
+        }
+
+        /// <summary>Pure: the names of <paramref name="crewNames"/> a takeover lists dead in its gap, in order.</summary>
+        internal static List<string> FindDeadInGap(IReadOnlyList<GapTakeoverRecord> records, IEnumerable<string> crewNames)
+        {
+            var result = new List<string>();
+            if (records == null || records.Count == 0 || crewNames == null)
+                return result;
+            foreach (string name in crewNames)
+                if (IsKerbalDeadInGap(records, name) && !result.Contains(name))
+                    result.Add(name);
+            return result;
         }
 
         /// <summary>True while the save's open takeover (<paramref name="open"/>, the ledger's

@@ -18,6 +18,7 @@ namespace Parsek
         internal static Func<Dictionary<string, int>> GapFacilityLevelsForTesting;
         internal static Func<List<UninstallGapTakeover.LiveStrategy>> GapStrategiesForTesting;
         internal static Func<List<UninstallGapTakeover.LiveKerbal>> GapRosterForTesting;
+        internal static Func<double> GapLiveReputationForTesting;
 
         internal static void ResetUninstallGapSeamsForTesting()
         {
@@ -27,6 +28,7 @@ namespace Parsek
             GapFacilityLevelsForTesting = null;
             GapStrategiesForTesting = null;
             GapRosterForTesting = null;
+            GapLiveReputationForTesting = null;
         }
 
         /// <summary>
@@ -64,13 +66,13 @@ namespace Parsek
             if (!gap.IsCategoryCaptured(GapTakeoverRecord.Facilities))
                 filed += TakeOverGapFacilities(gap, ledgerActions, els);
             if (!gap.IsCategoryCaptured(GapTakeoverRecord.Milestones))
-                filed += TakeOverGapMilestones(gap, ledgerActions);
+                filed += TakeOverGapMilestones(gap, ledgerActions, els);
             if (!gap.IsCategoryCaptured(GapTakeoverRecord.Subjects))
-                filed += TakeOverGapSubjects(gap, ledgerActions);
+                filed += TakeOverGapSubjects(gap, ledgerActions, els);
             if (!gap.IsCategoryCaptured(GapTakeoverRecord.Strategies))
                 filed += TakeOverGapStrategies(gap, ledgerActions, els);
             if (!gap.IsCategoryCaptured(GapTakeoverRecord.Kerbals))
-                filed += TakeOverGapKerbals(gap, ledgerActions);
+                filed += TakeOverGapKerbals(gap, ledgerActions, els);
 
             if (filed > 0)
                 LedgerTimelineSignal.OnTimelineDataChanged?.Invoke();
@@ -99,11 +101,85 @@ namespace Parsek
                 + UninstallGapTakeover.FormatStats(stats)
                 + (sample.Count > 0 ? " ids=[" + KspStatePatcher.ComposeBoundedIdentitySample(sample, 10) + "]" : ""));
             if (stats.Duplicates > 0)
-                ParsekLog.Verbose(UninstallGapTakeover.Tag,
+                ParsekLog.Info(UninstallGapTakeover.Tag,
                     category + ": " + stats.Duplicates.ToString(CultureInfo.InvariantCulture)
-                    + " identity(ies) a committed row dated inside the gap also names (open question Q2): "
-                    + "the committed row stands, nothing is filed for the gap's copy");
+                    + " result(s) the gap repeated that a committed row dated after the last Parsek save also has"
+                    + " (owner ruling 8): the timeline's version counts, the gap's copy is not taken over"
+                    + (IsGapCostCategory(category) ? " and what stock charged for it stays spent" : ""));
             return rows.Count;
+        }
+
+        private static bool IsGapCostCategory(string category)
+        {
+            return category == GapTakeoverRecord.Tech || category == GapTakeoverRecord.Facilities
+                || category == GapTakeoverRecord.Strategies || category == GapTakeoverRecord.Kerbals;
+        }
+
+        /// <summary>
+        /// Owner ruling 8: files the rows that remove, at the reinstall, the rewards stock paid
+        /// in the gap for results a committed row dated after the last Parsek save also pays.
+        /// Parsek-authored, so the stock pool reference never steps them as a stock payment:
+        /// they reach the pools through the write. One Info line with the amounts.
+        /// </summary>
+        private static int FileGapDuplicateRemovals(GapTakeoverRecord gap, string category,
+            List<UninstallGapTakeover.DuplicateReward> rewards)
+        {
+            if (rewards == null || rewards.Count == 0)
+                return 0;
+            List<GameAction> rows = UninstallGapTakeover.BuildDuplicateRemovalRows(
+                gap, rewards, GapReputationCurveAt(ReadGapLiveReputation()));
+            if (rows.Count > 0)
+                Ledger.AddActions(rows, LedgerRowWriter.ParsekAuthored);
+            var sample = new List<string>(rewards.Count);
+            for (int i = 0; i < rewards.Count; i++)
+                sample.Add(UninstallGapTakeover.FormatDuplicateReward(rewards[i]));
+            var amounts = new List<string>(rows.Count);
+            for (int i = 0; i < rows.Count; i++)
+                amounts.Add(rows[i].AdjustmentPool + "=" + rows[i].AdjustmentAmount.ToString("R", CultureInfo.InvariantCulture));
+            ParsekLog.Info(UninstallGapTakeover.Tag,
+                category + ": removed the reward stock paid in the gap for " + rewards.Count.ToString(CultureInfo.InvariantCulture)
+                + " result(s) the timeline pays (owner ruling 8) at ut="
+                + gap.ResumeUT.ToString("R", CultureInfo.InvariantCulture)
+                + " [" + string.Join(" ", amounts.ToArray()) + "] ids=["
+                + KspStatePatcher.ComposeBoundedIdentitySample(sample, 10) + "]");
+            return rows.Count;
+        }
+
+        /// <summary>
+        /// Stock's reputation curve for a gap reward of nominal size, read at the live
+        /// reputation less that reward (the reputation stock applied it at); null when the live
+        /// reputation is unknown (the removal stays nominal).
+        /// </summary>
+        internal static Func<double, double> GapReputationCurveAt(double liveReputation)
+        {
+            if (double.IsNaN(liveReputation) || double.IsInfinity(liveReputation))
+                return null;
+            return nominal => ReputationModule.ApplyReputationCurve(
+                (float)nominal, (float)(liveReputation - nominal)).actualDelta;
+        }
+
+        /// <summary>Stock's live reputation, NaN when it cannot be read (removal stays nominal).</summary>
+        private static double ReadGapLiveReputation()
+        {
+            var seam = GapLiveReputationForTesting;
+            if (seam != null)
+                return seam();
+            try
+            {
+                return ReadGapLiveReputationCore();
+            }
+            catch (Exception)
+            {
+                return double.NaN;
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadGapLiveReputationCore()
+        {
+            var rep = global::Reputation.Instance;
+            return rep != null ? rep.reputation : double.NaN;
         }
 
         // ---------------- contracts ----------------
@@ -158,8 +234,10 @@ namespace Parsek
             stats.Observed += probe.Contracts.Count;
             stats.Filed += adoptions.Count;
             stats.Duplicates += UninstallGapTakeover.CountContractDuplicates(gap, ledgerActions, activeIds);
-            return FileGapRows(gap, GapTakeoverRecord.Contracts, rows, stats,
+            int filed = FileGapRows(gap, GapTakeoverRecord.Contracts, rows, stats,
                 r => r.Type + ":" + (string.IsNullOrEmpty(r.ContractTitle) ? r.ContractId : r.ContractTitle));
+            return filed + FileGapDuplicateRemovals(gap, GapTakeoverRecord.Contracts,
+                UninstallGapTakeover.SelectContractDuplicateRewards(gap, els(), finished));
         }
 
         private static List<UninstallGapTakeover.FinishedContract> ReadGapFinishedContracts()
@@ -204,7 +282,15 @@ namespace Parsek
                     case Contract.State.Cancelled: state = UninstallGapTakeover.FinishedState.Cancelled; break;
                     default: continue;
                 }
-                result.Add(new UninstallGapTakeover.FinishedContract { Guid = c.ContractGuid.ToString(), State = state });
+                result.Add(new UninstallGapTakeover.FinishedContract
+                {
+                    Guid = c.ContractGuid.ToString(),
+                    State = state,
+                    DateFinished = c.DateFinished,
+                    FundsCompletion = c.FundsCompletion,
+                    ScienceCompletion = c.ScienceCompletion,
+                    ReputationCompletion = c.ReputationCompletion,
+                });
             }
             return result;
         }
@@ -256,7 +342,7 @@ namespace Parsek
                     default(UninstallGapTakeover.SelectStats), r => r.NodeId);
             }
             UninstallGapTakeover.SelectStats stats;
-            List<GameAction> rows = UninstallGapTakeover.SelectTech(gap, researched, target, ledgerActions, out stats);
+            List<GameAction> rows = UninstallGapTakeover.SelectTech(gap, researched, target, ledgerActions, out stats, els());
             return FileGapRows(gap, GapTakeoverRecord.Tech, rows, stats, r => r.NodeId);
         }
 
@@ -361,7 +447,8 @@ namespace Parsek
 
         // ---------------- milestones ----------------
 
-        private static int TakeOverGapMilestones(GapTakeoverRecord gap, IReadOnlyList<GameAction> ledgerActions)
+        private static int TakeOverGapMilestones(GapTakeoverRecord gap, IReadOnlyList<GameAction> ledgerActions,
+            Func<IReadOnlyList<GameAction>> els)
         {
             if (!Ledger.ProgressSeed.Captured)
             {
@@ -387,12 +474,16 @@ namespace Parsek
             PreLedgerProgressSeed seed = Ledger.ProgressSeed;
             List<GameAction> rows = UninstallGapTakeover.SelectMilestones(
                 gap, now.OneShotIds, seed.Captured ? seed.OneShotIds : null, liveComplete, ledgerActions, out stats);
-            return FileGapRows(gap, GapTakeoverRecord.Milestones, rows, stats, r => r.MilestoneId);
+            int filed = FileGapRows(gap, GapTakeoverRecord.Milestones, rows, stats, r => r.MilestoneId);
+            return filed + FileGapDuplicateRemovals(gap, GapTakeoverRecord.Milestones,
+                UninstallGapTakeover.SelectMilestoneDuplicateRewards(
+                    gap, els(), liveComplete, seed.Captured ? seed.OneShotIds : null));
         }
 
         // ---------------- subjects ----------------
 
-        private static int TakeOverGapSubjects(GapTakeoverRecord gap, IReadOnlyList<GameAction> ledgerActions)
+        private static int TakeOverGapSubjects(GapTakeoverRecord gap, IReadOnlyList<GameAction> ledgerActions,
+            Func<IReadOnlyList<GameAction>> els)
         {
             if (!Ledger.SubjectSeed.Captured)
             {
@@ -413,8 +504,20 @@ namespace Parsek
             UninstallGapTakeover.SelectStats stats;
             List<GameAction> rows = UninstallGapTakeover.SelectSubjects(
                 gap, now, Ledger.SubjectSeed, ledgerActions, out stats);
-            return FileGapRows(gap, GapTakeoverRecord.Subjects, rows, stats,
+            int filed = FileGapRows(gap, GapTakeoverRecord.Subjects, rows, stats,
                 r => r.SubjectId + "+" + r.ScienceAwarded.ToString("R", CultureInfo.InvariantCulture));
+
+            // Owner ruling 8: the gap's gain per subject counted against the rows up to the
+            // last Parsek save only, so the part a later committed row also credits is known.
+            var upToLastSave = new List<GameAction>(ledgerActions.Count);
+            for (int i = 0; i < ledgerActions.Count; i++)
+                if (ledgerActions[i] != null && ledgerActions[i].UT <= gap.LastParsekSaveUT)
+                    upToLastSave.Add(ledgerActions[i]);
+            PreLedgerSubjectSeed.CaptureStats beforeStats;
+            PreLedgerSubjectSeed beforeGap = PreLedgerSubjectSeed.Capture(
+                probe.Subjects, upToLastSave, GameStateRecorder.PendingScienceSubjects, out beforeStats);
+            return filed + FileGapDuplicateRemovals(gap, GapTakeoverRecord.Subjects,
+                UninstallGapTakeover.SelectSubjectDuplicateRewards(gap, beforeGap, Ledger.SubjectSeed, els()));
         }
 
         // ---------------- strategies ----------------
@@ -474,7 +577,8 @@ namespace Parsek
 
         // ---------------- kerbals ----------------
 
-        private static int TakeOverGapKerbals(GapTakeoverRecord gap, IReadOnlyList<GameAction> ledgerActions)
+        private static int TakeOverGapKerbals(GapTakeoverRecord gap, IReadOnlyList<GameAction> ledgerActions,
+            Func<IReadOnlyList<GameAction>> els)
         {
             List<UninstallGapTakeover.LiveKerbal> roster = ReadGapRoster();
             if (roster == null)
@@ -495,6 +599,15 @@ namespace Parsek
                 }
             UninstallGapTakeover.SelectStats stats;
             List<GameAction> rows = UninstallGapTakeover.SelectKerbals(gap, roster, ledgerActions, known, out stats);
+
+            // Owner ruling 8: one who died in the gap and whom a later committed flight uses
+            // stays dead from the gap on; that flight only replays (its spawn is refused).
+            List<string> dead = UninstallGapTakeover.SelectKerbalsDeadInGap(gap, roster, els());
+            for (int i = 0; i < dead.Count; i++)
+                if (gap.AddDeadInGap(dead[i]))
+                    ParsekLog.Info(UninstallGapTakeover.Tag,
+                        "kerbals: " + dead[i] + " died while Parsek was uninstalled and a committed flight after"
+                        + " the last Parsek save uses him (owner ruling 8): he stays dead, that flight only replays");
             return FileGapRows(gap, GapTakeoverRecord.Kerbals, rows, stats, r => r.KerbalName);
         }
 
@@ -537,6 +650,8 @@ namespace Parsek
                     Badass = pcm.isBadass,
                     AvailableOrAssigned = pcm.rosterStatus == ProtoCrewMember.RosterStatus.Available
                         || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Assigned,
+                    DeadOrMissing = pcm.rosterStatus == ProtoCrewMember.RosterStatus.Dead
+                        || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Missing,
                 });
             }
             return result;

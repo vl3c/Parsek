@@ -1,7 +1,7 @@
 # Uninstall gap takeover: progress made while Parsek was uninstalled
 
-Status: built (todo MID-CAREER-REINSTALL-GAP, still open for Q2 / R1 in section 4; Q1 closed by owner
-ruling 7, section 3).
+Status: built (todo MID-CAREER-REINSTALL-GAP closed; Q1 closed by owner ruling 7, section 3; Q2 and R1
+closed by owner ruling 8, section 2.1; the leftovers in section 4 are filed as their own todo items).
 Owner rulings (2026-12-18): progress made while Parsek was uninstalled is taken over at the reinstall,
 the same rule as a first install; it is adopted at the reinstall moment (ResumeUT) and nothing before
 it is rewritten; earned value is never reduced after the fact; no time-travel paradoxes; a spending
@@ -107,6 +107,66 @@ synthetic `ContractFail` whose deadline lies after `LastParsekSaveUT` (stock set
 One Info line per category (`took over <category> for <id> at ut=...: <counters> ids=[...]`, a bounded
 sample), and one Info `takeover <id> complete` once every category is captured.
 
+### 2.1 Results the gap repeated (owner ruling 8, 2026-12-18, closes Q2 and R1)
+
+When the gap reached a result a committed row dated after the last Parsek save also has (the save
+was behind its committed timeline when Parsek was removed), the timeline's version counts: the gap's
+copy is not taken over, the reward stock paid for it is removed where Parsek can tell its amount, and
+what stock charged for it (tech, facility, strategy setup, hire) stays spent. "A later committed row"
+is any row dated after `LastParsekSaveUT` that is not a takeover row
+(`UninstallGapTakeover.IsLaterCommittedRow`), inside the gap or after the reinstall.
+
+What the pools did without it (`GapDuplicateRewardPoolTests`, the real walk and the real
+`StockPoolReference` measure and commit the way `KspStatePatcher.PatchFunds` composes them, through
+the gap load's non-authoritative first measure):
+
+- (a) committed row dated inside the gap (after the last save, before the reinstall), the gap earned
+  the same reward: the last patch before the gap counted the row as a committed future (not stepped),
+  so the reinstall walk pays it through the write while the gap's copy, which stock did pay, is the
+  kept leak. **It is paid twice**: the expectation that it nets out does not hold.
+- (b) committed row dated after the reinstall (say 800, gap earned it at 400, reinstall at 500): the
+  gap's copy is kept as the leak at 500 and the row pays again when the clock crosses 800. Paid twice.
+
+The fix files, at `ResumeUT`, one negative `StockPoolAdjustment` per pool carrying the takeover id and
+written `LedgerRowWriter.ParsekAuthored` (`UninstallGapTakeover.BuildDuplicateRemovalRows`,
+`LedgerOrchestrator.FileGapDuplicateRemovals`): the pool reference never steps a Parsek-authored row
+as a stock payment, so the removal reaches the pool through the write. Both cases then pay once, and
+it holds whether the removal is filed before or after the pool's first measure. In (b) the pool
+drops by the reward at the reinstall and the committed row pays it at its own UT. Reputation is
+removed through stock's curve at the live reputation (`GapReputationCurveAt`; nominal when unread).
+One Info line per category with the amounts and a bounded id sample (`<category>: removed the
+reward stock paid in the gap for N result(s) the timeline pays (owner ruling 8) ...`), and one Info
+line per category counting the duplicates (`... the timeline's version counts, the gap's copy is not
+taken over [and what stock charged for it stays spent]`), which replaced the old Verbose Q2 count.
+
+Per category:
+
+- **Contracts.** A ledger-Active contract the committed timeline ends after the reinstall (complete,
+  fail or cancel row) gets no gap outcome row (its ending counts). The reward removed is stock's own
+  completion reward (`FundsCompletion`, `ScienceCompletion`, `ReputationCompletion` of the finished
+  contract) for every contract stock holds Completed whose later committed row ends it, unless stock
+  dates the finish at or before the last Parsek save (`SelectContractDuplicateRewards`). A gap
+  failure's penalty is a cost and stays spent.
+- **Milestones.** The reward removed is the earliest later committed row's credited amounts for each
+  one-shot node complete in stock that no row at or before the last save credits and the progress
+  seed does not hold (`SelectMilestoneDuplicateRewards`). While the milestones (or subjects) category
+  is pending, `CommittedMilestoneReach.Apply` marks nothing (`SkipPatchWhilePending`), so the
+  takeover reads only what stock itself completed.
+- **Science subjects.** The gap's gain per subject is measured against the rows up to the last save
+  only; the part later committed rows also credit, `min(gain, their science)`, is removed from the
+  science pool (`SelectSubjectDuplicateRewards`). The subject takeover row keeps carrying the rest.
+- **Tech, facilities, strategies.** A node an effective row researches after the reinstall, a
+  facility an effective row upgrades to that level or higher after it, and a strategy change an
+  effective row makes after it are not taken over (counted as duplicates); what stock charged in the
+  gap stays spent and the timeline's row charges its own cost.
+- **Kerbals.** A crew kerbal stock holds Dead or Missing at the reinstall whom a later committed
+  flight uses (an effective `KerbalAssignment` row of a recording dated after the last save) died in
+  the gap and stays dead from it on: the record lists him (`deadInGap`, `SelectKerbalsDeadInGap`, one
+  Info line each), and every spawn of a snapshot carrying him, his EVA recording included, is refused
+  (`VesselSpawner.IsSpawnRefusedForGapDeadCrew` in `ShouldBlockSpawnForDeadCrewInSnapshot`, settled
+  as an abandoned spawn; one Info `Spawn refused (...)` line), so that flight only replays; the
+  spawn's Missing rescue skips him.
+
 ## 3. Re-Fly, recording, Timeline, save format
 
 - **Re-Fly session (R2).** A gap load closes an open Re-Fly session marker (`uninstall-gap`); a merge
@@ -120,7 +180,7 @@ sample), and one Info `takeover <id> complete` once every category is captured.
   out; no row when nothing changed). No screen message.
 - **Save format (additive, no version bump).** PARSEK node key `savedAtUT`; ledger-file child
   `GAP_TAKEOVER` (0..n): `id`, `resumeUT`, `lastParsekSaveUT`, `captured`, `<category>Captured`,
-  `<category>Count`; sparse GameAction key `takeover`. An older build ignores all three (R7).
+  `<category>Count`, repeated `deadInGap` (ruling 8); sparse GameAction key `takeover`. An older build ignores all three (R7).
 - **Going back to before a reinstall (owner ruling 7, 2026-12-18, closes Q1).** Blocked like going
   back to before a first install. Every way of returning the world to a UT before the latest
   reinstall (`Ledger.LatestReinstallUT`, the latest takeover's ResumeUT, NaN when none; pure test
@@ -145,7 +205,10 @@ sample), and one Info `takeover <id> complete` once every category is captured.
   once-per-identity after a rewind across ResumeUT) are unreachable: both need the clock moved back
   past the reinstall (`ReinstallGoBackGateTests`, including a defensive cell over every way back).
 
-Tests: `ReinstallGoBackGateTests` (ruling 7: every way back), `UninstallGapDetectorTests` (decisions, stamp writer and restamps under de-DE, arming, record
+Tests: `ReinstallGoBackGateTests` (ruling 7: every way back), `GapDuplicateRewardPoolTests` (ruling 8:
+cases (a) and (b) through the real walk and pool reference, with and without the removal),
+`GapDuplicateSelectTests` (ruling 8 per category, the removal rows, dead-in-gap kerbals and their
+spawn refusal), `UninstallGapDetectorTests` (decisions, stamp writer and restamps under de-DE, arming, record
 round trip, patch gates, PrePass hold, R3 classifier), `UninstallGapTakeoverSelectTests` (every
 category's selection, duplicates, the Timeline text and folding), the OnLoad / OnSave step and
 characterization pins, `LoadReconcilePolicyTests`, `GameActionSaveRoundTripTests` (the `takeover`
@@ -154,20 +217,27 @@ key), and the harness builder cells.
 ## 4. Risks, open questions and limits
 
 - **Q1 (closed, owner ruling 7):** going back to before the latest reinstall is refused (section 3).
-- **Q2 (owner):** a committed future row dated inside the gap that names what the gap also gained (the
-  save was behind its committed timeline when Parsek was removed). Today the committed row stands, the
-  gap's copy is not taken over, and each category logs one Verbose line counting such duplicates.
-- **R1 (owner):** in that same case a committed row inside the gap pays its reward when the clock
-  crosses it, on top of what stock paid for the gap's copy (in the pool change), so a reward can be
-  paid twice. Not handled.
+- **Q2 (closed, owner ruling 8):** the timeline's version counts (section 2.1).
+- **R1 (closed, owner ruling 8):** the double pay is real in both cases (a) and (b) and is removed
+  where the amount is known (section 2.1).
+- Ruling 8 leftovers (each filed as a small todo item): a contract's advance stock paid at a gap
+  accept of the same contract a committed row accepts, and its parameter rewards, are not removed
+  (todo GAP-DUP-CONTRACT-ADVANCE); a contract the timeline ends after the reinstall is put back
+  Active in stock by the contract patch until that ending, and a facility or tech node the timeline
+  gets after the reinstall is taken back to the timeline's level until then (todo
+  GAP-DUP-STOCK-HOLDS-UNTIL-ROW); the reputation removal reads the curve at the live reputation, an
+  approximation of where stock applied it; a gap-dead kerbal stock later respawns (Missing with
+  respawn on) is not made dead again, only kept off the committed flight's spawn; a chain tip or KSC
+  spawn of an EVA recording of a gap-dead kerbal is not refused (the EVA paths there skip the crew
+  check; todo GAP-DUP-EVA-SPAWN-PATHS).
 - R2 (built as recommended): a gap load never writes a pool down, even with a Re-Fly marker, merge
   journal or zombie attempt in the save.
 - R4: a save written before the stamp existed gets no takeover (the pre-W11 losses remain for it).
 - R6: a session whose cold load faulted writes the node verbatim, so the next good cold load reads a
   gap and takes it over. Accepted.
 - R8: an in-session F9 into a quicksave written during the gap is not detected. Accepted.
-- Not built: building destruction and repair; world-record milestone thresholds paid in the gap (only
-  one-shot nodes are taken over); a Warn for a ledger-named kerbal found dead or missing; the kerbal
-  patch is not held while the kerbals category is pending; a Mission Rewatch is not restamped (its
+- Not built (todo GAP-TAKEOVER-REMAINING): building destruction and repair; world-record milestone thresholds paid in the gap (only
+  one-shot nodes are taken over); a Warn for a ledger-named kerbal found dead whom no later
+  committed flight uses; the kerbal patch is not held while the kerbals category is pending; a Mission Rewatch is not restamped (its
   load is in-session). Every adjustment filed while any takeover is open carries the id, not only the
   first per pool.

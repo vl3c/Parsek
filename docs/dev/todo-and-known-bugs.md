@@ -30,12 +30,39 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## MID-CAREER-REINSTALL-GAP: progress made while Parsek was uninstalled is not taken over when it is reinstalled [FILED 2026-12-18 from the mid-career install analysis (problem 4); owner ruling 2026-12-18: take it over at the reinstall moment, the same rule as a first install; built 2026-12-18; Q1 closed by owner ruling 7 (2026-12-18), open for Q2; career, ledger, medium]
+## GAP-DUP-CONTRACT-ADVANCE: a contract advance stock paid in an uninstall gap for a contract the committed timeline also accepts is paid twice [FILED 2026-12-18 from owner ruling 8 (MID-CAREER-REINSTALL-GAP); career, ledger, low]
+
+- What happens: ruling 8 removes the completion reward stock paid in the gap for a contract a committed row dated after the last Parsek save ends (`SelectContractDuplicateRewards`). The advance stock paid at a gap accept of the same contract, and the contract parameter rewards paid in the gap, are not removed, so the committed accept and parameter rows pay them again.
+- Fix (not built): read stock's `FundsAdvance` and the completed parameters' rewards of a contract a later committed accept or parameter row names, and add them to the removal (`docs/dev/design-uninstall-gap-takeover.md` 2.1).
+
+---
+
+## GAP-DUP-STOCK-HOLDS-UNTIL-ROW: after a reinstall, what the timeline gets later is taken back from stock until the timeline's row [FILED 2026-12-18 from owner ruling 8 (MID-CAREER-REINSTALL-GAP); career, ledger, low]
+
+- What happens: under ruling 8 a contract the committed timeline ends after the reinstall gets no gap outcome, so the contract patch puts it back Active in stock until that ending; a tech node or facility level the timeline gets after the reinstall is not taken over, so the tech and facility patches hold the timeline's state until its row. The player who did it in the gap sees it undone until the timeline's moment (the gap's cost stays spent, per the ruling).
+- Fix (owner question): keep the gap's state in stock until the timeline's row and skip the row's effect, or leave it as the ruling reads.
+
+---
+
+## GAP-DUP-EVA-SPAWN-PATHS: a chain tip or Space Center spawn of an EVA recording of a kerbal who died in an uninstall gap is not refused [FILED 2026-12-18 from owner ruling 8 (MID-CAREER-REINSTALL-GAP); career, crew, low]
+
+- What happens: ruling 8 refuses every spawn of a snapshot carrying a kerbal who died in the gap and whom a later committed flight uses, and the end-of-recording spawn of his EVA recording (`VesselSpawner.IsSpawnRefusedForGapDeadCrew`). The chain tip guard (`TryAbandonChainTipForDeadCrew`) and the Space Center spawn skip their crew check for an EVA recording, so those two paths can still spawn him.
+- Fix (not built): run `IsSpawnRefusedForGapDeadCrew` over the EVA kerbal's name on both paths.
+
+---
+
+## GAP-TAKEOVER-REMAINING: what the uninstall gap takeover does not take over [FILED 2026-12-18 from the MID-CAREER-REINSTALL-GAP close; career, ledger, low]
+
+- Not built (`docs/dev/design-uninstall-gap-takeover.md` section 4): building destruction and repair in the gap; world-record milestone thresholds paid in the gap (only one-shot nodes are taken over); the kerbals patch is not held while the kerbals category is pending; no Warn for a ledger-named kerbal found dead whom no later committed flight uses; stock's own Load Game or F9 of a save made before the gap is not refused (R8, not a Parsek control); a gap-dead kerbal stock later respawns is not made dead again (only kept off the committed flight's spawn); a save last written by an older build has no stamp and gets no takeover (R4, accepted).
+
+---
+
+## ~~MID-CAREER-REINSTALL-GAP~~: progress made while Parsek was uninstalled is not taken over when it is reinstalled [FILED 2026-12-18 from the mid-career install analysis (problem 4); owner ruling 2026-12-18: take it over at the reinstall moment, the same rule as a first install; built 2026-12-18; Q1 closed by owner ruling 7, Q2 / R1 by owner ruling 8 (2026-12-18); CLOSED, leftovers filed as GAP-DUP-CONTRACT-ADVANCE, GAP-DUP-STOCK-HOLDS-UNTIL-ROW, GAP-DUP-EVA-SPAWN-PATHS, GAP-TAKEOVER-REMAINING; career, ledger, medium]
 
 - What happens: a save that already holds Parsek data is not a first install, so the install-time takeovers do not run again. The contract adoption runs once per save (`CONTRACT_ADOPTION` captured), so a contract accepted while Parsek was removed is outside the contracts module's active set and the next contract patch removes it; an upgrade bought in the gap has no row, and the install level is read from the earliest baseline only, so a facility whose later rows leave the walk (a rewind, a Re-Fly tombstone) falls back below the level bought in the gap; funds, science, reputation and per-subject science earned in the gap are not in the seeds. Tech researched in the gap is already kept (`KeptUnclaimed`, MID-CAREER-INSTALL fix 4).
 - Fix (W11, `docs/dev/design-uninstall-gap-takeover.md`): every OnSave stamps `savedAtUT` on the PARSEK node; a cold load whose save UT is more than 1 s past it arms a `GAP_TAKEOVER` record (ledger file) and the walks take the gap over per category at ResumeUT with zero-value rows tagged `takeover` (contracts accepted / ended in the gap, tech, facility upgrades, one-shot milestones, subject science, managed strategies, hired kerbals); each pool's first measured patch files the gap's change and is never authoritative (R2), a held synthetic contract fail and the skipped patches keep stock as it is until a category is taken over, an open Re-Fly session is closed, a tree recording before the gap is committed ghost-only (R3), and the Timeline shows one `Parsek resumed:` row. The rewind wind-back and the Discard Re-fly splice restamp; so do the harness builders that move a save's UT.
 - Ruling 7 (owner, 2026-12-18, closes Q1): going back to before the latest reinstall is refused like going back to before a first install, with one reason in each control's existing refusal slot: Rewind to Launch to a launch save dated before it, the career start, Re-Fly points dated before it and their Retry, Warp to time to an earlier date (`Ledger.LatestReinstallUT`, `UninstallGapTakeover.IsBeforeReinstall` / `BeforeReinstallReason`, `RewindLauncher.IsBeforeLatestReinstall`); a launch save written just after the reinstall winds back no further than it; a Mission Rewatch stays allowed. This makes the review's B1 / B2 holes unreachable (`ReinstallGoBackGateTests`). Stock's own Load Game / F9 of a save from before the gap is not covered (R8).
-- Still open (owner): Q2 / R1, a committed future row dated inside the gap naming what the gap also gained (the committed row stands, the gap's copy is not taken over and is counted in one Verbose line per category; its reward is paid again when the clock crosses it). Not built: building destruction / repair, world-record milestone thresholds, the kerbals patch hold, a Warn for a ledger-named kerbal found dead. A save last written by an older build has no stamp and gets no takeover.
+- Ruling 8 (owner, 2026-12-18, closes Q2 / R1): when the gap repeats a result a committed row dated after the last Parsek save has, the timeline's version counts. Measured first (`GapDuplicateRewardPoolTests`, the real walk and stock pool reference): both a committed row inside the gap (case a, which the owner expected to net out) and one after the reinstall (case b) were paid twice. Fix: the gap's copy is not taken over (a contract the timeline ends later gets no gap outcome; tech, facility and strategy changes the timeline makes later are not taken over, their gap cost stays spent), and the reward stock paid for it is removed at the reinstall by Parsek-authored negative `StockPoolAdjustment` rows tagged with the takeover (contracts: stock's completion rewards; milestones: the committed row's amounts; subjects: the overlap of the two gains; reputation through stock's curve), one Info line per category replacing the Verbose count; `CommittedMilestoneReach.Apply` marks nothing while milestones or subjects are pending. A crew kerbal who died in the gap and whom a later committed flight uses stays dead: the record lists him (`deadInGap`) and every spawn carrying him is refused, so that flight only replays (`GapDuplicateSelectTests`).
 
 ---
 

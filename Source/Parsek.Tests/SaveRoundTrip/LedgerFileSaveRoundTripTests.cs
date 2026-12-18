@@ -74,7 +74,7 @@ namespace Parsek.Tests.SaveRoundTrip
             .Compare("gapTakeovers", CompareGapTakeovers);
 
         /// <summary>Two uninstall gap takeovers: an older complete one and an open one with
-        /// some categories captured (counts included).</summary>
+        /// some categories captured (counts included) and two kerbals dead in its gap.</summary>
         private static List<GapTakeoverRecord> GapTakeovers()
         {
             var done = new GapTakeoverRecord("gap_done", 7200.5, 3600.25);
@@ -83,6 +83,8 @@ namespace Parsek.Tests.SaveRoundTrip
             open.MarkCaptured(GapTakeoverRecord.Contracts, 3);
             open.MarkCaptured(GapTakeoverRecord.FundsPool, 1);
             open.MarkCaptured(GapTakeoverRecord.Tech, 0);
+            open.AddDeadInGap("Bill Kerman");
+            open.AddDeadInGap("Val Kerman");
             return new List<GapTakeoverRecord> { done, open };
         }
 
@@ -107,6 +109,8 @@ namespace Parsek.Tests.SaveRoundTrip
                     if (a[i].IsCategoryCaptured(c) != b[i].IsCategoryCaptured(c)
                         || a[i].CategoryCount(c) != b[i].CategoryCount(c))
                         return "gap takeover " + i + " category " + c + " differs after load";
+                if (!a[i].DeadInGap.SequenceEqual(b[i].DeadInGap))
+                    return "gap takeover " + i + " dead-in-gap kerbals differ after load";
                 if (GapSavedForm(a[i]) != GapSavedForm(b[i]))
                     return "gap takeover " + i + " saved form differs after load";
             }

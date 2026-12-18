@@ -50,8 +50,8 @@ Not released yet.
   load it.
 - **A ship that was already flying before Parsek recorded it** now says so when you try to rewind
   it or its mission to a launch it never had.
-- **Reinstalling Parsek takes over what you did without it** as one Timeline row; you can't rewind
-  or Re-Fly to before the reinstall. (MID-CAREER-REINSTALL-GAP)
+- **Reinstalling Parsek takes over what you did without it** as one Timeline row, paying no reward
+  twice; you can't rewind or Re-Fly to before the reinstall. (MID-CAREER-REINSTALL-GAP)
 
 ### Space Center and career
 

@@ -12,10 +12,12 @@ namespace Parsek
     /// subject science. Every row carries <see cref="GameAction.TakeoverId"/>.
     ///
     /// <para>"What the ledger holds at ResumeUT" reads the effective ledger's rows at or before
-    /// ResumeUT; "named by the ledger" reads every row in any state. A row dated inside the gap
-    /// (after the last Parsek save, at or before the reinstall) that names what stock gained in
-    /// the gap is a committed future the gap also played (open question Q2): such an identity
-    /// is counted as a duplicate (one Verbose line per category) and nothing is filed for it.</para>
+    /// ResumeUT; "named by the ledger" reads every row in any state. A committed row dated after
+    /// the last Parsek save (inside the gap or after the reinstall) that names what stock gained
+    /// in the gap is a result the gap repeated (owner ruling 8, 2026-12-18): the timeline's
+    /// version counts. The gap's copy is not taken over, a reward stock paid for it is removed
+    /// where Parsek can tell its amount (<see cref="DuplicateReward"/>,
+    /// <see cref="BuildDuplicateRemovalRows"/>), and a cost stock charged for it stays spent.</para>
     /// </summary>
     internal static partial class UninstallGapTakeover
     {
@@ -35,6 +37,26 @@ namespace Parsek
         {
             public string Guid;
             public FinishedState State;
+            /// <summary>Stock's <c>DateFinished</c>; 0 or NaN when unknown.</summary>
+            public double DateFinished;
+            /// <summary>What stock paid at the completion (<c>FundsCompletion</c> and so on).</summary>
+            public double FundsCompletion;
+            public double ScienceCompletion;
+            public double ReputationCompletion;
+        }
+
+        /// <summary>
+        /// One reward stock paid in the gap for a result a committed row dated after the last
+        /// Parsek save also pays (owner ruling 8): the gap's copy is removed at the reinstall.
+        /// Reputation is nominal (before stock's curve).
+        /// </summary>
+        internal struct DuplicateReward
+        {
+            public string Category;
+            public string Identity;
+            public double Funds;
+            public double Science;
+            public double Reputation;
         }
 
         /// <summary>Counters of one category's selection, for its summary line.</summary>
@@ -54,11 +76,31 @@ namespace Parsek
             return row;
         }
 
-        /// <summary>Pure: the ids a row of <paramref name="type"/> names at or before ResumeUT,
-        /// latest row deciding (<paramref name="key"/> reads the id).</summary>
-        private static bool IsInsideGapWindow(GapTakeoverRecord gap, GameAction a)
+        /// <summary>
+        /// Pure: a committed row dated after the last Parsek save (inside the gap or after the
+        /// reinstall), not one of a takeover's own rows: a result such a row has that the gap
+        /// also reached is a duplicate (owner ruling 8).
+        /// </summary>
+        internal static bool IsLaterCommittedRow(GapTakeoverRecord gap, GameAction a)
         {
-            return a != null && gap.IsInsideGap(a.UT);
+            return a != null && gap != null && a.TakeoverId == null && a.UT > gap.LastParsekSaveUT;
+        }
+
+        /// <summary>Pure: a later committed row (<see cref="IsLaterCommittedRow"/>) dated after the reinstall.</summary>
+        private static bool IsAfterResume(GapTakeoverRecord gap, GameAction a)
+        {
+            return IsLaterCommittedRow(gap, a) && a.UT > gap.ResumeUT;
+        }
+
+        private static bool HasRowAfterResume(GapTakeoverRecord gap, IReadOnlyList<GameAction> effectiveActions,
+            Func<GameAction, bool> match)
+        {
+            if (effectiveActions == null)
+                return false;
+            for (int i = 0; i < effectiveActions.Count; i++)
+                if (IsAfterResume(gap, effectiveActions[i]) && match(effectiveActions[i]))
+                    return true;
+            return false;
         }
 
         // ================================================================
@@ -118,7 +160,9 @@ namespace Parsek
         /// Failed / DeadlineExpired -> fail, Cancelled -> cancel), every reward and penalty 0;
         /// one in neither stock list gets a cancel row (stock dropped it) unless its contract
         /// type is no longer registered (<paramref name="isTypeRegistered"/>: a removed mod,
-        /// today's skip keeps it).
+        /// today's skip keeps it). One the committed timeline ends after the reinstall (a
+        /// complete, fail or cancel row dated after it) is a duplicate (owner ruling 8): the
+        /// timeline's ending counts, nothing is filed for the gap's.
         /// </summary>
         internal static List<GameAction> SelectContractOutcomes(
             GapTakeoverRecord gap,
@@ -144,6 +188,15 @@ namespace Parsek
                     if (!string.IsNullOrEmpty(stockFinished[i].Guid))
                         finished[stockFinished[i].Guid] = stockFinished[i].State;
 
+            var endedLater = new HashSet<string>(StringComparer.Ordinal);
+            if (effectiveActions != null)
+                for (int i = 0; i < effectiveActions.Count; i++)
+                {
+                    GameAction a = effectiveActions[i];
+                    if (IsAfterResume(gap, a) && !string.IsNullOrEmpty(a.ContractId) && IsContractEnding(a.Type))
+                        endedLater.Add(a.ContractId);
+                }
+
             var ids = new List<string>(active.Keys);
             ids.Sort(StringComparer.Ordinal);
             for (int i = 0; i < ids.Count; i++)
@@ -152,6 +205,12 @@ namespace Parsek
                 GameAction accept = active[id];
                 stats.Observed++;
                 FinishedState state;
+                if (!current.Contains(id) && endedLater.Contains(id))
+                {
+                    // Owner ruling 8: the committed timeline ends it later; its ending counts.
+                    stats.Duplicates++;
+                    continue;
+                }
                 if (finished.TryGetValue(id, out state))
                 {
                     rows.Add(Stamp(BuildOutcomeRow(accept, state), gap));
@@ -177,6 +236,61 @@ namespace Parsek
                 }
             }
             return rows;
+        }
+
+        private static bool IsContractEnding(GameActionType type)
+        {
+            return type == GameActionType.ContractComplete || type == GameActionType.ContractFail
+                || type == GameActionType.ContractCancel;
+        }
+
+        /// <summary>
+        /// Pure (owner ruling 8): the completion rewards stock paid in the gap for a contract
+        /// the committed timeline ends after the last Parsek save (a complete, fail or cancel
+        /// row dated after it, inside the gap or after the reinstall). Stock's own amounts
+        /// (<see cref="FinishedContract.FundsCompletion"/> and so on) are the gap copy's reward;
+        /// the timeline's ending pays (or charges) its own. Only a contract stock holds
+        /// Completed, finished after the last Parsek save when stock knows the date. A penalty
+        /// stock charged for a gap failure is a cost and stays spent.
+        /// </summary>
+        internal static List<DuplicateReward> SelectContractDuplicateRewards(
+            GapTakeoverRecord gap,
+            IReadOnlyList<GameAction> effectiveActions,
+            IReadOnlyList<FinishedContract> stockFinished)
+        {
+            var result = new List<DuplicateReward>();
+            if (gap == null || effectiveActions == null || stockFinished == null)
+                return result;
+            var endedLater = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < effectiveActions.Count; i++)
+            {
+                GameAction a = effectiveActions[i];
+                if (IsLaterCommittedRow(gap, a) && !string.IsNullOrEmpty(a.ContractId) && IsContractEnding(a.Type))
+                    endedLater.Add(a.ContractId);
+            }
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var sorted = new List<FinishedContract>(stockFinished);
+            sorted.Sort((x, y) => string.CompareOrdinal(x.Guid, y.Guid));
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                FinishedContract c = sorted[i];
+                if (string.IsNullOrEmpty(c.Guid) || c.State != FinishedState.Completed
+                    || !endedLater.Contains(c.Guid) || !seen.Add(c.Guid))
+                    continue;
+                if (!double.IsNaN(c.DateFinished) && c.DateFinished > 0.0 && c.DateFinished <= gap.LastParsekSaveUT)
+                    continue;
+                if (c.FundsCompletion == 0.0 && c.ScienceCompletion == 0.0 && c.ReputationCompletion == 0.0)
+                    continue;
+                result.Add(new DuplicateReward
+                {
+                    Category = GapTakeoverRecord.Contracts,
+                    Identity = c.Guid,
+                    Funds = c.FundsCompletion,
+                    Science = c.ScienceCompletion,
+                    Reputation = c.ReputationCompletion,
+                });
+            }
+            return result;
         }
 
         private static GameAction BuildOutcomeRow(GameAction accept, FinishedState state)
@@ -205,7 +319,7 @@ namespace Parsek
             for (int i = 0; i < ledgerActions.Count; i++)
             {
                 GameAction a = ledgerActions[i];
-                if (IsInsideGapWindow(gap, a) && a.ContractId != null && live.Contains(a.ContractId))
+                if (IsLaterCommittedRow(gap, a) && a.ContractId != null && live.Contains(a.ContractId))
                     seen.Add(a.ContractId);
             }
             return seen.Count;
@@ -217,15 +331,18 @@ namespace Parsek
 
         /// <summary>
         /// Pure: one <see cref="GameActionType.ScienceSpending"/> row, cost 0, per node stock
-        /// holds researched that the ledger's target set at ResumeUT lacks. A node a ledger row
-        /// dated inside the gap researches is a Q2 duplicate.
+        /// holds researched that the ledger's target set at ResumeUT lacks. A node a committed
+        /// row dated after the last Parsek save researches is a duplicate (owner ruling 8); one
+        /// an effective row researches after the reinstall is not taken over (the timeline
+        /// researches it then; what stock spent on it in the gap stays spent).
         /// </summary>
         internal static List<GameAction> SelectTech(
             GapTakeoverRecord gap,
             IReadOnlyCollection<string> stockResearched,
             IReadOnlyCollection<string> ledgerTargetAtResume,
             IReadOnlyList<GameAction> ledgerActions,
-            out SelectStats stats)
+            out SelectStats stats,
+            IReadOnlyList<GameAction> effectiveActions = null)
         {
             stats = default(SelectStats);
             var rows = new List<GameAction>();
@@ -239,7 +356,7 @@ namespace Parsek
                 for (int i = 0; i < ledgerActions.Count; i++)
                 {
                     GameAction a = ledgerActions[i];
-                    if (IsInsideGapWindow(gap, a) && a.Type == GameActionType.ScienceSpending
+                    if (IsLaterCommittedRow(gap, a) && a.Type == GameActionType.ScienceSpending
                         && !string.IsNullOrEmpty(a.NodeId))
                         gapNamed.Add(a.NodeId);
                 }
@@ -255,6 +372,12 @@ namespace Parsek
                     stats.Duplicates++;
                 if (target.Contains(id))
                     continue;
+                if (HasRowAfterResume(gap, effectiveActions, a => a.Type == GameActionType.ScienceSpending
+                        && string.Equals(a.NodeId, id, StringComparison.Ordinal)))
+                {
+                    // Already counted as a duplicate above (the same later committed row).
+                    continue;
+                }
                 rows.Add(Stamp(new GameAction { Type = GameActionType.ScienceSpending, NodeId = id, Cost = 0f }, gap));
                 stats.Filed++;
             }
@@ -295,7 +418,9 @@ namespace Parsek
         /// Pure: one <see cref="GameActionType.FacilityUpgrade"/> row, cost 0, per facility
         /// stock holds above the ledger's level at ResumeUT (<paramref name="stockLedgerLevels"/>
         /// in ledger levels 1..3). A facility stock holds below it is reported in
-        /// <paramref name="belowWalk"/> (stock has no downgrade to take over).
+        /// <paramref name="belowWalk"/> (stock has no downgrade to take over). One an effective
+        /// row upgrades to that level or higher after the reinstall is not taken over (owner
+        /// ruling 8: the timeline's upgrade counts; the gap's cost stays spent).
         /// </summary>
         internal static List<GameAction> SelectFacilities(
             GapTakeoverRecord gap,
@@ -323,7 +448,15 @@ namespace Parsek
                 if (HasGapRow(gap, ledgerActions, a => a.Type == GameActionType.FacilityUpgrade
                         && string.Equals(a.FacilityId, id, StringComparison.Ordinal)))
                     stats.Duplicates++;
-                if (live > walk)
+                if (live > walk && HasRowAfterResume(gap, effectiveActions,
+                        a => a.Type == GameActionType.FacilityUpgrade
+                            && string.Equals(a.FacilityId, id, StringComparison.Ordinal) && a.ToLevel >= live))
+                {
+                    // Owner ruling 8: the timeline upgrades it to this level later; its
+                    // upgrade counts, what stock spent on the gap's stays spent.
+                    // Already counted as a duplicate above (the same later committed row).
+                }
+                else if (live > walk)
                 {
                     rows.Add(Stamp(new GameAction
                     {
@@ -349,7 +482,7 @@ namespace Parsek
             if (ledgerActions == null)
                 return false;
             for (int i = 0; i < ledgerActions.Count; i++)
-                if (IsInsideGapWindow(gap, ledgerActions[i]) && match(ledgerActions[i]))
+                if (IsLaterCommittedRow(gap, ledgerActions[i]) && match(ledgerActions[i]))
                     return true;
             return false;
         }
@@ -404,7 +537,7 @@ namespace Parsek
                 for (int i = 0; i < ledgerActions.Count; i++)
                 {
                     GameAction a = ledgerActions[i];
-                    if (IsInsideGapWindow(gap, a) && a.Type == GameActionType.MilestoneAchievement
+                    if (IsLaterCommittedRow(gap, a) && a.Type == GameActionType.MilestoneAchievement
                         && a.MilestoneId != null && complete.Contains(a.MilestoneId))
                         dup.Add(a.MilestoneId);
                 }
@@ -485,6 +618,7 @@ namespace Parsek
         /// at ResumeUT (the latest activate / deactivate row at or before it) differs from stock's:
         /// stock-active -> an activate row with stock's commitment and no setup cost;
         /// ledger-active, stock-inactive -> a deactivate row. Unmanaged strategies stay stock's.
+        /// A change an effective row makes after the reinstall is not taken over (owner ruling 8).
         /// </summary>
         internal static List<GameAction> SelectStrategies(
             GapTakeoverRecord gap,
@@ -537,7 +671,14 @@ namespace Parsek
                     stats.Duplicates++;
                 bool ledgerOn;
                 activeAtResume.TryGetValue(s.Id, out ledgerOn);
-                if (s.IsActive && !ledgerOn)
+                GameActionType repeat = s.IsActive ? GameActionType.StrategyActivate : GameActionType.StrategyDeactivate;
+                if (s.IsActive != ledgerOn && HasRowAfterResume(gap, effectiveActions,
+                        a => a.Type == repeat && string.Equals(a.StrategyId, s.Id, StringComparison.Ordinal)))
+                {
+                    // Owner ruling 8: the timeline makes the same change later; its change counts.
+                    // Already counted as a duplicate above (the same later committed row).
+                }
+                else if (s.IsActive && !ledgerOn)
                 {
                     rows.Add(Stamp(new GameAction
                     {
@@ -574,6 +715,8 @@ namespace Parsek
             public bool Veteran;
             public bool Badass;
             public bool AvailableOrAssigned;
+            /// <summary>Stock holds him Dead or Missing.</summary>
+            public bool DeadOrMissing;
         }
 
         /// <summary>
@@ -604,7 +747,7 @@ namespace Parsek
                     if (!string.IsNullOrEmpty(a.KerbalName))
                     {
                         known.Add(a.KerbalName);
-                        if (IsInsideGapWindow(gap, a))
+                        if (IsLaterCommittedRow(gap, a))
                             gapNamed.Add(a.KerbalName);
                     }
                     if (!string.IsNullOrEmpty(a.ReplacesKerbal))
@@ -642,6 +785,202 @@ namespace Parsek
                 stats.Filed++;
             }
             return rows;
+        }
+
+        // ================================================================
+        // Duplicates (owner ruling 8): the timeline's version counts
+        // ================================================================
+
+        /// <summary>
+        /// Pure: the reward stock paid in the gap for each one-shot milestone the committed
+        /// timeline first credits after the last Parsek save: complete in stock now
+        /// (<paramref name="liveCompleteIds"/>), not in the save's progress seed, no effective
+        /// row crediting it at or before the last Parsek save, and an effective
+        /// <see cref="GameActionType.MilestoneAchievement"/> row dated after it (the earliest
+        /// one pays, so its credited amounts are the duplicate).
+        /// </summary>
+        internal static List<DuplicateReward> SelectMilestoneDuplicateRewards(
+            GapTakeoverRecord gap,
+            IReadOnlyList<GameAction> effectiveActions,
+            IEnumerable<string> liveCompleteIds,
+            IEnumerable<string> seededOneShots)
+        {
+            var result = new List<DuplicateReward>();
+            if (gap == null || effectiveActions == null || liveCompleteIds == null)
+                return result;
+            var complete = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in liveCompleteIds)
+                if (!string.IsNullOrEmpty(id))
+                    complete.Add(id);
+            var seeded = seededOneShots != null
+                ? new HashSet<string>(seededOneShots, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+            var before = new HashSet<string>(StringComparer.Ordinal);
+            var earliestLater = new Dictionary<string, GameAction>(StringComparer.Ordinal);
+            for (int i = 0; i < effectiveActions.Count; i++)
+            {
+                GameAction a = effectiveActions[i];
+                if (a == null || a.Type != GameActionType.MilestoneAchievement || string.IsNullOrEmpty(a.MilestoneId))
+                    continue;
+                if (a.UT <= gap.LastParsekSaveUT)
+                {
+                    before.Add(a.MilestoneId);
+                    continue;
+                }
+                if (!IsLaterCommittedRow(gap, a))
+                    continue;
+                GameAction prev;
+                if (!earliestLater.TryGetValue(a.MilestoneId, out prev) || a.UT < prev.UT)
+                    earliestLater[a.MilestoneId] = a;
+            }
+            var ids = new List<string>(earliestLater.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                string id = ids[i];
+                if (!complete.Contains(id) || seeded.Contains(id) || before.Contains(id))
+                    continue;
+                GameAction row = earliestLater[id];
+                double f = row.CreditedMilestoneFunds, sc = row.CreditedMilestoneScience, r = row.CreditedMilestoneRep;
+                if (f == 0.0 && sc == 0.0 && r == 0.0)
+                    continue;
+                result.Add(new DuplicateReward
+                {
+                    Category = GapTakeoverRecord.Milestones, Identity = id, Funds = f, Science = sc, Reputation = r,
+                });
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: the science stock credited in the gap to each subject that committed rows
+        /// dated after the last Parsek save also credit: the smaller of the gap's gain
+        /// (<paramref name="captureBeforeGap"/>, the live subjects less every row at or before
+        /// the last Parsek save, less the save's subject seed) and those rows' science. The rest
+        /// of the gap's gain is the subject takeover row (<see cref="SelectSubjects"/>).
+        /// </summary>
+        internal static List<DuplicateReward> SelectSubjectDuplicateRewards(
+            GapTakeoverRecord gap,
+            PreLedgerSubjectSeed captureBeforeGap,
+            PreLedgerSubjectSeed existingSeed,
+            IReadOnlyList<GameAction> effectiveActions)
+        {
+            var result = new List<DuplicateReward>();
+            if (gap == null || captureBeforeGap == null || effectiveActions == null)
+                return result;
+            var later = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (int i = 0; i < effectiveActions.Count; i++)
+            {
+                GameAction a = effectiveActions[i];
+                if (!IsLaterCommittedRow(gap, a) || a.Type != GameActionType.ScienceEarning
+                    || string.IsNullOrEmpty(a.SubjectId) || !(a.ScienceAwarded > 0f))
+                    continue;
+                double sum;
+                later.TryGetValue(a.SubjectId, out sum);
+                later[a.SubjectId] = sum + a.ScienceAwarded;
+            }
+            var ids = new List<string>(later.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                string id = ids[i];
+                PreLedgerSubjectSeed.Entry now;
+                if (!captureBeforeGap.Subjects.TryGetValue(id, out now))
+                    continue;
+                double seeded = 0.0;
+                PreLedgerSubjectSeed.Entry old;
+                if (existingSeed != null && existingSeed.Subjects.TryGetValue(id, out old))
+                    seeded = old.Science;
+                double gain = now.Science - seeded;
+                double dup = Math.Min(gain, later[id]);
+                if (dup < PreLedgerSubjectSeed.MinSeedScience)
+                    continue;
+                result.Add(new DuplicateReward { Category = GapTakeoverRecord.Subjects, Identity = id, Science = dup });
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: the adjustment rows that remove the gap copies' rewards at the reinstall, one
+        /// <see cref="GameActionType.StockPoolAdjustment"/> per pool, negative, stamped with the
+        /// takeover. Written Parsek-authored, the stock pool reference never steps them as a
+        /// stock payment: they reach the pool through the write. The nominal reputation sum goes
+        /// through <paramref name="reputationCurve"/> (nominal to what stock applied; null:
+        /// nominal), the caller's reading of stock's curve at the live reputation.
+        /// </summary>
+        internal static List<GameAction> BuildDuplicateRemovalRows(
+            GapTakeoverRecord gap, IReadOnlyList<DuplicateReward> rewards, Func<double, double> reputationCurve)
+        {
+            var rows = new List<GameAction>();
+            if (gap == null || rewards == null || rewards.Count == 0)
+                return rows;
+            double funds = 0.0, science = 0.0, rep = 0.0;
+            for (int i = 0; i < rewards.Count; i++)
+            {
+                funds += rewards[i].Funds;
+                science += rewards[i].Science;
+                rep += rewards[i].Reputation;
+            }
+            if (rep != 0.0 && reputationCurve != null)
+                rep = reputationCurve(rep);
+            AddRemoval(rows, gap, StockPool.Funds, funds);
+            AddRemoval(rows, gap, StockPool.Science, science);
+            AddRemoval(rows, gap, StockPool.Reputation, rep);
+            return rows;
+        }
+
+        private static void AddRemoval(List<GameAction> rows, GapTakeoverRecord gap, StockPool pool, double amount)
+        {
+            if (Math.Abs(amount) < 1e-6 || double.IsNaN(amount) || double.IsInfinity(amount))
+                return;
+            rows.Add(Stamp(new GameAction
+            {
+                Type = GameActionType.StockPoolAdjustment,
+                AdjustmentPool = pool,
+                AdjustmentAmount = -amount,
+            }, gap));
+        }
+
+        /// <summary>Formats the duplicate rewards of one category for its log line (bounded by the caller).</summary>
+        internal static string FormatDuplicateReward(DuplicateReward r)
+        {
+            var parts = new List<string>(3);
+            if (r.Funds != 0.0) parts.Add("funds=" + r.Funds.ToString("R", IC));
+            if (r.Science != 0.0) parts.Add("science=" + r.Science.ToString("R", IC));
+            if (r.Reputation != 0.0) parts.Add("rep=" + r.Reputation.ToString("R", IC));
+            return (r.Identity ?? "(none)") + "(" + string.Join(" ", parts.ToArray()) + ")";
+        }
+
+        /// <summary>
+        /// Pure (owner ruling 8): the crew kerbals stock holds Dead or Missing at the reinstall
+        /// that a committed flight dated after the last Parsek save uses (an effective
+        /// <see cref="GameActionType.KerbalAssignment"/> row of a recording, dated after it):
+        /// he died in the gap, so he stays dead from the gap on and that flight only replays
+        /// (its end spawn is refused, <see cref="IsKerbalDeadInGap"/>).
+        /// </summary>
+        internal static List<string> SelectKerbalsDeadInGap(
+            GapTakeoverRecord gap, IReadOnlyList<LiveKerbal> roster, IReadOnlyList<GameAction> effectiveActions)
+        {
+            var result = new List<string>();
+            if (gap == null || roster == null || effectiveActions == null)
+                return result;
+            var usedLater = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < effectiveActions.Count; i++)
+            {
+                GameAction a = effectiveActions[i];
+                if (IsLaterCommittedRow(gap, a) && a.Type == GameActionType.KerbalAssignment
+                    && !string.IsNullOrEmpty(a.KerbalName) && !string.IsNullOrEmpty(a.RecordingId))
+                    usedLater.Add(a.KerbalName);
+            }
+            for (int i = 0; i < roster.Count; i++)
+            {
+                LiveKerbal k = roster[i];
+                if (!string.IsNullOrEmpty(k.Name) && k.DeadOrMissing && usedLater.Contains(k.Name)
+                    && !result.Contains(k.Name))
+                    result.Add(k.Name);
+            }
+            result.Sort(StringComparer.Ordinal);
+            return result;
         }
 
         /// <summary>Formats one category's summary counters.</summary>

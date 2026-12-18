@@ -149,6 +149,7 @@ GapResearchedTechForTesting = "test-hook"
 GapFacilityLevelsForTesting = "test-hook"
 GapStrategiesForTesting = "test-hook"
 GapRosterForTesting = "test-hook"
+GapLiveReputationForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.KspStatePatcher"

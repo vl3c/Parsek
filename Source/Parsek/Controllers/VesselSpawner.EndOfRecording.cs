@@ -1394,14 +1394,25 @@ namespace Parsek
         /// The end-of-recording dead-crew guard (#170): when every kerbal in the recording's
         /// snapshot is dead, the spawn is settled as abandoned (VesselSpawned + SpawnAbandoned,
         /// abandon reason no-living-crew) instead of creating an empty crewed pod. An EVA
-        /// recording is exempt. Runs on the resolved-position path and on both snapshot
+        /// recording is exempt unless its kerbal died in an uninstall gap (owner ruling 8),
+        /// and any snapshot kerbal who did refuses the whole spawn. Runs on the resolved-position path and on both snapshot
         /// respawn fallbacks (no trajectory, unresolved endpoint body). Returns true when the
         /// spawn was abandoned.
         /// </summary>
         internal static bool TryAbandonEndOfRecordingSpawnForDeadCrew(Recording rec, int index)
         {
-            if (rec == null || rec.VesselSnapshot == null || !string.IsNullOrEmpty(rec.EvaCrewName))
+            if (rec == null || rec.VesselSnapshot == null)
                 return false;
+            if (!string.IsNullOrEmpty(rec.EvaCrewName))
+            {
+                // An EVA kerbal who died in an uninstall gap stays dead too (owner ruling 8).
+                if (!IsSpawnRefusedForGapDeadCrew(new[] { rec.EvaCrewName }, "eva #" + index))
+                    return false;
+                rec.VesselSpawned = true;
+                rec.SpawnAbandoned = true;
+                SpawnWarpOutcomeWatch.NoteAbandonReason(rec, SpawnWarpOutcomeWatch.ReasonNoLivingCrew);
+                return true;
+            }
             if (!ShouldBlockSpawnForDeadCrewInSnapshot(rec.VesselSnapshot, out List<string> snapshotCrew))
                 return false;
             rec.VesselSpawned = true;
