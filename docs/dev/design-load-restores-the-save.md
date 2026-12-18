@@ -274,6 +274,13 @@ load never holds: memory's stores were never reset. The committed-tree guard
 (`PreserveRecordingStateIfLoadFault`) is not reached while held and stays as the fallback when
 no hold can arm (no save folder).
 
+The same hold has a third kind, `BackupFolder` (owner ruling 2026-12-18): a load that starts a
+save session in a folder holding the pre-Parsek backup sentinel `parsek_backup_source.txt` holds
+it before the game-mode gate (`ParsekScenario.TryEnterBackupFolderHold`), so no store loads, the
+node is written back as loaded and one settled-scene message says the backup stays as it was. A
+load from the main menu clears it and checks the sentinel again
+(`docs/parsek-game-actions-and-resources-recorder-design.md` 4.6).
+
 A pure inventory gate (xUnit) lists every `static` field in `RecordingStore`, `GameStateStore`,
 `MilestoneStore`, `GameStateRecorder`, `LedgerOrchestrator`, `KspStatePatcher`,
 `ParsekScenario`, `InertRecordingTrees`, `RewindContext`, `RewindInvokeContext` and `RouteRunPrompt` by reflection and requires each to be either reset by the helper (proved by a
