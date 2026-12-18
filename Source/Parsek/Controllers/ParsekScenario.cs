@@ -664,6 +664,10 @@ namespace Parsek
                 // save no stock load announced (the canary, design 4.1).
                 savePhase = "save-stamp";
                 WriteSaveStamp(node);
+                // The clock this save is written at, so a later cold load can tell that stock
+                // saved the game on while Parsek was uninstalled (UninstallGapDetector).
+                savePhase = "saved-at-ut";
+                SavedAtUTStamp.Write(node, ReadLoadedFlightStateUTRaw());
                 // The save-wide format (SaveFormat.CurrentSaveFormat) and the writer's version.
                 savePhase = "save-format";
                 SaveFormat.StampScenarioNode(node);
@@ -1115,7 +1119,7 @@ namespace Parsek
             // stays inert until it is loaded again from the main menu, which retries the
             // backup. Decided ahead of the game-mode gate, which reads the same hold and would
             // otherwise keep the retry load inert too.
-            bool keepBackupHold = ShouldKeepBackupHold();
+            bool keepBackupHold = ShouldKeepBackupHold(node);
             // The teleport test mode (design-teleport-test-mode.md 5): the entry reload marks
             // the node and goes off the timeline, a marked node stays off, and an unmarked node
             // in the save that was off returns through a Cold load. Decided ahead of the gate,
@@ -1357,8 +1361,7 @@ namespace Parsek
             // the empty node KSP injects on first AddToAllGames contact is NOT data).
             // The settings layer owns what that signal MEANS - this file deliberately
             // names no UI-mode symbol.
-            bool scenarioNodePopulated =
-                node != null && (node.nodes.Count > 0 || node.values.Count > 2);
+            bool scenarioNodePopulated = PreParsekBackup.IsPopulatedParsekScenarioNode(node);
             ParsekSettingsPersistence.ApplyTo(
                 ParsekSettings.Current, scenarioNodePopulated: scenarioNodePopulated);
             // The hidden-but-kept settings (auto-record trio, autoMerge,
@@ -1588,7 +1591,9 @@ namespace Parsek
 
             ctx.Phase = "initial-baseline";
             SubscribeVesselLifecycleEvents();
-            CaptureInitialBaseline();
+            IEnumerator installBaselineFacilityRetry = CaptureInitialBaseline();
+            if (installBaselineFacilityRetry != null)
+                StartCoroutine(installBaselineFacilityRetry);
         }
 
         /// <summary>
@@ -2460,6 +2465,12 @@ namespace Parsek
             // settings of a tree that survives but is not yet committed. Limbo-tree data-loss fix.
             OnLoadPhaseReconcileMissionsWithCommittedTrees(node);
 
+            // A save played on while Parsek was uninstalled: arm its takeover before the active
+            // tree restore (a pre-gap recording is not resumed) and before any ledger walk can
+            // measure a pool (design-uninstall-gap-takeover.md section 1).
+            ctx.Phase = "uninstall-gap-detect";
+            OnLoadPhaseUninstallGapDetect(this, ctx);
+
             // Cold-start active-tree restore (quickload-resume cold path).
             // When the player quits KSP mid-flight and later relaunches + "Resume Saved
             // Game", OnLoad runs with initialLoadDone=false and falls through to this
@@ -2471,29 +2482,38 @@ namespace Parsek
             // original Bug C scenario.
             ctx.Phase = "cold-active-tree-restore";
             ClearPendingQuickloadResumeContext();
+            bool coldActiveTreeRestoredForGap = false;
             if (TryRestoreActiveTreeNode(
                     node, EarlyLoadKind.Cold, HighLogic.LoadedScene == GameScenes.FLIGHT))
             {
-                // Flag the coroutine to run on OnFlightReady so the active vessel is
-                // available for name matching. Cold start always lands in flight for
-                // a "Resume" action, so OnFlightReady will fire.
-                //
-                // Bug #266: TryRestoreActiveTreeNode picks the stash state based on
-                // whether the saved tree had an active recording. Pick the matching
-                // restore mode here:
-                //   - LimboVesselSwitch (outsider state at save time) → VesselSwitch
-                //   - Limbo (active recording present) → Quickload
-                ScheduleActiveTreeRestoreOnFlightReady =
-                    PendingTreeSlot.PendingTreeStateValue == PendingTreeState.LimboVesselSwitch
-                        ? ActiveTreeRestoreMode.VesselSwitch
-                        : ActiveTreeRestoreMode.Quickload;
-                if (ScheduleActiveTreeRestoreOnFlightReady == ActiveTreeRestoreMode.Quickload)
-                    ConfigurePendingQuickloadResumeContext(PendingTreeSlot.PendingTree, LoadKind.Cold);
+                if (ShouldCommitRestoredActiveTreeForUninstallGap(ctx.UninstallGapArmed != null, activeTreeRestored: true))
+                {
+                    coldActiveTreeRestoredForGap = true;
+                    HoldRestoredActiveTreeForUninstallGapCommit(ctx);
+                }
                 else
-                    ClearPendingQuickloadResumeContext();
-                ParsekLog.Info("Scenario",
-                    $"OnLoad: cold-start active tree detected (state={PendingTreeSlot.PendingTreeStateValue}) — " +
-                    $"deferred to OnFlightReady as {ScheduleActiveTreeRestoreOnFlightReady}");
+                {
+                    // Flag the coroutine to run on OnFlightReady so the active vessel is
+                    // available for name matching. Cold start always lands in flight for
+                    // a "Resume" action, so OnFlightReady will fire.
+                    //
+                    // Bug #266: TryRestoreActiveTreeNode picks the stash state based on
+                    // whether the saved tree had an active recording. Pick the matching
+                    // restore mode here:
+                    //   - LimboVesselSwitch (outsider state at save time) → VesselSwitch
+                    //   - Limbo (active recording present) → Quickload
+                    ScheduleActiveTreeRestoreOnFlightReady =
+                        PendingTreeSlot.PendingTreeStateValue == PendingTreeState.LimboVesselSwitch
+                            ? ActiveTreeRestoreMode.VesselSwitch
+                            : ActiveTreeRestoreMode.Quickload;
+                    if (ScheduleActiveTreeRestoreOnFlightReady == ActiveTreeRestoreMode.Quickload)
+                        ConfigurePendingQuickloadResumeContext(PendingTreeSlot.PendingTree, LoadKind.Cold);
+                    else
+                        ClearPendingQuickloadResumeContext();
+                    ParsekLog.Info("Scenario",
+                        $"OnLoad: cold-start active tree detected (state={PendingTreeSlot.PendingTreeStateValue}) — " +
+                        $"deferred to OnFlightReady as {ScheduleActiveTreeRestoreOnFlightReady}");
+                }
             }
             // The save's restore-attempt events (memory only) follow the active tree they
             // belong to; dropped otherwise (design 4.3, #866).
@@ -2605,8 +2625,11 @@ namespace Parsek
             // Handle pending recordings outside Flight (Esc > Abort Mission → Space Center path).
             // Always auto-commit on main menu (game is being unloaded).
             ctx.Phase = "pending-outside-flight";
-            if (HighLogic.LoadedScene != GameScenes.FLIGHT &&
-                PendingTreeSlot.HasPendingTree)
+            // R3 (design-uninstall-gap-takeover.md): the tree recorded before an uninstall gap
+            // is committed ghost-only in every scene, FLIGHT included, and never idle-discarded.
+            bool commitForUninstallGap = coldActiveTreeRestoredForGap && PendingTreeSlot.HasPendingTree;
+            if (commitForUninstallGap
+                || (HighLogic.LoadedScene != GameScenes.FLIGHT && PendingTreeSlot.HasPendingTree))
             {
                 // Auto-discard idle-on-pad recordings before auto-committing.
                 // ONLY for Finalized-state trees — those come from a
@@ -2630,14 +2653,16 @@ namespace Parsek
                 // The normal idle-on-pad use case (player starts recording,
                 // doesn't launch, exits to KSC) produces a Finalized state
                 // via CommitTreeSceneExit, so the gate still fires there.
-                if (PendingTreeSlot.PendingTreeStateValue == PendingTreeState.Finalized
+                if (!commitForUninstallGap
+                    && PendingTreeSlot.PendingTreeStateValue == PendingTreeState.Finalized
                     && ParsekFlight.IsTreeIdleOnPad(PendingTreeSlot.PendingTree))
                 {
                     ScenarioLog("[Parsek Scenario] Idle on pad — auto-discarding pending tree");
                     DiscardPendingTreeAndRecalculate(
                         "outside-flight idle-on-pad auto-discard");
                 }
-                else if (PendingTreeSlot.PendingTreeStateValue != PendingTreeState.Finalized)
+                else if (!commitForUninstallGap
+                    && PendingTreeSlot.PendingTreeStateValue != PendingTreeState.Finalized)
                 {
                     ParsekLog.Verbose("Scenario",
                         $"Idle-on-pad auto-discard skipped: pending tree state is " +
@@ -2653,7 +2678,9 @@ namespace Parsek
                 // commit marks the tree applied to disarm the lump-sum replay.
                 // Never a dialog here: the deferred merge dialog was retired
                 // 2026-11-06 (todo GUI-D5).
-                AutoCommitPendingTreeOutsideFlight("cold-load outside-flight");
+                AutoCommitPendingTreeOutsideFlight(
+                    commitForUninstallGap ? "cold-load uninstall gap" : "cold-load outside-flight",
+                    uninstallGap: commitForUninstallGap);
             }
 
             OnLoadFlowTailSweep(ctx);
@@ -2808,6 +2835,8 @@ namespace Parsek
                     Node = upgraded;
             }
             internal IReadOnlyList<Recording> Recordings;
+            // The uninstall gap takeover this cold load armed, or null (OnLoadPhaseUninstallGapDetect).
+            internal GapTakeoverRecord UninstallGapArmed;
             internal bool Classified { get; private set; }
             internal EarlyLoadKind EarlyLoadKind { get; private set; }
             internal string ColdReason { get; private set; }

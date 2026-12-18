@@ -114,7 +114,7 @@ namespace Parsek.Tests
             "rewind-point-reap", "file-collection", "cold-start", "quarantine-restore",
             "durable-committed-id-hint", "stale-pending-discard", "clear-committed",
             "chain-validation", "vessel-names", "recording-trees", "sanitize-nonloopable-loop",
-            "missions", "cold-active-tree-restore", "cold-attempt-events", "milestones", "unrecorded-departures-load", "restored-world-carry-load",
+            "missions", "uninstall-gap-detect", "cold-active-tree-restore", "cold-attempt-events", "milestones", "unrecorded-departures-load", "restored-world-carry-load",
             "ledger-load", "routes", "route-loop-reconcile", "deferred-seed", "load-summary",
             "optimization", "crew-auto-unreserve", "quit-without-saving-reap",
             "chain-head-duplicate-repair", "vessel-names-load-apply",
@@ -675,6 +675,7 @@ namespace Parsek.Tests
             foreach (string seam in SkippedSeams) yield return ResolveSkippedSeam(seam);
             yield return AccessTools.Method(typeof(ParsekScenario), "EnterBackupHold");
             yield return AccessTools.Method(typeof(ParsekScenario), "EnterLoadFaultHold");
+            yield return AccessTools.Method(typeof(ParsekScenario), "TryEnterBackupFolderHold");
             yield return AccessTools.Method(typeof(ParsekScenario), "ApplyOffTimelineStateOnLoad");
             yield return AccessTools.Method(typeof(PreParsekBackup), nameof(PreParsekBackup.MaybeBackupOnFirstColdContact));
             yield return AccessTools.Method(typeof(ParsekFileCollector), nameof(ParsekFileCollector.RunAtLoad));

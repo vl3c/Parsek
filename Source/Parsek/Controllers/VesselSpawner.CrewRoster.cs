@@ -224,11 +224,31 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Owner ruling 8 (2026-12-18): a kerbal who died while Parsek was uninstalled and whom
+        /// a later committed flight uses stays dead from the gap on, so that flight only
+        /// replays: its spawn is refused when any of <paramref name="crewNames"/> is listed
+        /// dead in a gap (<see cref="UninstallGapTakeover.IsKerbalDeadInGap"/>), whatever the
+        /// roster says now (stock may have respawned a Missing kerbal). One Info line names them.
+        /// </summary>
+        internal static bool IsSpawnRefusedForGapDeadCrew(IList<string> crewNames, string context)
+        {
+            List<string> dead = UninstallGapTakeover.FindDeadInGap(Ledger.GapTakeovers, crewNames);
+            if (dead.Count == 0)
+                return false;
+            ParsekLog.Info("Spawner",
+                "Spawn refused (" + (context ?? "(none)") + "): " + string.Join(", ", dead.ToArray())
+                + " died while Parsek was uninstalled and stays dead; the committed flight only replays");
+            return true;
+        }
+
         internal static bool ShouldBlockSpawnForDeadCrewInSnapshot(
             ConfigNode snapshot,
             out List<string> snapshotCrew)
         {
             snapshotCrew = VesselSnapshotOps.ExtractCrewNamesFromSnapshot(snapshot);
+            if (IsSpawnRefusedForGapDeadCrew(snapshotCrew, "snapshot"))
+                return true;
             var deadSet = BuildDeadCrewSet(snapshotCrew);
             bool block = VesselSnapshotOps.ShouldBlockSpawnForDeadCrew(snapshotCrew, deadSet);
 
@@ -561,6 +581,13 @@ namespace Parsek
                         ProtoCrewMember pcm = roster[name];
                         if (pcm == null) continue;
                         if (pcm.rosterStatus != ProtoCrewMember.RosterStatus.Missing) continue;
+                        if (UninstallGapTakeover.IsKerbalDeadInGap(Ledger.GapTakeovers, name))
+                        {
+                            // Owner ruling 8: he died in an uninstall gap and stays dead.
+                            ParsekLog.Info("Spawner",
+                                $"Missing crew '{name}' not rescued: he died while Parsek was uninstalled and stays dead");
+                            continue;
+                        }
                         pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
 
                         bool isReserved = reserved != null && reserved.ContainsKey(name);

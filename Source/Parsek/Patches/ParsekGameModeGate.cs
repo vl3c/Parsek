@@ -116,12 +116,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The hold's log line for <paramref name="kind"/>: a failed backup, or a Cold load that
-        /// threw before every store loaded (its node is saved back as loaded).
+        /// The hold's log line for <paramref name="kind"/>: a failed backup, a Cold load that
+        /// threw before every store loaded (its node is saved back as loaded), or a pre-Parsek
+        /// backup folder (its node is saved back as loaded).
         /// </summary>
         internal static string FormatBackupHoldLogLine(
             string saveFolder, GameScenes scene, string site, PreParsekBackup.HoldKind kind)
         {
+            if (kind == PreParsekBackup.HoldKind.BackupFolder)
+                return "Parsek inert: save '" + (saveFolder ?? "") + "' is a pre-Parsek backup"
+                    + " (" + PreParsekBackup.SentinelName + ")"
+                    + " scene=" + scene
+                    + " site=" + (string.IsNullOrEmpty(site) ? "?" : site)
+                    + " - Parsek saves the save's Parsek node back as loaded and changes nothing"
+                    + " (delete " + PreParsekBackup.SentinelName + " from the folder to use Parsek in it)";
             if (kind == PreParsekBackup.HoldKind.LoadFault)
                 return "Parsek inert: save '" + (saveFolder ?? "") + "' did not finish loading"
                     + " (a load error)"

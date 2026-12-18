@@ -26,6 +26,11 @@ namespace Parsek
         public List<string> researchedTechIds = new List<string>();
         public Dictionary<string, float> facilityLevels = new Dictionary<string, float>();
         public Dictionary<string, bool> buildingIntact = new Dictionary<string, bool>();
+
+        // Not saved: why this capture could not read stock's facility levels (null when it
+        // read them). A cold load's install baseline with a reason here is completed once
+        // stock's facility scenario has loaded (TryCompleteDeferredFacilityLevels).
+        internal string facilityLevelsDeferral;
         public List<ConfigNode> activeContracts = new List<ConfigNode>();
         public List<CrewEntry> crewEntries = new List<CrewEntry>();
 
@@ -109,19 +114,20 @@ namespace Parsek
                 }
             }
 
-            // Facility levels
-            if (ScenarioUpgradeableFacilities.protoUpgradeables != null)
+            // Facility levels: a registered building's level, else the save's lvl (see
+            // StockFacilityLevels). Deferred when neither is readable yet.
+            int facilitiesFromSave = 0;
+            string facilityDeferral;
+            try
             {
-                foreach (var kvp in ScenarioUpgradeableFacilities.protoUpgradeables)
-                {
-                    if (kvp.Value != null && kvp.Value.facilityRefs != null && kvp.Value.facilityRefs.Count > 0)
-                    {
-                        var facility = kvp.Value.facilityRefs[0];
-                        if (facility != null)
-                            baseline.facilityLevels[kvp.Key] = facility.GetNormLevel();
-                    }
-                }
+                StockFacilityLevels.TryReadNormalized(StockFacilityLevels.ReadLive(),
+                    baseline.facilityLevels, out facilitiesFromSave, out facilityDeferral);
             }
+            catch (System.Exception ex)
+            {
+                facilityDeferral = "reading stock's facilities threw " + ex.GetType().Name;
+            }
+            baseline.facilityLevelsDeferral = facilityDeferral;
 
             // Building intact states — best-effort, only populated when DestructibleBuilding
             // objects are loaded (KSC scene). Empty in Flight/Editor/Tracking Station.
@@ -179,9 +185,45 @@ namespace Parsek
                 $"science={FormatCurrencyValue(baseline.science, baseline.scienceKnown)}, " +
                 $"reputation={FormatCurrencyValue(baseline.reputation, baseline.reputationKnown)} " +
                 $"(currency singletons expected={CurrencyScenarioReadiness.Format(expectedCurrencies)}, " +
-                $"loaded={CurrencyScenarioReadiness.Format(loadedCurrencies)})");
+                $"loaded={CurrencyScenarioReadiness.Format(loadedCurrencies)}); " +
+                StockFacilityLevels.FormatReadLevels(baseline.facilityLevels, facilitiesFromSave, facilityDeferral));
 
             return baseline;
+        }
+
+        /// <summary>
+        /// Pure: completes the facility levels of a baseline whose capture deferred them
+        /// (<see cref="facilityLevelsDeferral"/> set). True when it filled them and cleared the
+        /// reason; false when nothing is owed (no reason, or levels already present) or the
+        /// probes still defer (<paramref name="deferral"/> names why).
+        /// </summary>
+        internal static bool TryCompleteDeferredFacilityLevels(
+            GameStateBaseline baseline,
+            IReadOnlyList<StockFacilityProbe> probes,
+            out int fromSave,
+            out string deferral)
+        {
+            fromSave = 0;
+            deferral = null;
+            if (baseline == null || baseline.facilityLevelsDeferral == null
+                || baseline.facilityLevels == null || baseline.facilityLevels.Count > 0)
+                return false;
+            if (!StockFacilityLevels.TryReadNormalized(probes, baseline.facilityLevels, out fromSave, out deferral))
+                return false;
+            baseline.facilityLevelsDeferral = null;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: whether a cold load retries the facility levels its install baseline
+        /// deferred. Only a career has stock's facility scenario (KSP 1.12.5 creates
+        /// <c>ScenarioUpgradeableFacilities</c> for new career and mission games only), so a
+        /// sandbox or science deferral is final: no facility has a level to keep.
+        /// </summary>
+        internal static bool ShouldRetryDeferredFacilityLevels(GameStateBaseline baseline, bool isCareer)
+        {
+            return isCareer && baseline != null && baseline.facilityLevelsDeferral != null
+                && baseline.facilityLevels != null && baseline.facilityLevels.Count == 0;
         }
 
         /// <summary>

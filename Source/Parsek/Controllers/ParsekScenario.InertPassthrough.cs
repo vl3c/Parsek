@@ -8,31 +8,134 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // The inert game-mode passthrough, the pre-Parsek backup hold and the load-fault hold: keep
-    // the loaded node and write it back unchanged.
+    // The inert game-mode passthrough, the pre-Parsek backup hold, the backup-folder hold and
+    // the load-fault hold: keep the loaded node and write it back unchanged.
     public partial class ParsekScenario
     {
-        private bool ShouldKeepBackupHold()
+        private bool ShouldKeepBackupHold(ConfigNode loadedNode)
         {
             string saveFolder = HighLogic.SaveFolder;
-            if (!PreParsekBackup.IsHoldActiveFor(saveFolder))
-                return false;
-            // The held instance needs the main-menu hook too, or a main-menu round trip
-            // would never reset initialLoadDone and the hold could never clear.
-            RegisterMainMenuHook();
-            string saveFolderBeforeDetect = lastSaveFolder;
-            DetectSaveFolderChange();
-            if (!initialLoadDone)
+            if (PreParsekBackup.IsHoldActiveFor(saveFolder))
             {
-                PreParsekBackup.ClearHold(PreParsekBackup.HeldKind == PreParsekBackup.HoldKind.LoadFault
-                    ? "fresh load from the main menu: retrying the load"
-                    : "fresh load from the main menu: retrying the backup");
+                // The held instance needs the main-menu hook too, or a main-menu round trip
+                // would never reset initialLoadDone and the hold could never clear.
+                RegisterMainMenuHook();
+                string saveFolderBeforeDetect = lastSaveFolder;
+                DetectSaveFolderChange();
+                if (initialLoadDone)
+                    return true;
+                PreParsekBackup.ClearHold(HoldRetryReason(PreParsekBackup.HeldKind));
                 // The cold path's own detect now sees no change; hand it the folder this one
                 // saw, so the retry load classifies with its real cold reason.
                 backupHoldRetrySaveFolderBefore = saveFolderBeforeDetect;
                 backupHoldRetryDetected = true;
+                // A backup folder whose sentinel is still there holds again just below.
+            }
+            return TryEnterBackupFolderHold(saveFolder, loadedNode);
+        }
+
+        /// <summary>The reason a load from the main menu clears a hold of <paramref name="kind"/>.</summary>
+        internal static string HoldRetryReason(PreParsekBackup.HoldKind kind)
+        {
+            switch (kind)
+            {
+                case PreParsekBackup.HoldKind.LoadFault:
+                    return "fresh load from the main menu: retrying the load";
+                case PreParsekBackup.HoldKind.BackupFolder:
+                    return "fresh load from the main menu: checking the backup folder again";
+                default:
+                    return "fresh load from the main menu: retrying the backup";
+            }
+        }
+
+        /// <summary>
+        /// Pure: whether this load looks for the pre-Parsek backup sentinel. Only a load that
+        /// starts a save session (the first load, a load from the main menu, another save
+        /// folder) does: a scene change or a quickload inside one save cannot turn its folder
+        /// into a backup, and the check reads the disk.
+        /// </summary>
+        internal static bool ShouldCheckForBackupFolder(bool initialLoadDone, string saveFolder, string lastLoadedSaveFolder)
+        {
+            if (string.IsNullOrEmpty(saveFolder))
+                return false;
+            return !initialLoadDone || IsSaveFolderChange(saveFolder, lastLoadedSaveFolder);
+        }
+
+        /// <summary>What a load that starts a save session in a folder does about the backup sentinel.</summary>
+        internal enum BackupFolderHoldDecision
+        {
+            /// <summary>No sentinel: not a backup folder.</summary>
+            NotABackupFolder,
+            /// <summary>Sentinel, and the save holds no Parsek data: the backup as taken, held inert.</summary>
+            Hold,
+            /// <summary>
+            /// Sentinel, but the loaded save's own Parsek node already holds Parsek data: the
+            /// player played Parsek in this folder (or copied a Parsek save into it), so the save
+            /// is no longer the backup as taken and loads normally.
+            /// </summary>
+            LoadNormallySaveHasParsekData,
+        }
+
+        /// <summary>
+        /// Pure: the backup-folder decision. The sentinel marks the folder, but the save's own
+        /// node decides (<see cref="PreParsekBackup.IsPopulatedParsekScenarioNode"/>): a backup
+        /// holds no Parsek data by construction, so a populated node means the save is a Parsek
+        /// save, and switching Parsek off in it would freeze a live career.
+        /// </summary>
+        internal static BackupFolderHoldDecision DecideBackupFolderHold(bool sentinelPresent, bool saveNodePopulated)
+        {
+            if (!sentinelPresent)
+                return BackupFolderHoldDecision.NotABackupFolder;
+            return saveNodePopulated
+                ? BackupFolderHoldDecision.LoadNormallySaveHasParsekData
+                : BackupFolderHoldDecision.Hold;
+        }
+
+        /// <summary>Pure: the Info line of a backup folder whose save already holds Parsek data.</summary>
+        internal static string FormatBackupFolderLoadsNormallyLogLine(string saveFolder)
+        {
+            return "Backup folder loads normally: save='" + (saveFolder ?? "") + "' has the pre-Parsek backup sentinel ("
+                + PreParsekBackup.SentinelName + ") but its ParsekScenario node already holds Parsek data, "
+                + "so it is no longer the backup as taken and Parsek runs in it";
+        }
+
+        /// <summary>
+        /// Holds Parsek inert in a pre-Parsek backup folder (owner ruling 2026-12-18): the backup
+        /// stays the save as it was before Parsek. Only while the loaded save holds no Parsek data
+        /// (<see cref="DecideBackupFolderHold"/>). Shares the backup hold's mechanism (the gate,
+        /// the verbatim node write-back, the main-menu clear), and a load from the main menu
+        /// checks the sentinel again, so deleting it hands the folder to Parsek. Posts the one
+        /// screen message of the load that armed it; scene changes and quickloads inside the
+        /// held save keep the hold silently (<see cref="ShouldKeepBackupHold"/>).
+        /// </summary>
+        private bool TryEnterBackupFolderHold(string saveFolder, ConfigNode loadedNode)
+        {
+            if (!ShouldCheckForBackupFolder(initialLoadDone, saveFolder, lastSaveFolder))
+                return false;
+            string sourceSaveName;
+            bool sentinelPresent = PreParsekBackup.IsCurrentSaveAPreParsekBackup(out sourceSaveName);
+            BackupFolderHoldDecision decision = DecideBackupFolderHold(
+                sentinelPresent, PreParsekBackup.IsPopulatedParsekScenarioNode(loadedNode));
+            if (decision == BackupFolderHoldDecision.LoadNormallySaveHasParsekData)
+            {
+                ParsekLog.Info(PreParsekBackup.Tag, FormatBackupFolderLoadsNormallyLogLine(saveFolder));
                 return false;
             }
+            if (decision != BackupFolderHoldDecision.Hold)
+                return false;
+            RegisterMainMenuHook();
+            DetectSaveFolderChange();
+            PreParsekBackup.ArmHold(saveFolder, PreParsekBackup.BackupFolderHoldReason,
+                PreParsekBackup.HoldKind.BackupFolder);
+            if (!PreParsekBackup.IsHoldActiveFor(saveFolder))
+                return false;
+            // Later loads of this save in this session are not fresh: they stay held.
+            initialLoadDone = true;
+            backupHoldRetryDetected = false;
+            backupHoldRetrySaveFolderBefore = null;
+            // Posted once the scene settles (an OnLoad message can land under the loading screen).
+            ParsekHarmony.QueueNoticeForSettledScene(
+                PreParsekBackup.FormatBackupFolderScreenMessage(sourceSaveName));
             return true;
         }
 
@@ -51,12 +154,21 @@ namespace Parsek
         internal const string LoadFaultHoldInertReason = "load-fault hold";
 
         /// <summary>The inert pass-through reason of the held save's kind of hold.</summary>
-        private static string HeldSaveInertReason()
+        internal static string HeldSaveInertReason()
         {
-            return PreParsekBackup.HeldKind == PreParsekBackup.HoldKind.LoadFault
-                ? LoadFaultHoldInertReason
-                : BackupHoldInertReason;
+            switch (PreParsekBackup.HeldKind)
+            {
+                case PreParsekBackup.HoldKind.LoadFault:
+                    return LoadFaultHoldInertReason;
+                case PreParsekBackup.HoldKind.BackupFolder:
+                    return BackupFolderInertReason;
+                default:
+                    return BackupHoldInertReason;
+            }
         }
+
+        /// <summary>The inert pass-through reason a pre-Parsek backup folder stashes its node under.</summary>
+        internal const string BackupFolderInertReason = "pre-Parsek backup folder";
 
         /// <summary>What a throw out of <see cref="OnLoad"/> means for the save.</summary>
         internal enum LoadFaultHoldDecision

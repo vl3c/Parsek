@@ -11005,6 +11005,24 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "attempt 1, todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). "
                                        "Debt left: the operator -> daily promotion call "
                                        "(the PPB-3 precedent).",
+        "MCI-1-midcareer-install.toml":
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1802 (PASS, todo MID-CAREER-INSTALL). "
+                                       "Debt left: the operator -> daily promotion call.",
+        "MCI-2-preinstall-save-fresh-start.toml":
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1804 (PASS, todo MID-CAREER-INSTALL). "
+                                       "Debt left: the operator -> daily promotion call.",
+        "MCI-3-reinstall-gap-takeover.toml":
+                                       "tier=operator, flown once 2026-12-18: PARSEK-FAIL "
+                                       "(todo GAP-TAKEOVER-FACILITIES-NEVER-CAPTURED, fixed). "
+                                       "Debt: the re-flight, then the operator -> daily promotion call.",
+        "MCI-4-parsek-career-upgrade.toml":
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1806 (PASS, the mid-career install control). "
+                                       "Debt left: the operator -> daily promotion call.",
+        "PPB-4-backup-folder-hold.toml":
+                                       "tier=operator, flown once 2026-12-18: INVALID(seam-timeout), "
+                                       "reshaped to a relaunch (the backup-folder hold, owner ruling "
+                                       "2026-12-18). Debt: the re-flight, then the operator -> daily "
+                                       "promotion call (the PPB-3 precedent).",
         "PPB-3-backup-failure-hold.toml":
                                        "tier=operator, FLOWN GREEN 2026-11-06_1331 (PASS "
                                        "attempt 1, after a seam fix for flight-ready in an "
@@ -16255,8 +16273,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1559",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
-        # in PatchFacilities. The raise site itself is unchanged.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:177",
+        # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
+        # The raise site itself is unchanged.
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:184",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.

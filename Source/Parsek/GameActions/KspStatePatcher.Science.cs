@@ -556,9 +556,23 @@ namespace Parsek
         /// </summary>
         internal static void PatchPerSubjectScience(ScienceModule science)
         {
+            if (UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Subjects, "PatchPerSubjectScience"))
+                return;
             if (science == null)
             {
                 ParsekLog.Warn(Tag, "PatchPerSubjectScience: null ScienceModule — skipping");
+                return;
+            }
+
+            // Until the save's pre-ledger subject seed exists the credited totals say nothing
+            // about science R&D held before the ledger began: writing them would lower such a
+            // subject to its post-install part. The capture runs at the top of the same recalc
+            // once R&D has loaded, so this skip lasts only while R&D is not readable.
+            if (!science.HasSubjectSeed)
+            {
+                VerboseStablePatchState("patch-skip|subject-science|seed", "no-subject-seed",
+                    "PatchPerSubjectScience: pre-ledger subject seed not captured yet - skipping " +
+                    "(per-subject science left as KSP has it)");
                 return;
             }
 
@@ -569,6 +583,7 @@ namespace Parsek
                 return;
             }
 
+            PreLedgerSubjectSeed subjectSeed = science.SubjectSeed;
             var subjects = science.GetAllSubjects();
             var subjectIds = BuildSubjectIdsForPatch(
                 subjects,
@@ -578,6 +593,7 @@ namespace Parsek
             int notFoundSubjects = 0;
             int clearedSubjects = 0;
             int createdSubjects = 0;
+            int seedOnlySubjects = 0;
             var changedSubjects = new List<string>();
 
             foreach (var subjectId in subjectIds)
@@ -591,11 +607,13 @@ namespace Parsek
                     // The ledger credits this subject but R&D has no row for it — the
                     // post-rewind "surviving branch earned it after the RP" case. Create the
                     // row so the re-assert below lands; a non-creatable case degrades to the
-                    // historical notFound skip.
+                    // historical notFound skip. The pre-ledger seed is a reading of R&D's
+                    // own row, so only a ledger-earned part justifies creating one.
+                    bool ledgerEarned = hasCurrentState && state.CreditedTotal - state.SeededTotal > 0.0;
                     var creation = ResolveMissingSubjectCreation(
                         subjectId,
                         hasCurrentState,
-                        hasCurrentState ? state.CreditedTotal : 0.0,
+                        ledgerEarned ? state.CreditedTotal : 0.0,
                         hasCurrentState ? state.MaxValue : 0.0);
                     if (creation.ShouldCreate)
                         kspSubject = TryCreateAndRegisterSubject(subjectId, creation);
@@ -608,7 +626,12 @@ namespace Parsek
                     createdSubjects++;
                 }
 
-                float targetScience = hasCurrentState ? (float)state.CreditedTotal : 0f;
+                bool targetFromSeed;
+                float targetScience = ResolveSubjectPatchTarget(
+                    hasCurrentState, hasCurrentState ? state.CreditedTotal : 0.0,
+                    subjectSeed, subjectId, out targetFromSeed);
+                if (targetFromSeed)
+                    seedOnlySubjects++;
                 SubjectSciencePatchDecision decision = ResolveSubjectSciencePatch(
                     kspSubject.science, targetScience, kspSubject.scienceCap);
                 if (decision.ShouldWrite)
@@ -618,7 +641,7 @@ namespace Parsek
                     kspSubject.science = decision.TargetScience;
                     kspSubject.scientificValue = decision.ScientificValue;
                     patchedSubjects++;
-                    if (!hasCurrentState)
+                    if (!hasCurrentState && !targetFromSeed)
                         clearedSubjects++;
                     changedSubjects.Add(
                         $"{subjectId}:{oldScience.ToString("R", IC)}->{targetScience.ToString("R", IC)}");
@@ -651,6 +674,7 @@ namespace Parsek
                 $"PatchPerSubjectScience: patched={patchedSubjects.ToString(IC)}, " +
                 $"cleared={clearedSubjects.ToString(IC)}, " +
                 $"created={createdSubjects.ToString(IC)}, " +
+                $"seedOnly={seedOnlySubjects.ToString(IC)}, " +
                 $"skipped={skippedSubjects.ToString(IC)}, " +
                 $"notFound={notFoundSubjects.ToString(IC)}, " +
                 $"totalSubjects={subjectIds.Count}" +
@@ -662,6 +686,29 @@ namespace Parsek
                 ParsekLog.Verbose(Tag,
                     $"PatchPerSubjectScience: all {changedSubjects.Count.ToString(IC)} changed subject(s): " +
                     string.Join(", ", changedSubjects));
+        }
+
+        /// <summary>
+        /// Pure: the value <see cref="PatchPerSubjectScience"/> writes for one subject. A
+        /// subject the walk credited takes its credited total (which already starts from the
+        /// subject's pre-ledger seed). A subject whose rows all left the walk (a rewind, a
+        /// discard) goes back to its pre-ledger seed, under the seed's cap, or to 0 when it has
+        /// none: the rows took back only what they credited.
+        /// </summary>
+        internal static float ResolveSubjectPatchTarget(
+            bool hasCurrentState, double creditedTotal,
+            PreLedgerSubjectSeed seed, string subjectId, out bool fromSeed)
+        {
+            fromSeed = false;
+            if (hasCurrentState)
+                return (float)creditedTotal;
+            PreLedgerSubjectSeed.Entry entry;
+            if (seed == null || !seed.TryGet(subjectId, out entry))
+                return 0f;
+            double start, cap;
+            PreLedgerSubjectSeed.ResolveStart(entry.Science, entry.Cap, 0.0, out start, out cap);
+            fromSeed = start > 0.0;
+            return (float)start;
         }
 
         internal static HashSet<string> BuildSubjectIdsForPatch(

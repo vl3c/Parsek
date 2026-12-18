@@ -119,6 +119,10 @@ namespace Parsek
         /// income counted once, <c>LiveOnlyIncome.DecideAbsorb</c>) and, on a stock revert or a backwards
         /// load, drops only the ones made after the loaded state was saved.</summary>
         LiveOnlyLedgerRows,
+        /// <summary><c>UninstallGapDetector</c>: the PARSEK node's <c>savedAtUT</c> stamp read
+        /// against the loaded save's clock; a save played on while Parsek was uninstalled arms a
+        /// <c>GAP_TAKEOVER</c> (docs/dev/design-uninstall-gap-takeover.md).</summary>
+        UninstallGapDetection,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -584,6 +588,7 @@ namespace Parsek
                 case LoadStateCategory.UnrecordedDepartures:
                 case LoadStateCategory.RestoredWorldCarry:
                 case LoadStateCategory.LiveOnlyLedgerRows:
+                case LoadStateCategory.UninstallGapDetection:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -648,6 +653,7 @@ namespace Parsek
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
+                case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -862,7 +868,9 @@ namespace Parsek
             "ParsekScenario.ResetSaveScopedSessionState forgets the store and its once-per-folder guard; ";
         private const string ColdGameStateReader = "ParsekScenario.LoadGameStateFromNodeOrFiles";
         private const string ColdFilesFallback =
-            "a save without the node (an older build) reads the external file as last written";
+            "a save without the node reads the external file as last written only when its own Parsek node "
+            + "carries data (an older build); a save with no Parsek data reads nothing and starts empty "
+            + "(DecideColdGameStateSource FreshStart)";
 
         private static LoadReconcileDecision DecideUntaggedLedgerRows(LoadKind kind)
         {
@@ -933,7 +941,8 @@ namespace Parsek
             {
                 case LoadKind.Cold:
                     return Today(LoadReconcileAction.Save,
-                        "the cold branch reads the save's own GAME_STATE/LEDGER (LedgerOrchestrator.OnKspLoad): a "
+                        "the cold branch reads the save's own GAME_STATE/LEDGER (LedgerOrchestrator.OnKspLoad; none, "
+                        + "an empty ledger, for a save with no Parsek data): a "
                         + "live-only row made after that save is not in it, one made before it is its own history "
                         + "(a cheat an earlier rewind kept as committed future included); "
                         + "StockShadowTakeBack.IsTimeTravelLoad(Cold) is false, so no live-only pass runs");
@@ -971,7 +980,8 @@ namespace Parsek
                 case LoadKind.Cold:
                     return Today(LoadReconcileAction.Save,
                         ColdSessionReset + "the cold branch restores GAME_STATE/PENDING_SCIENCE ("
-                        + ColdGameStateReader + "); a save without the node has none");
+                        + ColdGameStateReader + "); a save without the node has none, a save with no Parsek "
+                        + "data clears it (FreshStart)");
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Keep, "the rewind branch does not touch it");
                 case LoadKind.ReFlyStart:
@@ -1484,6 +1494,32 @@ namespace Parsek
                     return QuickloadOnly(LoadReconcileAction.Memory, RestoredWorldCarryKept);
                 case LoadKind.InSessionOther:
                     return InSessionOtherOnly(LoadReconcileAction.Memory, RestoredWorldCarryKept);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string UninstallGapNotRead =
+            "the savedAtUT stamp is not read: in memory Parsek was installed the whole time, so no uninstall gap "
+            + "can lie behind this load (UninstallGapDetector runs in the Cold flow only)";
+
+        private static LoadReconcileDecision DecideUninstallGapDetection(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.OnLoadPhaseUninstallGapDetect reads the loaded node's savedAtUT against the "
+                        + "save's FLIGHTSTATE clock (UninstallGapDetector.Decide) and arms a GAP_TAKEOVER when the "
+                        + "save was played on without Parsek");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.Keep, UninstallGapNotRead);
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
             }
             throw UnknownKind(kind);
         }

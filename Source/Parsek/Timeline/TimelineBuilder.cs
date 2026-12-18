@@ -1107,6 +1107,13 @@ namespace Parsek
             int contractNamedFromAccept = 0;
             int contractNamedFromType = 0;
             int contractNamedFromId = 0;
+            int parsekStartRows = 0;
+            // A career Parsek joined mid-way shows its seed rows at the install moment, as
+            // "When Parsek started: ..." (display only: the rows keep ledger UT 0).
+            // The one install moment the contract adoption dates its accepts at.
+            double parsekStartUT;
+            bool midCareerStart = ParsekStartMoment.TryResolveInstallMoment(ledgerActions, out parsekStartUT)
+                && ParsekStartMoment.IsMidCareerStart(parsekStartUT);
             // One counter per TimelineCareerCategory value (None included), summarised once.
             var categoryCounts = new int[TimelineCareerCategories.Ordered.Length + 1];
             // Outcome rows converted before they carried their own title (and rows whose
@@ -1125,9 +1132,23 @@ namespace Parsek
             Dictionary<string, double> firstAssignmentUT = BuildFirstCrewAssignmentUTs(
                 compactedActions, vesselNameById, evaBranchKeys, crewStayKeyById);
             var shownAssignmentKeys = new HashSet<string>();
+            // The rows an uninstall gap takeover filed fold into one "Parsek resumed" row at
+            // its reinstall moment (design-uninstall-gap-takeover.md section 3).
+            var gapRowsByTakeover = new Dictionary<string, List<GameAction>>(StringComparer.Ordinal);
+            int gapRowsFolded = 0;
             for (int i = 0; i < compactedActions.Count; i++)
             {
                 var action = compactedActions[i];
+
+                if (action != null && action.IsGapTakeoverRow)
+                {
+                    List<GameAction> gapRows;
+                    if (!gapRowsByTakeover.TryGetValue(action.TakeoverId, out gapRows))
+                        gapRowsByTakeover[action.TakeoverId] = gapRows = new List<GameAction>();
+                    gapRows.Add(action);
+                    gapRowsFolded++;
+                    continue;
+                }
 
                 // VesselRecovered is spawn evidence for RecoveredRecordingEvidence, not a
                 // player-facing event: on a career save the paired FundsEarning(Recovery)
@@ -1222,8 +1243,14 @@ namespace Parsek
                     }
                 }
 
+                bool isParsekStartRow = midCareerStart && IsInitialResourceSeed(action.Type);
                 string displayText;
-                if (isCheatCurrency)
+                if (isParsekStartRow)
+                {
+                    displayText = TimelineEntryDisplay.GetParsekStartText(action);
+                    parsekStartRows++;
+                }
+                else if (isCheatCurrency)
                 {
                     displayText = TimelineEntryDisplay.GetCheatText(new[] { action });
                 }
@@ -1260,7 +1287,7 @@ namespace Parsek
 
                 entries.Add(new TimelineEntry
                 {
-                    UT = action.UT,
+                    UT = isParsekStartRow ? parsekStartUT : action.UT,
                     Type = entryType,
                     DisplayText = displayText,
                     Source = TimelineSource.GameAction,
@@ -1285,6 +1312,21 @@ namespace Parsek
                 });
                 count++;
             }
+
+            if (gapRowsByTakeover.Count > 0)
+            {
+                int gapEntries = AddGapTakeoverEntries(gapRowsByTakeover, Ledger.GapTakeovers, entries);
+                count += gapEntries;
+                ParsekLog.Verbose("Timeline",
+                    $"Folded {gapRowsFolded.ToString(IC)} uninstall gap takeover row(s) of " +
+                    $"{gapRowsByTakeover.Count.ToString(IC)} takeover(s) into {gapEntries.ToString(IC)} " +
+                    "'Parsek resumed' row(s)");
+            }
+
+            if (parsekStartRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Showed {parsekStartRows.ToString(IC)} seed row(s) at the Parsek start " +
+                    $"ut={parsekStartUT.ToString("R", IC)} (mid-career install)");
 
             if (evaReassignSkipped > 0)
                 ParsekLog.Verbose("Timeline",
@@ -1340,6 +1382,52 @@ namespace Parsek
                     $"none={categoryCounts[(int)TimelineCareerCategory.None]}");
 
             return count;
+        }
+
+        /// <summary>
+        /// Pure: one "Parsek resumed" entry per uninstall gap takeover whose rows changed
+        /// something (<see cref="TimelineEntryDisplay.GetGapTakeoverText"/>), at the takeover's
+        /// reinstall moment (its record's ResumeUT; the earliest row's UT when the record is
+        /// gone). Returns the number of entries added.
+        /// </summary>
+        internal static int AddGapTakeoverEntries(
+            Dictionary<string, List<GameAction>> rowsByTakeover,
+            IReadOnlyList<GapTakeoverRecord> records,
+            List<TimelineEntry> entries)
+        {
+            if (rowsByTakeover == null || entries == null)
+                return 0;
+            var ids = new List<string>(rowsByTakeover.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            int added = 0;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                List<GameAction> rows = rowsByTakeover[ids[i]];
+                string text = TimelineEntryDisplay.GetGapTakeoverText(rows);
+                if (text == null)
+                    continue;
+                GapTakeoverRecord record = UninstallGapTakeover.FindById(records, ids[i]);
+                double ut = record != null ? record.ResumeUT : double.PositiveInfinity;
+                if (record == null)
+                    for (int j = 0; j < rows.Count; j++)
+                        if (rows[j] != null && rows[j].UT < ut)
+                            ut = rows[j].UT;
+                var entryType = TimelineEntryDisplay.MapGameActionType(GameActionType.FundsInitial);
+                entries.Add(new TimelineEntry
+                {
+                    UT = ut,
+                    Type = entryType,
+                    DisplayText = text,
+                    Source = TimelineSource.GameAction,
+                    Tier = TimelineEntryDisplay.GetGameActionTier(GameActionType.FundsInitial, entryType),
+                    DisplayColor = GameActionDisplay.GetColor(GameActionType.FundsInitial),
+                    IsEffective = true,
+                    IsPlayerAction = false,
+                    CareerCategory = TimelineCareerCategory.None,
+                });
+                added++;
+            }
+            return added;
         }
 
         /// <summary>

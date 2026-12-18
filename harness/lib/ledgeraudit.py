@@ -127,6 +127,7 @@ SRC_SCENARIO_SPLIT = (
     "ParsekScenario.TestBatchReconcile.cs",
     "ParsekScenario.TreeLoad.cs",
     "ParsekScenario.TreeRestore.cs",
+    "ParsekScenario.UninstallGap.cs",
     "ParsekScenario.VesselLifecycle.cs",
     "ParsekScenario.VesselStrip.cs",
 )

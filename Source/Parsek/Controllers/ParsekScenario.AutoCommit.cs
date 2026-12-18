@@ -217,8 +217,16 @@ namespace Parsek
             PendingTreeState pendingState,
             bool reFlyActive,
             GameScenes loadedScene,
-            out string ghostOnlyReason)
+            out string ghostOnlyReason,
+            bool uninstallGap = false)
         {
+            // A tree recorded before an uninstall gap: the game ran on without Parsek, so the
+            // recorded part is history only (design-uninstall-gap-takeover.md risk R3).
+            if (uninstallGap)
+            {
+                ghostOnlyReason = "uninstall-gap";
+                return AutoCommitFidelity.GhostOnly;
+            }
             if (!isAutoMerge)
             {
                 ghostOnlyReason = "not-automerge";
@@ -305,7 +313,7 @@ namespace Parsek
         /// MAINMENU. Shared by the warm scene-change fallback and the cold-load
         /// pending-outside-flight paths.
         /// </summary>
-        private static void AutoCommitPendingTreeOutsideFlight(string context)
+        private static void AutoCommitPendingTreeOutsideFlight(string context, bool uninstallGap = false)
         {
             if (!PendingTreeSlot.HasPendingTree)
             {
@@ -363,7 +371,8 @@ namespace Parsek
                     pendingStateAtCommit,
                     reFlyActive,
                     HighLogic.LoadedScene,
-                    out ghostOnlyReason);
+                    out ghostOnlyReason,
+                    uninstallGap);
 
                 if (route != AutoCommitFidelity.GhostOnly)
                 {
@@ -421,8 +430,10 @@ namespace Parsek
                     // its session marker; while the marker validates the session (and its
                     // Discard) stays alive, and once it does not the load-time sweep ends the
                     // session and discards the attempt as a zombie, keeping the old flight.
+                    // An uninstall gap keeps no snapshot either: the vessels flew on in the gap,
+                    // so no end spawn may stand in for them.
                     int snapshotsNulled = AutoCommitTreeGhostOnly(
-                        pt, keepCommittedVessels: !reFlyActive);
+                        pt, keepCommittedVessels: !reFlyActive && !uninstallGap);
                     if (!CommitPendingTreeAsApplied(pt))
                     {
                         ParsekLog.Warn("Scenario",

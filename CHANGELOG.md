@@ -48,6 +48,21 @@ Not released yet.
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 
+### Installing Parsek into a running career
+
+- **Installing Parsek mid-career keeps what you had:** accepted contracts, building levels,
+  researched tech and the science from each experiment, also after a rewind. (MID-CAREER-INSTALL)
+- **The Timeline shows when Parsek started** in a career it joined later, with the funds, science
+  and reputation you had then.
+- **Loading a save from before Parsek was installed starts Parsek fresh in it,** instead of mixing
+  in the career history recorded after it.
+- **The pre-Parsek backup save stays as it was:** Parsek stays off in it and says so when you
+  load it.
+- **A ship that was already flying before Parsek recorded it** now says so when you try to rewind
+  it or its mission to a launch it never had.
+- **Reinstalling Parsek takes over what you did without it** as one Timeline row, paying no reward
+  twice; you can't rewind or Re-Fly to before the reinstall. (MID-CAREER-REINSTALL-GAP)
+
 ### Space Center and career
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;

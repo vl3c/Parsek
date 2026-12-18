@@ -361,8 +361,11 @@ namespace Parsek
                         {
                             GameAction accept;
                             if (tracked.TryGetValue(id, out accept)
-                                && IsBeforeContractDeadline(action.UT, accept.DeadlineUT, accept.UT))
+                                && (IsBeforeContractDeadline(action.UT, accept.DeadlineUT, accept.UT)
+                                    || action.IsGapTakeoverRow))
                             {
+                                // A takeover row dates at the reinstall what stock already
+                                // settled in the gap (penalty included): never a synthetic fail.
                                 tracked.Remove(id);
                             }
                         }
@@ -402,12 +405,23 @@ namespace Parsek
             string nowSource;
             double nowUT = ResolveDeadlineClockUT(walkNowUT, deadlineClockUT, lastActionUT, out nowSource);
             int injected = 0;
+            int heldForGap = 0;
+            GapTakeoverRecord gap = Ledger.OpenGapTakeover;
+            bool gapContractsPending = gap != null && !gap.IsCategoryCaptured(GapTakeoverRecord.Contracts);
 
             foreach (var kvp in tracked)
             {
                 var accept = kvp.Value;
                 if (WarnIfImplausibleDeadline(accept.ContractId, accept.DeadlineUT, accept.UT))
                     continue;
+                if (gapContractsPending && IsDeadlineHeldForGapTakeover(accept.DeadlineUT, gap.LastParsekSaveUT))
+                {
+                    // Stock already settled a deadline that fell while Parsek was uninstalled;
+                    // until the contract takeover reads how, a synthetic fail would write the
+                    // pools down for a penalty stock may never have charged (review item 1).
+                    heldForGap++;
+                    continue;
+                }
                 if (HasContractDeadlineElapsed(nowUT, accept.DeadlineUT, accept.UT))
                 {
                     var syntheticFail = new GameAction
@@ -428,6 +442,12 @@ namespace Parsek
                         $"repPenalty={accept.RepPenalty.ToString("R", IC)} (nowUT={nowUT.ToString("R", IC)} source={nowSource})");
                 }
             }
+
+            if (heldForGap > 0)
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    $"PrePass: held {heldForGap.ToString(IC)} synthetic ContractFail(s) whose deadline fell in the " +
+                    $"uninstall gap of takeover {gap.Id} (after lastParsekSaveUT={gap.LastParsekSaveUT.ToString("R", IC)}) " +
+                    "until its contracts are taken over");
 
             if (injected > 0)
             {
@@ -923,6 +943,9 @@ namespace Parsek
         /// </summary>
         private static void ConsiderRewardTakeBack(GameAction action, string id, IdentityWitness? witness)
         {
+            // A takeover row pays nothing, and what stock paid in the gap is in the pool change.
+            if (action.IsGapTakeoverRow)
+                return;
             if (!witness.HasValue || !StockShadowTakeBack.ShouldTakeBackWholeRow(action, witness.Value))
                 return;
             action.TakeBackFunds = action.FundsReward;
@@ -938,6 +961,15 @@ namespace Parsek
                 $"actionId={action.ActionId ?? "(none)"} repeats an identity a rewind made stock forget " +
                 $"({action.TakeBackWitness}): take-back funds={action.TakeBackFunds.ToString("R", IC)} " +
                 $"rep={action.TakeBackRep.ToString("R", IC)} sci={action.TakeBackScience.ToString("R", IC)}");
+        }
+
+        /// <summary>
+        /// Pure: whether a deadline lies after the last save Parsek wrote before an uninstall
+        /// gap, so stock (not the walk) settled it while the contract takeover is pending.
+        /// </summary>
+        internal static bool IsDeadlineHeldForGapTakeover(double deadlineUT, double lastParsekSaveUT)
+        {
+            return !double.IsNaN(deadlineUT) && !double.IsNaN(lastParsekSaveUT) && deadlineUT > lastParsekSaveUT;
         }
 
         private bool HasPrepassExplicitResolutionAtOrBefore(string contractId, double completeUT)

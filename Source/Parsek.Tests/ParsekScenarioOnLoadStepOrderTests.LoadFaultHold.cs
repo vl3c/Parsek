@@ -28,7 +28,7 @@ namespace Parsek.Tests
                 "stock-pool-reference-load", "rescue-accept-deferrals-load", "in-session-staged-handoff",
                 "pre-parsek-backup", "game-state-recorder", "initial-baseline", "cold-start",
                 "stale-pending-discard", "vessel-names", "recording-trees", "missions",
-                "cold-active-tree-restore", "milestones", "ledger-load", "routes",
+                "uninstall-gap-detect", "cold-active-tree-restore", "milestones", "ledger-load", "routes",
             })
                 yield return new object[] { phase };
         }

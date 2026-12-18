@@ -137,7 +137,8 @@ namespace Parsek
         /// </summary>
         internal static WarpPlan DecideWarpPlan(
             double targetUT, double currentUT, bool inFlight,
-            bool hasRewindTarget, bool landsAtTimelineStart)
+            bool hasRewindTarget, bool landsAtTimelineStart,
+            double latestResumeUT = double.NaN)
         {
             if (targetUT > currentUT + AtTargetEpsilonSeconds)
                 return new WarpPlan(WarpPlanKind.ForwardOnly, inFlight, false, "");
@@ -145,6 +146,12 @@ namespace Parsek
             if (Math.Abs(targetUT - currentUT) <= AtTargetEpsilonSeconds)
                 return new WarpPlan(WarpPlanKind.AtTarget, false, false,
                     "Already at this time");
+
+            // A date before the save's latest reinstall cannot be gone back to (owner ruling 7,
+            // 2026-12-18), whatever launch save exists.
+            if (UninstallGapTakeover.IsBeforeReinstall(targetUT, latestResumeUT))
+                return new WarpPlan(WarpPlanKind.Unreachable, false, false,
+                    UninstallGapTakeover.BeforeReinstallReason);
 
             // targetUT < currentUT - epsilon
             if (hasRewindTarget)

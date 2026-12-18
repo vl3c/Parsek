@@ -100,23 +100,39 @@ namespace Parsek
         /// these rows (<see cref="ForecastContractSlotsFromLedger"/>).
         /// <paramref name="isAutoAcceptContract"/> marks stock auto-accept contracts, which
         /// hold no slot; null treats none as one.</para>
+        ///
+        /// <para>A building with no upgrade row yet stands at its install level
+        /// (<paramref name="installLevels"/>, the facilities module's
+        /// <c>FacilitiesModule.ResolveInstallLevels</c> set, keyed by the stock facility id),
+        /// else 1: the same default the walk and the slot limits use, so a Mission Control
+        /// upgraded before Parsek was installed counts its real slots.</para>
         /// </summary>
         internal static Snapshot Build(
             IReadOnlyList<GameAction> actions,
             double liveUT,
             Func<string, bool> isAutoAcceptContract = null,
-            ContractSlotForecast liveContractForecast = null)
+            ContractSlotForecast liveContractForecast = null,
+            IReadOnlyDictionary<string, int> installLevels = null)
         {
             var activeContracts = new Dictionary<string, ContractNow>(StringComparer.Ordinal);
             var activeStrategies = new HashSet<string>(StringComparer.Ordinal);
             var facilityLevels = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (installLevels != null)
+            {
+                foreach (var kvp in installLevels)
+                {
+                    string facility = FacilityDisplayNames.FacilityIdForBuilding(kvp.Key);
+                    if (!string.IsNullOrEmpty(facility))
+                        facilityLevels[facility] = kvp.Value;
+                }
+            }
             var strategyChanges = new List<SlotChange>();
             var expired = new List<string>();
 
             Dictionary<string, ContractNow> contractsNow = null;
             int strategiesNow = 0;
-            int missionControlNow = 1;
-            int administrationNow = 1;
+            int missionControlNow = LevelOf(facilityLevels, MissionControlFacilityId);
+            int administrationNow = LevelOf(facilityLevels, AdministrationFacilityId);
             bool snapshotTaken = false;
 
             int count = actions != null ? actions.Count : 0;

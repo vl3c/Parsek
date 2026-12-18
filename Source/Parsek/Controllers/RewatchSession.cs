@@ -430,13 +430,21 @@ namespace Parsek
             if (owner != null)
             {
                 string reason;
-                inputs.CanRewind = RewindLauncher.CanRewind(owner, out reason, isRecording: false);
+                // A rewatch is a visit that puts the save back afterwards, so a launch from before a
+                // reinstall stays watchable (owner ruling 7, 2026-12-18).
+                inputs.CanRewind = RewindLauncher.CanRewind(owner, out reason, isRecording: false,
+                    allowBeforeReinstall: true);
                 inputs.CanRewindReason = reason;
             }
             else
             {
                 inputs.CanRewind = false;
-                inputs.CanRewindReason = null;
+                // A mission whose vessel was already flying when Parsek started recording it
+                // says why it has no launch save; any other missing save keeps the fallback.
+                inputs.CanRewindReason = root != null
+                    && RewindLauncher.LineStartedWithoutLaunch(root, RecordingStore.CommittedTrees)
+                    ? RewindLauncher.FlewBeforeRecordingReason
+                    : null;
             }
             string folder = ReadSaveFolderCore();
             if (inputs.SceneIsSpaceCenter && !string.IsNullOrEmpty(folder))
@@ -570,7 +578,7 @@ namespace Parsek
             ownSceneLoadExpected = GameScenes.SPACECENTER.ToString();
             try
             {
-                loaded = RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced);
+                loaded = RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced, allowBeforeReinstall: true);
             }
             catch (Exception ex)
             {

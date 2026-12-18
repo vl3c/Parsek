@@ -290,6 +290,18 @@ namespace Parsek
                 return;
             }
 
+            // The reinstall gate (owner ruling 7) is also read by StartInvoke after the teardown;
+            // check it first for the same reason. A gap load closes every session, so only an
+            // injected fixture reaches this.
+            if (RewindLauncher.IsBeforeLatestReinstall(rp.UT, "re-fly retry rp=" + rpId))
+            {
+                ParsekLog.Warn(SessionTag,
+                    $"RetryHandler: rp={rpId} is dated before the latest reinstall - refusing retry, " +
+                    $"session sess={oldSessionId} kept");
+                ReFlyRevertDialog.ClearLock();
+                return;
+            }
+
             ParsekLog.Info(SessionTag,
                 $"End reason=retry sess={oldSessionId} rp={rpId} slot={slot.SlotIndex} target={target}");
 
@@ -910,7 +922,9 @@ namespace Parsek
         /// pid, the session's own hold winning): a pod released in the session after that file
         /// was written is still owed in its world, and nothing else would tell the load
         /// (<see cref="RewindVesselHold.AddLandedRescueHolds"/>). A plain rewind's
-        /// <c>RewindLauncher.WriteRewindGameAsPersistent</c> splices through here too.
+        /// <c>RewindLauncher.WriteRewindGameAsPersistent</c> splices through here too. The
+        /// <see cref="SavedAtUTStamp.Key"/> stamp stays the landed file's own when it has one: it
+        /// names the clock of that file's world, and the session's later stamp would hide a gap.
         /// Returns null on success, else why it refused (and leaves the target untouched).
         /// </summary>
         internal static string SpliceLiveParsekScenarioNode(ConfigNode target, ConfigNode live)
@@ -928,8 +942,11 @@ namespace Parsek
             int landedRescueDeferralCount = CountRescueDeferralValues(landedRescueDeferrals);
             int sessionRescueDeferralCount = CountRescueDeferralValues(live.GetNode(RescueAcceptDeferrals.NodeName));
             List<RewindVesselHold.Hold> landedRescueHolds = RewindVesselHold.ReadRescueHolds(target);
+            string landedSavedAtUT = target.GetValue(SavedAtUTStamp.Key);
             target.ClearData();
             live.CopyTo(target);
+            if (!string.IsNullOrEmpty(landedSavedAtUT))
+                target.SetValue(SavedAtUTStamp.Key, landedSavedAtUT, true);
             target.RemoveNodes(StockPoolReference.NodeName);
             if (rewindPointPoolReference != null)
                 target.AddNode(rewindPointPoolReference);

@@ -221,7 +221,25 @@ def build(host_lines: List[str], produced_lines: List[str], title: str) -> List[
     for key in ("lct", "lastUT"):
         if get_value(lines, ship, key) is not None:
             set_value(lines, ship, key, TARGET_UT)
+    # The clock Parsek stamped at its last save moves with the save's clock:
+    # a stamp left behind the raised UT reads on load as time the game ran
+    # without Parsek (the uninstall-gap takeover).
+    restamp_saved_at_ut(lines, TARGET_UT)
     return lines
+
+
+SAVED_AT_UT_KEY = "savedAtUT"
+
+
+def restamp_saved_at_ut(lines: List[str], ut: str) -> bool:
+    """Set the ParsekScenario node's `savedAtUT` to ``ut`` when the key exists.
+
+    Returns whether a stamp was rewritten. A save Parsek never stamped keeps no
+    stamp (no stamp reads as no takeover on load)."""
+    scenario = _scenario_node(lines, "ParsekScenario")
+    if scenario is None or get_value(lines, scenario, SAVED_AT_UT_KEY) is None:
+        return False
+    return set_value(lines, scenario, SAVED_AT_UT_KEY, ut)
 
 
 def build_loadmeta(host_meta: List[str], lines: List[str]) -> List[str]:

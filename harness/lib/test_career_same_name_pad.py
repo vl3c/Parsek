@@ -199,6 +199,21 @@ class CareerSameNamePadFixtureDriftTests(unittest.TestCase):
         self.assertFalse(os.path.isdir(
             os.path.join(FIXTURE_DIR, "Parsek", "GameState")))
 
+    def test_a_parsek_save_stamp_moves_with_the_raised_clock(self):
+        # A savedAtUT left behind the raised UT reads on load as time the game ran
+        # without Parsek (the uninstall-gap takeover), so the builder restamps it.
+        lines = ["GAME", "{", "\tSCENARIO", "\t{", "\t\tname = ParsekScenario",
+                 "\t\tsavedAtUT = 12", "\t}", "}"]
+        self.assertTrue(self.builder.restamp_saved_at_ut(lines, "409.5"))
+        self.assertIn("\t\tsavedAtUT = 409.5", lines)
+
+    def test_a_save_with_no_stamp_keeps_no_stamp(self):
+        lines = ["GAME", "{", "\tSCENARIO", "\t{", "\t\tname = ParsekScenario",
+                 "\t}", "}"]
+        before = list(lines)
+        self.assertFalse(self.builder.restamp_saved_at_ut(lines, "409.5"))
+        self.assertEqual(before, lines)
+
 
 class L6SpecFixtureSyncTests(unittest.TestCase):
     """The spec and the fixture must name each other."""

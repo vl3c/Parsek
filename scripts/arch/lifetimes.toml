@@ -139,8 +139,17 @@ NowUtProviderForTesting = "test-hook"
 OnRecordingCommittedFaultInjector = "test-hook: fault injector"
 OnRecordingCommittedPostSciencePersistFaultInjector = "test-hook: fault injector"
 ProgressSeedProbeForTesting = "test-hook"
+ContractAdoptionProbeForTesting = "test-hook"
+SubjectSeedProbeForTesting = "test-hook"
 LoadedFlightStateUTForTesting = "test-hook"
 UncommittedRecordingIdsForTesting = "test-hook"
+GapFinishedContractsForTesting = "test-hook"
+GapContractTypeRegisteredForTesting = "test-hook"
+GapResearchedTechForTesting = "test-hook"
+GapFacilityLevelsForTesting = "test-hook"
+GapStrategiesForTesting = "test-hook"
+GapRosterForTesting = "test-hook"
+GapLiveReputationForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.KspStatePatcher"
@@ -376,7 +385,7 @@ parsekRemovalDepth = "scoped: re-entrancy depth of BeginParsekRemoval, closed by
 [[type]]
 name = "Parsek.Ledger"
 default = "save"
-reason = "LoadFromNodeCore replaces the actions, the held nodes and the progress seed from the save"
+reason = "LoadFromNodeCore replaces the actions, the held nodes, the progress seed and the contract adoption marker from the save"
 [type.fields]
 StateVersion = "process: monotonic change counter caches key on"
 LoadFaultAfterRowsForTesting = "test-hook: fault injector"

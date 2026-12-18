@@ -96,6 +96,10 @@ A:savePhase
 S:"save-stamp"
 C:WriteSaveStamp
 A:savePhase
+S:"saved-at-ut"
+C:SavedAtUTStamp.Write
+C:ReadLoadedFlightStateUTRaw
+A:savePhase
 S:"save-format"
 C:SaveFormat.StampScenarioNode
 A:lastOnSaveScene

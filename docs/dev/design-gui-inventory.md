@@ -3,6 +3,17 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-18, the pre-Parsek backup folder (owner ruling V 2026-12-18, "Parsek stays
+off in backups"): one message text joins, no producer: `This is the pre-Parsek backup of <save>.
+Parsek stays off in it so it stays as it was.` (`This is a pre-Parsek backup save. ...` when the
+source save is unknown; `PreParsekBackup.FormatBackupFolderScreenMessage`), queued once by the load
+that holds a folder carrying the backup sentinel `parsek_backup_source.txt` with a save holding no Parsek data
+(`ParsekScenario.TryEnterBackupFolderHold`: the first load, a load from the main menu or a load of
+another save folder; scene changes and quickloads inside the held save post nothing) and posted by
+the existing settled-scene notice site in `ParsekHarmony`, like the backup hold's and the
+load-fault hold's notices, so 3.14 stays at **107** producers. No new window, dialog, overlay or
+control.
+
 SURFACE CHANGE 2026-12-14, the Parsek menus key (owner request 2026-12-14, todo PARSEK-MENUS-KEY):
 a keyboard key, Y by default (owner 2026-12-14: not P, stock's EVA parachute key), opens and closes the Parsek windows in FLIGHT, MAPVIEW and
 SPACECENTER as the toolbar button does (`ParsekToggleKeyInput.Decide`: ignored with no toolbar
@@ -2010,7 +2021,7 @@ a capped stretch starts, replacing its previous copy.
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
-| Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | |
+| Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | the backup hold's, the load-fault hold's and the backup folder's notices are texts queued through the `ParsekHarmony` settled-scene site, one per load that arms the hold |
 | Ledger | **1** (`GameActions/KspStatePatcher.cs`, latched once per session) | the only player-visible signal that the reconstructed ledger disagreed with the live pool |
 | Playback seam | 1 (`ParsekPlaybackPolicy`) | throttled |
 | Startup problems | 2 (`ParsekHarmony`, text from `StartupNotices`): failed Harmony patches (count + affected features), misplaced install | queued at `Startup.Instantly`, posted once per process after a playable scene has been current 3 s, re-queued while stock drops posts during a scene load; silent on a correct install |

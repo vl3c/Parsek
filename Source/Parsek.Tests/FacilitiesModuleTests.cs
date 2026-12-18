@@ -389,5 +389,119 @@ namespace Parsek.Tests
             Assert.Equal(3, module.GetFacilityLevel("LaunchPad"));
             Assert.False(module.IsFacilityDestroyed("LaunchPad"));
         }
+
+        // ================================================================
+        // Install levels (a career Parsek joined mid-way)
+        // ================================================================
+
+        [Theory]
+        [InlineData(0f, 1)]
+        [InlineData(0.5f, 2)]
+        [InlineData(1f, 3)]
+        [InlineData(0.49f, 2)]
+        [InlineData(-1f, 1)]
+        [InlineData(5f, 3)]
+        [InlineData(float.NaN, 1)]
+        public void LedgerLevelFromNormalized_MapsStockTiers(float norm, int expected)
+        {
+            Assert.Equal(expected, FacilitiesModule.LedgerLevelFromNormalized(norm));
+        }
+
+        [Fact]
+        public void ResolveInstallLevels_ReadsOnlyTheEarliestBaseline()
+        {
+            var later = new GameStateBaseline { ut = 5000 };
+            later.facilityLevels["SpaceCenter/LaunchPad"] = 1f;
+            later.facilityLevels["SpaceCenter/Runway"] = 1f;
+            var install = new GameStateBaseline { ut = 1200 };
+            install.facilityLevels["SpaceCenter/LaunchPad"] = 0.5f;
+            install.facilityLevels["SpaceCenter/VehicleAssemblyBuilding"] = 1f;
+
+            var levels = FacilitiesModule.ResolveInstallLevels(
+                new List<GameStateBaseline> { later, null, install }, null, out _);
+
+            Assert.Equal(2, levels.Count);
+            Assert.Equal(2, levels["SpaceCenter/LaunchPad"]);
+            Assert.Equal(3, levels["SpaceCenter/VehicleAssemblyBuilding"]);
+            // Only a later baseline names the runway: its level there came from ledger rows.
+            Assert.False(levels.ContainsKey("SpaceCenter/Runway"));
+        }
+
+        // catches: an install level read off a baseline taken after a ledger-paid upgrade, which
+        // keeps that upgrade when its row leaves the walk (a rewind past it, a tombstone).
+        [Fact]
+        public void ResolveInstallLevels_UpgradeRowAtOrBeforeTheBaseline_FallsBackToLevelOne()
+        {
+            var install = new GameStateBaseline { ut = 1000 };
+            install.facilityLevels["SpaceCenter/LaunchPad"] = 0.5f;
+            install.facilityLevels["SpaceCenter/Runway"] = 0.5f;
+            install.facilityLevels["SpaceCenter/MissionControl"] = 0.5f;
+            var rows = new List<GameAction>
+            {
+                MakeUpgrade(500, "SpaceCenter/LaunchPad", 2),
+                // Same UT as the baseline counts too; the short id form names the same facility.
+                MakeUpgrade(1000, "MissionControl", 2),
+                // After the baseline: the baseline's level is the player's own.
+                MakeUpgrade(1500, "SpaceCenter/Runway", 3),
+            };
+            // Any state: a row the walk would skip still says the baseline includes it.
+            rows[0].Effective = false;
+
+            int fallbacks;
+            var levels = FacilitiesModule.ResolveInstallLevels(
+                new List<GameStateBaseline> { install }, rows, out fallbacks);
+
+            Assert.Equal(1, levels["SpaceCenter/LaunchPad"]);
+            Assert.Equal(1, levels["SpaceCenter/MissionControl"]);
+            Assert.Equal(2, levels["SpaceCenter/Runway"]);
+            Assert.Equal(2, fallbacks);
+
+            // No rows: the baseline's reading stands.
+            var plain = FacilitiesModule.ResolveInstallLevels(
+                new List<GameStateBaseline> { install }, null, out fallbacks);
+            Assert.Equal(2, plain["SpaceCenter/LaunchPad"]);
+            Assert.Equal(0, fallbacks);
+        }
+
+        [Fact]
+        public void ResolveInstallLevels_NoBaselines_Empty()
+        {
+            Assert.Empty(FacilitiesModule.ResolveInstallLevels(null, null, out _));
+            Assert.Empty(FacilitiesModule.ResolveInstallLevels(new List<GameStateBaseline>(), null, out _));
+        }
+
+        [Fact]
+        public void NewCareerBaseline_AllLevelOne_BehavesAsBefore()
+        {
+            var start = new GameStateBaseline { ut = 0 };
+            start.facilityLevels["SpaceCenter/LaunchPad"] = 0f;
+            module.SetInstallLevels(FacilitiesModule.ResolveInstallLevels(
+                new List<GameStateBaseline> { start }, null, out _));
+
+            Assert.Equal(1, module.GetFacilityLevel("SpaceCenter/LaunchPad"));
+            module.ProcessAction(MakeUpgrade(100, "SpaceCenter/LaunchPad", 2));
+            Assert.Contains(logLines, l => l.Contains("[Facilities]")
+                && l.Contains("facility=SpaceCenter/LaunchPad") && l.Contains("fromLevel=1"));
+        }
+
+        [Fact]
+        public void InstallLevel_UnwalkedFacility_ReportsInstallLevel_AndSurvivesReset()
+        {
+            module.SetInstallLevels(new Dictionary<string, int> { { "SpaceCenter/MissionControl", 3 } });
+            module.Reset();
+
+            Assert.Equal(3, module.GetFacilityLevel("SpaceCenter/MissionControl"));
+            Assert.Equal(3, module.GetFacilityState("SpaceCenter/MissionControl").Level);
+            Assert.Equal(1, module.GetFacilityLevel("SpaceCenter/Runway"));
+            // Unwalked facilities are not tracked, so the patch leaves a facility with no row alone.
+            Assert.Equal(0, module.FacilityCount);
+
+            // An upgrade row 2 -> 3 on a facility at 2 before the install starts from 2.
+            module.SetInstallLevels(new Dictionary<string, int> { { "SpaceCenter/LaunchPad", 2 } });
+            module.ProcessAction(MakeUpgrade(100, "SpaceCenter/LaunchPad", 3));
+            Assert.Equal(3, module.GetFacilityLevel("SpaceCenter/LaunchPad"));
+            Assert.Contains(logLines, l => l.Contains("[Facilities]")
+                && l.Contains("fromLevel=2") && l.Contains("toLevel=3"));
+        }
     }
 }

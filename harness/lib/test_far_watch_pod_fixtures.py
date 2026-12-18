@@ -163,6 +163,19 @@ class FarWatchPodFixtureDriftTests(unittest.TestCase):
         source = _text(self.builder.SOURCE)
         self.assertAlmostEqual(90.0, self.builder.derived_initial_rotation(source), places=5)
 
+    def test_a_parsek_save_stamp_moves_with_the_raised_clock(self):
+        # A savedAtUT left behind the raised UT reads on load as time the game ran
+        # without Parsek (the uninstall-gap takeover), so the builder restamps it.
+        text = ("GAME\n{\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n"
+                "\t\tsavedAtUT = 12\n\t}\n}\n")
+        out = self.builder.restamp_saved_at_ut(text, "500")
+        self.assertIn("\n\t\tsavedAtUT = 500\n", out)
+        self.assertNotIn("savedAtUT = 12", out)
+
+    def test_a_save_with_no_stamp_keeps_no_stamp(self):
+        text = "GAME\n{\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n\t}\n}\n"
+        self.assertEqual(text, self.builder.restamp_saved_at_ut(text, "500"))
+
 
 class FarWatchPodFixtureClockTests(unittest.TestCase):
 
