@@ -138,12 +138,33 @@ namespace Parsek
                 $"ut={action.UT.ToString("F1", IC)} activeCount={activeStrategies.Count}/{maxSlots}");
         }
 
+        /// <summary>
+        /// Pure: a deactivation for a strategy no activation of this walk named is unmanaged
+        /// (the strategy was active before Parsek was installed, so the ledger has no activate
+        /// row for it): expected, not an inconsistency. A deactivation of a strategy the walk
+        /// activated and already ended is a real inconsistency.
+        /// </summary>
+        internal static bool IsUnmanagedDeactivate(string strategyId, ICollection<string> activatedThisWalk)
+        {
+            return activatedThisWalk == null || !activatedThisWalk.Contains(strategyId ?? "");
+        }
+
         private void ProcessDeactivate(GameAction action)
         {
             string id = action.StrategyId ?? "";
 
             if (!activeStrategies.ContainsKey(id))
             {
+                if (IsUnmanagedDeactivate(id, everActivated))
+                {
+                    // A strategy active before Parsek was installed: the ledger never
+                    // activated it, so its stock-captured end is expected and harmless. Runs
+                    // on every walk, so rate-limited per strategy.
+                    ParsekLog.VerboseRateLimited(Tag, "deactivate-unmanaged:" + id,
+                        $"Deactivate: strategyId='{id}' was never activated by the ledger " +
+                        "(active before Parsek was installed, unmanaged), ignoring");
+                    return;
+                }
                 ParsekLog.Warn(Tag,
                     $"Deactivate: strategyId='{id}' not currently active, ignoring");
                 return;
