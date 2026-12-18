@@ -48,11 +48,6 @@ Not released yet.
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 
-### Supply routes
-
-- **A Parsek time jump in low orbit no longer turns nearby ships' orbits with the planet,**
-  so a station beside you stays on its supply route. (ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP)
-
 ### Performance
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
