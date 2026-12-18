@@ -1120,6 +1120,17 @@ namespace Parsek
         /// </summary>
         internal static Func<float> RealtimeSinceStartupOverrideForTesting;
 
+        /// <summary>
+        /// Notes that the warp exemption lifted this state's visual-range hide this frame, so
+        /// the hidden-ghost path keeps its model loaded for a while once warp is back at 1x
+        /// (<see cref="GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded"/>).
+        /// </summary>
+        internal static void NoteWarpZoneExemption(GhostPlaybackState state)
+        {
+            if (state != null)
+                state.warpZoneExemptLastRealtime = ReadRealtimeSinceStartup();
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static float ReadRealtimeSinceStartup()
         {

@@ -24,6 +24,8 @@ Not released yet.
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
 - **Ghost orbits in the map view and the Tracking Station no longer show Ap, Pe, AN and DN
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
+- **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
+  longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
