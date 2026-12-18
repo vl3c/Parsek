@@ -35,6 +35,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Fewer hitches with the Missions window open:** a mission is worked out again only when
+  something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list; saves from 1.0.5 keep it. (SWITCH-LINK-LOST-AT-COMMIT)
 
