@@ -796,7 +796,10 @@ namespace Parsek
 
             try
             {
+                long writeStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                int gcBeforeWrite = GC.CollectionCount(0);
                 Debug.Log(line);
+                NoteUnityLogWrite(writeStart, gcBeforeWrite, level, safeSubsystem);
             }
             catch (System.Security.SecurityException)
             {
@@ -811,6 +814,39 @@ namespace Parsek
                 // Mono (Linux test runs) surfaces Unity's unresolvable Internal_Log
                 // native call as MissingMethodException instead of the above two.
             }
+        }
+
+        /// <summary>A single Unity log write longer than this is reported (todo PLAYBACK-FLAGS-STALL-UNTIMED).</summary>
+        internal const double LogWriteStallThresholdSeconds = 1.0;
+
+        // KSP.log stamps a line when its handler receives it, inside Debug.Log; a write that then
+        // blocks (the file write, a log handler, a garbage collection one of them triggers) puts
+        // the whole stall after that stamp and before the next line, where it reads like a stall
+        // in the code that logged. One extra line, written right after, names it.
+        private static void NoteUnityLogWrite(long writeStart, int gcBeforeWrite, string level, string subsystem)
+        {
+            double seconds = (System.Diagnostics.Stopwatch.GetTimestamp() - writeStart)
+                / (double)System.Diagnostics.Stopwatch.Frequency;
+            if (!IsLogWriteStall(seconds))
+                return;
+            Debug.Log(FormatLogWriteStall(seconds, GC.CollectionCount(0) - gcBeforeWrite, level, subsystem));
+        }
+
+        /// <summary>Whether one Unity log write took long enough to report. Pure.</summary>
+        internal static bool IsLogWriteStall(double seconds) =>
+            !double.IsNaN(seconds) && seconds > LogWriteStallThresholdSeconds;
+
+        /// <summary>
+        /// The whole Warn line for a stalled log write (written straight to Unity, not through
+        /// <see cref="Write"/>, so it never times itself). Pure; invariant culture.
+        /// </summary>
+        internal static string FormatLogWriteStall(double seconds, int gcDelta, string level, string subsystem)
+        {
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[Parsek][WARN][Diagnostics] Log write stalled: {0:F2}s writing the line above ([{1}][{2}]) " +
+                "gc=+{3} - the game was blocked inside that write (gc=+0: the log file or a log handler; " +
+                "gc=+1 or more: a garbage collection ran in it), not in the code that logged it",
+                seconds, level ?? "?", subsystem ?? "?", gcDelta);
         }
 
         public static void ScreenMessage(string message, float duration)

@@ -195,6 +195,10 @@ namespace Parsek.Logistics
             HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<HarvestOnRecording> harvests = CollectHarvestWindows(tree, carrierLine);
             List<RouteConnectionWindow> cargoWindows = ConnectionWindowsOf(built);
+            // Stops are visits (todo A7); mining between two docks at one vessel already
+            // splits them, so a start at T never falls inside a visit.
+            List<PerWindowManifests> visitList = MergeVisits(
+                built, GroupVisits(built, CollectVisitMining(tree, ordered), logMode), logMode);
             var harvestWindows = new List<RouteHarvestWindow>(harvests.Count);
             for (int i = 0; i < harvests.Count; i++)
                 harvestWindows.Add(harvests[i].Window);
@@ -203,7 +207,7 @@ namespace Parsek.Logistics
             // reads every cargo window, so a dropped stop never re-admits a window
             // opened while docked there), so the loop ends.
             HarvestStartClosure closure = null;
-            List<PerWindowManifests> kept = built;
+            List<PerWindowManifests> kept = visitList;
             for (int round = 0; round < 8; round++)
             {
                 if (kept.Count == 0)
@@ -225,10 +229,12 @@ namespace Parsek.Logistics
                 return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
                     TrimRefusal.NoLaterWindow, tree, trim, default, logMode);
 
-            reject = CheckEndpointProof(kept, logMode);
+            reject = CheckEndpointProof(VisitMembersOf(kept), logMode);
             if (reject != null)
                 return StampTrim(reject, trim);
-            reject = CheckWindowDirections(kept, midTreeDockedOrigin: false, logMode);
+            List<PerWindowManifests> keptVisits = kept;
+            kept = DropEmptyVisits(keptVisits, 0, logMode);
+            reject = CheckWindowDirections(keptVisits, midTreeDockedOrigin: false, logMode);
             if (reject != null)
                 return StampTrim(reject, trim);
 
@@ -271,7 +277,9 @@ namespace Parsek.Logistics
                         : null,
                     EndpointAtDock = b.Window.EndpointAtDock.Value,
                     DockUT = b.Window.DockUT,
-                    SourceRecording = b.Source
+                    SourceRecording = b.Source,
+                    MemberWindows = VisitWindows(b),
+                    MemberSources = VisitSources(b)
                 });
             }
 
@@ -298,7 +306,7 @@ namespace Parsek.Logistics
                 $"dockedSkipped={closure.OpenedWhileDockedSkipped.ToString(CultureInfo.InvariantCulture)} " +
                 $"bridges={bridges.ToString(CultureInfo.InvariantCulture)} " +
                 $"carrierLine={carrierLine.Count.ToString(CultureInfo.InvariantCulture)} " +
-                $"windowsBeforeStart={(built.Count - kept.Count).ToString(CultureInfo.InvariantCulture)} " +
+                $"windowsBeforeStart={(visitList.Count - keptVisits.Count).ToString(CultureInfo.InvariantCulture)} " +
                 $"stops={stops.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"droppedStops={droppedStops.ToString(CultureInfo.InvariantCulture)} " +
                 $"clampReduced={clamp.ReducedEntries.ToString(CultureInfo.InvariantCulture)} " +
