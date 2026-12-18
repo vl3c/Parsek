@@ -13,13 +13,17 @@ namespace Parsek
         internal string Source;
         /// <summary>The supersede rows of the load (installed before the first tree).</summary>
         internal IReadOnlyList<RecordingSupersedeRelation> Supersedes;
-        /// <summary>Non-null: nothing is repaired on this load (<see cref="LostSwitchLinkRepair.LoadSkipReason"/>).</summary>
+        /// <summary>Non-null: nothing is repaired in this tree on this load
+        /// (<see cref="LostSwitchLinkRepair.LoadSkipReason"/>, <see cref="LostSwitchLinkRepair.CopySkipReason"/>).</summary>
         internal string LoadSkipReason;
         /// <summary>The committed tree an active or pending copy is a copy of; null for a committed
         /// tree or a copy with no committed tree.</summary>
         internal RecordingTree CommittedCopy;
         /// <summary>The origin recording ids of every stashed Re-Fly slot of the load.</summary>
         internal ICollection<string> StashedSlotOriginIds;
+        /// <summary>The rewind points of the load, for the Re-Fly offer comparison
+        /// (<see cref="LostSwitchLinkRepair.ShownOffers"/>); null or empty: no offer to compare.</summary>
+        internal IReadOnlyList<RewindPoint> RewindPoints;
         /// <summary>Backs the save up before the first link is written; false stops the repair.
         /// Null writes nothing (tests that do not exercise the backup).</summary>
         internal Func<bool> BackUpSave;
@@ -79,12 +83,17 @@ namespace Parsek
     /// <item>neither the row nor a child of that switch continuation carries a kerbal (owner Q2 = C:
     /// the link would hand a kerbal's hold from the row to the later flight, which can turn a
     /// permanent death into a respawn); decided on stored data on every load, never remembered;</item>
-    /// <item>the Re-Fly offer gate (<see cref="OfferVerdict"/>): no offer opens, and an open one
-    /// closes only where 1.0.6 closes it.</item>
+    /// <item>the Re-Fly offer gate: an open one closes only where 1.0.6 closes it
+    /// (<see cref="OfferVerdict"/>), and the offers the classifier shows with the link set are a
+    /// subset of those it shows with the row's current link (an offer never opens,
+    /// <see cref="ShownOffers"/>).</item>
     /// </list>
-    /// An active or pending copy of a committed tree takes the committed copy's answer. Nothing is
-    /// repaired on a load that starts a Re-Fly, carries a Re-Fly session or carries a merge journal.
-    /// The save folder is backed up before the first write. Only the link is written, in memory: no
+    /// An active or pending copy of a committed tree takes the committed copy's answer and never
+    /// changes a link its own writer set (where that link and the committed copy's differ, both stay
+    /// and the row is logged). Nothing is repaired on a load that starts a Re-Fly, carries a Re-Fly
+    /// session or carries a merge journal (one line per tree), nor in a copy with no committed copy
+    /// while the load's rewind points are not final. The save folder (Parsek's own temp saves
+    /// aside) is backed up before the first write. Only the link is written, in memory: no
     /// file is marked dirty, and a second run finds nothing. Called only from <c>ParsekScenario</c>:
     /// a type of its own so its references stay out of the architecture knot's residue.
     /// </summary>
@@ -109,10 +118,12 @@ namespace Parsek
         internal const string ReasonOfferStaysOpen = "re-fly-offer-stays-open";
         internal const string ReasonCommittedCopyKeepsIt = "committed-copy-keeps-it";
         internal const string ReasonBackupFailed = "backup-failed";
+        internal const string ReasonCopyKeepsItsOwnLink = "copy-keeps-its-own-link";
 
         internal const string SkipReFlyStarting = "re-fly-starting";
         internal const string SkipReFlySession = "re-fly-session";
         internal const string SkipMergeJournal = "merge-journal";
+        internal const string SkipRewindPointsNotFinal = "rewind-points-not-final";
 
         /// <summary>Pure: why a whole load repairs nothing, or null. The load that starts a Re-Fly
         /// installs its real supersede rows only after the trees; a live Re-Fly session and an
@@ -124,6 +135,14 @@ namespace Parsek
             if (mergeJournalActive) return SkipMergeJournal;
             return null;
         }
+
+        /// <summary>Pure: why an active or pending copy is not repaired on this load, or null. A copy
+        /// with a committed copy takes its answer and reads no rewind point. A copy without one runs
+        /// the rule itself, which reads the rewind points; on an in-session load they are not final
+        /// until step B of the handoff merges memory's points after the tree restores, so that copy
+        /// waits for the next cold load.</summary>
+        internal static string CopySkipReason(bool isCopy, bool hasCommittedCopy, bool rewindPointsPending)
+            => isCopy && !hasCommittedCopy && rewindPointsPending ? SkipRewindPointsNotFinal : null;
 
         /// <summary>
         /// Pure: <c>null</c> when the recording carries no kerbal on stored data,
@@ -202,14 +221,37 @@ namespace Parsek
             if (flownOn == null) return tally;
             var ic = CultureInfo.InvariantCulture;
             bool backedUp = false;
+            List<string> skipped = null;
             foreach (KeyValuePair<string, List<BranchPoint>> kv in flownOn)
             {
                 Recording rec = tree.Recordings[kv.Key];
                 string old = rec.ChildBranchPointId;
-                if (kv.Value.Exists(bp => string.Equals(bp.Id, old, StringComparison.Ordinal))) continue;
-                // A whole-load skip leaves every row for the next load.
-                string reason = ctx?.LoadSkipReason ?? Judge(tree, rec, kv.Value, ctx);
                 string flownOnAt = string.Join(",", kv.Value.ConvertAll(bp => bp.Id).ToArray());
+                if (kv.Value.Exists(bp => string.Equals(bp.Id, old, StringComparison.Ordinal)))
+                {
+                    // The copy's own writer named a later flight; it is never touched. When the
+                    // committed copy names another later flight of the same row (a 1.0.5 save
+                    // written while a restore attempt flew the ship on again), the two differ.
+                    string twinLink = CommittedTwinLink(ctx?.CommittedCopy, tree, kv.Key);
+                    if (twinLink != null && !string.Equals(twinLink, old, StringComparison.Ordinal)
+                        && kv.Value.Exists(bp => string.Equals(bp.Id, twinLink, StringComparison.Ordinal)))
+                    {
+                        tally.Count(ReasonCopyKeepsItsOwnLink);
+                        ParsekLog.Info(Tag,
+                            $"{source}: lost switch link left rec={kv.Key} tree={tree.Id} link={old} " +
+                            $"committedLink={twinLink} flownOnAt={flownOnAt} reason={ReasonCopyKeepsItsOwnLink}");
+                    }
+                    continue;
+                }
+                if (ctx?.LoadSkipReason != null)
+                {
+                    // A whole-load skip leaves every row for the next load: one line per tree.
+                    tally.Count(ctx.LoadSkipReason);
+                    if (skipped == null) skipped = new List<string>();
+                    skipped.Add(kv.Key);
+                    continue;
+                }
+                string reason = Judge(tree, rec, kv.Value, ctx);
                 if (reason != null)
                 {
                     tally.Count(reason);
@@ -239,7 +281,21 @@ namespace Parsek
                     $"old={(string.IsNullOrEmpty(old) ? "none" : old)} new={target.Id} " +
                     $"ut={target.UT.ToString("R", ic)}");
             }
+            if (skipped != null)
+            {
+                ParsekLog.Info(Tag,
+                    $"{source}: lost switch links left tree={tree.Id} rows={skipped.Count.ToString(ic)} " +
+                    $"reason={ctx.LoadSkipReason} recs={string.Join(",", skipped.ToArray())} (the next load repairs)");
+            }
             return tally;
+        }
+
+        private static string CommittedTwinLink(RecordingTree committed, RecordingTree tree, string recordingId)
+        {
+            if (committed?.Recordings == null || ReferenceEquals(committed, tree)) return null;
+            return committed.Recordings.TryGetValue(recordingId, out Recording twin) && twin != null
+                ? twin.ChildBranchPointId
+                : null;
         }
 
         /// <summary>One summary line for a tree load, when it met a lost link at all.</summary>
@@ -326,8 +382,110 @@ namespace Parsek
             }
             if (tip == null || ReferenceEquals(tip, rec)) return ReasonOfferStaysOpen;
             if (EffectiveState.IsSupersededByRelation(tip, supersedes)) return ReasonLaterFlightReplaced;
-            return OfferVerdict(rec.MergeState, tip.MergeState, tip.TerminalStateValue,
+            string verdict = OfferVerdict(rec.MergeState, tip.MergeState, tip.TerminalStateValue,
                 UnfinishedFlightClassifier.IsPredictedTouchdown(tip), HasStashedSlotIn(tree, ctx?.StashedSlotOriginIds));
+            if (verdict != null) return verdict;
+            return OffersOnlyClose(tree, rec, bp.Id, ctx) ? null : ReasonWouldOpenOffer;
+        }
+
+        /// <summary>
+        /// The owner's offer rule over the classifier itself (<see cref="OfferVerdict"/> reads
+        /// merge states only, and a row can be <see cref="MergeState.CommittedProvisional"/> while the
+        /// classifier hides its offer, e.g. its stale link names a staging that blocks it,
+        /// <c>downstreamBp</c>): every offer the tree shows with the link set must already show
+        /// with the row's current link. True when the offers after are a subset of those before
+        /// (an offer may only close); the row's link is put back either way.
+        /// </summary>
+        private static bool OffersOnlyClose(RecordingTree tree, Recording rec, string link, LostSwitchLinkRepairContext ctx)
+        {
+            IReadOnlyList<RewindPoint> points = ctx?.RewindPoints;
+            if (points == null || points.Count == 0) return true;
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = ctx?.Supersedes;
+            string saved = rec.ChildBranchPointId;
+            SortedSet<string> before = ShownOffers(tree, points, supersedes);
+            SortedSet<string> after;
+            rec.ChildBranchPointId = link;
+            try
+            {
+                after = ShownOffers(tree, points, supersedes);
+            }
+            finally
+            {
+                rec.ChildBranchPointId = saved;
+            }
+            bool onlyClose = after.IsSubsetOf(before);
+            ParsekLog.Verbose(Tag,
+                $"{ctx?.Source ?? "load"}: lost switch link offer check rec={rec.RecordingId} tree={tree.Id} " +
+                $"before=[{string.Join(",", new List<string>(before).ToArray())}] " +
+                $"after=[{string.Join(",", new List<string>(after).ToArray())}] onlyClose={(onlyClose ? "true" : "false")}");
+            return onlyClose;
+        }
+
+        /// <summary>
+        /// The Re-Fly offers <paramref name="tree"/> shows, as <c>rewindPointId#slotListIndex</c>,
+        /// decided the way <see cref="EffectiveState.IsUnfinishedFlight"/> decides them, over the tree
+        /// itself (the load runs before the tree joins the committed store): a slot whose origin is
+        /// in the tree shows when its anchor (the origin when it is visible, else the slot's tip)
+        /// resolves to that slot, the classifier qualifies it, and the slot's tip is
+        /// <see cref="MergeState.CommittedProvisional"/>. With no visible anchor in the tree, any
+        /// visible recording of the tree that resolves to the slot and qualifies shows it.
+        /// </summary>
+        internal static SortedSet<string> ShownOffers(RecordingTree tree, IReadOnlyList<RewindPoint> points,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            var shown = new SortedSet<string>(StringComparer.Ordinal);
+            if (tree?.Recordings == null || points == null) return shown;
+            IReadOnlyList<RecordingSupersedeRelation> rows = supersedes
+                ?? (IReadOnlyList<RecordingSupersedeRelation>)Array.Empty<RecordingSupersedeRelation>();
+            for (int p = 0; p < points.Count; p++)
+            {
+                RewindPoint rp = points[p];
+                if (rp?.ChildSlots == null) continue;
+                for (int i = 0; i < rp.ChildSlots.Count; i++)
+                {
+                    ChildSlot slot = rp.ChildSlots[i];
+                    string origin = slot?.OriginChildRecordingId;
+                    if (string.IsNullOrEmpty(origin) || !tree.Recordings.ContainsKey(origin)) continue;
+                    if (SlotShows(tree, rp, i, slot, rows))
+                        shown.Add((rp.RewindPointId ?? "<no-rp>") + "#" + i.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+            return shown;
+        }
+
+        private static bool SlotShows(RecordingTree tree, RewindPoint rp, int slotListIndex, ChildSlot slot,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            string tipId = EffectiveState.EffectiveTipRecordingId(
+                slot.OriginChildRecordingId, supersedes, recById: null, treeContext: tree);
+            if (string.IsNullOrEmpty(tipId)) return false;
+            Recording tip = tree.Recordings.TryGetValue(tipId, out Recording inTree) && inTree != null
+                ? inTree
+                : EffectiveState.FindCommittedRecordingByIdRaw(tipId);
+            if (tip == null || tip.MergeState != MergeState.CommittedProvisional) return false;
+
+            Recording anchor = null;
+            if (tree.Recordings.TryGetValue(slot.OriginChildRecordingId, out Recording o)
+                && EffectiveState.IsVisible(o, supersedes))
+                anchor = o;
+            else if (tree.Recordings.TryGetValue(tipId, out Recording t) && EffectiveState.IsVisible(t, supersedes))
+                anchor = t;
+            if (anchor != null) return QualifiesFor(tree, anchor, rp, slotListIndex, slot);
+            foreach (Recording candidate in tree.Recordings.Values)
+            {
+                if (EffectiveState.IsVisible(candidate, supersedes)
+                    && QualifiesFor(tree, candidate, rp, slotListIndex, slot))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool QualifiesFor(RecordingTree tree, Recording rec, RewindPoint rp, int slotListIndex, ChildSlot slot)
+        {
+            if (!UnfinishedFlightClassifier.TryResolveRewindPointForRecording(rec, out RewindPoint resolved, out int index))
+                return false;
+            if (!ReferenceEquals(resolved, rp) || index != slotListIndex) return false;
+            return UnfinishedFlightClassifier.TryQualify(rec, slot, rp, out _, tree);
         }
 
         private static bool HasStashedSlotIn(RecordingTree tree, ICollection<string> stashedOrigins)
@@ -370,10 +528,12 @@ namespace Parsek
         /// quicksave or named save: which file the load read is not known) to
         /// <c>&lt;name&gt;.pre-switch-link-repair.sfs</c> beside it, through
         /// <see cref="FileIOUtils.SafeWriteBytes(byte[],string,string,bool)"/>. An existing backup is
-        /// never overwritten and a backup is never itself backed up. True when every file has a
-        /// backup; false (one Warn) when the folder is unknown or a copy failed.
+        /// never overwritten, a backup is never itself backed up, and a file
+        /// <paramref name="isParsekTempSave"/> names (Parsek's own temp saves, which the cold-load
+        /// sweep deletes; a copy would outlive them in the Load menu) is left. True when every file
+        /// has a backup; false (one Warn) when the folder is unknown or a copy failed.
         /// </summary>
-        internal static bool BackUpSaveFolder(string saveDir, string source)
+        internal static bool BackUpSaveFolder(string saveDir, string source, Func<string, bool> isParsekTempSave = null)
         {
             var ic = CultureInfo.InvariantCulture;
             if (string.IsNullOrEmpty(saveDir) || !Directory.Exists(saveDir))
@@ -382,7 +542,7 @@ namespace Parsek
                     $"no save folder '{saveDir ?? "<null>"}'");
                 return false;
             }
-            int written = 0, kept = 0;
+            int written = 0, kept = 0, temp = 0;
             try
             {
                 string[] files = Directory.GetFiles(saveDir, "*.sfs", SearchOption.TopDirectoryOnly);
@@ -391,6 +551,7 @@ namespace Parsek
                 {
                     string name = Path.GetFileNameWithoutExtension(src);
                     if (name.EndsWith(BackupSuffix, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (isParsekTempSave != null && isParsekTempSave(Path.GetFileName(src))) { temp++; continue; }
                     string dst = Path.Combine(saveDir, name + BackupSuffix + ".sfs");
                     if (File.Exists(dst)) { kept++; continue; }
                     FileIOUtils.SafeWriteBytes(File.ReadAllBytes(src), dst, Tag, flushToDisk: true);
@@ -406,7 +567,7 @@ namespace Parsek
                 return false;
             }
             ParsekLog.Verbose(Tag, $"{source ?? "load"}: save backup before the lost switch link repair: " +
-                $"written={written.ToString(ic)} alreadyThere={kept.ToString(ic)}");
+                $"written={written.ToString(ic)} alreadyThere={kept.ToString(ic)} parsekTempSavesLeft={temp.ToString(ic)}");
             return true;
         }
     }

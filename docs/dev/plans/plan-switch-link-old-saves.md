@@ -6,6 +6,10 @@ is recorded in section 11 and binds rev 2. Rev 2 rewrites sections 4, 5, 6 and 7
 (a ship whose repair could change a kerbal is skipped on stored data, a Re-Fly offer gate, a save
 backup before the first repair, whole-load gates), marks Q2 option B as broken and section 8 / step 3
 as not decided. Steps 1 and 2 are built on branch `claude/project-thread-5g96ul-switch-link-repair`.
+Review follow-up (2026-12-18): the offer gate compares the classifier's offers before and after
+(section 7), an active copy with its own link is kept and logged (rule 6), an in-session copy without
+a committed copy waits for final rewind points (rule 4), the backup leaves Parsek's temp saves (7.1),
+and a whole-load skip writes one line per tree (rule 4).
 Todo `SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES` (from the struck `SWITCH-LINK-LOST-AT-COMMIT`); also
 answers `HEAD-KEEPS-SWITCH-LINK-OF-LATER-PIECE` (section 8).
 Starting point: the dropped load repair of PR 3284. Branch `switch-link-at-commit` is deleted; its
@@ -198,20 +202,36 @@ residue from 123 to 206).
    - `later-flight-replaced-by-a-re-fly`: a supersede row names the later flight or its tip.
    - `would-open-a-re-fly`, `re-fly-offer-stays-open`: the offer gate (section 7).
    - `committed-copy-keeps-it`: an active or pending copy whose committed copy is not linked (rule 6).
-4. Skipped for the whole load, one Verbose line per tree: the load that starts a Re-Fly
-   (`re-fly-starting`, `RewindInvokeContext.Pending`: its real supersede rows arrive after the trees),
-   a load that carries an active Re-Fly session marker (`re-fly-session`), and a load that carries a
-   merge journal (`merge-journal`, section 6). Rev 1 scoped the journal to its tree; rev 2 skips the
-   whole load, which is simpler and a superset. The next load after the session or the merge ends
-   repairs.
+   - `copy-keeps-its-own-link`: an active or pending copy whose own writer already linked the row to
+     a later flight while its committed copy names another one (rule 6); nothing is written.
+4. Skipped for the whole load, one Info line per tree naming its rows
+   (`lost switch links left tree=<id> rows=N reason=<r> recs=<ids>`, counted in the load summary):
+   the load that starts a Re-Fly (`re-fly-starting`, `RewindInvokeContext.Pending`: its real
+   supersede rows arrive after the trees), a load that carries an active Re-Fly session marker
+   (`re-fly-session`), and a load that carries a merge journal (`merge-journal`, section 6). Rev 1
+   scoped the journal to its tree; rev 2 skips the whole load, which is simpler and a superset. The
+   next load after the session or the merge ends repairs. The same one line per tree skips an active
+   or pending copy with no committed copy on an in-session load while step B of the in-session
+   handoff has not yet merged memory's rewind points (`rewind-points-not-final`): such a copy runs
+   the rule itself and its offer gate reads the rewind points, which are the save's list until step B
+   runs after the tree restores. A copy with a committed copy only mirrors it and reads no point, so
+   it goes on. A cold load has no step B. The next cold load repairs the copy.
 5. Writes only `ChildBranchPointId`, in memory. No file is marked dirty; the next ordinary save
    writes it. A second load finds nothing. One Info line per repaired row with tree, row, old and new
    link and the branch point UT (InvariantCulture), and one summary line per tree load
    (`lost switch links: restored=N left=M`, the reasons counted).
-6. An active or pending copy of a committed tree (the committed trees load first) takes exactly the
+6. An active or pending copy of a committed tree (the committed trees load first) takes the
    committed copy's answer: a row the committed copy links to the same switch continuation is linked,
-   any other row is left (`committed-copy-keeps-it`). So a committed tree and its copy never disagree
-   (R7). A copy with no committed tree runs the rule itself.
+   any other row is left (`committed-copy-keeps-it`). So the repair never makes a copy disagree with
+   its committed tree (R7). They can still differ, as they did before the repair, where the copy's own
+   writer set the link: a 1.0.5 save written while a restore attempt flew the ship on again (1.0.5 hung
+   that flight under the same row) holds the committed row with no link and the attempt's copy linked
+   to the second later flight; the load repairs the committed row to the first later flight, and the
+   copy keeps its live link (the repair never changes a link it did not lose). They differ until the
+   attempt merges (its copy replaces the committed tree) or is discarded (the committed tree stays);
+   before the repair they differed too (none against the second flight). One Info line names the row
+   (`copy-keeps-its-own-link`). A copy with no committed tree runs the rule itself (on an in-session
+   load only once the rewind points are final, rule 4).
 7. The save is backed up before the first write of a load (section 7.1). A backup that fails stops
    the repair of that tree with one Warn; nothing is written.
 
@@ -270,7 +290,23 @@ today, and must not change an offer other than closing the stale one.
 How an offer is open: `EffectiveState.IsUnfinishedFlight` needs the classifier AND the slot's tip
 `MergeState == CommittedProvisional`; the reaper reaps a point when every slot tip is `Immutable`. The
 link moves the tip of every slot that reaches the row from the row (H) to the tip of the later flight
-(T, `EffectiveState.WalkSlotVessel` over the tree with the link set). A 1.0.6 commit of the later
+(T, `EffectiveState.WalkSlotVessel` over the tree with the link set). The gate has two halves, both
+must pass:
+
+1. The classifier comparison (the owner rule itself): the offers the tree shows with the link set
+   must be a subset of the offers it shows with the row's current link. An offer never opens; an
+   offer may only close. Each side is decided the way `EffectiveState.IsUnfinishedFlight` decides it,
+   over the tree being loaded (`LostSwitchLinkRepair.ShownOffers`: a slot whose origin is in the tree
+   shows when its anchor, the origin when visible, else the slot's tip, resolves to that slot, the
+   classifier qualifies it with the tree as context, and the slot's tip is `CommittedProvisional`).
+   Otherwise `would-open-a-re-fly`. The merge states alone cannot answer this: a
+   `CommittedProvisional` row whose STALE link names a staging is hidden by the classifier today
+   (the switch it was flown on at blocks it as `downstreamBp`, `HasBlockingDownstreamBranch`), and
+   with the link set the slot reads the later flight, which opens the offer when that flight is
+   itself open and crashed (`SwitchLinkLoad_ReFlyOffer_ShownAfterIsShownBefore`, review finding of
+   2026-12-18; with the comparison removed the repair opens it).
+2. The merge-state table below, which keeps an offer open that 1.0.6 would keep open, and lets close
+   only the stale one: A 1.0.6 commit of the later
 flight marks T open (`TreeCommitService.ApplyRewindProvisionalMergeStates`, tip promotion) when the
 classifier qualifies the slot with T's ending; 1.0.5 ran that promotion on the tree without the link,
 so in a 1.0.5 save T is never open. The gate, on stored data:
@@ -296,7 +332,10 @@ stays as long as the backup does.
 ### 7.1 The backup (owner: "Save backed up first")
 
 Before the first link of a load is written, every top-level `*.sfs` of the save folder (persistent.sfs
-and any quicksave or named save: Parsek cannot tell which file the load read) is copied to
+and any quicksave or named save: Parsek cannot tell which file the load read) except Parsek's own
+temp saves (`parsek_rw_*`, `Parsek_Rewind_*`, `Parsek_TempRP_*`, the names the cold-load sweep
+deletes, `ParsekScenario.IsStaleParsekTempSaveFileName`; a copy would outlive them in the Load menu)
+is copied to
 `<name>.pre-switch-link-repair.sfs` beside it, with `FileIOUtils.SafeWriteBytes` (temp file and
 rename). An existing backup is never overwritten, a backup file is never itself backed up, and a load
 that repairs nothing copies nothing. One Info line names each file written and the folder. The backup
@@ -334,7 +373,7 @@ clear H's. Only `interbody-route-recorded` of the 56 fixtures may change.
 | R4 | A half-done 1.0.5 merge supersedes the later flight | NEW: journal left at Begin, Split, Supersede and Tombstone over the fw24 save with a marker in its tree: the finisher's supersede rows equal those of a run without the repair, and the next load repairs |
 | R5 | A kerbal's fate changes other than as the owner rules | NEW: walk probe on a crash-after-fly-on save (permanent before, the Q2 answer after) and an `ApplyToRoster` test (stand-in deleted if unused, Retired if used, player hires untouched) |
 | R6 | Other rewind points or files go with the stale one | `_RealPoints_OnlyTheStaleOneGoes`, `_SaveWrittenBy105_NoPointNoOpenSlot` (ported) |
-| R7 | Committed tree and its active or pending copy disagree (spurious replace, `HydrationRepair` mismatch) | NEW: restore the active tree from a 1.0.5 quicksave; `TreeReplaceDiff.HasRecordingTopologyDifference` false; source characterization tokens for `LoadRecordingTrees` / `TryRestoreActiveTreeNode` (regenerated, as 1a6272339c did) |
+| R7 | The repair makes a committed tree and its active or pending copy disagree (spurious replace, `HydrationRepair` mismatch) | `SwitchLinkLoad_ActiveOrPendingCopy_MirrorsTheCommittedCopy`; where the copy's own writer already linked the row (a live restore attempt in a 1.0.5 save) the two differ as before the repair, the copy's link is kept and one line says so (`SwitchLinkLoad_ActiveCopyWithItsOwnLink_IsLeft_AndLogged`); source characterization tokens for `LoadRecordingTrees` / `TryRestoreActiveTreeNode` |
 | R8 | A sidecar written or a second load repairing again | `_SaveWrittenBy105_LinkIsBack_FilesUntouched` (file hashes, second pass returns 0) |
 | R9 | A guess between two flights, or a flight moved | `_ThirdFlightUnderTheFirstRow_StaysThere` (ported, Info not Warn) |
 | R10 | Split rule lines or optimizer rows move | split rule pins `rows-v1..v4.txt` and `alignment-v4.txt` gain only the fw24 rows (as 1a6272339c) |
@@ -342,11 +381,13 @@ clear H's. Only `interbody-route-recorded` of the 56 fixtures may change.
 | R12 | A reader of section 3 changes answer that the table does not list | the step 1 reader digest: step 2 may flip only the listed lines |
 | R13 | Orphan relink adopts differently | step 1 records `RelinkOrphanSegments` output over all fixtures; step 2 must match except fw24 |
 | R14 | The fix ships while the mis-hang keeps adding ambiguous rows | step 1 pins the mis-hang on an unrepaired save; step 2 shows a fly-on after the repair hangs under the later flight |
-| R15 | Log noise | one Info per row per load; `RepairsLogOnceAndAtInfo` asserts the level and count |
+| R15 | Log noise | one Info per row per load for a row judged, one Info per tree for a whole-load skip, one summary per load; the skip tests assert the one line |
 
 | R16 | The repair's references raise the architecture knot's residue (the dropped version, inside `SplitParentLinks`, gave 206 against the bound 123 on 1a6272339c, CI run 50121599914: `SplitParentLinks` sits in the knot and is not a cut type, so its new outgoing references, unlike a cut type's, stay in the replayed residue graph and can join two of its components) | the rule lives in its own type that only `ParsekScenario` (a cut type) calls; `test_semantic.test_the_semantic_residue_ratchet` on the built DLL |
 | R17 | A kerbal's fate changes, now or on a later load | crewed row skipped on the fw24 save on two loads in a row, the link and the kerbal walk's answer unchanged |
-| R18 | An offer opens, or one closes that 1.0.6 would keep open | the section 7 table, one cell per row; the bdock probe landed (closes, point unlisted) and crashed (stays open) |
+| R18 | An offer opens, or one closes that 1.0.6 would keep open | `SwitchLinkLoad_ReFlyOffer_ShownAfterIsShownBefore` (the game's own Unfinished Flights answer before and after, a hidden offer behind a STALE link included) and `_HiddenOffer_MergeStatesAloneWouldRepair_TheClassifierRefuses`; the section 7 table, one cell per row; the bdock probe landed (closes, point unlisted) and crashed (stays open) |
+| R20 | An in-session copy judged against rewind points the load has not finished merging | `InSessionStagedListsCarryTests.LostSwitchLinkRepair_InSessionCopyWithoutCommittedTree_WaitsUntilThePointsAreFinal` |
+| R21 | A Parsek temp save backed up (it would outlive the sweep in the Load menu) | `BackUpSaveFolder_CopiesEveryTopLevelSave_NeverABackup_NeverOverwrites`, `SwitchLinkLoad_SaveBackedUpOnce_BeforeTheFirstLink` |
 | R19 | The save is not backed up, backed up twice, or a backup overwritten | backup written once before the first repair, not on a second load, not when nothing is repaired, an existing backup kept |
 
 ## 10. Steps (one PR each)

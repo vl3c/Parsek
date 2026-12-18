@@ -285,9 +285,12 @@ namespace Parsek
         /// <summary>
         /// Runs <see cref="LostSwitchLinkRepair.Run"/> over one loaded tree with this load's
         /// context (todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES): the supersede rows, the whole-load
-        /// skips (a Re-Fly starting, a Re-Fly session, a merge journal), the stashed Re-Fly slots,
-        /// the committed tree an active or pending copy (<paramref name="isCopy"/>) mirrors, and the
-        /// backup of the save folder before the first link is written.
+        /// skips (a Re-Fly starting, a Re-Fly session, a merge journal), the rewind points and the
+        /// stashed Re-Fly slots, the committed tree an active or pending copy
+        /// (<paramref name="isCopy"/>) mirrors, and the backup of the save folder (Parsek's temp
+        /// saves aside) before the first link is written. On an in-session load the rewind points
+        /// are not final until step B of the handoff (after the tree restores), so a copy with no
+        /// committed copy, the only kind that reads them, is left for the next cold load.
         /// </summary>
         internal static LostSwitchLinkTally RestoreLostSwitchLinksOnLoad(RecordingTree tree, string source, bool isCopy)
         {
@@ -324,17 +327,21 @@ namespace Parsek
                 Source = source,
                 Supersedes = instance?.RecordingSupersedes,
                 LoadSkipReason = LostSwitchLinkRepair.LoadSkipReason(
-                    RewindInvokeContext.Pending,
-                    instance?.ActiveReFlySessionMarker != null,
-                    instance?.ActiveMergeJournal != null),
+                        RewindInvokeContext.Pending,
+                        instance?.ActiveReFlySessionMarker != null,
+                        instance?.ActiveMergeJournal != null)
+                    ?? LostSwitchLinkRepair.CopySkipReason(
+                        isCopy, committedCopy != null,
+                        !ReferenceEquals(instance, null) && instance.inSessionRewindPointPartitionPending),
                 CommittedCopy = committedCopy,
                 StashedSlotOriginIds = stashed,
+                RewindPoints = points,
                 BackUpSave = () =>
                 {
                     string persistent = RecordingPaths.ResolveSaveScopedPath(PersistentSaveFileName);
                     return LostSwitchLinkRepair.BackUpSaveFolder(
                         string.IsNullOrEmpty(persistent) ? null : System.IO.Path.GetDirectoryName(persistent),
-                        source);
+                        source, IsStaleParsekTempSaveFileName);
                 },
             };
             return LostSwitchLinkRepair.Run(tree, ctx);

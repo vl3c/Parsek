@@ -1361,7 +1361,8 @@ For an organized version-4 row (R-LATER, "Never"):
   (`LostSwitchLinkRepair`, owner card 2026-12-18 "Build the safe repair"; todo
   SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES) where the answer is the one a 1.0.6 commit of the same
   flight stores and no kerbal, Re-Fly offer or past event changes: exactly one later flight, no
-  supersede row, no kerbal aboard either flight, and an offer closes only where 1.0.6 closes it. A
+  supersede row, no kerbal aboard either flight, no Re-Fly offer opens (the classifier's offers
+  with the link set are among those without it) and an offer closes only where 1.0.6 closes it. A
   crewed ship keeps the lost link. This is the one write into an old committed row's link that
   the parsek-flight-recorder-design.md 14.1 rule allows.
 - THE OLD TIP'S TERMINAL FIELDS ARE COMMIT EVIDENCE, NOT AN ENDING (revision 5, review answer 2a).

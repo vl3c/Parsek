@@ -383,7 +383,12 @@ namespace Parsek.Tests
                 SwLoadAndCollect(save);
                 Assert.Equal("s1", rsScenario.ActiveReFlySessionMarker?.SessionId);
                 Assert.Null(RsLink(RsProbeTree, RsProbe));
-                Assert.Single(logLines, l => l.Contains("lost switch link left rec=" + RsProbe) && l.Contains("reason=re-fly-session"));
+                // A whole-load skip writes one line per tree, naming its rows.
+                string skipLine = Assert.Single(logLines, l => l.Contains("lost switch links left tree=" + RsProbeTree));
+                Assert.Contains("[INFO][SplitParentLinks]", skipLine);
+                Assert.Contains("reason=re-fly-session", skipLine);
+                Assert.Contains(RsProbe, skipLine);
+                Assert.DoesNotContain(logLines, l => l.Contains("lost switch link left rec="));
                 Assert.Contains("point " + RsProbeRp, SwPointState());
                 Assert.Contains("file " + RsProbeRp + ".sfs.gz", SwPointState());
 
@@ -416,7 +421,11 @@ namespace Parsek.Tests
                 logLines.Clear();
                 RsLoad(save);
                 Assert.Null(RsLink(RsProbeTree, RsProbe));
-                Assert.Single(logLines, l => l.Contains("lost switch link left rec=" + RsProbe) && l.Contains("reason=merge-journal"));
+                string skipLine = Assert.Single(logLines, l => l.Contains("lost switch links left tree=" + RsProbeTree));
+                Assert.Contains("[INFO][SplitParentLinks]", skipLine);
+                Assert.Contains("rows=1 reason=merge-journal recs=" + RsProbe, skipLine);
+                Assert.DoesNotContain(logLines, l => l.Contains("lost switch link left rec="));
+                Assert.Single(logLines, l => l.Contains("LoadRecordingTrees: lost switch links: restored=0 left=1 (merge-journal=1)"));
                 Assert.DoesNotContain(logLines, l => l.Contains("lost switch link restored") || l.Contains("save backed up"));
                 Assert.False(File.Exists(Path.Combine(rsDir, SwBackup)));
 
@@ -442,6 +451,9 @@ namespace Parsek.Tests
                 string quicksave = Path.Combine(rsDir, "quicksave.sfs");
                 File.WriteAllText(persistent, "A");
                 File.WriteAllText(quicksave, "B");
+                // Parsek's own temp saves (the cold-load sweep deletes them) get no backup.
+                foreach (string temp in new[] { "parsek_rw_abc.sfs", "Parsek_Rewind_x.sfs", "Parsek_TempRP_y.sfs" })
+                    File.WriteAllText(Path.Combine(rsDir, temp), "T");
                 RsFlyProbe("probe-on");
                 SwProbeOnSnapshots();
                 ConfigNode save = Sw105Shape(RsSave(), RsProbe, null);
@@ -452,6 +464,8 @@ namespace Parsek.Tests
                 int backedUp = logLines.FindIndex(l => l.Contains("save backed up before the lost switch link repair: 'persistent.sfs'"));
                 int restored = logLines.FindIndex(l => l.Contains("lost switch link restored rec=" + RsProbe));
                 Assert.True(backedUp >= 0 && restored > backedUp, "backup " + backedUp + ", restored " + restored);
+                Assert.Contains(logLines, l => l.Contains("written=2 alreadyThere=0 parsekTempSavesLeft=3"));
+                Assert.Equal(2, Directory.GetFiles(rsDir, "*" + LostSwitchLinkRepair.BackupSuffix + ".sfs").Length);
 
                 // The next load finds the link and copies nothing.
                 File.WriteAllText(persistent, "C");
@@ -507,13 +521,15 @@ namespace Parsek.Tests
                 File.WriteAllText(Path.Combine(dir, "named.sfs"), "N");
                 File.WriteAllText(Path.Combine(dir, "named" + LostSwitchLinkRepair.BackupSuffix + ".sfs"), "old");
                 File.WriteAllText(Path.Combine(dir, "Backup", "persistent (2026).sfs"), "X");
-                Assert.True(LostSwitchLinkRepair.BackUpSaveFolder(dir, "test"));
+                File.WriteAllText(Path.Combine(dir, "Parsek_TempRP_z.sfs"), "T");
+                Assert.True(LostSwitchLinkRepair.BackUpSaveFolder(dir, "test", ParsekScenario.IsStaleParsekTempSaveFileName));
                 Assert.Equal("P", File.ReadAllText(Path.Combine(dir, SwBackup)));
                 Assert.Equal("old", File.ReadAllText(Path.Combine(dir, "named" + LostSwitchLinkRepair.BackupSuffix + ".sfs")));
-                Assert.Equal(new[] { "named.pre-switch-link-repair.sfs", "named.sfs", "persistent.pre-switch-link-repair.sfs", "persistent.sfs" },
+                Assert.Equal(new[] { "Parsek_TempRP_z.sfs", "named.pre-switch-link-repair.sfs", "named.sfs",
+                        "persistent.pre-switch-link-repair.sfs", "persistent.sfs" },
                     Directory.GetFiles(dir).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
                 Assert.Single(Directory.GetFiles(Path.Combine(dir, "Backup")));
-                Assert.Contains(logLines, l => l.Contains("written=1 alreadyThere=1"));
+                Assert.Contains(logLines, l => l.Contains("written=1 alreadyThere=1 parsekTempSavesLeft=1"));
             }
             finally
             {
@@ -769,9 +785,12 @@ namespace Parsek.Tests
                 if (skip == "merge-journal") scenario.ActiveMergeJournal = new MergeJournal { JournalId = "j1", TreeId = "other" };
                 RecordingTree t = Sw105Tree1(null);
                 logLines.Clear();
-                Assert.Equal(0, ParsekScenario.RestoreLostSwitchLinksOnLoad(t, "test", isCopy: false).Restored);
+                LostSwitchLinkTally skippedTally = ParsekScenario.RestoreLostSwitchLinksOnLoad(t, "test", isCopy: false);
+                Assert.Equal(0, skippedTally.Restored);
+                Assert.Equal(1, skippedTally.Reasons[skip]);
                 Assert.Null(t.Recordings["ship"].ChildBranchPointId);
-                Assert.Contains("reason=" + skip, Assert.Single(SwLostLines()));
+                string line = Assert.Single(SwLostLines());
+                Assert.Contains("[INFO][SplitParentLinks] test: lost switch links left tree=tsw rows=1 reason=" + skip + " recs=ship", line);
 
                 RewindInvokeContext.Clear();
                 scenario.ActiveReFlySessionMarker = null;
@@ -852,6 +871,208 @@ namespace Parsek.Tests
         [InlineData(MergeState.CommittedProvisional, MergeState.NotCommitted, TerminalState.Landed, false, false, "re-fly-offer-stays-open")]
         public void OfferVerdict_Table(MergeState head, MergeState tip, TerminalState? end, bool predicted, bool stashed, string expected)
             => Assert.Equal(expected, LostSwitchLinkRepair.OfferVerdict(head, tip, end, predicted, stashed));
+
+        // ------------------------------------------------------------------ the offer, read by the classifier
+
+        private const string SwHidRp = "rp_hid";
+
+        /// <summary>
+        /// A separation at UT 100 ("bp-sep", rewind point <see cref="SwHidRp"/>, one slot: "ship")
+        /// off "mother"; "ship" (UT 100 to 1000, version 4, CommittedProvisional, ended
+        /// <paramref name="shipEnd"/>) flew past a debris staging "bp-own" at UT 400 and was flown on
+        /// in "ship-on" (UT 1500 to 2000, <paramref name="laterState"/>, ended
+        /// <paramref name="laterEnd"/>) under the switch "bp-on". <paramref name="stale"/>: the row's
+        /// link names "bp-own" (1.0.5's STALE value), else none (EMPTY).
+        /// </summary>
+        private static RecordingTree SwHiddenOfferTree(bool stale, TerminalState shipEnd,
+            MergeState laterState, TerminalState laterEnd)
+        {
+            Recording mother = SwRow("mother", 300u, SwDepotGuid, 0, 100, 3u);
+            mother.ChildBranchPointId = "bp-sep";
+            Recording ship = SwRow("ship", SwTransportPid, SwTransportGuid, 100, 900, 1u);
+            ship.SplitRuleVersion = 4;
+            ship.ParentBranchPointId = "bp-sep";
+            ship.MergeState = MergeState.CommittedProvisional;
+            ship.TerminalStateValue = shipEnd;
+            ship.ChildBranchPointId = stale ? "bp-own" : null;
+            Recording stage = SwRow("stage", 999u, SwProbeGuid, 400, 200, 9u);
+            stage.IsDebris = true;
+            stage.ParentBranchPointId = "bp-own";
+            Recording on = SwRow("ship-on", SwTransportPid, SwTransportGuid, 1500, 500, 1u);
+            on.SplitRuleVersion = 4;
+            on.ParentBranchPointId = "bp-on";
+            on.MergeState = laterState;
+            on.TerminalStateValue = laterEnd;
+            RecordingTree t = SwTree("thid", "mother", mother, ship, stage, on);
+            foreach (Recording r in t.Recordings.Values) r.TreeId = t.Id;
+            t.BranchPoints.Add(new BranchPoint { Id = "bp-sep", UT = 100, Type = BranchPointType.JointBreak,
+                ParentRecordingIds = new List<string> { "mother" }, ChildRecordingIds = new List<string> { "ship" } });
+            t.BranchPoints.Add(new BranchPoint { Id = "bp-own", UT = 400, Type = BranchPointType.JointBreak,
+                ParentRecordingIds = new List<string> { "ship" }, ChildRecordingIds = new List<string> { "stage" } });
+            t.BranchPoints.Add(new BranchPoint { Id = "bp-on", UT = 1500, Type = BranchPointType.VesselSwitchContinuation,
+                ParentRecordingIds = new List<string> { "ship" }, ChildRecordingIds = new List<string> { "ship-on" } });
+            return t;
+        }
+
+        /// <summary>Installs <paramref name="t"/> as the one committed tree with its rewind point in a
+        /// scenario, so <see cref="EffectiveState.IsUnfinishedFlight"/> reads it as the game does.</summary>
+        private static ParsekScenario SwInstallHiddenOfferSave(RecordingTree t)
+        {
+            var scenario = new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation>(),
+                RewindPoints = new List<RewindPoint>
+                {
+                    new RewindPoint { RewindPointId = SwHidRp, BranchPointId = "bp-sep", UT = 100, FocusSlotIndex = 0,
+                        ChildSlots = new List<ChildSlot> { new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "ship" } } },
+                },
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            RecordingStore.AddCommittedTreeForTesting(t);
+            foreach (Recording r in t.Recordings.Values) RecordingStore.AddRecordingWithTreeForTesting(r);
+            EffectiveState.ResetCachesForTesting();
+            return scenario;
+        }
+
+        /// <summary>The recordings the game lists under Unfinished Flights right now.</summary>
+        private static SortedSet<string> SwOffersShown(RecordingTree t)
+        {
+            EffectiveState.ResetCachesForTesting();
+            return new SortedSet<string>(t.Recordings.Values.Where(EffectiveState.IsUnfinishedFlight)
+                .Select(r => r.RecordingId), StringComparer.Ordinal);
+        }
+
+        // The owner rule: an offer shown after the repair was shown before it; the only change an
+        // offer may see is the stale one closing. Each case reads the game's own Unfinished Flights
+        // answer before and after the repair, and the offer with the link set by hand (what the
+        // repair would make of it).
+        // catches: the repair opening an offer the classifier hides today (a CommittedProvisional row
+        // whose stale link blocks it, `downstreamBp`, with a later flight that is itself open), and an
+        // offer closing other than the stale one.
+        [Theory]
+        // STALE link: the row's offer is hidden today (the switch it was flown on at blocks it). The
+        // later flight crashed and is open: the link would open an offer. Left.
+        [InlineData(true, TerminalState.SubOrbital, MergeState.CommittedProvisional, TerminalState.Destroyed,
+            "", "ship", 0, LostSwitchLinkRepair.ReasonWouldOpenOffer)]
+        // STALE link, the later flight landed and is closed: no offer either way. Repaired.
+        [InlineData(true, TerminalState.SubOrbital, MergeState.Immutable, TerminalState.Landed,
+            "", "", 1, null)]
+        // EMPTY link: the stale offer is shown today; the later flight landed, so it closes (1.0.6).
+        [InlineData(false, TerminalState.SubOrbital, MergeState.Immutable, TerminalState.Landed,
+            "ship", "", 1, null)]
+        // EMPTY link, the later flight crashed and is open: the offer stays and reads the later flight.
+        [InlineData(false, TerminalState.SubOrbital, MergeState.CommittedProvisional, TerminalState.Destroyed,
+            "ship", "ship", 1, null)]
+        public void SwitchLinkLoad_ReFlyOffer_ShownAfterIsShownBefore(bool stale, TerminalState shipEnd,
+            MergeState laterState, TerminalState laterEnd, string shownBefore, string shownByHand, int restored,
+            string reason)
+        {
+            RecordingTree t = SwHiddenOfferTree(stale, shipEnd, laterState, laterEnd);
+            ParsekScenario scenario = SwInstallHiddenOfferSave(t);
+            Recording ship = t.Recordings["ship"];
+            string link = ship.ChildBranchPointId;
+            SortedSet<string> before = SwOffersShown(t);
+            Assert.Equal(shownBefore, string.Join(",", before));
+
+            // What the link alone does to the game's offer.
+            ship.ChildBranchPointId = "bp-on";
+            Assert.Equal(shownByHand, string.Join(",", SwOffersShown(t)));
+            ship.ChildBranchPointId = link;
+
+            logLines.Clear();
+            LostSwitchLinkTally tally = SwRepair(t, new LostSwitchLinkRepairContext
+            {
+                Source = "test", Supersedes = scenario.RecordingSupersedes, RewindPoints = scenario.RewindPoints,
+            });
+            Assert.Equal(restored, tally.Restored);
+            Assert.Equal(restored == 1 ? "bp-on" : link, ship.ChildBranchPointId);
+            if (reason == null) Assert.Empty(logLines.Where(l => l.Contains("lost switch link left")));
+            else Assert.Contains("reason=" + reason, Assert.Single(logLines, l => l.Contains("lost switch link left rec=ship")));
+
+            SortedSet<string> after = SwOffersShown(t);
+            Assert.True(after.IsSubsetOf(before),
+                "shown before [" + string.Join(",", before) + "] after [" + string.Join(",", after) + "]");
+        }
+
+        // The merge-state table alone (OfferVerdict) reads the hidden-offer row as open and would
+        // repair it; the classifier comparison refuses it. Pins that the comparison is what holds.
+        [Fact]
+        public void SwitchLinkLoad_HiddenOffer_MergeStatesAloneWouldRepair_TheClassifierRefuses()
+        {
+            Assert.Null(LostSwitchLinkRepair.OfferVerdict(MergeState.CommittedProvisional, MergeState.CommittedProvisional,
+                TerminalState.Destroyed, false, false));
+            RecordingTree t = SwHiddenOfferTree(true, TerminalState.SubOrbital, MergeState.CommittedProvisional, TerminalState.Destroyed);
+            ParsekScenario scenario = SwInstallHiddenOfferSave(t);
+            Assert.Empty(LostSwitchLinkRepair.ShownOffers(t, scenario.RewindPoints, scenario.RecordingSupersedes));
+            t.Recordings["ship"].ChildBranchPointId = "bp-on";
+            Assert.Equal(new[] { SwHidRp + "#0" },
+                LostSwitchLinkRepair.ShownOffers(t, scenario.RewindPoints, scenario.RecordingSupersedes).ToArray());
+            t.Recordings["ship"].ChildBranchPointId = "bp-own";
+            // Without the rewind points in the context the comparison has nothing to read and
+            // the merge-state table decides (a unit context, never the production one).
+            Assert.Equal(1, SwRepair(SwHiddenOfferTree(true, TerminalState.SubOrbital, MergeState.CommittedProvisional,
+                TerminalState.Destroyed)).Restored);
+            logLines.Clear();
+            Assert.Equal(0, SwRepair(t, new LostSwitchLinkRepairContext
+            {
+                Source = "test", Supersedes = scenario.RecordingSupersedes, RewindPoints = scenario.RewindPoints,
+            }).Restored);
+            Assert.Single(logLines, l => l.Contains("lost switch link offer check rec=ship")
+                && l.Contains("before=[] after=[" + SwHidRp + "#0] onlyClose=false"));
+            Assert.Equal("bp-own", t.Recordings["ship"].ChildBranchPointId);
+        }
+
+        // ------------------------------------------------------------------ an active copy with its own link
+
+        // A 1.0.5 save written while a restore attempt flew the ship on a second time: 1.0.5 hung that
+        // flight ("bp-on2") under the row again, so the attempt's copy names it while the committed
+        // copy, repaired on this load, names the first later flight ("bp-on"). The repair never
+        // touches the copy's live link, so the two differ until the attempt merges or is discarded,
+        // as they did before the repair (none against "bp-on2"). One line says so.
+        // catches: the copy's live link overwritten, or the disagreement passing silently.
+        [Fact]
+        public void SwitchLinkLoad_ActiveCopyWithItsOwnLink_IsLeft_AndLogged()
+        {
+            RecordingTree committed = Sw105Tree1(null);
+            Assert.Equal(1, SwRepair(committed).Restored);
+            Assert.Equal("bp-on", committed.Recordings["ship"].ChildBranchPointId);
+
+            RecordingTree copy = Sw105Tree1("bp-on2");
+            Recording again = SwRow("ship-on2", SwTransportPid, SwTransportGuid, 3000, 500, 1u);
+            again.SplitRuleVersion = 4;
+            again.ParentBranchPointId = "bp-on2";
+            copy.AddOrReplaceRecording(again);
+            copy.BranchPoints.Add(new BranchPoint { Id = "bp-on2", UT = 3000, Type = BranchPointType.VesselSwitchContinuation,
+                ParentRecordingIds = new List<string> { "ship" }, ChildRecordingIds = new List<string> { "ship-on2" } });
+
+            logLines.Clear();
+            LostSwitchLinkTally tally = SwRepair(copy, new LostSwitchLinkRepairContext { Source = "test", CommittedCopy = committed });
+            Assert.Equal(0, tally.Restored);
+            Assert.Equal(1, tally.Reasons[LostSwitchLinkRepair.ReasonCopyKeepsItsOwnLink]);
+            Assert.Equal("bp-on2", copy.Recordings["ship"].ChildBranchPointId);
+            string line = Assert.Single(SwLostLines());
+            Assert.Contains("[INFO][SplitParentLinks] test: lost switch link left rec=ship tree=tsw link=bp-on2 " +
+                "committedLink=bp-on flownOnAt=bp-on,bp-on2 reason=copy-keeps-its-own-link", line);
+
+            // A copy whose committed copy was not repaired (its link is none) is the ordinary 1.0.6
+            // shape of a restore attempt flying the ship on: nothing to say.
+            logLines.Clear();
+            Assert.Equal(0, SwRepair(copy, new LostSwitchLinkRepairContext { Source = "test", CommittedCopy = Sw105Tree1(null) })
+                .Restored);
+            Assert.Empty(SwLostLines());
+            Assert.Equal("bp-on2", copy.Recordings["ship"].ChildBranchPointId);
+        }
+
+        // ------------------------------------------------------------------ in-session copies
+
+        [Fact]
+        public void CopySkipReason_OnlyACopyWithoutCommittedCopy_WhileThePointsArePending()
+        {
+            Assert.Equal(LostSwitchLinkRepair.SkipRewindPointsNotFinal, LostSwitchLinkRepair.CopySkipReason(true, false, true));
+            Assert.Null(LostSwitchLinkRepair.CopySkipReason(true, true, true));
+            Assert.Null(LostSwitchLinkRepair.CopySkipReason(false, false, true));
+            Assert.Null(LostSwitchLinkRepair.CopySkipReason(true, false, false));
+        }
 
         // The invariant holds in every save a correct build wrote: no committed fixture is changed,
         // and none is named.
