@@ -15,6 +15,7 @@ Three groups:
 NO krpc, NO KSP, NO network.
 """
 
+import dataclasses
 import os
 import sys
 import tomllib
@@ -192,6 +193,129 @@ class SPairMachineTests(unittest.TestCase):
         self.assertFalse(st.second_docked)
 
 
+REDOCK = mlib.spair_params_from_dict({
+    "tugName": "LSD5 Tug", "firstTargetName": "Station A",
+    "secondTargetName": "Station B", "transferPart": "RadialOreTank",
+    "transferPartPid": "4242", "transferResource": "Ore",
+    "redockSecondTarget": True, "secondTransferPart": "RadialOreTank",
+    "secondTransferPartPid": "5353", "secondTransferResource": "Ore"})
+BOUNCE = mlib.spair_params_from_dict({
+    "tugName": "LSD5 Tug", "firstTargetName": "Station A",
+    "secondTargetName": "Station B", "transferPart": "RadialOreTank",
+    "transferPartPid": "4242", "transferResource": "Ore",
+    "redockSecondTarget": True})
+
+# The re-dock flight: FLIGHT up to the second settle, then leg 2's seam (transfer,
+# undock; the station stays active), the switch, back-off, coast, the third dock (the
+# second station again) and its settle.
+REDOCK_FLIGHT = FLIGHT[:16] + [
+    _s(405.0, docking_state="Docked"),                       # -> SP-SEAM (transfer 2)
+    _seam(406.0, mlib.SPAIR_TAG_TRANSFER_2, "OK"),           # -> SP-SEAM (undock 2)
+    _seam(407.0, mlib.SPAIR_TAG_UNDOCK_2, "OK", vessel_name="Station B"),  # -> SP-SWITCH
+    _s(408.0, vessel_name="LSD5 Tug"),
+    _s(409.0, vessel_name="LSD5 Tug"),
+    _s(410.0, vessel_name="LSD5 Tug"),                       # -> SP-BACKOFF
+    _s(420.0, vessel_name="LSD5 Tug"),                       # -> SP-COAST
+    _s(430.0, vessel_name="LSD5 Tug"),                       # -> SP-TARGET3
+    _approach(431.0, 50.0),                                  # -> DOCK (leg 3)
+    _approach(432.0, 49.0),
+    _docked(600.0),                                          # -> SP-SETTLE3
+    _s(605.0, docking_state="Docked"),                       # -> SP-TERMINAL
+]
+# The bounce: no leg-2 transfer, so the leg-2 seam undocks at once.
+BOUNCE_FLIGHT = REDOCK_FLIGHT[:17] + [
+    _seam(406.0, mlib.SPAIR_TAG_UNDOCK_2, "OK", vessel_name="Station B"),
+] + REDOCK_FLIGHT[19:]
+
+
+class SPairRedockTests(unittest.TestCase):
+
+    def test_the_redock_keys_default_off(self):
+        self.assertFalse(PARAMS.redock_second)
+        self.assertEqual(PARAMS.second_transfer_part, "")
+        self.assertTrue(REDOCK.redock_second)
+        self.assertEqual(REDOCK.second_transfer_part_pid, "5353")
+        self.assertTrue(mlib.spair_params_from_dict({"redockSecondTarget": "true"}).redock_second)
+        self.assertFalse(mlib.spair_params_from_dict({"redockSecondTarget": "no"}).redock_second)
+
+    def test_off_the_flight_still_ends_at_the_second_settle(self):
+        # Leg-2 seam keys without redockSecondTarget change nothing.
+        st, _log = _walk(FLIGHT, dataclasses.replace(REDOCK, redock_second=False))
+        self.assertTrue(st.done)
+        self.assertIsNone(st.verdict, st.flake_reason)
+        self.assertNotIn(mlib.SPAIR_TARGET3, st.phases_reached)
+
+    def test_the_redock_flight_docks_three_times_and_meets_every_assertion(self):
+        st, _log = _walk(REDOCK_FLIGHT, REDOCK)
+        self.assertTrue(st.done)
+        self.assertIsNone(st.verdict, st.flake_reason)
+        self.assertEqual(st.phase, mlib.SPAIR_TERMINAL)
+        self.assertEqual(st.phases_reached.count(mlib.BDOCK_DOCK), 3)
+        self.assertEqual(st.leg, 3)
+        out = mlib.evaluate_spair_assertions([], REDOCK, st.phases_reached, st)
+        self.assertEqual([(o.name, o.met) for o in out], [
+            ("firstDocked", True), ("transferred", True), ("undocked", True),
+            ("switched", True), ("secondDocked", True), ("secondTransferred", True),
+            ("secondUndocked", True), ("redocked", True)])
+
+    def test_the_redock_seam_commands_carry_their_own_tags_and_args(self):
+        _st, log = _walk(REDOCK_FLIGHT, REDOCK)
+        seam = [a for _ph, acts in log for a in acts
+                if a.kind == mlib.ACTION_PARSEK_SEAM_COMMAND]
+        self.assertEqual([a.seam_tag for a in seam], [
+            mlib.SPAIR_TAG_TRANSFER, mlib.SPAIR_TAG_UNDOCK,
+            mlib.SPAIR_TAG_TRANSFER_2, mlib.SPAIR_TAG_UNDOCK_2])
+        self.assertEqual(len(set(a.seam_tag for a in seam)), 4)
+        self.assertEqual(seam[2].seam_args, (
+            ("button", "transfer"), ("part", "RadialOreTank"), ("partPid", "5353"),
+            ("resource", "Ore")))
+        self.assertEqual(seam[3].seam_args, (("button", "undock"),))
+
+    def test_the_redock_switches_twice_and_targets_the_second_station_again(self):
+        _st, log = _walk(REDOCK_FLIGHT, REDOCK)
+        flat = [a for _ph, acts in log for a in acts]
+        sw = [a.text for a in flat if a.kind == mlib.ACTION_SWITCH_TO_NEAREST_NAMED_VESSEL]
+        self.assertEqual(sw, ["LSD5 Tug", "LSD5 Tug"])
+        targets = [a.text for a in flat if a.kind == mlib.ACTION_TARGET_NEAREST_NAMED_VESSEL]
+        self.assertEqual(targets, ["Station A", "Station B", "Station B"])
+
+    def test_the_bounce_undocks_at_once_and_reports_no_second_transfer(self):
+        st, log = _walk(BOUNCE_FLIGHT, BOUNCE)
+        self.assertTrue(st.done)
+        self.assertIsNone(st.verdict, st.flake_reason)
+        seam = [a.seam_tag for _ph, acts in log for a in acts
+                if a.kind == mlib.ACTION_PARSEK_SEAM_COMMAND]
+        self.assertEqual(seam, [mlib.SPAIR_TAG_TRANSFER, mlib.SPAIR_TAG_UNDOCK,
+                                mlib.SPAIR_TAG_UNDOCK_2])
+        out = mlib.evaluate_spair_assertions([], BOUNCE, st.phases_reached, st)
+        names = [o.name for o in out]
+        self.assertNotIn("secondTransferred", names)
+        self.assertTrue(all(o.met for o in out), out)
+        self.assertIn("redocked", names)
+
+    def test_a_third_dock_that_never_targets_flakes_named(self):
+        st, _log = _walk(REDOCK_FLIGHT[:24] + [_s(600.0, vessel_name="LSD5 Tug")], REDOCK)
+        self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
+        self.assertEqual(st.flake_phase, mlib.SPAIR_TARGET3)
+        self.assertIn("Station B", st.flake_reason)
+
+    def test_an_unmet_redock_is_reported_unmet(self):
+        st, _log = _walk(REDOCK_FLIGHT[:20], REDOCK)
+        out = {o.name: o.met for o in mlib.evaluate_spair_assertions(
+            [], REDOCK, st.phases_reached, st)}
+        self.assertTrue(out["secondUndocked"])
+        self.assertFalse(out["redocked"])
+
+    def test_the_game_time_bound_grows_with_the_redock(self):
+        p = mlib.spair_params_from_dict({})
+        r = mlib.spair_params_from_dict({"redockSecondTarget": True})
+        one_turn = (p.target_timeout + p.bdock.dock_timeout + p.settle_seconds
+                    + 2 * p.seam_timeout + p.switch_timeout + p.backoff_seconds
+                    + p.coast_seconds)
+        self.assertAlmostEqual(mlib.spair_game_time_bound(0.0, r)
+                               - mlib.spair_game_time_bound(0.0, p), one_turn)
+
+
 class SPairGiveUpTests(unittest.TestCase):
 
     def _assert_flake(self, frames, phase, needle):
@@ -262,12 +386,8 @@ def _schema():
 
 
 def _mission_bound(start_ut, p):
-    """The latest game UT a MISSION-OK run can end at: the mission never warps, so it
-    ends no later than its start plus every phase's give-up budget."""
-    return (start_ut + p.start_settle_seconds
-            + 2 * (p.target_timeout + p.bdock.dock_timeout + p.settle_seconds)
-            + 2 * p.seam_timeout + p.switch_timeout + p.backoff_seconds
-            + p.coast_seconds)
+    """The latest game UT a MISSION-OK run can end at (mlib.spair_game_time_bound)."""
+    return mlib.spair_game_time_bound(start_ut, p)
 
 
 class SPairSpecSyncTests(unittest.TestCase):

@@ -88,3 +88,23 @@ min = 0.0
 required = false
 type = "number"
 min = 0.0
+
+# The re-dock (lanes RDK-0 / RDK-2): after the second dock, leg 2's seam (an optional
+# transfer filling secondTransferPart, "" or absent = none, the bounce; then the undock),
+# the switch back to the tug, the back-off and coast, and a third dock with the second
+# station. Absent or false: the mission ends at the second dock, as LSD-5 flies it.
+[params.redockSecondTarget]
+required = false
+type = "bool"
+
+[params.secondTransferPart]
+required = false
+type = "string"
+
+[params.secondTransferPartPid]
+required = false
+type = "string"
+
+[params.secondTransferResource]
+required = false
+type = "string"
