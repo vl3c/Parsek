@@ -11574,6 +11574,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "KEY-1-menus-key-flight-ksc.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1800, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY on b1-pad-craft: the Parsek menus key pressed as a real key (MenusKey op=press, a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input) opening and closing the windows in flight, map view and at the Space Center, another key opening nothing, and a rebind through stock's settings save moving the key; owed: the ordinary promotion call",
         "KEY-2-menus-key-eva-parachute.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1801, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY (owner ruling 2026-12-14) on EVA-4's flight: the menus key bound to P and pressed while the EVA kerbal falls, stock deploying the chute and Parsek skipping the press (SkipEvaParachute); owed: the ordinary promotion call",
         "LSD-5-route-start-station-moved.toml": "tier=operator by the calibration discipline (authored 2026-12-13 on branch claude/route-trim-lanes-2, never flown, tag `pending-flight`), NOT debt; owner ruling R14, todo LOOPED-DOCK-LIVE-STATION plan step 7 (the origin half) on the new host station-pair-lko: a mid-tree docked origin route at Station A, one sent run, then the route activated and Station A pushed off its orbit by its own Sepratron (seam PartAction activate), gating the origin reading Moved, the paused message and the blocked crossing with its RouteHeld row; owed: the first flight",
+        "RDK-0-redock-transfer-record.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2039` PASS on its fifth flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5) on station-pair-lko: the fixture producer for bdock-redock-transfer-recorded, a tug that loads 75 Ore at Station A, delivers 75 to Station B, re-docks with B and takes 30 back (seam PartAction transfer amount=30); harvested into bdock-redock-transfer-recorded",
+        "RDK-1-redock-route-net-delivery.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2053` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 1) on bdock-redock-transfer-recorded: one stop at Station B over both dock windows with netDelivery=[Ore:45], the run ending at the first dock, one FIRED send-once cycle",
+        "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",
         "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
         "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
         "MRW-10-rewatch-jump-follows-row-vessel.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch claude/project-thread-5dn1qz, flown 2026-12-11_1442 PASS, re-pinned, LIVE-PROVEN 2026-12-11_1632, tag `flown`), NOT debt; design-mission-rewatch.md 13.9 (a Profile jump follows the row's ship) on MRW-9's host gs1-two-stage-pad and flight: a Mission Rewatch watching the upper stage presses the booster line's last row, the follow stays on the upper stage until the separation, hands the watch to the booster with the warp running, the jump arrives on the booster and its Landed end ends the visit; owed: the ordinary promotion call",
@@ -11582,6 +11585,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-9-rewatch-crash-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11, tag `flown`), NOT debt; design-mission-rewatch.md 14 (S2, a crash plays first) on CA-1's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose watched upper stage crashes while the booster still flies, the explosion and the 5 s wreck hold first, then the far watch's end picks the booster, counts 5 to 1 and jumps, and the booster's Landed end with no ship left starts the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0031`, second flight, 449 s; `2026-12-10_2349` PARSEK-FAIL on the lane's own pins); owed: the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "SWL-1-dropped-probe-flown-on-closes-refly.toml": "tier=operator by the calibration discipline (authored 2026-12-17, LIVE-PROVEN on its second flight 2026-12-17_2051, 193 s wall), NOT debt; todo SWITCH-LINK-LOST-AT-COMMIT on LAB-13b's host `lab-lko-tender-rcs`: the lab and the probe tender it dropped are each flown on from the Tracking Station, the tender docks back, and its Re-Fly offer is gone; owed: the first flight, then the ordinary promotion call",
+        "SWL-2-saved-by-105-crewed-ship-link-left.toml": "tier=operator by the calibration discipline (authored 2026-12-18, LIVE-PROVEN on its first flight 2026-12-18_1944, 72 s wall), NOT debt; todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES: one cold load of the committed 1.0.5 host `fw24-switch-link-105` pins the load repair leaving a crewed ship's lost switch link; expected about 60 s, re-tier after its first flights",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
         "FW-35-far-watch-ship-removed-as-ksc-debris.toml": "tier=operator by the calibration discipline (authored 2026-12-08, LIVE-PROVEN 2026-12-08 `2026-12-08_1945` on its first flight), NOT debt; todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS (design-far-watch.md 7.6) on FW-27's host `refly-a-recorded`: the seam's op=cleanship removes the packed Jumping Flea through stock's Vessel.Clean (the KSC debris cleanup's removal, no onVesselWillDestroy), the far watch's liveness check aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
@@ -18920,6 +18924,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("internal static bool IsTransferKind(PartActionKind kind)\n"
                       "            => kind == PartActionKind.Transfer;", text)
         self.assertEqual(("transfer",), hlib.PARTACTION_BUTTONS_ACCEPTING_RESOURCE)
+        # The transfer-only amount= cap: a positive decimal, refused on other buttons.
+        self.assertIn('internal const string AmountKey = "%s";' % hlib.PARTACTION_AMOUNT_KEY, text)
+        self.assertIn("if (!IsTransferKind(kind)) return AmountArgUnexpectedReason;", text)
+        self.assertIn("NumberStyles.AllowDecimalPoint", text)
         self.assertEqual(list(hlib.PARTACTION_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
         for reason in hlib.PARTACTION_REASONS:
@@ -19067,6 +19075,9 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, ok))
         self.assertEqual([], v(0, dict(ok, partPid="1158021052")))
         self.assertEqual([], v(0, dict(ok, partPid="${dep.tank}")))
+        self.assertEqual([], v(0, dict(ok, amount="30")))
+        self.assertEqual([], v(0, dict(ok, amount="12.5")))
+        self.assertEqual([], v(0, dict(ok, amount="${tr.moved}")))
         self.assertEqual([], v(0, {"button": "inspect", "part": "RadialOreTank",
                                    "partPid": "1158021052"}))
         cases = (
@@ -19078,6 +19089,12 @@ class PartActionSourceSyncTests(unittest.TestCase):
             (dict(ok, partPid="0"), "partaction-part-pid-arg-invalid"),
             (dict(ok, partPid="12x"), "partaction-part-pid-arg-invalid"),
             (dict(ok, partPid="4294967296"), "partaction-part-pid-arg-invalid"),
+            (dict(ok, amount="0"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="-5"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="1e3"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="abc"), "partaction-amount-arg-invalid"),
+            ({"button": "inspect", "part": "RadialOreTank", "amount": "30"},
+             "partaction-amount-arg-unexpected"),
         )
         for args, reason in cases:
             with self.subTest(args=args):
@@ -29467,6 +29484,13 @@ class SharedShipsManifestTests(unittest.TestCase):
     # hand-over in LSD-1's header.
     # RETIRED 2026-12-11: `bdock-relative-recorded` is committed and LSD-1 is
     # re-pinned against it (tier operator, never flown).
+    #
+    # RE-ARMED 2026-12-18 by the repeated-dock route (todo ROUTES-FINISH-1-0-6 A7,
+    # plan-route-repeated-docking PR 5): RDK-1 names `bdock-redock-transfer-recorded`,
+    # the harvest of a green RDK-0 flight, tier "pending-fixture", the hand-over in
+    # RDK-0's header.
+    # RETIRED 2026-12-18: `bdock-redock-transfer-recorded` is committed (harvested
+    # from RDK-0's `2026-12-18_2039` PASS) and RDK-1 is tier operator.
     PENDING_FIXTURE_LANES: dict = {}
 
     def test_the_pending_fixture_exemption_retires_itself(self):

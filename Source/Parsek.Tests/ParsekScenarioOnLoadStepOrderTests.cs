@@ -230,6 +230,27 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void EveryTreeLoadingKind_HasTheSupersedeRowsBeforeItsFirstTree()
+        {
+            // LostSwitchLinkRepair runs inside each tree load and leaves a recording alone that a
+            // supersede row names, and skips the whole load while a merge journal or a Re-Fly
+            // marker is installed. ReFlyStart installs the real rows only after its load, so the
+            // repair skips it by RewindInvokeContext.Pending.
+            foreach (Scenario scenario in Scenarios())
+            {
+                List<string> rows = RunScenario(scenario).ToList();
+                int first = rows.FindIndex(r => r == "call ParsekScenario.LoadRecordingTrees"
+                    || r == "call ParsekScenario.TryRestoreActiveTreeNode" || r == "call ParsekScenario.TryRestorePendingTreeNode");
+                Assert.Equal(scenario.Kind == "PlainRewind", first < 0);
+                if (first < 0) continue;
+                int saved = rows.IndexOf("call ParsekScenario.LoadRewindStagingState");
+                int memory = rows.IndexOf("call ParsekScenario.ApplyInSessionStagedStateHandoffStepA");
+                Assert.True(saved >= 0 && saved < memory && memory < first,
+                    scenario.Kind + ": staging " + saved + ", handoff " + memory + ", first tree " + first);
+            }
+        }
+
+        [Fact]
         public void EveryLoadKind_ClassifiesAsItsKindAndCompletes()
         {
             foreach (Scenario scenario in Scenarios())

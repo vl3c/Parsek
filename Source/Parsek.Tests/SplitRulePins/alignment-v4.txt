@@ -1,4 +1,16 @@
 ## organized version-4 fixtures
+# harness/fixtures/saves/bdock-redock-transfer-recorded edges=7 on-row=6
+line 78573ea3346d4deea0750c6db983ed67/1902b5ead92b41f38d67f75aae94e4ee rows=6 span=[471.6,3900.1]
+  edge 634.0 Orbit > Docked row
+  edge 640.4 Docked > Orbit row
+  edge 958.6 Orbit > Docked row
+  edge 964.4 Docked > Orbit row
+line 78573ea3346d4deea0750c6db983ed67/7377d37224ef4c5c8e2ccf53568d9649 rows=1 span=[640.4,958.6]
+  edge 958.6 Orbit > Docked miss
+line 78573ea3346d4deea0750c6db983ed67/d59d4037926c4cabb4a0be1f21ba0140 rows=1 span=[964.4,3900.2]
+line 78573ea3346d4deea0750c6db983ed67/f97f1ee3bb2e4d80ab7482e42203379a rows=3 span=[357.1,481.6]
+  edge 465.1 Orbit > Docked row
+  edge 471.6 Docked > Orbit row
 # harness/fixtures/saves/bdock-relative-recorded edges=9 on-row=5
 line 55111233ca554938af70def7a82db7a5/0f8785cf88b243c19926960b837600e3 rows=5 span=[390.1,8855.6]
   edge 391.0 Prelaunch > Ascent miss
@@ -14,6 +26,10 @@ line f8090c31dc494aea98986fbf195f9078/824f7497dd4e4f20b65de63c211f1fd7 rows=2 sp
   edge 196.1 Ascent > Circularization row
   edge 380.3 Circularization > Orbit miss
 line f8090c31dc494aea98986fbf195f9078/bad23dd253c74990965188498a2bd633 rows=1 span=[381.2,386.0]
+# harness/fixtures/saves/fw24-switch-link-105 edges=0 on-row=0
+line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 span=[423.8,1219.8]
+  off-edge 469.9
+  off-edge 1190.2
 # harness/fixtures/saves/mun-landing-recorded-v4 edges=6 on-row=5
 line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 span=[36.0,23292.4]
   edge 36.8 Prelaunch > Ascent miss
@@ -38,6 +54,10 @@ line a10e0000000000000000000000000001/a10e0000000000000000000000000011 rows=3 sp
 line b20f0000000000000000000000000002/b20f0000000000000000000000000021 rows=1 span=[500.0,560.0]
 line c50d0000000000000000000000000001/c50d0000000000000000000000000051 rows=2 span=[700.0,736.0]
   off-edge 724.0
+# Source/Parsek.Tests/Fixtures/SwitchLink105/fw24 edges=0 on-row=0
+line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 span=[423.8,1219.8]
+  off-edge 469.9
+  off-edge 1190.2
 ## lane hosts forced to version 4
 # harness/fixtures/saves/bdock-recorded edges=9 on-row=5
 line 788554a928324f148dd313dd26322638/a32f62f52dc84d6a94daf93460ec6548 rows=2 span=[26.0,387.0]

@@ -827,6 +827,7 @@ class KrpcMissionControl(MissionControl):
             transfer_amount = float("nan")
             monopropellant = float("nan")
             angular_velocity = float("nan")
+            target_angular_velocity = float("nan")
             sas_enabled = False
             rcs_enabled = False
             docking_ap_status = ""
@@ -859,6 +860,8 @@ class KrpcMissionControl(MissionControl):
                 # fault degrades to the sentinel and never trips the vessel-lost
                 # read-fail streak.
                 angular_velocity = self._read_angular_velocity(v)
+                if target_set:
+                    target_angular_velocity = self._read_target_angular_velocity(sc)
                 try:
                     sas_enabled = bool(control_handle.sas)
                 except Exception:
@@ -1185,6 +1188,7 @@ class KrpcMissionControl(MissionControl):
                 seam_command_payload=self._seam_command_payload,
                 # Prox-ops observability (flight-10): tumble / control / AP-status.
                 angular_velocity=angular_velocity,
+                target_angular_velocity=target_angular_velocity,
                 sas_enabled=sas_enabled,
                 rcs_enabled=rcs_enabled,
                 docking_ap_status=docking_ap_status,
@@ -5293,6 +5297,23 @@ class KrpcMissionControl(MissionControl):
         except Exception:
             return float("nan")
 
+    def _read_target_angular_velocity(self, sc) -> float:
+        """|angular velocity| (rad/s) of the TARGET vessel in its own orbital frame:
+        the targeted vessel, or a targeted docking port's vessel (the DOCK phase
+        targets the port). Fail-closed NaN on any read fault or with no target.
+        Diagnosability only (a turning target swings its port around)."""
+        try:
+            tv = sc.target_vessel
+            if tv is None:
+                tp = sc.target_docking_port
+                tv = tp.part.vessel if tp is not None else None
+            if tv is None:
+                return float("nan")
+            av = tv.angular_velocity(tv.orbital_reference_frame)
+            return math.sqrt(sum(float(c) * float(c) for c in av))
+        except Exception:
+            return float("nan")
+
     def _read_docking_ap_status(self) -> str:
         """MechJeb docking_autopilot.status (KRPC.MechJeb DockingAutopilot.Status),
         truncated to 60 chars; "" (fail-closed) on any read fault. Diagnosability
@@ -6209,10 +6230,11 @@ def _fly_loop_body(control, state, decide, log, deadline, clock, sleep,
         if state.phase == mlib.BDOCK_DOCK:
             log.verbose_rate_limited(
                 "dock", state.phase,
-                "dock dist=%s relSpd=%s dockState=%s angVel=%s sas=%s rcs=%s "
-                "apStatus=%s apEnabled=%s ut=%s"
+                "dock dist=%s relSpd=%s dockState=%s angVel=%s tgtAngVel=%s sas=%s "
+                "rcs=%s apStatus=%s apEnabled=%s ut=%s"
                 % (_fmt(snapshot.target_distance), _fmt(snapshot.target_rel_speed),
                    snapshot.docking_state or "?", _fmt(snapshot.angular_velocity),
+                   _fmt(snapshot.target_angular_velocity),
                    snapshot.sas_enabled, snapshot.rcs_enabled,
                    snapshot.docking_ap_status or "?", snapshot.mj_docking_enabled,
                    _fmt(snapshot.ut)))

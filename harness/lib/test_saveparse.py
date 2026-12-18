@@ -1600,6 +1600,44 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["77f724bb1d4844c3b132a1ccc00a7df3"],
             "schemaGeneration": 4,
         },
+        # --- A TUG THAT DOCKED TWICE AT ONE STATION (RDK-1's host) --------
+        # PROVENANCE: bdock-redock-transfer-recorded <- RDK-0-redock-transfer-record,
+        # run 2026-12-18_2039, PASS attempt 1, --keep-parsek. On station-pair-lko the
+        # tug docks with Station A and takes 75 Ore, docks with Station B and gives
+        # it 75, undocks, docks with B again and takes 30 back (net 45 at B): three
+        # docks, three undocks, ten recordings in one committed tree; no route.
+        "bdock-redock-transfer-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 30,
+            "recordingIds": ["1533a138346e44d7b71a15a7277efb82",
+                             "53dcd5577eb14798b7fe43435bb1ffe5",
+                             "f97f1ee3bb2e4d80ab7482e42203379a"],
+            "schemaGeneration": 4,
+        },
+        # --- A 1.0.5 SAVE WITH A LOST SWITCH LINK (SWL-2's host) ---------
+        # PROVENANCE: fw24-switch-link-105 <- FW-24-watch-coasts-to-switch-child,
+        # run 2026-12-16_2332 (a 1.0.5-shaped build, `parsekWrittenBy = 1.0.5.0`),
+        # --keep-parsek. Kerbal X (Valentina and Bob) flown on from the Tracking
+        # Station: recording 0e4b... has NO childBranchPointId, the 1.0.5 defect
+        # todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES repairs on load (and leaves here,
+        # crew aboard). The same save as the xUnit fixture
+        # `Source/Parsek.Tests/Fixtures/SwitchLink105/fw24`, gated by
+        # `test_switch_link_105_host.py`.
+        "fw24-switch-link-105": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 2},
+            "branchPoints": {"VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["0e4b065b576947f0925ddeb79f447bd7",
+                             "5e01fa79-3ba5-46b4-9535-4a47359e479c"],
+            "schemaGeneration": 4,
+        },
         # --- THE FIRST JOOL-MOON LOOP SUBJECT ----------------------------
         # PROVENANCE: laythe-orbit-recorded <- B25-laythe-orbit, run
         # 2026-08-19_2039, PASS attempt 1 (mission wall 742 s, the full phase

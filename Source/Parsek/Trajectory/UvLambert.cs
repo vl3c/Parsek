@@ -24,9 +24,48 @@ namespace Parsek
     // off-phase departure yields no transfer rather than a garbage one (plan review C-1 / M3);
     // MeasuredOrbit refuses the pair (`no-convergence`) and, when a point lies far enough from
     // both ends, checks the solve against two half-arc solves.
+    //
+    // BRACKETED FALLBACK (docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md, step 1). The
+    // Newton iteration starts at z = 0; on a long-way arc (swept angle over 180 degrees, A<0, the
+    // recorded Kerbin->Eeloo transfer sweeps 242) its first step can jump past z = (2 pi)^2 and
+    // wander, and whether it comes back depends on the last bits of the inputs. A single-revolution
+    // solution exists anyway: the time equation rises with z across (-inf, (2 pi)^2), so when Newton
+    // fails (no convergence, a final z off the single-revolution range, or a failed residual check)
+    // the same equation is solved by bisection inside that range, which cannot leave the branch, and
+    // the same Lagrange coefficients and residual check give the answer. A solve Newton finishes on
+    // the single-revolution branch returns before the fallback runs, bit for bit as before; a Newton
+    // root at z >= (2 pi)^2 is a multi-revolution conic (its period is shorter than the flight), so
+    // it counts as a failure and the single-revolution root replaces it. The fallback still fails
+    // closed on degenerate geometry (the guards before Newton) and on a bracket it cannot close.
     internal static class UvLambert
     {
         internal const int MaxNewtonIterations = 60;
+        // The bracketed fallback's constants sit in their own class so the literal set of
+        // UvLambert stays the one SplitRuleV4.LambertCopy freezes (SplitRuleV4FactLayerPinTests).
+        internal static class Fallback
+        {
+            // The single-revolution range of the universal variable: z < (2 pi)^2 (C(z) -> 0 there).
+            internal const double SingleRevolutionZLimit = 4.0 * Math.PI * Math.PI;
+            // The bracket's top: just under (2 pi)^2, where C(z) is still computed to a usable precision.
+            internal const double BracketUpperZ = SingleRevolutionZLimit - 1e-4;
+            // How far down the bracket's bottom may be pushed looking for a negative time residual
+            // (sqrt(-z) = 200 keeps cosh finite); a time equation that is still positive there
+            // fails closed.
+            internal const double BracketLowestZ = -4.0e4;
+            // Bisection steps: a bracket of about 40 closes to 1e-12 in about 45 halvings.
+            internal const int MaxBracketIterations = 64;
+        }
+
+        /// <summary>Which method produced a <see cref="Solve(double, Vector3d, Vector3d, double, bool, Vector3d, out Vector3d, out Vector3d, out SolveRoute)"/> answer.</summary>
+        internal enum SolveRoute
+        {
+            /// <summary>No answer (the solve returned false).</summary>
+            None,
+            /// <summary>The Newton iteration converged on the single-revolution root.</summary>
+            Newton,
+            /// <summary>Newton failed; the bracketed fallback found the root.</summary>
+            Bracketed,
+        }
         // Below this |sin(transfer angle)| the transfer plane is undefined (~0 or ~180 deg): bail so
         // the caller skips the window rather than returning a garbage conic (plan review M3).
         internal const double MinSinTransferAngle = 1e-6;
@@ -96,9 +135,20 @@ namespace Parsek
         internal static bool Solve(
             double mu, Vector3d r1, Vector3d r2, double tof, bool prograde, Vector3d planeNormal,
             out Vector3d v1, out Vector3d v2)
+            => Solve(mu, r1, r2, tof, prograde, planeNormal, out v1, out v2, out _);
+
+        /// <summary>
+        /// The plane-normal solve, also reporting which method produced the answer
+        /// (<paramref name="route"/>): the Newton iteration, or the bracketed fallback after Newton
+        /// failed. Same contract and same answers as the 8-argument overload. Pure.
+        /// </summary>
+        internal static bool Solve(
+            double mu, Vector3d r1, Vector3d r2, double tof, bool prograde, Vector3d planeNormal,
+            out Vector3d v1, out Vector3d v2, out SolveRoute route)
         {
             v1 = Vector3d.zero;
             v2 = Vector3d.zero;
+            route = SolveRoute.None;
             if (double.IsNaN(mu) || double.IsInfinity(mu) || mu <= 0.0
                 || double.IsNaN(tof) || double.IsInfinity(tof) || tof <= 0.0)
                 return false;
@@ -137,6 +187,30 @@ namespace Parsek
                 return false;
 
             double sqrtMu = Math.Sqrt(mu);
+            if (TrySolveNewton(mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2))
+            {
+                route = SolveRoute.Newton;
+                return true;
+            }
+            if (TrySolveBracketed(mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2))
+            {
+                route = SolveRoute.Bracketed;
+                return true;
+            }
+            v1 = Vector3d.zero;
+            v2 = Vector3d.zero;
+            return false;
+        }
+
+        // The Curtis 5.2 Newton iteration from z = 0, unchanged; false on any failure (the caller then
+        // tries the bracketed fallback). A final z at or past (2 pi)^2 is a root off the
+        // single-revolution branch and counts as a failure.
+        private static bool TrySolveNewton(
+            double mu, double sqrtMu, Vector3d r1, Vector3d r2, double r1m, double r2m, double A, double tof,
+            out Vector3d v1, out Vector3d v2)
+        {
+            v1 = Vector3d.zero;
+            v2 = Vector3d.zero;
             double z = 0.0;
 
             // Newton on F(z) = (y/C)^1.5 * S + A*sqrt(y) - sqrt(mu)*tof, with a y<0 z-bump (Curtis 5.2).
@@ -193,6 +267,21 @@ namespace Parsek
                 z = zNext;
             }
 
+            if (!(z < Fallback.SingleRevolutionZLimit))
+                return false; // a root off the single-revolution branch (or NaN): not this solver's answer
+
+            return TryLagrangeAtZ(z, mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2);
+        }
+
+        // Final state from a solved z (Lagrange coefficients), with the residual check. Shared by the
+        // Newton iteration and the bracketed fallback, so both answers pass the same gate.
+        private static bool TryLagrangeAtZ(
+            double z, double mu, double sqrtMu, Vector3d r1, Vector3d r2, double r1m, double r2m, double A,
+            double tof, out Vector3d v1, out Vector3d v2)
+        {
+            v1 = Vector3d.zero;
+            v2 = Vector3d.zero;
+
             // Final state from the converged z (Lagrange coefficients).
             double Cf = StumpffC(z);
             double Sf = StumpffS(z);
@@ -224,6 +313,73 @@ namespace Parsek
             v1 = (r2 - f * r1) / g;
             v2 = (gdot * r2 - r1) / g;
             return !(double.IsNaN(v1.x) || double.IsNaN(v2.x));
+        }
+
+        // The time equation's residual at z: F(z) = (y/C)^1.5 * S + A*sqrt(y) - sqrt(mu)*tof. Where
+        // y(z) <= 0 (a too-low z on an arc under 180 degrees) the point is below the usable range and
+        // reads as negative infinity, so a bisection moves z up out of it. NaN on a non-finite value.
+        private static double TimeResidual(double z, double r1m, double r2m, double A, double sqrtMuTof)
+        {
+            double C = StumpffC(z);
+            if (!(C > 0.0))
+                return double.NaN;
+            double S = StumpffS(z);
+            double y = r1m + r2m + A * (z * S - 1.0) / Math.Sqrt(C);
+            if (double.IsNaN(y))
+                return double.NaN;
+            if (y <= 0.0)
+                return double.NegativeInfinity;
+            double x = Math.Sqrt(y / C);
+            return x * x * x * S + A * Math.Sqrt(y) - sqrtMuTof;
+        }
+
+        // The fallback: bisection on the time equation inside the single-revolution range. F rises
+        // with z there, so a bracket [lo, hi] with F(lo) < 0 < F(hi) holds the one root, and every
+        // step stays on the branch. The bottom starts at 0 and is pushed down (doubling) until the
+        // residual is negative; the top is just under (2 pi)^2. Fails closed when no bracket forms or
+        // a residual is not finite.
+        private static bool TrySolveBracketed(
+            double mu, double sqrtMu, Vector3d r1, Vector3d r2, double r1m, double r2m, double A, double tof,
+            out Vector3d v1, out Vector3d v2)
+        {
+            v1 = Vector3d.zero;
+            v2 = Vector3d.zero;
+            double sqrtMuTof = sqrtMu * tof;
+
+            double hi = Fallback.BracketUpperZ;
+            double fHi = TimeResidual(hi, r1m, r2m, A, sqrtMuTof);
+            if (!(fHi > 0.0))
+                return false; // NaN, or the wanted time is longer than the branch reaches here
+
+            double lo = 0.0;
+            double fLo = TimeResidual(lo, r1m, r2m, A, sqrtMuTof);
+            double step = 1.0;
+            while (!(fLo < 0.0))
+            {
+                if (double.IsNaN(fLo))
+                    return false;
+                lo = -step;
+                if (lo < Fallback.BracketLowestZ)
+                    return false; // the wanted time is shorter than this arc's fastest conic here
+                fLo = TimeResidual(lo, r1m, r2m, A, sqrtMuTof);
+                step *= 2.0;
+            }
+
+            for (int i = 0; i < Fallback.MaxBracketIterations; i++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (hi - lo <= 1e-12 * Math.Max(1.0, Math.Abs(mid)))
+                    break;
+                double fMid = TimeResidual(mid, r1m, r2m, A, sqrtMuTof);
+                if (double.IsNaN(fMid))
+                    return false;
+                if (fMid < 0.0)
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+
+            return TryLagrangeAtZ(0.5 * (lo + hi), mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2);
         }
     }
 }

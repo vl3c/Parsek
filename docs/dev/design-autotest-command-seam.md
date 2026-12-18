@@ -5438,6 +5438,12 @@ one is `partaction-part-ambiguous`, so `partPid=` picks the destination. The tra
 before anything changes, and a plan that moves nothing (the destination full, or no other part
 holding any) is `partaction-transfer-nothing-moved`, gate-class. The applied line adds
 `resource= moved= sources= destBefore= destAfter= destMax=` (F4), and so does the payload.
+`amount=<units>` (2026-12-18, the RDK lanes' partial take-back, todo ROUTES-FINISH-1-0-6 A7)
+caps the move at that many units: transfer only (`partaction-amount-arg-unexpected`
+elsewhere), a plain positive invariant decimal, no sign or exponent
+(`partaction-amount-arg-invalid`); absent, the destination fills as before. A capped press
+appends ` cap=<F4>` to the applied line (after `destMax=`) and to a `transfer-nothing-moved`
+refusal line; the payload is unchanged.
 
 **Servo (2026-11-20, lane SRV-1).** `button=servomax|servomin part=<name>` invokes the named
 part's `ModuleRoboticServoHinge` / `ModuleRoboticRotationServo` `MaximumAngleAction` /

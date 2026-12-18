@@ -48,7 +48,8 @@ id = "MRW-10-rewatch-jump-follows-row-vessel"
 # WHAT IT PROVES (design 13.9):
 #   1. The jump names the booster's line (`rewatch jump requested ... line=<L> vessel=GS1
 #      Auto-Chute Booster Probe`) and the follow starts on the root before the split
-#      (`Jump follow start ... why=ancestor-before-split settle=none`).
+#      (`Jump follow start ... why=ancestor-before-split ride=none rideFrom=<watched>
+#      joins=none settle=none`; the ride / rideFrom / joins fields came with #3248).
 #   2. At the separation the watch moves to the booster with the warp running (`Jump follow
 #      switch to=<booster> line=<L> ... why=target-line path=2/2 ... jump=running`), the far
 #      watch hands over through the step (`Step ... via=jump-follow`) and rekeys (`Jump follow
@@ -172,7 +173,7 @@ required = [
   # 1. The seam names the booster's line; the follow starts on the root, before the split.
   "\\[TestCommands\\] rewatch jump requested row=[^ \\n]+ label='[^'\\n]*' targetUT=[0-9.E+-]+ await=arrive line=[0-9a-z_]+ vessel=GS1 Auto-Chute Booster Probe",
   "\\[Rewatch\\] Jump requested row=[^\\n]* source=seam",
-  "\\[Rewatch\\] Jump follow start row=[^ \\n]+ line=([0-9a-z_]+) path=[0-9a-z_]+@[0-9.]+>\\1@[0-9.]+ targetStartUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] watched=([0-9a-z_]+) watchedLine=([0-9a-z_]+) pick=\\2 pickLine=\\3 why=ancestor-before-split settle=none",
+  "\\[Rewatch\\] Jump follow start row=[^ \\n]+ line=([0-9a-z_]+) path=[0-9a-z_]+@[0-9.]+>\\1@[0-9.]+ targetStartUT=[0-9]+\\.[0-9] now=[0-9]+\\.[0-9] watched=([0-9a-z_]+) watchedLine=([0-9a-z_]+) pick=\\2 pickLine=\\3 why=ancestor-before-split ride=none rideFrom=\\2 joins=none settle=none",
   # 2. At the separation, the switch to the booster with the warp running, the far watch's
   #    step (logged inside the hand-over, before the follow's switch line) and the rekey. The
   #    switch lands within 10 game s of the split (UT 30 to 39.9): the first flight

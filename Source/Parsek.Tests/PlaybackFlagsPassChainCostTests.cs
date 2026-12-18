@@ -35,6 +35,10 @@ namespace Parsek.Tests
         private static readonly MethodInfo AllocatedBytesMethod = typeof(GC).GetMethod(
             "GetAllocatedBytesForCurrentThread",
             BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        // Bound once as a delegate: a reflection Invoke would box every reading it returns.
+        private static readonly Func<long> AllocatedBytes = AllocatedBytesMethod == null
+            ? null
+            : (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), AllocatedBytesMethod);
 
         private delegate TrajectoryPlaybackFlags[] FlagsPass(
             IReadOnlyList<Recording> committed, double currentUT, ReFlySessionMarker marker);
@@ -174,7 +178,17 @@ namespace Parsek.Tests
             return chains;
         }
 
-        private double MedianPassMs(FlagsPass pass, int frames, out int intermediateLines, out long bytesPerPass)
+        /// <summary>
+        /// The median pass time and the bytes allocated per pass. Allocation is read around each
+        /// pass and summed over the passes that were not slow: a pass the timer measured over
+        /// <see cref="PlaybackFlagsPassTimer.SlowPassThresholdMs"/> may write the slow-pass Warn,
+        /// whose text is built from that pass's numbers, so its bytes are the diagnostic's and not
+        /// the pass's work. That happens when the wall clock stops inside a pass (a busy CI machine
+        /// preempting the test thread, a collection another test's allocations started), whatever
+        /// the pass decided; the median budget bounds how often.
+        /// </summary>
+        private double MedianPassMs(ParsekFlight host, FlagsPass pass, int frames,
+            out int intermediateLines, out long bytesPerPass, out int slowPasses)
         {
             // A pass before every piece puts the whole career in replay scope (a rewind to before
             // it), so no piece is dormant as unreplayed history and every spawn decision runs.
@@ -183,21 +197,29 @@ namespace Parsek.Tests
             for (int f = 0; f < 5; f++)
                 pass(RecordingStore.CommittedRecordings, ut += 0.02, null);
             var samples = new double[frames];
-            long before = AllocatedBytes();
+            long measuredBytes = 0;
+            int measuredPasses = 0;
+            slowPasses = 0;
             for (int f = 0; f < frames; f++)
             {
+                long bytesBefore = AllocatedBytes == null ? 0 : AllocatedBytes();
                 long t0 = Stopwatch.GetTimestamp();
                 pass(RecordingStore.CommittedRecordings, ut += 0.02, null);
                 samples[f] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                long bytesAfter = AllocatedBytes == null ? 0 : AllocatedBytes();
+                if (PlaybackFlagsPassTimer.IsSlowPass(host.PlaybackHost.LastPlaybackFlagsPass.TotalMs))
+                {
+                    slowPasses++;
+                    continue;
+                }
+                measuredBytes += bytesAfter - bytesBefore;
+                measuredPasses++;
             }
-            bytesPerPass = before < 0 ? -1 : (AllocatedBytes() - before) / frames;
+            bytesPerPass = AllocatedBytes == null || measuredPasses == 0 ? -1 : measuredBytes / measuredPasses;
             intermediateLines = logLines.Count(l => l.Contains("Intermediate spawn suppressed"));
             Array.Sort(samples);
             return samples[samples.Length / 2];
         }
-
-        private static long AllocatedBytes() =>
-            AllocatedBytesMethod == null ? -1 : (long)AllocatedBytesMethod.Invoke(null, null);
 
         [Theory]
         [InlineData(40, 10)]
@@ -210,12 +232,14 @@ namespace Parsek.Tests
             host.activeGhostChains = chains;
             FlagsPass pass = BindPass(host);
 
-            double median = MedianPassMs(pass, 20, out int intermediateLines, out long bytesPerPass);
+            double median = MedianPassMs(host, pass, 20, out int intermediateLines, out long bytesPerPass,
+                out int slowPasses);
             TrajectoryPlaybackFlags[] flags = pass(RecordingStore.CommittedRecordings, NowUT + 1.0, null);
 
             output.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "flags pass over {0} chain pieces ({1} missions x {2}) with {3} ghost chains: median {4:F2} ms, {5} bytes per pass",
-                RecordingStore.CommittedRecordings.Count, missions, pieces, chains.Count, median, bytesPerPass));
+                "flags pass over {0} chain pieces ({1} missions x {2}) with {3} ghost chains: median {4:F2} ms, " +
+                "{5} bytes per pass ({6} slow passes left out)",
+                RecordingStore.CommittedRecordings.Count, missions, pieces, chains.Count, median, bytesPerPass, slowPasses));
             // Every piece took the chain-suppression branch (one rate-limited line each, clock held).
             Assert.Equal(missions * pieces, intermediateLines);
             Assert.All(flags, f => Assert.False(f.needsSpawn));

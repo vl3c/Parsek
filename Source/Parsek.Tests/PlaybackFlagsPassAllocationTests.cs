@@ -206,25 +206,42 @@ namespace Parsek.Tests
         }
 
         /// <summary>Bytes per pass over <paramref name="frames"/> steady passes (clock held, so no
-        /// rate-limited line falls due), after a warm-up.</summary>
+        /// rate-limited line falls due), after a warm-up. Allocation is read around each pass and
+        /// summed over the passes that were not slow: a pass the timer measured over
+        /// <see cref="PlaybackFlagsPassTimer.SlowPassThresholdMs"/> may write the slow-pass Warn,
+        /// whose text is built from that pass's numbers. Its bytes are the diagnostic's, and the
+        /// wall clock (a busy machine preempting the test thread, a collection another test
+        /// started) makes a pass slow whatever it decided.</summary>
         private double MeasureBytesPerPass(
             FlagsPass pass, int frames, double startUT = NowUT, bool rewoundBefore = false)
         {
+            var host = (ParsekFlightPlaybackHost)pass.Target;
             double ut = startUT;
             if (rewoundBefore)
                 pass(RecordingStore.CommittedRecordings, 1.0, null);
             for (int f = 0; f < 10; f++)
                 pass(RecordingStore.CommittedRecordings, ut += 0.02, null);
             int linesBefore = logLines.Count;
-            long before = AllocatedBytes();
+            long bytes = 0;
+            int measured = 0;
             for (int f = 0; f < frames; f++)
+            {
+                long before = AllocatedBytes();
                 pass(RecordingStore.CommittedRecordings, ut += 0.02, null);
-            long bytes = AllocatedBytes() - before;
-            // The slow-pass Warn reads the wall clock (over 250 ms on a busy machine), not what the
-            // pass decided or allocated, so it is not one of the lines this measurement forbids.
+                long after = AllocatedBytes();
+                if (PlaybackFlagsPassTimer.IsSlowPass(host.LastPlaybackFlagsPass.TotalMs))
+                    continue;
+                bytes += after - before;
+                measured++;
+            }
+            // The slow-pass Warn reads the wall clock, not what the pass decided or allocated, so
+            // it is not one of the lines this measurement forbids.
             Assert.Equal(new string[0], logLines.Skip(linesBefore)
                 .Where(l => !l.Contains("[Diagnostics] Playback flags pass slow:")));
-            return bytes / (double)frames;
+            Assert.True(measured > frames / 2, string.Format(CultureInfo.InvariantCulture,
+                "{0} of {1} passes were slower than {2} ms", frames - measured, frames,
+                PlaybackFlagsPassTimer.SlowPassThresholdMs));
+            return bytes / (double)measured;
         }
 
         [Fact]

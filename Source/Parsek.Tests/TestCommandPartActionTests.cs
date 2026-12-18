@@ -1135,6 +1135,81 @@ namespace Parsek.Tests
             Assert.Null(TestCommandPartAction.DecideTransfer(0.5));
         }
 
+        [Theory]
+        [InlineData(null, true, null, 0.0, false)]
+        [InlineData("", true, null, 0.0, false)]
+        [InlineData("30", true, null, 30.0, true)]
+        [InlineData("0.5", true, null, 0.5, true)]
+        [InlineData("0", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("-5", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("abc", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("1,5", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("NaN", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("Infinity", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("1e3", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("30", false, "partaction-amount-arg-unexpected", 0.0, false)]
+        [InlineData(null, false, null, 0.0, false)]
+        public void ParseAmount_IsAPositiveDecimal_OnTransferOnly(
+            string raw, bool transfer, string expectedReason, double expected, bool has)
+        {
+            PartActionKind kind = transfer ? PartActionKind.Transfer : PartActionKind.Inspect;
+            CultureInfo prior = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                string reason = TestCommandPartAction.ParseAmount(raw, kind, out double amount, out bool hasAmount);
+                Assert.Equal(expectedReason, reason);
+                Assert.Equal(expected, amount, 9);
+                Assert.Equal(has, hasAmount);
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = prior;
+            }
+            Assert.Equal("amount", TestCommandPartAction.AmountKey);
+        }
+
+        [Fact]
+        public void CapTransferRoom_CapsTheFillAtTheAmount_AndOnlyWhenGiven()
+        {
+            Assert.Equal(75.0, TestCommandPartAction.CapTransferRoom(75.0, false, 0.0), 9);
+            Assert.Equal(30.0, TestCommandPartAction.CapTransferRoom(75.0, true, 30.0), 9);
+            // A cap above the room changes nothing; no room stays no room.
+            Assert.Equal(75.0, TestCommandPartAction.CapTransferRoom(75.0, true, 100.0), 9);
+            Assert.Equal(0.0, TestCommandPartAction.CapTransferRoom(0.0, true, 30.0), 9);
+            Assert.Equal(0.0, TestCommandPartAction.CapTransferRoom(-1.0, true, 30.0), 9);
+            Assert.Equal(0.0, TestCommandPartAction.CapTransferRoom(double.NaN, false, 0.0), 9);
+
+            // The capped plan the RDK-0 take-back flies: 30 of the station tank's 75 into
+            // the tug's empty 75-unit tank.
+            double[] takes = TestCommandPartAction.PlanTransfer(
+                TestCommandPartAction.CapTransferRoom(75.0, true, 30.0), new[] { 75.0, 0.0 }, out double moved);
+            Assert.Equal(new[] { 30.0, 0.0 }, takes);
+            Assert.Equal(30.0, moved, 9);
+            Assert.Null(TestCommandPartAction.DecideTransfer(moved));
+            // A cap above what the sources hold moves what they hold.
+            TestCommandPartAction.PlanTransfer(
+                TestCommandPartAction.CapTransferRoom(75.0, true, 50.0), new[] { 20.0 }, out moved);
+            Assert.Equal(20.0, moved, 9);
+        }
+
+        [Fact]
+        public void FormatTransferCapTail_IsEmptyWithoutACap_AndInvariant()
+        {
+            CultureInfo prior = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                Assert.Equal(string.Empty, TestCommandPartAction.FormatTransferCapTail(false, 30.0));
+                Assert.Equal(" cap=30.0000", TestCommandPartAction.FormatTransferCapTail(true, 30.0));
+                Assert.Equal(" cap=12.5000", TestCommandPartAction.FormatTransferCapTail(true, 12.5));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = prior;
+            }
+        }
+
         [Fact]
         public void TransferTailAndPayload_AreInvariantAndInWireOrder()
         {
@@ -1325,16 +1400,16 @@ namespace Parsek.Tests
         [Fact]
         public void Reasons_AreTheGateOrder_AndDisjointFromTheErrors()
         {
-            Assert.Equal(42, TestCommandPartAction.Reasons.Length);
-            Assert.Equal("partaction-container-not-found", TestCommandPartAction.Reasons[38]);
-            Assert.Equal("partaction-takedata-not-eva", TestCommandPartAction.Reasons[39]);
-            Assert.Equal("partaction-takedata-needs-confirm", TestCommandPartAction.Reasons[40]);
-            Assert.Equal("partaction-collect-not-active-vessel", TestCommandPartAction.Reasons[41]);
+            Assert.Equal(44, TestCommandPartAction.Reasons.Length);
+            Assert.Equal("partaction-container-not-found", TestCommandPartAction.Reasons[40]);
+            Assert.Equal("partaction-takedata-not-eva", TestCommandPartAction.Reasons[41]);
+            Assert.Equal("partaction-takedata-needs-confirm", TestCommandPartAction.Reasons[42]);
+            Assert.Equal("partaction-collect-not-active-vessel", TestCommandPartAction.Reasons[43]);
             Assert.Contains("partaction-science-not-moved", TestCommandPartAction.ErrorReasons);
-            Assert.Equal("partaction-servo-not-found", TestCommandPartAction.Reasons[34]);
-            Assert.Equal("partaction-rotor-not-found", TestCommandPartAction.Reasons[35]);
-            Assert.Equal("partaction-deployable-not-found", TestCommandPartAction.Reasons[36]);
-            Assert.Equal("partaction-wheel-not-found", TestCommandPartAction.Reasons[37]);
+            Assert.Equal("partaction-servo-not-found", TestCommandPartAction.Reasons[36]);
+            Assert.Equal("partaction-rotor-not-found", TestCommandPartAction.Reasons[37]);
+            Assert.Equal("partaction-deployable-not-found", TestCommandPartAction.Reasons[38]);
+            Assert.Equal("partaction-wheel-not-found", TestCommandPartAction.Reasons[39]);
             Assert.Equal("partaction-button-arg-missing", TestCommandPartAction.Reasons[0]);
             Assert.Equal("partaction-converter-arg-unexpected", TestCommandPartAction.Reasons[3]);
             Assert.Equal("partaction-all-arg-invalid", TestCommandPartAction.Reasons[4]);
@@ -1343,17 +1418,19 @@ namespace Parsek.Tests
             Assert.Equal("partaction-part-pid-arg-invalid", TestCommandPartAction.Reasons[7]);
             Assert.Equal("partaction-resource-arg-missing", TestCommandPartAction.Reasons[8]);
             Assert.Equal("partaction-resource-arg-unexpected", TestCommandPartAction.Reasons[9]);
-            Assert.Equal("partaction-resource-not-found", TestCommandPartAction.Reasons[32]);
-            Assert.Equal("partaction-transfer-nothing-moved", TestCommandPartAction.Reasons[33]);
-            Assert.Equal("partaction-expect-snapshot-arg-invalid", TestCommandPartAction.Reasons[10]);
-            Assert.Equal("partaction-tolerance-arg-invalid", TestCommandPartAction.Reasons[14]);
-            Assert.Equal("partaction-unknown-recording", TestCommandPartAction.Reasons[19]);
-            Assert.Equal("partaction-converter-not-found", TestCommandPartAction.Reasons[21]);
-            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.Reasons[23]);
-            Assert.Equal("partaction-lab-not-active-vessel", TestCommandPartAction.Reasons[25]);
-            Assert.Equal("partaction-lab-unavailable", TestCommandPartAction.Reasons[28]);
-            Assert.Equal("partaction-radiator-not-found", TestCommandPartAction.Reasons[29]);
-            Assert.Equal("partaction-engine-not-found", TestCommandPartAction.Reasons[30]);
+            Assert.Equal("partaction-amount-arg-invalid", TestCommandPartAction.Reasons[10]);
+            Assert.Equal("partaction-amount-arg-unexpected", TestCommandPartAction.Reasons[11]);
+            Assert.Equal("partaction-resource-not-found", TestCommandPartAction.Reasons[34]);
+            Assert.Equal("partaction-transfer-nothing-moved", TestCommandPartAction.Reasons[35]);
+            Assert.Equal("partaction-expect-snapshot-arg-invalid", TestCommandPartAction.Reasons[12]);
+            Assert.Equal("partaction-tolerance-arg-invalid", TestCommandPartAction.Reasons[16]);
+            Assert.Equal("partaction-unknown-recording", TestCommandPartAction.Reasons[21]);
+            Assert.Equal("partaction-converter-not-found", TestCommandPartAction.Reasons[23]);
+            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.Reasons[25]);
+            Assert.Equal("partaction-lab-not-active-vessel", TestCommandPartAction.Reasons[27]);
+            Assert.Equal("partaction-lab-unavailable", TestCommandPartAction.Reasons[30]);
+            Assert.Equal("partaction-radiator-not-found", TestCommandPartAction.Reasons[31]);
+            Assert.Equal("partaction-engine-not-found", TestCommandPartAction.Reasons[32]);
             Assert.DoesNotContain("partaction-lab-method-missing", TestCommandPartAction.Reasons);
             Assert.Equal(TestCommandPartAction.Reasons.Length, TestCommandPartAction.Reasons.Distinct().Count());
             foreach (string r in new[]
