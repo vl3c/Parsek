@@ -71,6 +71,7 @@ C:Parsek.UI.Gallery.GuiMockSession.ResetForTesting
 A:ctx.Phase
 S:"settings"
 A:scenarioNodePopulated
+C:PreParsekBackup.IsPopulatedParsekScenarioNode
 C:ParsekSettingsPersistence.ApplyTo
 C:ParsekSettings.ClampHiddenSettingsToShippingValues
 C:ParsekLog.Info

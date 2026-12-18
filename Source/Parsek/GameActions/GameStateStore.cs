@@ -1483,6 +1483,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The cold load of a save with no Parsek data (<c>ParsekScenario.ColdGameStateSource.FreshStart</c>):
+        /// the events, contract snapshots, science subjects and baselines start empty, as when no
+        /// file exists, and the once-per-folder load is marked done so nothing reads the folder's
+        /// files in their place later in the session.
+        /// </summary>
+        internal static void StartEmptyForSaveWithoutParsekData()
+        {
+            initialLoadDone = false;
+            BeginEventLoad("StartEmptyForSaveWithoutParsekData");
+            baselines.Clear();
+            ParsekLog.Verbose("GameStateStore",
+                "Game state events, contract snapshots and baselines start empty: the save has no Parsek data");
+        }
+
+        /// <summary>
         /// The once-per-folder guard of the event load: returns false (skip) when this
         /// folder's events are already loaded, otherwise clears the store and returns true.
         /// </summary>

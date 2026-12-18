@@ -862,7 +862,9 @@ namespace Parsek
             "ParsekScenario.ResetSaveScopedSessionState forgets the store and its once-per-folder guard; ";
         private const string ColdGameStateReader = "ParsekScenario.LoadGameStateFromNodeOrFiles";
         private const string ColdFilesFallback =
-            "a save without the node (an older build) reads the external file as last written";
+            "a save without the node reads the external file as last written only when its own Parsek node "
+            + "carries data (an older build); a save with no Parsek data reads nothing and starts empty "
+            + "(DecideColdGameStateSource FreshStart)";
 
         private static LoadReconcileDecision DecideUntaggedLedgerRows(LoadKind kind)
         {
@@ -933,7 +935,8 @@ namespace Parsek
             {
                 case LoadKind.Cold:
                     return Today(LoadReconcileAction.Save,
-                        "the cold branch reads the save's own GAME_STATE/LEDGER (LedgerOrchestrator.OnKspLoad): a "
+                        "the cold branch reads the save's own GAME_STATE/LEDGER (LedgerOrchestrator.OnKspLoad; none, "
+                        + "an empty ledger, for a save with no Parsek data): a "
                         + "live-only row made after that save is not in it, one made before it is its own history "
                         + "(a cheat an earlier rewind kept as committed future included); "
                         + "StockShadowTakeBack.IsTimeTravelLoad(Cold) is false, so no live-only pass runs");
@@ -971,7 +974,8 @@ namespace Parsek
                 case LoadKind.Cold:
                     return Today(LoadReconcileAction.Save,
                         ColdSessionReset + "the cold branch restores GAME_STATE/PENDING_SCIENCE ("
-                        + ColdGameStateReader + "); a save without the node has none");
+                        + ColdGameStateReader + "); a save without the node has none, a save with no Parsek "
+                        + "data clears it (FreshStart)");
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Keep, "the rewind branch does not touch it");
                 case LoadKind.ReFlyStart:

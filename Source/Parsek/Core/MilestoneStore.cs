@@ -450,6 +450,17 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The cold load of a save with no Parsek data: the milestones start empty, as when no
+        /// file exists, and the once-per-folder load is marked done.
+        /// </summary>
+        internal static void StartEmptyForSaveWithoutParsekData()
+        {
+            initialLoadDone = false;
+            BeginMilestoneLoad("StartEmptyForSaveWithoutParsekData");
+            ParsekLog.Verbose("MilestoneStore", "Milestones start empty: the save has no Parsek data");
+        }
+
         private static bool BeginMilestoneLoad(string site)
         {
             string currentSave = HighLogic.SaveFolder;

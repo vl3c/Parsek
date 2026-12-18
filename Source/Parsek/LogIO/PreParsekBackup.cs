@@ -386,11 +386,22 @@ namespace Parsek
             {
                 ConfigNode scn = scenarios[i];
                 if (scn.GetValue("name") != ParsekScenarioNodeName) continue;
-                // Populated == any child node, or any value beyond the stock name+scene pair.
-                if (scn.nodes.Count > 0) return true;
-                if (scn.values.Count > 2) return true;
+                if (IsPopulatedParsekScenarioNode(scn)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// True when a <c>SCENARIO{name=ParsekScenario}</c> node carries Parsek data: any child
+        /// node, or any value beyond the stock <c>name</c> + <c>scene</c> pair. The empty node KSP
+        /// injects into every game (AddToAllGames) is not data. The one footprint test for the
+        /// save's own node: the backup decision above, the settings layer and the cold load's
+        /// game-state source (<c>ParsekScenario.DecideColdGameStateSource</c>) all read it.
+        /// </summary>
+        internal static bool IsPopulatedParsekScenarioNode(ConfigNode scenarioNode)
+        {
+            if (scenarioNode == null) return false;
+            return scenarioNode.nodes.Count > 0 || scenarioNode.values.Count > 2;
         }
 
         /// <summary>
