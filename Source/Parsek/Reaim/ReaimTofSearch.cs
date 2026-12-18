@@ -44,27 +44,28 @@ namespace Parsek.Reaim
         // NOT coarsen the search resolution; the step count rises with the band instead.
         internal const double DefaultStepFraction = 0.005;
 
-        // --- MEASURE-FIRST PLACEHOLDERS (plan open questions 1-2). ---
+        // --- The eccentric widening: a fallback width (measured 2026-12-18). ---
         // These two constants set how far the band widens per unit of target eccentricity and the hard cap on
-        // that widening. They are PLACEHOLDERS chosen for reasonableness, NOT measured values: the plan
-        // mandates pinning them against an in-game Eeloo fixture measurement (the failing-window-first
-        // discipline) before they are trusted. The tests assert the INVARIANTS (a-d), not these specific
-        // numbers, so these may be re-pinned by the Eeloo measurement without breaking the test suite.
+        // that widening. They were chosen for reasonableness, not fitted. The direct path no longer reaches the
+        // widened band: once UvLambert gained its bracketed fallback and a missed tilt re-pin kept the
+        // uncorrected conic (todo REAIM-ECCENTRIC-FIXED-VINF-SEARCH), every measured Moho and Eeloo loop window
+        // takes step 0, the recorded tof (headless ReaimEccentricWindowMeasurementTests; in game lane
+        // M2-periodicity-solver, 20 windows per target, banded=0, and the band walk cell outsideBaseBand=0).
+        // On the direct path the widening is therefore only a fallback for a window step 0 cannot serve. The
+        // tests assert the INVARIANTS (a-d), not these numbers.
         //
-        // SECOND CONSUMER (F2): HalfWidthFraction now ALSO governs the parking-departure path via
-        // BuildParkingCandidateTofs (the band CENTERED on geomTof, no recorded-tof seed). A future re-pin must
-        // weigh BOTH consumers: a tighter cap shrinks how far a near-Hohmann two-burn departure can stretch its
-        // tof off geomTof (and thus how early the capture re-times), not just the eccentric-target reach.
+        // SECOND CONSUMER (F2), the live one: HalfWidthFraction also governs the parking-departure path via
+        // BuildParkingCandidateTofs (the band CENTERED on geomTof, no recorded-tof seed). A re-pin must weigh
+        // it first: a tighter cap shrinks how far a near-Hohmann two-burn departure can stretch its tof off
+        // geomTof (and thus how early the capture re-times), not just the eccentric-target reach.
         //
         // EccGain: additional half-width fraction added per unit of target eccentricity. ~0.5 means an Eeloo
-        // (ecc ~0.26) target widens by ~0.13 over the base, reaching ~0.19 before the cap - in the
-        // neighbourhood of the geometric drift a high-eccentricity target shows across a synodic period.
-        // PLACEHOLDER - pin against the Eeloo fixture.
+        // (ecc ~0.26) target widens by ~0.13 over the base, reaching ~0.19 before the cap.
         internal const double EccGain = 0.5;
 
         // MaxHalfWidthFraction: hard cap on the total half-width fraction (invariant c). Bounds the widening
         // so an arbitrarily eccentric target cannot reintroduce the knife-edge tof WIDENING M-MIS-1 refused.
-        // ~0.20 is a candidate to be pinned by the Eeloo measurement. PLACEHOLDER - pin against the Eeloo fixture.
+        // ~0.20; a fallback bound on the direct path, the parking path's live limit.
         internal const double MaxHalfWidthFraction = 0.20;
 
         /// <summary>

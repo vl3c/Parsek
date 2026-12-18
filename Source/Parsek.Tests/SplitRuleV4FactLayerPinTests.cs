@@ -85,11 +85,19 @@ namespace Parsek.Tests
         // equality with the source measurement and reading, not with the Profile's feed.
         // catches: the frozen copy of MeasuredOrbit, UvLambert or FromMeasured drifting from its
         // source on a real coast.
+        // The live UvLambert moved on on 2026-12-18 (todo REAIM-ECCENTRIC-FIXED-VINF-SEARCH step 1,
+        // the bracketed fallback after a failed Newton solve) and version 4 keeps the frozen solve,
+        // so a coast may differ only where the frozen measurement refused and the live one measured
+        // an escaping (hyperbolic) flyby: four fast moon flybys in the Jool fixtures, whose pair
+        // Newton never converged on. Any other difference is drift.
+        private const int FallbackGainedCoasts = 4;
+
         [Fact]
         public void MeasuredTier_FrozenCopyEqualsTheLiveMeasurementOnEveryFixtureCoast()
         {
             int fixtures = 0, coasts = 0, measured = 0;
             var diffs = new List<string>();
+            var gained = new List<string>();
             foreach (string fixture in LoadEachFixture())
             {
                 fixtures++;
@@ -108,6 +116,12 @@ namespace Parsek.Tests
                             bool a = SplitRuleV4Phase0Tests.MeasureCoast(c, out SplitRuleV4.MeasuredFact fa, out SplitRuleV4.MeasuredFact la);
                             bool b = SplitRuleV4.MeasureCoast(c, out SplitRuleV4.MeasuredFact fb, out SplitRuleV4.MeasuredFact lb);
                             if (a) measured++;
+                            if (a && !b && fa.Energy == SplitRuleV4.Energy.Escaping
+                                && fb.Energy == SplitRuleV4.Energy.Unknown && fa.Sma < 0)
+                            {
+                                gained.Add(fixture + " " + line.Key + " coast " + c.Start + ".." + c.End);
+                                continue;
+                            }
                             if (a != b || !Same(fa, fb) || !Same(la, lb))
                                 diffs.Add(fixture + " " + line.Key + " coast " + c.Start + ".." + c.End
                                     + ": live " + a + " " + Show(fa) + " " + Show(la)
@@ -118,6 +132,9 @@ namespace Parsek.Tests
             Assert.True(fixtures >= 50, "fixtures " + fixtures);
             Assert.True(measured >= 10, "the fixtures must exercise the measured tier (measured " + measured + " of " + coasts + ")");
             Assert.True(diffs.Count == 0, diffs.Count + " of " + coasts + " coasts differ: " + string.Join("; ", diffs.Take(5)));
+            Assert.True(gained.Count == FallbackGainedCoasts,
+                "coasts only the live bracketed Lambert fallback measures: " + gained.Count + " (pinned "
+                + FallbackGainedCoasts + "): " + string.Join("; ", gained));
         }
 
         private static bool Same(SplitRuleV4.MeasuredFact x, SplitRuleV4.MeasuredFact y)
@@ -130,11 +147,15 @@ namespace Parsek.Tests
 
         // catches: the frozen solver drifting from UvLambert on any pair, including the
         // refusals (both ways round, long and short flights, near 180 degrees).
+        // Since the live solve's bracketed fallback (2026-12-18) the two agree to the bit wherever
+        // the live Newton iteration answers; where the live solve took the fallback, the frozen
+        // copy either refused or returned a multi-revolution conic (period shorter than the
+        // flight), and where the live solve refuses the frozen copy refuses too.
         [Fact]
         public void LambertCopy_EqualsUvLambert_OnSyntheticPairs()
         {
             var rng = new Random(4);
-            int solved = 0;
+            int solved = 0, newtonSolved = 0;
             for (int k = 0; k < 400; k++)
             {
                 double mu = new[] { 3.5316e12, 6.5138398e10, 1.7658e9, 1.1723328e18 }[k % 4];
@@ -144,13 +165,32 @@ namespace Parsek.Tests
                 double tof = Math.Sqrt(scale * scale * scale / mu) * (0.05 + 3 * rng.NextDouble());
                 bool prograde = k % 3 != 0;
                 Vector3d normal = k % 5 == 0 ? Vector3d.zero : new Vector3d(0, 0, 1);
-                bool a = UvLambert.Solve(mu, r1, r2, tof, prograde, normal, out Vector3d av1, out Vector3d av2);
+                bool a = UvLambert.Solve(mu, r1, r2, tof, prograde, normal, out Vector3d av1, out Vector3d av2,
+                    out UvLambert.SolveRoute route);
                 bool b = SplitRuleV4.LambertCopy.Solve(mu, r1, r2, tof, prograde, normal, out Vector3d bv1, out Vector3d bv2);
-                Assert.Equal(a, b);
-                Assert.True(Bits(av1, bv1) && Bits(av2, bv2), "pair " + k);
+                if (route == UvLambert.SolveRoute.Bracketed)
+                {
+                    Assert.True(!b || PeriodShorterThan(mu, r1, bv1, tof),
+                        "pair " + k + ": the fallback replaced a single-revolution frozen answer");
+                }
+                else
+                {
+                    Assert.Equal(a, b);
+                    Assert.True(Bits(av1, bv1) && Bits(av2, bv2), "pair " + k);
+                    if (a) newtonSolved++;
+                }
                 if (a) solved++;
             }
             Assert.True(solved > 100, "solved " + solved);
+            Assert.True(newtonSolved > 100, "solved by the live Newton iteration " + newtonSolved);
+        }
+
+        private static bool PeriodShorterThan(double mu, Vector3d r, Vector3d v, double tof)
+        {
+            double energy = 0.5 * v.sqrMagnitude - mu / r.magnitude;
+            if (!(energy < 0)) return false;
+            double a = -mu / (2 * energy);
+            return 2 * Math.PI * Math.Sqrt(a * a * a / mu) < tof;
         }
 
         private static bool Bits(Vector3d x, Vector3d y)
