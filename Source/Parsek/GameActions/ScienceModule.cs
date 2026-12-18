@@ -47,7 +47,31 @@ namespace Parsek
             /// <summary>Pool science (subject units times each row's multiplier) credited to
             /// this subject so far in the walk: what the top-up floor subtracts.</summary>
             public double CreditedPool;
+
+            /// <summary>The part of <see cref="CreditedTotal"/> that is the save's pre-ledger
+            /// subject seed (<see cref="PreLedgerSubjectSeed"/>): science R&amp;D held before the
+            /// ledger began, not earned by any row.</summary>
+            public double SeededTotal;
         }
+
+        /// <summary>The save's pre-ledger subject seed, installed before each walk by
+        /// <c>LedgerOrchestrator.PrepareRecalculationWalk</c>. Not cleared by
+        /// <see cref="Reset"/>: it is a save-level fact, not walk state.</summary>
+        private PreLedgerSubjectSeed subjectSeed = PreLedgerSubjectSeed.NotCaptured;
+
+        internal void SetPreLedgerSubjectSeed(PreLedgerSubjectSeed seed)
+        {
+            subjectSeed = seed ?? PreLedgerSubjectSeed.NotCaptured;
+        }
+
+        /// <summary>
+        /// True once the save's pre-ledger subject seed has been captured. Until then the
+        /// credited totals say nothing about science R&amp;D held before the ledger, so the
+        /// per-subject patch must not run from them.
+        /// </summary>
+        internal bool HasSubjectSeed => subjectSeed.Captured;
+
+        internal PreLedgerSubjectSeed SubjectSeed => subjectSeed;
 
         /// <summary>One walked earning row of a subject as its own timeline saw it: when it
         /// was captured, at what UT, and what stock paid it in pool units.</summary>
@@ -518,13 +542,7 @@ namespace Parsek
             // Get or initialize subject state
             SubjectState state;
             if (!subjects.TryGetValue(subjectId, out state))
-            {
-                state = new SubjectState
-                {
-                    CreditedTotal = 0.0,
-                    MaxValue = subjectMaxValue
-                };
-            }
+                state = StartSubject(subjectId, subjectMaxValue);
 
             // Update maxValue if the incoming action reports a higher cap
             // (in practice this should be consistent, but be defensive). Mirror of
@@ -652,6 +670,32 @@ namespace Parsek
                     $"runningScience={runningScience.ToString("R", IC)}, " +
                     $"recordingId={action.RecordingId ?? "(none)"}");
             }
+        }
+
+        /// <summary>
+        /// The state a subject starts from at its first earning row in the walk: empty, or,
+        /// when the save's pre-ledger subject seed names it, the seed's science already
+        /// credited (under the larger of the row's and the seed's cap), so a later row earns
+        /// only the headroom R&amp;D really had and the patch writes seed plus earnings.
+        /// </summary>
+        private SubjectState StartSubject(string subjectId, float rowMaxValue)
+        {
+            var state = new SubjectState { CreditedTotal = 0.0, MaxValue = rowMaxValue };
+            PreLedgerSubjectSeed.Entry seed;
+            if (!subjectSeed.TryGet(subjectId, out seed))
+                return state;
+
+            double startCredited, startCap;
+            PreLedgerSubjectSeed.ResolveStart(seed.Science, seed.Cap, rowMaxValue,
+                out startCredited, out startCap);
+            state.CreditedTotal = startCredited;
+            state.SeededTotal = startCredited;
+            state.MaxValue = startCap;
+            ParsekLog.Verbose("ScienceModule",
+                $"Subject starts from the pre-ledger seed: subject={subjectId}, " +
+                $"seed={seed.Science.ToString("R", IC)}, start={startCredited.ToString("R", IC)}, " +
+                $"maxValue={startCap.ToString("R", IC)}");
+            return state;
         }
 
         /// <summary>

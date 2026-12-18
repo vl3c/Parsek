@@ -314,6 +314,7 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][LedgerOrchestrator] EnsureInitialReputationSeed: deferring the reputation seed - Reputation.Instance null",
             "log [Parsek][VERBOSE][LedgerOrchestrator] PreLedgerProgressSeed: deferring capture - ProgressTracking.Instance is null (milestone patch skipped until captured)",
             "log [Parsek][VERBOSE][ContractAdoption] Contract adoption: deferring - ContractSystem.Instance is null (the contract patch removes no Active contract until it runs)",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] PreLedgerSubjectSeed: deferring capture - ResearchAndDevelopment.Instance is null (per-subject science patch skipped until captured)",
             "log [Parsek][VERBOSE][ELS] Rebuilt: 3 entries from 3 actions (skippedTombstoned=0 tombstonesTotal=0)",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: actionsTotal=3, actionsAfterCutoff=3, cutoffUT=null",
             "log [Parsek][VERBOSE][Milestones] Reset: cleared 0 credited milestones",

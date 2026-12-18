@@ -698,6 +698,15 @@ namespace Parsek
             // this walk builds the active set the contract patch keeps. Until it runs the
             // patch removes no Active contract.
             EnsurePreLedgerContractAdoption(false, out _);
+            // Per science subject, the same: what R&D held before the ledger began. Until it
+            // is captured PatchPerSubjectScience skips, so no subject is written down.
+            EnsurePreLedgerSubjectSeed();
+            scienceModule.SetPreLedgerSubjectSeed(Ledger.SubjectSeed);
+
+            // A facility whose rows leave the walk goes back to its level at the install,
+            // not level 1 (a career Parsek joined mid-way bought those levels outside the
+            // ledger).
+            ApplyFacilityInstallLevels();
 
             // End-state population safety net: catch recordings with unpopulated end states
             PopulateUnpopulatedCrewEndStates();
@@ -1021,6 +1030,7 @@ namespace Parsek
             Dictionary<string, KspStatePatcher.UnaffordableUnlockDrop> unaffordableTechDrops = null;
             List<string> committedTechUnlockIds = null;
             double? committedTechUnlockLiveUt = null;
+            HashSet<string> ledgerNamedTechIds = null;
             // Planning only (no stock write); a throw drops the whole plan, which PatchTechTree's
             // null-target guard reads as no tech patch.
             bool techPlanned = KspStatePatcher.RunPatchStep(Tag, "tech-plan", failedSteps, () =>
@@ -1039,6 +1049,10 @@ namespace Parsek
                     techBaselineUt = KspStatePatcher.GetSelectedTechBaselineUt(
                         GameStateStore.Baselines,
                         techPatchCutoff);
+                    // A node researched in the loaded save that no row of any state names
+                    // was researched outside the ledger (an uninstall gap): PatchTechTree
+                    // keeps it instead of re-locking it (KspStatePatcher.ResolveTechRelockOutcome).
+                    ledgerNamedTechIds = KspStatePatcher.BuildLedgerNamedTechIds(Ledger.Actions);
                     ParsekLog.Verbose(Tag,
                         "RecalculateAndPatch: tech-tree patch enabled " +
                         $"(walkCutoff={(utCutoff.HasValue ? utCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
@@ -1099,7 +1113,8 @@ namespace Parsek
                     walkUtCutoff: utCutoff,
                     committedTechUnlockIds: committedTechUnlockIds,
                     committedTechUnlockLiveUt: committedTechUnlockLiveUt,
-                    deadlineClockUT: deadlineClockUT));
+                    deadlineClockUT: deadlineClockUT,
+                    ledgerNamedTechIds: ledgerNamedTechIds));
 
             // A hire the clock reached was never made in stock (the load put the kerbal back
             // among the applicants); make it now, uncharged, in the pass whose funds patch

@@ -232,6 +232,9 @@ namespace Parsek
         /// <summary>Test seam replacing <see cref="ReadProgressSeedProbe"/>. Cleared by ResetForTesting.</summary>
         internal static Func<ProgressSeedProbe> ProgressSeedProbeForTesting;
 
+        /// <summary>Test seam replacing <see cref="ReadSubjectSeedProbe"/>. Cleared by ResetForTesting.</summary>
+        internal static Func<SubjectSeedProbe> SubjectSeedProbeForTesting;
+
         /// <summary>Test seam replacing <see cref="ReadCurrencyPoolProbe"/>. Cleared by ResetForTesting.</summary>
         internal static Func<CurrencyPoolProbe> CurrencyPoolProbeForTesting;
 
@@ -396,18 +399,21 @@ namespace Parsek
             loadCommitPatchOwed = false;
             lastPatchDeferred = false;
             lastRecalculationUnfinished = false;
+            lastFacilityInstallLevelsSummary = "";
         }
 
         /// <summary>Reset all state for testing.</summary>
         internal static void ResetForTesting()
         {
             initialized = false;
+            lastFacilityInstallLevelsSummary = "";
             CurrencyPoolProbeForTesting = null;
             UncommittedRecordingIdsForTesting = null;
             LoadedFlightStateUTForTesting = null;
             ExpectedCurrencySingletonsForTesting = null;
             ProgressSeedProbeForTesting = null;
             ContractAdoptionProbeForTesting = null;
+            SubjectSeedProbeForTesting = null;
             fundsSeedDone = false;
             scienceSeedDone = false;
             repSeedDone = false;
@@ -484,7 +490,46 @@ namespace Parsek
             if (facilitiesModule.TryGetFacilityState(displayFacilityId, out state))
                 return state.Level;
 
+            int installLevel;
+            if (facilitiesModule.TryGetInstallLevel(kspFacilityId, out installLevel))
+                return installLevel;
+
             return 1;
+        }
+
+        // The last install-level set logged; empty (no baseline names a facility) is the
+        // starting state, so a save without facility readings logs nothing.
+        private static string lastFacilityInstallLevelsSummary = "";
+
+        /// <summary>
+        /// Hands the facilities module the install levels read off the earliest baseline
+        /// (<see cref="FacilitiesModule.ResolveInstallLevels"/>). Logged when the set changes.
+        /// </summary>
+        internal static void ApplyFacilityInstallLevels()
+        {
+            if (facilitiesModule == null)
+                return;
+            var levels = FacilitiesModule.ResolveInstallLevels(GameStateStore.Baselines);
+            facilitiesModule.SetInstallLevels(levels);
+
+            var keys = new List<string>(levels.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            var parts = new List<string>(keys.Count);
+            int aboveOne = 0;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                int level = levels[keys[i]];
+                if (level > 1) aboveOne++;
+                parts.Add(keys[i] + ":" + level.ToString(CultureInfo.InvariantCulture));
+            }
+            string summary = string.Join(",", parts.ToArray());
+            if (string.Equals(summary, lastFacilityInstallLevelsSummary, StringComparison.Ordinal))
+                return;
+            lastFacilityInstallLevelsSummary = summary;
+            ParsekLog.Verbose(Tag,
+                "FacilityInstallLevels: " + levels.Count.ToString(CultureInfo.InvariantCulture) +
+                " facility level(s) from the earliest baseline, " +
+                aboveOne.ToString(CultureInfo.InvariantCulture) + " above level 1 [" + summary + "]");
         }
 
         /// <summary>
