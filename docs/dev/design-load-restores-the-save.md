@@ -797,6 +797,15 @@ today. The auto-commit of the stashed flight runs as today.
     between): only the head that a save might reference needs retaining, but the design retains
     every replaced head; collection removes the unreferenced ones.
 14. **Same bytes rewritten** (a byte-identical sidecar write): hash equal, nothing retained.
+15. **A save loaded after Parsek was uninstalled for a while.** Tech researched in the gap has
+    no `ScienceSpending` row and is in no baseline captured before the gap, so the cold load's
+    current-UT walk (tech cutoff at the load clock) leaves it out of the tech target set. The
+    loaded save is the authority for it: `PatchTechTree` keeps a node that is researched in the
+    loaded save (a real proto node) and that no ledger row of any state names
+    (`KspStatePatcher.ResolveTechRelockOutcome`, outcome `KeptUnclaimed`), with its purchased
+    parts. A node any row names keeps its old decision, so a rewind past the row still re-locks
+    it. Per-experiment science and facility levels bought before the install are kept by the
+    subject seed and the install-level default (game actions design 4.5, 10.5).
 
 ---
 

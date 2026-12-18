@@ -120,7 +120,31 @@ namespace Parsek
         /// purchased parts go with it — and the static state flipped to Unavailable);
         /// <see cref="TechRelockOutcome.RefusedUnaffordable"/> mutates NOTHING.
         /// </summary>
-        internal enum TechRelockOutcome { Relock, AlreadyUnavailable, RefusedUnaffordable }
+        internal enum TechRelockOutcome { Relock, AlreadyUnavailable, RefusedUnaffordable, KeptUnclaimed }
+
+        /// <summary>
+        /// Pure: every tech node a <see cref="GameActionType.ScienceSpending"/> row names,
+        /// over the WHOLE ledger (any state: effective, not counted, tombstoned, past any
+        /// cutoff). A node outside this set has no research anywhere on the timeline, so
+        /// nothing the timeline does later can explain it being researched in the loaded
+        /// save; <see cref="ResolveTechRelockOutcome"/>
+        /// keeps such a node. Null input gives an empty set.
+        /// </summary>
+        internal static HashSet<string> BuildLedgerNamedTechIds(IReadOnlyList<GameAction> ledgerActions)
+        {
+            var named = new HashSet<string>(StringComparer.Ordinal);
+            if (ledgerActions == null)
+                return named;
+            for (int i = 0; i < ledgerActions.Count; i++)
+            {
+                var action = ledgerActions[i];
+                if (action != null
+                    && action.Type == GameActionType.ScienceSpending
+                    && !string.IsNullOrEmpty(action.NodeId))
+                    named.Add(action.NodeId);
+            }
+            return named;
+        }
 
         /// <summary>
         /// Pure decision for <see cref="PatchTechTree"/>'s not-in-target branch, composing
@@ -138,17 +162,39 @@ namespace Parsek
         /// Available) is the right outcome. Refusing there would preserve nothing and leave
         /// the tree inconsistent, so the guard stands down and normalization proceeds. Pinned
         /// by <c>Guard_StandsDownOnSplitStateWithNoProtoNode</c>.</para>
+        ///
+        /// <para>Unclaimed-node adoption: a node that is researched in the loaded save (a real
+        /// proto node) and that no ledger row of any state names
+        /// (<paramref name="ledgerNamedTechIds"/>, from <see cref="BuildLedgerNamedTechIds"/>)
+        /// is KEPT (<see cref="TechRelockOutcome.KeptUnclaimed"/>). The target set is the latest baseline at or before the cutoff plus the
+        /// ScienceSpending rows up to it. A node researched outside the ledger after that
+        /// baseline (while Parsek was uninstalled, or by anything else stock does without a
+        /// row) is in neither, and a re-lock would take the node and its purchased parts
+        /// from the player. The live R&amp;D comes from the loaded save, and Parsek itself
+        /// only ever makes a node researched from a baseline or a row, so a researched node
+        /// no row names was researched at or before the save's clock: no time travel can be
+        /// undoing it. Every node a row names keeps today's decision, so a rewind past the
+        /// row (the committed timeline researches it later) still re-locks it, tombstoned
+        /// rows included. <paramref name="ledgerNamedTechIds"/> null disables the
+        /// adoption.</para>
         /// </summary>
         internal static TechRelockOutcome ResolveTechRelockOutcome(
             bool currentlyAvailable,
             bool protoBackedAvailable,
             string techId,
-            IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops)
+            IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops,
+            ICollection<string> ledgerNamedTechIds = null)
         {
             var classification = ClassifyTechNodeForPatch(false, currentlyAvailable);
             if (protoBackedAvailable &&
                 ShouldRefuseUnaffordableRelock(classification, techId, unaffordableDrops))
                 return TechRelockOutcome.RefusedUnaffordable;
+            if (classification == TechNodePatchAction.MakeUnavailable
+                && protoBackedAvailable
+                && ledgerNamedTechIds != null
+                && !string.IsNullOrEmpty(techId)
+                && !ledgerNamedTechIds.Contains(techId))
+                return TechRelockOutcome.KeptUnclaimed;
             return classification == TechNodePatchAction.MakeUnavailable
                 ? TechRelockOutcome.Relock
                 : TechRelockOutcome.AlreadyUnavailable;
@@ -390,7 +436,8 @@ namespace Parsek
             IReadOnlyCollection<string> targetTechIds,
             double? utCutoff = null,
             double? baselineUt = null,
-            IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops = null)
+            IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops = null,
+            ICollection<string> ledgerNamedTechIds = null)
         {
             if (targetTechIds == null)
             {
@@ -430,6 +477,8 @@ namespace Parsek
             int missingTargets = 0;
             int relockRefused = 0;
             List<string> relockRefusedIds = null;
+            int keptUnclaimed = 0;
+            List<string> keptUnclaimedIds = null;
             // Bypass-rehydrate stats accumulated across the tech-tree loop and emitted
             // as ONE summary after it (the tree has ~80+ nodes; a per-node line here was
             // a per-item-in-loop log over a large collection on every recalc).
@@ -480,7 +529,20 @@ namespace Parsek
                     bool currentlyAvailable =
                         protoBackedAvailable || tech.state == RDTech.State.Available;
                     var outcome = ResolveTechRelockOutcome(
-                        currentlyAvailable, protoBackedAvailable, techId, unaffordableDrops);
+                        currentlyAvailable, protoBackedAvailable, techId, unaffordableDrops,
+                        ledgerNamedTechIds);
+
+                    // Unclaimed-node adoption: researched in the loaded save and named by no
+                    // ledger row anywhere, so researched outside the ledger before the save's
+                    // clock. Leave the proto node and its purchased parts untouched.
+                    if (outcome == TechRelockOutcome.KeptUnclaimed)
+                    {
+                        keptUnclaimed++;
+                        if (keptUnclaimedIds == null)
+                            keptUnclaimedIds = new List<string>();
+                        keptUnclaimedIds.Add(techId);
+                        continue;
+                    }
 
                     // Unaffordable-re-lock guard: the ledger still claims this node was
                     // researched and only a reconstructed-pool shortfall kept it out of the
@@ -565,6 +627,16 @@ namespace Parsek
                 (madeAvailableSample.Length > 0
                     ? $", madeAvailableIds=[{madeAvailableSample}]"
                     : string.Empty));
+
+            if (keptUnclaimed > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"PatchTechTree: kept-unclaimed-researched: keptUnclaimed={keptUnclaimed.ToString(IC)}, " +
+                    $"ids=[{ComposeBoundedIdentitySample(keptUnclaimedIds, IdentitySampleCap)}], " +
+                    $"utCutoff={cutoffLabel}, baselineUt={baselineLabel} - researched in the loaded save, " +
+                    "named by no ledger row and outside the baseline: researched outside the ledger " +
+                    "(for example while Parsek was not installed), so left researched with its parts");
+            }
 
             if (relockRefused > 0)
             {

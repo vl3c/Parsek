@@ -73,7 +73,8 @@ namespace Parsek
             double? walkUtCutoff = null,
             IReadOnlyCollection<string> committedTechUnlockIds = null,
             double? committedTechUnlockLiveUt = null,
-            double? deadlineClockUT = null)
+            double? deadlineClockUT = null,
+            ICollection<string> ledgerNamedTechIds = null)
         {
             using (SuppressionGuard.ResourcesAndReplay())
             {
@@ -113,7 +114,7 @@ namespace Parsek
                         PatchPools(science, funds, reputation, suppressSuspiciousDrawdownWarnings,
                             authoritativeReduction, targetTechIds, techUtCutoff, techBaselineUt,
                             unaffordableTechDrops, partPurchaseActions, walkUtCutoff,
-                            committedTechUnlockIds, committedTechUnlockLiveUt);
+                            committedTechUnlockIds, committedTechUnlockLiveUt, ledgerNamedTechIds);
                     }
                     finally
                     {
@@ -196,10 +197,12 @@ namespace Parsek
             double? techUtCutoff, double? techBaselineUt,
             IDictionary<string, UnaffordableUnlockDrop> unaffordableTechDrops,
             IReadOnlyList<GameAction> partPurchaseActions, double? walkUtCutoff,
-            IReadOnlyCollection<string> committedTechUnlockIds, double? committedTechUnlockLiveUt)
+            IReadOnlyCollection<string> committedTechUnlockIds, double? committedTechUnlockLiveUt,
+            ICollection<string> ledgerNamedTechIds)
         {
             PatchScience(science, suppressSuspiciousDrawdownWarnings, authoritativeReduction);
-            PatchTechTree(targetTechIds, techUtCutoff, techBaselineUt, unaffordableTechDrops);
+            PatchTechTree(targetTechIds, techUtCutoff, techBaselineUt, unaffordableTechDrops,
+                ledgerNamedTechIds);
             // Add-only; the caller supplies a set only when it supplied no tech cutoff,
             // so at most one of the two tech passes does anything.
             PatchCommittedTechUnlocks(committedTechUnlockIds, committedTechUnlockLiveUt);
