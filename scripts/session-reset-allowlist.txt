@@ -48,6 +48,7 @@ LedgerOrchestrator.NowUtProviderForTesting test seam
 LedgerOrchestrator.OnRecordingCommittedFaultInjector test seam
 LedgerOrchestrator.OnRecordingCommittedPostSciencePersistFaultInjector test seam
 LedgerOrchestrator.ProgressSeedProbeForTesting test seam
+LedgerOrchestrator.ContractAdoptionProbeForTesting test seam
 LedgerOrchestrator.LoadedFlightStateUTForTesting test seam
 LedgerOrchestrator.UncommittedRecordingIdsForTesting test seam
 KspStatePatcher.ActiveClockCrossing scoped: set around one clock-advance patch (try/finally), null otherwise

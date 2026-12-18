@@ -65,6 +65,9 @@ namespace Parsek.Tests
                 // A retired Re-Fly provisional's awards: "the walk would patch the career below
                 // what KSP already paid".
                 ["GameActions/LedgerOrchestrator.Commit.cs::FileRetiredReFlyProvisionalRows"] = new[] { Stock },
+                // The contracts Active at install: stock accepted them and paid the advance before
+                // Parsek existed; the adopted rows carry no advance.
+                ["GameActions/LedgerOrchestrator.ContractAdoption.cs::EnsurePreLedgerContractAdoption"] = new[] { Stock },
                 // The measured stock pool leak: a change stock already made to the pool.
                 ["GameActions/KspStatePatcher.PoolGuards.cs::FileStockPoolAdjustment"] = new[] { Stock },
                 // The rollout charge stock made at launch.

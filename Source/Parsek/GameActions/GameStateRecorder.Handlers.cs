@@ -83,13 +83,30 @@ namespace Parsek
             }
         }
 
-        private void OnContractAccepted(Contract contract)
+        /// <summary>
+        /// What a ContractAccepted capture reads off a live contract: the event detail, the
+        /// saved contract node (null when Save threw, with the exception) and the values the
+        /// capture logs. Shared by the accept handler and the mid-career adoption
+        /// (<see cref="PreLedgerContractAdoption"/>), so an adopted accept row carries exactly
+        /// the fields an ordinary accept row carries.
+        /// </summary>
+        internal struct ContractAcceptFacts
         {
-            if (contract == null)
-            {
-                LogEventReject("ContractAccepted", "contract-null");
-                return;
-            }
+            public string Guid;
+            public string Title;
+            public string ContractType;
+            public string DeadlineText;
+            public float AdvanceFunds;
+            public float FailFunds;
+            public float FailRep;
+            public ConfigNode ContractNode;
+            public Exception SnapshotFailure;
+            public string Detail;
+        }
+
+        /// <summary>Reads <see cref="ContractAcceptFacts"/> off a live, non-null contract.</summary>
+        internal static ContractAcceptFacts ReadContractAcceptFacts(Contract contract)
+        {
             string guid = contract.ContractGuid.ToString();
 
             var title = contract.Title ?? "";
@@ -147,6 +164,40 @@ namespace Parsek
                 $";failRep={failRep.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}" +
                 FormatContractStockIdDetail(ReadContractStockId(contract)) +
                 FormatContractGoalKeyDetail(ReadContractGoalKey(contract, contractNode));
+
+            return new ContractAcceptFacts
+            {
+                Guid = guid,
+                Title = title,
+                ContractType = contractType,
+                DeadlineText = deadlineStr,
+                AdvanceFunds = advanceFunds,
+                FailFunds = failFunds,
+                FailRep = failRep,
+                ContractNode = contractNode,
+                SnapshotFailure = snapshotFailure,
+                Detail = detail
+            };
+        }
+
+        private void OnContractAccepted(Contract contract)
+        {
+            if (contract == null)
+            {
+                LogEventReject("ContractAccepted", "contract-null");
+                return;
+            }
+            ContractAcceptFacts facts = ReadContractAcceptFacts(contract);
+            string guid = facts.Guid;
+            string title = facts.Title;
+            string contractType = facts.ContractType;
+            string deadlineStr = facts.DeadlineText;
+            float advanceFunds = facts.AdvanceFunds;
+            float failFunds = facts.FailFunds;
+            float failRep = facts.FailRep;
+            ConfigNode contractNode = facts.ContractNode;
+            Exception snapshotFailure = facts.SnapshotFailure;
+            string detail = facts.Detail;
 
             var evt = new GameStateEvent
             {

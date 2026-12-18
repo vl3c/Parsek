@@ -16,6 +16,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [Collection("Sequential")]
     [SaveRoundTripCovers(typeof(Ledger))]
     [SaveRoundTripCovers(typeof(PreLedgerProgressSeed))]
+    [SaveRoundTripCovers(typeof(PreLedgerContractAdoption))]
     [SaveRoundTripCovers(typeof(KerbalsModule))]
     public class LedgerFileSaveRoundTripTests : IDisposable
     {

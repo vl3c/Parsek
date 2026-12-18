@@ -407,6 +407,7 @@ namespace Parsek
             LoadedFlightStateUTForTesting = null;
             ExpectedCurrencySingletonsForTesting = null;
             ProgressSeedProbeForTesting = null;
+            ContractAdoptionProbeForTesting = null;
             fundsSeedDone = false;
             scienceSeedDone = false;
             repSeedDone = false;

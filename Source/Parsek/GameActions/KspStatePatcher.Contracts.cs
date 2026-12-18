@@ -311,6 +311,13 @@ namespace Parsek
                 return;
             }
 
+            // The install-time contract adoption: this core runs only once stock has loaded its
+            // contracts (RunNow, or stock's onContractsLoaded), so it can run here when the
+            // walk's own call had to defer. A contract it adopts now is missing from this
+            // walk's module, and while it cannot run no live Active contract is removed.
+            bool adoptionCaptured = LedgerOrchestrator.EnsurePreLedgerContractAdoption(
+                true, out List<string> adoptedNow);
+
             // Get the set of contract IDs that should be active after the ledger walk,
             // less any the committed timeline accepts only after the clock (a walk past
             // the clock; NaN filters nothing, see ResolveContractAcceptClockUT).
@@ -332,6 +339,17 @@ namespace Parsek
                 if (Guid.TryParse(idStr, out var gid))
                     activeIdSet.Add(gid);
             }
+            var currentEntries = BuildContractFilterEntries(ContractSystem.Instance.Contracts);
+            int keptAdoptedNow = AddInstallAdoptionKeeps(
+                activeIdSet, adoptedNow, adoptionCaptured, currentEntries, out int keptUnadopted);
+            if (keptAdoptedNow > 0)
+                ParsekLog.Info(Tag,
+                    $"PatchContracts: kept {keptAdoptedNow.ToString(IC)} contract(s) adopted at install by this patch " +
+                    "(the walk ran before the adoption)");
+            if (keptUnadopted > 0)
+                ParsekLog.Info(Tag,
+                    $"PatchContracts: contract adoption has not run yet - kept all {keptUnadopted.ToString(IC)} " +
+                    "live Active contract(s) in place");
             var terminalIds = contracts.GetTerminalContractIds();
             var terminalIdSet = new HashSet<Guid>();
             foreach (var idStr in terminalIds)
@@ -364,7 +382,6 @@ namespace Parsek
             // Filtering is delegated to PartitionContractsForPatch for testability.
             var currentContracts = ContractSystem.Instance.Contracts;
             var finishedContracts = ContractSystem.Instance.ContractsFinished;
-            var currentEntries = BuildContractFilterEntries(currentContracts);
             var finishedEntries = BuildContractFilterEntries(finishedContracts);
             var tombstonedContractGuids =
                 LedgerOrchestrator.BuildTombstonedContractGuidsForPatch();
@@ -744,6 +761,45 @@ namespace Parsek
                             "intendedPresent=false actualPresent=" + LedgerTrace.Bool(present));
                 }
             }
+        }
+
+        /// <summary>
+        /// Pure: widens the patch's active set for the install-time contract adoption. A
+        /// contract adopted by this patch (<paramref name="adoptedNow"/>) is kept, since the
+        /// walk that built <paramref name="activeIdSet"/> ran before its row existed; and
+        /// while the adoption has not run (<paramref name="adoptionCaptured"/> false) every
+        /// live Active contract is kept, so nothing is removed before it can be adopted.
+        /// Returns how many adopted contracts it added; <paramref name="keptUnadopted"/> is how
+        /// many live Active contracts the not-yet-run rule added.
+        /// </summary>
+        internal static int AddInstallAdoptionKeeps(
+            HashSet<Guid> activeIdSet,
+            IEnumerable<string> adoptedNow,
+            bool adoptionCaptured,
+            IReadOnlyList<ContractFilterEntry> currentEntries,
+            out int keptUnadopted)
+        {
+            keptUnadopted = 0;
+            int keptAdopted = 0;
+            if (activeIdSet == null)
+                return 0;
+            if (adoptedNow != null)
+            {
+                foreach (string id in adoptedNow)
+                {
+                    if (Guid.TryParse(id, out Guid g) && activeIdSet.Add(g))
+                        keptAdopted++;
+                }
+            }
+            if (!adoptionCaptured && currentEntries != null)
+            {
+                for (int i = 0; i < currentEntries.Count; i++)
+                {
+                    if (currentEntries[i].IsActive && activeIdSet.Add(currentEntries[i].Id))
+                        keptUnadopted++;
+                }
+            }
+            return keptAdopted;
         }
 
         private static HashSet<Guid> CollectContractGuids(List<Contract> current, List<Contract> finished)

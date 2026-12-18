@@ -111,9 +111,9 @@ namespace Parsek.Tests.SaveRoundTrip
                 "SetupCost", "SetupScienceCost", "SetupReputationCost",
             },
             [GameActionType.StrategyDeactivate] = new[] { "StrategyId" },
-            [GameActionType.FundsInitial] = new[] { "InitialFunds", "InitialFundsConfirmedZero" },
-            [GameActionType.ScienceInitial] = new[] { "InitialScience" },
-            [GameActionType.ReputationInitial] = new[] { "InitialReputation", "SeedPendingRecordingIds", "SeedCaptureUT" },
+            [GameActionType.FundsInitial] = new[] { "InitialFunds", "InitialFundsConfirmedZero", "ParsekStartUT" },
+            [GameActionType.ScienceInitial] = new[] { "InitialScience", "ParsekStartUT" },
+            [GameActionType.ReputationInitial] = new[] { "InitialReputation", "SeedPendingRecordingIds", "SeedCaptureUT", "ParsekStartUT" },
         };
 
         public static IEnumerable<object[]> RowTypes() =>
