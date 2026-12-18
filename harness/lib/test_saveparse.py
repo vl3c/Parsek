@@ -1591,6 +1591,26 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["77f724bb1d4844c3b132a1ccc00a7df3"],
             "schemaGeneration": 4,
         },
+        # --- A 1.0.5 SAVE WITH A LOST SWITCH LINK (SWL-2's host) ---------
+        # PROVENANCE: fw24-switch-link-105 <- FW-24-watch-coasts-to-switch-child,
+        # run 2026-12-16_2332 (a 1.0.5-shaped build, `parsekWrittenBy = 1.0.5.0`),
+        # --keep-parsek. Kerbal X (Valentina and Bob) flown on from the Tracking
+        # Station: recording 0e4b... has NO childBranchPointId, the 1.0.5 defect
+        # todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES repairs on load (and leaves here,
+        # crew aboard). The same save as the xUnit fixture
+        # `Source/Parsek.Tests/Fixtures/SwitchLink105/fw24`, gated by
+        # `test_switch_link_105_host.py`.
+        "fw24-switch-link-105": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 2},
+            "branchPoints": {"VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["0e4b065b576947f0925ddeb79f447bd7",
+                             "5e01fa79-3ba5-46b4-9535-4a47359e479c"],
+            "schemaGeneration": 4,
+        },
         # --- THE FIRST JOOL-MOON LOOP SUBJECT ----------------------------
         # PROVENANCE: laythe-orbit-recorded <- B25-laythe-orbit, run
         # 2026-08-19_2039, PASS attempt 1 (mission wall 742 s, the full phase

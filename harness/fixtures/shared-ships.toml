@@ -171,3 +171,6 @@
 "psub-pad" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X", "LABX Orbital Lab", "Logi Cargo Rig"]
 # build_psub_splashed.py's host (PSUB-1 afloat east of KSC); SUB-2's observer craft.
 "psub-splashed" = ["Settings Probe"]
+# SWL-2's host (FW-24's produced 1.0.5 save, harvested --keep-parsek): the eva2-lko-crewed
+# Kerbal X it was flown with.
+"fw24-switch-link-105" = ["Kerbal X"]

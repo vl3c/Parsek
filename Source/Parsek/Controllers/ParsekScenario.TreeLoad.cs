@@ -199,6 +199,7 @@ namespace Parsek
                 int treeWithSnapshots = 0;
                 int activeTreeCount = 0;
                 int pendingTreeCount = 0;
+                var lostSwitchLinks = new LostSwitchLinkTally();
                 for (int t = 0; t < treeNodes.Length; t++)
                 {
                     var treeNode = treeNodes[t];
@@ -282,6 +283,9 @@ namespace Parsek
                     // A tree written before a split moved its parent links names the head for
                     // events on a later segment; point them at the segment that holds them.
                     SplitParentLinks.RepairStaleParents(tree, "LoadRecordingTrees");
+                    // Version 1.0.5 dropped the link from a committed recording to the flight that
+                    // flew its ship on; put it back where no kerbal or Re-Fly offer changes.
+                    lostSwitchLinks.Add(RestoreLostSwitchLinksOnLoad(tree, "LoadRecordingTrees", isCopy: false));
 
                     // Phase 8 review-pass-3: deferred co-bubble sweeps
                     // moved out of the per-tree loop. Cross-tree co-bubble
@@ -310,6 +314,7 @@ namespace Parsek
                     $"{treeTotalPoints} points, " +
                     $"{treeTotalOrbitSegments} orbit segments, {treeTotalPartEvents} part events, " +
                     $"{treeWithTrackSections} with track sections, {treeWithSnapshots} with snapshots");
+                LostSwitchLinkRepair.LogSummary("LoadRecordingTrees", lostSwitchLinks, committedTrees.Count);
             }
             InertRecordingTrees.LogLoadSummary();
             NoteLoadDroppedRecordings(namedCommittedRecordingIds, committedTrees);

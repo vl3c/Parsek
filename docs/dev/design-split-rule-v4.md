@@ -1357,8 +1357,14 @@ For an organized version-4 row (R-LATER, "Never"):
   SWITCH-LINK-LOST-AT-COMMIT), unless a supersede row names the row as replaced. A link to a staging
   inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
   pid, so a reader of the link never asks for a child with the same pid
-  (`RecordingTree.ChildFliesVesselOn`). A save 1.0.5 wrote keeps the link it dropped: no load
-  repairs it (owner card 2026-12-17, new saves only; todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES).
+  (`RecordingTree.ChildFliesVesselOn`). A save 1.0.5 wrote gets the link it dropped back on load
+  (`LostSwitchLinkRepair`, owner card 2026-12-18 "Build the safe repair"; todo
+  SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES) where the answer is the one a 1.0.6 commit of the same
+  flight stores and no kerbal, Re-Fly offer or past event changes: exactly one later flight, no
+  supersede row, no kerbal aboard either flight, no Re-Fly offer opens (the classifier's offers
+  with the link set are among those without it) and an offer closes only where 1.0.6 closes it. A
+  crewed ship keeps the lost link. This is the one write into an old committed row's link that
+  the parsek-flight-recorder-design.md 14.1 rule allows.
 - THE OLD TIP'S TERMINAL FIELDS ARE COMMIT EVIDENCE, NOT AN ENDING (revision 5, review answer 2a).
   Version 4's tier 2 reads them at that commit end; nothing that acts on an ending may. On a
   version-4 recording that has a chain successor (a later piece of its `ChainId`;
