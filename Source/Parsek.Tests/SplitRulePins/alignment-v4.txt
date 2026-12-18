@@ -1,4 +1,16 @@
 ## organized version-4 fixtures
+# harness/fixtures/saves/bdock-redock-transfer-recorded edges=7 on-row=6
+line 78573ea3346d4deea0750c6db983ed67/1902b5ead92b41f38d67f75aae94e4ee rows=6 span=[471.6,3900.1]
+  edge 634.0 Orbit > Docked row
+  edge 640.4 Docked > Orbit row
+  edge 958.6 Orbit > Docked row
+  edge 964.4 Docked > Orbit row
+line 78573ea3346d4deea0750c6db983ed67/7377d37224ef4c5c8e2ccf53568d9649 rows=1 span=[640.4,958.6]
+  edge 958.6 Orbit > Docked miss
+line 78573ea3346d4deea0750c6db983ed67/d59d4037926c4cabb4a0be1f21ba0140 rows=1 span=[964.4,3900.2]
+line 78573ea3346d4deea0750c6db983ed67/f97f1ee3bb2e4d80ab7482e42203379a rows=3 span=[357.1,481.6]
+  edge 465.1 Orbit > Docked row
+  edge 471.6 Docked > Orbit row
 # harness/fixtures/saves/bdock-relative-recorded edges=9 on-row=5
 line 55111233ca554938af70def7a82db7a5/0f8785cf88b243c19926960b837600e3 rows=5 span=[390.1,8855.6]
   edge 391.0 Prelaunch > Ascent miss

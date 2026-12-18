@@ -60,10 +60,10 @@ tier = "operator"
 #     MechJeb docks).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LIVE-PROVEN 2026-12-18 (2026-12-18_2008). RDK-2 (todo ROUTES-FINISH-1-0-6 A7, plan PR 5 lane 2): a tug takes 75 Ore from Station A, docks with Station B and leaves without moving anything (a bounce), docks with Station B again and delivers the 75. The supply route is offered with one stop at B delivering 75, its run ends at the first dock at B, and one Send moves 75 Ore from A to B. NEVER FLOWN."
+description = "LIVE-PROVEN 2026-12-18 (2026-12-18_2008). RDK-2 (todo ROUTES-FINISH-1-0-6 A7, plan PR 5 lane 2): a tug takes 75 Ore from Station A, docks with Station B and leaves without moving anything (a bounce), docks with Station B again and delivers the 75. The supply route is offered with one stop at B delivering 75, its run ends at the first dock at B, and one Send moves 75 Ore from A to B."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "repeated-dock", "bounce-dock", "origin-station", "dock",
-        "undock", "mechjeb", "rcs", "RDK-2", "pending-flight"]
+        "undock", "mechjeb", "rcs", "RDK-2", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-pair-lko"
