@@ -11005,6 +11005,27 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "attempt 1, todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). "
                                        "Debt left: the operator -> daily promotion call "
                                        "(the PPB-3 precedent).",
+        "MCI-1-midcareer-install.toml":
+                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
+                                       "(todo MID-CAREER-INSTALL). Debt: the first flight, "
+                                       "then the operator -> daily promotion call.",
+        "MCI-2-preinstall-save-fresh-start.toml":
+                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
+                                       "(todo MID-CAREER-INSTALL). Debt: the first flight, "
+                                       "then the operator -> daily promotion call.",
+        "MCI-3-reinstall-gap-takeover.toml":
+                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
+                                       "(todo MID-CAREER-REINSTALL-GAP). Debt: the first "
+                                       "flight, then the operator -> daily promotion call.",
+        "MCI-4-parsek-career-upgrade.toml":
+                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
+                                       "(the mid-career install control). Debt: the first "
+                                       "flight, then the operator -> daily promotion call.",
+        "PPB-4-backup-folder-hold.toml":
+                                       "tier=operator, authored 2026-12-18, NEVER FLOWN "
+                                       "(the backup-folder hold, owner ruling 2026-12-18). "
+                                       "Debt: the first flight, then the operator -> daily "
+                                       "promotion call (the PPB-3 precedent).",
         "PPB-3-backup-failure-hold.toml":
                                        "tier=operator, FLOWN GREEN 2026-11-06_1331 (PASS "
                                        "attempt 1, after a seam fix for flight-ready in an "

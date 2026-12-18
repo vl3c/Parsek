@@ -730,10 +730,21 @@ values = ["timeline-projection"]
 # LFH-1-load-fault-hold (authored 2026-12-05, not yet flown), driven by the automation-only
 # `LoadGame loadFault=<phase>` seam arg on `air-circuit-recorded` (ledger rows + one committed
 # tree), with an in-process ExitToMainMenu round trip for the retry.
+#
+# `mid-career-install` and `uninstall-gap` ARE ADDED 2026-12-18 (todos MID-CAREER-INSTALL,
+# MID-CAREER-REINSTALL-GAP). `mid-career-install`: what a save with no Parsek data in its own
+# node does on its first cold load (the fresh start, the contract adoption, the seeds, the
+# Parsek start on the Timeline) and what a pre-Parsek backup folder does (held, unchanged).
+# `uninstall-gap`: what a Parsek save played on without Parsek does on its cold load (the
+# `savedAtUT` stamp, the gap takeover, the refusal to go back before the reinstall), and its
+# control (an older build's save carries no stamp and reads no gap). DECLARERS:
+# MCI-1-midcareer-install, MCI-2-preinstall-save-fresh-start, MCI-3-reinstall-gap-takeover,
+# MCI-4-parsek-career-upgrade and PPB-4-backup-folder-hold (all authored 2026-12-18, not yet
+# flown), on the derived fixtures of tools/build_preparsek_midcareer.py.
 values = ["sidecar-prec", "sidecar-craft", "sidecar-pann",
           "rp-quicksaves", "deflate-snapshots", "txt-mirrors", "alias-mode",
           "sfs-scenario-node", "schema-gate", "path-validation", "safe-write",
-          "pre-parsek-backup", "load-fault-hold"]
+          "pre-parsek-backup", "load-fault-hold", "mid-career-install", "uninstall-gap"]
 
 [D17]  # mod compatibility (modded-compat instance profile only)
 # "making-history" is the EXCEPTION to the header above (DEFINED 2026-09-15, operator

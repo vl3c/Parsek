@@ -1,0 +1,117 @@
+schema = 1
+id = "MCI-1-midcareer-install"
+# TIER = operator. AUTHORED 2026-12-18, NEVER FLOWN. Two boots, no flight, no warp: the
+# fast-lane checklist's cheapest shape (one cold load per boot, one synchronous timeline
+# read per boot, the quit). Promote by its measured p50 after the first green flight.
+tier = "operator"
+#
+# WHAT THIS SPEC IS FOR (todo MID-CAREER-INSTALL, docs/dev/design-uninstall-gap-takeover.md
+# for the install half). A player installs Parsek into a career they have been playing
+# for days: Active contracts, researched tech, per-experiment science, upgraded
+# buildings, a progress tree, debris in flight. Parsek's first cold load must keep all of
+# it: the Active contract is adopted as a Space Center accept dated at the install
+# (no advance paid twice), the subject science and the progress tree are seeded, the
+# tech tree and the facility levels are the save's (no relock, no write-down to level 1),
+# no contract is removed, and the Timeline shows the seed rows at the install moment
+# ("When Parsek started", the mid-career start). Then the round trip: a second boot
+# reads the save Parsek wrote and changes nothing again.
+#
+# THE FIXTURE `preparsek-midcareer` is `cs-career-mun4` with Parsek stripped
+# (tools/build_preparsek_midcareer.py): inert ParsekScenario node, no ParsekSettings, no
+# Parsek/ folder. UT 185734 (8.6 Kerbin days in), one Active PartTest contract, nine
+# researched tech nodes, fourteen science subjects, four facilities at level 2, three
+# debris vessels sub-orbital at the Mun.
+#
+# THE ROUTE. `scene = "spacecenter"` on both loads: the save's active vessel is debris,
+# and the Space Center is where a player meets the install. That route also writes the
+# AddToAllGames-augmented game before the scene boots, which is harmless here because
+# the node is already there in its inert form.
+#
+# WHAT IT DOES NOT COVER: an in-session load of a save with no Parsek data (the fresh
+# start is a Cold-load rule), and the pre-install vessel refusal (W12). Both are owed.
+description = "Install Parsek into a mid-way career: the first cold load adopts the Active contract, seeds science and progress, keeps tech and facility levels, shows the Parsek start on the Timeline, and a second boot changes nothing again."
+instanceProfile = "stock-minimal"
+tags = ["career", "mid-career-install", "MCI", "MCI-1", "pending-operator"]
+
+[fixture]
+saveTemplate = "fixtures/saves/preparsek-midcareer"
+# Nothing may be injected: a Parsek/ folder would read as a footprint and skip the
+# first-contact backup this lane also observes.
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Boot 1: the install. The cold load does the whole subject; ListHandles builds the
+# Timeline through the window's own builder (its seed-row line); FlushAndQuit runs
+# Parsek's first OnSave and quits.
+# Boot 2: the round trip. The same save, now Parsek's own, read by a fresh process.
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" },                    expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "timeline" }, label = "timeline-install",                   expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                             expect = "OK", relaunchAfter = "exit" },
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",  args = { kind = "timeline" }, label = "timeline-round-trip",                expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                             expect = "OK" },
+]
+
+[dimensionsCovered]
+D16 = ["mid-career-install", "pre-parsek-backup"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# EXACT ZERO: nothing is flown.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+# Boot 1, in load order: the first-contact backup is taken (a pristine pre-install copy);
+# the cold load starts Parsek fresh; no gap is read (a fresh start is the install path);
+# the seeds are captured; the one Active contract is adopted, dated at the install
+# (UT 185734); the Timeline shows the seed rows at the Parsek start.
+# Boot 2 (after the relaunch marker): the backup is not taken again, the save's own stamp
+# reads no gap, the ledger still knows the Active contract, and the Timeline still shows
+# the Parsek start.
+required = [
+  "\\[Backup\\] First-contact backup: save='preparsek-midcareer' footprint=False brandNew=False",
+  "\\[Backup\\] Captured pre-Parsek backup: save='preparsek-midcareer' -> '[^']+' files=[1-9][0-9]* bytes=[1-9][0-9]* dir='[^']+' pristineVerdict=Pristine",
+  "\\[LoadPolicy\\] Cold load starts Parsek fresh: reason=save-has-no-parsek-data \\(its ParsekScenario node is missing or empty\\) parsekFolder=(present|absent) - the folder's Parsek/GameState files are not read",
+  "\\[UninstallGap\\] No gap: reason=fresh-start ",
+  "\\[LedgerOrchestrator\\] PreLedgerSubjectSeed: captured from the live R&D subjects: subjects=[1-9][0-9]* withScience=[1-9][0-9]* seeded=[1-9][0-9]* ",
+  "\\[LedgerOrchestrator\\] PreLedgerProgressSeed: captured from the live ProgressTracking tree: nodes=[1-9][0-9]* ",
+  "\\[ContractAdoption\\] Contract adoption: took over the contracts Active at install as Space Center accepts at ut=1857[34][0-9]\\.[0-9]+ \\(no advance\\): observed=[0-9]+ adopted=1 notActive=[0-9]+ ownedByLedgerRow=0 ownedByEvent=0 noGuid=0 duplicate=0 convertFailed=0",
+  "(?s)\\[Timeline\\] Showed [1-9][0-9]* seed row\\(s\\) at the Parsek start ut=1857[34][0-9]\\.[0-9]+ \\(mid-career install\\).*?\\[harness\\] ---- relaunch: boot 2 ",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[Backup\\] Skip: reason=marker-present save='preparsek-midcareer'",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[UninstallGap\\] No gap: reason=saveUT-not-after-stamp ",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?PatchContracts: removedStale=0, [^\\n]*ledgerActive=1, ",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[Timeline\\] Showed [1-9][0-9]* seed row\\(s\\) at the Parsek start ut=1857[34][0-9]\\.[0-9]+ \\(mid-career install\\)",
+]
+forbidden = [
+  # No tech relock, no contract removal, no facility written to another level.
+  "PatchTechTree: available=[0-9]+, madeAvailable=[0-9]+, madeUnavailable=[1-9]",
+  "PatchContracts: removedStale=[1-9]",
+  "PatchFacilities: '[^']+' level [0-9]+ -> ",
+  # The install is not a reinstall, and the round trip reads Parsek's own save.
+  "Gap detected: ",
+  "OnLoad game state from files \\(no GAME_STATE node\\)",
+  # Once each, ever: the fresh start, the adoption, the two seed captures, the backup.
+  "(?s)Cold load starts Parsek fresh: .*Cold load starts Parsek fresh: ",
+  "(?s)Contract adoption: took over .*Contract adoption: took over ",
+  "(?s)PreLedgerSubjectSeed: captured .*PreLedgerSubjectSeed: captured ",
+  "(?s)PreLedgerProgressSeed: captured .*PreLedgerProgressSeed: captured ",
+  "(?s)Captured pre-Parsek backup: .*Captured pre-Parsek backup: ",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# Two cold loads at 300 each plus two quits and the relaunch.
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

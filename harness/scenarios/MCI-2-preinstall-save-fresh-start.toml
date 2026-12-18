@@ -1,0 +1,83 @@
+schema = 1
+id = "MCI-2-preinstall-save-fresh-start"
+# TIER = operator. AUTHORED 2026-12-18, NEVER FLOWN. One boot: one cold load, one
+# synchronous timeline read, the quit.
+tier = "operator"
+#
+# WHAT THIS SPEC IS FOR (todo MID-CAREER-INSTALL, the fresh-start rule). A save written
+# before Parsek was installed, loaded in a save folder whose Parsek/GameState files a
+# later Parsek career wrote. Before the fix the cold load read those files as this save's
+# own (ledger, events, baselines) and the career inherited a future it never had. The
+# fixed load starts Parsek fresh: the save's own node holds no Parsek data, so the folder's
+# files are not read, the ledger is cleared with reason fresh-start, and the install path
+# runs (seeds, contract adoption) exactly as on a first install.
+#
+# THE FIXTURE `preparsek-midcareer-folder` is MCI-1's save text (own Title) with the donor
+# `cs-career-mun4`'s Parsek/GameState files copied beside it
+# (tools/build_preparsek_midcareer.py). Its ledger file carries a ContractAccept row for
+# the save's one Active contract, so the two outcomes read apart on one line: a load
+# that read the folder reports the contract `ownedByLedgerRow=1 adopted=0`, the fresh
+# start reports `adopted=1 ownedByLedgerRow=0`.
+#
+# THE BACKUP. The folder's Parsek/ directory is a footprint, so the first-contact backup
+# is skipped (`already-parsek-footprint`); that is the backup gate's existing rule and
+# the lane pins it so a change to it reads here.
+description = "Load a save from before the install in a folder that holds Parsek data: the cold load starts Parsek fresh, never reads the folder's files, and adopts the Active contract as a first install does."
+instanceProfile = "stock-minimal"
+tags = ["career", "mid-career-install", "MCI", "MCI-2", "pending-operator"]
+
+[fixture]
+saveTemplate = "fixtures/saves/preparsek-midcareer-folder"
+# Nothing may be injected: the subject is the folder's own Parsek files.
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" },                    expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "timeline" }, label = "timeline",                           expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                             expect = "OK" },
+]
+
+[dimensionsCovered]
+D16 = ["mid-career-install"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# EXACT ZERO: the save names no recording and nothing is flown.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Backup\\] Skip: reason=already-parsek-footprint save='preparsek-midcareer-folder'",
+  "\\[LoadPolicy\\] Cold load starts Parsek fresh: reason=save-has-no-parsek-data \\(its ParsekScenario node is missing or empty\\) parsekFolder=present - the folder's Parsek/GameState files are not read",
+  "\\[Ledger\\] Ledger cleared for a fresh start \\(the save has no Parsek data\\)",
+  "\\[UninstallGap\\] No gap: reason=fresh-start ",
+  "\\[ContractAdoption\\] Contract adoption: took over the contracts Active at install as Space Center accepts at ut=1857[34][0-9]\\.[0-9]+ \\(no advance\\): observed=[0-9]+ adopted=1 notActive=[0-9]+ ownedByLedgerRow=0 ownedByEvent=0 noGuid=0 duplicate=0 convertFailed=0",
+  "\\[Timeline\\] Showed [1-9][0-9]* seed row\\(s\\) at the Parsek start ut=1857[34][0-9]\\.[0-9]+ \\(mid-career install\\)",
+]
+forbidden = [
+  # The folder's files are never read for this save.
+  "OnLoad game state from files \\(no GAME_STATE node\\)",
+  "ownedByLedgerRow=[1-9]",
+  "Captured pre-Parsek backup",
+  "Gap detected: ",
+  "PatchTechTree: available=[0-9]+, madeAvailable=[0-9]+, madeUnavailable=[1-9]",
+  "PatchContracts: removedStale=[1-9]",
+  "PatchFacilities: '[^']+' level [0-9]+ -> ",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

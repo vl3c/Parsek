@@ -997,6 +997,15 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # PPB-3's own copy of the untouched career (same derivation, own leaf).
         "preparsek-hold-career": True,
         "preparsek-brandnew-career": False,
+        # THE MID-CAREER INSTALL FIXTURES (tools/build_preparsek_midcareer.py, drift-
+        # guarded by lib/test_preparsek_midcareer.py). The three `preparsek-*` ones are
+        # `cs-career-mun4` with the node reduced to its inert form (the same strip as
+        # above), so they keep a node; `mci-reinstall-gap` and `mci-upgrade-career` are
+        # `cs-career-mc1` with its populated node and payload, so they are pinned with
+        # the recorded fixtures below.
+        "preparsek-midcareer": True,
+        "preparsek-midcareer-folder": True,
+        "preparsek-backup-folder": True,
         "gloops-airshow": True,
         # gloops-airshow-hard is gloops-airshow byte for byte except the preset label
         # and three PARAMETERS/FLIGHT flags (harness/tools/build_gloops_airshow_hard.py),
@@ -4611,6 +4620,11 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # every Parsek/ sidecar stay byte-identical (gated by lib/test_cs_career_mun4_vessel_repair.py),
     # so it pins its source's payload.
     RECORDED_FIXTURES["cs-career-mun4-vessel-repair"] = RECORDED_FIXTURES["cs-career-mun4"]
+    # The mid-career install lanes' Parsek careers (tools/build_preparsek_midcareer.py):
+    # `cs-career-mc1` with its whole Parsek folder; the gap save adds `savedAtUT` and
+    # moves the clock, neither of which touches the recording payload.
+    RECORDED_FIXTURES["mci-reinstall-gap"] = RECORDED_FIXTURES["cs-career-mc1"]
+    RECORDED_FIXTURES["mci-upgrade-career"] = RECORDED_FIXTURES["cs-career-mc1"]
 
     def test_fixture_set_is_exactly_the_committed_set(self):
         found = sorted(d for d in os.listdir(FIXTURE_SAVES_DIR)

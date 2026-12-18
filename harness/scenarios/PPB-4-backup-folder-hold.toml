@@ -1,0 +1,96 @@
+schema = 1
+id = "PPB-4-backup-folder-hold"
+# TIER = operator. AUTHORED 2026-12-18, NEVER FLOWN. One boot: a cold load, an
+# in-session reload, a main-menu round trip and two short 1x waits (the startup notice
+# posts a few seconds after the Space Center settles, StartupNotices.SceneSettleSeconds).
+tier = "operator"
+#
+# WHAT THIS SPEC IS FOR (todo MID-CAREER-INSTALL, owner ruling 2026-12-18, the
+# backup-folder hold). The first-contact backup publishes a `(pre-Parsek <date>)` sibling
+# folder holding the save as it was before Parsek, with a `parsek_backup_source.txt`
+# sentinel. A player who loads that folder must find it unchanged: Parsek stays off in it
+# (no recording, no career changes, no Parsek/ folder), every save writes its Parsek node
+# back as loaded, and one screen message says why. An in-session reload stays held with
+# no second message; a load from the main menu clears the hold, finds the sentinel again
+# and holds again with its own message.
+#
+# THE FIXTURE `preparsek-backup-folder` is MCI-1's save text (own Title) plus the sentinel
+# the backup writes, naming `preparsek-midcareer` as its source
+# (tools/build_preparsek_midcareer.py). The hold keys on the sentinel, never the folder
+# name, so the leaf keeps the corpus's plain naming.
+#
+# THE WAITS. `WarpToUT` at maxRate 1 is a plain real-time wait in the Space Center; the
+# targets sit 10 to 25 game seconds past the save's UT 185734, which the in-session reload
+# and the main-menu exit's save put back near the start.
+description = "Load a pre-Parsek backup folder: Parsek stays off with one message per fresh load, writes the save's Parsek node back unchanged, and holds again after a main-menu round trip."
+instanceProfile = "stock-minimal"
+tags = ["backup", "career", "PPB", "PPB-4", "pending-operator"]
+
+[fixture]
+saveTemplate = "fixtures/saves/preparsek-backup-folder"
+# Nothing may be injected: a held backup folder never gets a Parsek/ folder.
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "185745", maxRate = "1" },                                     expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ExitToMainMenu",                                                                              expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "185760", maxRate = "1" },                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                                expect = "OK" },
+]
+
+[dimensionsCovered]
+D16 = ["pre-parsek-backup", "mid-career-install"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# EXACT ZERO: a held save records nothing, and nothing was injected.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+# 1. The first load holds the folder (Info: a designed state), the gate reports it, the
+#    node is stashed, the one notice names the source save.
+# 2. The in-session reload stashes the node again with no new arm, clear or notice.
+# 3. After the main menu, the fresh load clears the hold, finds the sentinel and holds
+#    again with its own notice.
+# 4. Every save writes the loaded node back with 0 entries.
+required = [
+  "\\[Backup\\] Backup-folder hold armed: save='preparsek-backup-folder' reason=pre-parsek-backup-folder - this folder is a pre-Parsek backup \\(parsek_backup_source\\.txt\\)",
+  "\\[GameModeGate\\] Parsek inert: save 'preparsek-backup-folder' is a pre-Parsek backup \\(parsek_backup_source\\.txt\\) scene=SPACECENTER",
+  "(?s)Backup-folder hold armed: save='preparsek-backup-folder'(?:(?!Backup-folder hold cleared: ).)*?OnLoad: pre-Parsek backup folder - Parsek node kept verbatim(?:(?!Backup-folder hold cleared: ).)*?\\[Init\\] Startup notice posted in SPACECENTER after [0-9]+ dropped attempt\\(s\\): This is the pre-Parsek backup of preparsek-midcareer\\. Parsek stays off in it so it stays as it was\\.(?:(?!Backup-folder hold cleared: ).)*?OnLoad: pre-Parsek backup folder - Parsek node kept verbatim(?:(?!Backup-folder hold cleared: ).)*?exittomainmenu complete scene=MAINMENU",
+  "(?s)exittomainmenu complete scene=MAINMENU.*?\\[Backup\\] Backup-folder hold cleared: save='preparsek-backup-folder' reason=fresh load from the main menu: checking the backup folder again.*?\\[Backup\\] Backup-folder hold armed: save='preparsek-backup-folder' reason=pre-parsek-backup-folder.*?OnLoad: pre-Parsek backup folder - Parsek node kept verbatim.*?\\[Init\\] Startup notice posted in SPACECENTER after [0-9]+ dropped attempt\\(s\\): This is the pre-Parsek backup of preparsek-midcareer\\.",
+  "OnSave: pre-Parsek backup folder - wrote the loaded Parsek node back verbatim \\(0 entries\\); no Parsek state saved",
+]
+forbidden = [
+  # Nothing of Parsek's runs in the folder: no backup of a backup, no fresh start, no save.
+  "First-contact backup: save='preparsek-backup-folder'",
+  "Captured pre-Parsek backup",
+  "Cold load starts Parsek fresh: ",
+  "Contract adoption: took over ",
+  "OnSave: saving [0-9]+ committed",
+  "Backup folder loads normally",
+  "OnSave: pre-Parsek backup folder - wrote the loaded Parsek node back verbatim \\((?!0 entries\\))",
+  # One arm per fresh load, one clear, one notice per fresh load.
+  "(?s)(?:Backup-folder hold armed: .*){3}",
+  "(?s)Backup-folder hold cleared: .*Backup-folder hold cleared: ",
+  "(?s)(?:Startup notice posted [^\\n]*This is the pre-Parsek backup.*){3}",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# Three loads at 300, the exit and two waits under 30 s each.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
