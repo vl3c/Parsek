@@ -54,7 +54,8 @@ refused, and what it finds is drawn with a gap at the arrival.
 
 `Source/Parsek.Tests/ReaimEccentricWindowMeasurementTests.cs`, run with
 `scripts/cloud-test.sh -class Parsek.Tests.ReaimEccentricWindowMeasurementTests -xml out.xml`
-(the tables are the test's output; 4 tests, about 5 s, same output on every run).
+(the tables are the test's output; 4 tests, about 5 s, same output on repeat runs under mono;
+the Windows .NET host may differ in the last bits, which the asserts' margins absorb).
 
 It is a MODEL of the window search, because the live synthesizer needs stock `Orbit` and
 `CelestialBody`: the planets are two-body conics from the stock elements; the Lambert solve
@@ -63,10 +64,15 @@ It is a MODEL of the window search, because the live synthesizer needs stock `Or
 the encounter check is the product's 96-sample proximity rule plus a fine search near the arrival
 in place of stock's patched-conic pass. The plan comes from the committed recordings
 (`moho-orbit-recorded`, `eeloo-orbit-recorded`) through `ReaimClassifier.Classify`. Twenty loop
-windows each, at the cadence the lanes measured (Moho 1 synodic period, Eeloo 5).
+windows each, stepped by whole synodic periods (Moho 1, Eeloo 5). For Moho this is a sample, not
+the loop's own windows: `ReaimWindowPlanner.PadAlignLaunch` sets the Moho cadence to 135 sidereal
+days (2,909,172.4 s, as V11A's header records) and moves D0 to 3,361,722.05, while the model steps
+434,377.6 + k x 2,918,346.4, so it drifts about 9,174 s per window. Eeloo's 5-synodic cadence is
+not pad-aligned, so its windows are the loop's; the lane's window is the table's w1.
 
 The model is tied to the game: for the window that lanes V11A and V12A flew, it returns the
-conic the game printed. Moho: sma 9076495286 against 9076495318, ecc 0.5023, inc 23.5906,
+conic the game printed (for Moho this is a separate check at the lane's departure, not the
+table's w0, whose ecc is 0.465). Moho: sma 9076495286 against 9076495318, ecc 0.5023, inc 23.5906,
 tilt `retained`, all as printed. Eeloo: sma 47537901015 against 47537901349, ecc 0.7529,
 inc 4.0725, tilt `noop`, all as printed.
 
@@ -220,7 +226,8 @@ swap if this is not enough).
   runs, so every Duna, Dres, Eve and Jool window, the Curtis 5.2 case, both armed arrival lanes
   and the Mission Profile's measured orbit (which refuses arcs of 180 degrees or more before it
   calls) are unchanged. The measurement found no Newton answer off the single-revolution branch
-  (0 of all candidate solves), so no accepted window changes conic.
+  (0 of the candidate solves the today pick tried before it accepted one), so no accepted window
+changes conic.
 - Determinism: the fallback is not chaotic, so the answer stops depending on last-bit behaviour
   of the runtime. Cost: at most about 60 evaluations of the time equation, only after a Newton
   failure, once per window per member (the resolver caches the window).
@@ -246,8 +253,8 @@ check.
   is untouched; `Noop` and `Retain` are untouched.
 - Tests: xUnit for the pure decision; the measurement test's third row becomes the product's
   behaviour for these windows; in game, `ReaimEndToEndInGameTest` gets the five measured windows
-  as pinned departures (Moho windows 13 and 18, Eeloo 2, 10 and 18: recorded departure plus
-  k cadences) asserting candidate 0 and an arrival inside the SOI.
+  as pinned departures (the model's Moho windows 13 and 18 and Eeloo 2, 10 and 18; for Moho re-derive
+  them on the pad-aligned cadence first, since the model's Moho windows are not the loop's) asserting candidate 0 and an arrival inside the SOI.
 
 ### Step 3: read it in the game
 
@@ -265,7 +272,7 @@ check.
 Only if the owner wants the drawn transfer to carry the recorded burn's speed and accepts a
 moving arrival. It would be a pure helper behind `ReaimTofSearch` returning arrival candidates
 for a given v-infinity, found by bracketing over the tof with the owned Lambert solve (the test's
-`FixedVInfTofs` is that prototype; about 450 solves per window, once per window), gated to
+`FixedVInfTofs` is that prototype; about 500 to 530 solves per window, once per window), gated to
 eccentric targets and to shifts the cadence slack holds, with step 1 to 3 behaviour as the
 fallback. It needs the three loop-clock changes of section 4 first; those are the cost, not the
 search.
