@@ -52,6 +52,8 @@ Not released yet.
 
 - **A route from a depot that delivers at several stops now takes from the depot what every stop
   gets,** not only the first stop's cargo. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
+- **Docking several times at one station in a flight now makes one route stop** with the net cargo;
+  a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 
 ### Performance
 

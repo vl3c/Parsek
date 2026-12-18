@@ -54,17 +54,24 @@ namespace Parsek.Logistics
                 if (endIndex < 0)
                     return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                         TrimRefusal.EndWindowNotFound, tree, trim, default, logMode);
+                // The end is a stop, and a stop is a visit (todo A7): every dock of the
+                // end window's visit stays in the loop.
+                ResolveVisitSpan(ordered, tree, endIndex, out _, out int endLast);
                 if (kind == RouteStartKind.Stop)
                 {
                     int startIndex = IndexOfWindow(ordered, trim.Start.WindowId);
-                    if (startIndex >= 0 && endIndex <= startIndex)
-                        return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
-                            TrimRefusal.EndNotAfterStart, tree, trim, ordered[endIndex], logMode);
+                    if (startIndex >= 0)
+                    {
+                        ResolveVisitSpan(ordered, tree, startIndex, out _, out int startLast);
+                        if (endLast <= startLast)
+                            return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
+                                TrimRefusal.EndNotAfterStart, tree, trim, ordered[endIndex], logMode);
+                    }
                 }
                 // The loop ends at the end window's stop: later windows do not
                 // happen in it, exactly as if the flight had stopped there.
-                droppedAfterEnd = ordered.Count - 1 - endIndex;
-                ordered = ordered.GetRange(0, endIndex + 1);
+                droppedAfterEnd = ordered.Count - 1 - endLast;
+                ordered = ordered.GetRange(0, endLast + 1);
             }
 
             RouteAnalysisResult result;
@@ -142,14 +149,31 @@ namespace Parsek.Logistics
                 return TrimRefusal.EndStopDeliversNothing;
             if (!string.IsNullOrEmpty(trim?.EndWindowId))
             {
-                return string.Equals(lastId, trim.EndWindowId, StringComparison.Ordinal)
+                return StopHasWindow(last, trim.EndWindowId)
                     ? null
                     : TrimRefusal.EndStopDeliversNothing;
             }
             string flightLastId = ordered != null && ordered.Count > 0 ? ordered[ordered.Count - 1].Window?.WindowId : null;
-            if (!string.Equals(lastId, flightLastId, StringComparison.Ordinal))
+            if (!StopHasWindow(last, flightLastId))
                 derivedEndWindowId = lastId;
             return null;
+        }
+
+        /// <summary>True when <paramref name="windowId"/> is one of the stop's docks: its
+        /// first window or, for a visit of several docks (todo A7), any member.</summary>
+        internal static bool StopHasWindow(RouteAnalysisStop stop, string windowId)
+        {
+            if (stop == null || string.IsNullOrEmpty(windowId))
+                return false;
+            if (stop.MemberWindows != null)
+            {
+                for (int i = 0; i < stop.MemberWindows.Count; i++)
+                {
+                    if (string.Equals(stop.MemberWindows[i]?.WindowId, windowId, StringComparison.Ordinal))
+                        return true;
+                }
+            }
+            return string.Equals(stop.ConnectionWindow?.WindowId, windowId, StringComparison.Ordinal);
         }
 
         private static bool StopDelivers(RouteAnalysisStop stop)
@@ -209,7 +233,10 @@ namespace Parsek.Logistics
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.StartWindowNotDockingPort, tree, trim, start, logMode);
 
-            var slice = ordered.GetRange(startIndex, ordered.Count - startIndex);
+            // The start is a stop, and a stop is a visit (todo A7): the loop starts at the
+            // visit's LAST undock and the origin loads what all its docks loaded, net.
+            ResolveVisitSpan(ordered, tree, startIndex, out int visitFirst, out _);
+            var slice = ordered.GetRange(visitFirst, ordered.Count - visitFirst);
             RouteAnalysisResult reject = BuildWindowManifests(slice, logMode, out List<PerWindowManifests> built);
             if (reject != null)
                 return StampTrim(reject, trim);
@@ -220,36 +247,40 @@ namespace Parsek.Logistics
             if (reject != null)
                 return StampTrim(reject, trim);
 
-            RouteConnectionWindow w = built[0].Window;
+            List<PerWindowManifests> allVisits = MergeVisits(
+                built, GroupVisits(built, CollectVisitMining(tree, slice), logMode), logMode);
+            PerWindowManifests origin = allVisits[0];
+            RouteConnectionWindow w = VisitLastWindow(origin);
             if (double.IsNaN(w.UndockUT) || double.IsInfinity(w.UndockUT) || w.UndockUT < w.DockUT)
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.StartWindowMalformed, tree, trim, start, logMode);
-            if (built.Count < 2)
+            if (allVisits.Count < 2)
                 return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
                     TrimRefusal.NoLaterWindow, tree, trim, start, logMode);
-            var orderedWindows = new List<RouteConnectionWindow>(built.Count);
-            for (int i = 0; i < built.Count; i++)
-                orderedWindows.Add(built[i].Window);
+            var orderedWindows = new List<RouteConnectionWindow>(allVisits.Count);
+            orderedWindows.Add(w);
+            for (int i = 1; i < allVisits.Count; i++)
+                orderedWindows.Add(allVisits[i].Window);
             if (!IsSupportedMidTreeDockedOrigin(orderedWindows, hasTree: true))
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.StartOverlapsNextDock, tree, trim, start, logMode);
 
-            PerWindowManifests origin = built[0];
             bool originLoads = (origin.LoadResources != null && origin.LoadResources.Count > 0)
                 || (origin.LoadInventory != null && origin.LoadInventory.Count > 0);
             if (!originLoads)
                 return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
                     TrimRefusal.StartWindowNoLoad, tree, trim, start, logMode);
 
-            if (IsDefaultMidTreeOrigin(ordered, startIndex, originRec))
+            if (IsDefaultMidTreeOrigin(ordered, visitFirst, originRec))
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.StartIsDefaultOrigin, tree, trim, start, logMode);
 
-            reject = CheckWindowDirections(built, midTreeDockedOrigin: true, logMode);
+            List<PerWindowManifests> visits = DropEmptyVisits(allVisits, 1, logMode);
+            reject = CheckWindowDirections(allVisits, midTreeDockedOrigin: true, logMode);
             if (reject != null)
                 return StampTrim(reject, trim);
 
-            List<PerWindowManifests> later = built.GetRange(1, built.Count - 1);
+            List<PerWindowManifests> later = visits.GetRange(1, visits.Count - 1);
             HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<Dictionary<string, double>> harvestBefore = HarvestBeforeEachStop(
                 tree, CollectHarvestWindows(tree, carrierLine), carrierLine, later, ConnectionWindowsOf(built),
@@ -263,11 +294,11 @@ namespace Parsek.Logistics
             bool anyDelivery = false;
             bool anyStopElsewhere = false;
             RouteEndpoint originEndpoint = w.EndpointAtDock.Value;
-            for (int i = 1; i < built.Count; i++)
+            for (int i = 0; i < later.Count; i++)
             {
-                PerWindowManifests b = built[i];
-                Dictionary<string, double> delivery = clamp.Deliveries[i - 1];
-                List<InventoryPayloadItem> inventory = clamp.InventoryDeliveries[i - 1];
+                PerWindowManifests b = later[i];
+                Dictionary<string, double> delivery = clamp.Deliveries[i];
+                List<InventoryPayloadItem> inventory = clamp.InventoryDeliveries[i];
                 bool hasDelivery = delivery != null || inventory != null;
                 bool hasLoad = (b.LoadResources != null && b.LoadResources.Count > 0)
                     || (b.LoadInventory != null && b.LoadInventory.Count > 0);
@@ -292,7 +323,9 @@ namespace Parsek.Logistics
                         : null,
                     EndpointAtDock = endpoint,
                     DockUT = b.Window.DockUT,
-                    SourceRecording = b.Source
+                    SourceRecording = b.Source,
+                    MemberWindows = VisitWindows(b),
+                    MemberSources = VisitSources(b)
                 });
             }
 
@@ -309,8 +342,9 @@ namespace Parsek.Logistics
 
             RouteAnalysisStop anchor = stops[0];
             LogTrimVerdict(logMode, tree, trim, null,
-                $"eligible origin={origin.Source?.RecordingId ?? "<none>"} " +
+                $"eligible origin={VisitLastSource(origin)?.RecordingId ?? "<none>"} " +
                 $"originWindow={w.WindowId ?? "<none>"} " +
+                $"originDocks={(origin.Members?.Count ?? 1).ToString(CultureInfo.InvariantCulture)} " +
                 $"spanStartUT={w.UndockUT.ToString("R", CultureInfo.InvariantCulture)} " +
                 $"stops={stops.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"droppedStops={droppedStops.ToString(CultureInfo.InvariantCulture)} " +
@@ -333,9 +367,10 @@ namespace Parsek.Logistics
                 Stops = stops,
                 IsMidTreeDockedOrigin = true,
                 OriginConnectionWindow = w,
-                OriginSourceRecording = origin.Source,
+                OriginSourceRecording = VisitLastSource(origin),
+                OriginVisitWindows = VisitWindows(origin),
                 StartKind = RouteStartKind.Stop,
-                StartWindowId = w.WindowId,
+                StartWindowId = startWindowId,
                 EndWindowId = derivedEnd ?? (string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId),
                 EndWindowDerived = derivedEnd != null,
                 OriginDrawManifest = clamp.OriginDraw,

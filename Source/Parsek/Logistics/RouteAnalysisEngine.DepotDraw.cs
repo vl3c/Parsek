@@ -25,9 +25,13 @@ namespace Parsek.Logistics
         /// delivery draws on that pool first, then on what earlier stops loaded
         /// and later harvest, so cargo picked up at a stop (debited there) is
         /// not charged to the depot again unless the depot's own cargo ran out.
+        /// The stops are the visits (todo A7, <paramref name="visits"/>); the
+        /// physical windows (<paramref name="built"/>) only feed the carrier
+        /// line and the docked-mining filter.
         /// </summary>
         private static RouteProvenanceClampResult ComputeDefaultDepotDraw(
             List<PerWindowManifests> built,
+            List<PerWindowManifests> visits,
             int stopStartIndex,
             bool midTreeDockedOrigin,
             bool isHarvestOrigin,
@@ -36,7 +40,7 @@ namespace Parsek.Logistics
             RecordingTree tree,
             RouteAnalysisLogMode logMode)
         {
-            int stopCount = built.Count - stopStartIndex;
+            int stopCount = visits.Count - stopStartIndex;
             if (stopCount < 2 || isHarvestOrigin)
                 return null;
             bool dockedOrigin = midTreeDockedOrigin
@@ -44,10 +48,11 @@ namespace Parsek.Logistics
             if (!dockedOrigin)
                 return null;
 
-            List<PerWindowManifests> kept = built.GetRange(stopStartIndex, stopCount);
+            List<PerWindowManifests> kept = visits.GetRange(stopStartIndex, stopCount);
             RouteConnectionWindow first = kept[0].Window;
+            // A mid-tree origin is a visit too: its run starts at the visit's last undock.
             double harvestFromUT = midTreeDockedOrigin
-                ? built[0].Window.UndockUT
+                ? VisitLastWindow(visits[0]).UndockUT
                 : double.NegativeInfinity;
 
             List<Dictionary<string, double>> harvestBefore;

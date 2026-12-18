@@ -1,6 +1,10 @@
 # Plan: repeated docking at one supply route stop (todo ROUTES-FINISH-1-0-6 item A7)
 
-Status: analysis and plan, rev 1, 2026-12-17. NOT built. The four owner questions were answered on
+Status: analysis and plan, rev 1, 2026-12-17. PRs 0, 1, 2, 2b, 3 and 4 BUILT 2026-12-18 on branch
+`claude/project-thread-5g96ul-route-visits` (not flown; as built: `docs/parsek-logistics-supply-routes-design.md` 5.5.1). PR 5 (the
+fixture and lane) needs the PC; PR 6 is left to its own entry (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY).
+Not built from this plan: the fold of a re-dock into a START-DOCKED (M1) origin (it stays a stop at
+the depot, as before), and D6 (still untraced). The four owner questions were answered on
 2026-12-17 (section 7). The analysis was read on main `b7fad44`; nothing in it was run (see the
 evidence tags). A line number below is that commit's.
 

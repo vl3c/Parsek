@@ -288,6 +288,10 @@ The `CreateSplitBranch` block that completes a route window is also where a star
 
 Logging: `RouteOriginProof pair captured:` at start, `RouteOriginProof bound at undock:` (which half, why, the guid decision, the pickup delta) at the split, and `RouteOriginProof unbound:` with a reason on every path that does not produce an origin.
 
+### 6.6 Windows are per dock; stops are derived (todo ROUTES-FINISH-1-0-6 A7)
+
+Every dock opens its own window and every undock closes it, so a transport that docks, undocks and docks again at one vessel records two windows, on two recordings (the second dock is a two-parent Dock when the vessel is a background vessel of the tree). Nothing at capture time joins them. The route analysis groups consecutive windows at the same vessel into one visit (`Logistics/RouteVisits.cs`; design `docs/parsek-logistics-supply-routes-design.md` 5.5.1) and makes one stop of it with the net cargo, so the recording shape, the windows and the proof hashes stay as described above.
+
 ## 7. Concrete walkthrough: the 2026-05-18 dock-2 playtest
 
 Two rovers, both named "rover fuel transfer":
