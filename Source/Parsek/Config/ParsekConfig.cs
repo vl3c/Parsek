@@ -304,6 +304,16 @@ namespace Parsek
         internal const double HiddenGhostEventPrewarmLookaheadSeconds = 2.0;
 
         /// <summary>
+        /// Real seconds a ghost whose model the warp exemption kept loaded past the visual
+        /// range (<see cref="GhostPlaybackLogic.ShouldExemptFromZoneHide"/>) stays loaded,
+        /// hidden, once the exemption stops applying (warp back at 1x), instead of being
+        /// unloaded at once and rebuilt at the next warp. The held model is no more than
+        /// the warp itself kept loaded, so it raises no peak; a stretch at 1x longer than
+        /// this unloads it as before.
+        /// </summary>
+        internal const double WarpExemptGhostKeepLoadedSeconds = 300.0;
+
+        /// <summary>
         /// Initial post-activation window during which ghost visible frames
         /// may be clamped to avoid spawn-time pop. Keep this tight: wider
         /// clamping can fight chain rendering at optimizer splits.

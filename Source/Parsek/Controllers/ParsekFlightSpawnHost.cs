@@ -1250,7 +1250,7 @@ namespace Parsek
 
             TimeJumpManager.NotifyRecorder(host.recorder, currentUT, targetUT);
             // The engine playback loop handles the end spawn after the jump
-            TimeJumpManager.ExecuteJump(targetUT);
+            TimeJumpManager.ExecuteJump(targetUT, host.recorder, host.backgroundRecorder);
             host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();
             ArmSpawnWarpWatch(rec, targetUT);
         }
@@ -1389,7 +1389,7 @@ namespace Parsek
 
             TimeJumpManager.NotifyRecorder(host.recorder, currentUT, targetUT);
             // Epoch-shifted jump: preserves rendezvous geometry
-            TimeJumpManager.ExecuteJump(targetUT);
+            TimeJumpManager.ExecuteJump(targetUT, host.recorder, host.backgroundRecorder);
             host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();
 
             ParsekLog.ScreenMessage(
@@ -1673,7 +1673,7 @@ namespace Parsek
 
             TimeJumpManager.NotifyRecorder(host.recorder, currentUT, targetUT);
             // The engine playback loop handles the end spawns, as WarpToRecordingEnd does.
-            TimeJumpManager.ExecuteJump(targetUT);
+            TimeJumpManager.ExecuteJump(targetUT, host.recorder, host.backgroundRecorder);
             host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();
             return true;
         }

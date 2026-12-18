@@ -235,6 +235,11 @@ namespace Parsek
         // this state.
         public bool anchorRetiredThisFrame;
         internal bool positionedThisFrame;
+        /// <summary>Real time (Time.realtimeSinceStartup) of the last frame the warp exemption
+        /// lifted this state's visual-range hide; NaN when it never did. Read by the hidden-ghost
+        /// path to keep the model loaded for a while at 1x instead of rebuilding it at the next
+        /// warp (GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded).</summary>
+        internal float warpZoneExemptLastRealtime = float.NaN;
         public Transform cameraPivot; // child of ghost; centroid of active parts — camera targets this
         public Transform horizonProxy; // child of cameraPivot; horizon-aligned rotation for locked camera mode
         /// <summary>The successor state that took this state's ghost at a chain seam (todo

@@ -206,6 +206,7 @@ namespace Parsek
                             isWatchProtectedRecording, orbitTailPlayback)))
             {
                 shouldHideMesh = false;
+                GhostPlaybackEngine.NoteWarpZoneExemption(state);
                 ParsekLog.VerboseRateLimited("Zone", $"warp-zone-exempt-{recIdx}",
                     $"Ghost #{recIdx} \"{rec.VesselName}\" beyond visual range " +
                     $"({renderDistance.ToString("F0", CultureInfo.InvariantCulture)}m render distance) " +

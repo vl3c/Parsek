@@ -123,6 +123,7 @@ namespace Parsek.Tests
             { "distanceLodReduced", Decision.Carry },
             { "fidelityDisabledRenderers", Decision.Carry },
             { "simplified", Decision.Reset },
+            { "warpZoneExemptLastRealtime", Decision.Reset },
             { "deferVisibilityUntilPlaybackSync", Decision.Derive },
             { "anchorRetiredThisFrame", Decision.Derive },
             { "positionedThisFrame", Decision.Derive },

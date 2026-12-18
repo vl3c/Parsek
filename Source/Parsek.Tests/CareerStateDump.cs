@@ -34,6 +34,16 @@ namespace Parsek.Tests
             return lines;
         }
 
+        /// <summary>The crew module's part of <see cref="Capture"/>: what a recalculation left
+        /// in the kerbals module, as sorted lines.</summary>
+        internal static List<string> CaptureKerbals()
+        {
+            var lines = new List<string>();
+            Write(lines, new HashSet<object>(new ByReference()), "kerbals", LedgerOrchestrator.Kerbals);
+            lines.Sort(StringComparer.Ordinal);
+            return lines;
+        }
+
         /// <summary>The lines only one side has, "- " for before and "+ " for after.</summary>
         internal static List<string> Diff(IReadOnlyCollection<string> before, IReadOnlyCollection<string> after)
         {
@@ -58,6 +68,13 @@ namespace Parsek.Tests
             if (value is Recording rec)
             {
                 lines.Add(path + " = recording " + rec.RecordingId);
+                return;
+            }
+            // A memo of what the snapshots say, checked on every read: no answer depends on
+            // what it holds, and its weak table's layout follows object hash codes.
+            if (value is RecordingCrewNameCache)
+            {
+                lines.Add(path + " = crew name cache");
                 return;
             }
             if (value is ConfigNode node)

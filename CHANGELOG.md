@@ -24,6 +24,8 @@ Not released yet.
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
 - **Ghost orbits in the map view and the Tracking Station no longer show Ap, Pe, AN and DN
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
+- **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
+  longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
@@ -35,8 +37,12 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Fewer hitches with the Missions window open:** a mission is worked out again only when
+  something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list; saves from 1.0.5 keep it. (SWITCH-LINK-LOST-AT-COMMIT)
+- **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
+  on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 
 ### Space Center and career
 

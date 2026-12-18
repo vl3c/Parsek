@@ -280,7 +280,7 @@ members = [
 "Parsek.TestCommands.ParsekTestCommandAddon::ReadNearestOtherLoadedVesselMetres(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.Eva.cs:393" }
 "Parsek.TestCommands.ParsekTestCommandAddon::ReadRenameIdentity(Vessel,int32&,Parsek.VesselNameDecision&)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.RenameVessel.cs:190" }
 "Parsek.TestCommands.ParsekTestCommandAddon::TrackingStationRecoverImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.TrackingStationRecover.cs:61" }
-"Parsek.TimeJumpManager::CaptureOrbitalStates()" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.cs:489" }
+"Parsek.TimeJumpManager::CaptureOrbitalStates(CelestialBody,Parsek.EpochShiftFrameOutcome&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.cs:489; the rotating-frame pack (todo ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP) packs only a vessel in physics, and the drone is always packed, so it is never packed here" }
 "Parsek.TimeJumpManager::CollectDestinationOthers(System.Collections.Generic.List`1<Parsek.PlacementMember>,CelestialBody,float64)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.Placement.cs:776" }
 "Parsek.TimeJumpManager::CollectGroup(Vessel,Parsek.Recording,System.Collections.Generic.List`1<Parsek.PlacementMember>,bool&,string&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.Placement.cs:713" }
 "Parsek.TimeJumpManager::PutLoadedVesselsOnRails()" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.cs:572" }
