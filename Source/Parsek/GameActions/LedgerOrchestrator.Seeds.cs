@@ -268,13 +268,13 @@ namespace Parsek
                 case FundsSeedDecision.AlreadySeeded:
                     return true;
                 case FundsSeedDecision.SeedFromBaseline:
-                    Ledger.SeedInitialFunds(initialBaseline.funds);
+                    Ledger.SeedInitialFunds(initialBaseline.funds, ReadParsekStartClockUT());
                     return true;
                 case FundsSeedDecision.SeedFromLivePool:
-                    Ledger.SeedInitialFunds(probe.Funds);
+                    Ledger.SeedInitialFunds(probe.Funds, ReadParsekStartClockUT());
                     return true;
                 case FundsSeedDecision.SeedConfirmedZero:
-                    Ledger.SeedConfirmedZeroFunds();
+                    Ledger.SeedConfirmedZeroFunds(ReadParsekStartClockUT());
                     return true;
                 default:
                     ParsekLog.Verbose(Tag,
@@ -316,7 +316,7 @@ namespace Parsek
             {
                 if (initialBaseline.IsScienceKnown(ExpectedCurrencySingletonsForBaseline()))
                 {
-                    Ledger.SeedInitialScience((float)initialBaseline.science);
+                    Ledger.SeedInitialScience((float)initialBaseline.science, ReadParsekStartClockUT());
                     return true;
                 }
 
@@ -352,13 +352,13 @@ namespace Parsek
                     return false;
                 }
 
-                Ledger.SeedInitialScience(0f);
+                Ledger.SeedInitialScience(0f, ReadParsekStartClockUT());
                 ParsekLog.Verbose(Tag,
                     "SeedInitialScience: seeded a loaded zero pool (no baseline, no science history)");
                 return true;
             }
 
-            Ledger.SeedInitialScience(probe.Science);
+            Ledger.SeedInitialScience(probe.Science, ReadParsekStartClockUT());
             return true;
         }
 
@@ -392,7 +392,8 @@ namespace Parsek
                 if (initialBaseline.IsReputationKnown(ExpectedCurrencySingletonsForBaseline()))
                 {
                     // A career-start value: it predates every flight this commit files.
-                    Ledger.SeedInitialReputation(initialBaseline.reputation);
+                    Ledger.SeedInitialReputation(initialBaseline.reputation,
+                        parsekStartUT: ReadParsekStartClockUT());
                     origin = ReputationSeedOrigin.CreatedThisCommitFromCareerBaseline;
                     RestampInsideSeedRowsAgainstCareerStartSeed(origin);
                     return true;
@@ -517,10 +518,11 @@ namespace Parsek
             // QUICKLOAD-REPUTATION-WALK-TWICE-LIVE, QL-2 / QL-2b).
             List<string> uncommitted = null;
             double captureUT = double.NaN;
+            double parsekStartUT = ReadParsekStartClockUT();
             if (TryReadUncommittedRecordingsAtSeedCapture(out uncommitted, out captureUT))
-                Ledger.SeedInitialReputation(repProbe.ReputationValue, uncommitted, captureUT);
+                Ledger.SeedInitialReputation(repProbe.ReputationValue, uncommitted, captureUT, parsekStartUT);
             else
-                Ledger.SeedInitialReputation(repProbe.ReputationValue);
+                Ledger.SeedInitialReputation(repProbe.ReputationValue, parsekStartUT: parsekStartUT);
         }
 
         /// <summary>
@@ -562,6 +564,36 @@ namespace Parsek
                 return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// The game UT a seed created now records as <see cref="GameAction.ParsekStartUT"/>:
+        /// the clock <see cref="ResolveSeedCaptureUT"/> picks (the loaded save's own clock
+        /// during OnLoad, else the live one). NaN when it cannot be read, and the seed then
+        /// records none (the Timeline shows it as a career-start seed).
+        /// </summary>
+        internal static double ReadParsekStartClockUT()
+        {
+            try
+            {
+                return ReadParsekStartClockUTCore();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose(Tag,
+                    "ReadParsekStartClockUT: clock unreadable (" + ex.GetType().Name + "); the seed records no start UT");
+                return double.NaN;
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadParsekStartClockUTCore()
+        {
+            bool inLoad = ParsekScenario.IsOnLoadInProgress;
+            return ResolveSeedCaptureUT(
+                inLoad, inLoad ? ReadLoadedFlightStateUT() : double.NaN,
+                inLoad ? double.NaN : GetRawClockUT());
         }
 
         private static double ReadLoadedFlightStateUT()

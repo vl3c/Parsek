@@ -1107,6 +1107,11 @@ namespace Parsek
             int contractNamedFromAccept = 0;
             int contractNamedFromType = 0;
             int contractNamedFromId = 0;
+            int parsekStartRows = 0;
+            // A career Parsek joined mid-way shows its seed rows at the install moment, as
+            // "When Parsek started: ..." (display only: the rows keep ledger UT 0).
+            double parsekStartUT = ParsekStartMoment.ResolveStartUT(ledgerActions);
+            bool midCareerStart = ParsekStartMoment.IsMidCareerStart(parsekStartUT);
             // One counter per TimelineCareerCategory value (None included), summarised once.
             var categoryCounts = new int[TimelineCareerCategories.Ordered.Length + 1];
             // Outcome rows converted before they carried their own title (and rows whose
@@ -1222,8 +1227,14 @@ namespace Parsek
                     }
                 }
 
+                bool isParsekStartRow = midCareerStart && IsInitialResourceSeed(action.Type);
                 string displayText;
-                if (isCheatCurrency)
+                if (isParsekStartRow)
+                {
+                    displayText = TimelineEntryDisplay.GetParsekStartText(action);
+                    parsekStartRows++;
+                }
+                else if (isCheatCurrency)
                 {
                     displayText = TimelineEntryDisplay.GetCheatText(new[] { action });
                 }
@@ -1260,7 +1271,7 @@ namespace Parsek
 
                 entries.Add(new TimelineEntry
                 {
-                    UT = action.UT,
+                    UT = isParsekStartRow ? parsekStartUT : action.UT,
                     Type = entryType,
                     DisplayText = displayText,
                     Source = TimelineSource.GameAction,
@@ -1285,6 +1296,11 @@ namespace Parsek
                 });
                 count++;
             }
+
+            if (parsekStartRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Showed {parsekStartRows.ToString(IC)} seed row(s) at the Parsek start " +
+                    $"ut={parsekStartUT.ToString("R", IC)} (mid-career install)");
 
             if (evaReassignSkipped > 0)
                 ParsekLog.Verbose("Timeline",

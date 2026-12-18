@@ -110,6 +110,38 @@ namespace Parsek
             return true;
         }
 
+        // Save-level fact persisted beside the actions, with the same lifetime as the
+        // progress seed: replaced by a load and by ResetForTesting, kept by Clear().
+        private static PreLedgerContractAdoption contractAdoption = PreLedgerContractAdoption.NotCaptured;
+
+        /// <summary>
+        /// Whether the contracts Active at install have been adopted for this save (see
+        /// <see cref="PreLedgerContractAdoption"/>).
+        /// </summary>
+        internal static PreLedgerContractAdoption ContractAdoption => contractAdoption;
+
+        /// <summary>
+        /// Records that the install-time contract adoption ran. Once per save: a second
+        /// marker is refused. Returns true when installed.
+        /// </summary>
+        internal static bool TrySetContractAdoption(PreLedgerContractAdoption marker)
+        {
+            if (marker == null || !marker.Captured)
+            {
+                ParsekLog.Warn("Ledger", "TrySetContractAdoption: refusing a null or not-captured marker");
+                return false;
+            }
+            if (contractAdoption.Captured)
+            {
+                ParsekLog.Verbose("Ledger",
+                    $"TrySetContractAdoption: already captured ({contractAdoption.FormatSummary()}), " +
+                    $"ignoring ({marker.FormatSummary()})");
+                return false;
+            }
+            contractAdoption = marker;
+            return true;
+        }
+
         // Phase 2 (Rewind-to-Staging): state-version counter consumed by
         // <see cref="EffectiveState"/> to invalidate the ELS cache. Bumped
         // whenever <see cref="actions"/> mutates.
@@ -780,6 +812,7 @@ namespace Parsek
             // Additive child node: a build that predates it reads only GAME_ACTION
             // nodes, so the ledger version does not change.
             progressSeed.SerializeInto(root);
+            contractAdoption.SerializeInto(root);
             // Additive keys (design 3.15 step 5): the take-back era and the timeline breaks.
             StockShadowTakeBack.SaveInto(root);
             // Additive keys: when the allow-negative-currency setting changed.
@@ -840,6 +873,7 @@ namespace Parsek
             unreadableActionNodes = new List<ConfigNode>();
             heldUnreadableLedgerNode = null;
             progressSeed = PreLedgerProgressSeed.NotCaptured;
+            contractAdoption = PreLedgerContractAdoption.NotCaptured;
             StockShadowTakeBack.LoadFrom(null, "failed-load");
             CareerSettingsLock.LoadFrom(null, "failed-load");
             BumpStateVersion();
@@ -1043,6 +1077,12 @@ namespace Parsek
             unreadableActionNodes = newUnreadable;
             LoadFaultAfterRowsForTesting?.Invoke(loaded);
             progressSeed = PreLedgerProgressSeed.LoadFrom(loaded, out int seedMalformed);
+            contractAdoption = PreLedgerContractAdoption.LoadFrom(loaded, out int adoptionMalformed);
+            if (adoptionMalformed > 0)
+                ParsekLog.Warn("Ledger",
+                    $"Contract adoption marker in '{sourceLabel}' had " +
+                    $"{adoptionMalformed.ToString(CultureInfo.InvariantCulture)} unreadable value(s); " +
+                    $"marker={contractAdoption.FormatSummary()}");
             StockShadowTakeBack.LoadFrom(loaded, sourceLabel);
             CareerSettingsLock.LoadFrom(loaded, sourceLabel);
             BumpStateVersion();
@@ -1330,12 +1370,27 @@ namespace Parsek
         // Seeding
         // ================================================================
 
+        private static string FormatParsekStartSuffix(double parsekStartUT)
+        {
+            return double.IsNaN(parsekStartUT)
+                ? ""
+                : ", parsekStartUT=" + parsekStartUT.ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>A finite, non-negative seed start UT, else NaN (none recorded).</summary>
+        internal static double SanitizeParsekStartUT(double ut)
+        {
+            return double.IsNaN(ut) || double.IsInfinity(ut) || ut < 0.0 ? double.NaN : ut;
+        }
+
         /// <summary>
         /// Creates a FundsInitial action if none exists in the current ledger.
         /// Called once when Parsek first initializes on a career save.
         /// The seed is immutable — subsequent calls are no-ops.
         /// </summary>
-        internal static void SeedInitialFunds(double initialFunds)
+        /// <param name="parsekStartUT">The game UT of this first read (<see cref="GameAction.ParsekStartUT"/>);
+        /// NaN records none.</param>
+        internal static void SeedInitialFunds(double initialFunds, double parsekStartUT = double.NaN)
         {
             // Check if a FundsInitial action already exists
             for (int i = 0; i < actions.Count; i++)
@@ -1385,13 +1440,15 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.FundsInitial,
-                InitialFunds = (float)initialFunds
+                InitialFunds = (float)initialFunds,
+                ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             };
 
             actions.Add(seed);
             BumpStateVersion();
             ParsekLog.Info("Ledger",
-                $"Seeded initial funds: amount={initialFunds.ToString("R", CultureInfo.InvariantCulture)}, total={actions.Count}");
+                $"Seeded initial funds: amount={initialFunds.ToString("R", CultureInfo.InvariantCulture)}, total={actions.Count}" +
+                FormatParsekStartSuffix(seed.ParsekStartUT));
         }
 
         /// <summary>
@@ -1400,7 +1457,7 @@ namespace Parsek
         /// history in the ledger (KSP-SETTINGS-AUDIT S4, a StartingFunds = 0 career). A
         /// non-zero seed is left untouched.
         /// </summary>
-        internal static void SeedConfirmedZeroFunds()
+        internal static void SeedConfirmedZeroFunds(double parsekStartUT = double.NaN)
         {
             for (int i = 0; i < actions.Count; i++)
             {
@@ -1430,12 +1487,13 @@ namespace Parsek
                 UT = 0.0,
                 Type = GameActionType.FundsInitial,
                 InitialFunds = 0f,
-                InitialFundsConfirmedZero = true
+                InitialFundsConfirmedZero = true,
+                ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             });
             BumpStateVersion();
             ParsekLog.Info("Ledger",
                 $"Seeded initial funds: amount=0 confirmedZero=True (Funding loaded at 0, no funds history), " +
-                $"total={actions.Count}");
+                $"total={actions.Count}" + FormatParsekStartSuffix(SanitizeParsekStartUT(parsekStartUT)));
         }
 
         /// <summary>
@@ -1451,7 +1509,7 @@ namespace Parsek
         /// reintroduce the regression. A second call with any value logs a
         /// WARN and returns without mutation.
         /// </summary>
-        internal static void SeedInitialScience(float initialScience)
+        internal static void SeedInitialScience(float initialScience, double parsekStartUT = double.NaN)
         {
             for (int i = 0; i < actions.Count; i++)
             {
@@ -1469,13 +1527,15 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.ScienceInitial,
-                InitialScience = initialScience
+                InitialScience = initialScience,
+                ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             };
 
             actions.Add(seed);
             BumpStateVersion();
             ParsekLog.Info("Ledger",
-                $"Seeded initial science: amount={initialScience.ToString("R", CultureInfo.InvariantCulture)}, total={actions.Count}");
+                $"Seeded initial science: amount={initialScience.ToString("R", CultureInfo.InvariantCulture)}, total={actions.Count}" +
+                FormatParsekStartSuffix(seed.ParsekStartUT));
         }
 
         /// <summary>
@@ -1496,10 +1556,13 @@ namespace Parsek
         /// <see cref="GameAction.SeedPendingRecordingIds"/>); null or empty records none.</param>
         /// <param name="captureUT">The game UT of that read; used only with
         /// <paramref name="pendingRecordingIds"/>.</param>
+        /// <param name="parsekStartUT">The game UT of this first read (<see cref="GameAction.ParsekStartUT"/>);
+        /// NaN records none.</param>
         internal static void SeedInitialReputation(
             float initialReputation,
             IList<string> pendingRecordingIds = null,
-            double captureUT = double.NaN)
+            double captureUT = double.NaN,
+            double parsekStartUT = double.NaN)
         {
             for (int i = 0; i < actions.Count; i++)
             {
@@ -1517,7 +1580,8 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.ReputationInitial,
-                InitialReputation = initialReputation
+                InitialReputation = initialReputation,
+                ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             };
             bool recordsPending = pendingRecordingIds != null && pendingRecordingIds.Count > 0
                 && !double.IsNaN(captureUT) && !double.IsInfinity(captureUT);
@@ -1534,7 +1598,8 @@ namespace Parsek
                 (recordsPending
                     ? $", uncommittedRecordings={seed.SeedPendingRecordingIds.Count.ToString(CultureInfo.InvariantCulture)} " +
                       $"captureUT={captureUT.ToString("R", CultureInfo.InvariantCulture)}"
-                    : ""));
+                    : "") +
+                FormatParsekStartSuffix(seed.ParsekStartUT));
         }
 
         /// <summary>
@@ -1578,6 +1643,7 @@ namespace Parsek
             unreadableActionNodes = new List<ConfigNode>();
             heldUnreadableLedgerNode = null;
             progressSeed = PreLedgerProgressSeed.NotCaptured;
+            contractAdoption = PreLedgerContractAdoption.NotCaptured;
             LoadFaultAfterRowsForTesting = null;
             BumpStateVersion();
             CaptureSequence.ResetForTesting();

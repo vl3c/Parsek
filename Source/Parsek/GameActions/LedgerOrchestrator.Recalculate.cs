@@ -694,6 +694,11 @@ namespace Parsek
             EnsurePreLedgerProgressSeed();
             milestonesModule.SetPreLedgerProgressSeed(Ledger.ProgressSeed);
 
+            // For contracts: adopt (once per save) the contracts Active at install, before
+            // this walk builds the active set the contract patch keeps. Until it runs the
+            // patch removes no Active contract.
+            EnsurePreLedgerContractAdoption(false, out _);
+
             // End-state population safety net: catch recordings with unpopulated end states
             PopulateUnpopulatedCrewEndStates();
         }

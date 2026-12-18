@@ -524,6 +524,43 @@ namespace Parsek
 
 
         /// <summary>
+        /// Display text of a seed row on a career Parsek joined mid-way, shown at the install
+        /// moment: <c>When Parsek started: 1.52m funds</c> (science, reputation alike), the
+        /// amount in the Timeline's compact number form. Empty for a non-seed row.
+        /// </summary>
+        internal static string GetParsekStartText(GameAction seed)
+        {
+            if (seed == null)
+                return "";
+            switch (seed.Type)
+            {
+                case GameActionType.FundsInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialFunds) + " funds";
+                case GameActionType.ScienceInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialScience) + " science";
+                case GameActionType.ReputationInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialReputation) + " reputation";
+                default:
+                    return "";
+            }
+        }
+
+        /// <summary>
+        /// The compact Timeline number (<see cref="TimelineResourceColumns.FormatCompact"/>)
+        /// with its sign: a career can hold negative funds or reputation at install, which the
+        /// column form (floored at 0) would hide.
+        /// </summary>
+        internal static string FormatParsekStartAmount(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                return "0";
+            if (value >= 0)
+                return TimelineResourceColumns.FormatCompact(value);
+            string magnitude = TimelineResourceColumns.FormatCompact(-value);
+            return magnitude == "0" ? "0" : "-" + magnitude;
+        }
+
+        /// <summary>
         /// Display text for a game action timeline entry.
         /// Custom handling for science subjects (humanized), kerbal assignments (with vessel),
         /// ScienceInitial, and ReputationInitial. All others delegate to GameActionDisplay.

@@ -379,6 +379,7 @@ Build -5000                                          - vessel build cost
 Assign: Jeb (Pilot) on Kerbal X                     - crew with vessel
 Activate: Aggressive Negotiations (25% Funds->Rep)   - full strategy name
 Starting funds: 25000                                - career seed
+When Parsek started: 1.52m funds                     - career seed, mid-career install
 Cheat: +100000 funds +100 sci +10 rep                - a run of cheats (pink, section 4.4)
 Flag: Mun Base planted by Jebediah Kerman on Mun     - flag plant (Details only)
 Contract objective done: Ferry two tourists ... +1950 funds (x2)  - identical same-time rows, drawn once
@@ -388,6 +389,13 @@ The Launch row of a tree root names the mission ahead of the ship when the missi
 name differs from the vessel name (owner ruling 2026-12-04: a mission is a flight, a vessel is a
 ship, and a mission rename never renames a ship); EVA, separation, spawn and crew rows keep the
 ship name. Contract `docs/dev/design-vessel-and-mission-names.md` section 7.10.
+
+On a career Parsek joined mid-way (the seed rows' install moment is at least one Kerbin day past
+UT 0) the three seed rows are drawn at the install moment, not at Y1 D1, and read
+`When Parsek started: <amount> funds` (science, reputation), the amount in the compact column
+form with its sign; the contracts Active at install, adopted then as Space Center accepts, follow
+them at the same moment. The ledger rows keep UT 0. Contract
+`docs/parsek-game-actions-and-resources-recorder-design.md` section 4.5.
 
 A contract fail row reads `Expired: <name>` when it lands at or after the deadline of the
 accept it closes, else `Fail: <name>`. A facility destruction or repair names the facility,

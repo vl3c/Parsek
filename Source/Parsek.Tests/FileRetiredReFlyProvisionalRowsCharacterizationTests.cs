@@ -592,6 +592,7 @@ namespace Parsek.Tests
             "log [Parsek][INFO][LedgerOrchestrator] Initialized: 8 modules registered",
             "log [Parsek][INFO][GameStateEventConverter] ConvertEvents: converted=1, skipped=0, outOfRange=0, total=1, recordingId=(none), skippedByType=(none)",
             "log [Parsek][INFO][GameStateEventConverter] ConvertScienceSubjects: converted=1 from 1 subjects, recordingId=(none), tagged=0, untaggedInWindow=1, skippedCrossRecording=0, skippedOutsideWindow=0, captureIdentified=1, captureDated=1, endAnchored=0, afterWindowDated=0",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] ReadParsekStartClockUT: clock unreadable (NullReferenceException); the seed records no start UT",
             "log [Parsek][INFO][Ledger] Seeded initial reputation: amount=42.5, total=1",
             "log [Parsek][INFO][LedgerOrchestrator] Reputation seed stamp: 1 row(s) stamped insideRepSeed=True (0 already stamped) for retired-refly-provisional=rec-prov - repSeedOrigin=CreatedThisCommitFromLivePool",
             "log [Parsek][VERBOSE][Ledger] AddActions batch: added=2, writer=StockApplied, total=3",
