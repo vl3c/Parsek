@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 398
+bound = 396
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -219,8 +219,6 @@ keys = [
     "Parsek.Logistics.RouteAnalysisEngine::ComputeFlowClosure(System.Collections.Generic.Dictionary`2<string,float64>,System.Collections.Generic.List`1<System.Collections.Generic.Dictionary`2<string,float64>>,System.Collections.Generic.Dictionary`2<string,float64>,System.Collections.Generic.List`1<System.Collections.Generic.Dictionary`2<string,float64>>,System.Collections.Generic.Dictionary`2<string,float64>)",
     "Parsek.Logistics.RouteAnalysisEngine::HasResourcePickup(Parsek.RouteConnectionWindow,string&)",
     "Parsek.Logistics.RouteAnalysisEngine::IsIgnoredResource(string)",
-    "Parsek.Logistics.RouteCreationFormatters::BuildSummaryBlock(Parsek.Logistics.RouteAnalysisResult,Parsek.RecordingTree,System.Func`2<string,string>,string)",
-    "Parsek.Logistics.RouteCreationFormatters::FormatRejectMessage(Parsek.Logistics.RouteAnalysisStatus)",
     "Parsek.Logistics.RouteEndpointPartScope::SelectOwnParts(System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.RouteEndpointPartScope/PartRecord>,System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.RouteEndpointPartScope/DockNodeRecord>,uint32,System.Collections.Generic.ICollection`1<uint32>,Parsek.Logistics.RouteEndpointPartScope/Outcome&,int32&,int32&)",
     "Parsek.Logistics.RouteEndpointResolver::ResolveEndpointStepPure(bool,bool,bool,bool,bool,bool)",
     "Parsek.Logistics.RouteEndpointResolver::TrySurfaceFallbackPure(Vector3d,string,System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.RouteEndpointResolver/SurfaceVesselSnapshot>,System.Collections.Generic.HashSet`1<uint32>,float64,Vessel&,uint32&,string&)",
