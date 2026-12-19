@@ -130,10 +130,16 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 
 | Task | Content | Waits on | State |
 |---|---|---|---|
-| T4.1 | Todo D1: Fable final review of the whole trim build (`plan-route-loop-start-choice.md` R8 / Step F); fixes it finds become tasks here; it also settles the trim plan's two open points (its section 3: the PadAlignLaunch day snap, a Default-start END at a pickup-only stop). | nothing | not started |
+| ~~T4.1~~ | Todo D1: Fable final review of the whole trim build (`plan-route-loop-start-choice.md` R8 / Step F); fixes it finds become tasks here; it also settles the trim plan's two open points (its section 3: the PadAlignLaunch day snap, a Default-start END at a pickup-only stop). | nothing | done: the review ran 2026-12-19; its findings are T4.1a to T4.1d and T4.5 below, the day snap moved under F2 (T4.1e); how an untrimmed route picks its end (the pickup-only END) stays an owner question, untouched by T4.1b |
+| T4.1a | Converter output delivered free: cargo a transport's converter made from an input it carried is delivered with no charge for the input. Owner card asked 2026-12-19; recommended: charge the converted input. | the owner's answer | owner question |
+| ~~T4.1b~~ | Review D-2: a row's start probe ended at the flight's last stop and the selection refused on it whatever end was ticked (a stop or mining start before a last stop that only loads). Todo D8. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
+| ~~T4.1c~~ | Review D-3 (Apply live on a choice that settles to the current trim, writing a history row) and D-4 (the last hold kept across a trim). Todo D9, D10. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
+| T4.1d | The trim plan's T3 dry build of the loop unit in `Preview` for non-Default choices (`plan-route-loop-start-choice.md` section 3), never built: a trim whose loop unit cannot be built (an inter-body route starting in a parking orbit) is not refused by the preview. | nothing | not built |
+| T4.1e | The PadAlignLaunch day snap for orbit starts (the trim plan's section 3 open point), moved under F2 (destination lock, `plan-route-destination-lock.md`). | F2 | moved to F2 |
 | T4.2 | Plan the trimmed-only candidates (a flight that qualifies as a route only once trimmed, C5): an Opus proposal, a Fable review, owner questions if any, then the build as T4.2b. | T4.1 | no plan |
 | T4.3 | Todo D3: `ApplyCapturedLogisticsMetadataToRecording` replaces a row's harvest window list when a recorder resumes it (code read): characterize, then fix. | nothing | not started |
 | T4.4 | Todo D5: delete `RouteCreationFormatters.BuildSummaryBlock` and the one-argument `FormatRejectMessage` with their tests (the two-argument one is live). | nothing | not started |
+| ~~T4.5~~ | `ParsekScenario.TrimRecordingPastUT` (the quickload-resume trim) did not trim `RouteHarvestWindows`, so mining from the abandoned future stayed on the row and, since PR #3318 merges a resumed recorder's windows into it, would be credited (follow-up of #3318). Todo D11. | #3318 | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 
 ## 6. F6 Route bugs
 
