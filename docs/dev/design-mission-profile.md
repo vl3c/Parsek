@@ -1366,8 +1366,10 @@ that builder uses:
 - A line's recordings are the legs its row's composition run walked (`MissionCompositionNode.RunLegIds`)
   that the row's own intervals overlap. A Dock / Board merged piece belongs to the run that reached it
   first, so the other parent's line ends at the merge (a kerbal's line with a `Boarded` anchor, a
-  docked-in ship's line at its dock) even though its last recording runs on a little past the branch
-  point (the boarding animation; lanes MRW-7 / MRW-12, todo PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL).
+  docked-in ship's line at its dock) even though its last recording can run on past the branch
+  point (lanes MRW-7 / MRW-12, todo PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL: a recording made before
+  todo BOARD-POINT-AT-STALE-SAMPLE put the Board / Dock point at the boarding kerbal's last sample,
+  seconds before he boarded; a new merge point sits at the board itself).
   The line that reached it first continues through the merge, as its Missions row does: usually the
   boarded or docked-to vessel's, and the kerbal's own when his run is walked before that vessel's (one
   `Profile line stops at a merge:` Verbose line per piece left, and `mergedPiecesLeft=` on the build
