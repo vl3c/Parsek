@@ -71,6 +71,8 @@ Not released yet.
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
+- **A kerbal who stood still before boarding no longer stays reserved after the ship is recovered,**
+  and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 
 ### Rewind
 
