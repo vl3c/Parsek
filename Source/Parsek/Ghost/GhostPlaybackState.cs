@@ -85,6 +85,9 @@ namespace Parsek
         // tree and attach nodes, read on the first recorded joint break only; the last decouple
         // burst drawn, so an omni decoupler's several joints burst once.
         internal ConfigNode decoupleSnapshot;
+        // The root part pid of decoupleSnapshot (0 = none or unreadable): a Decoupled event on it
+        // is a false joint break and must not hide the whole ghost (RootPartDecouple).
+        internal uint decoupleSnapshotRootPid;
         internal GhostDecoupleTopology decoupleTopology;
         internal uint lastDecoupleBurstPid;
         internal double lastDecoupleBurstUT = double.NaN;
@@ -322,6 +325,7 @@ namespace Parsek
         internal void SetDecoupleSnapshot(ConfigNode snapshot)
         {
             decoupleSnapshot = snapshot;
+            decoupleSnapshotRootPid = RootPartDecouple.ReadSnapshotRootPartPid(snapshot);
             decoupleTopology = null;
             lastDecoupleBurstPid = 0;
             lastDecoupleBurstUT = double.NaN;

@@ -827,8 +827,24 @@ namespace Parsek
                 foreach (Recording r in ctx.Line.Pieces)
                 {
                     if (r?.PartEvents == null) continue;
+                    uint rootPid = 0u;
+                    bool rootPidRead = false;
                     foreach (PartEvent e in r.PartEvents)
-                        if (IsThrustEvent(e.eventType)) ctx.ThrustEventUTs.Add(e.ut);
+                    {
+                        if (!IsThrustEvent(e.eventType)) continue;
+                        // A Decoupled event on the root part is a false joint break: nothing
+                        // separated, so it gives the coast no impulse (RootPartDecouple).
+                        if (e.eventType == PartEventType.Decoupled)
+                        {
+                            if (!rootPidRead)
+                            {
+                                rootPid = RootPartDecouple.ReadRecordingRootPartPid(r);
+                                rootPidRead = true;
+                            }
+                            if (RootPartDecouple.IsRootPartDecoupled(e, rootPid)) continue;
+                        }
+                        ctx.ThrustEventUTs.Add(e.ut);
+                    }
                 }
                 ctx.ThrustEventUTs.Sort();
             }

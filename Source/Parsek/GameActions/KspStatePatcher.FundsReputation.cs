@@ -292,7 +292,9 @@ namespace Parsek
                 currentRep, targetRep, authoritativeReduction: true);
             EmitStockPoolLeak("Reputation", measurement, runningRep, runningRep,
                 decision.EffectiveTargetRaw, "Kept your earned reputation",
-                "Held your reputation at the current value", perSubjectScienceNote: false);
+                "Held your reputation at the current value", perSubjectScienceNote: false,
+                curveRoundingTolerance: ResolveReputationCurveRoundingTolerance(
+                    measurement.SteppedAbsTotal, runningRep, currentRep));
 
             if (!decision.ShouldWrite)
             {

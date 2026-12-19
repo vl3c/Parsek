@@ -244,6 +244,17 @@ namespace Parsek
 
             uint vesselPid = joint.Child.vessel.persistentId;
 
+            // A break whose child is the vessel's root part is not a separation (see
+            // FlightRecorder.IsStructuralJointBreak): it must not emit a held piece's window,
+            // write a Decoupled event, name a split cause or schedule a split check. Before the
+            // window emit below because KSP re-cycles a fresh piece's autostruts right after
+            // it splits off.
+            if (joint.Child.parent == null)
+            {
+                LogBackgroundRootPartJointBreakSkip(joint, breakForce, vesselPid);
+                return;
+            }
+
             // A piece still held by an open separation window is not a background member
             // yet: emit that window now so the piece's own separation is recorded.
             if (!tree.BackgroundMap.ContainsKey(vesselPid))
@@ -272,7 +283,8 @@ namespace Parsek
 
             // Skip non-structural joint breaks (same logic as FlightRecorder)
             var childAttachJoint = joint.Child.attachJoint;
-            if (!FlightRecorder.IsStructuralJointBreak(joint == childAttachJoint, childAttachJoint != null))
+            if (!FlightRecorder.IsStructuralJointBreak(
+                    joint == childAttachJoint, childAttachJoint != null, childIsRootPart: false))
             {
                 ParsekLog.VerboseRateLimited("BgRecorder",
                     $"bg-joint-break-nonstructural-{joint.Child.persistentId}",
@@ -356,6 +368,25 @@ namespace Parsek
                     $"parentPid={vesselPid} branchUT={branchUT:F1} " +
                     $"preBreakVesselCount={snapshot.Count} cause={splitCause ?? "BROKE_OFF"}");
             }
+        }
+
+        /// <summary>
+        /// One Verbose line per skipped root-part joint break on a vessel this recorder tracks
+        /// (a background member or a piece an open separation window holds). A break on any
+        /// other vessel (the active one logs its own) is skipped silently.
+        /// </summary>
+        private void LogBackgroundRootPartJointBreakSkip(PartJoint joint, float breakForce, uint vesselPid)
+        {
+            uint holderPid;
+            bool controlled;
+            bool tracked = tree.BackgroundMap.ContainsKey(vesselPid)
+                || TryFindSeparationWindowHolding(vesselPid, out holderPid, out controlled);
+            if (!tracked) return;
+            ParsekLog.Verbose("BgRecorder",
+                $"OnBackgroundPartJointBreak: joint break on the vessel's root part " +
+                $"'{joint.Child.partInfo?.name}' pid={joint.Child.persistentId} vesselPid={vesselPid} " +
+                $"breakForce={breakForce.ToString("F1", CultureInfo.InvariantCulture)}, skipping " +
+                $"(reason=root-part: the root has no parent to separate from)");
         }
 
         #endregion

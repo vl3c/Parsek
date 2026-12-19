@@ -139,8 +139,10 @@ namespace Parsek.Tests
 
         /// <summary>Loads a committed fixture and builds its loop unit through the real builder.
         /// <paramref name="mutate"/>, when given, edits the committed list the builder reads
-        /// before the build.</summary>
-        internal static LoadedUnit BuildUnit(string fixture, Action<List<Recording>> mutate = null)
+        /// before the build. <paramref name="bodies"/>, when given, replaces the stock rotating
+        /// bodies (a test that needs a live station passes one that answers its vessel orbit).</summary>
+        internal static LoadedUnit BuildUnit(string fixture, Action<List<Recording>> mutate = null,
+            IBodyInfo bodies = null)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -157,7 +159,7 @@ namespace Parsek.Tests
                     LoopIntervalSeconds = 0.0,
                 };
                 if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
-                        mission, trees, committed, 30.0, new RotatingStockBodies(),
+                        mission, trees, committed, 30.0, bodies ?? new RotatingStockBodies(),
                         TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit))
                     continue;
                 if (unit.IsReaim)

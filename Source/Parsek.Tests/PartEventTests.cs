@@ -2572,7 +2572,7 @@ namespace Parsek.Tests
         {
             // Broken joint IS the attach joint → real structural separation
             bool result = FlightRecorder.IsStructuralJointBreak(
-                brokenJointIsAttachJoint: true, hasAttachJoint: true);
+                brokenJointIsAttachJoint: true, hasAttachJoint: true, childIsRootPart: false);
 
             Assert.True(result);
         }
@@ -2582,19 +2582,29 @@ namespace Parsek.Tests
         {
             // Broken joint is NOT the attach joint (e.g., wheel suspension) → not structural
             bool result = FlightRecorder.IsStructuralJointBreak(
-                brokenJointIsAttachJoint: false, hasAttachJoint: true);
+                brokenJointIsAttachJoint: false, hasAttachJoint: true, childIsRootPart: false);
 
             Assert.False(result);
         }
 
         [Fact]
-        public void IsStructuralJointBreak_NullAttachJoint_ReturnsTrue()
+        public void IsStructuralJointBreak_ParentedPartWithNoAttachJoint_ReturnsTrue()
         {
-            // Root part has no attach joint — any break is structural
+            // A physicsless part has a parent but no attach joint: any break is structural
             bool result = FlightRecorder.IsStructuralJointBreak(
-                brokenJointIsAttachJoint: false, hasAttachJoint: false);
+                brokenJointIsAttachJoint: false, hasAttachJoint: false, childIsRootPart: false);
 
             Assert.True(result);
+        }
+
+        [Fact]
+        public void IsStructuralJointBreak_RootPart_ReturnsFalse()
+        {
+            // The root's autostrut or same-vessel dock joint broke: the root cannot separate
+            bool result = FlightRecorder.IsStructuralJointBreak(
+                brokenJointIsAttachJoint: false, hasAttachJoint: false, childIsRootPart: true);
+
+            Assert.False(result);
         }
 
         #endregion

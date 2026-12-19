@@ -229,6 +229,8 @@ Tombstoning a credit is exactly the retroactive invalidation this section rules 
 | 3 | Fast-forward crosses a game action |
 | 4 | Save loaded (KSP load — Parsek rebuilds from save contents) |
 
+A live KSC or flight event written straight to the ledger (a science subject, a recovery payout, a hire, a contract action) recalculates too, at the event's UT (`LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent`). Inside one stock vessel recovery (`RecoveryDispatchScope`) those requests share one walk, run when the recovery closes: the last request's walk, after all the recovery's rows are in, which is the walk the per-request sequence ended with (`LiveRecalcBatch`, todo LEDGER-RECOVERY-RECALC-PER-SUBJECT). Any other walk inside the recovery runs the held one first (a clock advance before it expires the held-through floor), a load resets a batch left open, and a request walks at once while a once-per-save capture (the currency, progress and subject seeds, the contract adoption, an uninstall gap takeover) is still owed, so moving the walk never moves a capture.
+
 ### 3.7 Sort order for the unified walk
 
 All game actions across all resource modules are collected and sorted for the recalculation walk. The sort key is:
