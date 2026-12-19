@@ -43,7 +43,7 @@ KSP fires `GameEvents.onPartUndock(undockedPart)` where `undockedPart` is the do
 **Verified KSP event contract (decompiled `Part.Undock(DockedVesselInfo)`, KSP 1.12.5).** Inside one `Part.Undock()` call, in order:
 
 1. `GameEvents.onPartUndock.Fire(this)`: fired FIRST, exactly once, before any split work. The part still belongs to the combined vessel, so `undockedPart.vessel.persistentId == mergedPid` here. This is the only `onPartUndock.Fire` in the method; do not expect a second one.
-2. `attachJoint.DestroyJoint()`: synchronous; this is where the docking-port `onPartJointBreak` fires (consumed by `recorder.ConsumePendingJointBreakCheck()` so the within-segment PartDestroyed fallback does not also process the split).
+2. `attachJoint.DestroyJoint()`: synchronous; this is where the docking-port `onPartJointBreak` fires (consumed by `recorder.ConsumePendingJointBreakCheck()` so the within-segment PartDestroyed fallback does not also process the split). The same undock also releases autostrut joints whose child is the vessel's root part, which fire `onPartJointBreak` with force 0; both recorders skip a break on the root part, so it never names the split cause (a root break arriving first once made an undock read as DECOUPLE).
 3. The split: a new `Vessel` is created (`AddComponent<Vessel>()`, fresh `Guid`), parts are reparented and removed from the old vessel.
 4. `GameEvents.onVesselsUndocking.Fire(oldVessel, vessel)`: fired LAST, **unconditionally on every code path** (both the `newVesselInfo == null` branch and the `newVesselInfo != null` / sub-assembly / EVA branch converge on this single `Fire` immediately before `return`). `oldVessel` keeps the merged PID; `vessel` is the freshly split-off half with its final new PID.
 
