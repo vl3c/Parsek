@@ -339,6 +339,9 @@ namespace Parsek.Tests.Logistics
             var route = BuildReaimRoute(
                 cadenceMultiplier: 2, lastObserved: 0, windowAnchor: 0,
                 markerEngaged: true, completedCycles: 1);
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildReaimUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildReaimUnit());
             InstallRealPathRowEmitter();
@@ -615,6 +618,9 @@ namespace Parsek.Tests.Logistics
                 },
             };
             route.RecordedDockUT = 1200.0; // route-level pair keys the LAST dock
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildReaimUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildReaimUnit());
             InstallRealPathRowEmitter();
@@ -683,6 +689,9 @@ namespace Parsek.Tests.Logistics
                 },
             };
             route.RecordedDockUT = 1200.0; // route-level pair keys the LAST dock
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildReaimUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildReaimUnit());
             InstallRealPathRowEmitter();

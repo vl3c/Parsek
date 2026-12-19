@@ -627,7 +627,9 @@ namespace Parsek.Logistics
         /// destination station moved off its orbit, which drops the station lock until it is back
         /// (todo ROUTES-FINISH-1-0-6 C3). NaN (the default, every route saved before the stamp,
         /// a reset, a scheduled unit) means "the unit's unreserved clock"
-        /// (<c>LoopUnit.UnreservedCadenceSeconds</c>, or its own cadence when it is not reserved).
+        /// (<c>LoopUnit.UnreservedCadenceSeconds</c>) on a reserved unit, and an unknown clock on
+        /// an unreserved lattice unit, whose first stamping tick clamps the cursors into its
+        /// current cycle (<c>RouteOrchestrator.ClampUnstampedCursorsToLoadClock</c>).
         /// The loop tick converts the cursors when this differs from the unit's current clock
         /// (<c>RouteOrchestrator.ReconcileCursorClock</c>) and stamps it; every cursor reset
         /// clears it with the cursors. Sparse in the codec (omitted when NaN; additive key).

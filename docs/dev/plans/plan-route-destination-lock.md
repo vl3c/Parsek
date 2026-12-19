@@ -472,9 +472,13 @@ For 1.0.6 (rungs 1, 2, 4):
   the locked one (cursor 22 there, about cycle 3 on the locked clock). Fixed on the PR: the route
   stamps the clock its cursors count on every lattice unit, not only a reserved one, and
   `RouteOrchestrator.ReconcileCursorClock` converts them at any clock change (both directions;
-  a scheduled unit keeps today's rule; a route saved before the stamp counts the clock it loads
-  on), so held windows stay unowed, no window is owed twice and the route resumes at the next due
-  window of its own timing. Owed: its clean review; LSD-6's hold half re-flown (PR #3319 is merged, so the lane can fly; its patterns were
+  a scheduled unit keeps today's rule), so held windows stay unowed, no window is owed twice and
+  the route resumes at the next due window of its own timing. A route saved before the stamp
+  (1.0.5) counted a clock that is not known, often not the one it loads on (Q5: a two-station
+  route now runs the destination's period at once), so its first tick clamps its cursors into
+  the load clock's current cycle (`RouteOrchestrator.ClampUnstampedCursorsToLoadClock`, review
+  of the PR): it owes at most the current window, never stalls, and then runs each window once.
+  Open beside it: ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE (a pad-to-station route). Owed: its clean review; LSD-6's hold half re-flown (PR #3319 is merged, so the lane can fly; its patterns were
   dry-checked against the C# formats, status row on the branch). Then merge.
 - Step 1b: the ` lock=` field of `FormatReading` (`Missions/StationLoopCancel.cs`) alone, with the
   six xUnit captures and the committed LSD patterns it touches. BUILT 2026-12-19 in its own commit
