@@ -887,7 +887,11 @@ namespace Parsek.Tests.Logistics
             Runtime = 3,
 
             /// <summary>Not saved; reset so the next read rebuilds it from the new definition.</summary>
-            Cache = 4
+            Cache = 4,
+
+            /// <summary>Reset to its no-hold default: the last hold names the old definition's
+            /// endpoints, and the next tick records a hold of the new one.</summary>
+            ClearedHold = 5
         }
 
         /// <summary>
@@ -950,15 +954,16 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CompletedCycles):
                 case nameof(Route.SkippedCycles):
                 case nameof(Route.LastConsumedPartnerCycle):
-                case nameof(Route.LastHoldKind):
-                case nameof(Route.LastHoldDetail):
-                case nameof(Route.LastHoldShortfall):
-                case nameof(Route.LastHoldUT):
                 case nameof(Route.LastPartialDeliverySummary):
                 case nameof(Route.LastPartialDeliveryUT):
                 case nameof(Route.LastPartialDeliveryCycleId):
                 case nameof(Route.AdoptedEndpointParts):
                     return RouteTrimFieldClass.Runtime;
+                case nameof(Route.LastHoldKind):
+                case nameof(Route.LastHoldDetail):
+                case nameof(Route.LastHoldShortfall):
+                case nameof(Route.LastHoldUT):
+                    return RouteTrimFieldClass.ClearedHold;
                 case nameof(Route.AutoExcludedNewIntervalKeys):
                 case nameof(Route.AutoExcludeTopologySignature):
                 case nameof(Route.IntermediateStopRenderCache):
@@ -1040,6 +1045,7 @@ namespace Parsek.Tests.Logistics
             route.LoopUnitBuilderSignature = "builder";
             route.Name = "Kept";
             route.DispatchPriority = 7;
+            route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "Ore", 12.5, 4000.0);
             var before = new Dictionary<string, object>();
             foreach (MemberInfo m in RouteMembers(typeof(Route)))
                 before[m.Name] = Read(m, route);
@@ -1068,8 +1074,41 @@ namespace Parsek.Tests.Logistics
                         object empty = t.IsValueType ? Activator.CreateInstance(t) : null;
                         Assert.True(Equals(empty, now), "cache not reset: " + m.Name);
                         break;
+                    case RouteTrimFieldClass.ClearedHold:
+                        Assert.False(Equals(before[m.Name], now), "hold not set before the trim: " + m.Name);
+                        Assert.True(Equals(Read(m, new Route()), now), "hold not cleared: " + m.Name);
+                        break;
                 }
             }
+        }
+
+        // catches (todo ROUTES-FINISH-1-0-6 T4.1c, review D-4): a trim keeping the last
+        // hold, so the Logistics window showed a hold naming a depot the trimmed route no
+        // longer visits until the next tick; a refused trim must keep it.
+        [Fact]
+        public void Apply_ClearsTheLastHold_ARefusalKeepsIt()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree();
+            Route route = BuildDefaultPausedRoute(tree);
+            route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "Ore", 12.5, 4000.0);
+
+            RouteTrimApplyOutcome refused = RouteTrimService.Apply(route, F.StopAt("w-none"),
+                Context(tree, new List<RouteEvent>()));
+            Assert.False(refused.Applied);
+            Assert.Equal(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, route.LastHoldKind);
+            Assert.Equal("Ore", route.LastHoldDetail);
+
+            RouteTrimApplyOutcome outcome = RouteTrimService.Apply(route, F.StopAt("w-b"),
+                Context(tree, new List<RouteEvent>()));
+
+            Assert.True(outcome.Applied, outcome.Refusal + " " + outcome.RefusalDetail);
+            Assert.Equal(RouteDispatchEvaluator.EligibilityFailureKind.None, route.LastHoldKind);
+            Assert.Null(route.LastHoldDetail);
+            Assert.Equal(0.0, route.LastHoldShortfall);
+            Assert.Equal(-1.0, route.LastHoldUT);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("hold cleared reason=trim-applied"));
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("Trim applied:")
+                && l.Contains("holdCleared=OriginLacksCargo:Ore"));
         }
 
         // -----------------------------------------------------------------

@@ -87,6 +87,7 @@ Not released yet.
   route from it is no longer refused for cargo with no recorded source.
 - **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
   tick the legs up to a stop that receives cargo and the route ends there.
+- **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 
 ### Performance
 
