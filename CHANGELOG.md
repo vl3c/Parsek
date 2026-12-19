@@ -38,6 +38,8 @@ Not released yet.
 
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
+  instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
 
 ### Missions and Re-Fly
 
