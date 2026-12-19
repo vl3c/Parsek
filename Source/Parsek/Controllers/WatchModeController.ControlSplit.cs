@@ -153,7 +153,7 @@ namespace Parsek
             if (host.Engine != null
                 && host.TryResolveUnitMemberPlaybackUTForWatch(idx, nowUT, rec.StartUT, rec.EndUT, out _))
                 return "loop-unit-member";
-            if (RewatchSession.IsJumpFollowActive)
+            if (RewatchHooks.CallIsJumpFollowActive())
                 return "jump-follow";
             return null;
         }

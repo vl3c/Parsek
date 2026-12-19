@@ -239,7 +239,7 @@ namespace Parsek
             // The watch's follow stands down for these (WatchModeController.ControlSplitStandDownReason),
             // so the carrier is not the watch's next ship and keeps the ordinary warp hide.
             Recording watchedRec = committed[watchedIndex];
-            if (carrier >= 0 && (GhostPlaybackEngine.ShouldLoopPlayback(watchedRec) || RewatchSession.IsJumpFollowActive
+            if (carrier >= 0 && (GhostPlaybackEngine.ShouldLoopPlayback(watchedRec) || RewatchHooks.CallIsJumpFollowActive()
                     || (engine != null && engine.TryResolveUnitMemberPlaybackUT(
                         watchedIndex, currentUT, watchedRec.StartUT, watchedRec.EndUT, out _))))
                 carrier = -1;

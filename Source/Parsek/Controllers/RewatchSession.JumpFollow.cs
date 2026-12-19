@@ -21,9 +21,6 @@ namespace Parsek
 
         // Internal for the tests' reads only.
         internal static bool followActive;
-
-        /// <summary>A Profile jump's follow moves the watch (the watch's own control-split follow stands down).</summary>
-        internal static bool IsJumpFollowActive => followActive;
         private static string followLineId;
         private static string followRowKey;
         // The watched line at the press, ridden to its dock or board into the row's lineage (or null).
