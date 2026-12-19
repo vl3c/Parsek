@@ -488,8 +488,10 @@ namespace Parsek.Tests
             Assert.False(IdentityLossClassifier.RemnantSurvives(null));
         }
 
-        [Fact]
-        public void FinalizeIndividualRecording_ControllersLeftInARecordedUndock_RemnantTakesItsSituation()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void FinalizeIndividualRecording_ControllersLeftInARecordedUndock_RemnantTakesItsSituation(bool survives)
         {
             // REMNANT-AFTER-UNDOCK-SEALED-DESTROYED: the lander base kept the vessel id when the
             // cabin undocked at touchdown; the cabin flies on as its own recording, so the base
@@ -524,8 +526,15 @@ namespace Parsek.Tests
                 isSceneExit: false,
                 treeContext: tree,
                 findVesselByPid: pid => pid == rec.VesselPersistentId ? lander : null,
-                liveVesselAccess: IdentityAccess(identityLost: true));
+                liveVesselAccess: IdentityAccess(identityLost: true, remnantSurvives: survives));
 
+            if (!survives)
+            {
+                // Nothing of the base is left: an ordinary destruction, not a surviving piece.
+                Assert.Equal(TerminalState.Destroyed, rec.TerminalStateValue);
+                Assert.True(rec.VesselDestroyed);
+                return;
+            }
             Assert.Equal(TerminalState.Landed, rec.TerminalStateValue);
             Assert.False(rec.VesselDestroyed);
             Assert.Contains(logLines, l => l.Contains("[Flight]")

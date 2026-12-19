@@ -64,6 +64,17 @@ namespace Parsek.Tests
             return tree;
         }
 
+        private static bool HandedOff(Recording rec, RecordingTree tree, out string child, out string bp)
+        {
+            return IdentityLossClassifier.ControllersHandedOffBySeparation(
+                rec, tree?.BranchPoints, tree?.Recordings, out child, out bp);
+        }
+
+        private static bool HandedOff(Recording rec, RecordingTree tree)
+        {
+            return HandedOff(rec, tree, out _, out _);
+        }
+
         [Theory]
         [InlineData(BranchPointType.JointBreak)]
         [InlineData(BranchPointType.Undock)]
@@ -73,8 +84,7 @@ namespace Parsek.Tests
             var cabin = WithController("cabin", 632109504u);
             var tree = TreeWith(type, "base", "cabin", remnant, cabin);
 
-            Assert.True(IdentityLossClassifier.ControllersHandedOffBySeparation(
-                remnant, tree, out string child, out string bp));
+            Assert.True(HandedOff(remnant, tree, out string child, out string bp));
             Assert.Equal("cabin", child);
             Assert.Equal("bp", bp);
         }
@@ -89,8 +99,44 @@ namespace Parsek.Tests
             var cabin = WithController("cabin", 7u);
             var tree = TreeWith(BranchPointType.JointBreak, "head", "cabin", head, surface, cabin);
 
-            Assert.True(IdentityLossClassifier.ControllersHandedOffBySeparation(
-                surface, tree, out _, out _));
+            Assert.True(HandedOff(surface, tree));
+        }
+
+        [Fact]
+        public void HandedOff_OnlyOneOfTwoControllersLeft_False()
+        {
+            // A lander (cabin 7) that earlier dropped a probe (core 9) and later crashed,
+            // leaving a wreck with neither: the cabin never left in a separation, so the
+            // wreck keeps the crash verdict.
+            var remnant = WithController("lander", 7u);
+            remnant.Controllers.Add(new ControllerInfo { type = "ProbeCore", partName = "probeCoreOcto", partPersistentId = 9u });
+            var probe = WithController("probe", 9u);
+            var tree = TreeWith(BranchPointType.JointBreak, "lander", "probe", remnant, probe);
+
+            Assert.False(HandedOff(remnant, tree, out string child, out string bp));
+            Assert.Null(child);
+            Assert.Null(bp);
+        }
+
+        [Fact]
+        public void HandedOff_EveryControllerLeftInSeparations_True()
+        {
+            var remnant = WithController("carrier", 7u);
+            remnant.Controllers.Add(new ControllerInfo { type = "ProbeCore", partName = "probeCoreOcto", partPersistentId = 9u });
+            var cabin = WithController("cabin", 7u);
+            var probe = WithController("probe", 9u);
+            var tree = TreeWith(BranchPointType.JointBreak, "carrier", "probe", remnant, cabin, probe);
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp2",
+                Type = BranchPointType.Undock,
+                ParentRecordingIds = new List<string> { "carrier" },
+                ChildRecordingIds = new List<string> { "cabin" }
+            });
+
+            Assert.True(HandedOff(remnant, tree, out string child, out string bp));
+            Assert.Equal("cabin", child);
+            Assert.Equal("bp2", bp);
         }
 
         [Fact]
@@ -101,8 +147,7 @@ namespace Parsek.Tests
             var pod = WithController("pod", 7u);
             var tree = TreeWith(BranchPointType.Breakup, "wreck", "pod", remnant, pod);
 
-            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
-                remnant, tree, out _, out _));
+            Assert.False(HandedOff(remnant, tree));
         }
 
         [Fact]
@@ -110,14 +155,10 @@ namespace Parsek.Tests
         {
             var remnant = WithController("base", 7u);
             var otherProbe = WithController("probe", 9u);
-            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
-                remnant, TreeWith(BranchPointType.JointBreak, "base", "probe", remnant, otherProbe),
-                out _, out _));
+            Assert.False(HandedOff(remnant, TreeWith(BranchPointType.JointBreak, "base", "probe", remnant, otherProbe)));
 
             var debris = WithController("debris", 7u, isDebris: true);
-            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
-                remnant, TreeWith(BranchPointType.JointBreak, "base", "debris", remnant, debris),
-                out _, out _));
+            Assert.False(HandedOff(remnant, TreeWith(BranchPointType.JointBreak, "base", "debris", remnant, debris)));
         }
 
         [Fact]
@@ -126,9 +167,7 @@ namespace Parsek.Tests
             var remnant = WithController("base", 7u, chainId: "chain-a");
             var otherParent = WithController("other", 7u, chainId: "chain-b");
             var child = WithController("child", 7u);
-            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
-                remnant, TreeWith(BranchPointType.JointBreak, "other", "child", remnant, otherParent, child),
-                out _, out _));
+            Assert.False(HandedOff(remnant, TreeWith(BranchPointType.JointBreak, "other", "child", remnant, otherParent, child)));
         }
 
         [Fact]
@@ -137,10 +176,9 @@ namespace Parsek.Tests
             var remnant = WithController("base", 0u);
             var cabin = WithController("cabin", 7u);
             var tree = TreeWith(BranchPointType.JointBreak, "base", "cabin", remnant, cabin);
-            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(remnant, tree, out _, out _));
-            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(null, tree, out _, out _));
-            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
-                WithController("x", 7u), null, out _, out _));
+            Assert.False(HandedOff(remnant, tree));
+            Assert.False(HandedOff(null, tree));
+            Assert.False(HandedOff(WithController("x", 7u), null));
         }
 
         #endregion

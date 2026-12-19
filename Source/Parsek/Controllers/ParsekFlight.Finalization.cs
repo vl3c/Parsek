@@ -1061,8 +1061,11 @@ namespace Parsek
             // situation like the background go-on-rails seam ends it.
             bool identityLost = vesselAccess.IsRecordedIdentityLost(rec, finalizeVessel);
             if (identityLost
+                && treeContext != null
+                && vesselAccess.RemnantSurvives(finalizeVessel)
                 && IdentityLossClassifier.ControllersHandedOffBySeparation(
-                    rec, treeContext, out string handoffChildId, out string handoffBranchPointId))
+                    rec, treeContext.BranchPoints, treeContext.Recordings,
+                    out string handoffChildId, out string handoffBranchPointId))
             {
                 identityLost = false;
                 ParsekLog.Info("Flight",

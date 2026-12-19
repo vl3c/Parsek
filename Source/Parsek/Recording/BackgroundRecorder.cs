@@ -978,8 +978,10 @@ namespace Parsek
             string handoffChildId;
             string handoffBranchPointId;
             if (identityLost
+                && IdentityLossClassifier.RemnantSurvives(v)
                 && IdentityLossClassifier.ControllersHandedOffBySeparation(
-                    onRailsRec, tree, out handoffChildId, out handoffBranchPointId))
+                    onRailsRec, tree.BranchPoints, tree.Recordings,
+                    out handoffChildId, out handoffBranchPointId))
             {
                 // The controllers left in a recorded separation and live on in that child:
                 // the remnant is a surviving piece and ends where KSP has it.

@@ -262,39 +262,52 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: did the recorded controllers leave this recording through a recorded
-        /// separation (an <see cref="BranchPointType.Undock"/> or
-        /// <see cref="BranchPointType.JointBreak"/> branch: a decouple, an undock, a pre-attached
-        /// docking port letting go, a part that broke off) into a non-debris child recording
-        /// that lists one of them as its own controller. The controllable identity then lives
-        /// on in that child, and the part left behind under this recording is a surviving
-        /// piece, not a wreck: it ends where KSP has it (Landed, Orbiting, ...) and spawns
-        /// like any surviving debris, instead of being sealed Destroyed by the identity-loss
-        /// check (a lander base that kept the vessel id when the cabin came off at touchdown).
-        /// A crash <see cref="BranchPointType.Breakup"/> never counts: a controller carried off
-        /// in a breakup keeps today's crash verdict. A branch counts when its parents name this
-        /// recording or another piece of its chain. Null-safe; false without controllers.
+        /// Pure: did the recorded controllers leave this recording through recorded
+        /// separations (<see cref="BranchPointType.Undock"/> or
+        /// <see cref="BranchPointType.JointBreak"/> branches: a decouple, an undock, a pre-attached
+        /// docking port letting go, a part that broke off) into non-debris child recordings that
+        /// list them as their own controllers. Every recorded controller must have gone that way:
+        /// the controllable identity then lives on in those children, and the part left behind
+        /// under this recording is a surviving piece, not a wreck: it ends where KSP has it
+        /// (Landed, Orbiting, ...) and spawns like any surviving debris, instead of being sealed
+        /// Destroyed by the identity-loss check (a lander base that kept the vessel id when the
+        /// cabin came off at touchdown). A controller that did not leave in a separation (one
+        /// destroyed in a crash, or carried off in a crash <see cref="BranchPointType.Breakup"/>)
+        /// keeps today's crash verdict. A branch counts when its parents name this recording or
+        /// another piece of its chain. <paramref name="childRecordingId"/> /
+        /// <paramref name="branchPointId"/> name the last matching separation. Null-safe; false
+        /// without controllers.
         /// </summary>
         internal static bool ControllersHandedOffBySeparation(
             Recording rec,
-            RecordingTree tree,
+            IList<BranchPoint> branchPoints,
+            IReadOnlyDictionary<string, Recording> recordings,
             out string childRecordingId,
             out string branchPointId)
         {
             childRecordingId = null;
             branchPointId = null;
-            if (rec == null || tree == null || tree.BranchPoints == null || tree.Recordings == null)
+            if (rec == null || branchPoints == null || recordings == null)
                 return false;
             if (rec.Controllers == null || rec.Controllers.Count == 0)
                 return false;
 
-            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            var unmatched = new HashSet<uint>();
+            for (int i = 0; i < rec.Controllers.Count; i++)
             {
-                BranchPoint bp = tree.BranchPoints[b];
+                uint pid = rec.Controllers[i].partPersistentId;
+                if (pid != 0) unmatched.Add(pid);
+            }
+            if (unmatched.Count == 0)
+                return false;
+
+            for (int b = 0; b < branchPoints.Count && unmatched.Count > 0; b++)
+            {
+                BranchPoint bp = branchPoints[b];
                 if (bp == null
                     || (bp.Type != BranchPointType.Undock && bp.Type != BranchPointType.JointBreak))
                     continue;
-                if (!BranchHasParentInChainOf(bp, rec, tree))
+                if (!BranchHasParentInChainOf(bp, rec, recordings))
                     continue;
                 if (bp.ChildRecordingIds == null)
                     continue;
@@ -305,21 +318,31 @@ namespace Parsek
                         || string.Equals(childId, rec.RecordingId, StringComparison.Ordinal))
                         continue;
                     Recording child;
-                    if (!tree.Recordings.TryGetValue(childId, out child) || child == null
+                    if (!recordings.TryGetValue(childId, out child) || child == null
                         || child.IsDebris || child.Controllers == null)
                         continue;
-                    if (SharesControllerPid(rec.Controllers, child.Controllers))
+                    bool carried = false;
+                    for (int j = 0; j < child.Controllers.Count; j++)
+                    {
+                        if (unmatched.Remove(child.Controllers[j].partPersistentId))
+                            carried = true;
+                    }
+                    if (carried)
                     {
                         childRecordingId = childId;
                         branchPointId = bp.Id;
-                        return true;
                     }
                 }
             }
+            if (unmatched.Count == 0)
+                return true;
+            childRecordingId = null;
+            branchPointId = null;
             return false;
         }
 
-        private static bool BranchHasParentInChainOf(BranchPoint bp, Recording rec, RecordingTree tree)
+        private static bool BranchHasParentInChainOf(
+            BranchPoint bp, Recording rec, IReadOnlyDictionary<string, Recording> recordings)
         {
             if (bp.ParentRecordingIds == null)
                 return false;
@@ -333,24 +356,9 @@ namespace Parsek
                 if (string.IsNullOrEmpty(rec.ChainId))
                     continue;
                 Recording parent;
-                if (tree.Recordings.TryGetValue(parentId, out parent) && parent != null
+                if (recordings.TryGetValue(parentId, out parent) && parent != null
                     && string.Equals(parent.ChainId, rec.ChainId, StringComparison.Ordinal))
                     return true;
-            }
-            return false;
-        }
-
-        private static bool SharesControllerPid(List<ControllerInfo> recorded, List<ControllerInfo> child)
-        {
-            for (int i = 0; i < recorded.Count; i++)
-            {
-                uint pid = recorded[i].partPersistentId;
-                if (pid == 0) continue;
-                for (int j = 0; j < child.Count; j++)
-                {
-                    if (child[j].partPersistentId == pid)
-                        return true;
-                }
             }
             return false;
         }
