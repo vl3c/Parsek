@@ -461,6 +461,57 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("source-restored"));
         }
 
+        // catches (warp catch-up plan 4.2, kind 2): a loop route recovering from a missing
+        // source back to a running status on cursors that stood still while it was stopped,
+        // with no seed request (step 2b would read the stopped time as an owed backlog).
+        [Fact]
+        public void Revalidate_MissingRecoversToActive_LoopRoute_SetsTheCursorSeed()
+        {
+            var rec = BuildRouteSourceRecording("rec-recover-seed");
+            var sourceRef = BuildMatchingSourceRef(rec);
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            InstallScenario();
+            Route built = BuildRoute("route-recover-seed", RouteStatus.MissingSourceRecording, sourceRef);
+            built.BackingMissionTreeId = "tree-loop";
+            built.LastObservedLoopCycleIndex = 4;
+            built.LoopAnchorUT = 1000.0;
+            RouteStore.AddRoute(built);
+
+            Assert.Equal(1, RouteStore.RevalidateSources("test"));
+            Assert.True(RouteStore.TryGetRoute("route-recover-seed", out Route route));
+            Assert.Equal(RouteStatus.Active, route.Status);
+            Assert.True(route.CursorSeedPending);
+            Assert.Equal(4L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(1000.0, route.LoopAnchorUT);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("seed pending (source-recovered)"));
+        }
+
+        // catches: the recovery request set when the route comes back Paused (its later
+        // Activate restarts the clock at the press) or for a route with no loop cursor.
+        [Fact]
+        public void Revalidate_MissingRecoversToPaused_OrNonLoop_LeavesTheFlagClear()
+        {
+            var rec = BuildRouteSourceRecording("rec-recover-paused");
+            var sourceRef = BuildMatchingSourceRef(rec);
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            InstallScenario();
+            Route paused = BuildRoute("route-recover-paused", RouteStatus.MissingSourceRecording, sourceRef);
+            paused.BackingMissionTreeId = "tree-loop";
+            paused.PreMissingStatus = RouteStatus.Paused;
+            RouteStore.AddRoute(paused);
+            Route nonLoop = BuildRoute("route-recover-nonloop", RouteStatus.MissingSourceRecording, sourceRef);
+            nonLoop.BackingMissionTreeId = null;
+            RouteStore.AddRoute(nonLoop);
+
+            Assert.Equal(2, RouteStore.RevalidateSources("test"));
+            Assert.True(RouteStore.TryGetRoute("route-recover-paused", out Route p));
+            Assert.Equal(RouteStatus.Paused, p.Status);
+            Assert.False(p.CursorSeedPending);
+            Assert.True(RouteStore.TryGetRoute("route-recover-nonloop", out Route n));
+            Assert.Equal(RouteStatus.Active, n.Status);
+            Assert.False(n.CursorSeedPending);
+        }
+
         // catches: §7.4 explicit-recreate signal lost. SourceChanged routes
         // must NOT auto-flip back to Active even when fingerprints match.
         [Fact]

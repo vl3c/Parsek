@@ -94,6 +94,10 @@ namespace Parsek.Logistics
             if (!unitOpt.HasValue)
             {
                 skipped++;
+                // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): while no unit
+                // resolves the cursors stand still on the kept anchor and would read as a
+                // backlog once the unit comes back; the first tick with a unit seeds them.
+                MarkCursorSeedPending(route, "no-loop-unit");
                 ParsekLog.VerboseRateLimited(Tag, "loop-skip-nounit-" + route.Id,
                     $"LoopRoute: route {ShortIdForLog(route)} no resolvable loop unit — skipped", 5.0);
                 return;
@@ -1084,6 +1088,13 @@ namespace Parsek.Logistics
             route.LastObservedLoopCycleIndex = rebased;
             route.WindowAnchorCycleIndex = -1;
             route.ReaimWindowBasisEngaged = kind == WindowBasisTransitionKind.Engage;
+            // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the re-baseline keeps
+            // the anchor and moves the cursors into another index space, so it asks for a
+            // seed. Over a Decline and a single-stop Engage the seed moves nothing; over a
+            // multi-stop Engage it raises a stop whose dock this cycle has not passed by one
+            // cycle, so the cycle is owed whole.
+            MarkCursorSeedPending(route,
+                kind == WindowBasisTransitionKind.Engage ? "basis-engage" : "basis-decline");
 
             // Per-stop cursors re-baseline against each stop's OWN dock phase so
             // the multi-stop sub-gates land in the same index space (a stop

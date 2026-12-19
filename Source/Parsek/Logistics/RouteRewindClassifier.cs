@@ -154,6 +154,13 @@ namespace Parsek.Logistics
                 changed = true;
             }
             changed |= RouteOrchestrator.ResetStopFireStateReturningChanged(route);
+            // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the reset keeps the
+            // anchor (the caller's restore puts the save's back), so the reset cursors ask for a
+            // seed. RouteLoadReconcile.RestoreLoopPositionFromSave replaces the flag with the
+            // save's own when it restores the save's cursors; a route it does not restore keeps
+            // it. Not counted in the return: it is a request, not reconciled state.
+            if (route.IsLoopRoute)
+                RouteOrchestrator.MarkCursorSeedPending(route, "rewind-reset");
 
             // In-flight cycle state referencing the abandoned future.
             if (route.CurrentCycleStartUT.HasValue && route.CurrentCycleStartUT.Value > cutoffUT)
