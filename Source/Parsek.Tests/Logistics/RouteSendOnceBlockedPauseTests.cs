@@ -44,6 +44,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.ScreenMessageSinkForTesting = (msg, dur) => screenMessages.Add(msg);
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;

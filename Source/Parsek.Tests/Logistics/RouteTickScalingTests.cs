@@ -57,6 +57,7 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.DeliveryApplierForTesting = null;
             RouteOrchestrator.OriginDebitApplierForTesting = null;
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             RouteEventLog.ResetForTesting();
         }
 

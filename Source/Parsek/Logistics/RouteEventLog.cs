@@ -266,9 +266,8 @@ namespace Parsek.Logistics
             Bump();
             ParsekLog.Verbose(Tag,
                 $"Added event: type={e.Type} route={RouteIds.Short(e.RouteId)} " +
-                $"cycle={e.RouteCycleId ?? "(none)"} ut={e.UT.ToString("R", IC)}" +
-                (double.IsNaN(e.RunUT) ? "" : $" runUT={e.RunUT.ToString("R", IC)}") +
-                $" total={events.Count.ToString(IC)}");
+                $"cycle={e.RouteCycleId ?? "(none)"} ut={e.UT.ToString("R", IC)} total={events.Count.ToString(IC)}" +
+                (double.IsNaN(e.RunUT) ? "" : $" runUT={e.RunUT.ToString("R", IC)}"));
         }
 
         /// <summary>Appends several events in order (one cycle's dispatch and debit).</summary>

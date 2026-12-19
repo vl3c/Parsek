@@ -56,6 +56,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;
@@ -564,6 +565,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(0L, reloaded.LastObservedLoopCycleIndex);
 
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             RouteStore.AddRoute(reloaded);
 
             RouteOrchestrator.Tick(2000.0, env); // parked tail -> nothing
@@ -574,6 +576,7 @@ namespace Parsek.Tests.Logistics
             // backstop suppresses the re-emit; the marker snaps forward.
             var stale = BuildReaimRoute(cadenceMultiplier: 2); // C=0, S=0, cursor -1
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             RouteStore.AddRoute(stale);
             RouteOrchestrator.Tick(2150.0, env); // parked tail, dockCycle 0 owed again
 

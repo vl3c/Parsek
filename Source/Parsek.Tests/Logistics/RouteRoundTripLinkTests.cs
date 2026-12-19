@@ -32,6 +32,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;

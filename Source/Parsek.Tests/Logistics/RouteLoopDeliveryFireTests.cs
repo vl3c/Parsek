@@ -31,6 +31,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;
@@ -404,6 +405,10 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(0, route.CompletedCycles);
             Assert.Equal(-1, route.LastObservedLoopCycleIndex); // not consumed
             Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("no dock crossing"));
+            // V18T pins this line's shape (dockCycleIdx before the clock state); the
+            // regex is the lane's with this cell's values.
+            Assert.Contains(logLines, l => System.Text.RegularExpressions.Regex.IsMatch(l,
+                @"LoopRoute: route route-lo no dock crossing \(dockCycleIdx=-1\) .* ut=1050 spanStart=1000 spanEnd=1300 cadence=[0-9.]+ anchor=[0-9.]+ loopUT=1050 cycleIdx=0 tail=0 dockUT=1150 lastObserved=-1"));
 
             // ut 1200 -> cycle 0, loopUT 1200 >= dock 1150 -> NOW fires.
             RouteOrchestrator.Tick(1200.0, env);

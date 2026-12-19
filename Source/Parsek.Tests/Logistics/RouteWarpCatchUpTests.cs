@@ -30,6 +30,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             GhostPlaybackLogic.ResetForTesting();
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;
@@ -303,6 +304,7 @@ namespace Parsek.Tests.Logistics
             string[] RunPair(bool oneBigTick)
             {
                 RouteStore.ResetForTesting();
+                RouteOrchestrator.FreezeCatchUpClockForTesting();
                 var env = new CountingEnv();
                 Route a = SingleStop(id: "route-a");
                 Route b = SingleStop(id: "route-b");
@@ -787,6 +789,42 @@ namespace Parsek.Tests.Logistics
             RouteEvent old = RouteEvent.DeserializeFrom(node, out _);
             Assert.True(double.IsNaN(old.RunUT));
             Assert.Equal(4000.0, old.HistoryUT);
+        }
+
+        // catches: the frozen test clock leaking into a live game. In-game tests call
+        // RouteStore.ResetForTesting inside KSP; if it installed (or kept) a clock that never
+        // advances, the tick's time budget would be off for the rest of the process.
+        [Fact]
+        public void ResetForTestingAndLoad_LeaveNoCatchUpClockOverride()
+        {
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
+            Assert.NotNull(RouteOrchestrator.CatchUpElapsedMsForTesting);
+            RouteStore.ResetForTesting();
+            Assert.Null(RouteOrchestrator.CatchUpElapsedMsForTesting);
+
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
+            RouteStore.LoadRoutesFrom(SaveRoutes());
+            Assert.Null(RouteOrchestrator.CatchUpElapsedMsForTesting);
+            Assert.Contains(logLines, l => l.Contains("Route catch-up: session state reset (load)")
+                && l.Contains("clockOverride=cleared"));
+        }
+
+        // catches: a time jump's raised budget (and the every-Update tick pacing it brings)
+        // staying on after the last route is deleted, because a tick with no route returned
+        // before the run queue could close it.
+        [Fact]
+        public void TickWithNoRoutes_ClosesAnOpenTimeJumpBacklog()
+        {
+            RouteOrchestrator.NoteTimeJump("forward", 1000.0, 90000.0);
+            Assert.True(RouteOrchestrator.HasOpenCatchUpBacklog);
+            Assert.Equal(0.0, RouteOrchestrator.CurrentTickIntervalSec);
+
+            RouteOrchestrator.Tick(90000.0, new CountingEnv());
+
+            Assert.False(RouteOrchestrator.HasOpenCatchUpBacklog);
+            Assert.Equal(RouteOrchestrator.TickIntervalSec, RouteOrchestrator.CurrentTickIntervalSec);
+            Assert.Contains(logLines, l => l.Contains("Route catch-up: no committed routes")
+                && l.Contains("jumpDrain=1"));
         }
 
         // catches: the Route History showing a caught-up run at the tick's write UT (every run

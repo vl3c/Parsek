@@ -737,7 +737,7 @@ namespace Parsek.InGameTests
                     int beforeResumeLedger = RouteEventLog.Events != null ? RouteEventLog.Events.Count : 0;
                     double depotAStoredAtResume = new LiveOriginCargoProbe(depotA, false).ProbeResourceStored(LiquidFuelName);
 
-                    RouteOrchestrator.Tick(TickUtAllDocks);
+                    RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(TickUtAllDocks);
 
                     InGameAssert.IsTrue(RouteStore.TryGetRoute(routeId, out Route afterTick2),
                         "Route disappeared after the resume tick");
@@ -934,7 +934,7 @@ namespace Parsek.InGameTests
                     $"{label}: pre-tick routeId={routeId} treeId={treeId} tickUT={tickUT.ToString("R", IC)}");
 
                 // ACT - one production no-env tick through the multi-stop loop branch.
-                RouteOrchestrator.Tick(tickUT);
+                RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(tickUT);
 
                 assertions(capturedLog);
             }

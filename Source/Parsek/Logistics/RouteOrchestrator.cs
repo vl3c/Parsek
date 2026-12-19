@@ -625,7 +625,12 @@ namespace Parsek.Logistics
 
             var routes = RouteStore.CommittedRoutes;
             if (routes == null || routes.Count == 0)
+            {
+                // No route owes a window: a backlog or a time jump's raised budget left
+                // open by routes since deleted ends here.
+                CloseCatchUpBacklogWithNoRoutes(currentUT);
                 return;
+            }
 
             // Snapshot the route list to avoid mid-iteration mutation if AddRoute
             // fires (Apply* methods do not call AddRoute today, but the Logistics window's

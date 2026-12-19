@@ -383,10 +383,11 @@ route); it gets the full review.
   GUI-20, IR-12, LSD-5 (the jump to 10000) and H58 / H79 / IR-13 (Activate after the jump re-anchors,
   so likely unchanged). Send-once lanes (RVR-2, RVR-7, RVR-16) fly the OLDEST owed run instead of
   the newest and then pause: the same cargo, a lower cycle number; their patterns are regexes.
-  The log literals the lanes match were dry-checked against the C# (Appendix C): every line kept its
-  prefix and only gained a trailing ` runUT=`, except the retired `warp jump=` / `firing ONCE` /
-  `highest deliverable window` lines (IR-6 / IR-6T re-pinned) and the multi-stop `firedWindows=`
-  wording (no spec matches it).
+  The log literals the lanes match were dry-checked against the C# with Python `re` (Appendix C):
+  every line a spec matches keeps its old text, new fields only after it, except the retired
+  `warp jump=` / `firing ONCE` / `highest deliverable window` lines (IR-6 / IR-6T re-pinned) and
+  lines no spec matches (the multi-stop `firedWindows=` wording, the `DOCK CROSSING confirmed`
+  fields).
 
 ## 7. Risks
 
@@ -555,7 +556,9 @@ The tick (`RouteOrchestrator.Tick` -> `PrepareLoopRoute` per loop route -> `RunL
   `TimeJumpManager` after the jump) until that backlog drains. While a backlog is open
   `ParsekScenario.Update` ticks every frame (`RouteOrchestrator.CurrentTickIntervalSec` = 0). One
   summary line per tick (`Route catch-up: flew N window(s) for M route(s) ... held= carried=
-  budget=`), Info when it flew more than one window, carried any or hit the budget.
+  budget=`), rate-limited to one line per 5 s: Info when it flew more than one window, Verbose
+  otherwise; each run keeps its own FIRED / BLOCKED line. A tick that finds no committed route
+  closes an open backlog and a time jump's raised budget.
 - Deleted: the single-stop `warp jump=` collapse, D5 (`RouteLoopClock.ComputeHighestDeliverableWindow`)
   and the multi-stop M5-1 retarget and catch-up passes. A multi-stop route never stops in the middle
   of a cycle except where 1x does (EndpointLost at the first window leaves the later windows to the
@@ -563,7 +566,13 @@ The tick (`RouteOrchestrator.Tick` -> `PrepareLoopRoute` per loop route -> `RunL
 - `RouteLoopClock.TryComputeSecondsToNextDockCrossing` on a unit that carries hold args counts to
   the drawn dock instant (`TryComputeSecondsToNextDockInstant`, bisection on the drawn clock) instead
   of the flat phase.
-- Session state reset at every routes load (`RouteStore.LoadRoutesFrom` -> `ResetCatchUpSessionState`).
+- Session state reset at every routes load (`RouteStore.LoadRoutesFrom` -> `ResetCatchUpSessionState`),
+  which also drops a test clock override. The elapsed-time test seam (`CatchUpElapsedMsForTesting`)
+  is null outside a test: `RouteStore.ResetForTesting`, which in-game tests call inside KSP, sets it
+  back to the live clock; the xUnit fixtures whose ticks fly several windows install the frozen
+  clock themselves (`FreezeCatchUpClockForTesting`), and the in-game tests whose one tick flies
+  several windows tick through `TickWithFrozenCatchUpClockForTesting`, which restores it after
+  the call.
 
 The open points of Appendix B, decided:
 1. Source recovered with a run under way (`RevalidateSources` restoring a ghost-driving status with
@@ -597,9 +606,18 @@ and the chained fuzzer (route A feeding route B's depot) ordered by run instant,
 Not built here: the held-run verdict cache of 4.4 (each window runs its gates), the run-length rows
 (step 3) and the History summary rows (step 4); a long catch-up writes one row per run until step 3.
 
-Log literals the lanes match (dry-checked 2026-12-19 against every spec under `harness/scenarios`):
-`DOCK CROSSING confirmed`, `BLOCKED kind=... - no run, holdRow=`, `FIRED full cycle (dispatch+debit+delivered)
-at ut=...; snapped lastObserved=N completedCycles=N`, `cMin=N dispatch fired (carrierStopIndex=0)` and
-`SKIPPED by cadence modulo (N= anchor= basis=) - marker advanced, nothing emitted` keep their text and
-gain a trailing `runUT=`. `cMin=` now names the window's own cycle. Gone: `warp jump=`, `firing ONCE`,
-`highest deliverable window`, `hit max catch-up passes`, the multi-stop `firedWindows=` wording.
+Log literals the lanes match (dry-checked 2026-12-19 with Python `re` against a line built from the
+C# format, for every spec under `harness/scenarios`): `BLOCKED kind=... - no run, holdRow=`,
+`FIRED full cycle (dispatch+debit+delivered) at ut=...; snapped lastObserved=N completedCycles=N`,
+`cMin=N dispatch fired (carrierStopIndex=0)` and `SKIPPED by cadence modulo (N= anchor= basis=) -
+marker advanced, nothing emitted` keep their text and gain a trailing `runUT=`. The multi-stop
+`dispatch already logged - firing only the due window(s), no re-gate` (IR-12, RCN-1) keeps its text
+and gains a trailing `stop=N`; the single-stop `no dock crossing (dockCycleIdx=N) - ut=...` (V18T)
+keeps its text, `dockCycleIdx` the cycle whose dock most recently passed; the route event log's
+`Added event: ... ut=... total=N` (MINE-16, RVR-24, RVR-25) gains a trailing `runUT=` only on a row
+a run writes. xUnit cells hold the lane regexes (`RouteMultiStopFireTests.SecondWindow_DispatchAlreadyLoggedLine_MatchesTheLanePattern`,
+`RouteLoopDeliveryFireTests.PreDockTick_DoesNotFire_ThenFiresAtDockPhase`, the H34 cell in
+`RouteInterBodyFireTests`). `cMin=` now names the window's own cycle. Changed with no spec
+matching it: `DOCK CROSSING confirmed` (now `dockCycleIdx= runUT= instant= recordedDockUT=`). Gone:
+`warp jump=`, `firing ONCE`, `highest deliverable window`, `hit max catch-up passes`, the multi-stop
+`firedWindows=` wording.

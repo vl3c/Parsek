@@ -497,7 +497,7 @@ namespace Parsek.InGameTests
 
                 // ---- TICK 2: reach dock B (UT 2500). Window 1 fires and COMPLETES
                 //      the same cycle exactly once. Window 0 must NOT re-fire. ----
-                RouteOrchestrator.Tick(TickUtBothDocks);
+                RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(TickUtBothDocks);
 
                 InGameAssert.IsTrue(RouteStore.TryGetRoute(routeId, out Route afterTick2),
                     "Route disappeared after the resume tick");
@@ -635,7 +635,7 @@ namespace Parsek.InGameTests
                     $"dockA={DockUtA.ToString("R", IC)} dockB={DockUtB.ToString("R", IC)} tickUT={tickUT.ToString("R", IC)}");
 
                 // ACT - one production no-env tick through the multi-stop loop branch.
-                RouteOrchestrator.Tick(tickUT);
+                RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(tickUT);
 
                 assertions(capturedLog);
             }

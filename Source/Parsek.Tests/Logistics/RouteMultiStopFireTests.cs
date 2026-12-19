@@ -38,6 +38,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;
@@ -228,6 +229,26 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1, route.CompletedCycles);
             Assert.Equal(0, route.LastObservedLoopCycleIndex);
             Assert.Equal(0, route.Stops[1].LastFiredCycleIndex);
+        }
+
+        // catches: a reword of the "dispatch already logged" line that the nightly lanes
+        // IR-12 and RCN-1 match (the regex below is their pattern, less the MISSIONMARK
+        // window): new fields go after it, never inside it.
+        [Fact]
+        public void SecondWindow_DispatchAlreadyLoggedLine_MatchesTheLanePattern()
+        {
+            var route = Build2StopRoute(id: "1a2b3c4d-route-multi");
+            RouteStore.AddRoute(route);
+            InstallUnitResolver(BuildUnit()); // span [1000,1400], docks 1150 / 1300
+            InstallRealPathRowEmitter();
+            var env = new EligibleEnv();
+
+            RouteOrchestrator.Tick(1150.0, env); // window 0 + dispatch
+            RouteOrchestrator.Tick(1350.0, env); // window 1, dispatch already logged
+
+            Assert.Contains(logLines, l => System.Text.RegularExpressions.Regex.IsMatch(l,
+                @"LoopRoute\(multi\): route [0-9a-f]{8} cycle=cycle-[0-9]+ cMin=[0-9]+ dispatch already logged - firing only the due window\(s\), no re-gate"));
+            Assert.Contains(logLines, l => l.Contains("no re-gate stop=1"));
         }
 
         // ==================================================================

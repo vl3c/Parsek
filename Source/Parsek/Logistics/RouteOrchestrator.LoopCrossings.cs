@@ -252,9 +252,14 @@ namespace Parsek.Logistics
                     5.0);
                 return;
             }
+            // dockCycleIdx is the cycle whose dock instant most recently passed (the
+            // harness lanes read it on this line, V18T).
+            long dockCycleIndex = RouteLoopClock.ComputeDockCycleIndex(
+                run.LoopUT, run.CycleIndex, route.RecordedDockUT);
             ParsekLog.VerboseRateLimitedComposed(Tag, LogKeysFor(route).NonCross,
-                (route, run.Unit, currentUT, run.LoopUT, run.CycleIndex, run.IsInInterCycleTail),
-                st => $"LoopRoute: route {ShortIdForLog(st.route)} no dock crossing — " +
+                (route, run.Unit, currentUT, run.LoopUT, run.CycleIndex, run.IsInInterCycleTail, dockCycleIndex),
+                st => $"LoopRoute: route {ShortIdForLog(st.route)} no dock crossing " +
+                $"(dockCycleIdx={st.dockCycleIndex.ToString(IC)}) — " +
                 RouteLoopClock.DescribeState(st.Unit, st.currentUT, st.LoopUT, st.CycleIndex,
                     st.IsInInterCycleTail, st.route.RecordedDockUT, st.route.LastObservedLoopCycleIndex),
                 5.0);
@@ -563,7 +568,7 @@ namespace Parsek.Logistics
 
                 ParsekLog.Verbose(Tag,
                     $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
-                    $"dispatch already logged - firing window stop={stopIdx.ToString(IC)}, no re-gate");
+                    $"dispatch already logged - firing only the due window(s), no re-gate stop={stopIdx.ToString(IC)}");
             }
 
             // Fire this window's pickup (+ delivery). PendingStopIndex drives

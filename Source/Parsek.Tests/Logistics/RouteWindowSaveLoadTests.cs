@@ -32,6 +32,7 @@ namespace Parsek.Tests.Logistics
             ParsekScenario.ResetInstanceForTesting();
             RecordingStore.ResetForTesting();
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RewindContext.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;

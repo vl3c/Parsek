@@ -22,6 +22,10 @@ namespace Parsek.Logistics
         /// <summary>Wall-clock budget per tick while a Parsek time jump's backlog drains (R7).</summary>
         internal const double CatchUpJumpTimeBudgetMs = 250.0;
 
+        // Stable rate-limit keys of the per-tick summary lines (one line per key per 5 s).
+        private const string CatchUpSummaryLogKey = "route-catch-up-summary";
+        private const string CatchUpBudgetHitLogKey = "route-catch-up-budget-hit";
+
         /// <summary>
         /// Game seconds a ghost-driving route may go without a resolvable loop unit before the
         /// time without one is written off (a cursor seed, plan 4.2). Shorter gaps, such as the
@@ -47,9 +51,11 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Test seam: the milliseconds the run queue has spent so far, read between windows.
-        /// Null in production (a <see cref="Stopwatch"/> timestamp);
-        /// <see cref="ResetCatchUpStateForTesting"/> sets it to a clock that never advances,
-        /// so a test's window count alone decides where a tick stops.
+        /// Null in production (a <see cref="Stopwatch"/> timestamp). An xUnit fixture whose
+        /// ticks fly several windows installs a clock that never advances
+        /// (<see cref="FreezeCatchUpClockForTesting"/>), so its window count alone decides
+        /// where a tick stops. The test reset and every route load null it, so an in-game
+        /// test that resets the route store never leaves the live game without its budget.
         /// </summary>
         internal static Func<double> CatchUpElapsedMsForTesting;
 
@@ -93,26 +99,77 @@ namespace Parsek.Logistics
             int noUnit = noLoopUnitSinceUT.Count;
             bool hadBacklog = catchUpBacklogOpen;
             bool hadJump = timeJumpDrainPending;
+            bool hadClockOverride = CatchUpElapsedMsForTesting != null;
             noLoopUnitSinceUT.Clear();
             catchUpBacklogOpen = false;
             timeJumpDrainPending = false;
-            if (noUnit > 0 || hadBacklog || hadJump)
+            CatchUpElapsedMsForTesting = null;
+            if (noUnit > 0 || hadBacklog || hadJump || hadClockOverride)
             {
                 ParsekLog.Verbose(Tag,
                     $"Route catch-up: session state reset ({reason ?? "<none>"}) noUnitRoutes={noUnit.ToString(IC)} " +
-                    $"backlog={(hadBacklog ? "1" : "0")} jumpDrain={(hadJump ? "1" : "0")}");
+                    $"backlog={(hadBacklog ? "1" : "0")} jumpDrain={(hadJump ? "1" : "0")}" +
+                    (hadClockOverride ? " clockOverride=cleared" : ""));
             }
         }
 
-        /// <summary>Test isolation: the session state and a frozen elapsed-time clock.</summary>
+        /// <summary>
+        /// The tick found no committed route: nothing can be owed, so an open backlog and a
+        /// time jump's raised budget end (the scenario then paces ticks at one second again).
+        /// </summary>
+        internal static void CloseCatchUpBacklogWithNoRoutes(double currentUT)
+        {
+            if (!catchUpBacklogOpen && !timeJumpDrainPending)
+                return;
+            bool hadBacklog = catchUpBacklogOpen;
+            bool hadJump = timeJumpDrainPending;
+            catchUpBacklogOpen = false;
+            timeJumpDrainPending = false;
+            ParsekLog.Verbose(Tag,
+                $"Route catch-up: no committed routes at ut={currentUT.ToString("R", IC)} - " +
+                $"backlog closed (backlog={(hadBacklog ? "1" : "0")} jumpDrain={(hadJump ? "1" : "0")})");
+        }
+
+        /// <summary>
+        /// Test isolation (RouteStore.ResetForTesting, which in-game tests call inside KSP too):
+        /// the session state, and the elapsed-time clock back to the live one.
+        /// </summary>
         internal static void ResetCatchUpStateForTesting()
         {
             noLoopUnitSinceUT.Clear();
             catchUpBacklogOpen = false;
             timeJumpDrainPending = false;
-            CatchUpElapsedMsForTesting = () => 0.0;
+            CatchUpElapsedMsForTesting = null;
             for (int i = 0; i < loopRunPool.Count; i++)
                 loopRunPool[i].Clear();
+        }
+
+        /// <summary>
+        /// xUnit only: an elapsed-time clock that never advances, so the window count alone
+        /// decides where a tick stops (a slow test host never cuts a tick short). Install it
+        /// after <c>RouteStore.ResetForTesting</c>, which clears it.
+        /// </summary>
+        internal static void FreezeCatchUpClockForTesting()
+        {
+            CatchUpElapsedMsForTesting = () => 0.0;
+        }
+
+        /// <summary>
+        /// In-game tests whose one tick must fly several windows: the production tick under a
+        /// clock that never advances for that call only (a first-call JIT inside KSP can spend
+        /// the 4 ms budget on one window), the live clock restored after it whatever happens.
+        /// </summary>
+        internal static void TickWithFrozenCatchUpClockForTesting(double currentUT)
+        {
+            FreezeCatchUpClockForTesting();
+            try
+            {
+                Tick(currentUT);
+            }
+            finally
+            {
+                CatchUpElapsedMsForTesting = null;
+            }
         }
 
         private static LoopRouteRun RentLoopRouteRun(int index)
@@ -344,9 +401,9 @@ namespace Parsek.Logistics
 
             if (flown == 0)
                 return;
-            // One summary per tick that flew windows (plan 4.9). A tick that flew one window
-            // and carried nothing is the 1x common case, whose own FIRED / BLOCKED line says
-            // it all: Verbose there, Info for a real catch-up.
+            // One summary per tick that flew windows (plan 4.9), rate-limited: a backlog ticks
+            // every Update. Each run's own FIRED / BLOCKED line stays; the summary is Info only
+            // for a tick that flew several windows (a real catch-up), Verbose otherwise.
             double ms = CatchUpElapsedMs(start);
             string summary =
                 $"Route catch-up: flew {flown.ToString(IC)} window(s) for {routesFlown.ToString(IC)} route(s) " +
@@ -354,16 +411,16 @@ namespace Parsek.Logistics
                 $"last={lastRunUT.ToString("R", IC)} held={held.ToString(IC)} carried={carried.ToString(IC)} " +
                 $"budget={(budgetHit ? "hit" : "ok")} ms={ms.ToString("F2", IC)}" +
                 (jumpDrain ? " jump=1" : "");
-            if (flown > 1 || carried > 0 || budgetHit)
-                ParsekLog.Info(Tag, summary);
+            if (flown > 1)
+                ParsekLog.InfoRateLimited(Tag, CatchUpSummaryLogKey, summary, 5.0);
             else
-                ParsekLog.Verbose(Tag, summary);
+                ParsekLog.VerboseRateLimited(Tag, CatchUpSummaryLogKey, summary, 5.0);
             if (budgetHit)
             {
-                ParsekLog.Verbose(Tag,
+                ParsekLog.VerboseRateLimited(Tag, CatchUpBudgetHitLogKey,
                     $"Route catch-up: budget hit after {flown.ToString(IC)} window(s) " +
                     $"(max {maxWindows.ToString(IC)}, {budgetMs.ToString("R", IC)} ms); " +
-                    $"{carried.ToString(IC)} route(s) carry owed windows to the next tick");
+                    $"{carried.ToString(IC)} route(s) carry owed windows to the next tick", 5.0);
             }
         }
     }
