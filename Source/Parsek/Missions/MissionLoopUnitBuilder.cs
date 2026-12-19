@@ -1293,7 +1293,7 @@ namespace Parsek
                             mission.Name, extraction, plan, loiterCuts, launchSideCuts,
                             transitedBodyRotationMode, phaseAnchorUT, spanStartUT, bodyInfo,
                             sched.SynodicPeriodSeconds, effectiveCadence, span, out loiterCuts);
-                        // W1 landings A2: a landing (or a direct station dock) whose plain hold
+                        // W1 landings A2: a direct-path landing or station dock whose plain hold
                         // refused a destination loiter cut retries it with that loiter whole.
                         arrivalHold = RetryPlainHoldKeepingDestinationLoiterWhole(
                             mission.Name, extraction, plan, arrivalHold, loiterCuts, launchSideCuts,
@@ -2673,8 +2673,9 @@ namespace Parsek
         {
             /// <summary>Not a shape the retry touches: today's answer stands.</summary>
             None,
-            /// <summary>A landing on the target on the single-period rotation hold: a Supported,
-            /// station-free set with at most one constrained moon, alignment not Drop.</summary>
+            /// <summary>A direct-path landing on the target on the single-period rotation hold: a
+            /// Supported, station-free set with at most one constrained moon, alignment not
+            /// Drop.</summary>
             Landing,
             /// <summary>A direct-path dock to a destination station: a Supported set with a
             /// station, no landing rotation and no constrained moon.</summary>
@@ -2683,14 +2684,18 @@ namespace Parsek
 
         /// <summary>
         /// Which arrival the A2 retry applies to (review F3: the joint landing+station hold, the
-        /// 2+ moon configuration hold and an Unsupported set keep today's answer; review F1: a
-        /// station dock only on the direct path, where PR A's fence reads the station hold). Pure.
+        /// 2+ moon configuration hold and an Unsupported set keep today's answer). A landing and a
+        /// station dock alike only on the direct path, where PR A's fence reads the final hold and
+        /// leaves the descent trigger off: on the parking path the fence keeps the trigger, which
+        /// times the descent from the shifted capture conic end and leaves the arrival hold out of
+        /// it, so a hold there would start the descent before the held clock reaches the deorbit
+        /// point (a hold under a parking-path trigger is plan step A3's). Pure.
         /// </summary>
         internal static WholeLoiterHoldShape ClassifyWholeLoiterHoldShape(
             DestinationConstraintExtractor.DestinationConstraintSet destSet,
             TransitedBodyRotationMode mode, bool directPath)
         {
-            if (!destSet.Supported || destSet.IsJointLandingStation)
+            if (!directPath || !destSet.Supported || destSet.IsJointLandingStation)
                 return WholeLoiterHoldShape.None;
             if (destSet.HasLandingRotation)
             {
@@ -2701,7 +2706,7 @@ namespace Parsek
                     ? WholeLoiterHoldShape.Landing
                     : WholeLoiterHoldShape.None;
             }
-            return directPath && destSet.HasStation && destSet.ConstrainedMoonCount == 0
+            return destSet.HasStation && destSet.ConstrainedMoonCount == 0
                 ? WholeLoiterHoldShape.StationDock
                 : WholeLoiterHoldShape.None;
         }
@@ -2726,8 +2731,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// W1 landings A2 (owner ruling: every looped landing pauses at the SOI edge; review F1:
-        /// direct docks after a parking orbit of 2+ revolutions get a station hold). When the
+        /// W1 landings A2 (owner ruling: every looped landing pauses at the SOI edge, here for
+        /// direct-path landings; review F1: direct docks after a parking orbit of 2+ revolutions
+        /// get a station hold). When the
         /// unit's hold is not applied because the plain hold refuses a loiter cut after the SOI
         /// entry (the P4 re-timer declined, or the arrival is a station dock P4 never serves), the
         /// plain hold is computed again with the destination loiter whole (launch-side cuts only),

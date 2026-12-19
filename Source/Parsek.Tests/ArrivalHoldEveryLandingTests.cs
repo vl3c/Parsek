@@ -9,7 +9,8 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// W1 landings PR A2 (todo REAIM-LANDING-HOLD-EVERY-LANDING): every looped re-aimed landing
-    /// pauses at the SOI edge on its rotation hold, and a direct station dock after a parking orbit
+    /// on the direct path pauses at the SOI edge on its rotation hold (a parking-path landing
+    /// keeps today's trigger and no hold, plan step A3), and a direct station dock after a parking orbit
     /// of 2+ revolutions on its station hold (review F1). Before A2 the plain hold refused a loiter
     /// cut after the arrival, so a landing the destination re-timer could not serve (a capture
     /// orbit, then a lower one) and every such dock had no hold and landed / docked at whatever
@@ -219,8 +220,9 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>A parking-path dock keeps today's answer: the retry serves a station dock
-        /// only on the direct path, where PR A's fence reads the station hold.</summary>
+        /// <summary>A parking-path landing or dock keeps today's answer: the retry serves both
+        /// only on the direct path, where PR A's fence reads the final hold (the blocker cell
+        /// <see cref="ParkingPathLanding_SmallShift_TakesNoWholeLoiterHold_AndKeepsTodaysUnit"/>).</summary>
         [Fact]
         public void Classify_Shapes()
         {
@@ -230,7 +232,7 @@ namespace Parsek.Tests
             };
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.Landing,
                 MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landing, TransitedBodyRotationMode.Loose, true));
-            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.Landing,
+            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
                 MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landing, TransitedBodyRotationMode.Loose, false));
             var landingOneMoon = landing;
             landingOneMoon.ConstrainedMoonCount = 1;
@@ -423,6 +425,127 @@ namespace Parsek.Tests
         }
 
         // ------------------------------------------------------------------ fences
+
+        /// <summary>duna-park-recorded's stock bodies with Duna's solar period stretched so the
+        /// circular transfer estimate lands about 20,000 s from the recorded flight time: a SMALL
+        /// capture shift, under the time from the arrival to the deorbit (about 87,000 s), where
+        /// a held clock and the parking-path descent trigger disagree inside one window.</summary>
+        private sealed class SmallShiftDunaBodies : IBodyInfo
+        {
+            internal const double DunaOrbitPeriodSeconds = 30270000.0;
+            private readonly OrbitArrivalTurnFixtureTests.RotatingStockBodies inner =
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+            public double RotationPeriod(string b) => inner.RotationPeriod(b);
+            public double OrbitPeriod(string b) => b == "Duna" ? DunaOrbitPeriodSeconds : inner.OrbitPeriod(b);
+            public string ReferenceBodyName(string b) => inner.ReferenceBodyName(b);
+            public double SoiRadius(string b) => inner.SoiRadius(b);
+            public double OrbitalVelocity(string b) => double.NaN;
+            public double GravParameter(string b) => inner.GravParameter(b);
+            public double Radius(string b) => inner.Radius(b);
+            public bool TryGetVesselOrbit(uint pid, string recordedVesselGuid, out double periodSeconds, out string orbitBodyName)
+            { periodSeconds = double.NaN; orbitBodyName = null; return false; }
+        }
+
+        // duna-park-recorded's transfer member: its Duna capture orbit (12 revolutions) starts
+        // here and its deorbit leg starts at the second.
+        private const double DunaParkCaptureStartUT = 2570492255.33601;
+        private const double DunaParkDeorbitLegStartUT = 2570541360.4133248;
+        private const double DunaParkLowerOrbitPeriodSeconds = 6000.0;
+
+        private static OrbitSegment DunaConic(double sma, double startUT, double endUT)
+            => new OrbitSegment
+            {
+                bodyName = "Duna", semiMajorAxis = sma, eccentricity = 0.01, epoch = startUT,
+                startUT = startUT, endUT = endUT, isPredicted = false,
+            };
+
+        /// <summary>Replaces duna-park-recorded's 12-revolution capture orbit with a 3-revolution
+        /// capture orbit and a 1-revolution lower orbit, over the same span (the arrival, the
+        /// deorbit leg and the landing pieces keep their recorded times).</summary>
+        private static void ReshapeDunaParkArrival(List<Recording> committed, int tmIndex, IBodyInfo bodies)
+        {
+            Recording tm = committed[tmIndex];
+            double mu = bodies.GravParameter("Duna");
+            double tLow = DunaParkLowerOrbitPeriodSeconds;
+            double tCap = (DunaParkDeorbitLegStartUT - DunaParkCaptureStartUT - 1.4 * tLow) / 3.4;
+            Func<double, double> sma = t => Math.Pow(mu * (t / (2.0 * Math.PI)) * (t / (2.0 * Math.PI)), 1.0 / 3.0);
+            double mid = DunaParkCaptureStartUT + 3.4 * tCap;
+            Assert.Equal(2, tm.OrbitSegments.RemoveAll(seg => seg.bodyName == "Duna"
+                && seg.startUT >= DunaParkCaptureStartUT - 1.0 && seg.endUT <= DunaParkDeorbitLegStartUT + 1.0));
+            tm.TrackSections.RemoveAll(sec => sec.startUT >= DunaParkCaptureStartUT - 1.0
+                && sec.endUT <= DunaParkDeorbitLegStartUT + 1.0);
+            OrbitSegment capture = DunaConic(sma(tCap), DunaParkCaptureStartUT, mid);
+            OrbitSegment lower = DunaConic(sma(tLow), mid, DunaParkDeorbitLegStartUT);
+            int segAt = tm.OrbitSegments.FindIndex(seg => seg.startUT >= DunaParkDeorbitLegStartUT - 1.0);
+            tm.OrbitSegments.Insert(segAt, lower);
+            tm.OrbitSegments.Insert(segAt, capture);
+            int secAt = tm.TrackSections.FindIndex(sec => sec.startUT >= DunaParkDeorbitLegStartUT - 1.0);
+            foreach (OrbitSegment seg in new[] { lower, capture })
+                tm.TrackSections.Insert(secAt, new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                    source = TrackSectionSource.Checkpoint,
+                    startUT = seg.startUT,
+                    endUT = seg.endUT,
+                    checkpoints = new List<OrbitSegment> { seg },
+                    minAltitude = float.NaN,
+                    maxAltitude = float.NaN,
+                });
+        }
+
+        /// <summary>
+        /// Review blocker (PR A2): a PARKING-path landing with a small capture shift, a
+        /// 3-revolution capture orbit and a 1-revolution lower orbit. The landing re-timer declines
+        /// (the lower run is too short to cut) and the plain hold refuses the capture cut, so the
+        /// unit has no hold and keeps today's parking-path descent trigger. The trigger times the
+        /// descent from the shifted conic end and leaves the arrival hold out of it, so a hold
+        /// taken here would start the descent up to one hold before the held clock reaches the
+        /// deorbit point; the hold plus trigger combination is plan step A3's. Red on the first A2
+        /// build, which gave this unit the whole-loiter hold under the kept trigger. The unit is
+        /// main's: no hold, the capture cut, the trigger with the geometric shift.
+        /// </summary>
+        [Fact]
+        public void ParkingPathLanding_SmallShift_TakesNoWholeLoiterHold_AndKeepsTodaysUnit()
+        {
+            CaptureLog();
+            var bodies = new SmallShiftDunaBodies();
+            OrbitArrivalTurnFixtureTests.LoadedUnit baseline =
+                OrbitArrivalTurnFixtureTests.BuildUnit("duna-park-recorded", null, bodies);
+            int tmIndex = baseline.TransferMemberIndex;
+            logLines.Clear();
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(
+                "duna-park-recorded", committed => ReshapeDunaParkArrival(committed, tmIndex, bodies), bodies);
+            GhostPlaybackLogic.LoopUnit unit = u.Unit;
+            Assert.True(u.Plan.DepartedFromHeliocentricPark, "the parking path");
+            double geomShift = DescentTriggerDirectPathHazardTests.GeometricShift(u.Plan, bodies);
+            double recordedDeorbitToArrival = unit.RecordedDeorbitUT - u.Plan.RecordedArrivalUT;
+            Assert.True(geomShift < 0.0 && Math.Abs(geomShift) < recordedDeorbitToArrival,
+                "a small shift: " + geomShift.ToString("R", IC) + " s against "
+                + recordedDeorbitToArrival.ToString("R", IC) + " s from the arrival to the deorbit");
+
+            Assert.DoesNotContain(logLines, l => l.Contains("whole-loiter hold"));
+            Assert.DoesNotContain(logLines, l => l.Contains("ARRIVAL HOLD"));
+            Assert.Equal(0.0, unit.ArrivalHoldSeconds);
+            Assert.True(double.IsNaN(unit.ArrivalAlignPeriodSeconds), "no hold, so no align period");
+
+            // Main's cuts: the capture run's 2 cut revolutions, after the SOI entry.
+            Assert.NotNull(unit.LoiterCuts);
+            GhostPlaybackLogic.LoopCut cut = Assert.Single(unit.LoiterCuts);
+            double tCap = (DunaParkDeorbitLegStartUT - DunaParkCaptureStartUT - 1.4 * DunaParkLowerOrbitPeriodSeconds) / 3.4;
+            Assert.True(cut.StartUT > u.Plan.RecordedArrivalUT);
+            Assert.True(cut.StartUT >= DunaParkCaptureStartUT && cut.EndUT <= DunaParkCaptureStartUT + 3.4 * tCap);
+            Assert.True(Math.Abs(cut.LengthSeconds - 2.0 * tCap) < 1.0, "cut " + cut.LengthSeconds.ToString("R", IC));
+
+            // Main's parking-path trigger, on the geometric shift, timed off the capture orbit.
+            Assert.True(unit.HasDescentTrigger, "today's parking-path trigger");
+            Assert.True(Math.Abs(unit.CaptureShiftSeconds - geomShift) < 1e-6);
+            Assert.True(Math.Abs(unit.LoiterPeriodSeconds - tCap) < 1e-3,
+                "Tpark " + unit.LoiterPeriodSeconds.ToString("R", IC));
+            Assert.Contains(logLines, l => l.Contains("[ReaimDescent]") && l.Contains("DESCENT TRIGGER engaged")
+                && l.Contains("parkRevs=3"));
+            Assert.DoesNotContain(logLines, l => l.Contains("co-engaged with ARRIVAL HOLD"));
+        }
 
         /// <summary>Review F3: the committed moon-pass landing (duna-one-recorded) keeps today's
         /// rotation hold; ReaimLandingCensusTests pins every committed unit's hold.</summary>
