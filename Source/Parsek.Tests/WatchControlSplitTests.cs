@@ -14,10 +14,8 @@ namespace Parsek.Tests
     /// recording (1b7b7f6d, a ParentContinues JointBreak / UNDOCK) as the 7-part science
     /// module while the 55-part lander with the cabin (3501157630) and the octo probe core
     /// (98638078) became the child 1203a855, and the camera stayed on the science module.
-    /// These cells pin <see cref="GhostPlaybackLogic.FindControlCarrierAtContinuingSplit"/>, its
-    /// closing-split mirror in <see cref="GhostPlaybackLogic.FindNextWatchTarget"/>
-    /// (<see cref="GhostPlaybackLogic.PreferControlledChildAtSplit"/>), the warp hide's carrier
-    /// exemption and the watch controller's wiring.
+    /// These cells pin <see cref="GhostPlaybackLogic.FindControlCarrierAtContinuingSplit"/>, the
+    /// warp hide's carrier exemption and the watch controller's wiring.
     /// </summary>
     [Collection("Sequential")]
     public class WatchControlSplitTests : IDisposable
@@ -334,65 +332,6 @@ namespace Parsek.Tests
             Assert.Equal(GhostPlaybackLogic.ControlSplitNoneCrossed, d.Reason);
         }
 
-        // D: the mirror at a closing split. The parent ends at an UNDOCK; its same-PID child is
-        // the uncontrolled side (captured empty Controllers) and the other child the lander.
-        private static List<Recording> ClosingSplit(out List<RecordingTree> trees, List<ControllerInfo> samePidControllers,
-            BranchPointType type = BranchPointType.Undock)
-        {
-            var parent = Rec(ParentId, 0, 500, LanderControllers(), childBpId: "bp_close");
-            parent.VesselPersistentId = 446282467u;
-            var samePid = Rec("science", 500, 900, samePidControllers);
-            samePid.VesselPersistentId = 446282467u;
-            var lander = Rec("lander", 500, 900, LanderControllers());
-            lander.VesselPersistentId = 1812318320u;
-            var recs = new List<Recording> { parent, samePid, lander };
-            trees = new List<RecordingTree>
-            {
-                Tree(recs, Split("bp_close", 500, ParentId, type, false, "science", "lander")),
-            };
-            return recs;
-        }
-
-        [Fact]
-        public void FindNextWatchTarget_SamePidChildHasNoController_FollowsTheLander()
-        {
-            var recs = ClosingSplit(out var trees, new List<ControllerInfo>());
-            Assert.Equal(2, GhostPlaybackLogic.FindNextWatchTarget(recs[0], recs, trees, _ => true));
-            Assert.Contains(logLines, l => l.Contains("[Watch]") && l.Contains("has no controller - following the controlled child #2"));
-        }
-
-        [Fact]
-        public void FindNextWatchTarget_SamePidChildHasAController_TodaysRule()
-        {
-            var recs = ClosingSplit(out var trees,
-                new List<ControllerInfo> { Ctrl("ProbeCore", "probeCoreOcto2.v2", 5u) });
-            Assert.Equal(1, GhostPlaybackLogic.FindNextWatchTarget(recs[0], recs, trees, _ => true));
-        }
-
-        [Fact]
-        public void FindNextWatchTarget_SamePidControllersUnknown_TodaysRule()
-        {
-            var recs = ClosingSplit(out var trees, null);
-            Assert.Equal(1, GhostPlaybackLogic.FindNextWatchTarget(recs[0], recs, trees, _ => true));
-        }
-
-        [Fact]
-        public void FindNextWatchTarget_ControlledChildNotActive_TodaysRule()
-        {
-            var recs = ClosingSplit(out var trees, new List<ControllerInfo>());
-            Assert.Equal(1, GhostPlaybackLogic.FindNextWatchTarget(recs[0], recs, trees, i => i != 2));
-        }
-
-        // Breakup keeps bug #321's rule (stay with the same vessel); EVA, Board, Dock are untouched.
-        [Theory]
-        [InlineData(BranchPointType.Breakup)]
-        [InlineData(BranchPointType.EVA)]
-        public void FindNextWatchTarget_OtherBranchTypes_TodaysRule(BranchPointType type)
-        {
-            var recs = ClosingSplit(out var trees, new List<ControllerInfo>(), type);
-            Assert.Equal(1, GhostPlaybackLogic.FindNextWatchTarget(recs[0], recs, trees, _ => true));
-        }
-
         // The nine ParentContinues splits of the Duna tree, each asked from its parent: only the
         // surface undock 111942653.88 moves. Parent controllers and the debris / lander children
         // are modelled on the save's (section 1 of the camera-debris analysis); pids other than
@@ -496,6 +435,36 @@ namespace Parsek.Tests
             Assert.False(engine.IsWatchSuccessorWarpExemptSlot(1, 0, SplitUT - 600));
             Assert.Contains(logLines, l => l.Contains("[Policy]")
                 && l.Contains("Control split carrier for the warp hide: watched=#0 id=" + ParentId + " carrier=#1"));
+        }
+
+        // The follow stands down for a looped recording or a running Profile jump, so the carrier
+        // is not the watch's next ship and keeps the ordinary warp hide.
+        [Fact]
+        public void Policy_NoCarrierExemption_WhenTheFollowStandsDown()
+        {
+            var recs = DunaCase(out var trees);
+            RecordingStore.AddCommittedTreeForTesting(trees[0]);
+            foreach (Recording r in recs)
+                RecordingStore.AddCommittedInternal(r);
+            var engine = new GhostPlaybackEngine(null);
+            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            var policy = new ParsekPlaybackPolicy(engine, host) { WatchedRecordingIndexOverrideForTesting = () => 0 };
+
+            recs[0].LoopPlayback = true;
+            Assert.Equal(-1, policy.ResolveControlSplitCarrierForWarp(0, SplitUT - 60));
+            recs[0].LoopPlayback = false;
+            Assert.Equal(1, policy.ResolveControlSplitCarrierForWarp(0, SplitUT - 59));
+
+            bool prevFollow = RewatchSession.followActive;
+            try
+            {
+                RewatchSession.followActive = true;
+                Assert.Equal(-1, policy.ResolveControlSplitCarrierForWarp(0, SplitUT - 58));
+            }
+            finally
+            {
+                RewatchSession.followActive = prevFollow;
+            }
         }
 
         // ---- the watch controller's wiring ----
@@ -641,6 +610,72 @@ namespace Parsek.Tests
                 Assert.Empty(rig.Transfers);
                 Assert.Contains(logLines, l => l.Contains("[CameraFollow]")
                     && l.Contains("Control split: the watch stays on #0") && l.Contains("reason=parent-keeps-control"));
+            }
+        }
+
+        // A looped recording's watch is moved by the loop's own hand-over, never by this follow.
+        [Fact]
+        public void Controller_LoopedRecording_StandsDown()
+        {
+            var recs = DunaCase(out var trees);
+            recs[0].LoopPlayback = true;
+            Assert.True(GhostPlaybackEngine.ShouldLoopPlayback(recs[0]));
+            using (var rig = new ControllerRig(recs, trees, 0))
+            {
+                rig.Engine.ghostStates[1] = new GhostPlaybackState();
+                rig.Frame(SplitUT - 1, 10f);
+                Assert.False(rig.Frame(SplitUT + 1, 10.1f));
+                Assert.Empty(rig.Transfers);
+                Assert.Contains(logLines, l => l.Contains("[CameraFollow]")
+                    && l.Contains("Control split follow stands down for #0") && l.Contains(": looped"));
+            }
+        }
+
+        // A loop unit member's watch is moved by the unit's own hand-over.
+        [Fact]
+        public void Controller_LoopUnitMember_StandsDown()
+        {
+            var recs = DunaCase(out var trees);
+            using (var rig = new ControllerRig(recs, trees, 0))
+            {
+                double start = recs[0].StartUT, end = recs[0].EndUT;
+                var unit = new GhostPlaybackLogic.LoopUnit(
+                    ownerIndex: 0, memberIndices: new[] { 0, 1 },
+                    spanStartUT: start, spanEndUT: end, cadenceSeconds: end - start, phaseAnchorUT: start);
+                rig.Engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
+                    new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } },
+                    new Dictionary<int, int> { { 0, 0 }, { 1, 0 } }));
+                rig.Engine.ghostStates[1] = new GhostPlaybackState();
+                rig.Frame(SplitUT - 1, 10f);
+                Assert.False(rig.Frame(SplitUT + 1, 10.1f));
+                Assert.Empty(rig.Transfers);
+                Assert.Contains(logLines, l => l.Contains("[CameraFollow]")
+                    && l.Contains("Control split follow stands down for #0") && l.Contains(": loop-unit-member"));
+            }
+        }
+
+        // A running Profile jump moves the watch itself along the row's vessel (13.9).
+        [Fact]
+        public void Controller_ProfileJumpFollowRunning_StandsDown()
+        {
+            var recs = DunaCase(out var trees);
+            bool prevFollow = RewatchSession.followActive;
+            try
+            {
+                using (var rig = new ControllerRig(recs, trees, 0))
+                {
+                    rig.Engine.ghostStates[1] = new GhostPlaybackState();
+                    RewatchSession.followActive = true;
+                    rig.Frame(SplitUT - 1, 10f);
+                    Assert.False(rig.Frame(SplitUT + 1, 10.1f));
+                    Assert.Empty(rig.Transfers);
+                    Assert.Contains(logLines, l => l.Contains("[CameraFollow]")
+                        && l.Contains("Control split follow stands down for #0") && l.Contains(": jump-follow"));
+                }
+            }
+            finally
+            {
+                RewatchSession.followActive = prevFollow;
             }
         }
 

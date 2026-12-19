@@ -40,7 +40,7 @@ id = "MRW-10-rewatch-jump-follows-row-vessel"
 #
 # THE TIMING. The Rewatch start at about UT 26 (`rw.startUT`); the separation at about 31;
 # the jump's target is the booster line's last row (its landing, about 233 to 243) minus its
-# lead (30 s for an arrival row, else 10 s), so the arrival is at about 203 to 233 and the
+# lead (30 s for an arrival row, else 5 s), so the arrival is at about 203 to 238 and the
 # booster's end countdown starts at about 238. One 1x WarpToUT (`ut=425`, MRW-9's leg 3) then
 # runs through the end countdown, the leave, the restore and the Space Center's restored
 # clock (about UT 401 to 405) to its target.
@@ -68,7 +68,7 @@ id = "MRW-10-rewatch-jump-follows-row-vessel"
 # RE-FLIGHT RISKS: the booster's last row moving past its chain cut (the arrival may then name
 # the surface tail piece: `watched=` is read loosely, the line by backreference); the end
 # approach's settle starting inside the jump's last seconds if the last row is the line's
-# very end (a 10 s lead; the pins allow the approach's wording either way).
+# very end (a 5 s lead; the pins allow the approach's wording either way).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: MRW-9's flight, mission shell and params verbatim; not folded into MRW-9, whose

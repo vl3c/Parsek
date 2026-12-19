@@ -236,6 +236,13 @@ namespace Parsek
             var supersedes = object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
             int carrier = GhostPlaybackLogic.FindControlSplitCarrierForWarp(committed[watchedIndex], currentUT,
                 GhostPlaybackLogic.WatchSuccessorWarpLeadSeconds, committed, RecordingStore.CommittedTrees, supersedes);
+            // The watch's follow stands down for these (WatchModeController.ControlSplitStandDownReason),
+            // so the carrier is not the watch's next ship and keeps the ordinary warp hide.
+            Recording watchedRec = committed[watchedIndex];
+            if (carrier >= 0 && (GhostPlaybackEngine.ShouldLoopPlayback(watchedRec) || RewatchSession.IsJumpFollowActive
+                    || (engine != null && engine.TryResolveUnitMemberPlaybackUT(
+                        watchedIndex, currentUT, watchedRec.StartUT, watchedRec.EndUT, out _))))
+                carrier = -1;
             if (carrier != controlSplitCarrierIndex || watchedIndex != controlSplitCarrierWatched)
                 ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Control split carrier for the warp hide: watched=#{0} id={1} carrier=#{2} ut={3:F1}",

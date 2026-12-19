@@ -146,9 +146,11 @@ namespace Parsek
         /// </summary>
         private string ControlSplitStandDownReason(Recording rec, int idx, double nowUT)
         {
-            if (host != null && host.ShouldLoopPlaybackForWatch(rec))
+            // host is never null (the constructor refuses one); Unity's == would read a
+            // headless host as destroyed.
+            if (host.ShouldLoopPlaybackForWatch(rec))
                 return "looped";
-            if (host != null && host.Engine != null
+            if (host.Engine != null
                 && host.TryResolveUnitMemberPlaybackUTForWatch(idx, nowUT, rec.StartUT, rec.EndUT, out _))
                 return "loop-unit-member";
             if (RewatchSession.IsJumpFollowActive)

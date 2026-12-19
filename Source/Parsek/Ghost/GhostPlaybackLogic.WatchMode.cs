@@ -398,8 +398,7 @@ namespace Parsek
                             {
                                 // Prefer child with same vessel PID (same vessel continues)
                                 if (isPidMatch)
-                                    return PreferControlledChildAtSplit(
-                                        resolvedIdx, currentRec, bp, committed, isGhostActive, supersedes);
+                                    return resolvedIdx;
 
                                 // Bug #321: breakup/crash watch recovery should stay with
                                 // the preserved live vessel context unless the same vessel
@@ -465,74 +464,6 @@ namespace Parsek
             }
 
             return -1;
-        }
-
-        /// <summary>
-        /// The mirror of <see cref="FindControlCarrierAtContinuingSplit"/> at a split that closes
-        /// the watched recording (owner 2026-12-19: the camera never moves onto a piece with no
-        /// controller). At an Undock or JointBreak the child the watch prefers (same PID, or the
-        /// watched identity) can be the side KSP left with the craft's root part and no
-        /// controller. When that child's Controllers is a captured EMPTY list and exactly one
-        /// other active non-debris child carries controllers, that child is the ship. Otherwise
-        /// (the preferred child has controllers, or its list is unknown, or the choice is not
-        /// one ship) the preferred child stays. Every other branch type (EVA, Board, Dock,
-        /// Breakup) keeps its own rule unchanged.
-        /// </summary>
-        internal static int PreferControlledChildAtSplit(
-            int preferredIdx,
-            Recording currentRec,
-            BranchPoint bp,
-            IReadOnlyList<Recording> committed,
-            Func<int, bool> isGhostActive,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes)
-        {
-            if (bp == null || committed == null || isGhostActive == null
-                || preferredIdx < 0 || preferredIdx >= committed.Count
-                || (bp.Type != BranchPointType.Undock && bp.Type != BranchPointType.JointBreak)
-                || bp.ChildRecordingIds == null)
-                return preferredIdx;
-            Recording preferred = committed[preferredIdx];
-            if (preferred == null || preferred.Controllers == null || preferred.Controllers.Count > 0)
-                return preferredIdx;
-
-            int controlledIdx = -1;
-            int controlled = 0;
-            for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
-            {
-                int rawIdx = FindRecordingIndexById(committed, bp.ChildRecordingIds[c]);
-                if (rawIdx < 0) continue;
-                int resolvedIdx = ResolveSupersedeIndex(rawIdx, committed, supersedes);
-                if (resolvedIdx < 0 || resolvedIdx >= committed.Count
-                    || resolvedIdx == preferredIdx || resolvedIdx == controlledIdx)
-                    continue;
-                Recording child = committed[resolvedIdx];
-                if (child == null || child.IsDebris || child.Controllers == null
-                    || child.Controllers.Count == 0 || !isGhostActive(resolvedIdx))
-                    continue;
-                controlled++;
-                if (controlledIdx < 0) controlledIdx = resolvedIdx;
-            }
-
-            var ic = CultureInfo.InvariantCulture;
-            string recName = currentRec != null ? currentRec.VesselName : "?";
-            if (controlled == 1)
-            {
-                ParsekLog.VerboseRateLimited("Watch",
-                    "watch-controlled-child-" + bp.Id,
-                    "FindNextWatchTarget: split " + bp.Id + " type=" + bp.Type + " for rec '" + recName
-                        + "': preferred child #" + preferredIdx.ToString(ic) + " (" + preferred.RecordingId
-                        + ") has no controller - following the controlled child #" + controlledIdx.ToString(ic)
-                        + " (" + committed[controlledIdx].RecordingId + ") instead");
-                return controlledIdx;
-            }
-
-            ParsekLog.VerboseRateLimited("Watch",
-                "watch-controlled-child-none-" + bp.Id,
-                "FindNextWatchTarget: split " + bp.Id + " type=" + bp.Type + " for rec '" + recName
-                    + "': preferred child #" + preferredIdx.ToString(ic) + " has no controller and "
-                    + (controlled == 0 ? "no other active child has one" : controlled.ToString(ic) + " others have one")
-                    + " - keeping the preferred child");
-            return preferredIdx;
         }
 
         internal const string ControlSplitMoved = "moved";
