@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using Parsek;
@@ -51,7 +50,11 @@ namespace Parsek.Tests.Logistics
         // Builders
         // ------------------------------------------------------------------
 
-        private static RouteConnectionWindow Window(string id, double dock, double undock, string body, bool surface)
+        // rootPart names the vessel docked to (its root part flightID, launch-unique): two
+        // windows with the same non-zero root are the same vessel to RouteVisits.MatchVessel,
+        // different roots are different vessels, and no root on either side is "in doubt".
+        private static RouteConnectionWindow Window(string id, double dock, double undock, string body, bool surface,
+            uint rootPart = 0u)
         {
             return new RouteConnectionWindow
             {
@@ -62,6 +65,7 @@ namespace Parsek.Tests.Logistics
                 EndpointAtDock = body == null ? (RouteEndpoint?)null : new RouteEndpoint
                 {
                     VesselPersistentId = 100,
+                    RootPartUId = rootPart,
                     BodyName = body,
                     IsSurface = surface
                 }
@@ -122,10 +126,11 @@ namespace Parsek.Tests.Logistics
             public double SpanEnd => WindowB.DockUT;
 
             public Shape(string bodyA, bool surfaceA, string bodyB, bool surfaceB,
-                double dockA = 100.0, double undockA = 400.0, double dockB = 600.0)
+                double dockA = 100.0, double undockA = 400.0, double dockB = 600.0,
+                uint rootA = 0u, uint rootB = 0u)
             {
-                WindowA = Window("dock-A", dockA, undockA, bodyA, surfaceA);
-                WindowB = Window("dock-B", dockB, dockB + 50.0, bodyB, surfaceB);
+                WindowA = Window("dock-A", dockA, undockA, bodyA, surfaceA, rootA);
+                WindowB = Window("dock-B", dockB, dockB + 50.0, bodyB, surfaceB, rootB);
                 DockA.RouteConnectionWindows = new List<RouteConnectionWindow> { WindowA };
                 DockB.RouteConnectionWindows = new List<RouteConnectionWindow> { WindowB };
                 foreach (Recording r in new[] { Launch, DockA, LegB, DockB })
@@ -219,7 +224,9 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: a station stay cut by anything but whole station orbits, or its period read
-        // from anything but the recorded orbit segments of the combined vessel.
+        // from anything but the recorded orbit segments of the combined vessel. The later
+        // stop is at the SAME station (a re-dock the visit rule keeps apart, e.g. a claw
+        // grab after a port dock), so whole station orbits keep the ship in phase with it.
         [Fact]
         public void StationStay_KeepsUnderOneStationOrbit()
         {
@@ -227,7 +234,7 @@ namespace Parsek.Tests.Logistics
             double period = Period(sma, KerbinMu);
             double stay = 3.0 * period + 123.0;
             var s = new Shape(Kerbin, false, Kerbin, false, dockA: 1000.0, undockA: 1000.0 + stay,
-                dockB: 1000.0 + stay + 2000.0);
+                dockB: 1000.0 + stay + 2000.0, rootA: 777u, rootB: 777u);
             s.DockA.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, 1000.0, 1000.0 + stay,
                 ReferenceFrame.OrbitalCheckpoint));
             s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 1100.0, 1000.0 + stay - 10.0));
@@ -239,9 +246,37 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(period, read.OrbitPeriodSeconds, 6);
             Assert.Equal(RouteDockedStayRest.MeetsOrbitStop, read.Rest);
             Assert.False(read.RestLands);
+            Assert.False(read.RestMeetsOtherOrbitVessel);
             Assert.Equal(RouteDockedStays.RowStation, read.Row);
             Assert.True(read.IsTold);
             Assert.Equal(123.0, read.KeptSeconds, 3);
+        }
+
+        // catches: a station stay followed by a stop at ANOTHER station given a whole-orbit
+        // number: whole orbits of the first station say nothing about the phase of the second
+        // (that search is step 3). A later station that cannot be told apart from the first
+        // (no root part on either window) is treated the same way.
+        [Theory]
+        [InlineData(777u, 888u)]
+        [InlineData(0u, 0u)]
+        public void StationStay_LaterStopAtAnotherStation_CannotTellOtherStationSearch(uint rootA, uint rootB)
+        {
+            const double sma = 700000.0;
+            double period = Period(sma, KerbinMu);
+            double stay = 3.0 * period + 123.0;
+            var s = new Shape(Kerbin, false, Kerbin, false, dockA: 1000.0, undockA: 1000.0 + stay,
+                dockB: 1000.0 + stay + 2000.0, rootA: rootA, rootB: rootB);
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 1100.0, 1000.0 + stay - 10.0));
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoPropulsive, 1000.0 + stay, 1000.0 + stay + 2000.0));
+
+            RouteDockedStay read = Single(s.Read());
+
+            Assert.Equal(RouteDockedStayRest.MeetsOrbitStop, read.Rest);
+            Assert.True(read.RestMeetsOtherOrbitVessel);
+            Assert.Equal(RouteDockedStays.RowStation, read.Row);
+            Assert.Equal(RouteDockedStays.ReasonOtherStationSearch, read.Reason);
+            Assert.True(double.IsNaN(read.KeptSeconds));
+            Assert.Equal(period, read.OrbitPeriodSeconds, 6);
         }
 
         // catches: a stay before the run leaves the body read as a number (step 4's window).
@@ -307,6 +342,39 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteDockedStays.RowNone, stay.Row);
         }
 
+        // catches: a window that docks after the run's end, or undocks before its start, listed
+        // as a "cannot tell" stay because its OTHER end is unknown (a third dock at 700 that
+        // never undocked, after the last stop's dock at 600).
+        [Fact]
+        public void WindowOutsideTheRunWithAnUnknownEnd_IsNotAStay()
+        {
+            var s = new Shape(Kerbin, true, Kerbin, true);
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 400.0, 600.0));
+            Recording dockC = Rec("dockC");
+            dockC.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                Window("dock-C", 700.0, double.NaN, Kerbin, true)
+            };
+            s.Tree.Recordings[dockC.RecordingId] = dockC;
+
+            RouteDockedStay stay = Single(s.Read());
+            Assert.Equal("dock-A", stay.WindowId);
+            Assert.True(stay.IsTold, stay.Reason);
+
+            // Mirror: a window that undocked before the run started, with no dock UT.
+            dockC.RouteConnectionWindows[0] = Window("dock-0", double.NaN, 50.0, Kerbin, true);
+            s.SpanStart = 60.0;
+            stay = Single(s.Read());
+            Assert.Equal("dock-A", stay.WindowId);
+
+            Assert.False(RouteDockedStays.IsInsideRun(Window("w", 700.0, double.NaN, Kerbin, true),
+                0.0, 600.0, out string reason));
+            Assert.Null(reason);
+            Assert.True(RouteDockedStays.IsInsideRun(Window("w", 300.0, double.NaN, Kerbin, true),
+                0.0, 600.0, out reason));
+            Assert.Equal(RouteDockedStays.ReasonWindowNonFinite, reason);
+        }
+
         // catches: a stay reaching across the run's start or end read as wholly inside it.
         [Fact]
         public void StayAcrossARunEnd_CannotTell()
@@ -362,7 +430,7 @@ namespace Parsek.Tests.Logistics
         public void StayOverTwoChainPieces_ReadsBoth()
         {
             const double sma = 700000.0;
-            var s = new Shape(Kerbin, false, Kerbin, false);
+            var s = new Shape(Kerbin, false, Kerbin, false, rootA: 777u, rootB: 777u);
             Recording early = Rec("dockA-early", "chainA", 0);
             s.DockA.ChainId = "chainA";
             s.DockA.ChainIndex = 1;
@@ -479,31 +547,95 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("dock-A", Assert.Single(s.Read()).WindowId);
         }
 
-        // catches: a dock the analysis dropped (no cargo moved) missing from the stays, or
-        // read as moving cargo.
+        // catches: a visit the analysis ignores (its net cargo is nothing, at another vessel,
+        // so it is no stop; todo A7 decision 3) missing from the stays, or read as a stop or
+        // as moving cargo. The ship still docks there as flown, so it is docked time.
         [Fact]
-        public void DockWithoutCargo_IsListedAndSaysSo()
+        public void IgnoredEmptyVisitAtAnotherVessel_IsListedWithNoStop()
         {
-            var s = new Shape(Kerbin, true, Kerbin, true);
+            var s = new Shape(Kerbin, true, Kerbin, true, rootA: 501u, rootB: 503u);
             s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 400.0, 600.0));
             Recording dockC = Rec("dockC");
             dockC.RouteConnectionWindows = new List<RouteConnectionWindow>
             {
-                Window("dock-C", 450.0, 500.0, Kerbin, true)
+                Window("dock-C", 450.0, 500.0, Kerbin, true, 502u)
             };
             s.Tree.Recordings[dockC.RecordingId] = dockC;
-            s.Analysis.Stops[0] = Stop(s.WindowA, s.DockA, delivered: 0.0);
 
             List<RouteDockedStay> stays = s.Read();
 
             Assert.Equal(2, stays.Count);
             Assert.Equal("dock-A", stays[0].WindowId);
             Assert.Equal(0, stays[0].StopIndex);
-            Assert.False(stays[0].CargoMoved);
+            Assert.True(stays[0].CargoMoved);
             Assert.Equal("dock-C", stays[1].WindowId);
             Assert.Equal(-1, stays[1].StopIndex);
             Assert.False(stays[1].CargoMoved);
             Assert.Equal(RouteDockedStays.RowLandedGround, stays[1].Row);
+            Assert.Equal(0.0, stays[1].KeptSeconds);
+        }
+
+        private static void FoldIntoStop(RouteAnalysisStop stop, params (RouteConnectionWindow w, Recording src)[] members)
+        {
+            stop.MemberWindows = members.Select(m => m.w).ToList();
+            stop.MemberSources = members.Select(m => m.src).ToList();
+        }
+
+        // catches: the later dock of a middle visit (a re-dock at the same vessel, folded into
+        // the stop that fires at the visit's first dock) read as "no stop, no cargo", or not
+        // listed at all when its window is on no recording of the source path.
+        [Fact]
+        public void FoldedMiddleVisit_EveryDockReadsItsStop()
+        {
+            var s = new Shape(Kerbin, true, Kerbin, true, dockA: 100.0, undockA: 200.0, rootA: 501u, rootB: 503u);
+            Recording redock = Rec("dockA2");
+            RouteConnectionWindow a2 = Window("dock-A2", 250.0, 400.0, Kerbin, true, 501u);
+            redock.RouteConnectionWindows = new List<RouteConnectionWindow> { a2 };
+            s.Tree.Recordings[redock.RecordingId] = redock;
+            FoldIntoStop(s.Analysis.Stops[0], (s.WindowA, s.DockA), (a2, redock));
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 400.0, 600.0));
+
+            List<RouteDockedStay> stays = s.Read();
+
+            Assert.Equal(new[] { "dock-A", "dock-A2" }, stays.Select(x => x.WindowId).ToArray());
+            foreach (RouteDockedStay stay in stays)
+            {
+                Assert.Equal(0, stay.StopIndex);
+                Assert.True(stay.CargoMoved);
+                Assert.Equal(RouteDockedStays.RowLandedGround, stay.Row);
+                Assert.Equal(0.0, stay.KeptSeconds);
+            }
+            Assert.Contains(logLinesOf(s, stays), l => l.Contains("[stop=0 window=dock-A2 ") && l.Contains(" cargo=yes "));
+
+            // The member window alone (its recording not on the source path) is still listed.
+            s.Tree.Recordings.Remove(redock.RecordingId);
+            stays = s.Read();
+            Assert.Equal(new[] { "dock-A", "dock-A2" }, stays.Select(x => x.WindowId).ToArray());
+            Assert.Equal(0, stays[1].StopIndex);
+        }
+
+        private static List<string> logLinesOf(Shape s, List<RouteDockedStay> stays)
+        {
+            return new List<string> { RouteDockedStays.FormatLogLine("r", s.SpanStart, s.SpanEnd, stays) };
+        }
+
+        // catches: the later docks of the LAST visit listed as stays: the run ends at that
+        // visit's first dock, so they lie after it.
+        [Fact]
+        public void LastVisit_LaterDocksAreOutsideTheRun()
+        {
+            var s = new Shape(Kerbin, true, Kerbin, true, rootA: 501u, rootB: 503u);
+            Recording redock = Rec("dockB2");
+            RouteConnectionWindow b2 = Window("dock-B2", 700.0, 750.0, Kerbin, true, 503u);
+            redock.RouteConnectionWindows = new List<RouteConnectionWindow> { b2 };
+            s.Tree.Recordings[redock.RecordingId] = redock;
+            FoldIntoStop(s.Analysis.Stops[1], (s.WindowB, s.DockB), (b2, redock));
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 400.0, 600.0));
+
+            RouteDockedStay stay = Single(s.Read());
+
+            Assert.Equal("dock-A", stay.WindowId);
+            Assert.Equal(0, stay.StopIndex);
         }
 
         // catches: a refused analysis or a one-stop run producing stays.
@@ -630,42 +762,15 @@ namespace Parsek.Tests.Logistics
         // The committed harness fixture
         // ------------------------------------------------------------------
 
-        private static string SavesRoot()
-        {
-            return Path.GetFullPath(Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "harness", "fixtures", "saves"));
-        }
-
-        private static ConfigNode FindTreeNode(ConfigNode node, string treeId)
-        {
-            foreach (ConfigNode child in node.GetNodes())
-            {
-                if (child.name == "RECORDING_TREE" && child.GetValue("id") == treeId)
-                    return child;
-                ConfigNode found = FindTreeNode(child, treeId);
-                if (found != null)
-                    return found;
-            }
-            return null;
-        }
-
         /// <summary>Tree C of <c>rover-relay-c-recorded</c> with every recording's text
-        /// trajectory sidecar read back.</summary>
+        /// trajectory sidecar read back (through <see cref="FixtureCorpus"/>).</summary>
         private static RecordingTree LoadRelayFixture()
         {
-            string save = Path.Combine(SavesRoot(), "rover-relay-c-recorded");
-            ConfigNode root = ConfigNode.Load(Path.Combine(save, "persistent.sfs"));
-            Assert.NotNull(root);
-            ConfigNode treeNode = FindTreeNode(root, RoverRelayCOracleTests.TreeId);
-            Assert.NotNull(treeNode);
-            RecordingTree tree = RecordingTree.Load(treeNode);
+            RecordingTree tree = StructureListBdockFixtureTests.LoadFixtureTrees("rover-relay-c-recorded", -1)
+                .SingleOrDefault(t => t.Id == RoverRelayCOracleTests.TreeId);
+            Assert.NotNull(tree);
             foreach (Recording rec in tree.Recordings.Values)
-            {
-                string prec = Path.Combine(save, "Parsek", "Recordings", rec.RecordingId + ".prec.txt");
-                Assert.True(File.Exists(prec), prec);
-                TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(ConfigNode.Load(prec), rec);
-            }
+                Assert.True(rec.Points.Count > 0 || rec.TrackSections.Count > 0, rec.RecordingId);
             return tree;
         }
 
@@ -729,6 +834,52 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(RouteBuilder.ReadDockedStays(analysis, tree,
                 built.Route.DispatchWindowEpochUT, built.Route.RecordedDockUT, null, null));
             Assert.Contains(logLines, l => l.Contains("Docked stays: id=relay-c-b") && l.Contains("stays=0 "));
+        }
+
+        private const string BdockStationBFirstDock = "dock-633.95153320279144-target-2710513000";
+        private const string BdockStationBReDock = "dock-958.55153320249622-target-2710513000";
+
+        // catches, on the committed orbit fixture bdock-redock-transfer-recorded (a tug undocks
+        // from Station A, docks at Station B, undocks and re-docks at B; one route, origin A,
+        // one stop B of two docks): (1) the re-dock of the LAST visit listed as a stay, when
+        // the run ends at that visit's first dock; (2) the re-dock read as "no stop, no cargo"
+        // when a wider span takes it in; (3) a period read for these physics-only stays, which
+        // hold no on-rails orbit segment.
+        [Fact]
+        public void BdockRedockFixture_LastVisitReDockIsOutsideTheRun()
+        {
+            RecordingTree tree = Assert.Single(
+                StructureListBdockFixtureTests.LoadFixtureTrees("bdock-redock-transfer-recorded", -1));
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+            Assert.True(analysis.IsEligible, analysis.Status.ToString());
+            RouteAnalysisStop stop = Assert.Single(analysis.Stops);
+            Assert.Equal(new[] { BdockStationBFirstDock, BdockStationBReDock },
+                stop.MemberWindows.Select(w => w.WindowId).ToArray());
+
+            RouteBuilder.RouteBuildOutcome built = RouteBuilder.BuildRoute(
+                analysis, tree, RouteTrimTests.Inputs(1000.0), Game.Modes.SANDBOX,
+                idFactory: () => "bdock-redock", initialStatus: RouteStatus.Paused,
+                allowIntervalBelowTransit: true);
+            Route route = built.Route;
+            Assert.NotNull(route);
+            Assert.Equal(stop.MemberWindows[0].DockUT, route.RecordedDockUT, 6);
+
+            Assert.Empty(RouteBuilder.ReadDockedStays(analysis, tree,
+                route.DispatchWindowEpochUT, route.RecordedDockUT, b => KerbinMu, null));
+            Assert.Contains(logLines, l => l.Contains("Docked stays: id=bdock-redock") && l.Contains("stays=0 "));
+
+            // A span over the whole flight takes in all three docks.
+            List<RouteDockedStay> wide = RouteBuilder.ReadDockedStays(analysis, tree, 357.0, 3900.0, b => KerbinMu, null);
+            Assert.Equal(3, wide.Count);
+            Assert.Equal(-1, wide[0].StopIndex);
+            Assert.Equal(BdockStationBReDock, wide[2].WindowId);
+            Assert.Equal(0, wide[2].StopIndex);
+            Assert.True(wide[2].CargoMoved);
+            Assert.All(wide, x =>
+            {
+                Assert.False(x.Landed);
+                Assert.Equal(RouteDockedStays.ReasonNoOrbitData, x.Reason);
+            });
         }
     }
 }
