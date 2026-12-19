@@ -1114,6 +1114,11 @@ default = "process"
 reason = "the DontDestroyOnLoad placement pass singleton (KSPAddon once)"
 
 [[type]]
+name = "Parsek.CommittedChainIndexScope"
+default = "scoped"
+reason = "todo PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC: opened around one flight playback flags pass (ParsekFlightPlaybackHost.ComputePlaybackFlags, try/finally); the outermost close clears the index, so between passes the depth is 0 and the index holds no recording (the lookup and fallback counts of the last pass stay readable until the next open)"
+
+[[type]]
 name = "Parsek.VesselPidLookupScope"
 default = "scoped"
 reason = "todo MAP-ICON-FRAME-COST: opened around one flight map presence drive (MapViewScene.DriveMapPresence, try/finally); the outermost close resets the index, so between drives the depth is 0 and the index holds no vessel"
