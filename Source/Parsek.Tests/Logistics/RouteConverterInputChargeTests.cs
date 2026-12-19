@@ -53,9 +53,16 @@ namespace Parsek.Tests.Logistics
             return F.R(("Ore", ore), ("LiquidFuel", fuel), ("Metal", metal));
         }
 
+        // The converted-input names the recorder captures
+        // (RouteHarvestCapture.AddConverterInputNames): a refinery's Ore and
+        // ElectricCharge; a drill's ElectricCharge; none for a fuel cell, whose only
+        // output (ElectricCharge) is not route cargo.
+        private static readonly List<string> RefineryInputs = new List<string> { "ElectricCharge", "Ore" };
+        private static readonly List<string> DrillInputs = new List<string> { "ElectricCharge" };
+
         private static RouteHarvestWindow Converter(string id, double start, double end,
             Dictionary<string, ResourceAmount> before, Dictionary<string, ResourceAmount> after,
-            Dictionary<string, double> rates)
+            Dictionary<string, double> rates, List<string> inputs)
         {
             return new RouteHarvestWindow
             {
@@ -65,6 +72,7 @@ namespace Parsek.Tests.Logistics
                 StartTransportResources = before,
                 EndTransportResources = after,
                 PlausibleRates = rates,
+                ConverterInputs = inputs != null ? new List<string>(inputs) : null,
                 BodyName = "Mun",
                 Latitude = 4.0,
                 Longitude = 5.0,
@@ -79,7 +87,7 @@ namespace Parsek.Tests.Logistics
         {
             return Converter("isru", start, end,
                 Cargo(100.0, fuelBefore, metal), Cargo(0.0, fuelBefore + 50.0, metal),
-                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 });
+                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 }, RefineryInputs);
         }
 
         private static RouteRunCargoManifest RunManifest(
@@ -234,7 +242,7 @@ namespace Parsek.Tests.Logistics
         public void Default_StartDockedDepot_OneStop_InputMinedOnTheRun_DepotPaysNothing()
         {
             RouteHarvestWindow drill = Converter("drill", 50.0, 100.0,
-                Cargo(0.0, 0.0), Cargo(100.0, 0.0), new Dictionary<string, double> { ["Ore"] = 3.0 });
+                Cargo(0.0, 0.0), Cargo(100.0, 0.0), new Dictionary<string, double> { ["Ore"] = 3.0 }, DrillInputs);
             RecordingTree tree = BuildOneStopTree(
                 startCargo: Cargo(0.0, 0.0), arrival: Cargo(0.0, 50.0),
                 afterDelivery: Cargo(0.0, 0.0), stationGets: F.R(("LiquidFuel", 50.0)),
@@ -257,7 +265,7 @@ namespace Parsek.Tests.Logistics
             RouteHarvestWindow fuelCell = Converter("cell", 100.0, 200.0,
                 F.R(("LiquidFuel", 100.0), ("ElectricCharge", 10.0)),
                 F.R(("LiquidFuel", 80.0), ("ElectricCharge", 50.0)),
-                new Dictionary<string, double>());
+                new Dictionary<string, double>(), new List<string>());
             RecordingTree tree = BuildOneStopTree(
                 startCargo: F.R(("LiquidFuel", 100.0)), arrival: F.R(("LiquidFuel", 80.0)),
                 afterDelivery: F.R(("LiquidFuel", 0.0)), stationGets: F.R(("LiquidFuel", 80.0)),
@@ -390,7 +398,7 @@ namespace Parsek.Tests.Logistics
             {
                 Converter("isru", 1700.0, 1800.0,
                     F.R(("Ore", 100.0), ("LiquidFuel", 80.0)), F.R(("Ore", 0.0), ("LiquidFuel", 130.0)),
-                    new Dictionary<string, double> { ["LiquidFuel"] = 1.0 })
+                    new Dictionary<string, double> { ["LiquidFuel"] = 1.0 }, RefineryInputs)
             };
             return tree;
         }
@@ -466,6 +474,95 @@ namespace Parsek.Tests.Logistics
                 RouteTrimRefusals.Sentence(RouteAnalysisEngine.TrimRefusal.ConvertedInputNotMined));
         }
 
+        // A rover on the Mun with no depot: a drill powered by a fuel cell (both
+        // BaseConverters, so one harvest window) mines Ore 500 while the fuel cell
+        // burns LiquidFuel 10 and Oxidizer 12 for ElectricCharge, and station C
+        // gets the Ore.
+        private static RecordingTree BuildFuelCellDrillTree(bool startDockedDepot = false)
+        {
+            RouteHarvestWindow drillAndCell = Converter("drill+cell", 100.0, 200.0,
+                F.R(("Ore", 0.0), ("LiquidFuel", 90.0), ("Oxidizer", 110.0)),
+                F.R(("Ore", 500.0), ("LiquidFuel", 80.0), ("Oxidizer", 98.0)),
+                new Dictionary<string, double> { ["Ore"] = 10.0, ["ElectricCharge"] = 1.0 }, DrillInputs);
+            return BuildOneStopTree(
+                startCargo: F.R(("Ore", 0.0), ("LiquidFuel", 90.0), ("Oxidizer", 110.0)),
+                arrival: F.R(("Ore", 500.0), ("LiquidFuel", 80.0), ("Oxidizer", 98.0)),
+                afterDelivery: F.R(("Ore", 0.0), ("LiquidFuel", 80.0), ("Oxidizer", 98.0)),
+                stationGets: F.R(("Ore", 500.0)),
+                startDockedDepot: startDockedDepot, drillAndCell);
+        }
+
+        // catches (review of T4.1a): a fuel cell running beside a drill opens the
+        // same harvest window, and its LiquidFuel and Oxidizer were read as input
+        // converted into the Ore, so a plain mining rover was refused as a harvest
+        // origin ("converted-input-not-harvested resource=LiquidFuel").
+        [Fact]
+        public void HarvestOrigin_DrillPoweredByFuelCell_IsAHarvestRoute()
+        {
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                BuildFuelCellDrillTree(), RouteAnalysisLogMode.Diagnostic);
+
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.True(analysis.IsHarvestOrigin);
+            Assert.Equal(500.0, Amount(analysis.ResourceDeliveryManifest, "Ore"), 6);
+            Assert.True(analysis.ConvertedInputManifest == null || analysis.ConvertedInputManifest.Count == 0);
+            Assert.DoesNotContain(logLines, l => l.Contains("converted-input-not-harvested"));
+        }
+
+        // catches: the same fuel cell refusing the rover's mining-site start
+        // ("converted-input-not-mined").
+        [Fact]
+        public void MiningStart_DrillPoweredByFuelCell_NotRefusedForTheFuelCellsFuel()
+        {
+            var trim = new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } };
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                BuildFuelCellDrillTree(), RouteAnalysisLogMode.Diagnostic, trim);
+
+            Assert.NotEqual(RouteAnalysisEngine.TrimRefusal.ConvertedInputNotMined, analysis.TrimRefusalReason);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail} " +
+                $"trim={analysis.TrimRefusalReason}");
+            Assert.Equal(RouteStartKind.Harvest, analysis.StartKind);
+        }
+
+        // catches: the depot twin of the fuel-cell drill: depot B was charged the
+        // fuel cell's LiquidFuel 10 and Oxidizer 12 on every run as "converted
+        // input", though the route delivers only Ore its own drill mined.
+        [Fact]
+        public void Default_StartDockedDepot_DrillPoweredByFuelCell_DepotPaysNoFuel()
+        {
+            RecordingTree tree = BuildFuelCellDrillTree(startDockedDepot: true);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.True(analysis.ConvertedInputManifest == null || analysis.ConvertedInputManifest.Count == 0);
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(0.0, Amount(route.CostManifest, "LiquidFuel"), 6);
+            Assert.Equal(0.0, Amount(route.CostManifest, "Oxidizer"), 6);
+        }
+
+        // A refinery window recorded before the converter input list existed: its
+        // inputs are unknown, so nothing is charged (the reading before the ruling)
+        // and the analysis says so.
+        [Fact]
+        public void Default_StartDockedDepot_RefineryWindowWithoutInputList_ChargesNothingAndSaysSo()
+        {
+            RouteHarvestWindow legacy = Refinery(100.0, 200.0);
+            legacy.ConverterInputs = null;
+            RecordingTree tree = BuildOneStopTree(
+                startCargo: Cargo(100.0, 0.0), arrival: Cargo(0.0, 50.0),
+                afterDelivery: Cargo(0.0, 0.0), stationGets: F.R(("LiquidFuel", 50.0)),
+                startDockedDepot: true, legacy);
+
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.Equal(0.0, Amount(analysis.ConvertedInputManifest, "Ore"), 6);
+            Assert.Contains(logLines, l => l.Contains("RouteAnalysis harvest:")
+                && l.Contains("made route cargo with no converter input list"));
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(0.0, Amount(route.CostManifest, "Ore"), 6);
+        }
+
         // ---------------------------------------------------------------
         // the per-window input (pure)
         // ---------------------------------------------------------------
@@ -480,7 +577,7 @@ namespace Parsek.Tests.Logistics
             RouteHarvestWindow refinery = Converter("isru", 0.0, 100.0,
                 F.R(("Ore", 100.0), ("LiquidFuel", 0.0), ("ElectricCharge", 50.0)),
                 F.R(("Ore", 0.0), ("LiquidFuel", 50.0), ("ElectricCharge", 10.0)),
-                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 });
+                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 }, RefineryInputs);
             Dictionary<string, double> witnessed = RouteHarvestCapture.ComputeWindowConvertedInputs(refinery, plausible: false);
             Assert.Single(witnessed);
             Assert.Equal(100.0, witnessed["Ore"], 6);
@@ -489,15 +586,32 @@ namespace Parsek.Tests.Logistics
             // A burst: 10 s at 1 LiquidFuel/s is plausibly 15 of the 50 made.
             RouteHarvestWindow burst = Converter("isru", 0.0, 10.0,
                 F.R(("Ore", 100.0), ("LiquidFuel", 0.0)), F.R(("Ore", 0.0), ("LiquidFuel", 50.0)),
-                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 });
+                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 }, RefineryInputs);
             Assert.Equal(100.0, RouteHarvestCapture.ComputeWindowConvertedInputs(burst, plausible: false)["Ore"], 6);
             Assert.Equal(30.0, RouteHarvestCapture.ComputeWindowConvertedInputs(burst, plausible: true)["Ore"], 6);
 
             // A fuel cell makes only ElectricCharge: nothing is converted into cargo.
             RouteHarvestWindow fuelCell = Converter("cell", 0.0, 100.0,
                 F.R(("LiquidFuel", 100.0), ("ElectricCharge", 10.0)),
-                F.R(("LiquidFuel", 80.0), ("ElectricCharge", 50.0)), null);
+                F.R(("LiquidFuel", 80.0), ("ElectricCharge", 50.0)), null, new List<string>());
             Assert.Empty(RouteHarvestCapture.ComputeWindowConvertedInputs(fuelCell, plausible: false));
+
+            // A drill beside a fuel cell: the window made Ore, but only the drill's
+            // input (ElectricCharge) is a converter input, so the fuel cell's
+            // LiquidFuel and Oxidizer are not converted into the Ore.
+            RouteHarvestWindow drillAndCell = Converter("drill+cell", 0.0, 100.0,
+                F.R(("Ore", 0.0), ("LiquidFuel", 90.0), ("Oxidizer", 110.0)),
+                F.R(("Ore", 500.0), ("LiquidFuel", 80.0), ("Oxidizer", 98.0)),
+                new Dictionary<string, double> { ["Ore"] = 10.0, ["ElectricCharge"] = 1.0 }, DrillInputs);
+            Assert.Empty(RouteHarvestCapture.ComputeWindowConvertedInputs(drillAndCell, plausible: false));
+            Assert.False(RouteHarvestCapture.IsConvertedInputUnknown(drillAndCell));
+
+            // A window recorded before the input list existed charges nothing and says so.
+            RouteHarvestWindow legacy = Converter("isru", 0.0, 100.0,
+                F.R(("Ore", 100.0), ("LiquidFuel", 0.0)), F.R(("Ore", 0.0), ("LiquidFuel", 50.0)),
+                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 }, null);
+            Assert.Empty(RouteHarvestCapture.ComputeWindowConvertedInputs(legacy, plausible: false));
+            Assert.True(RouteHarvestCapture.IsConvertedInputUnknown(legacy));
 
             // An open window has no end yet.
             refinery.EndTransportResources = null;

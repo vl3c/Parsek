@@ -245,7 +245,8 @@ namespace Parsek.Logistics
                 out Dictionary<string, double> edgeSlack,
                 out int freeInputsCheatSkipped,
                 out Dictionary<string, double> converted,
-                out Dictionary<string, double> plausibleConverted);
+                out Dictionary<string, double> plausibleConverted,
+                out int convertedInputUnknown);
             if (freeInputsCheatSkipped > 0)
                 Diag(logMode, "harvest-free-inputs-cheat",
                     $"RouteAnalysis harvest: {freeInputsCheatSkipped.ToString(IC)} harvest window(s) or " +
@@ -266,6 +267,11 @@ namespace Parsek.Logistics
                 Diag(logMode, "harvest-converted-input",
                     $"RouteAnalysis harvest: converted input source={source.RecordingId ?? "<none>"} " +
                     $"witnessed=[{FormatAmountsForLog(converted)}] plausible=[{FormatAmountsForLog(plausibleConverted)}]");
+            if (convertedInputUnknown > 0)
+                Diag(logMode, "harvest-converted-input-unknown",
+                    $"RouteAnalysis harvest: {convertedInputUnknown.ToString(IC)} harvest window(s) made route " +
+                    $"cargo with no converter input list source={source.RecordingId ?? "<none>"}: recorded before " +
+                    "the list existed, so no converted input is charged for them");
             result.HarvestEdgeSlack = edgeSlack;
             result.HarvestCaps = ComputeHarvestCaps(harvested, plausible);
             if (result.HarvestCaps.Count > 0)
@@ -1203,7 +1209,11 @@ namespace Parsek.Logistics
         /// turned into route cargo: <paramref name="converted"/> witnessed and
         /// <paramref name="plausibleConverted"/> scaled by each window's (bridge's)
         /// plausible share of its output
-        /// (<see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/>).</para>
+        /// (<see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/>): only losses
+        /// of the inputs of converters that make a routable output, so a fuel cell's
+        /// propellant is never converted input. <paramref name="convertedInputUnknown"/>
+        /// counts the in-span windows that made route cargo with no converter input
+        /// list (recorded before it existed); they charge nothing.</para>
         /// </summary>
         internal static Dictionary<string, double> ComputeHarvestedTotals(
             List<LineageLeg> lineage,
@@ -1216,9 +1226,11 @@ namespace Parsek.Logistics
             out Dictionary<string, double> edgeSlack,
             out int freeInputsCheatSkipped,
             out Dictionary<string, double> converted,
-            out Dictionary<string, double> plausibleConverted)
+            out Dictionary<string, double> plausibleConverted,
+            out int convertedInputUnknown)
         {
             freeInputsCheatSkipped = 0;
+            convertedInputUnknown = 0;
             converted = new Dictionary<string, double>(StringComparer.Ordinal);
             plausibleConverted = new Dictionary<string, double>(StringComparer.Ordinal);
             var harvested = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -1269,6 +1281,8 @@ namespace Parsek.Logistics
                         AddTo(edgeSlack, kvp.Key, kvp.Value);
                     AddAllTo(converted, RouteHarvestCapture.ComputeWindowConvertedInputs(hw, plausible: false));
                     AddAllTo(plausibleConverted, RouteHarvestCapture.ComputeWindowConvertedInputs(hw, plausible: true));
+                    if (RouteHarvestCapture.IsConvertedInputUnknown(hw))
+                        convertedInputUnknown++;
                 }
             }
 
@@ -1410,12 +1424,29 @@ namespace Parsek.Logistics
             }
             if (gain.Witnessed.Count == 0)
                 return null;
+            List<string> inputNames = BoundaryConverterInputs(legN, legN1);
             gain.Converted = RouteHarvestCapture.ComputeConvertedInputs(
-                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed, 1.0);
+                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed, 1.0, inputNames);
             gain.PlausibleConverted = RouteHarvestCapture.ComputeConvertedInputs(
                 mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed,
-                RouteHarvestCapture.PlausibleShare(gain.Witnessed, gain.Plausible));
+                RouteHarvestCapture.PlausibleShare(gain.Witnessed, gain.Plausible), inputNames);
             return gain;
+        }
+
+        // The converted-input names of the window(s) that made the D5 bridge legal
+        // (leg N's last window closed at the stop, leg N+1's first opened at the
+        // start), unioned; a qualifying window recorded before the list existed adds
+        // none, and null when no qualifying window carries one (nothing is charged).
+        private static List<string> BoundaryConverterInputs(Recording legN, Recording legN1)
+        {
+            List<string> names = null;
+            RouteHarvestWindow last = LastWindowByStartUT(legN?.RouteHarvestWindows);
+            if (last != null && last.ClosedAtRecordingStop)
+                names = RouteHarvestCapture.MergeConverterInputs(names, last.ConverterInputs);
+            RouteHarvestWindow first = FirstWindowByStartUT(legN1?.RouteHarvestWindows);
+            if (first != null && first.OpenedAtRecordingStart)
+                names = RouteHarvestCapture.MergeConverterInputs(names, first.ConverterInputs);
+            return names;
         }
 
         // D5 bridge condition (c): leg N's LAST window closed at the recording
