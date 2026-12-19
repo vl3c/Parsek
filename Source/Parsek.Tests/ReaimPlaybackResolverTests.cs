@@ -275,6 +275,10 @@ namespace Parsek.Tests
             Assert.Equal(2, fake.BuildCountByWindow[w]); // edited recording: rebuilt
         }
 
+        // The token a loop unit would carry for a member with HeliocentricMemberSegments.
+        private static ReaimMemberKey Key(string memberId, ReaimWindowPlanner.ReaimWindowSchedule schedule)
+            => ReaimMemberKey.Compute(memberId, HeliocentricMemberSegments(), SupportedPlan(), schedule);
+
         // =====================================================================================
         //  TryGetWindowRetimedArrivalUT - the M-A7 reaim-window clock-event accessor
         // =====================================================================================
@@ -295,10 +299,10 @@ namespace Parsek.Tests
                 schedule.PhaseAnchorUT, SpanStart, SpanEnd, schedule.CadenceSeconds,
                 schedule.FirstDepartureUT + 10.0, out _, out long w);
 
-            Assert.False(resolver.TryGetWindowRetimedArrivalUT(null, w, out double a, out double s));
+            Assert.False(resolver.TryGetWindowRetimedArrivalUT(Key(null, schedule), w, out double a, out double s));
             Assert.True(double.IsNaN(a));
             Assert.Equal(0.0, s);
-            Assert.False(resolver.TryGetWindowRetimedArrivalUT("", w, out a, out s));
+            Assert.False(resolver.TryGetWindowRetimedArrivalUT(Key("", schedule), w, out a, out s));
             Assert.True(double.IsNaN(a));
         }
 
@@ -315,9 +319,9 @@ namespace Parsek.Tests
             int buildsBefore = fake.BuiltWindows.Count;
 
             // A member nobody resolved, and a window this member never reached.
-            Assert.False(resolver.TryGetWindowRetimedArrivalUT("mZ", w, out double a, out double s));
+            Assert.False(resolver.TryGetWindowRetimedArrivalUT(Key("mZ", schedule), w, out double a, out double s));
             Assert.True(double.IsNaN(a));
-            Assert.False(resolver.TryGetWindowRetimedArrivalUT("mA", w + 7, out a, out s));
+            Assert.False(resolver.TryGetWindowRetimedArrivalUT(Key("mA", schedule), w + 7, out a, out s));
             Assert.True(double.IsNaN(a));
 
             // READ-ONLY: the accessor never builds a window to answer.
@@ -339,7 +343,7 @@ namespace Parsek.Tests
                 schedule.FirstDepartureUT + 10.0, out _, out long w));
             Assert.Single(fake.BuiltWindows);
 
-            Assert.False(resolver.TryGetWindowRetimedArrivalUT("mA", w, out double a, out double s));
+            Assert.False(resolver.TryGetWindowRetimedArrivalUT(Key("mA", schedule), w, out double a, out double s));
             Assert.True(double.IsNaN(a));
             Assert.Equal(0.0, s);
         }
@@ -362,8 +366,7 @@ namespace Parsek.Tests
                 schedule.PhaseAnchorUT, SpanStart, SpanEnd, schedule.CadenceSeconds,
                 schedule.FirstDepartureUT + 10.0, out _, out long w));
 
-            Assert.True(resolver.TryGetWindowRetimedArrivalUT(
-                "mA", w, out double retimed, out double shift));
+            Assert.True(resolver.TryGetWindowRetimedArrivalUT(Key("mA", schedule), w, out double retimed, out double shift));
             Assert.Equal(captureShift, shift, 9);
             Assert.Equal(RecordedArrival + captureShift, retimed, 9);
 

@@ -10,18 +10,24 @@ namespace Parsek.Reaim
     /// orbit segments (its arrival chain identity), every field of the mission plan and every
     /// field of the synodic schedule. Two units that hand the resolver the same inputs (the
     /// flight render's unit and a supply route's own unit for the same member) share an entry;
-    /// a recording edit or another schedule for the same member id gets its own. Pure.
+    /// a recording edit or another schedule for the same member id gets its own. Computed once per
+    /// member per loop-unit build (<see cref="ReaimMemberKey"/>), never per read. Pure.
     /// </summary>
     internal static class ReaimWindowDigest
     {
         private const ulong OffsetBasis = 14695981039346656037UL;
         private const ulong Prime = 1099511628211UL;
 
+        /// <summary>Test-only: how many digests were computed (the per-read cost gate counts them;
+        /// a digest belongs to a loop unit's build, never to a read). Written only here.</summary>
+        internal static long ComputeCountForTesting;
+
         internal static ulong Compute(
             IReadOnlyList<OrbitSegment> memberSegments,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule)
         {
+            ComputeCountForTesting++;
             ulong h = OffsetBasis;
 
             int count = memberSegments != null ? memberSegments.Count : -1;

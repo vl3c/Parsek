@@ -102,8 +102,12 @@ namespace Parsek.Tests
             return windowIndex;
         }
 
-        // A minimal descent-trigger LoopUnit whose transfer member id is XferId (or null).
-        private static GhostPlaybackLogic.LoopUnit DescentUnit(string transferId, bool engage = true)
+        // A minimal descent-trigger LoopUnit whose transfer member id is XferId (or null). It carries
+        // the transfer member's segments (the token is computed from them, as the builder does), so
+        // it reads the entry ResolveOneWindowOnShared resolved; withSegments=false is a unit with no
+        // segments and no token, which answers 0.
+        private static GhostPlaybackLogic.LoopUnit DescentUnit(
+            string transferId, bool engage = true, bool withSegments = true)
         {
             var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
             {
@@ -127,8 +131,12 @@ namespace Parsek.Tests
                 parkingConicEndUT: double.NaN,
                 transferMemberIndex: engage ? 0 : -1,
                 firstDeorbitLegStartUT: double.NaN,
-                transferMemberRecordingId: transferId);
+                transferMemberRecordingId: transferId,
+                transferMemberSegments: withSegments ? HeliocentricMemberSegments() : null);
         }
+
+        private static ReaimMemberKey XferKey(ReaimWindowPlanner.ReaimWindowSchedule schedule, string id = XferId)
+            => ReaimMemberKey.Compute(id, HeliocentricMemberSegments(), SupportedPlan(), schedule);
 
         // --- Cache coherence: the offset and the rotation come from ONE entry ---
 
@@ -163,7 +171,7 @@ namespace Parsek.Tests
             var schedule = PlanSchedule();
             long w = ResolveOneWindowOnShared(BuildMiss, schedule, out bool resolved);
             Assert.False(resolved); // faithful
-            Assert.False(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(XferId, w, out _));
+            Assert.False(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(XferKey(schedule), w, out _));
             Assert.Equal(0.0,
                 GhostPlaybackLogic.ResolveDescentSiteAlignOffsetSeconds(DescentUnit(XferId), w), 9);
         }
@@ -178,17 +186,16 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.ResolveDescentSiteAlignOffsetSeconds(DescentUnit(XferId), w + 500), 9);
         }
 
-        // A hand-built unit carries no transfer segments, so it cannot build a window on demand: with
-        // the cache empty its offset is 0 (a builder-built unit builds; ReaimWindowDecisionProviderTests).
+        // A hand-built unit with no transfer segments and no token cannot name its entry: its offset
+        // is 0 even when the window is cached and rotated (a builder-built unit always carries both).
         [Fact]
-        public void Offset_EmptyCache_UnitWithoutTransferSegments_IsZero()
+        public void Offset_UnitWithoutTransferSegmentsOrToken_IsZero()
         {
             var schedule = PlanSchedule();
             long w = ResolveOneWindowOnShared(BuildOk, schedule, out _);
             ReaimPlaybackResolver.Shared.SetArrivalRestitchRotationForTesting(XferId, w, 90.0);
-            ReaimPlaybackResolver.Shared.ResetForTesting();
-            Assert.Equal(0.0,
-                GhostPlaybackLogic.ResolveDescentSiteAlignOffsetSeconds(DescentUnit(XferId), w), 9);
+            Assert.Equal(0.0, GhostPlaybackLogic.ResolveDescentSiteAlignOffsetSeconds(
+                DescentUnit(XferId, withSegments: false), w), 9);
         }
 
         [Fact]
@@ -220,12 +227,13 @@ namespace Parsek.Tests
         {
             var schedule = PlanSchedule();
             long w = ResolveOneWindowOnShared(BuildOk, schedule, out _);
-            Assert.True(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(XferId, w, out double d0));
+            Assert.True(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(XferKey(schedule), w, out double d0));
             Assert.Equal(0.0, d0, 9);
             ReaimPlaybackResolver.Shared.SetArrivalRestitchRotationForTesting(XferId, w, -33.5);
-            Assert.True(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(XferId, w, out double d1));
+            Assert.True(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(XferKey(schedule), w, out double d1));
             Assert.Equal(-33.5, d1, 9);
-            Assert.False(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg("other", w, out _));
+            Assert.False(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(
+                XferKey(schedule, "other"), w, out _));
         }
 
         // --- Source-text gates: the offset reaches EVERY production call site ---

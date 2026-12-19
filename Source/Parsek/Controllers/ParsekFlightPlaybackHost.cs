@@ -2541,8 +2541,10 @@ namespace Parsek
                     if (inner == null)
                         continue;
 
+                    // The unit's own token for this member (computed once at the unit build).
                     IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolveForFrame(
-                        inner.RecordingId, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                        unit.ResolveReaimMemberKey(inner.RecordingId, inner.OrbitSegments),
+                        inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                         unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                         currentUT, out long windowIndex);
 

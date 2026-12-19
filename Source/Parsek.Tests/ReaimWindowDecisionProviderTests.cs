@@ -111,7 +111,8 @@ namespace Parsek.Tests
         // unit had before the fix: the offset can only read an already-drawn cache entry.
         private static GhostPlaybackLogic.LoopUnit DescentUnit(
             bool withSegments = true, List<OrbitSegment> segments = null,
-            ReaimWindowPlanner.ReaimWindowSchedule? schedule = null)
+            ReaimWindowPlanner.ReaimWindowSchedule? schedule = null,
+            IReadOnlyDictionary<string, ReaimMemberKey> reaimMemberKeys = null)
         {
             return new GhostPlaybackLogic.LoopUnit(
                 ownerIndex: 1, memberIndices: new[] { 0, 1 },
@@ -127,8 +128,21 @@ namespace Parsek.Tests
                 loiterPeriodSeconds: Tpark, captureShiftSeconds: CaptureShift,
                 transferMemberIndex: 1,
                 transferMemberRecordingId: XferId,
-                transferMemberSegments: withSegments ? (segments ?? MemberSegments()) : null);
+                transferMemberSegments: withSegments ? (segments ?? MemberSegments()) : null,
+                reaimMemberKeys: reaimMemberKeys);
         }
+
+        private static ReaimMemberKey XferKey(
+            List<OrbitSegment> segments = null, ReaimWindowPlanner.ReaimWindowSchedule? schedule = null)
+            => ReaimMemberKey.Compute(XferId, segments ?? MemberSegments(), Plan(), schedule ?? Schedule());
+
+        // A read with no loop unit: the token is computed from the inputs, as a unit build does.
+        private static bool Decide(
+            List<OrbitSegment> segments, ReaimMissionPlan plan, long window,
+            out ReaimPlaybackResolver.WindowDecision decision)
+            => ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+                ReaimMemberKey.Compute(XferId, segments, plan, Schedule()), segments, plan, Schedule(),
+                window, out decision);
 
         // The renderer's read: the drawn path resolves the window at a live UT inside cycle 0.
         private bool DrawWindowZero()
@@ -153,7 +167,7 @@ namespace Parsek.Tests
         [Fact]
         public void ColdRead_WasZero_IsNowTheExactOffset()
         {
-            Assert.False(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(XferId, 0, out _));
+            Assert.False(ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(XferKey(), 0, out _));
             Assert.Equal(0.0, Offset(DescentUnit(withSegments: false)), 9);
 
             Assert.Equal(QuarterDay, Offset(DescentUnit()), 9);
@@ -217,6 +231,137 @@ namespace Parsek.Tests
         }
 
         // ------------------------------------------------------------------
+        // The per-member token: computed once per unit build, never per read
+        // ------------------------------------------------------------------
+
+        // The committed list a builder sees: member 0 is a Duna lander (no heliocentric leg, so
+        // ineligible), member 1 the transfer.
+        private static List<Recording> Committed(List<OrbitSegment> transferSegments)
+        {
+            return new List<Recording>
+            {
+                new Recording
+                {
+                    RecordingId = "lander-cold-cache-test",
+                    OrbitSegments = new List<OrbitSegment>
+                    {
+                        new OrbitSegment { startUT = 1200.0, endUT = 1300.0, bodyName = "Duna" },
+                    },
+                },
+                new Recording { RecordingId = XferId, OrbitSegments = transferSegments },
+            };
+        }
+
+        private static GhostPlaybackLogic.LoopUnit BuiltUnit(List<Recording> committed)
+        {
+            Dictionary<string, ReaimMemberKey> keys = MissionLoopUnitBuilder.BuildReaimMemberKeys(
+                committed, new[] { 0, 1 }, Plan(), Schedule());
+            return DescentUnit(segments: committed[1].OrbitSegments, reaimMemberKeys: keys);
+        }
+
+        // catches: a digest (about 170 bytes per segment hashed, plus the eligibility walk) paid on
+        // every read: the span clock alone reads the offset about fifteen times per member per frame,
+        // and the flight substitution, the map and the route clock read the same window again.
+        [Fact]
+        public void Digest_IsComputedOncePerEligibleMemberPerBuild_NotPerRead()
+        {
+            List<Recording> committed = Committed(MemberSegments());
+            long before = ReaimWindowDigest.ComputeCountForTesting;
+            GhostPlaybackLogic.LoopUnit unit = BuiltUnit(committed);
+            Assert.Equal(1, ReaimWindowDigest.ComputeCountForTesting - before); // the lander is not hashed
+            Assert.True(unit.HasReaimMemberKey(XferId));
+            Assert.True(unit.HasReaimMemberKey("lander-cold-cache-test"));
+            Assert.False(unit.ResolveReaimMemberKey("lander-cold-cache-test", null).Eligible);
+
+            long afterBuild = ReaimWindowDigest.ComputeCountForTesting;
+            ReaimMemberKey key = unit.ResolveReaimMemberKey(XferId, committed[1].OrbitSegments);
+            for (int i = 0; i < 50; i++)
+            {
+                Assert.Equal(QuarterDay, Offset(unit), 9);
+                Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                    unit.ResolveReaimMemberKey(XferId, committed[1].OrbitSegments),
+                    committed[1].OrbitSegments, Plan(), Schedule(),
+                    0.0, SpanStart, SpanEnd, Cadence, 50.0, out _, out long w));
+                Assert.Equal(0, w);
+                RouteLoopUT(unit, 150.0 + i);
+                Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowRetimedArrivalUT(key, 0, out _, out _));
+            }
+            Assert.Equal(afterBuild, ReaimWindowDigest.ComputeCountForTesting);
+            Assert.Equal(1, buildCount);
+
+            // A rebuild over an edited recording computes a new token (one digest again), and its key
+            // reaches a new entry.
+            List<Recording> edited = Committed(MemberSegments(sma: 1.6e10));
+            GhostPlaybackLogic.LoopUnit rebuilt = BuiltUnit(edited);
+            Assert.Equal(afterBuild + 1, ReaimWindowDigest.ComputeCountForTesting);
+            ReaimMemberKey editedKey = rebuilt.ResolveReaimMemberKey(XferId, edited[1].OrbitSegments);
+            Assert.NotEqual(key.Digest, editedKey.Digest);
+            Assert.Equal(QuarterDay, Offset(rebuilt), 9);
+            Assert.Equal(2, buildCount);
+            Assert.Equal(afterBuild + 1, ReaimWindowDigest.ComputeCountForTesting);
+        }
+
+        // catches: the read-only lookup (the render manifest's re-timed arrival) answering with
+        // whichever unit read the member last, when two units (the flight render's and a route's own,
+        // with another schedule) share one member id.
+        [Fact]
+        public void TwoUnitsSharingAMember_EachReadTheirOwnEntry_InAnyOrder()
+        {
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting =
+                (string id, IReadOnlyList<OrbitSegment> segs, ReaimMissionPlan p,
+                 ReaimWindowPlanner.ReaimWindowSchedule sc, long w, out double shift) =>
+                {
+                    buildCount++;
+                    shift = -sc.TofSeconds;
+                    return new List<OrbitSegment> { new OrbitSegment { startUT = 100.0, endUT = 1100.0, bodyName = "Sun" } };
+                };
+            ReaimWindowPlanner.ReaimWindowSchedule scheduleB = Schedule(tof: 1001.0);
+            GhostPlaybackLogic.LoopUnit unitA = DescentUnit();
+            GhostPlaybackLogic.LoopUnit unitB = DescentUnit(schedule: scheduleB);
+            ReaimMemberKey keyA = unitA.ResolveReaimMemberKey(XferId, MemberSegments());
+            ReaimMemberKey keyB = unitB.ResolveReaimMemberKey(XferId, MemberSegments());
+            Assert.NotEqual(keyA.Digest, keyB.Digest);
+
+            Offset(unitA);
+            Offset(unitB);
+            Assert.Equal(2, buildCount);
+            for (int order = 0; order < 2; order++)
+            {
+                Offset(order == 0 ? unitB : unitA); // the last reader differs per pass
+                Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowRetimedArrivalUT(keyA, 0, out _, out double shiftA));
+                Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowRetimedArrivalUT(keyB, 0, out _, out double shiftB));
+                Assert.Equal(-1000.0, shiftA);
+                Assert.Equal(-1001.0, shiftB);
+            }
+        }
+
+        // catches: the previous save's cached windows, failed builds or held-back lines surviving a
+        // Cold load (the held lines would print in the next save's log as if they were its own).
+        [Fact]
+        public void ResetForColdLoad_DropsWindowsFailuresAndHeldLines()
+        {
+            buildLogLine = "fake-window-decision-line";
+            using (ParsekLog.SuppressScope())
+                Offset(DescentUnit());
+            throwOnBuild = true;
+            using (ParsekLog.SuppressScope())
+                Offset(DescentUnit(), 1);
+            Assert.Equal(1, ReaimPlaybackResolver.Shared.CachedWindowCount);
+            Assert.Equal(1, ReaimPlaybackResolver.Shared.FailedBuildCount);
+            Assert.Equal(3, ReaimPlaybackResolver.Shared.PendingLogLineCount);
+
+            ReaimPlaybackResolver.Shared.ResetForColdLoad("save-file");
+
+            Assert.Equal(0, ReaimPlaybackResolver.Shared.CachedWindowCount);
+            Assert.Equal(0, ReaimPlaybackResolver.Shared.FailedBuildCount);
+            Assert.Equal(0, ReaimPlaybackResolver.Shared.PendingLogLineCount);
+            Assert.Contains(logLines, l => l.Contains("[ReaimPlayback]")
+                && l.Contains("cold load (save-file): dropped 1 cached window(s), 1 failed build(s) and 3 held-back log line(s)"));
+            Assert.DoesNotContain(logLines, l => l.Contains("fake-window-decision-line"));
+            Assert.DoesNotContain(logLines, l => l.Contains("reaim window build failed"));
+        }
+
+        // ------------------------------------------------------------------
         // Logging
         // ------------------------------------------------------------------
 
@@ -252,26 +397,39 @@ namespace Parsek.Tests
         // A failed build
         // ------------------------------------------------------------------
 
-        // catches: a thrown build (bodies not loaded yet) memoized as faithful for the session, or a
-        // Warn per read.
+        // catches: a thrown build retried on every read (fifteen span clock reads per member per
+        // frame would re-run the Lambert solve each time), or a Warn per read.
         [Fact]
-        public void ThrowingBuild_IsNotMemoized_AndWarnsOnce()
+        public void ThrowingBuild_IsMemoizedAsNoAnswer_AndWarnsOnce_UntilANewDigest()
         {
             throwOnBuild = true;
             Assert.Equal(0.0, Offset(DescentUnit()), 9);
             Assert.Equal(0.0, Offset(DescentUnit()), 9);
-            Assert.Equal(2, buildCount);
+            Assert.False(Decide(MemberSegments(), Plan(), 0, out _));
+            Assert.Equal(1, buildCount);
             Assert.Equal(0, ReaimPlaybackResolver.Shared.CachedWindowCount);
+            Assert.Equal(1, ReaimPlaybackResolver.Shared.FailedBuildCount);
             Assert.Single(logLines, l => l.Contains("[WARN][ReaimPlayback]")
                 && l.Contains("reaim window build failed: member=" + XferId + " window=0")
                 && l.Contains("InvalidOperationException: bodies not ready")
-                && l.Contains("not memoized"));
+                && l.Contains("for the session"));
 
+            // The builder recovers, but the negative entry still answers for these inputs.
             throwOnBuild = false;
-            Assert.Equal(QuarterDay, Offset(DescentUnit()), 9);
+            Assert.Equal(0.0, Offset(DescentUnit()), 9);
+            Assert.Equal(1, buildCount);
+
+            // Another window, or the same window under a new digest, builds.
+            Assert.Equal(ArrivalRestitch.SiteAlignOffsetSeconds(RotationDeg, Trot), Offset(DescentUnit(), 1), 9);
+            Assert.Equal(2, buildCount);
+            Assert.Equal(QuarterDay, Offset(DescentUnit(segments: MemberSegments(sma: 1.6e10))), 9);
             Assert.Equal(3, buildCount);
+
+            // A cold load forgets the failure: the original inputs build again.
+            ReaimPlaybackResolver.Shared.ResetForColdLoad("test");
+            Assert.Equal(0, ReaimPlaybackResolver.Shared.FailedBuildCount);
             Assert.Equal(QuarterDay, Offset(DescentUnit()), 9);
-            Assert.Equal(3, buildCount);
+            Assert.Equal(4, buildCount);
         }
 
         // catches: the failure Warn swallowed by the suppress scope it happened in.
@@ -298,8 +456,7 @@ namespace Parsek.Tests
                     shift = 0.0;
                     return null;
                 };
-            Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowDecision(
-                XferId, MemberSegments(), Plan(), Schedule(), 0, out var decision));
+            Assert.True(Decide(MemberSegments(), Plan(), 0, out var decision));
             Assert.False(decision.Reaimed);
             Assert.Equal(0.0, Offset(DescentUnit()), 9);
             Assert.Equal(1, buildCount);
@@ -314,14 +471,11 @@ namespace Parsek.Tests
             {
                 new OrbitSegment { startUT = 0.0, endUT = 2000.0, bodyName = "Kerbin" },
             };
-            Assert.False(ReaimPlaybackResolver.Shared.TryGetWindowDecision(
-                XferId, noHelio, Plan(), Schedule(), 0, out _));
-            Assert.False(ReaimPlaybackResolver.Shared.TryGetWindowDecision(
-                XferId, MemberSegments(), Plan(), Schedule(), -1, out _));
+            Assert.False(Decide(noHelio, Plan(), 0, out _));
+            Assert.False(Decide(MemberSegments(), Plan(), -1, out _));
             var unsupported = Plan();
             unsupported.Supported = false;
-            Assert.False(ReaimPlaybackResolver.Shared.TryGetWindowDecision(
-                XferId, MemberSegments(), unsupported, Schedule(), 0, out _));
+            Assert.False(Decide(MemberSegments(), unsupported, 0, out _));
             Assert.Equal(0, buildCount);
         }
 
