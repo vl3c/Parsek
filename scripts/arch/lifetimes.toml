@@ -1113,6 +1113,13 @@ default = "process"
 reason = "the DontDestroyOnLoad placement pass singleton (KSPAddon once)"
 
 [[type]]
+name = "Parsek.LiveRecalcBatch"
+default = "scoped"
+reason = "todo LEDGER-RECOVERY-RECALC-PER-SUBJECT: opened and closed with each RecoveryDispatchScope frame (a Harmony prefix and its Finalizer); the outermost close runs the held recalculation and clears the batch, so between recoveries the depth is 0 and nothing is held"
+[type.fields]
+CoalesceRefusalForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.VesselPidLookupScope"
 default = "scoped"
 reason = "todo MAP-ICON-FRAME-COST: opened around one flight map presence drive (MapViewScene.DriveMapPresence, try/finally); the outermost close resets the index, so between drives the depth is 0 and the index holds no vessel"
