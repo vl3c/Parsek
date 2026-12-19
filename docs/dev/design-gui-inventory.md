@@ -1335,7 +1335,8 @@ LiquidFuel to A.`; `FormatRouteCargoLine`), the next run (`Next launch window on
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
 when the hold began) and partial-delivery lines, the capacity line and `Re-scan for endpoint`
 of a broken route, `Last delivered on <date>: ... Delivered so far: ...` (from the route's
-RouteCargoDelivered ledger rows), cost/run, `Built from mission 'X'.` and the round-trip note
+RouteCargoDelivered rows in the route event log; routes write no ledger rows since 0.10.6, and
+the cost/run line went with route money), `Built from mission 'X'.` and the round-trip note
 when linked. Advanced adds the `Every:` and `Priority:` steppers, one fixed grid: the same 70 px
 label column, 24 px `-` / `+` buttons in the same button style, and one value cell measured once
 with the block's label style from the widest Every readout (`1x (every window)` up to
@@ -1499,7 +1500,7 @@ no complexity gate, are drawn by `ParsekUI.DrawStructureWindowIfOpen` and releas
 | instance | title | opened by | rows | Time cell | empty state | seam token |
 |---|---|---|---|---|---|---|
 | Mission Log | `Parsek - Log: <mission>` (bare `Parsek - Log` untargeted) | the Missions tab `Log` (`OpenForMission`) | one per mission event (`MissionStructureListBuilder`) | first row the date, later rows `T+h:mm:ss` since it | `This mission has no recorded flight.` | `structure` (`op=target mission=`) |
-| Route History | `Parsek - Route History: <route>` | a route's Interact `Log` (`ParsekUI.OpenRouteHistoryWindow` -> `OpenForRoute`) | one per route ledger row in the Effective Ledger Set (`RouteHistoryBuilder`; a rewound or tombstoned run is absent) | every row its own date | `No runs yet.` | `routehistory` (`op=target route=`) |
+| Route History | `Parsek - Route History: <route>` | a route's Interact `Log` (`ParsekUI.OpenRouteHistoryWindow` -> `OpenForRoute`) | one per row of the route's event log (`RouteEventLog`, `RouteHistoryBuilder`; a run a rewind retired is absent) | every row its own date | `No runs yet.` | `routehistory` (`op=target route=`) |
 
 Columns: `Time` 110, `Event` expand, `Location` 185, `Vessel` 160, plus a reserved scrollbar
 gutter; first-open width 900. ONE dark body box holds the pinned header row and the
@@ -1549,7 +1550,7 @@ Layout-only change signature).
 
 Route History rows (N is the run's position in dispatch order):
 
-| ledger row | Event | Location / Vessel |
+| route event (`RouteEventLog`; ledger rows until 0.10.6) | Event | Location / Vessel |
 |---|---|---|
 | RouteDispatched | `Run N: Sent`, or `Run N: Sent once` for a run armed by Send, plus the cargo the launch took from an origin vessel: `, cost 257.8 LiquidFuel, 315.1 Oxidizer` (`RouteHistoryBuilder.SentCostSuffix`); a Space Center launch is free and shows no cost | the origin (`KSC` / `-`) |
 | RouteCargoPickedUp | `Run N: Picked up <amounts>` (`(the source was short)` when it was) | the pickup stop's place and vessel |
@@ -1559,6 +1560,7 @@ Route History rows (N is the run's position in dispatch order):
 | RouteResumed | `Activated` (player), `Resumed` (automatic) | `-` |
 | RouteEndpointLost | `Stopped: destination lost` / `origin lost` | `-` |
 | RouteDepotConfigurationUpdated | `Depot configuration updated: +2 parts, -0 parts; LiquidFuel +360, Oxidizer +440; inventory +2 slots +600 L` (`RouteDepotConfigurationChange.FormatHistoryRow`): an `Add docked modules` press that changed the parts the route's endpoints use (3.6), with both part counts always, every resource capacity change in ordinal order, and the inventory clause only when slots or volume moved; an unchanged press (or one that only recorded the adoption, storage unchanged) writes no row. It is a player-setting row, not a timeline event: no in-session load retires it (rewind, Re-Fly start, F9, revert, Discard Re-fly), as the adoption it describes stays on the in-memory route, and it is no evidence of route activity for the load reconcile; a cold load reads both from the save (`RouteEventRetire.IsPlayerSettingRow`) | `-` |
+| RouteTrimmed | `Trimmed: now runs from <from> to <to>` (`RouteHistoryBuilder.TrimmedLabel`), the start and end named at the trim (6.8 of the logistics design) | `-` |
 
 Amounts read amount first in every row (`150.0 LiquidFuel, 40.0 Oxidizer`, resources in ordinal
 order, then `N stored part(s)`), as the Sent cost, a short delivery and the Logistics window's
@@ -1571,13 +1573,13 @@ Debit rows (origin cargo) are not shown as rows; each is folded into the Sent ro
 run (same `RouteCycleId`, so interleaved runs never borrow each other's cost), and a debit with
 no Sent row adds nothing. Cargo shows only for a debit taken from an origin vessel (the row
 carries its pid). A Space Center launch writes no debit row and shows no cost: supply routes
-carry no money (todo LOGISTICS-WITHOUT-MONEY). The debit comes from the same ELS list as the
-rows, so a rewound or tombstoned run's cost leaves with it. The
-ledger carries a UT on every row, so each pickup and each delivery has its own time; no extra
-field is stored. It rebuilds while open when the ledger version, the tombstone version or the
-route's name move (`RouteHistorySignature`, read on Layout passes only). When its route no
+carry no money (todo LOGISTICS-WITHOUT-MONEY). The debit comes from the same route event log as
+the rows, so a run a rewind retired leaves with its cost. The event log carries a UT on every
+row, so each pickup and each delivery has its own time; no extra field is stored. It rebuilds
+while open when the route event log's version or the route's name move (`RouteHistorySignature`,
+read on Layout passes only). When its route no
 longer exists (deleted, or removed by a rewind) it closes and logs `Route History window closed: route=...
-no longer exists`. A Send taken back with Cancel before launch writes no ledger row, so it adds
+no longer exists`. A Send taken back with Cancel before launch writes no route event, so it adds
 no row here.
 
 Pictures: Mission Log `ib-structure-route-log-advanced` (the Mun route's source mission) and
