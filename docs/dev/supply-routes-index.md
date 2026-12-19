@@ -23,10 +23,10 @@ project files, `routes-audit-2026-12-19/`, outside git).
   reviews and cleanups.
 - On 2026-12-16 the owner set the warp catch-up (A1), instant docks (A4) and the two postponed trim
   features (C5: cutting waiting time out of a loop, routes that qualify only once trimmed) to be
-  built from his other account. None of it is built: the warp plan's rev 2 is not started,
+  built from the owner's other account. None of it is built: the warp plan's rev 2 is not started,
   instant docks step 1a is only on an unmerged branch, C5 has no plan. On 2026-12-19 the owner
   asked for route work to start in this project ("lets start the work related to routes, per our
-  plans"); who builds what is waiting on his decision card.
+  plans"); who builds what is waiting on the owner's decision card.
 - Not started: two-station routes locked to the destination (C3, decided, no plan). Section B: B1
   (LSD-5) is flown and red on its own push; the other B lanes are not started.
 - Built and flown green 2026-12-18: repeated docks at one stop folded into one stop (A7; PR #3297,
@@ -278,8 +278,8 @@ confirm or change:
    (closed form, run-row folding, cursor resets; both plans' section "A1 x A4"), and in this order
    instant docks adds one reset kind to a list the warp build has already audited.
 3. C3 planned now and built after the trajectory solver thread's W1 orbit-arrival PR merges: both
-   change `Missions/MissionLoopUnitBuilder.cs`. The A3 reading it waits on can come from LSD-5's
-   archived logs of 2026-12-18.
+   change `Missions/MissionLoopUnitBuilder.cs`. The A3 reading it waited on is taken from LSD-5's
+   archived logs of 2026-12-18 (todo A3): today the route is never timed to its destination.
 4. The section B lanes for surface and station routes at any time.
 5. B7 (Duna) after the solver's W1 landing step, which moves delivery times
    (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), and after
