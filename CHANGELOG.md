@@ -45,6 +45,8 @@ Not released yet.
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
 - **Games saved by 1.0.5** get back the link from a ship's old flight to the flight that flew it on,
   where no kerbal is aboard; the save is backed up first. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
+- **A quickload no longer drops a staging step from the Mission Log** when the staged parts were too
+  small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
