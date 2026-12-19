@@ -335,9 +335,10 @@ namespace Parsek
                 && (endState == KerbalEndState.Aboard || endState == KerbalEndState.Unknown))
             {
                 string handoffChild;
+                bool atMergePastTolerance;
                 double handoffUT = ResolveSplitHandoffUT(
                     splitHandoffs, meta.TreeId, meta.ChildBranchPointId, meta.EndUT, name,
-                    out handoffChild);
+                    out handoffChild, out atMergePastTolerance);
                 if (!double.IsPositiveInfinity(handoffUT))
                 {
                     endUT = handoffUT;
@@ -345,7 +346,10 @@ namespace Parsek
                     ParsekLog.Verbose(Tag,
                         $"Reservation bounded by split handoff: '{name}' recording '{recordingId}' " +
                         $"({endState}) endUT={handoffUT.ToString("F1", CultureInfo.InvariantCulture)} " +
-                        $"bp='{meta.ChildBranchPointId}' child='{handoffChild}'");
+                        $"bp='{meta.ChildBranchPointId}' child='{handoffChild}'" +
+                        (atMergePastTolerance
+                            ? " (merge parent ended past the child start: accepted at a Dock / Board point)"
+                            : ""));
                 }
             }
 

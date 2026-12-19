@@ -3450,15 +3450,37 @@ namespace Parsek
             return leafId;
         }
 
+        /// <summary>
+        /// The merge instant of a Dock / Board for the stopped recorder <paramref name="rec"/>
+        /// (<see cref="ParsekFlight.ResolveMergeBranchUT"/>: its stop UT, never before its last
+        /// sample). Logs one Verbose line with the UT, its source and how far the last sample
+        /// lags it.
+        /// </summary>
+        private static double ResolveStoppedRecorderMergeUT(FlightRecorder rec, string context)
+        {
+            var points = rec?.CaptureAtStop?.Points;
+            double lastSampleUT = points != null && points.Count > 0
+                ? points[points.Count - 1].ut : double.NaN;
+            double stopUT = rec != null ? rec.LastStopUT : double.NaN;
+            double liveUT = Planetarium.GetUniversalTime();
+            string source;
+            double mergeUT = ParsekFlight.ResolveMergeBranchUT(stopUT, lastSampleUT, liveUT, out source);
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Verbose("Flight",
+                $"Merge branch UT ({context}): ut={mergeUT.ToString("F2", ic)} source={source} " +
+                $"stopUT={stopUT.ToString("F2", ic)} lastSampleUT={lastSampleUT.ToString("F2", ic)} " +
+                $"liveUT={liveUT.ToString("F2", ic)} lastSampleLag=" +
+                (double.IsNaN(lastSampleUT) ? "n/a" : (mergeUT - lastSampleUT).ToString("F2", ic)) + "s");
+            return mergeUT;
+        }
+
         internal void HandleTreeDockMerge()
         {
             if (host.activeTree == null || !host.pendingTreeDockMerge || host.recorder == null
                 || host.recorder.IsRecording || host.recorder.CaptureAtStop == null)
                 return;
 
-            double mergeUT = Planetarium.GetUniversalTime();
-            if (host.recorder.CaptureAtStop.Points.Count > 0)
-                mergeUT = host.recorder.CaptureAtStop.Points[host.recorder.CaptureAtStop.Points.Count - 1].ut;
+            double mergeUT = ResolveStoppedRecorderMergeUT(host.recorder, "Dock");
 
             // Determine parent recording IDs
             string activeParentId = host.activeTree.ActiveRecordingId;
@@ -3539,9 +3561,7 @@ namespace Parsek
                 || FlightGlobals.ActiveVessel.persistentId != host.pendingBoardingTargetPid)
                 return;
 
-            double mergeUT = Planetarium.GetUniversalTime();
-            if (host.recorder.CaptureAtStop.Points.Count > 0)
-                mergeUT = host.recorder.CaptureAtStop.Points[host.recorder.CaptureAtStop.Points.Count - 1].ut;
+            double mergeUT = ResolveStoppedRecorderMergeUT(host.recorder, "Board");
 
             uint mergedPid = host.pendingBoardingTargetPid;
 

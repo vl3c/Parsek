@@ -147,9 +147,9 @@ Open:
   (`origin-span-mismatch`); filed with #3296. Its lane needs a fixture whose transport docks twice
   at its depot origin (none committed).
 - `ROUTE-VISIT-EARLY-DOCK-RENDER`: a skipped dock before the first stop, or on a one-stop route, may not render like a middle stop; filed with #3296.
-- `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`: a looped landing route's delivery can read the arrival
-  re-stitch offset as 0, so cargo can arrive before the ghost lands (an A2 defect; a prerequisite
-  of the warp catch-up's descent-trigger path).
+- ~~`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`~~: fixed 2026-12-19 on branch
+  `claude/reaim-turn-provider-1797695123` (the re-aim resolver builds an undrawn window's answer on
+  demand); the warp catch-up's descent-trigger refusal is lifted there.
 - `LSD5-SEPRATRON-NO-PUSH`: the push in lane LSD-5 (B1) moves nothing; the lane's blocker.
 - `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump may still turn loaded orbits in low orbit (the FF button's twin of the time jump fix).
 - `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.

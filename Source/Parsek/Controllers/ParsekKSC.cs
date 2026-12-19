@@ -1171,8 +1171,8 @@ namespace Parsek
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
                     forceFaithful);
                 lastLoopUnitSignature = signature;
-                // Drop cached per-window re-aim adapters (mirrors ParsekFlight / Tracking Station).
-                Parsek.Reaim.ReaimPlaybackResolver.Shared.Clear();
+                // Re-aim window entries are keyed by input digest (mirrors ParsekFlight / Tracking Station).
+                Parsek.Reaim.ReaimPlaybackResolver.Shared.OnLoopUnitsRebuilt();
                 ParsekLog.Verbose("Mission",
                     $"KSC Mission loop units rebuilt (signature changed): committed={committed?.Count ?? 0} " +
                     $"routeMissions={routeMissions.Count}");

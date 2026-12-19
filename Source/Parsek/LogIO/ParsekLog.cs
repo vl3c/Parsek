@@ -148,6 +148,7 @@ namespace Parsek
         internal static void ResetTestOverrides()
         {
             SuppressLogging = false;
+            t_captureLines = null;
             ClockOverrideForTesting = null;
             TestSinkForTesting = null;
             TestObserverForTesting = null;
@@ -179,6 +180,74 @@ namespace Parsek
                     return;
 
                 SuppressLogging = previous;
+                disposed = true;
+            }
+        }
+
+        /// <summary>One log line held back by <see cref="CaptureScope"/>, written later by
+        /// <see cref="Replay"/> exactly as it would have been written then.</summary>
+        internal readonly struct CapturedLine
+        {
+            internal CapturedLine(string level, string subsystem, string message)
+            {
+                Level = level;
+                Subsystem = subsystem;
+                Message = message;
+            }
+
+            internal string Level { get; }
+            internal string Subsystem { get; }
+            internal string Message { get; }
+        }
+
+        // The list a CaptureScope appends this thread's lines to, or null.
+        [ThreadStatic]
+        private static List<CapturedLine> t_captureLines;
+
+        /// <summary>
+        /// Holds back every line this thread writes until the scope is disposed, appending each
+        /// to <paramref name="into"/> instead of writing it, even inside a suppress scope (which
+        /// it lifts for its own duration). For a one-shot computation whose result is memoized:
+        /// when its first run happens inside a hidden walk the caller keeps the lines and
+        /// <see cref="Replay"/>s them at its first visible read, so they still print once. A
+        /// suppress scope opened INSIDE the capture still hides its own lines.
+        /// </summary>
+        internal static IDisposable CaptureScope(List<CapturedLine> into)
+        {
+            return new CaptureLinesScope(into);
+        }
+
+        /// <summary>Writes lines a <see cref="CaptureScope"/> held back (a no-op while
+        /// logging is suppressed: the caller replays at a visible moment).</summary>
+        internal static void Replay(IReadOnlyList<CapturedLine> lines)
+        {
+            if (lines == null)
+                return;
+            for (int i = 0; i < lines.Count; i++)
+                Write(lines[i].Level, lines[i].Subsystem, lines[i].Message);
+        }
+
+        private sealed class CaptureLinesScope : IDisposable
+        {
+            private readonly bool previousSuppress;
+            private readonly List<CapturedLine> previousCapture;
+            private bool disposed;
+
+            internal CaptureLinesScope(List<CapturedLine> into)
+            {
+                previousSuppress = SuppressLogging;
+                previousCapture = t_captureLines;
+                SuppressLogging = false;
+                t_captureLines = into;
+            }
+
+            public void Dispose()
+            {
+                if (disposed)
+                    return;
+
+                t_captureLines = previousCapture;
+                SuppressLogging = previousSuppress;
                 disposed = true;
             }
         }
@@ -792,6 +861,12 @@ namespace Parsek
 
             string safeSubsystem = string.IsNullOrEmpty(subsystem) ? "General" : subsystem;
             string safeMessage = string.IsNullOrEmpty(message) ? "(empty)" : message;
+            List<CapturedLine> capture = t_captureLines;
+            if (capture != null)
+            {
+                capture.Add(new CapturedLine(level, safeSubsystem, safeMessage));
+                return;
+            }
             string line = $"[Parsek][{level}][{safeSubsystem}] {safeMessage}";
             TestObserverForTesting?.Invoke(line);
             var sink = TestSinkForTesting;

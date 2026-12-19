@@ -28,6 +28,7 @@ namespace Parsek
             mutated |= TrimTrackSectionsPastUT(rec.TrackSections, cutoffUT);
             mutated |= DeltaVSnapshotList.TrimPastUT(rec.DeltaVSnapshots, cutoffUT);
             mutated |= ScienceDataMoveList.TrimPastUT(rec.ScienceDataMoves, cutoffUT);
+            mutated |= TrimHarvestWindowsPastUT(rec, cutoffUT);
 
             if (!double.IsNaN(rec.ExplicitStartUT) && rec.ExplicitStartUT > cutoffUT)
             {
@@ -51,6 +52,49 @@ namespace Parsek
                 rec.MarkFilesDirty();
 
             return mutated;
+        }
+
+        /// <summary>
+        /// Drops the route harvest windows the cutoff makes future: one opened at or after
+        /// it, and one whose end was measured after it (still open, or closed past it),
+        /// since its end manifest is the abandoned future's and a window is never clipped
+        /// (<see cref="Recording.MoveRouteHarvestWindowsTo"/>). A window closed by the
+        /// cutoff is kept. A resumed recorder starts with no windows and its stop merges
+        /// into the row (<c>RouteProofMetadata.MergeHarvestWindows</c>), so a kept future
+        /// window would be credited next to what the resumed flight mines. Logs one line
+        /// when any is dropped. True when the list changed.
+        /// </summary>
+        internal static bool TrimHarvestWindowsPastUT(Recording rec, double cutoffUT)
+        {
+            List<RouteHarvestWindow> windows = rec?.RouteHarvestWindows;
+            if (windows == null || windows.Count == 0)
+                return false;
+            int dropped = 0, straddling = 0;
+            for (int i = windows.Count - 1; i >= 0; i--)
+            {
+                RouteHarvestWindow w = windows[i];
+                if (w == null || double.IsNaN(w.StartUT))
+                    continue;
+                bool future = w.StartUT >= cutoffUT;
+                bool endsPast = !future && (w.IsOpen || w.EndUT > cutoffUT);
+                if (!future && !endsPast)
+                    continue;
+                windows.RemoveAt(i);
+                dropped++;
+                if (endsPast)
+                    straddling++;
+            }
+            if (dropped == 0)
+                return false;
+            if (windows.Count == 0)
+                rec.RouteHarvestWindows = null;
+            ParsekLog.Verbose("Scenario",
+                $"Quickload trim: harvest windows trimmed rec={rec.RecordingId ?? "<none>"} " +
+                $"cutoffUT={cutoffUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                $"dropped={dropped.ToString(CultureInfo.InvariantCulture)} " +
+                $"straddling={straddling.ToString(CultureInfo.InvariantCulture)} " +
+                $"kept={windows.Count.ToString(CultureInfo.InvariantCulture)}");
+            return true;
         }
 
         /// <summary>
@@ -85,6 +129,10 @@ namespace Parsek
             bool mutated = false;
             int trimmedCount = 0;
             int keptWholeCount = 0;
+            // Childless branch points the trim must leave alone, read before it changes
+            // anything (a debris-only staging keeps a parent and no child by design).
+            HashSet<string> keptChildlessBranchPointIds =
+                CollectChildlessBranchPointsKeptByTrim(tree, cutoffUT, keepWhole);
             HashSet<string> futureOnlyIds = CollectFutureOnlyRecordingIds(tree, cutoffUT);
             if (futureOnlyIds != null && keepWhole != null)
                 futureOnlyIds.RemoveWhere(keepWhole.Contains);
@@ -106,7 +154,7 @@ namespace Parsek
             if (mutated || keptWholeCount > 0 || (futureOnlyIds != null && futureOnlyIds.Count > 0))
             {
                 int prunedRecordings = PruneFutureOnlyRecordings(tree, futureOnlyIds);
-                int prunedBranchPoints = RemoveEmptyBranchPoints(tree);
+                int prunedBranchPoints = RemoveEmptyBranchPoints(tree, keptChildlessBranchPointIds);
                 if (prunedRecordings > 0 || prunedBranchPoints > 0)
                     mutated = true;
 
@@ -116,7 +164,8 @@ namespace Parsek
                     $"trimmedRecordings={trimmedCount}/{recordingCountBeforeTrim} " +
                     $"prunedFutureRecordings={prunedRecordings} prunedBranchPoints={prunedBranchPoints} " +
                     $"keptWholeHistory={keptWholeCount} " +
-                    $"backgroundEntries={tree.BackgroundMap.Count}");
+                    $"backgroundEntries={tree.BackgroundMap.Count} " +
+                    $"keptChildlessBranchPoints={(keptChildlessBranchPointIds != null ? keptChildlessBranchPointIds.Count : 0)}");
             }
 
             return mutated;
@@ -525,9 +574,78 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Removes every branch point with no parent or no child and clears the links to them.
+        /// Pure: the ids of the branch points of <paramref name="tree"/> that are ALREADY
+        /// empty (no parent or no child) and that a quickload trim at <paramref name="cutoffUT"/>
+        /// must keep: those at or before the cutoff (a debris-only staging whose trivial pieces
+        /// were never recorded keeps its parent and no child, and the Mission Log reads it as a
+        /// "Staged" step), and those after it whose parent is history the quicksave already shows
+        /// (<paramref name="keepWhole"/>). An empty branch point after the cutoff on the cut flight
+        /// belongs to the future the load threw away, and a branch point the trim itself empties
+        /// (its children or parents pruned) is not in this set: both are removed. Null when none.
         /// </summary>
-        private static int RemoveEmptyBranchPoints(RecordingTree tree)
+        internal static HashSet<string> CollectChildlessBranchPointsKeptByTrim(
+            RecordingTree tree, double cutoffUT, HashSet<string> keepWhole)
+        {
+            if (tree == null || tree.BranchPoints == null || tree.BranchPoints.Count == 0)
+                return null;
+            HashSet<string> kept = null;
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp == null || string.IsNullOrEmpty(bp.Id) || !IsEmptyBranchPoint(bp))
+                    continue;
+                bool keep = bp.UT <= cutoffUT;
+                if (!keep && keepWhole != null && bp.ParentRecordingIds != null)
+                {
+                    for (int p = 0; p < bp.ParentRecordingIds.Count && !keep; p++)
+                        keep = keepWhole.Contains(bp.ParentRecordingIds[p]);
+                }
+                if (!keep)
+                    continue;
+                if (kept == null)
+                    kept = new HashSet<string>(StringComparer.Ordinal);
+                kept.Add(bp.Id);
+            }
+            return kept;
+        }
+
+        /// <summary>Pure: a branch point with no parent or no child recording.</summary>
+        internal static bool IsEmptyBranchPoint(BranchPoint bp)
+        {
+            if (bp == null)
+                return false;
+            int parentCount = bp.ParentRecordingIds != null ? bp.ParentRecordingIds.Count : 0;
+            int childCount = bp.ChildRecordingIds != null ? bp.ChildRecordingIds.Count : 0;
+            return parentCount == 0 || childCount == 0;
+        }
+
+        /// <summary>
+        /// Pure: the ids of the branch points of <paramref name="tree"/> that are empty now
+        /// (<see cref="IsEmptyBranchPoint"/>), or null when none. A pass that prunes recordings
+        /// reads it first so it removes only the branch points it empties itself.
+        /// </summary>
+        internal static HashSet<string> CollectEmptyBranchPointIds(RecordingTree tree)
+        {
+            if (tree == null || tree.BranchPoints == null)
+                return null;
+            HashSet<string> ids = null;
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp == null || string.IsNullOrEmpty(bp.Id) || !IsEmptyBranchPoint(bp))
+                    continue;
+                if (ids == null)
+                    ids = new HashSet<string>(StringComparer.Ordinal);
+                ids.Add(bp.Id);
+            }
+            return ids;
+        }
+
+        /// <summary>
+        /// Removes every branch point with no parent or no child, except the ids in
+        /// <paramref name="keepIds"/>, and clears the links to them.
+        /// </summary>
+        internal static int RemoveEmptyBranchPoints(RecordingTree tree, HashSet<string> keepIds)
         {
             if (tree == null || tree.BranchPoints == null || tree.BranchPoints.Count == 0)
                 return 0;
@@ -537,9 +655,9 @@ namespace Parsek
             for (int i = tree.BranchPoints.Count - 1; i >= 0; i--)
             {
                 BranchPoint bp = tree.BranchPoints[i];
-                int parentCount = bp.ParentRecordingIds != null ? bp.ParentRecordingIds.Count : 0;
-                int childCount = bp.ChildRecordingIds != null ? bp.ChildRecordingIds.Count : 0;
-                if (parentCount > 0 && childCount > 0)
+                if (!IsEmptyBranchPoint(bp))
+                    continue;
+                if (keepIds != null && !string.IsNullOrEmpty(bp.Id) && keepIds.Contains(bp.Id))
                     continue;
 
                 if (removedBranchPointIds == null)

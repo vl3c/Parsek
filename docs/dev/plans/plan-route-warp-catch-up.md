@@ -1,7 +1,10 @@
 # Plan: a time warp delivers every supply route run that came due
 
+Status 2026-12-19 (step 2a): the cursor reset audit and the flag at every kind-2 site BUILT on branch
+`claude/route-warp-catch-up-2a` (Appendix B), inert until step 2b reads the flag.
 Status 2026-12-19 (later): step 1 (5) BUILT on branch `claude/route-warp-catch-up-step1`, not merged; the
-descent-trigger bisection is refused until REAIM-S4-DELIVERY-OFFSET-COLD-CACHE is fixed (the window stays owed, at the tick UT).
+descent-trigger bisection was refused until REAIM-S4-DELIVERY-OFFSET-COLD-CACHE was fixed; that fix (2026-12-19, branch
+`claude/reaim-turn-provider-1797695123`) lifts the refusal, and such a unit now bisects to its rendered dock instant.
 Status 2026-12-19 (main 12cd82b): still not built. Index of all route material:
 `docs/dev/supply-routes-index.md`. Two prerequisites found since: todo
 REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for the descent-trigger path of 4.1 (below), and the overlap with
@@ -164,6 +167,7 @@ New pure `RouteOrchestrator.NextOwedWindow(route, unit, tickUT)` returns the ear
   return to a ghost-driving status (`TransitionTo(RouteStatus.Active, ...)`, eight sites today) and
   files each under one of the two kinds, so no way back to running leaves a stale cursor that would
   read as years of owed runs. -1 stays the ordinary state of a route before its first dock.
+  The audit is done (step 2a, 2026-12-19): Appendix B lists every site with its kind.
 - Runs owed only while running: a route that is not ghost-driving owes nothing and advances no
   cursor (today's status gate). A HOLD is not a stop: held runs are still owed and are each checked
   (they are cheap, section 4.4).
@@ -447,3 +451,62 @@ of run rows on a unit with cuts, and (c) the O8 re-baseline filed under `CursorS
 Proposed order (`docs/dev/supply-routes-index.md` section "Build order"): warp catch-up steps 1 and
 2 before instant docks step 2, so instant docks adds one reset kind to a list the warp build has
 already audited.
+
+## Appendix B. The cursor reset audit (step 2a, 2026-12-19)
+
+Step 2a (todo ROUTES-FINISH-1-0-6 A1, task T1.2a of `plan-routes-1-0-6.md`) files every write of a
+loop cursor (`Route.LastObservedLoopCycleIndex`, `RouteStop.LastFiredCycleIndex`) and every way back
+to a ghost-driving status under the two kinds of 4.2. Kind 1 moves the loop anchor to the press and
+clears `Route.CursorSeedPending`; kind 2 keeps the anchor and sets it through
+`RouteOrchestrator.MarkCursorSeedPending` (one `seed pending (<reason>)` Info line per flag change).
+Nothing reads the flag in the tick yet: step 2b's queue seeds on it (`SeedPendingCursors`). Lines are
+on branch `claude/route-warp-catch-up-2a`; files are under `Source/Parsek/Logistics/`. Cells:
+`RouteCursorResetKindTests` (one per site), `RouteStoreValidationTests.Revalidate_Missing*Seed*` /
+`*LeavesTheFlagClear`, and `RouteOwedWindowTests.Activate_MovesTheAnchor_AndClearsAPendingSeed`.
+
+Cursor resets:
+
+| Site (file:line) | What it does | Kind | Flag |
+|---|---|---|---|
+| `RouteOrchestrator.cs:314` `RestartLoopObservation` (from Activate :277, Send once from Paused with no run under way :161, endpoint rescan to Active :429) | cursors -1, `LoopAnchorUT` = press | 1 | cleared (:331) |
+| `RouteCadence.cs:344` `ApplyMultiplier`, unwindowed | cursors -1, anchor kept | 2 | set, loop routes only (:362, `cadence-change`) |
+| `RouteCadence.cs:301` `ApplyMultiplier`, windowed (ReaimWindows) | cursors re-baselined to the current dock cycle, anchor kept | 2 (already re-baselined) | set (:320, `cadence-change-windowed`); the seed moves nothing |
+| `RouteRewindClassifier.cs:148` `ResetCycleStateForRewind` | cursors -1, anchor kept | 2 | set, loop routes only (:163, `rewind-reset`); not counted in its return |
+| `RouteLoadReconcile.cs:433` `RestoreLoopPositionFromSave` | the save's cursors, anchor and flag together (:410, :436) | restore | the save's own; a route not restored (missing, clock changed (anchor goes back to the save's, cursors stay -1), save newer than the cutoff) keeps the rewind reset's flag |
+| `RouteOrchestrator.LoopCrossings.cs:1088` `ApplyWindowBasisTransition` (Engage, its -1 floor, Decline) | cursors re-baselined into the other index space, anchor kept | 2 (already re-baselined) | set (:1096, `basis-engage` / `basis-decline`); the seed moves nothing after a Decline or a single-stop Engage, and after a multi-stop Engage raises a stop whose dock this cycle has not passed by one cycle (Engage owes that stop's previous window, the seed owes the cycle whole; step 2b picks one) |
+| `RouteRewindClassifier.cs:673` `ResetToFreshForMaterialize` | cursors -1, anchor -1, status Paused | 1 (no anchor; Activate / Send once restart) | cleared (:676) |
+| `RouteBuilder.cs:604` creation | cursor -1, anchor = creation | 1 | default false |
+| `RouteTrimService.Apply.cs:459` | copies cursors, anchor and flag together (Paused route, no run under way) | copy | copied |
+| `RouteOrchestrator.OwedWindows.cs:267-296` `SeedPendingCursors` | the seed itself | - | clears |
+| `RouteOrchestrator.LoopCrossings.cs:314, 360, 403, 686-689, 785-788, 890, 920` | the tick's fire and snap advances | not a reset | untouched (step 2b rewrites them) |
+
+Ways back to a ghost-driving status (the eight `TransitionTo(RouteStatus.Active` sites, and one
+more the plan's count missed: `RouteStore.cs:1763` `TransitionTo(next)` in `RevalidateSources`):
+
+| Site (file:line) | From | Kind | Flag |
+|---|---|---|---|
+| `RouteOrchestrator.cs:284` Activate | Paused | 1 | cleared |
+| `RouteOrchestrator.cs:175` Send once, no run under way | Paused | 1 | cleared |
+| `RouteOrchestrator.cs:175` Send once, run under way | Paused | 2 | set (:170, `send-once-run-under-way`); see the open point below |
+| `RouteOrchestrator.cs:434` endpoint rescan | EndpointLost | 1 | cleared (Paused baseline: stays Paused, flag untouched) |
+| `RouteRewindClassifier.cs:173` rewind reconcile | InTransit (running) | within the rewind reset | set by :163 |
+| `RouteRewindClassifier.cs:399` rewind status derivation | Paused | within the rewind reset | set by :163, then the save's on restore |
+| `RouteStore.cs:1763` source recovery (new finding) | MissingSourceRecording | 2 | set when the new status is ghost-driving, loop routes only (:1772, `source-recovered`) |
+| `RouteOrchestrator.Delivery.cs:138, 158, 526` delivered | InTransit / Active (running) | not a way back | untouched |
+
+Left unmarked on purpose: the tick's pre-anchor / degenerate early return
+(`RouteOrchestrator.LoopCrossings.cs:136`). Before the phase anchor every cycle from 0 is really
+owed (the anchor sits at the press), so a seed there would drop the runs of a warp that starts right
+after Activate. A degenerate span that later recovers would leave stale cursors; step 2b decides
+whether that case can arise.
+
+Open points for step 2b:
+- Send once on a route paused mid-run sets the flag, but `SeedPendingCursors` raises every cursor
+  to the newest first-window cycle minus one, which would drop the rest of the run under way (debited
+  at its dispatch). The seed must let that cycle finish first (today's tick finishes it at the next
+  crossings), or this site needs its own rule.
+- The no-unit tick sets the flag on the first frame a route has no unit. If the unit is missing for
+  a frame after every load (the mission not built yet), the seed would then drop a backlog owed
+  across a save and load; check how often the no-unit return fires on a load before wiring the seed.
+- Instant docks' O8 re-baseline (section "A1 x A4") joins the kind-2 list and calls
+  `MarkCursorSeedPending`.
