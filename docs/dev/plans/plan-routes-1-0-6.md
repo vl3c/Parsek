@@ -65,7 +65,7 @@ Known gaps carried into the tasks: the descent-trigger path of plan 4.1 was refu
 branch, T1.7); units with hold arguments also use
 bisection, and `TryComputeSecondsToNextDockCrossing` may share that gap (T1.2 checks it). A
 catch-up lane should use the rails warp, not the forward jump, until
-`FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` is fixed (T6.3).
+`FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` (T6.3, built 2026-12-19) is seen fixed in game.
 
 `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` (an A2 defect: a looped landing route's delivery can read its
 arrival re-stitch offset as 0) is owned by the trajectory solver thread, which filed it and is
@@ -147,7 +147,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 |---|---|---|---|
 | T6.1 | `ROUTE-VISIT-ORIGIN-REDOCK-SPAN` | A route from a depot the transport docked to twice before leaving cannot be created; the fix owes a fixture and a lane. | open, low |
 | T6.2 | `ROUTE-VISIT-EARLY-DOCK-RENDER` | A dock skipped before the first stop, or on a one-stop route, may not draw like a middle stop. | open, low, code read |
-| T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit may turn loaded ships' orbits. Gates T5.10 and steers T1.5 and T3.3 (they use the rails warp meanwhile). First a characterization cell and a decompile read like #3298's, then the fix. Whether it is in 1.0.6 is an owner question (Q7). | open, medium |
+| T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit turned loaded ships' orbits, the active vessel's included (confirmed by code and decompile read; characterization cell). Fixed per vessel: an orbit that holds stays on rails under the unpack hold and stock places it at its first fixed update; vessels already on rails before the jump too. Gates T5.10 and steers T1.5 and T3.3. Owner Q7: yes, in 1.0.6. | built 2026-12-19, branch `claude/forward-jump-rotating-frame`, not yet seen in game |
 | T6.4 | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | open |
 | T6.5 | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | open |
 | T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | owner question |

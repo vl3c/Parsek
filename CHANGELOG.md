@@ -87,6 +87,11 @@ Not released yet.
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 
+### Fast-forward
+
+- **Fast-forwarding in orbit no longer turns your orbit with the planet or drops nearby ships:**
+  ships carry on along their orbits. (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS)
+
 ### Supply routes
 
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
