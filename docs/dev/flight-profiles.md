@@ -28,7 +28,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Never used by any lane
 
-- Seam verbs (of 75 implemented): `CleanVessel`
+- Seam verbs (of 76 implemented): `CleanVessel`
 - Dimension values (2 of 254 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
 - In-game test categories (6 of 167 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
 
@@ -455,7 +455,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | rewind-to-launch | 145 | RW 27, EVA 13, MINE 10, SPW 9, RSQ 5, L 4, PADX 3, SEAT 3, SRV 3 +48 |
 | re-fly | 75 | RF 25, QL 6, RB 5, RW 5, S 5, CI 4, VN 3, LAB 2, RFK 2, RFN 2 +15 |
 | revert | 25 | QL 4, RW 4, IR 3, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +4 |
-| reload | 232 | V 30, QL 24, RF 17, EVA 11, LAB 10, SPW 9, RW 8, FW 7, MINE 7 +64 |
+| reload | 231 | V 30, QL 24, RF 17, EVA 11, LAB 10, SPW 9, RW 8, FW 7, MINE 7 +63 |
 | save | 385 | RW 28, QL 25, V 21, RVR 18, MRW 17, EVA 15, LAB 14, RF 14, CS 13 +93 |
 | warp | 415 | FW 32, RW 28, V 21, LAB 18, EVA 15, MINE 15, MRW 15, QL 15 +108 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
@@ -471,7 +471,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 573 | 132 | 61 | 19 | 192 | 296 | 341 | 23 | 64 | 230 | 34 | - |
+| Kerbin | 573 | 132 | 61 | 19 | 191 | 296 | 341 | 23 | 64 | 230 | 34 | - |
 | Mun | 95 | 39 | 12 | 7 | 26 | 61 | 71 | - | 20 | 57 | 1 | 1 |
 | Minmus | 16 | - | - | - | 2 | 4 | 8 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
@@ -564,7 +564,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LGT | 2 | - | - | - | - | - | - | - | - | - | - | - |
 | LH | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
 | LS | 2 | - | - | - | - | - | - | - | - | 2 | 1 | - |
-| LSD | 4 | - | - | - | 1 | 1 | 3 | - | 1 | - | - | - |
+| LSD | 4 | - | - | - | - | 1 | 3 | - | 1 | - | - | - |
 | LT | 5 | - | - | - | - | - | - | - | 1 | - | - | - |
 | LX | 2 | - | 1 | 1 | 2 | 2 | 2 | - | - | 2 | - | - |
 | M | 3 | - | - | - | - | - | - | - | - | - | - | - |
@@ -806,6 +806,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MemoryProbe | 1 | RFF 1 |
 | PlaceBeside | 1 | RSQ 1 |
 | SafeWriteCrash | 1 | ST 1 |
+| SetVesselOrbit | 1 | LSD 1 |
 | CleanVessel | - | - |
 
 ## Lanes per in-game test category
@@ -1794,7 +1795,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | LIVE-PROVEN 2026-12-12 |
 | LSD-1-looped-dock-live-station | operator | bdock-relative-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
-| LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | reload, save, warp, time-jump | - | AUTHORED 2026-12-13, FLOWN FIVE TIMES, NO... |
+| LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | AUTHORED 2026-12-13, FLOWN FIVE TIMES, NO... |
 
 ### LT (5)
 

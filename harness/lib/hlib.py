@@ -1127,6 +1127,14 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     stock's GameSettings.SaveSettings (OK `op=bind key= stored=`); status reads (OK
     #     `op=status key= menus= scene= stored=`). World-mutating.
     "MenusKey",
+    # ADDITIVE (75 -> 76 implemented, reserved unchanged at 4), todo LSD5-SEPRATRON-NO-PUSH:
+    #   SetVesselOrbit pid=<pid> op=shift [dSma=<m>] [dInc=<deg>] | op=restore, FLIGHT,
+    #     SINGLE-PHASE: a NON-active ORBITING vessel moved off its orbit on rails (semi-major
+    #     axis and inclination shifted, shape and phase at now kept) the way stock's Set Orbit
+    #     cheat sets the active vessel's, and put back on the orbit its first shift left
+    #     (op=restore). OK `op= pid= vessel= body= ut= sma= inc= ecc= pe= ap= posDelta=
+    #     settleUT=`; world-mutating.
+    "SetVesselOrbit",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1817,6 +1825,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # MenusKey stores a setting (op=bind) and posts a key stock also reads (op=press: P
     # deploys an EVA kerbal's parachute).
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
+    # SetVesselOrbit moves a non-active vessel onto another orbit (stock state a save captures).
+    "SetVesselOrbit": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2087,6 +2097,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # MenusKey is `recording`: its OK is "Unity read the key, and the Parsek menus are open /
     # closed after it", a Parsek claim, never a mission outcome.
     "MenusKey": POST_MISSION_ROLE_RECORDING,
+    # SetVesselOrbit is `recording` for DriveVessel's reason: it sets up the subject a Parsek
+    # claim is about (a station off the orbit a route recorded), never a mission outcome.
+    "SetVesselOrbit": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -6351,6 +6364,106 @@ def _menus_key_name_shape_ok(raw: str) -> bool:
     return bool(raw) and raw[0].isalpha() and raw.isalnum() and raw.isascii()
 
 
+# SetVesselOrbit: mirrored from TestCommands/TestCommandSetVesselOrbit.cs
+# (SetVesselOrbitSourceSyncTests). `pid=` and `op=shift|restore` REQUIRED; op=shift reads
+# `dSma=` (metres) and `dInc=` (degrees), at least one non-zero, within the bounds below.
+SETVESSELORBIT_VERB = "SetVesselOrbit"
+SETVESSELORBIT_PID_KEY = "pid"
+SETVESSELORBIT_OP_KEY = "op"
+SETVESSELORBIT_DSMA_KEY = "dSma"
+SETVESSELORBIT_DINC_KEY = "dInc"
+SETVESSELORBIT_OPS: Tuple[str, ...] = ("shift", "restore")
+SETVESSELORBIT_ARG_KEYS: Tuple[str, ...] = ("pid", "op", "dSma", "dInc")
+SETVESSELORBIT_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
+    "shift": ("pid", "op", "dSma", "dInc"),
+    "restore": ("pid", "op"),
+}
+SETVESSELORBIT_MAX_ABS_DSMA = 1000000.0
+SETVESSELORBIT_MAX_ABS_DINC = 90.0
+SETVESSELORBIT_REASONS: Tuple[str, ...] = (
+    "setvesselorbit-pid-arg-missing", "setvesselorbit-pid-arg-invalid",
+    "setvesselorbit-op-arg-missing", "setvesselorbit-op-arg-invalid",
+    "setvesselorbit-dsma-arg-invalid", "setvesselorbit-dinc-arg-invalid",
+    "setvesselorbit-shift-arg-missing", "setvesselorbit-vessel-not-found",
+    "setvesselorbit-vessel-is-active", "setvesselorbit-vessel-landed",
+    "setvesselorbit-vessel-not-orbiting", "setvesselorbit-periapsis-too-low",
+    "setvesselorbit-apoapsis-past-soi", "setvesselorbit-inclination-out-of-range",
+    "setvesselorbit-no-saved-orbit", "setvesselorbit-restore-body-changed",
+    "setvesselorbit-pack-failed",
+)
+
+
+def _set_vessel_orbit_delta(raw, max_abs: float) -> Optional[float]:
+    """The parsed delta, 0.0 for an absent one, None when the seam would refuse it."""
+    if raw is None or str(raw) == "":
+        return 0.0
+    try:
+        value = float(str(raw))
+    except ValueError:
+        return None
+    if value != value or value in (float("inf"), float("-inf")) or abs(value) > max_abs:
+        return None
+    return value
+
+
+def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``SetVesselOrbit`` step: ``pid=`` a positive uint (or a
+    ``${label.key}`` handle) and ``op=shift|restore`` REQUIRED; op=shift needs ``dSma=`` and / or
+    ``dInc=`` in range with one non-zero (a ``${...}`` handle is not checked); no key the op does
+    not read."""
+    errors: List[str] = []
+    pid = step_args.get(SETVESSELORBIT_PID_KEY)
+    if pid is None or str(pid).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "setvesselorbit-pid-arg-missing"
+                      % (index, SETVESSELORBIT_PID_KEY, SETVESSELORBIT_VERB))
+    elif "${" not in str(pid):
+        text = str(pid)
+        if not (text.isascii() and text.isdigit()) or not (0 < int(text) <= 0xFFFFFFFF):
+            errors.append("driver.steps[%d].args.%s: %r is not a positive uint; the seam answers "
+                          "REJECTED setvesselorbit-pid-arg-invalid"
+                          % (index, SETVESSELORBIT_PID_KEY, pid))
+    op = step_args.get(SETVESSELORBIT_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "setvesselorbit-op-arg-missing"
+                      % (index, SETVESSELORBIT_OP_KEY, SETVESSELORBIT_VERB))
+        return errors
+    op = str(op)
+    if op not in SETVESSELORBIT_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "setvesselorbit-op-arg-invalid"
+                      % (index, SETVESSELORBIT_OP_KEY, op, ", ".join(SETVESSELORBIT_OPS)))
+        return errors
+    if op == "shift":
+        raw_sma = step_args.get(SETVESSELORBIT_DSMA_KEY)
+        raw_inc = step_args.get(SETVESSELORBIT_DINC_KEY)
+        templated = any(r is not None and "${" in str(r) for r in (raw_sma, raw_inc))
+        d_sma = None if raw_sma is not None and "${" in str(raw_sma) else \
+            _set_vessel_orbit_delta(raw_sma, SETVESSELORBIT_MAX_ABS_DSMA)
+        d_inc = None if raw_inc is not None and "${" in str(raw_inc) else \
+            _set_vessel_orbit_delta(raw_inc, SETVESSELORBIT_MAX_ABS_DINC)
+        if d_sma is None and not (raw_sma is not None and "${" in str(raw_sma)):
+            errors.append("driver.steps[%d].args.%s: %r is not metres within +-%g; the seam "
+                          "answers REJECTED setvesselorbit-dsma-arg-invalid"
+                          % (index, SETVESSELORBIT_DSMA_KEY, raw_sma, SETVESSELORBIT_MAX_ABS_DSMA))
+        elif d_inc is None and not (raw_inc is not None and "${" in str(raw_inc)):
+            errors.append("driver.steps[%d].args.%s: %r is not degrees within +-%g; the seam "
+                          "answers REJECTED setvesselorbit-dinc-arg-invalid"
+                          % (index, SETVESSELORBIT_DINC_KEY, raw_inc, SETVESSELORBIT_MAX_ABS_DINC))
+        elif not templated and d_sma == 0.0 and d_inc == 0.0:
+            errors.append("driver.steps[%d].args: %s op=shift needs a non-zero %s or %s; the seam "
+                          "answers REJECTED setvesselorbit-shift-arg-missing"
+                          % (index, SETVESSELORBIT_VERB, SETVESSELORBIT_DSMA_KEY,
+                             SETVESSELORBIT_DINC_KEY))
+    known = SETVESSELORBIT_ARG_KEYS_BY_OP[op]
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
+                      "ignored" % (index, SETVESSELORBIT_VERB, op, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
 def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``MenusKey`` step: ``op=press|bind|status`` REQUIRED;
     press REQUIRES ``key=`` from ``MENUSKEY_PRESS_KEYS``; bind REQUIRES ``primary=`` (a key name,
@@ -10370,6 +10483,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # MenusKey reads its own `op=` (press|bind|status); validate_menus_key_step checks it.
             if cmd == MENUSKEY_VERB and arg_key in MENUSKEY_ARG_KEYS:
                 continue
+            # SetVesselOrbit reads its own `op=` (shift|restore);
+            # validate_set_vessel_orbit_step checks it.
+            if cmd == SETVESSELORBIT_VERB and arg_key in SETVESSELORBIT_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -10449,6 +10566,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_cheat_teleport_step(i, step_args))
         elif cmd == MENUSKEY_VERB:
             errors.extend(validate_menus_key_step(i, step_args))
+        elif cmd == SETVESSELORBIT_VERB:
+            errors.extend(validate_set_vessel_orbit_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -15358,6 +15477,27 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "menuskey-not-windows": "driver-gate",
     "menuskey-window-not-found": "driver-gate",
     "menuskey-post-failed": "driver-gate",
+    # SetVesselOrbit: a malformed arg is the SPEC's fault; a vessel the world does not hold, the
+    # active vessel, one not in orbit, an orbit that would not fit, nothing to restore and a
+    # vessel stock would not pack are live states the move would not act in
+    # (SetVesselOrbitSourceSyncTests).
+    "setvesselorbit-pid-arg-missing": "driver-arg",
+    "setvesselorbit-pid-arg-invalid": "driver-arg",
+    "setvesselorbit-op-arg-missing": "driver-arg",
+    "setvesselorbit-op-arg-invalid": "driver-arg",
+    "setvesselorbit-dsma-arg-invalid": "driver-arg",
+    "setvesselorbit-dinc-arg-invalid": "driver-arg",
+    "setvesselorbit-shift-arg-missing": "driver-arg",
+    "setvesselorbit-vessel-not-found": "driver-gate",
+    "setvesselorbit-vessel-is-active": "driver-gate",
+    "setvesselorbit-vessel-landed": "driver-gate",
+    "setvesselorbit-vessel-not-orbiting": "driver-gate",
+    "setvesselorbit-periapsis-too-low": "driver-gate",
+    "setvesselorbit-apoapsis-past-soi": "driver-gate",
+    "setvesselorbit-inclination-out-of-range": "driver-gate",
+    "setvesselorbit-no-saved-orbit": "driver-gate",
+    "setvesselorbit-restore-body-changed": "driver-gate",
+    "setvesselorbit-pack-failed": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -16267,6 +16407,10 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
     "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",
     "menuskey-secondary-arg-invalid",
+    "setvesselorbit-pid-arg-missing", "setvesselorbit-pid-arg-invalid",
+    "setvesselorbit-op-arg-missing", "setvesselorbit-op-arg-invalid",
+    "setvesselorbit-dsma-arg-invalid", "setvesselorbit-dinc-arg-invalid",
+    "setvesselorbit-shift-arg-missing",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",

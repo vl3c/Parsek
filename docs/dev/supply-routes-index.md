@@ -146,7 +146,8 @@ Open:
 - `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`: a looped landing route's delivery can read the arrival
   re-stitch offset as 0, so cargo can arrive before the ghost lands (an A2 defect; a prerequisite
   of the warp catch-up's descent-trigger path).
-- `LSD5-SEPRATRON-NO-PUSH`: the push in lane LSD-5 (B1) moves nothing; the lane's blocker.
+- `LSD5-SEPRATRON-NO-PUSH`: the push in lane LSD-5 (B1) moves nothing; the lane's blocker. Re-aimed
+  2026-12-19 (branch `claude/seam-move-station`) on the new seam verb `SetVesselOrbit`; flight owed.
 - `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump may still turn loaded orbits in low orbit (the FF button's twin of the time jump fix).
 - `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.
 - `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`:

@@ -1288,7 +1288,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # through the teleport test mode's confirm dialog (CHEAT-2).
         # 75 / 4 after MenusKey, an ADDITION by one: the Parsek menus key pressed as a real
         # key, rebound and read (KEY-1 / KEY-2).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 75)
+        # 76 / 4 after SetVesselOrbit, an ADDITION by one: a non-active orbiting vessel moved
+        # off its orbit on rails and back (LSD-5, todo LSD5-SEPRATRON-NO-PUSH).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 76)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -11573,7 +11575,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
         "KEY-1-menus-key-flight-ksc.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1800, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY on b1-pad-craft: the Parsek menus key pressed as a real key (MenusKey op=press, a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input) opening and closing the windows in flight, map view and at the Space Center, another key opening nothing, and a rebind through stock's settings save moving the key; owed: the ordinary promotion call",
         "KEY-2-menus-key-eva-parachute.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1801, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY (owner ruling 2026-12-14) on EVA-4's flight: the menus key bound to P and pressed while the EVA kerbal falls, stock deploying the chute and Parsek skipping the press (SkipEvaParachute); owed: the ordinary promotion call",
-        "LSD-5-route-start-station-moved.toml": "tier=operator by the calibration discipline (authored 2026-12-13 on branch claude/route-trim-lanes-2, never flown, tag `pending-flight`), NOT debt; owner ruling R14, todo LOOPED-DOCK-LIVE-STATION plan step 7 (the origin half) on the new host station-pair-lko: a mid-tree docked origin route at Station A, one sent run, then the route activated and Station A pushed off its orbit by its own Sepratron (seam PartAction activate), gating the origin reading Moved, the paused message and the blocked crossing with its RouteHeld row; owed: the first flight",
+        "LSD-5-route-start-station-moved.toml": "tier=operator by the calibration discipline (authored 2026-12-13 on branch claude/route-trim-lanes-2, never flown, tag `pending-flight`), NOT debt; owner ruling R14, todo LOOPED-DOCK-LIVE-STATION plan step 7 (the origin half) on the new host station-pair-lko: a mid-tree docked origin route at Station A, one sent run, then the route activated and Station A moved off its orbit on rails by the seam (SetVesselOrbit op=shift, re-aimed 2026-12-19 from a Sepratron press that moved nothing, todo LSD5-SEPRATRON-NO-PUSH) and put back (op=restore), gating the origin reading Moved, the paused message and the blocked crossing with its RouteHeld row, then the resumed message; owed: the first flight",
         "RDK-0-redock-transfer-record.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2039` PASS on its fifth flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5) on station-pair-lko: the fixture producer for bdock-redock-transfer-recorded, a tug that loads 75 Ore at Station A, delivers 75 to Station B, re-docks with B and takes 30 back (seam PartAction transfer amount=30); harvested into bdock-redock-transfer-recorded",
         "RDK-1-redock-route-net-delivery.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2053` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 1) on bdock-redock-transfer-recorded: one stop at Station B over both dock windows with netDelivery=[Ore:45], the run ending at the first dock, one FIRED send-once cycle",
         "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",
@@ -19956,6 +19958,96 @@ class MenusKeySourceSyncTests(unittest.TestCase):
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
         errs = v(0, {"op": "press", "key": "Y", "primary": "K"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+
+
+class SetVesselOrbitSourceSyncTests(unittest.TestCase):
+    """`SetVesselOrbit`. Reads OUTSIDE harness/: the verb, the arg keys, the ops, the delta
+    bounds and the refusal reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandSetVesselOrbit.cs, and the applier's stock orbit set on the target
+    (packed first, never the active vessel), so the pre-launch validator cannot drift from what
+    the seam answers."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# SetVesselOrbit tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_bounds_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandSetVesselOrbit.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.SETVESSELORBIT_VERB, text)
+        self.assertIn('internal const string PidKey = "%s";' % hlib.SETVESSELORBIT_PID_KEY, text)
+        self.assertIn('internal const string OpKey = "%s";' % hlib.SETVESSELORBIT_OP_KEY, text)
+        self.assertIn('internal const string DSmaKey = "%s";' % hlib.SETVESSELORBIT_DSMA_KEY, text)
+        self.assertIn('internal const string DIncKey = "%s";' % hlib.SETVESSELORBIT_DINC_KEY, text)
+        self.assertEqual(("shift", "restore"), hlib.SETVESSELORBIT_OPS)
+        self.assertIn('internal const string ShiftOp = "shift";', text)
+        self.assertIn('internal const string RestoreOp = "restore";', text)
+        self.assertEqual((hlib.SETVESSELORBIT_PID_KEY, hlib.SETVESSELORBIT_OP_KEY,
+                          hlib.SETVESSELORBIT_DSMA_KEY, hlib.SETVESSELORBIT_DINC_KEY),
+                         hlib.SETVESSELORBIT_ARG_KEYS)
+        self.assertIn("internal const double MaxAbsDSmaMeters = %r;"
+                      % hlib.SETVESSELORBIT_MAX_ABS_DSMA, text)
+        self.assertIn("internal const double MaxAbsDIncDegrees = %r;"
+                      % hlib.SETVESSELORBIT_MAX_ABS_DINC, text)
+        self.assertEqual(list(hlib.SETVESSELORBIT_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        for reason in hlib.SETVESSELORBIT_REASONS:
+            if "-arg-" in reason:
+                self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+            else:
+                self.assertEqual("driver-gate", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_applier_sets_the_targets_orbit_on_rails(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.SetVesselOrbit.cs")
+        self.assertIn("GhostMapPresence.IsGhostMapVessel(v.persistentId)", applier)
+        self.assertIn("target.GoOnRails();", applier)
+        self.assertIn("orbit.SetOrbit(after.Inclination, after.Eccentricity, after.SemiMajorAxis, "
+                      "after.Lan,", applier)
+        self.assertIn("target.orbitDriver.updateFromParameters();", applier)
+        self.assertIn("OrbitPhysicsManager.HoldVesselUnpack(", applier)
+        # The pack comes before the orbit set.
+        self.assertLess(applier.index("target.GoOnRails();"), applier.index("orbit.SetOrbit("))
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.SETVESSELORBIT_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_set_vessel_orbit_step
+        self.assertEqual([], v(0, {"pid": "2710512000", "op": "shift", "dSma": "20000"}))
+        self.assertEqual([], v(0, {"pid": "2710512000", "op": "shift", "dInc": "-1.5"}))
+        self.assertEqual([], v(0, {"pid": "${a.pid}", "op": "shift", "dSma": 20000, "dInc": 0}))
+        self.assertEqual([], v(0, {"pid": "2710512000", "op": "restore"}))
+        self.assertIn("setvesselorbit-pid-arg-missing", v(0, {"op": "restore"})[0])
+        self.assertIn("setvesselorbit-pid-arg-invalid", v(0, {"pid": "0", "op": "restore"})[0])
+        self.assertIn("setvesselorbit-pid-arg-invalid", v(0, {"pid": "A", "op": "restore"})[0])
+        self.assertIn("setvesselorbit-op-arg-missing", v(0, {"pid": "1"})[0])
+        self.assertIn("setvesselorbit-op-arg-invalid", v(0, {"pid": "1", "op": "Shift"})[0])
+        self.assertIn("setvesselorbit-dsma-arg-invalid",
+                      v(0, {"pid": "1", "op": "shift", "dSma": "1000001"})[0])
+        self.assertIn("setvesselorbit-dsma-arg-invalid",
+                      v(0, {"pid": "1", "op": "shift", "dSma": "far"})[0])
+        self.assertIn("setvesselorbit-dinc-arg-invalid",
+                      v(0, {"pid": "1", "op": "shift", "dInc": "91"})[0])
+        self.assertIn("setvesselorbit-shift-arg-missing", v(0, {"pid": "1", "op": "shift"})[0])
+        self.assertIn("setvesselorbit-shift-arg-missing",
+                      v(0, {"pid": "1", "op": "shift", "dSma": "0", "dInc": "0.0"})[0])
+        errs = v(0, {"pid": "1", "op": "restore", "dSma": "5"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+        errs = v(0, {"pid": "1", "op": "shift", "dSma": "5", "targetPid": "2"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
 
