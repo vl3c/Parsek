@@ -152,8 +152,8 @@ namespace Parsek.Tests
             Rename(depot, depotTree, "Mun Depot");
 
             Assert.Equal("depot Mun Depot", LogisticsWindowUI.FormatCandidateOrigin(analysis, routeTree));
-            Assert.Contains("Origin: Mun Depot",
-                RouteCreationFormatters.BuildSummaryBlock(analysis, routeTree));
+            Assert.Equal("Mun Depot", RouteCreationFormatters.FormatOriginName(
+                RouteCreationFormatters.ResolveOriginIdentity(analysis, routeTree), true, "unknown"));
             Assert.Equal("Depot", proof.StartDockedOriginVesselName);
         }
 
