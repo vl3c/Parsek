@@ -60,6 +60,9 @@ patched-conic work.
 - Status against rulings: the ruling accepts stitching at the SOI edge and a moving entry
   point. It does not require the centre-to-centre jump. An orbit-only arrival keeps its seam
   by design (S4 restitch is for landings only).
+- Status 2026-12-19: the arrival side is built for orbit arrivals (the SOI-shell solve and the
+  turned arrival chain, todo REAIM-SOI-EDGE-ARRIVAL-JUMP); landings and the departure side are
+  not.
 - Candidates:
   - Departure restitch, the mirror of `ArrivalRestitch`: turn the launch-body parking orbit
     and escape about the spin axis so the escape asymptote's in-plane bearing matches the

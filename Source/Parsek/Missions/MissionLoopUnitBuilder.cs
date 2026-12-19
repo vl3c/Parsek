@@ -1567,6 +1567,54 @@ namespace Parsek
                             $"contiguous={descentDecision.Contiguous} startMatchesSeam={descentDecision.StartMatchesSeam} " +
                             $"conicInRegion={descentDecision.ConicInRegion} setMinStart={descentSetMinStartUT.ToString("R", dic)})");
                     }
+
+                    // ORBIT-ARRIVAL TURN eligibility (todo REAIM-SOI-EDGE-ARRIVAL-JUMP, owner rulings
+                    // 2026-12-18 / 2026-12-19): an arrival that STAYS IN ORBIT at the target, with
+                    // nothing else of the unit in the destination system after the arrival, gets each
+                    // window's leg solved to the target's SOI shell and its recorded arrival turned to
+                    // meet it (ReaimPlaybackResolver). The structural scan is pure and stored-data only
+                    // (OrbitArrivalTurn.DecideEligibility); a destination station is read from a live
+                    // vessel by the extractor, so a station that appears later turns the turn off. A
+                    // declined unit keeps today's look and says why here, once per build.
+                    {
+                        DestinationConstraintExtractor.DestinationConstraintSet turnDestSet =
+                            DestinationConstraintExtractor.ExtractDestinationConstraints(
+                                extraction.Constraints, plan.TargetBody, bodyInfo);
+                        var turnMembers = new List<Recording>(memberIndices.Count);
+                        for (int tmi = 0; tmi < memberIndices.Count; tmi++)
+                        {
+                            int tidx = memberIndices[tmi];
+                            if (tidx >= 0 && tidx < committed.Count && committed[tidx] != null)
+                                turnMembers.Add(committed[tidx]);
+                        }
+                        IBodyInfo turnBodies = bodyInfo;
+                        var turnInputs = new Parsek.Reaim.OrbitArrivalTurn.EligibilityInputs
+                        {
+                            TargetBody = plan.TargetBody,
+                            RecordedArrivalUT = plan.RecordedArrivalUT,
+                            DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
+                            LandingEngaged = descentEngage || plan.ArrivalRestitchEligible,
+                            HasLandingRotation = turnDestSet.HasLandingRotation,
+                            HasStation = turnDestSet.HasStation,
+                            ConstrainedMoonCount = turnDestSet.ConstrainedMoonCount,
+                            DropMode = transitedBodyRotationMode == TransitedBodyRotationMode.Drop,
+                            TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
+                                ? committed[transferMemberIndex]
+                                : null,
+                            Members = turnMembers,
+                            ReferenceBodyOf = b => turnBodies.ReferenceBodyName(b),
+                        };
+                        string turnDecline = Parsek.Reaim.OrbitArrivalTurn.DecideEligibility(turnInputs);
+                        plan.OrbitArrivalTurnEligible = turnDecline == null;
+                        plan.OrbitArrivalTurnDecline = turnDecline;
+                        reaimPlan = plan;
+                        if (!SuppressLogging)
+                            ParsekLog.Info("Reaim",
+                                $"MissionLoopUnit: mission='{mission.Name}' orbit-arrival turn " +
+                                (turnDecline == null
+                                    ? $"ELIGIBLE ({plan.LaunchBody}->{plan.TargetBody}): each window's leg aims at the {plan.TargetBody} SOI shell"
+                                    : $"not eligible reason={turnDecline} ({plan.LaunchBody}->{plan.TargetBody}): today's arrival look"));
+                    }
                 }
                 else if (!SuppressLogging)
                 {
