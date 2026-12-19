@@ -130,7 +130,7 @@ namespace Parsek.Tests.Logistics
         {
             return RouteHarvestAnalysis.ComputeHarvestedTotals(
                 lineage, anchorIdx, arrivalIdx, anchorStartUT, dockUT,
-                out first, out plausible, out slack, out _);
+                out first, out plausible, out slack, out _, out _, out _, out _);
         }
 
         // ------------------------------------------------------------------
@@ -620,6 +620,74 @@ namespace Parsek.Tests.Logistics
                 slack["Ore"], 9);
         }
 
+        // The lineage's legs as one chain of a tree (leg i at chain index i).
+        private static RecordingTree TreeOf(List<RouteHarvestAnalysis.LineageLeg> lineage)
+        {
+            var tree = new RecordingTree { Id = "tree-bridge", RootRecordingId = lineage[0].Rec.RecordingId };
+            for (int i = 0; i < lineage.Count; i++)
+            {
+                lineage[i].Rec.ChainId = "chain-bridge";
+                lineage[i].Rec.ChainIndex = i;
+                tree.AddOrReplaceRecording(lineage[i].Rec);
+            }
+            return tree;
+        }
+
+        // catches: the D5 bridge charging the wrong input or none. Across the seam
+        // the transport gained Ore 30 and lost LiquidFuel 10. With a converter that
+        // takes LiquidFuel aboard (leg 1's last window, unioned with leg 2's first),
+        // the LiquidFuel is converted input, scaled to the bridge's plausible share
+        // (7.5 of the 30 made = 0.25); with only a fuel cell's propellant lost (no
+        // converter that makes cargo takes LiquidFuel) and with a window recorded
+        // before the list existed, nothing is.
+        [Theory]
+        [InlineData("converter")]
+        [InlineData("fuelcell")]
+        [InlineData("legacy")]
+        public void ComputeHarvestedTotals_Bridge_FillsConvertedFromTheBoundaryWindowsInputs(string kind)
+        {
+            var rates = new Dictionary<string, double> { ["Ore"] = 0.5 };
+            RouteHarvestWindow w1 = Window(100.0, 300.0, Res(("Ore", 0.0)), Res(("Ore", 20.0)), rates,
+                closedAtStop: true);
+            RouteHarvestWindow w2 = Window(310.0, 400.0, Res(("Ore", 50.0)), Res(("Ore", 50.0)), rates,
+                openedAtStart: true);
+            if (kind == "converter")
+            {
+                w1.ConverterInputs = new List<string> { "ElectricCharge" };
+                w2.ConverterInputs = new List<string> { "LiquidFuel" };
+            }
+            else if (kind == "fuelcell")
+            {
+                w1.ConverterInputs = new List<string> { "ElectricCharge" };
+                w2.ConverterInputs = new List<string>();
+            }
+            var lineage = BridgeLineage(300.0, 310.0, 20.0, 50.0, w1, w2);
+
+            RouteHarvestAnalysis.ComputeHarvestedTotals(lineage, 0, 1, 0.0, 500.0,
+                out _, out _, out _, out _, out var converted, out var plausibleConverted, out int unknown);
+
+            if (kind == "converter")
+            {
+                Assert.Single(converted);
+                Assert.Equal(10.0, converted["LiquidFuel"], 6);
+                Assert.Equal(2.5, plausibleConverted["LiquidFuel"], 6);
+            }
+            else
+            {
+                Assert.Empty(converted);
+                Assert.Empty(plausibleConverted);
+            }
+            // w1 made Ore 20: a legacy window that made cargo is counted as unknown.
+            Assert.Equal(kind == "legacy" ? 1 : 0, unknown);
+
+            // The mining-site start reads the same bridge.
+            RouteHarvestAnalysis.BridgedHarvestGain gain = Assert.Single(
+                RouteHarvestAnalysis.CollectBridgedHarvestGains(TreeOf(lineage),
+                    new HashSet<string> { "leg1", "leg2" }, 0.0));
+            Assert.Equal(converted, gain.Converted);
+            Assert.Equal(plausibleConverted, gain.PlausibleConverted);
+        }
+
         [Fact]
         public void ComputeHarvestedTotals_BridgeViaNextLegOpenedAtStart_ZeroGapPlausibleIsZero()
         {
@@ -663,7 +731,7 @@ namespace Parsek.Tests.Logistics
             };
 
             var harvested = RouteHarvestAnalysis.ComputeHarvestedTotals(lineage, 0, 0, 0.0, 500.0,
-                out RouteHarvestWindow first, out var plausible, out var slack, out int skipped);
+                out RouteHarvestWindow first, out var plausible, out var slack, out int skipped, out _, out _, out _);
 
             Assert.Equal(1, skipped);
             Assert.Same(honest, first);
@@ -687,7 +755,7 @@ namespace Parsek.Tests.Logistics
             var lineage = BridgeLineage(300.0, 310.0, 20.0, 50.0, w1, w2);
 
             var harvested = RouteHarvestAnalysis.ComputeHarvestedTotals(lineage, 0, 1, 0.0, 500.0,
-                out _, out _, out _, out int skipped);
+                out _, out _, out _, out int skipped, out _, out _, out _);
 
             // The +30 boundary burst stays unaccounted; only an honest leg-1 window counts.
             Assert.Equal(2, skipped);

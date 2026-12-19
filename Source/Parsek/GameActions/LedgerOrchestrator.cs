@@ -405,6 +405,7 @@ namespace Parsek
         /// <summary>Reset all state for testing.</summary>
         internal static void ResetForTesting()
         {
+            LiveRecalcBatch.ResetForTesting();
             initialized = false;
             lastFacilityInstallLevelsSummary = "";
             CurrencyPoolProbeForTesting = null;

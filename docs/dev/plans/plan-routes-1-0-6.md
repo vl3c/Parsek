@@ -65,7 +65,7 @@ Known gaps carried into the tasks: the descent-trigger path of plan 4.1 was refu
 branch, T1.7); units with hold arguments also use
 bisection, and `TryComputeSecondsToNextDockCrossing` may share that gap (T1.2 checks it). A
 catch-up lane should use the rails warp, not the forward jump, until
-`FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` is fixed (T6.3).
+`FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` (T6.3, built 2026-12-19) is seen fixed in game.
 
 `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` (an A2 defect: a looped landing route's delivery can read its
 arrival re-stitch offset as 0) is owned by the trajectory solver thread, which filed it and is
@@ -131,7 +131,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | Task | Content | Waits on | State |
 |---|---|---|---|
 | ~~T4.1~~ | Todo D1: Fable final review of the whole trim build (`plan-route-loop-start-choice.md` R8 / Step F); fixes it finds become tasks here; it also settles the trim plan's two open points (its section 3: the PadAlignLaunch day snap, a Default-start END at a pickup-only stop). | nothing | done: the review ran 2026-12-19; its findings are T4.1a to T4.1d and T4.5 below, the day snap moved under F2 (T4.1e); how an untrimmed route picks its end (the pickup-only END) stays an owner question, untouched by T4.1b |
-| T4.1a | Converter output delivered free: cargo a transport's converter made from an input it carried is delivered with no charge for the input. Owner card asked 2026-12-19; recommended: charge the converted input. | the owner's answer | owner question |
+| ~~T4.1a~~ | Converter output delivered free: cargo a transport's converter made from an input it carried is delivered with no charge for the input. Owner card 2026-12-19: "Charge the converted input". Todo D12. | nothing | done 2026-12-19, branch `claude/route-converter-input-charge`: the input a converter used is charged to the route's depot (start depot on a stop start), a harvest origin or mining start that did not mine it is refused; only inputs of converters that make route cargo count (a fuel cell's fuel never does), and flights recorded before the build are not charged |
 | ~~T4.1b~~ | Review D-2: a row's start probe ended at the flight's last stop and the selection refused on it whatever end was ticked (a stop or mining start before a last stop that only loads). Todo D8. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 | ~~T4.1c~~ | Review D-3 (Apply live on a choice that settles to the current trim, writing a history row) and D-4 (the last hold kept across a trim). Todo D9, D10. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 | T4.1d | The trim plan's T3 dry build of the loop unit in `Preview` for non-Default choices (`plan-route-loop-start-choice.md` section 3), never built: a trim whose loop unit cannot be built (an inter-body route starting in a parking orbit) is not refused by the preview. | nothing | not built |
@@ -147,7 +147,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 |---|---|---|---|
 | T6.1 | `ROUTE-VISIT-ORIGIN-REDOCK-SPAN` | A route from a depot the transport docked to twice before leaving cannot be created; the fix owes a fixture and a lane. | open, low |
 | T6.2 | `ROUTE-VISIT-EARLY-DOCK-RENDER` | A dock skipped before the first stop, or on a one-stop route, may not draw like a middle stop. | open, low, code read |
-| T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit may turn loaded ships' orbits. Gates T5.10 and steers T1.5 and T3.3 (they use the rails warp meanwhile). First a characterization cell and a decompile read like #3298's, then the fix. Whether it is in 1.0.6 is an owner question (Q7). | open, medium |
+| T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit turned loaded ships' orbits, the active vessel's included (confirmed by code and decompile read; characterization cell). Fixed per vessel: an orbit that holds stays on rails under the unpack hold and stock places it at its first fixed update; vessels already on rails before the jump too. Gates T5.10 and steers T1.5 and T3.3. Owner Q7: yes, in 1.0.6. | built 2026-12-19, branch `claude/forward-jump-rotating-frame`, not yet seen in game |
 | T6.4 | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | open |
 | T6.5 | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | open |
 | T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | owner question |

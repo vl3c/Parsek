@@ -226,8 +226,9 @@ namespace Parsek.Logistics
             // open-time location fields (BodyName/Latitude/Longitude/Altitude/
             // SituationAtOpen), the ActiveConverters strings, the
             // PlausibleRates bound (fixed at capture, read only for the
-            // per-run credit) and the FreeInputsCheat mark (fixed at capture,
-            // read only by the gain check) are diagnostic / endpoint-resolution / credit
+            // per-run credit), the FreeInputsCheat mark (fixed at capture,
+            // read only by the gain check) and the ConverterInputs names (fixed at
+            // capture, read only by the converted-input charge) are diagnostic / endpoint-resolution / credit
             // metadata, deliberately NOT
             // hashed - the hash pins the witnessed transfer. Including them
             // would make harmless resolution-metadata edits flip routes to

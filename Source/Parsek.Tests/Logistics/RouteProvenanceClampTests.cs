@@ -179,6 +179,66 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(r.OriginDraw);
         }
 
+        // catches: the converted input drawn in the wrong order (owner ruling
+        // 2026-12-19, "Charge the converted input"). The converters ran before the
+        // dock, so their input draws on the harvest and the pool before the stop's
+        // own load, in the stop's order (origin first or last), and it is never
+        // delivered. Here Ore 50 converted, harvest Ore 30 before it, a load of
+        // Ore 40 after it, and the next stop delivers Ore 40.
+        [Theory]
+        [InlineData(true, 90.0)]
+        [InlineData(false, 20.0)]
+        public void ConvertedBefore_DrawsBeforeTheStopsLoad_InTheStopsOrder(
+            bool originFirst, double originOre)
+        {
+            RouteProvenanceDrawOrder order = originFirst
+                ? RouteProvenanceDrawOrder.OriginFirst : RouteProvenanceDrawOrder.OriginLast;
+            var stops = new[]
+            {
+                new RouteProvenanceClampStop
+                {
+                    HarvestBefore = D(("Ore", 30.0)),
+                    ConvertedBefore = D(("Ore", 50.0)),
+                    Load = D(("Ore", 40.0))
+                },
+                Deliver(D(("Ore", 40.0)))
+            };
+
+            RouteProvenanceClampResult r = RouteProvenanceClamp.Apply(D(("Ore", 100.0)), null, stops, order);
+
+            // Origin first: the converter takes Ore 50 of the depot's 100, the
+            // delivery the next 40 (90). Origin last: the harvest pays 30 of the
+            // conversion and the depot 20, the load pays the delivery (20).
+            Assert.Equal(originOre, r.OriginDraw["Ore"], 6);
+            Assert.Null(r.Deliveries[0]);
+            Assert.Equal(D(("Ore", 40.0)), r.Deliveries[1]);
+            Assert.Empty(r.UncoveredConverted);
+            Assert.Equal(0, r.DroppedEntries + r.ReducedEntries);
+        }
+
+        // catches: a load AFTER the conversion paying for it. With no pool and the
+        // load after the converters ran, Ore 20 of the 50 converted is uncovered.
+        [Fact]
+        public void ConvertedBefore_LaterLoadDoesNotCoverIt_RemainderUncovered()
+        {
+            RouteProvenanceClampResult r = RouteProvenanceClamp.Apply(
+                null, null,
+                new[]
+                {
+                    new RouteProvenanceClampStop
+                    {
+                        HarvestBefore = D(("Ore", 30.0)),
+                        ConvertedBefore = D(("Ore", 50.0)),
+                        Load = D(("Ore", 40.0))
+                    }
+                });
+
+            Assert.Empty(r.OriginDraw);
+            Assert.Single(r.UncoveredConverted);
+            Assert.Equal(20.0, r.UncoveredConverted["Ore"], 6);
+            Assert.Empty(r.Uncovered);
+        }
+
         // The clamp reports what it cut (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY,
         // the catch-up burst review): per resource and per part kind, summed over
         // the stops, so a Default depot can pay for it.

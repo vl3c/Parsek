@@ -9,6 +9,7 @@ call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
+call RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
@@ -198,6 +199,7 @@ call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
+call RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
@@ -303,6 +305,7 @@ call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
+call RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
@@ -474,6 +477,7 @@ call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
+call RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
@@ -650,6 +654,7 @@ call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
+call RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
@@ -838,6 +843,7 @@ call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
+call RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans
@@ -1010,6 +1016,7 @@ call ParsekRemovalContractGuard.ResetForLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
+call RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
 call CameraDroneIdentity.ClearOnLoad
 call RewatchSession.ReapplyDroneIdentityOnLoad
 call ConverterJumpPolicy.ClearJumpedSpans

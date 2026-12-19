@@ -31,7 +31,7 @@ id = "SWL-2-saved-by-105-crewed-ship-link-left"
 # repair could turn a permanent death into a respawn, so the owner ruled every crewed ship
 # keeps its 1.0.5 link. No backup is written: the backup runs only before the first link the
 # load writes, so `save backed up before the lost switch link repair` must not appear (the
-# file `persistent.pre-switch-link-repair.sfs` itself is not checked: no verifier reads the
+# file `Parsek/Backups/pre-switch-link-repair/persistent.sfs` itself is not checked: no verifier reads the
 # save folder's file list; the forbidden backup line is the proxy).
 # RED ON A REPAIR THAT IGNORES CREW (it restores A and backs the save up) and on a build
 # without the repair (no `lost switch link` line at all). The uncrewed half (a probe whose

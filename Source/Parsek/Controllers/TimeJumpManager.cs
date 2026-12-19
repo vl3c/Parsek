@@ -421,6 +421,9 @@ namespace Parsek
         /// Executes a forward UT jump WITHOUT epoch-shifting orbits.
         /// Unlike ExecuteJump (which freezes relative positions for Real Spawn Control),
         /// this lets orbits propagate naturally — vessels advance along their Keplerian paths.
+        /// Each vessel is judged on its own (<see cref="DecideForwardJumpPlacement"/>): an orbit
+        /// that holds is placed on, in the jump frame or, while a rotating frame is active, by
+        /// stock at its first fixed update; anything else keeps its place.
         /// Used for the FF button to skip ahead to a future recording's start.
         ///
         /// After advancing UT, applies <see cref="ConverterJumpPolicy"/> (the same policy as
@@ -455,8 +458,9 @@ namespace Parsek
 
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Forward jump initiated: T0={0:F1} target={1:F1} delta={2:F1}s objects={3}",
-                    t0, targetUT, jumpDelta, objectCount));
+                    "Forward jump initiated: T0={0:F1} target={1:F1} delta={2:F1}s objects={3} {4}",
+                    t0, targetUT, jumpDelta, objectCount,
+                    FormatRotatingFrameFields(ReadRotatingFrameBody(), jumpDelta)));
 
             isTimeJumpLaunchAutoRecordInProgress = true;
             try
@@ -466,6 +470,10 @@ namespace Parsek
                 // ExecuteJump; the discrete jump may cross an unlatched recording's
                 // activation start within this same frame).
                 NotePlayheadSweepBeforeJump(EffectiveState.ComputeERS(), t0);
+
+                // Vessels on rails before the jump (rails warp): stock would unpack the ones in
+                // range in this frame at their pre-jump world state unless the hold is armed.
+                var alreadyPacked = CollectAlreadyPackedLoadedVessels();
 
                 // Put in-physics vessels on rails temporarily so SetUniversalTime doesn't
                 // cause physics interactions during the jump.
@@ -488,14 +496,19 @@ namespace Parsek
                 // Place each vessel whose orbit provably holds to the new UT where that orbit
                 // is now, the way stock's PostOrbitSet places a teleported ship: no FixedUpdate
                 // runs between the clock move and an unpack in this frame, so a vessel unpacked
-                // without it keeps its pre-jump state and its orbit loses the jumped time.
-                ForwardJumpPlacement placement = PlaceOnRailsVesselsFromOrbit(onRailsVessels, targetUT);
+                // without it keeps its pre-jump state and its orbit loses the jumped time (and,
+                // in a rotating frame, turns with the body). Where the frame of the new clock is
+                // not built yet, the vessel stays on rails for stock's first fixed update.
+                ForwardJumpPlacement placement = PlaceOnRailsVesselsFromOrbit(onRailsVessels, alreadyPacked, targetUT);
 
                 // Then stock's PostOrbitSet tail for the placed ones (origin on the active
-                // vessel while packed, reference frame, unpack hold), and today's immediate
-                // off-rails for the kept ones (ForwardJumpStepsAfterPlacement).
+                // vessel while packed, reference frame, unpack hold), the hold for the ones left
+                // on rails, and the immediate off-rails for the kept ones, after a zeroed
+                // Krakensbane frame when the active vessel stays packed
+                // (ForwardJumpStepsAfterPlacement).
                 RunForwardJumpStepsAfterPlacement(
-                    ForwardJumpStepsAfterPlacement(placement.Placed.Count), placement);
+                    ForwardJumpStepsAfterPlacement(placement.Placed.Count, placement.LeftOnRails.Count,
+                        placement.ActiveVesselStaysPacked), placement);
 
                 // Mirror normal time-warp exit after the clock has advanced naturally,
                 // preserving the jump target as the ledger cutoff.
@@ -503,8 +516,9 @@ namespace Parsek
 
                 ParsekLog.Info(Tag,
                     string.Format(ic,
-                        "Forward jump complete: delta={0:F1}s, {1} vessels temporarily on-railed",
-                        jumpDelta, onRailsVessels.Count));
+                        "Forward jump complete: delta={0:F1}s, {1} vessels temporarily on-railed, {2} placed, {3} left on rails for stock's first fixed update, {4} kept in place",
+                        jumpDelta, onRailsVessels.Count, placement.Placed.Count,
+                        placement.LeftOnRails.Count, placement.Kept.Count));
             }
             finally
             {
