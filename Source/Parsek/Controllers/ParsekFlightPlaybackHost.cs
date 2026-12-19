@@ -2941,12 +2941,15 @@ namespace Parsek
             return null;
         }
 
-        public void DestroyAllTimelineGhosts()
+        /// <param name="reason">Why every timeline ghost goes (a scene change and its
+        /// destination, a test batch's between-run cleanup); printed on the ghost map
+        /// removal line.</param>
+        public void DestroyAllTimelineGhosts(string reason)
         {
             host.ExitWatchModeBeforeTimelineGhostCleanup("DestroyAllTimelineGhosts");
 
             // Remove ghost map ProtoVessels before engine cleanup
-            GhostMapPresence.RemoveAllGhostVessels("rewind");
+            GhostMapPresence.RemoveAllGhostVessels(reason);
 
             // Engine destroys all ghost GOs and clears engine-owned state.
             // Fires OnAllGhostsDestroying so policy clears its own state.

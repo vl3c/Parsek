@@ -61,7 +61,6 @@ namespace Parsek
         internal const string PieceStay = "stay";
         internal const string PieceOpen = "open";
         internal const string PieceNone = "none";
-        internal const double FallbackLogIntervalSeconds = 5.0;
         /// <summary>A line whose group build threw: the none answer's own build-failed reason.</summary>
         internal const string BuildFailedReason = MapGroupFallback.NonePrefix + RecordingSectionReason.BuildFailed;
         /// <summary>A candidate with no tree id: answered here, never asked of the source (whose
@@ -84,8 +83,8 @@ namespace Parsek
             public LineEntry Entry;
             public int Index = -2;
             public string Src;
+            /// <summary>The reason the last <c>Map group fallback:</c> line named; null after a profile answer.</summary>
             public string FallbackReason;
-            public string FallbackKey;
             /// <summary>The line a ready tree last answered with (null: none), whatever the log level.</summary>
             public LineEntry Last;
             /// <summary>The line that answered before the last <see cref="Invalidate"/>, served
@@ -103,7 +102,6 @@ namespace Parsek
             public string Kind;
             public string Src;
             public int Skipped;
-            public string Reason;
         }
 
         private readonly IRecordingSectionSource source;
@@ -166,7 +164,7 @@ namespace Parsek
         /// (the member holding the head first), the first one on a line with groups wins; then
         /// the per-frame fallback over <paramref name="facts"/> (its loop, overlap and shift
         /// facts; the tree and line facts are filled here). Logs <c>Map group:</c> on a change
-        /// and <c>Map group fallback:</c> (rate-limited by recording and reason) under
+        /// and <c>Map group fallback:</c> (when the recording's fallback reason changes) under
         /// <paramref name="logRecordingId"/>. Builds at most one tree per
         /// <paramref name="frame"/>.
         /// </summary>
@@ -396,17 +394,20 @@ namespace Parsek
                 line => FormatMapGroupLine(line.RecordingId, line.Index, line.Count, line.Group, line.Kind,
                     line.Src, line.Skipped));
 
-            if (answer.FromProfile) return;
-            if (!ReferenceEquals(st.FallbackReason, answer.Reason) || st.FallbackKey == null)
-            {
-                st.FallbackReason = answer.Reason;
-                st.FallbackKey = ParsekLog.ComposeKey(Tag, "map-group-fallback." + recordingId + "." + answer.Reason);
-            }
-            ParsekLog.VerboseRateLimitedComposed(Tag, st.FallbackKey,
-                new MapGroupLogLine { RecordingId = recordingId, Reason = answer.Reason },
-                line => FormatFallbackLine(line.RecordingId, line.Reason),
-                FallbackLogIntervalSeconds);
+            string fallbackReason = answer.FromProfile ? null : (answer.Reason ?? string.Empty);
+            bool print = ShouldLogFallback(st.FallbackReason, fallbackReason);
+            st.FallbackReason = fallbackReason;
+            if (print && ParsekLog.IsVerboseEnabled) ParsekLog.Verbose(Tag, FormatFallbackLine(recordingId, fallbackReason));
         }
+
+        /// <summary>
+        /// Whether the <c>Map group fallback:</c> line prints (7.1): only when the recording's
+        /// fallback reason changes, a profile answer between two fallbacks counting as a change
+        /// (<paramref name="reason"/> null). A head that stays outside its line keeps one reason
+        /// for minutes in map view, so a timed repeat only re-printed the same state. Pure.
+        /// </summary>
+        internal static bool ShouldLogFallback(string lastReason, string reason)
+            => reason != null && !string.Equals(lastReason, reason, StringComparison.Ordinal);
 
         /// <summary>The <c>Map group:</c> line (7.1). Pure.</summary>
         internal static string FormatMapGroupLine(string recordingId, int index, int count, MapLineGroup group,
