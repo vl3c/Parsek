@@ -1921,6 +1921,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.CheatTeleport(ParsedCommand cmd) => CheatTeleportImpl(cmd);
         // MenusKey: body + two-phase press completion in ParsekTestCommandAddon.MenusKey.cs.
         void ITestCommandExecutor.MenusKey(ParsedCommand cmd) => MenusKeyImpl(cmd);
+        // SetVesselOrbit: body in ParsekTestCommandAddon.SetVesselOrbit.cs.
+        void ITestCommandExecutor.SetVesselOrbit(ParsedCommand cmd) => SetVesselOrbitImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -2013,6 +2015,7 @@ namespace Parsek.TestCommands
                 case "CleanVessel": exec.CleanVessel(cmd); break;
                 case "CheatTeleport": exec.CheatTeleport(cmd); break;
                 case "MenusKey": exec.MenusKey(cmd); break;
+                case "SetVesselOrbit": exec.SetVesselOrbit(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;
