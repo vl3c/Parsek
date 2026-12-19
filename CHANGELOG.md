@@ -40,6 +40,8 @@ Not released yet.
   waiting at 1x (touchdowns and docks keep their 30 s approach).
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **The watch camera now stays with the ship when it undocks a piece without controls,** even
+  when KSP keeps that piece as the original vessel.
 
 ### Missions and Re-Fly
 

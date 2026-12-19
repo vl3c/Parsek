@@ -398,7 +398,8 @@ namespace Parsek
                             {
                                 // Prefer child with same vessel PID (same vessel continues)
                                 if (isPidMatch)
-                                    return resolvedIdx;
+                                    return PreferControlledChildAtSplit(
+                                        resolvedIdx, currentRec, bp, committed, isGhostActive, supersedes);
 
                                 // Bug #321: breakup/crash watch recovery should stay with
                                 // the preserved live vessel context unless the same vessel
@@ -464,6 +465,387 @@ namespace Parsek
             }
 
             return -1;
+        }
+
+        /// <summary>
+        /// The mirror of <see cref="FindControlCarrierAtContinuingSplit"/> at a split that closes
+        /// the watched recording (owner 2026-12-19: the camera never moves onto a piece with no
+        /// controller). At an Undock or JointBreak the child the watch prefers (same PID, or the
+        /// watched identity) can be the side KSP left with the craft's root part and no
+        /// controller. When that child's Controllers is a captured EMPTY list and exactly one
+        /// other active non-debris child carries controllers, that child is the ship. Otherwise
+        /// (the preferred child has controllers, or its list is unknown, or the choice is not
+        /// one ship) the preferred child stays. Every other branch type (EVA, Board, Dock,
+        /// Breakup) keeps its own rule unchanged.
+        /// </summary>
+        internal static int PreferControlledChildAtSplit(
+            int preferredIdx,
+            Recording currentRec,
+            BranchPoint bp,
+            IReadOnlyList<Recording> committed,
+            Func<int, bool> isGhostActive,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (bp == null || committed == null || isGhostActive == null
+                || preferredIdx < 0 || preferredIdx >= committed.Count
+                || (bp.Type != BranchPointType.Undock && bp.Type != BranchPointType.JointBreak)
+                || bp.ChildRecordingIds == null)
+                return preferredIdx;
+            Recording preferred = committed[preferredIdx];
+            if (preferred == null || preferred.Controllers == null || preferred.Controllers.Count > 0)
+                return preferredIdx;
+
+            int controlledIdx = -1;
+            int controlled = 0;
+            for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+            {
+                int rawIdx = FindRecordingIndexById(committed, bp.ChildRecordingIds[c]);
+                if (rawIdx < 0) continue;
+                int resolvedIdx = ResolveSupersedeIndex(rawIdx, committed, supersedes);
+                if (resolvedIdx < 0 || resolvedIdx >= committed.Count
+                    || resolvedIdx == preferredIdx || resolvedIdx == controlledIdx)
+                    continue;
+                Recording child = committed[resolvedIdx];
+                if (child == null || child.IsDebris || child.Controllers == null
+                    || child.Controllers.Count == 0 || !isGhostActive(resolvedIdx))
+                    continue;
+                controlled++;
+                if (controlledIdx < 0) controlledIdx = resolvedIdx;
+            }
+
+            var ic = CultureInfo.InvariantCulture;
+            string recName = currentRec != null ? currentRec.VesselName : "?";
+            if (controlled == 1)
+            {
+                ParsekLog.VerboseRateLimited("Watch",
+                    "watch-controlled-child-" + bp.Id,
+                    "FindNextWatchTarget: split " + bp.Id + " type=" + bp.Type + " for rec '" + recName
+                        + "': preferred child #" + preferredIdx.ToString(ic) + " (" + preferred.RecordingId
+                        + ") has no controller - following the controlled child #" + controlledIdx.ToString(ic)
+                        + " (" + committed[controlledIdx].RecordingId + ") instead");
+                return controlledIdx;
+            }
+
+            ParsekLog.VerboseRateLimited("Watch",
+                "watch-controlled-child-none-" + bp.Id,
+                "FindNextWatchTarget: split " + bp.Id + " type=" + bp.Type + " for rec '" + recName
+                    + "': preferred child #" + preferredIdx.ToString(ic) + " has no controller and "
+                    + (controlled == 0 ? "no other active child has one" : controlled.ToString(ic) + " others have one")
+                    + " - keeping the preferred child");
+            return preferredIdx;
+        }
+
+        internal const string ControlSplitMoved = "moved";
+        internal const string ControlSplitNoneCrossed = "no-split-crossed";
+        internal const string ControlSplitParentKeepsControl = "parent-keeps-control";
+        internal const string ControlSplitNoControlLeft = "no-control-left";
+        internal const string ControlSplitNoCarrier = "no-carrier";
+        internal const string ControlSplitAmbiguousCarrier = "ambiguous-carrier";
+        internal const string ControlSplitControllersUnknown = "controllers-unknown";
+        internal const string ControlSplitCarrierNoGhost = "carrier-no-ghost";
+
+        /// <summary>The answer of <see cref="FindControlCarrierAtContinuingSplit"/>.</summary>
+        internal struct WatchControlSplitDecision
+        {
+            /// <summary>The committed index the watch moves to (reason <c>moved</c>), else -1.</summary>
+            internal int TargetIndex;
+            /// <summary>The carrier's committed index, resolved through the supersede graph (-1 when none).</summary>
+            internal int CarrierIndex;
+            /// <summary>The carrier child's launch guid (the watch session's identity after the move).</summary>
+            internal string CarrierGuid;
+            internal string BranchPointId;
+            internal double BranchPointUT;
+            /// <summary>One of the <c>ControlSplit*</c> tokens.</summary>
+            internal string Reason;
+            /// <summary>The controllers the carrier took, as <c>part:pid,...</c> (null when none).</summary>
+            internal string Carried;
+
+            internal bool IsMove => string.Equals(Reason, ControlSplitMoved, StringComparison.Ordinal);
+            internal bool IsPending => string.Equals(Reason, ControlSplitCarrierNoGhost, StringComparison.Ordinal);
+
+            internal static WatchControlSplitDecision None(string reason, BranchPoint bp)
+            {
+                return new WatchControlSplitDecision
+                {
+                    TargetIndex = -1,
+                    CarrierIndex = -1,
+                    BranchPointId = bp != null ? bp.Id : null,
+                    BranchPointUT = bp != null ? bp.UT : double.NaN,
+                    Reason = reason,
+                };
+            }
+        }
+
+        /// <summary>
+        /// A separation the parent recording flies on past (<see cref="BranchPoint.ParentContinues"/>):
+        /// a decouple, an undock or a breakup that leaves the parent recording going.
+        /// </summary>
+        internal static bool IsContinuingSplit(BranchPoint bp)
+        {
+            return bp != null && bp.ParentContinues
+                && (bp.Type == BranchPointType.JointBreak
+                    || bp.Type == BranchPointType.Undock
+                    || bp.Type == BranchPointType.Breakup);
+        }
+
+        /// <summary>
+        /// Owner ruling 2026-12-19: when the watched vessel drops a piece with no controller the
+        /// camera stays on the vessel being watched. A split the parent recording flies on past
+        /// can leave the PARENT the uncontrolled piece: KSP keeps the original vessel on the side
+        /// of the craft's root part, so a lander whose root was a science module on a
+        /// pre-attached docking port goes on as the science module, and the lander with its
+        /// cabin and probe core becomes the child (Steam play test 2026-12-19, Duna). This asks,
+        /// for each such split of the watched recording crossed since the last frame
+        /// (<paramref name="fromUT"/> &lt; UT &lt;= <paramref name="toUT"/>), whether control left the
+        /// watched vessel there: every controller part the parent still had (its
+        /// <see cref="Recording.Controllers"/>, captured at its start, less the ones earlier such
+        /// splits of its line carried away) is now in a child's Controllers, and exactly one
+        /// non-debris child took any (two: the one with a crewed pod; still two: no move). The
+        /// carrier is resolved through the supersede graph. Unknown Controllers mean no move.
+        /// Pure: no log line; the caller logs the decision.
+        /// </summary>
+        internal static WatchControlSplitDecision FindControlCarrierAtContinuingSplit(
+            Recording watched,
+            double fromUT,
+            double toUT,
+            IReadOnlyList<Recording> committed,
+            IReadOnlyList<RecordingTree> trees,
+            Func<int, bool> isGhostActive,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (watched == null || committed == null || isGhostActive == null
+                || double.IsNaN(fromUT) || double.IsNaN(toUT) || !(toUT > fromUT))
+                return WatchControlSplitDecision.None(ControlSplitNoneCrossed, null);
+            RecordingTree tree = FindTreeById(trees, watched.TreeId);
+            if (tree == null || tree.BranchPoints == null)
+                return WatchControlSplitDecision.None(ControlSplitNoneCrossed, null);
+
+            HashSet<string> line = CollectWatchedLineIds(watched, committed);
+            List<BranchPoint> crossed = null;
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (!IsContinuingSplitOfLine(bp, line)) continue;
+                if (!(bp.UT > fromUT) || bp.UT > toUT) continue;
+                if (crossed == null) crossed = new List<BranchPoint>();
+                crossed.Add(bp);
+            }
+            if (crossed == null)
+                return WatchControlSplitDecision.None(ControlSplitNoneCrossed, null);
+            crossed.Sort((x, y) => x.UT.CompareTo(y.UT));
+
+            WatchControlSplitDecision last = default(WatchControlSplitDecision);
+            for (int i = 0; i < crossed.Count; i++)
+            {
+                last = EvaluateControlSplit(watched, crossed[i], tree, line, toUT, committed, trees,
+                    isGhostActive, supersedes);
+                if (last.IsMove || last.IsPending)
+                    return last;
+            }
+            return last;
+        }
+
+        /// <summary>
+        /// The warp mesh hide's question (above 50x only the watched ghost and the exempt
+        /// successors are built): the carrier of a split of the watched recording where control
+        /// leaves it, due within <paramref name="leadSeconds"/> of game time or already crossed
+        /// while the carrier still flies, so its ghost exists when the watch moves to it.
+        /// Returns the carrier's committed index or -1. Pure: no log line.
+        /// </summary>
+        internal static int FindControlSplitCarrierForWarp(
+            Recording watched,
+            double currentUT,
+            double leadSeconds,
+            IReadOnlyList<Recording> committed,
+            IReadOnlyList<RecordingTree> trees,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (watched == null || committed == null || double.IsNaN(currentUT) || watched.Controllers == null)
+                return -1;
+            RecordingTree tree = FindTreeById(trees, watched.TreeId);
+            if (tree == null || tree.BranchPoints == null)
+                return -1;
+            HashSet<string> line = CollectWatchedLineIds(watched, committed);
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (!IsContinuingSplitOfLine(bp, line)) continue;
+                if (bp.UT - leadSeconds > currentUT) continue;
+                WatchControlSplitDecision d = EvaluateControlSplit(watched, bp, tree, line, currentUT,
+                    committed, trees, _ => true, supersedes);
+                if (!d.IsMove || d.CarrierIndex < 0 || d.CarrierIndex >= committed.Count)
+                    continue;
+                Recording carrier = committed[d.CarrierIndex];
+                if (carrier == null || carrier.EndUT < currentUT)
+                    continue;
+                return d.CarrierIndex;
+            }
+            return -1;
+        }
+
+        private static WatchControlSplitDecision EvaluateControlSplit(
+            Recording watched,
+            BranchPoint bp,
+            RecordingTree tree,
+            HashSet<string> line,
+            double toUT,
+            IReadOnlyList<Recording> committed,
+            IReadOnlyList<RecordingTree> trees,
+            Func<int, bool> isGhostActive,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (watched.Controllers == null)
+                return WatchControlSplitDecision.None(ControlSplitControllersUnknown, bp);
+
+            // The controllers the parent still had at this split.
+            var left = new HashSet<uint>();
+            for (int i = 0; i < watched.Controllers.Count; i++)
+            {
+                uint pid = watched.Controllers[i].partPersistentId;
+                if (pid != 0) left.Add(pid);
+            }
+            for (int b = 0; b < tree.BranchPoints.Count && left.Count > 0; b++)
+            {
+                BranchPoint earlier = tree.BranchPoints[b];
+                if (ReferenceEquals(earlier, bp) || !(earlier.UT < bp.UT)
+                    || !IsContinuingSplitOfLine(earlier, line))
+                    continue;
+                for (int c = 0; c < earlier.ChildRecordingIds.Count; c++)
+                {
+                    int idx = FindRecordingIndexById(committed, earlier.ChildRecordingIds[c]);
+                    Recording child = idx >= 0 ? committed[idx] : null;
+                    if (child == null || child.Controllers == null) continue;
+                    for (int k = 0; k < child.Controllers.Count; k++)
+                        left.Remove(child.Controllers[k].partPersistentId);
+                }
+            }
+            if (left.Count == 0)
+                return WatchControlSplitDecision.None(ControlSplitNoControlLeft, bp);
+
+            var covered = new HashSet<uint>();
+            int carrierRaw = -1;
+            int carriers = 0;
+            int crewedRaw = -1;
+            int crewed = 0;
+            string carriedText = null;
+            string crewedCarriedText = null;
+            for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+            {
+                int rawIdx = FindRecordingIndexById(committed, bp.ChildRecordingIds[c]);
+                Recording child = rawIdx >= 0 ? committed[rawIdx] : null;
+                if (child == null || child.Controllers == null) continue;
+                bool takesAny = false;
+                bool takesCrewed = false;
+                string text = null;
+                for (int k = 0; k < child.Controllers.Count; k++)
+                {
+                    ControllerInfo ci = child.Controllers[k];
+                    if (!left.Contains(ci.partPersistentId)) continue;
+                    covered.Add(ci.partPersistentId);
+                    takesAny = true;
+                    if (string.Equals(ci.type, "CrewedPod", StringComparison.Ordinal))
+                        takesCrewed = true;
+                    string one = (ci.partName ?? "?") + ":"
+                        + ci.partPersistentId.ToString(CultureInfo.InvariantCulture);
+                    text = text == null ? one : text + "," + one;
+                }
+                if (!takesAny || child.IsDebris) continue;
+                carriers++;
+                if (carrierRaw < 0)
+                {
+                    carrierRaw = rawIdx;
+                    carriedText = text;
+                }
+                if (takesCrewed)
+                {
+                    crewed++;
+                    if (crewedRaw < 0)
+                    {
+                        crewedRaw = rawIdx;
+                        crewedCarriedText = text;
+                    }
+                }
+            }
+            if (!covered.IsSupersetOf(left))
+                return WatchControlSplitDecision.None(ControlSplitParentKeepsControl, bp);
+            if (carriers == 0)
+                return WatchControlSplitDecision.None(ControlSplitNoCarrier, bp);
+            if (carriers > 1)
+            {
+                if (crewed != 1)
+                    return WatchControlSplitDecision.None(ControlSplitAmbiguousCarrier, bp);
+                carrierRaw = crewedRaw;
+                carriedText = crewedCarriedText;
+            }
+
+            int resolved = ResolveSupersedeIndex(carrierRaw, committed, supersedes);
+            var decision = WatchControlSplitDecision.None(ControlSplitMoved, bp);
+            decision.CarrierIndex = resolved;
+            decision.CarrierGuid = VesselLaunchIdentity.NormalizeGuid(committed[carrierRaw].RecordedVesselGuid);
+            decision.Carried = carriedText;
+            if (resolved < 0 || resolved >= committed.Count || committed[resolved] == null)
+            {
+                decision.CarrierIndex = -1;
+                decision.Reason = ControlSplitNoCarrier;
+                return decision;
+            }
+            if (isGhostActive(resolved))
+            {
+                decision.TargetIndex = resolved;
+                return decision;
+            }
+            // Warp crossed the carrier's whole recording before its ghost was built: the ship
+            // flies on in a later one.
+            if (committed[resolved].EndUT < toUT)
+            {
+                int deeper = FindNextWatchTarget(committed[resolved], committed, trees, isGhostActive,
+                    supersedes, decision.CarrierGuid);
+                if (deeper >= 0)
+                {
+                    decision.TargetIndex = deeper;
+                    return decision;
+                }
+            }
+            decision.Reason = ControlSplitCarrierNoGhost;
+            return decision;
+        }
+
+        private static bool IsContinuingSplitOfLine(BranchPoint bp, HashSet<string> line)
+        {
+            if (!IsContinuingSplit(bp) || bp.ParentRecordingIds == null || bp.ChildRecordingIds == null)
+                return false;
+            for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+            {
+                if (bp.ParentRecordingIds[p] != null && line.Contains(bp.ParentRecordingIds[p]))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The watched recording and the chain pieces before it on its line: a later piece
+        /// inherits the head's start-captured Controllers, so a split of an earlier piece that
+        /// carried a controller away counts against it too.
+        /// </summary>
+        private static HashSet<string> CollectWatchedLineIds(Recording watched, IReadOnlyList<Recording> committed)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (!string.IsNullOrEmpty(watched.RecordingId))
+                ids.Add(watched.RecordingId);
+            if (string.IsNullOrEmpty(watched.ChainId) || watched.ChainIndex <= 0)
+                return ids;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording r = committed[i];
+                if (r == null || string.IsNullOrEmpty(r.RecordingId)
+                    || !string.Equals(r.TreeId, watched.TreeId, StringComparison.Ordinal)
+                    || !string.Equals(r.ChainId, watched.ChainId, StringComparison.Ordinal)
+                    || r.ChainBranch != watched.ChainBranch
+                    || r.ChainIndex < 0 || r.ChainIndex >= watched.ChainIndex)
+                    continue;
+                ids.Add(r.RecordingId);
+            }
+            return ids;
         }
 
         /// <summary>

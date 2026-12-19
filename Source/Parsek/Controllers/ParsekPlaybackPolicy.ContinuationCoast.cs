@@ -104,6 +104,11 @@ namespace Parsek
         private double watchSuccessorWalkFromUT = double.NaN;
         private double watchSuccessorWalkToUT = double.NaN;
         private int watchSuccessorWalkIndex = -1;
+        // The control-split carrier for the warp hide, asked once per frame (every slot asks).
+        private int controlSplitCarrierWatched = -1;
+        private int controlSplitCarrierVersion = int.MinValue;
+        private double controlSplitCarrierUT = double.NaN;
+        private int controlSplitCarrierIndex = -1;
 
         /// <summary>Most recordings the successor walk steps over in one answer.</summary>
         internal const int WatchSuccessorWalkMaxHops = 10;
@@ -202,8 +207,44 @@ namespace Parsek
             if (index >= 0 && index < committed.Count && committed[index] != null
                 && RewatchHooks.CallIsJumpFollowWarpExempt(committed[index].RecordingId))
                 return true;
+            // The ship control leaves the watched vessel for at a split the watched recording
+            // flies on past (owner 2026-12-19): the watch moves to it at the split.
+            if (index >= 0 && index != watchedIndex
+                && index == ResolveControlSplitCarrierForWarp(watchedIndex, currentUT))
+                return true;
             return GhostPlaybackLogic.IsWatchSuccessorWarpExempt(index, watchedIndex,
                 ResolveWatchSuccessorIndexAt(watchedIndex, currentUT), currentUT, committed[watchedIndex].EndUT);
+        }
+
+        /// <summary>
+        /// The carrier of a split of the watched recording where control leaves it, due within
+        /// <see cref="GhostPlaybackLogic.WatchSuccessorWarpLeadSeconds"/> or crossed while the
+        /// carrier still flies (<see cref="GhostPlaybackLogic.FindControlSplitCarrierForWarp"/>),
+        /// or -1. Cached per watched index, store version and UT, so a frame asks once.
+        /// </summary>
+        internal int ResolveControlSplitCarrierForWarp(int watchedIndex, double currentUT)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null
+                || double.IsNaN(currentUT))
+                return -1;
+            int version = RecordingStore.StateVersion;
+            if (watchedIndex == controlSplitCarrierWatched && version == controlSplitCarrierVersion
+                && currentUT == controlSplitCarrierUT)
+                return controlSplitCarrierIndex;
+            var scenario = ParsekScenario.Instance;
+            var supersedes = object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
+            int carrier = GhostPlaybackLogic.FindControlSplitCarrierForWarp(committed[watchedIndex], currentUT,
+                GhostPlaybackLogic.WatchSuccessorWarpLeadSeconds, committed, RecordingStore.CommittedTrees, supersedes);
+            if (carrier != controlSplitCarrierIndex || watchedIndex != controlSplitCarrierWatched)
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Control split carrier for the warp hide: watched=#{0} id={1} carrier=#{2} ut={3:F1}",
+                    watchedIndex, committed[watchedIndex].RecordingId, carrier, currentUT));
+            controlSplitCarrierWatched = watchedIndex;
+            controlSplitCarrierVersion = version;
+            controlSplitCarrierUT = currentUT;
+            controlSplitCarrierIndex = carrier;
+            return carrier;
         }
 
         /// <summary>The chain / tree auto-follow target of a watched completion (-1 when none).</summary>
