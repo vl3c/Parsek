@@ -286,12 +286,13 @@ required = [
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
   "Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:75|74\\.9[0-9]*) written=(?:75|74\\.9[0-9]*) ",
   "(?s)MISSIONMARK label=lsd5-sent (?:(?!MISSIONMARK label=lsd5-active ).)*?readvesselresources expect resource=Ore expected=225\\.0000 actual=22[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
-  # 5. THE HOLD: activated, seeded unheld before the move, Station A moved 20 km up by the seam
+  # 5. THE HOLD: activated, seeded unheld before the move (the seed is written at the route's
+  # first reading, right after the create, so its window opens at the commit mark), Station A moved 20 km up by the seam
   # (posDelta about 20 km: the radius scales with the semi-major axis at the same anomaly), the
   # origin reading turns Moved, the paused message, the blocked crossing and its history row,
   # and neither station's Ore moved.
   "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD5 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
-  "(?s)MISSIONMARK label=lsd5-active (?:(?!MISSIONMARK label=lsd5-move ).)*?Station route hold seeded: route='LSD5 Ore Run' id=[^ \\r\\n]+ held=false ",
+  "(?s)MISSIONMARK label=lsd5-committed-[0-9]+ (?:(?!MISSIONMARK label=lsd5-move ).)*?Station route hold seeded: route='LSD5 Ore Run' id=[^ \\r\\n]+ held=false ",
   "(?s)MISSIONMARK label=lsd5-move (?:(?!MISSIONMARK label=lsd5-held ).)*?setvesselorbit applied: op=shift pid=2710512000 vessel='Station A' body=Kerbin ut=60[0-9]{2}\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=20000\\.0 dInc=0\\.000 smaBefore=6996[0-9]{2}\\.[0-9] smaAfter=7196[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.01[0-9]{4} peAfter=11[0-9]{4} apAfter=12[0-9]{4} posDelta=(?:19[7-9]|20[0-2])[0-9]{2}\\.[0-9] memory=new",
   "(?s)MISSIONMARK label=lsd5-move (?:(?!MISSIONMARK label=lsd5-held ).)*?Station route origin reading changed: mission='[^'\\r\\n]*' station=2710512000 name='Station A' notMatched=true class=Moved [^\\r\\n]*-> the route holds its runs and hides its ghost until the station matches again",
   "(?s)MISSIONMARK label=lsd5-move (?:(?!MISSIONMARK label=lsd5-held ).)*?Station route hold screen message: route='LSD5 Ore Run' id=[^ \\r\\n]+ held text='Supply route LSD5 Ore Run paused: Station A (?:was moved off the orbit the route was recorded to\\. Put it back to resume deliveries|now passes the docking point at a different speed\\. Put it back on its recorded orbit to resume deliveries)\\.'",
