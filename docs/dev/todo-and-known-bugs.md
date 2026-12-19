@@ -38,6 +38,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Fix (plan A3): the trigger reads the window's applied capture shift from the resolver's per-window entry (`WindowDecision`, step B), 0 on a faithful window. Failing-first: a parking-path window that falls back faithful fires off the unshifted conic today. Re-fly V25M, AT-1, TP-4, TP-9. No `Logistics/` edit.
 
 ---
+
 ## ~~DUNA4-LOG-NOISE~~: six log lines that repeated a normal state as a warning or flooded the log [FILED and FIXED 2026-12-19, found in the owner's Steam play session of 2026-12-19 (Duna 4, save 40 of "Parsek C1"; logs on the owner's PC), branch `claude/duna-log-noise` (1.0.6); xUnit `GhostChainWalkerTests`, `MapGroupLookupTests`, `PolylineHeadMathTests`, `VesselSpawnerExtractedTests`, `FinalConicEndingTests`, `ParsekScenarioOnLoadPhaseTests`, `FlightGhostSkipCacheCleanupTests`; not flown; logging only, no behaviour change; low]
 
 Seen and fixed (log level and volume only; every decision is unchanged):
