@@ -367,6 +367,122 @@ namespace Parsek.Tests
             Assert.Equal(120.0, target.RouteHarvestWindows[0].EndTransportResources["Ore"].amount);
         }
 
+        private static RouteHarvestWindow ClosedTestWindow(double openUT, double closeUT, double ore)
+        {
+            RouteHarvestWindow window = OpenTestWindow(ut: openUT);
+            RouteHarvestCapture.CloseWindow(window, closeUT, Res(("Ore", ore)), atRecordingStop: true);
+            return window;
+        }
+
+        // catches (todo ROUTES-FINISH-1-0-6 D3): a recorder that RESUMES a recording
+        // (promotion from the background, a committed-tree or quickload resume) starts
+        // with an empty window list (FlightRecorder.InitializeRecordingFlags), so its
+        // stop capture carries only the windows IT recorded. Replacing the row's list
+        // with the capture's lost the windows an earlier recorder flushed onto the row,
+        // and the route analysis then read that mining as an untracked cargo gain.
+        [Fact]
+        public void ResumedRecorderStop_KeepsWindowsAnEarlierRecorderFlushed()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            var target = new Recording
+            {
+                RecordingId = "tree-rec",
+                RouteHarvestWindows = new List<RouteHarvestWindow>
+                    { ClosedTestWindow(1000.0, 2000.0, 120.0) }
+            };
+            var capture = new Recording
+            {
+                RecordingId = "capture",
+                RouteHarvestWindows = new List<RouteHarvestWindow>
+                    { ClosedTestWindow(3000.0, 4000.0, 80.0) }
+            };
+
+            bool changed = ParsekFlight.ApplyCapturedLogisticsMetadataToRecording(
+                target, capture, "test");
+
+            Assert.True(changed);
+            Assert.Equal(2, target.RouteHarvestWindows.Count);
+            Assert.Equal(1000.0, target.RouteHarvestWindows[0].StartUT);
+            Assert.Equal(120.0, target.RouteHarvestWindows[0].EndTransportResources["Ore"].amount);
+            Assert.Equal(3000.0, target.RouteHarvestWindows[1].StartUT);
+            Assert.NotSame(capture.RouteHarvestWindows[0], target.RouteHarvestWindows[1]);
+            Assert.Contains(logLines, l => l.Contains("[Flight]")
+                && l.Contains("harvest windows merged")
+                && l.Contains("kept=1") && l.Contains("replaced=0") && l.Contains("added=1")
+                && l.Contains("total=2"));
+        }
+
+        // catches: a resumed recorder that mined nothing wiping the row's windows, or
+        // logging a merge that did not happen.
+        [Fact]
+        public void ResumedRecorderStop_NoNewWindows_KeepsTheRowsWindows()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            RouteHarvestWindow kept = ClosedTestWindow(1000.0, 2000.0, 120.0);
+            var target = new Recording
+            {
+                RecordingId = "tree-rec",
+                RouteHarvestWindows = new List<RouteHarvestWindow> { kept }
+            };
+
+            ParsekFlight.ApplyCapturedLogisticsMetadataToRecording(
+                target, new Recording { RecordingId = "capture" }, "test");
+            ParsekFlight.ApplyCapturedLogisticsMetadataToRecording(
+                target,
+                new Recording
+                {
+                    RecordingId = "capture-empty",
+                    RouteHarvestWindows = new List<RouteHarvestWindow>()
+                },
+                "test");
+
+            Assert.Single(target.RouteHarvestWindows);
+            Assert.Same(kept, target.RouteHarvestWindows[0]);
+            Assert.DoesNotContain(logLines, l => l.Contains("harvest windows merged"));
+        }
+
+        // catches: the same window captured again (a stop the recorder resumed from as a
+        // false alarm forwards its whole list once more, with the reopened window closed
+        // later) being duplicated instead of updated in place, or the order changing.
+        [Fact]
+        public void RecapturedWindow_ReplacedInPlace_NotDuplicated()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            RouteHarvestWindow first = ClosedTestWindow(1000.0, 2000.0, 120.0);
+            RouteHarvestWindow second = ClosedTestWindow(3000.0, 4000.0, 80.0);
+            var target = new Recording
+            {
+                RecordingId = "tree-rec",
+                RouteHarvestWindows = RouteProofMetadata.CloneHarvestWindows(
+                    new List<RouteHarvestWindow> { first, second })
+            };
+            RouteHarvestWindow secondLater = ClosedTestWindow(3000.0, 5000.0, 95.0);
+            RouteHarvestWindow third = ClosedTestWindow(6000.0, 7000.0, 10.0);
+            var capture = new Recording
+            {
+                RecordingId = "capture",
+                RouteHarvestWindows = new List<RouteHarvestWindow> { first, secondLater, third }
+            };
+
+            ParsekFlight.ApplyCapturedLogisticsMetadataToRecording(target, capture, "test");
+
+            Assert.Equal(3, target.RouteHarvestWindows.Count);
+            Assert.Equal(first.WindowId, target.RouteHarvestWindows[0].WindowId);
+            Assert.Equal(secondLater.WindowId, target.RouteHarvestWindows[1].WindowId);
+            Assert.Equal(5000.0, target.RouteHarvestWindows[1].EndUT);
+            Assert.Equal(95.0, target.RouteHarvestWindows[1].EndTransportResources["Ore"].amount);
+            Assert.Equal(third.WindowId, target.RouteHarvestWindows[2].WindowId);
+            Assert.Contains(logLines, l => l.Contains("harvest windows merged")
+                && l.Contains("kept=0") && l.Contains("replaced=2") && l.Contains("added=1")
+                && l.Contains("total=3"));
+        }
+
         [Fact]
         public void RecordingCloneSites_CarryHarvestWindows()
         {
