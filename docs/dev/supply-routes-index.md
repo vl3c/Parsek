@@ -28,9 +28,12 @@ project files, `routes-audit-2026-12-19/`, outside git).
   waiting cuts are built as part of instant docks. Status 2026-12-19: the warp plan's rev 2 is
   being built, instant docks step 1a is only on the unmerged branch `claude/project-thread-y3qgsm`,
   C5 has no plan of its own.
-- Planned 2026-12-19, not built: two-station routes locked to the destination (C3,
-  `plans/plan-route-destination-lock.md` rev 1; its six questions are with the owner). Section B: B1
-  (LSD-5) is flown and red on its own push; the other B lanes are not started.
+- Two-station routes (C3, `plans/plan-route-destination-lock.md` rev 3, 2026-12-19): step 1a (the
+  destination lock and its hold) built on draft PR #3323, not merged; the owner ruled the station
+  timing a per-run fallback ladder on 2026-12-19 (as recorded when both stations line up, else free
+  extra laps, later a solver near-copy, past about 2 Kerbin days timed to the destination only);
+  Q1 (A to B to C) open. Section B: B1 (LSD-5) green `2026-12-19_1702`; the other B lanes are not
+  started.
 - Built and flown green 2026-12-18: repeated docks at one stop folded into one stop (A7; PR #3297,
   plan `plan-route-repeated-docking.md` PRs 0 to 4; PR 5 is #3311: the fixture
   `bdock-redock-transfer-recorded` from RDK-0 `2026-12-18_2039`, RDK-1 `2026-12-18_2053` and RDK-2
@@ -99,10 +102,10 @@ Plans:
 | `docs/dev/plans/plan-routes-1-0-6.md` | rev 2 (2026-12-19, Fable-reviewed), the ONE plan of all 1.0.6 route work: features F1 to F7, their tasks, what each waits on, the first wave of build agents and the owner questions Q1 to Q8. Each feature keeps its own plan below for the how. |
 | `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered; the build starts 2026-12-19 in this project (owner card). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
 | `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the warp catch-up's steps 1 and 2 land (owner card 2026-12-19: built in this project after A1, with C5's waiting cuts). Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged, unreviewed, 77 commits behind main on 2026-12-19 (a merge conflicts in the plan, add / add, and the todo only). Owed: a Fable review and a clean review of 3fdfcaa, then a PR from the PC (todo D2). Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
-| `docs/dev/plans/plan-route-destination-lock.md` | rev 1 (2026-12-19), NOT built; six owner questions open. Two-station routes timed to the destination station (todo C3, A3). Steps 0 and 0b any time, step 1 after the trajectory solver's W1 orbit-arrival PR merges (both edit `Missions/MissionLoopUnitBuilder.cs`). |
+| `docs/dev/plans/plan-route-destination-lock.md` | rev 3 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy after 1.0.6, rung 4 timed to the destination past about 2 Kd); Q3, Q5, Q6 ruled, Q1 open. Steps 0 (#3317) and 0b (#3319) merged, step 1a built on draft PR #3323; steps 1b to 5 for 1.0.6, 6 and 7 after. Todo C3, A3. |
 | `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B1, B4, B11, the final review (D1) and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
 | `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 is an open decision (the trace exists). Todo A7. |
-| none yet | C3 two-station routes locked to the destination; C5; the section B lanes. |
+| none yet | C5; the section B lanes. |
 
 Done plans and research (history only): `docs/dev/done/plans/*logistics*.md`,
 `plan-mmis9-route-branch-freeze.md`, `plan-route-rewind-dormant-visibility.md`;
@@ -300,7 +303,8 @@ in this project, A1 first, C5's waiting cuts folded into A4); the rest stands as
    (closed form, run-row folding, cursor resets; both plans' section "A1 x A4"), and in this order
    instant docks adds one reset kind to a list the warp build has already audited.
 3. C3 planned now and built after the trajectory solver thread's W1 orbit-arrival PR merges: both
-   change `Missions/MissionLoopUnitBuilder.cs`. The A3 reading it waited on is taken from LSD-5's
+   change `Missions/MissionLoopUnitBuilder.cs` (W1 merged as #3315; step 1a built on #3323; the
+   ladder of plan rev 3 follows it). The A3 reading it waited on is taken from LSD-5's
    archived logs of 2026-12-18 (todo A3): today the route is never timed to its destination.
 4. The section B lanes for surface and station routes at any time.
 5. B7 (Duna) after the solver's W1 landing step, which moves delivery times
