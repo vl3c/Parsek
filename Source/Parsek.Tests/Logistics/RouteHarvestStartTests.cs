@@ -830,6 +830,47 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { false, true, true, false }, RouteTrimService.TicksOf(trimmed.Rows));
         }
 
+        // catches (todo ROUTES-FINISH-1-0-6 T4.1b, review D-2): no Mining row when the
+        // flight's last stop only loads, because the mining probe ended at that stop
+        // (end-stop-delivers-nothing) while a mining route ending at the delivering
+        // stop before it analyses and builds.
+        [Fact]
+        public void Sections_MiningRow_LastStopOnlyLoads_OfferedWithAnEarlierEnd()
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(
+                deliveryWindow: Delivery(new[] { ("Ore", 70.0, 0.0) }),
+                thirdStop: true, thirdWindow: RouteTrimTests.PickupOnlyAtC());
+            tree.Recordings["transit"].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                Drill(1600.0, 2000.0, 40.0, 70.0)
+            };
+            RouteAnalysisResult openEnd = AnalyzeMining(tree);
+            Assert.False(openEnd.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, openEnd.TrimRefusalReason);
+            var endAtA = new RouteTrimChoice
+            {
+                Start = new RouteStartChoice { Kind = RouteStartKind.Harvest },
+                EndWindowId = "w-a"
+            };
+            Assert.True(RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, endAtA).IsEligible);
+
+            RouteTrimSectionSet set = RouteTrimService.BuildSections(tree, RouteAnalysisEngine.AnalyzeTree(tree), null);
+
+            Assert.Null(set.Refusal);
+            int miningIndex = set.Rows.FindIndex(r => r.Kind == RouteTrimSectionKind.Mining);
+            Assert.True(miningIndex > 0, "no mining row");
+            Assert.Equal(1600.0, set.Rows[miningIndex].StartUT);
+            Assert.Equal("w-a", set.Rows[miningIndex + 1].WindowId);
+            bool[] ticks = new bool[set.Rows.Count];
+            ticks[miningIndex] = true;
+            ticks[miningIndex + 1] = true;
+            RouteTrimSelection sel = RouteTrimService.SelectionToChoice(set.Rows, ticks);
+            Assert.True(sel.Ok, sel.Refusal);
+            Assert.Equal("start=Harvest end=w-a", RouteTrimChoice.Describe(sel.Choice));
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, sel.Choice);
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+        }
+
         // catches: the Preview of a mining start not reading eligible with the span
         // from T, or the seam not mapping start=mining to it and back.
         [Fact]
