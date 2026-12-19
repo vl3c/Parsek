@@ -387,6 +387,10 @@ namespace Parsek
             bool launchHoldEngaged = false;
             double launchHoldRotationPeriod = double.NaN;
             double launchHoldSoiExitUT = double.NaN;
+            // The landing room reserve (W1 landings PR M): today's cadence and phase anchor when the
+            // reserve raised the cadence of a looped landing, NaN on every other unit.
+            double unreservedCadenceSeconds = double.NaN;
+            double unreservedPhaseAnchorUT = double.NaN;
             // Descent trigger (re-aim looped LANDING, docs/dev/plans/reaim-descent-trigger.md): detach the
             // deorbit->reentry->landing clip from the loop clock and re-anchor it to the first rotation-aligned
             // moment after the icon reaches the parking-orbit deorbit point. Engaged only when the destination
@@ -625,7 +629,8 @@ namespace Parsek
                         ref launchHoldSoiExitUT, ref descentMemberIndices, ref descentRecordedDeorbitUT,
                         ref descentEndUT, ref descentRotationPeriod, ref descentLoiterPeriod,
                         ref descentCaptureShift, ref descentParkingConicEndUT, ref transferMemberIndex,
-                        ref descentFirstDeorbitLegStartUT, ref transferMemberRecordingId);
+                        ref descentFirstDeorbitLegStartUT, ref transferMemberRecordingId,
+                        ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);
                 }
             }
 
@@ -690,6 +695,22 @@ namespace Parsek
             memberArray = memberIndices.ToArray();
             Dictionary<int, HashSet<uint>> memberHiddenPartPids =
                 ResolveMemberHiddenPartPids(mission, indexById, memberArray);
+            // The transfer member's recorded segments ride the unit so the S4 site-align offset can
+            // build its window's answer on demand (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). The same
+            // list the flight render and the map hand the resolver, so they share one entry.
+            IReadOnlyList<OrbitSegment> transferMemberSegments =
+                transferMemberRecordingId != null
+                && transferMemberIndex >= 0 && transferMemberIndex < committed.Count
+                && committed[transferMemberIndex] != null
+                && committed[transferMemberIndex].RecordingId == transferMemberRecordingId
+                    ? committed[transferMemberIndex].OrbitSegments
+                    : null;
+            // Each member's re-aim cache token (eligibility + plan digest), computed once here so every
+            // reader of this unit (flight, map, span clock, route clock, render manifest) reads the
+            // same token in O(1); a rebuild (the committed set or the missions changed) computes fresh
+            // ones (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
+                BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -706,7 +727,11 @@ namespace Parsek
                 seamMarkers,
                 renderSpanEndUT,
                 stationApproach,
-                memberHiddenPartPids);
+                memberHiddenPartPids,
+                transferMemberSegments,
+                reaimMemberKeys,
+                unreservedCadenceSeconds,
+                unreservedPhaseAnchorUT);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -720,6 +745,201 @@ namespace Parsek
                 stationLock);
 
             return true;
+        }
+
+        /// <summary>
+        /// The landing room reserve of a re-aim unit (W1 landings PR M, owner ruling 2026-12-19;
+        /// <see cref="ReaimWindowPlanner.ReserveLandingHoldRoom"/>). Applies only when the
+        /// destination takes the single-period rotation hold
+        /// (<see cref="ArrivalHoldPlanner.TakesLandingRotationHold"/>); orbit-only, station, joint,
+        /// moon configuration and Drop arrivals keep today's cadence untouched. When the reserve
+        /// raises the cadence it writes the reserved cadence into the schedule, re-runs pad alignment
+        /// (which declines, the cadence no longer being the synodic period, so the launch hold
+        /// engages after it) and hands back today's unreserved cadence and phase anchor; otherwise
+        /// it changes nothing and leaves both NaN. One Info line when a cadence is raised, one when
+        /// no multiple up to the bound fits (today's cadence and look kept). Pure apart from the log.
+        /// </summary>
+        private static void TryReserveLandingHoldRoom(
+            string missionName,
+            ConstraintExtraction extraction,
+            ReaimMissionPlan plan,
+            TransitedBodyRotationMode mode,
+            IBodyInfo bodyInfo,
+            List<GhostPlaybackLogic.LoopCut> launchSideCuts,
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> appliedCuts,
+            double span,
+            double spanStartUT,
+            double referenceUT,
+            double launchRotationPeriod,
+            ref ReaimWindowPlanner.ReaimWindowSchedule sched,
+            ref ReaimWindowPlanner.PadAlignResult pad,
+            ref double phaseAnchorUT,
+            ref double effectiveCadence,
+            ref double effectiveOverlapCadence,
+            ref double unreservedCadenceSeconds,
+            ref double unreservedPhaseAnchorUT)
+        {
+            DestinationConstraintExtractor.DestinationConstraintSet destSet =
+                DestinationConstraintExtractor.ExtractDestinationConstraints(
+                    extraction.Constraints, plan.TargetBody, bodyInfo);
+            if (!ArrivalHoldPlanner.TakesLandingRotationHold(destSet, mode))
+                return;
+            double targetDay = bodyInfo.RotationPeriod(plan.TargetBody);
+
+            // The span with the destination loiter whole: only the launch-side cuts, and only when
+            // the unit's cuts apply at all.
+            double compressedWhole = span;
+            if (appliedCuts != null && appliedCuts.Count > 0)
+            {
+                double launchCut = GhostPlaybackLogic.TotalCutLength(launchSideCuts);
+                if (launchCut > 0.0 && launchCut < span)
+                    compressedWhole = span - launchCut;
+            }
+            bool soiExitValid = !double.IsNaN(plan.RecordedSoiExitUT)
+                && !double.IsInfinity(plan.RecordedSoiExitUT)
+                && plan.RecordedSoiExitUT > spanStartUT
+                && plan.RecordedSoiExitUT < plan.RecordedArrivalUT;
+            bool launchHoldPossible = plan.Supported && soiExitValid;
+            double baseCadence = pad.Applied ? pad.CadenceSeconds : effectiveCadence;
+            double baseAnchor = pad.Applied ? pad.PhaseAnchorUT : phaseAnchorUT;
+
+            ReaimWindowPlanner.CadenceReserve reserve = ReaimWindowPlanner.ReserveLandingHoldRoom(
+                baseCadence, sched.SynodicPeriodSeconds, !pad.Applied && launchHoldPossible,
+                compressedWhole, targetDay, launchRotationPeriod, launchHoldPossible);
+            var ic = CultureInfo.InvariantCulture;
+            if (!reserve.Needed)
+                return;
+            if (!reserve.Applied)
+            {
+                if (!SuppressLogging)
+                    ParsekLog.Info("Reaim",
+                        $"MissionLoopUnit: mission='{missionName}' landing cadence reserve declined " +
+                        $"reason={reserve.Reason ?? "?"} dest={plan.TargetBody} " +
+                        $"needs={reserve.RequiredSeconds.ToString("R", ic)}s " +
+                        $"cadence={baseCadence.ToString("R", ic)}s " +
+                        $"synodic={sched.SynodicPeriodSeconds.ToString("R", ic)}s " +
+                        $"maxMultiple={ReaimWindowPlanner.MaxReservedCadenceMultiple.ToString(ic)} " +
+                        "(today's cadence kept: the hold is clamped on the windows it does not fit)");
+                return;
+            }
+
+            unreservedCadenceSeconds = baseCadence;
+            unreservedPhaseAnchorUT = baseAnchor;
+            sched.CadenceSeconds = reserve.CadenceSeconds;
+            effectiveCadence = Math.Max(span, reserve.CadenceSeconds);
+            effectiveOverlapCadence = effectiveCadence;
+            pad = ReaimWindowPlanner.PadAlignLaunch(
+                phaseAnchorUT, effectiveCadence,
+                sched.FirstDepartureUT, sched.SynodicPeriodSeconds,
+                spanStartUT, launchRotationPeriod, referenceUT);
+            if (!SuppressLogging)
+                ParsekLog.Info("Reaim",
+                    $"MissionLoopUnit: mission='{missionName}' landing cadence RESERVED " +
+                    $"dest={plan.TargetBody} every {reserve.Multiple.ToString(ic)} windows " +
+                    $"(was {reserve.BaseMultiple.ToString(ic)}): " +
+                    $"needs={reserve.RequiredSeconds.ToString("R", ic)}s " +
+                    $"(compressedSpan={compressedWhole.ToString("R", ic)}s " +
+                    $"Ttarget={targetDay.ToString("R", ic)}s " +
+                    $"Tlaunch={(launchHoldPossible ? Math.Abs(launchRotationPeriod) : 0.0).ToString("R", ic)}s) " +
+                    $"cadence {baseCadence.ToString("R", ic)}->{effectiveCadence.ToString("R", ic)}s " +
+                    $"unreservedAnchor={baseAnchor.ToString("R", ic)} " +
+                    $"padAlign={(pad.Applied ? "applied" : "declined")}");
+        }
+
+        /// <summary>
+        /// Undoes the landing room reserve of <see cref="TryReserveLandingHoldRoom"/> for a unit
+        /// whose final arrival hold is not applied: the reserve exists only to fit that hold, so
+        /// without it the unit flies today's clock. Restores the schedule, cadence and anchor
+        /// from before the reserve, re-applies today's pad alignment, re-derives the launch hold
+        /// from it (engaged only when pad alignment declined and the launch side allows one, as
+        /// the build does) and clears the unreserved clock. One Info line. Pure apart from the log.
+        /// </summary>
+        internal static void UndoLandingCadenceReserve(
+            string missionName,
+            string targetBody,
+            ReaimWindowPlanner.ReaimWindowSchedule preReserveSched,
+            ReaimWindowPlanner.PadAlignResult preReservePad,
+            double preReserveAnchorUT,
+            double preReserveCadence,
+            bool launchHoldPossible,
+            double launchRotationPeriod,
+            double recordedSoiExitUT,
+            ref ReaimWindowPlanner.ReaimWindowSchedule sched,
+            ref double phaseAnchorUT,
+            ref double effectiveCadence,
+            ref double effectiveOverlapCadence,
+            ref bool launchHoldEngaged,
+            ref double launchHoldRotationPeriod,
+            ref double launchHoldSoiExitUT,
+            ref double unreservedCadenceSeconds,
+            ref double unreservedPhaseAnchorUT)
+        {
+            double reservedCadence = effectiveCadence;
+            sched = preReserveSched;
+            phaseAnchorUT = preReserveAnchorUT;
+            effectiveCadence = preReserveCadence;
+            if (preReservePad.Applied)
+            {
+                phaseAnchorUT = preReservePad.PhaseAnchorUT;
+                effectiveCadence = preReservePad.CadenceSeconds;
+                sched.FirstDepartureUT = preReservePad.FirstDepartureUT;
+                sched.SynodicPeriodSeconds = preReservePad.SynodicPeriodSeconds;
+                sched.CadenceSeconds = preReservePad.CadenceSeconds;
+            }
+            effectiveOverlapCadence = effectiveCadence;
+            launchHoldEngaged = !preReservePad.Applied && launchHoldPossible;
+            launchHoldRotationPeriod = launchHoldEngaged ? launchRotationPeriod : double.NaN;
+            launchHoldSoiExitUT = launchHoldEngaged ? recordedSoiExitUT : double.NaN;
+            unreservedCadenceSeconds = double.NaN;
+            unreservedPhaseAnchorUT = double.NaN;
+            if (!SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.Info("Reaim",
+                    $"MissionLoopUnit: mission='{missionName}' landing cadence reserve UNDONE " +
+                    $"reason=no-arrival-hold dest={targetBody} " +
+                    $"cadence {reservedCadence.ToString("R", ic)}->{effectiveCadence.ToString("R", ic)}s " +
+                    $"phaseAnchor={phaseAnchorUT.ToString("R", ic)} " +
+                    $"padAlign={(preReservePad.Applied ? "applied" : "declined")} " +
+                    $"launchHold={(launchHoldEngaged ? "engaged" : "off")} " +
+                    "(the arrival hold refuses this landing, so today's clock and look are kept)");
+            }
+        }
+
+        /// <summary>
+        /// The re-aim cache token of every member of a re-aim unit, keyed by recording id
+        /// (<see cref="ReaimMemberKey"/>: the eligibility walk, then the plan digest of an eligible
+        /// member), or null when the unit does not re-aim. Computed once per unit build; every reader
+        /// of the unit looks its member's token up instead of hashing the segments per read. Pure.
+        /// </summary>
+        internal static Dictionary<string, ReaimMemberKey> BuildReaimMemberKeys(
+            IReadOnlyList<Recording> committed, int[] memberIndices,
+            ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule)
+        {
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue || committed == null || memberIndices == null)
+                return null;
+            var keys = new Dictionary<string, ReaimMemberKey>(StringComparer.Ordinal);
+            int eligible = 0;
+            for (int i = 0; i < memberIndices.Length; i++)
+            {
+                int idx = memberIndices[i];
+                if (idx < 0 || idx >= committed.Count)
+                    continue;
+                Recording rec = committed[idx];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || keys.ContainsKey(rec.RecordingId))
+                    continue;
+                ReaimMemberKey key = ReaimMemberKey.Compute(
+                    rec.RecordingId, rec.OrbitSegments, reaimPlan.Value, reaimSchedule.Value);
+                keys[rec.RecordingId] = key;
+                if (key.Eligible)
+                    eligible++;
+            }
+            if (!SuppressLogging)
+                ParsekLog.Verbose("Mission",
+                    "MissionLoopUnit: re-aim member keys computed: members=" +
+                    keys.Count.ToString(CultureInfo.InvariantCulture) + " eligible=" +
+                    eligible.ToString(CultureInfo.InvariantCulture));
+            return keys;
         }
 
         /// <summary>
@@ -921,7 +1141,9 @@ namespace Parsek
             ref double descentParkingConicEndUT,
             ref int transferMemberIndex,
             ref double descentFirstDeorbitLegStartUT,
-            ref string transferMemberRecordingId)
+            ref string transferMemberRecordingId,
+            ref double unreservedCadenceSeconds,
+            ref double unreservedPhaseAnchorUT)
         {
             // Classify across ALL members' segments (the mission's combined SOI chain): a real
             // interplanetary mission is usually a CHAIN (launch leg / transfer leg / arrival
@@ -1130,6 +1352,27 @@ namespace Parsek
                         phaseAnchorUT, effectiveCadence,
                         sched.FirstDepartureUT, sched.SynodicPeriodSeconds,
                         spanStartUT, launchRotationPeriod, referenceUT);
+
+                    // Landing room reserve (W1 landings PR M, owner ruling 2026-12-19): a looped
+                    // landing on the rotation hold whose whole wait (one target day, plus the
+                    // launch-day term) does not fit today's cadence flies every k-th window
+                    // instead, k the smallest that fits, so no flown window clamps its hold. Every
+                    // other unit keeps today's cadence byte-identical. The unreserved clock (today's
+                    // cadence and anchor) rides the unit so a supply route's cursors counted on it
+                    // can be carried over (RouteOrchestrator.ReconcileCursorClock).
+                    // Today's unit, kept so the reserve can be undone once the final arrival hold
+                    // is known (UndoLandingCadenceReserve below).
+                    ReaimWindowPlanner.ReaimWindowSchedule preReserveSched = sched;
+                    ReaimWindowPlanner.PadAlignResult preReservePad = pad;
+                    double preReserveAnchorUT = phaseAnchorUT;
+                    double preReserveCadence = effectiveCadence;
+                    TryReserveLandingHoldRoom(
+                        mission.Name, extraction, plan, transitedBodyRotationMode, bodyInfo,
+                        launchSideCuts, loiterCuts, span, spanStartUT, referenceUT,
+                        launchRotationPeriod, ref sched, ref pad, ref phaseAnchorUT,
+                        ref effectiveCadence, ref effectiveOverlapCadence,
+                        ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);
+                    reaimSchedule = sched;
                     if (pad.Applied)
                     {
                         phaseAnchorUT = pad.PhaseAnchorUT;
@@ -1318,6 +1561,25 @@ namespace Parsek
                         }
                     }
 
+                    // The reserve makes room for the rotation hold only; a landing whose final hold
+                    // is not applied (a destination cut the trim cannot re-time, e.g. a capture
+                    // ellipse then a one-revolution lower orbit) gets today's unit back: today's
+                    // cadence and anchor, pad alignment, launch hold and no unreserved clock. The
+                    // hold is not recomputed: its refusal reads the cuts and the destination shape,
+                    // not the anchor or the cadence. Runs before the descent trigger's fence reads
+                    // the arrival hold, the cadence and the launch hold.
+                    if (!double.IsNaN(unreservedCadenceSeconds) && !arrivalHold.Applied)
+                    {
+                        UndoLandingCadenceReserve(
+                            mission.Name, plan.TargetBody, preReserveSched, preReservePad,
+                            preReserveAnchorUT, preReserveCadence,
+                            plan.Supported && soiExitValid, launchRotationPeriod, plan.RecordedSoiExitUT,
+                            ref sched, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
+                            ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT,
+                            ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);
+                        reaimSchedule = sched;
+                    }
+
                     // DESCENT TRIGGER engagement (docs/dev/plans/reaim-descent-trigger.md). A re-aim
                     // looped landing whose re-aimed transfer arrives EARLIER than recorded
                     // (captureShift < 0) shifts the destination parking/capture conics ~|captureShift|
@@ -1354,8 +1616,16 @@ namespace Parsek
                         ReaimClassifier.HeliocentricSemiMajorAxis(plan.LaunchBody, plan.CommonAncestor, bodyInfo),
                         ReaimClassifier.HeliocentricSemiMajorAxis(plan.TargetBody, plan.CommonAncestor, bodyInfo),
                         bodyInfo.GravParameter(plan.CommonAncestor));
-                    double descCaptureShift = double.IsNaN(descGeomTof)
+                    // The geometric shift is what the resolver applies to the capture conics on the
+                    // heliocentric PARKING path only; a direct transfer departs from the launch body's
+                    // centre and its conics are drawn at their recorded times (shift 0). The trigger
+                    // keeps the geometric shift on the direct path only where the fence below keeps
+                    // today's trigger (no hold that aligns this arrival, or no room for it).
+                    double descGeomShift = double.IsNaN(descGeomTof)
                         ? double.NaN : descGeomTof - plan.RecordedTransferTofSeconds;
+                    bool descDirectPath = ReaimSegmentAssembler.DepartsFromLaunchBodyCenter(
+                        plan.DepartedFromHeliocentricPark);
+                    double descCaptureShift = descGeomShift;
 
                     // SEAM = the transfer member's last (max-endUT) non-predicted target-body OrbitSegment
                     // end. This is where the in-orbit capture/parking/deorbit-transition conics end and the
@@ -1418,6 +1688,70 @@ namespace Parsek
                         Parsek.Reaim.DescentTrigger.EvaluateEngage(
                             foundDescentRun, descentWindows, descentSet.Length, seamUT,
                             descCaptureShift, descTrot, plan.RecordedSoiExitUT, descentSeamEpsSeconds);
+
+                    // DIRECT-PATH FENCE (W1 landings PR A, todo REAIM-DIRECT-DESCENT-TRIGGER-EARLY): on
+                    // the direct path the geometric shift times the trigger off a conic end the drawn
+                    // conics never reach, so the descent or docking approach plays before the ship
+                    // arrives. The trigger is left off only where the unit's arrival hold aligns this
+                    // arrival and fits the cadence (DescentTrigger.DecideDirectPathTrigger); everywhere
+                    // else it stays engaged on the geometric shift, today's early play at the recorded
+                    // site, with one line naming why.
+                    Parsek.Reaim.DescentTrigger.DirectPathTriggerFence descFence =
+                        Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.ParkingPath;
+                    string descFenceShape = null;
+                    double descFenceCompressedSpan = double.NaN;
+                    double descFenceLaunchPeriod = launchHoldEngaged ? launchHoldRotationPeriod : double.NaN;
+                    if (descDirectPath)
+                    {
+                        bool fenceLanding = false;
+                        bool fenceStationDock = false;
+                        if (descentDecision.Engage)
+                        {
+                            DestinationConstraintExtractor.DestinationConstraintSet fenceDestSet =
+                                DestinationConstraintExtractor.ExtractDestinationConstraints(
+                                    extraction.Constraints, plan.TargetBody, bodyInfo);
+                            fenceLanding = fenceDestSet.HasLandingRotation;
+                            fenceStationDock = fenceDestSet.HasStation && !fenceDestSet.HasLandingRotation;
+                            descFenceShape = fenceLanding
+                                ? (fenceDestSet.HasStation ? "landing+station" : "landing")
+                                : (fenceStationDock ? "dock" : "orbit");
+                            double fenceTotalCut = GhostPlaybackLogic.TotalCutLength(loiterCuts);
+                            descFenceCompressedSpan = (fenceTotalCut > 0.0 && fenceTotalCut < span)
+                                ? span - fenceTotalCut : span;
+                        }
+                        descFence = Parsek.Reaim.DescentTrigger.DecideDirectPathTrigger(
+                            true, descentDecision.Engage, arrivalHold, fenceLanding, fenceStationDock,
+                            descFenceCompressedSpan, descFenceLaunchPeriod, effectiveCadence);
+                        if (!Parsek.Reaim.DescentTrigger.KeepsGeometricShift(descFence))
+                        {
+                            descCaptureShift = 0.0;
+                            descentDecision = Parsek.Reaim.DescentTrigger.EvaluateEngage(
+                                foundDescentRun, descentWindows, descentSet.Length, seamUT,
+                                descCaptureShift, descTrot, plan.RecordedSoiExitUT, descentSeamEpsSeconds);
+                        }
+                        if (descFence != Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.NotEngaged
+                            && !SuppressLogging)
+                        {
+                            var fic = CultureInfo.InvariantCulture;
+                            bool kept = Parsek.Reaim.DescentTrigger.KeepsGeometricShift(descFence);
+                            string reason = descFence == Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.KeepNoRoom
+                                ? "no-room" : "no-hold";
+                            ParsekLog.Info("ReaimDescent",
+                                $"MissionLoopUnit: mission='{mission.Name}' descent trigger " +
+                                (kept ? $"kept path=direct reason={reason} " : "left path=direct reason=hold ") +
+                                $"dest={plan.TargetBody} shape={descFenceShape} " +
+                                $"hold={Parsek.Reaim.DescentTrigger.DescribeArrivalHoldKind(arrivalHold)} " +
+                                $"Talign={arrivalHold.AlignPeriodSeconds.ToString("R", fic)}s " +
+                                $"compressedSpan={descFenceCompressedSpan.ToString("R", fic)} " +
+                                $"launchHold={descFenceLaunchPeriod.ToString("R", fic)}s " +
+                                $"cadence={effectiveCadence.ToString("R", fic)} " +
+                                $"geomShift={descGeomShift.ToString("R", fic)}s " +
+                                $"appliedShift={descCaptureShift.ToString("R", fic)}s " +
+                                (kept
+                                    ? "(today's early play at the recorded site)"
+                                    : "(the arrival hold times the descent after the arrival)"));
+                        }
+                    }
                     double descentSetEndUT = descentDecision.SetEndUT;
                     double descentSetMinStartUT = descentDecision.SetMinStartUT;
                     double conicEndRecorded = seamUT + descCaptureShift; // for the engage log line below
@@ -1611,7 +1945,8 @@ namespace Parsek
                             $"Trot={descTrot.ToString("R", dic)} seam={seamUT.ToString("R", dic)} " +
                             $"descentSet=[{string.Join(",", descentSet)}] setEnd={descentSetEndUT.ToString("R", dic)} " +
                             $"contiguous={descentDecision.Contiguous} startMatchesSeam={descentDecision.StartMatchesSeam} " +
-                            $"conicInRegion={descentDecision.ConicInRegion} setMinStart={descentSetMinStartUT.ToString("R", dic)})");
+                            $"conicInRegion={descentDecision.ConicInRegion} setMinStart={descentSetMinStartUT.ToString("R", dic)}) " +
+                            $"geomShift={descGeomShift.ToString("R", dic)} appliedShift={descCaptureShift.ToString("R", dic)}");
                     }
 
                     // ORBIT-ARRIVAL TURN eligibility (todo REAIM-SOI-EDGE-ARRIVAL-JUMP, owner rulings

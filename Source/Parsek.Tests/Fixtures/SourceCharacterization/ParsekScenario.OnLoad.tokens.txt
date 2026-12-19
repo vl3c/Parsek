@@ -30,6 +30,8 @@ C:KerbalOccupancyAudit.OnScenarioLoad
 C:ResolveRestoredWorldAuditContext
 C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
+C:RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
+S:"OnLoad"
 C:CameraDroneIdentity.ClearOnLoad
 S:"OnLoad"
 C:RewatchSession.ReapplyDroneIdentityOnLoad
@@ -821,6 +823,7 @@ A:ctx.Phase
 S:"crew-auto-unreserve"
 A:currentUT
 A:keptOwed
+A:released
 A:i
 A:i
 A:rec
@@ -833,14 +836,14 @@ S:"in replay scope, its end vessel is still owed"
 C:CrewReservationManager.UnreserveCrewInSnapshot
 A:rec.VesselSnapshot
 A:rec.VesselSpawned
-C:ScenarioLog
-S:$"[Parsek Scenario] Auto-unreserved crew for recording #{i} "
-S:$"({rec.VesselName}) — EndUT passed without spawn"
+A:released
+C:ParsekLog.Verbose
+S:"Scenario"
+S:$"Auto-unreserved crew for recording #{i} "
+S:$"({rec.VesselName}) - EndUT passed without spawn"
 C:ParsekLog.Info
 S:"Scenario"
-S:"Crew auto-unreserve: kept "
-C:keptOwed.ToString
-S:" past-end recording(s) in replay scope for their end spawn"
+C:FormatAutoUnreserveSummary
 A:ctx.Phase
 S:"pending-outside-flight"
 A:commitForUninstallGap

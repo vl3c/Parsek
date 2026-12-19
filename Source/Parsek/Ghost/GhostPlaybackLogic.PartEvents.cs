@@ -158,6 +158,23 @@ namespace Parsek
             switch (evt.eventType)
             {
                 case PartEventType.Decoupled:
+                    // A false joint break on the snapshot's root part: applied, it would hide the
+                    // whole ghost (every part is under the root). Recorded data stays as it is.
+                    if (IsRootPartDecoupledOnGhost(state, evt))
+                    {
+                        ParsekLog.VerboseRateLimited("GhostPartEvents",
+                            $"root-decouple-skip-{evt.partPersistentId}",
+                            $"Decoupled event on the ghost's root part '{evt.partName}' " +
+                            $"pid={evt.partPersistentId} ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                            $"vessel='{state.vesselName}' skipped (reason=root-part: the root cannot separate " +
+                            $"from its own vessel)");
+                        tally.Record(
+                            evt.eventType,
+                            GhostPartEventSurface.Visibility,
+                            evt.partPersistentId,
+                            GhostPartEventOutcome.IgnoredRecordedSignal);
+                        break;
+                    }
                     // A seat dismount the recording ends on: the kerbal stays in his seat until
                     // the ghost ends (ReleaseHeldDismountKerbalPart), then his EVA ghost takes over.
                     if (IsHeldDismountEvent(state, evt))
@@ -649,6 +666,13 @@ namespace Parsek
                 return GhostPartEventOutcome.NoResolvedVisual;
             return GhostPartEventOutcome.Applied;
         }
+
+        /// <summary>
+        /// True for a Decoupled event on the root part of the snapshot the ghost was built from
+        /// (<see cref="RootPartDecouple"/>). False when the ghost carries no readable snapshot.
+        /// </summary>
+        internal static bool IsRootPartDecoupledOnGhost(GhostPlaybackState state, PartEvent evt)
+            => state != null && RootPartDecouple.IsRootPartDecoupled(evt, state.decoupleSnapshotRootPid);
 
         /// <summary>
         /// P8 step 1: unconditional - the subtree is hidden and dropped from logical

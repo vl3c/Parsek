@@ -621,7 +621,7 @@ namespace Parsek.InGameTests
 
                 try
                 {
-                    flight.DestroyAllTimelineGhosts();
+                    flight.DestroyAllTimelineGhosts("test-between-run-cleanup");
                 }
                 catch (Exception ex)
                 {

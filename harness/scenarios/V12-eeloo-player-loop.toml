@@ -148,7 +148,10 @@ id = "V12-eeloo-player-loop"
 #   * THE DESCENT TRIGGER DECLINES: `descent trigger NOT engaged (foundRun=False
 #     captureShift=-7577876.6049438491 Trot=19460 seam=47036221.823492885
 #     descentSet=[] setEnd=NaN contiguous=True startMatchesSeam=False
-#     conicInRegion=True setMinStart=NaN)`. Unarmed for the same reason as the census:
+#     conicInRegion=True setMinStart=NaN)` (since W1 PR A the line ends
+#     `geomShift=-7577876.6049438491 appliedShift=-7577876.6049438491`: a direct
+#     transfer whose trigger does not engage keeps its shift). Unarmed for the same
+#     reason as the census:
 #     downstream state this lane observes in passing rather than exercises.
 #   * ZERO `tilt-correction` LINES, AND NO tof-BAND TOKENS -- confirmed on both runs,
 #     and STRUCTURAL rather than a tuning question. `eTarget=` / `halfWidthFraction=`

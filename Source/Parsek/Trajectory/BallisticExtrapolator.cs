@@ -315,6 +315,13 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Whether ending at the horizon cap is unexpected (Warn): only when the caller asked to
+        /// stop on the final conic and none was reached. A caller that disabled that stop asked
+        /// for the horizon, so reaching it is the normal outcome (Info). Pure.
+        /// </summary>
+        internal static bool IsHorizonCapUnexpected(bool stopOnFinalConic) => stopOnFinalConic;
+
         /// <param name="initialSuppressedParentExitParentBodyName">When set, an immediate
         /// sphere-of-influence exit at the start UT into this PARENT body is not taken: the
         /// start state sits on the boundary it just crossed inward (a patch start), so the
@@ -596,7 +603,9 @@ namespace Parsek
                     result.terminalVelocity = horizonVelocity;
                     // Unresolved: no final conic was reached (the stop disabled by the caller,
                     // or a low point among the peaks the terrain scan budget did not settle).
-                    ParsekLog.Warn(LogTag, string.Format(
+                    // A caller that disabled the stop (the spawn carry) asked for the horizon,
+                    // so reaching it is its normal outcome and logs at Info.
+                    string horizonLine = string.Format(
                         CultureInfo.InvariantCulture,
                         "Terminal reason=horizon-cap: body={0} ut={1:F3} soiTransitions={2} ecc={3:F5} " +
                         "periapsisAlt={4:F1} floor={5:F1} finalConicStop={6}",
@@ -606,7 +615,11 @@ namespace Parsek
                         orbit.Eccentricity,
                         orbit.PeriapsisRadius - currentBody.Radius,
                         currentBody.PeriapsisFloorAltitude,
-                        stopOnFinalConic));
+                        stopOnFinalConic);
+                    if (IsHorizonCapUnexpected(stopOnFinalConic))
+                        ParsekLog.Warn(LogTag, horizonLine);
+                    else
+                        ParsekLog.Info(LogTag, horizonLine);
                     return result;
                 }
 

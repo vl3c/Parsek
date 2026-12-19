@@ -635,6 +635,7 @@ namespace Parsek
                 var current = chain;
                 var chainVisited = new HashSet<uint>();
                 chainVisited.Add(originPid);
+                uint lastMergedPid = 0;
 
                 while (current.TipRecordingId != null)
                 {
@@ -644,6 +645,21 @@ namespace Parsek
 
                     if (tipVesselPid == 0 || tipVesselPid == originPid)
                         break;
+
+                    if (IsMergedChainOwnTipExit(lastMergedPid, tipVesselPid))
+                    {
+                        // The chain just folded in ends on its own vessel: there is nothing
+                        // further to link, so this is the walk's normal end, not a cycle.
+                        ParsekLog.VerboseOnChange(Tag,
+                            identity: string.Format(ic,
+                                "cross-tree-own-tip|{0}|{1}", originPid, tipVesselPid),
+                            stateKey: current.TipRecordingId,
+                            message: string.Format(ic,
+                                "Cross-tree link walk ended: vessel={0} merged chain for vessel={1} " +
+                                "ends on its own vessel (tip={2})",
+                                originPid, tipVesselPid, current.TipRecordingId));
+                        break;
+                    }
 
                     // Check if the tip vessel PID is claimed by another chain
                     GhostChain linkedChain;
@@ -707,6 +723,7 @@ namespace Parsek
                     chain.SpawnUT = linkedChain.SpawnUT;
 
                     pidsToMerge.Add(tipVesselPid);
+                    lastMergedPid = tipVesselPid;
 
                     ParsekLog.VerboseOnChange(Tag,
                         identity: string.Format(ic,
@@ -734,6 +751,16 @@ namespace Parsek
                     message: string.Format(ic,
                         "MergeCrossTreeLinks: absorbed {0} chain(s)", pidsToMerge.Count));
             }
+        }
+
+        /// <summary>
+        /// True when the cross-tree walk reached the tip of the chain it just merged and
+        /// that tip is the merged chain's own vessel (its key). That is the normal end of a
+        /// merge, not a cycle: a genuine cycle reaches a vessel visited EARLIER in the walk.
+        /// </summary>
+        internal static bool IsMergedChainOwnTipExit(uint lastMergedPid, uint tipVesselPid)
+        {
+            return lastMergedPid != 0 && tipVesselPid == lastMergedPid;
         }
 
         /// <summary>

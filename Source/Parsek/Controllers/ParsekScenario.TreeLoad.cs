@@ -507,8 +507,11 @@ namespace Parsek
                 tree.ActiveRecordingId = null;
             }
 
+            // Only the branch points the drop empties go: one already childless (a
+            // debris-only staging) is history.
+            HashSet<string> emptyBeforeDrop = CollectEmptyBranchPointIds(tree);
             int removed = PruneFutureOnlyRecordings(tree, rejectedIds);
-            int removedBranchPoints = RemoveEmptyBranchPoints(tree);
+            int removedBranchPoints = RemoveEmptyBranchPoints(tree, emptyBeforeDrop);
             foreach (Recording rec in tree.Recordings.Values)
             {
                 if (rec == null)

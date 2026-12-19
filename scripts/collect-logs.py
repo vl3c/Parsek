@@ -176,13 +176,16 @@ def copy_render_manifest_if_current(ksp_dir, save_name, out_dir):
 def parsek_sidecar_dirs_to_copy(parsek_dir, skip_recordings):
     """Names of the save's Parsek/<dir> subdirectories to copy, sorted.
 
-    Every subdirectory rides along except Recordings when the caller asked to skip
-    it. Pure over the directory listing so the selection is testable.
+    Every subdirectory rides along except Backups (the lost switch link repair's
+    whole-save copies, large and never needed to debug) and Recordings when the
+    caller asked to skip it. Pure over the directory listing so the selection is
+    testable.
     """
     parsek_dir = Path(parsek_dir)
     if not parsek_dir.is_dir():
         return []
-    names = sorted(p.name for p in parsek_dir.iterdir() if p.is_dir())
+    names = sorted(p.name for p in parsek_dir.iterdir()
+                   if p.is_dir() and p.name != "Backups")
     if skip_recordings:
         names = [n for n in names if n != "Recordings"]
     return names

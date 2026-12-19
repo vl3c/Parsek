@@ -336,6 +336,16 @@ namespace Parsek
         public bool IsBackgrounded => IsRecording && Patches.PhysicsFramePatch.ActiveRecorder != this;
 
         public Recording CaptureAtStop { get; private set; }
+
+        /// <summary>
+        /// The UT this recorder last stopped at (the clock read of the stop itself: every
+        /// stop through <c>FinalizeRecordingState</c> and the vessel-switch stop), NaN while
+        /// recording or never stopped. A Dock / Board merge branches at this instant
+        /// (<see cref="ParsekFlight.ResolveMergeBranchUT"/>): the last trajectory sample can be
+        /// seconds older (adaptive sampling skips a kerbal standing still), while the merge
+        /// partner's background recording ends at the live clock.
+        /// </summary>
+        public double LastStopUT { get; private set; } = double.NaN;
         public double PreLaunchFunds { get; private set; }
         public double PreLaunchScience { get; private set; }
         public float PreLaunchReputation { get; private set; }
@@ -1126,10 +1136,13 @@ namespace Parsek
                 {
                     openHarvestWindow.PlausibleRates = RouteHarvestCapture.MergePlausibleRates(
                         openHarvestWindow.PlausibleRates, BuildPlausibleHarvestRates(v));
+                    openHarvestWindow.ConverterInputs = RouteHarvestCapture.MergeConverterInputs(
+                        openHarvestWindow.ConverterInputs, BuildConverterInputNames());
                     ParsekLog.Verbose("Recorder",
                         $"Harvest window rates resampled on part-count change: " +
                         $"window={openHarvestWindow.WindowId} " +
-                        $"plausibleRates={FormatPlausibleRates(openHarvestWindow.PlausibleRates)}");
+                        $"plausibleRates={FormatPlausibleRates(openHarvestWindow.PlausibleRates)} " +
+                        $"converterInputs={FormatConverterInputs(openHarvestWindow.ConverterInputs)}");
                 }
             }
 
@@ -1236,6 +1249,7 @@ namespace Parsek
                 LiveVesselSnapshot.ExtractLiveResourceManifest(v);
             List<string> converterIds = BuildActiveConverterIds();
             Dictionary<string, double> plausibleRates = BuildPlausibleHarvestRates(v);
+            List<string> converterInputs = BuildConverterInputNames();
 
             openHarvestWindow = RouteHarvestCapture.OpenWindow(
                 ut,
@@ -1248,6 +1262,7 @@ namespace Parsek
                 converterIds,
                 atRecordingStart);
             openHarvestWindow.PlausibleRates = plausibleRates;
+            openHarvestWindow.ConverterInputs = converterInputs;
             recorderHarvestWindows.Add(openHarvestWindow);
             MarkOpenHarvestWindowIfFreeInputsCheat("open");
 
@@ -1256,7 +1271,8 @@ namespace Parsek
                 $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"converters=[{string.Join(",", converterIds)}] " +
                 $"res={startManifest?.Count ?? 0} atStart={(atRecordingStart ? "1" : "0")} " +
-                $"trigger={trigger} plausibleRates={FormatPlausibleRates(plausibleRates)}");
+                $"trigger={trigger} plausibleRates={FormatPlausibleRates(plausibleRates)} " +
+                $"converterInputs={FormatConverterInputs(converterInputs)}");
         }
 
         private void CloseHarvestWindow(Vessel v, double ut, string trigger)
@@ -1274,13 +1290,88 @@ namespace Parsek
             // sample - at a dock stop the live vessel is the merged stack.
             window.PlausibleRates = RouteHarvestCapture.MergePlausibleRates(
                 window.PlausibleRates, BuildPlausibleHarvestRates(v));
+            window.ConverterInputs = RouteHarvestCapture.MergeConverterInputs(
+                window.ConverterInputs, BuildConverterInputNames());
             openHarvestWindow = null;
 
             ParsekLog.Info("Recorder",
                 $"Harvest window closed: window={window.WindowId} " +
                 $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"res={endManifest?.Count ?? 0} atStop=0 trigger={trigger} " +
-                $"plausibleRates={FormatPlausibleRates(window.PlausibleRates)}");
+                $"plausibleRates={FormatPlausibleRates(window.PlausibleRates)} " +
+                $"converterInputs={FormatConverterInputs(window.ConverterInputs)}");
+        }
+
+        /// <summary>
+        /// The input resource names of the cached converters that make a routable
+        /// output (owner ruling 2026-12-19, "Charge the converted input"), read off
+        /// each module's own declared flow (<see cref="ReadHarvestConverterFlow"/>) and
+        /// folded through the pure <see cref="RouteHarvestCapture.AddConverterInputNames"/>.
+        /// Sampled where the plausible rates are (open, close, part-count change) and
+        /// unioned into <see cref="RouteHarvestWindow.ConverterInputs"/>. Null on an
+        /// exception (the sample adds nothing; a window with no sample charges nothing).
+        /// </summary>
+        private List<string> BuildConverterInputNames()
+        {
+            var names = new List<string>();
+            if (cachedConverters == null)
+                return names;
+            try
+            {
+                int skipped = 0;
+                var inputs = new List<string>();
+                var outputs = new List<string>();
+                for (int i = 0; i < cachedConverters.Count; i++)
+                {
+                    BaseConverter c = cachedConverters[i];
+                    if (c == null)
+                        continue; // Unity-null: destroyed/staged-away module
+                    ReadHarvestConverterFlow(c, inputs, outputs);
+                    if (!RouteHarvestCapture.AddConverterInputNames(names, inputs, outputs))
+                        skipped++;
+                }
+                if (skipped > 0)
+                    ParsekLog.VerboseRateLimited("Recorder", "harvest-converter-inputs-skipped",
+                        $"Harvest converter inputs: {skipped.ToString(CultureInfo.InvariantCulture)} converter(s) " +
+                        "make no routable output (fuel cell); their inputs are running cost, not converted input");
+                return names;
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn("Recorder",
+                    $"Harvest converter inputs unavailable ({ex.GetType().Name}: {ex.Message}); sample skipped");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// One converter's declared resource flow into <paramref name="inputs"/> and
+        /// <paramref name="outputs"/> (both cleared first): the names in
+        /// <c>BaseConverter.inputList</c> and <c>outputList</c> (the lists stock builds
+        /// a converter's recipe from), plus a <c>ModuleResourceHarvester</c>'s
+        /// <c>ResourceName</c> as an output (a drill declares no OUTPUT_RESOURCE).
+        /// </summary>
+        internal static void ReadHarvestConverterFlow(BaseConverter c, List<string> inputs, List<string> outputs)
+        {
+            inputs.Clear();
+            outputs.Clear();
+            if (c == null)
+                return;
+            if (c.inputList != null)
+                for (int i = 0; i < c.inputList.Count; i++)
+                    if (!string.IsNullOrEmpty(c.inputList[i].ResourceName))
+                        inputs.Add(c.inputList[i].ResourceName);
+            if (c.outputList != null)
+                for (int i = 0; i < c.outputList.Count; i++)
+                    if (!string.IsNullOrEmpty(c.outputList[i].ResourceName))
+                        outputs.Add(c.outputList[i].ResourceName);
+            if (c is ModuleResourceHarvester harvester && !string.IsNullOrEmpty(harvester.ResourceName))
+                outputs.Add(harvester.ResourceName);
+        }
+
+        internal static string FormatConverterInputs(List<string> names)
+        {
+            return names == null ? "unknown" : "[" + string.Join(",", names) + "]";
         }
 
         /// <summary>
@@ -1625,7 +1716,9 @@ namespace Parsek
 
             // The capture copies only CLOSED TrackSections while the flat Points carry the open
             // section's samples, so the open section is closed first, as every other stop does.
-            CloseOpenTrackSectionForVesselSwitchStop(Planetarium.GetUniversalTime());
+            double vesselSwitchStopUT = ReadStopUT();
+            LastStopUT = vesselSwitchStopUT;
+            CloseOpenTrackSectionForVesselSwitchStop(vesselSwitchStopUT);
 
             // A vessel-switch / pid-change stop is a CHAIN BOUNDARY too: the pair may be
             // separating right now (the dock/undock pid change), so it must not conclude

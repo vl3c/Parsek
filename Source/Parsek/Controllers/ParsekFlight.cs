@@ -1204,7 +1204,12 @@ namespace Parsek
         internal bool TimeJumpTo(double targetUT) => SpawnHost.TimeJumpTo(targetUT);
 
         // Entry points other types call on the flight instance; the bodies live on PlaybackHost.
-        public void DestroyAllTimelineGhosts() => PlaybackHost.DestroyAllTimelineGhosts();
+        public void DestroyAllTimelineGhosts(string reason) => PlaybackHost.DestroyAllTimelineGhosts(reason);
+
+        /// <summary>The ghost cleanup reason of a flight scene exit (a quickload included, whose
+        /// destination is FLIGHT): <c>scene-change-&lt;destination&gt;</c>. Pure.</summary>
+        internal static string SceneChangeGhostCleanupReason(GameScenes destination)
+            => "scene-change-" + destination.ToString();
         internal List<ReFlyHoldEntry> HoldReFlyInvokeVessels(
             IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld) =>
             PlaybackHost.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld);
@@ -2034,7 +2039,7 @@ namespace Parsek
 
             // Stop manual playback
             PlaybackHost.StopPlayback();
-            DestroyAllTimelineGhosts();
+            DestroyAllTimelineGhosts(SceneChangeGhostCleanupReason(scene));
             GhostVisualBuilder.ClearCanopyCache();
             GhostVisualBuilder.ClearAnimationSampleCache();
             GhostVisualBuilder.ClearFxPrefabCache();

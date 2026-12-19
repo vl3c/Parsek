@@ -1117,6 +1117,14 @@ namespace Parsek.Logistics
                     ? new List<InventoryPayloadItem>(analysis.InventoryDeliveryManifest)
                     : new List<InventoryPayloadItem>();
 
+                // The converters' input (an ISRU refinery's Ore that became the
+                // delivered LiquidFuel) is the docked origin's to pay, like the
+                // delivery itself (owner ruling 2026-12-19, "Charge the converted
+                // input"): added BEFORE the D8 reduction, so ore the run mined
+                // itself pays for it first. A KSC origin is free.
+                if (!isKscOrigin)
+                    ChargeConvertedInput(costManifest, analysis.ConvertedInputManifest, ic);
+
                 // D8: non-KSC docked origin only - KSC CostManifest semantics
                 // stay unchanged.
                 // The reduction credits the PLAUSIBLE harvest
@@ -1306,6 +1314,36 @@ namespace Parsek.Logistics
         /// Mutates <paramref name="costManifest"/> in place and logs the
         /// reduction.
         /// </summary>
+        /// <summary>
+        /// Adds the converters' input (<see cref="RouteAnalysisResult.ConvertedInputManifest"/>)
+        /// to <paramref name="costManifest"/>, in place, and logs one
+        /// <c>costManifestChargedConvertedInput=[...]</c> line when anything was added.
+        /// Pure apart from the log.
+        /// </summary>
+        internal static void ChargeConvertedInput(
+            Dictionary<string, double> costManifest,
+            Dictionary<string, double> convertedInput,
+            CultureInfo ic)
+        {
+            if (costManifest == null || convertedInput == null || convertedInput.Count == 0)
+                return;
+            var names = new List<string>(convertedInput.Keys);
+            names.Sort(StringComparer.Ordinal);
+            var charged = new List<string>();
+            for (int i = 0; i < names.Count; i++)
+            {
+                double amount = convertedInput[names[i]];
+                if (!(amount > RouteHarvestAnalysis.GainEpsilon))
+                    continue;
+                costManifest.TryGetValue(names[i], out double have);
+                costManifest[names[i]] = have + amount;
+                charged.Add(names[i] + ":" + amount.ToString("R", ic));
+            }
+            if (charged.Count > 0)
+                ParsekLog.Info(Tag,
+                    "BuildRoute: costManifestChargedConvertedInput=[" + string.Join(",", charged) + "]");
+        }
+
         internal static void ReduceCostManifestByHarvested(
             Dictionary<string, double> costManifest,
             Dictionary<string, double> harvestedManifest,

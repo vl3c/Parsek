@@ -161,6 +161,14 @@ namespace Parsek.Logistics
                 RestartLoopObservation(route, currentUT);
                 restartedLoop = true;
             }
+            else if (previousStatus == RouteStatus.Paused && route.IsLoopRoute)
+            {
+                // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): a run under way
+                // keeps the anchor and its cursors, which stood still while the route was
+                // paused; the paused time owes nothing (R3), so they ask for a seed. The seed
+                // must still let the run under way finish (T1.2b).
+                MarkCursorSeedPending(route, "send-once-run-under-way");
+            }
 
             // Un-pause so the dispatch evaluator can fire on the next tick.
             if (route.Status == RouteStatus.Paused)
@@ -305,6 +313,9 @@ namespace Parsek.Logistics
                 return;
             route.LastObservedLoopCycleIndex = -1;
             route.LoopAnchorUT = currentUT;
+            // The reset cursors count no clock yet (W1 landings PR M): the first tick stamps
+            // the unit's.
+            route.ClearBackingClock();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the
             // route-level cycle cursor, else a multi-stop route restarted after a
             // stop would see stale LastFiredCycleIndex values and stall (raised) or

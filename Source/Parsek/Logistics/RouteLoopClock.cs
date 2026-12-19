@@ -125,12 +125,6 @@ namespace Parsek.Logistics
         /// <summary>The cycle's dock is already reached at the bracket's low end, so the
         /// instant lies at or before it and the bracket cannot place it.</summary>
         ReachedAtOrBeforeLow = 6,
-
-        /// <summary>A descent-trigger unit: its delivery clock reads the arrival re-stitch
-        /// offset through a cache filled only when the window is drawn, and a window the
-        /// bisection evaluates was usually never drawn, so the offset would read 0 (todo
-        /// REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). Refused until that entry is fixed.</summary>
-        DescentTriggerColdCache = 7,
     }
 
     /// <summary>
@@ -809,10 +803,9 @@ namespace Parsek.Logistics
         ///
         /// <para>The bisection relies on the dock cycle index being non-decreasing in UT for
         /// the unit (pinned per unit kind by <c>RouteDockInstantTests</c>). A descent-trigger
-        /// unit is refused (<see cref="DockInstantRefusal.DescentTriggerColdCache"/>): its
-        /// clock reads a per-window cache the bisection would meet cold (todo
-        /// REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). Pure: no logging (the caller logs the
-        /// refusal).</para>
+        /// unit bisects too: its clock's arrival re-stitch offset is built on demand for a
+        /// window no scene drew, so the bisection reads the drawn ghost's clock. No logging of
+        /// its own (the caller logs a refusal).</para>
         /// </summary>
         internal static bool TryGetDockInstant(
             GhostPlaybackLogic.LoopUnit unit,
@@ -866,11 +859,6 @@ namespace Parsek.Logistics
                 return true;
             }
 
-            if (unit.HasDescentTrigger)
-            {
-                refusal = DockInstantRefusal.DescentTriggerColdCache;
-                return false;
-            }
             if (double.IsInfinity(loUT))
             {
                 refusal = DockInstantRefusal.BadBracket;
@@ -1086,5 +1074,43 @@ namespace Parsek.Logistics
                    $"dockUT={recordedDockUT.ToString("R", IC)} " +
                    $"lastObserved={lastObservedLoopCycleIndex.ToString(IC)}";
         }
+        /// <summary>
+        /// Carries a loop cursor (a cycle index whose dock has been consumed) from one loop clock
+        /// to another (W1 landings PR M: a looped landing's cadence raised to a multiple of the
+        /// synodic period, or back). Cycle <paramref name="cursor"/> of the old clock relaunched at
+        /// <c>fromAnchor + cursor * fromCadence</c>; the result is the newest cycle of the new clock
+        /// that relaunches at or before that instant, within half the shorter cadence. On a clock
+        /// raised k-fold that is <c>floor(cursor / k)</c>: the new cycle that flies the delivered
+        /// window or the last flown window before it is consumed, and no window is owed twice; back
+        /// down it is <c>cursor * k</c>. The two clocks share the synodic window lattice, and the
+        /// half-cadence tolerance absorbs the pad alignment's anchor nudge (at most a day and a
+        /// half) and its whole-day cadence quantization (at most half a day per window, so the
+        /// mapping holds for the first hundred windows and more on every stock pair). A negative
+        /// cursor (nothing consumed) stays as it is; a degenerate clock yields -1. Pure.
+        /// </summary>
+        internal static long ConvertCursorBetweenClocks(
+            long cursor, double fromCadence, double fromAnchor, double toCadence, double toAnchor)
+        {
+            if (cursor < 0)
+                return cursor;
+            if (double.IsNaN(fromCadence) || double.IsInfinity(fromCadence) || fromCadence <= 0.0
+                || double.IsNaN(toCadence) || double.IsInfinity(toCadence) || toCadence <= 0.0
+                || double.IsNaN(fromAnchor) || double.IsInfinity(fromAnchor)
+                || double.IsNaN(toAnchor) || double.IsInfinity(toAnchor))
+                return -1L;
+            double relaunch = fromAnchor + cursor * fromCadence;
+            double tolerance = 0.5 * Math.Min(fromCadence, toCadence);
+            double converted = Math.Floor((relaunch + tolerance - toAnchor) / toCadence);
+            if (double.IsNaN(converted) || converted < -1.0)
+                return -1L;
+            if (converted > long.MaxValue / 2)
+                return cursor;
+            return (long)converted;
+        }
+
+        /// <summary>True when two loop cadences are the same clock step (within 1 s, the
+        /// UT-equality epsilon the re-aim planner uses).</summary>
+        internal static bool SameLoopCadence(double a, double b)
+            => !double.IsNaN(a) && !double.IsNaN(b) && Math.Abs(a - b) <= 1.0;
     }
 }

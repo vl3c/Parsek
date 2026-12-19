@@ -313,6 +313,41 @@ namespace Parsek.Tests.Logistics
                 RouteTrimService.TicksOf(Sections(tree, current).Rows));
         }
 
+        // catches (todo ROUTES-FINISH-1-0-6 T4.1c, review D-3): with a stop start whose
+        // clamp-derived end is stored (end=w-a), ticking the leg on to the dropped last
+        // stop names no end, so Apply was live although it rebuilds the same route and
+        // writes a Trimmed history row. The comparison reads the previewed route's
+        // settled end.
+        [Fact]
+        public void ConfirmDisabledReason_DerivedEndTickedToTheLastStop_SameAsNow()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true, thirdWindow: F.KerbinFuelOnlyAtC());
+            Route route = BuildDefaultPausedRoute(tree);
+            Assert.True(RouteTrimService.Apply(route, F.StopAt("w-b"), Context(tree, new List<RouteEvent>())).Applied);
+            RouteTrimChoice current = RouteTrimService.CurrentChoice(route);
+            Assert.Equal("start=Stop:w-b end=w-a", RouteTrimChoice.Describe(current));
+            List<RouteTrimSection> rows = Sections(tree, current).Rows;
+
+            RouteTrimSelection toLast = RouteTrimService.SelectionToChoice(
+                rows, new[] { false, false, true, false, true, false });
+            Assert.True(toLast.Ok, toLast.Refusal);
+            Assert.Null(toLast.Choice.EndWindowId);
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, toLast.Choice);
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+            Assert.Equal("w-a", preview.Scratch.EndWindowId);
+
+            Assert.Equal(RouteTrimPresentation.SameAsNowReason, RouteTrimPresentation.ConfirmDisabledReason(
+                RouteTrimWindowMode.Trim, toLast, preview, current));
+            // The create form is not compared with anything.
+            Assert.Null(RouteTrimPresentation.ConfirmDisabledReason(
+                RouteTrimWindowMode.Create, toLast, preview, current));
+            // A real change still enables Apply: back to the whole flight.
+            RouteTrimSelection whole = RouteTrimService.SelectionToChoice(
+                rows, new[] { true, false, true, false, true, false });
+            Assert.Null(RouteTrimPresentation.ConfirmDisabledReason(
+                RouteTrimWindowMode.Trim, whole, RouteTrimService.Preview(tree, whole.Choice), current));
+        }
+
         // catches: the ticks not following a stored trim (start and end).
         [Fact]
         public void Sections_TicksFollowTheCurrentTrim()
@@ -425,17 +460,62 @@ namespace Parsek.Tests.Logistics
                 RouteTrimService.SelectionToChoice(rows, new[] { true, true, true, false, false, false }).Refusal);
         }
 
-        // catches: a flight row that cannot start a route accepted as the start.
+        // catches: a flight row that cannot start a route applied as the start. The
+        // selection passes the start through (the row's probe ends at the flight's last
+        // stop, the selection may end earlier) and the preview refuses it with the
+        // row's own reason.
         [Fact]
-        public void SelectionToChoice_FlightThatCannotStart_RefusedWithItsReason()
+        public void SelectionToChoice_FlightThatCannotStart_PreviewRefusesWithItsReason()
         {
-            List<RouteTrimSection> rows = Sections(F.BuildKscShuttleTree(thirdStop: true)).Rows;
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true);
+            List<RouteTrimSection> rows = Sections(tree).Rows;
             RouteTrimSelection sel = RouteTrimService.SelectionToChoice(
                 rows, new[] { false, false, false, false, true, false });
 
-            Assert.False(sel.Ok);
+            Assert.True(sel.Ok, sel.Refusal);
+            Assert.Equal("start=Stop:w-a", RouteTrimChoice.Describe(sel.Choice));
             Assert.False(string.IsNullOrEmpty(rows[4].StartRefusal));
-            Assert.Equal(rows[4].StartRefusal, sel.Refusal);
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, sel.Choice);
+            Assert.False(preview.Eligible);
+            Assert.Equal(rows[4].StartRefusal, preview.RefusalDetail);
+        }
+
+        // catches (todo ROUTES-FINISH-1-0-6 T4.1b, review D-2): a stop start ticked to
+        // end before a last stop that only loads refused with that last stop's
+        // end-stop-delivers-nothing, because the row's start probe ended at the flight's
+        // last stop; the end-at-A route analyses and builds.
+        [Fact]
+        public void SelectionToChoice_StopStartEndingBeforeAPickupOnlyLastStop_Builds()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true, thirdWindow: F.PickupOnlyAtC());
+            Assert.True(RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                F.EndAt("w-a", startWindowId: "w-b")).IsEligible);
+            List<RouteTrimSection> rows = Sections(tree).Rows;
+            Assert.Equal(new[]
+            {
+                RouteTrimSectionKind.LaunchLeg, RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Flight,
+                RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Flight, RouteTrimSectionKind.Tail
+            }, rows.Select(r => r.Kind).ToArray());
+
+            // The row's hint: the start is offered, since a route ending at A builds.
+            Assert.True(rows[2].CanStartHere, rows[2].StartRefusal);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("start offered with an earlier end")
+                && l.Contains("end=w-a"));
+
+            RouteTrimSelection sel = RouteTrimService.SelectionToChoice(
+                rows, new[] { false, false, true, false, false, false });
+            Assert.True(sel.Ok, sel.Refusal);
+            Assert.Equal("start=Stop:w-b end=w-a", RouteTrimChoice.Describe(sel.Choice));
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, sel.Choice);
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+
+            // Ticked on to the pickup-only stop, the preview still refuses the end there.
+            RouteTrimSelection toC = RouteTrimService.SelectionToChoice(
+                rows, new[] { false, false, true, false, true, false });
+            Assert.True(toC.Ok, toC.Refusal);
+            RouteTrimPreview toCPreview = RouteTrimService.Preview(tree, toC.Choice);
+            Assert.False(toCPreview.Eligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, toCPreview.RefusalDetail);
         }
 
         // catches (R15): the mapping from ticked legs to start and end over the
@@ -850,7 +930,11 @@ namespace Parsek.Tests.Logistics
             Runtime = 3,
 
             /// <summary>Not saved; reset so the next read rebuilds it from the new definition.</summary>
-            Cache = 4
+            Cache = 4,
+
+            /// <summary>Reset to its no-hold default: the last hold names the old definition's
+            /// endpoints, and the next tick records a hold of the new one.</summary>
+            ClearedHold = 5
         }
 
         /// <summary>
@@ -897,6 +981,9 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.WindowAnchorCycleIndex):
                 case nameof(Route.ReaimWindowBasisEngaged):
                 case nameof(Route.CursorSeedPending):
+                case nameof(Route.BackingCadenceSeconds):
+                case nameof(Route.BackingPhaseAnchorUT):
+                case nameof(Route.HasBackingClock):
                 case nameof(Route.IsLoopRoute):
                     return RouteTrimFieldClass.Definition;
                 case nameof(Route.Id):
@@ -913,15 +1000,16 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CompletedCycles):
                 case nameof(Route.SkippedCycles):
                 case nameof(Route.LastConsumedPartnerCycle):
-                case nameof(Route.LastHoldKind):
-                case nameof(Route.LastHoldDetail):
-                case nameof(Route.LastHoldShortfall):
-                case nameof(Route.LastHoldUT):
                 case nameof(Route.LastPartialDeliverySummary):
                 case nameof(Route.LastPartialDeliveryUT):
                 case nameof(Route.LastPartialDeliveryCycleId):
                 case nameof(Route.AdoptedEndpointParts):
                     return RouteTrimFieldClass.Runtime;
+                case nameof(Route.LastHoldKind):
+                case nameof(Route.LastHoldDetail):
+                case nameof(Route.LastHoldShortfall):
+                case nameof(Route.LastHoldUT):
+                    return RouteTrimFieldClass.ClearedHold;
                 case nameof(Route.AutoExcludedNewIntervalKeys):
                 case nameof(Route.AutoExcludeTopologySignature):
                 case nameof(Route.IntermediateStopRenderCache):
@@ -1003,6 +1091,7 @@ namespace Parsek.Tests.Logistics
             route.LoopUnitBuilderSignature = "builder";
             route.Name = "Kept";
             route.DispatchPriority = 7;
+            route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "Ore", 12.5, 4000.0);
             var before = new Dictionary<string, object>();
             foreach (MemberInfo m in RouteMembers(typeof(Route)))
                 before[m.Name] = Read(m, route);
@@ -1031,8 +1120,41 @@ namespace Parsek.Tests.Logistics
                         object empty = t.IsValueType ? Activator.CreateInstance(t) : null;
                         Assert.True(Equals(empty, now), "cache not reset: " + m.Name);
                         break;
+                    case RouteTrimFieldClass.ClearedHold:
+                        Assert.False(Equals(before[m.Name], now), "hold not set before the trim: " + m.Name);
+                        Assert.True(Equals(Read(m, new Route()), now), "hold not cleared: " + m.Name);
+                        break;
                 }
             }
+        }
+
+        // catches (todo ROUTES-FINISH-1-0-6 T4.1c, review D-4): a trim keeping the last
+        // hold, so the Logistics window showed a hold naming a depot the trimmed route no
+        // longer visits until the next tick; a refused trim must keep it.
+        [Fact]
+        public void Apply_ClearsTheLastHold_ARefusalKeepsIt()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree();
+            Route route = BuildDefaultPausedRoute(tree);
+            route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "Ore", 12.5, 4000.0);
+
+            RouteTrimApplyOutcome refused = RouteTrimService.Apply(route, F.StopAt("w-none"),
+                Context(tree, new List<RouteEvent>()));
+            Assert.False(refused.Applied);
+            Assert.Equal(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, route.LastHoldKind);
+            Assert.Equal("Ore", route.LastHoldDetail);
+
+            RouteTrimApplyOutcome outcome = RouteTrimService.Apply(route, F.StopAt("w-b"),
+                Context(tree, new List<RouteEvent>()));
+
+            Assert.True(outcome.Applied, outcome.Refusal + " " + outcome.RefusalDetail);
+            Assert.Equal(RouteDispatchEvaluator.EligibilityFailureKind.None, route.LastHoldKind);
+            Assert.Null(route.LastHoldDetail);
+            Assert.Equal(0.0, route.LastHoldShortfall);
+            Assert.Equal(-1.0, route.LastHoldUT);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("hold cleared reason=trim-applied"));
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("Trim applied:")
+                && l.Contains("holdCleared=OriginLacksCargo:Ore"));
         }
 
         // -----------------------------------------------------------------

@@ -326,7 +326,8 @@ namespace Parsek.Logistics
         /// origin and last stop unchanged. Otherwise the scratch route is built completely
         /// first, then its Definition fields are copied, the Identity and Runtime fields are
         /// kept, the caches are reset, endpoint adoptions are kept for endpoints that remain
-        /// and dropped for those that leave, and one Trimmed event is written.
+        /// and dropped for those that leave, the last hold is cleared (it names the old
+        /// definition), and one Trimmed event is written.
         /// </summary>
         internal static RouteTrimApplyOutcome Apply(Route route, RouteTrimChoice choice, RouteTrimApplyContext ctx)
         {
@@ -352,6 +353,12 @@ namespace Parsek.Logistics
             CopyDefinition(scratch, route);
             ResetCaches(route);
             FilterAdoptions(route, out int kept, out int dropped);
+            // The last hold names the old definition's endpoints and cargo; the next tick
+            // records the new definition's own hold, if any.
+            string holdCleared = route.LastHoldKind != RouteDispatchEvaluator.EligibilityFailureKind.None
+                ? route.LastHoldKind + ":" + (route.LastHoldDetail ?? "<none>")
+                : "none";
+            route.ClearHold("trim-applied");
 
             ParsekLog.Info(Tag, $"Trim applied: route={RouteIds.Short(route.Id)} " +
                 $"old=[{RouteTrimChoice.Describe(before)}] new=[{RouteTrimChoice.Describe(CurrentChoice(route))}] " +
@@ -359,7 +366,8 @@ namespace Parsek.Logistics
                 $"newSpan={route.DispatchWindowEpochUT.ToString("R", IC)}..{route.RecordedDockUT.ToString("R", IC)} " +
                 $"transit={route.TransitDuration.ToString("R", IC)} interval={route.DispatchInterval.ToString("R", IC)} " +
                 $"cadence={route.CadenceMultiplier.ToString(IC)} stops={oldStops.ToString(IC)}->{route.Stops.Count.ToString(IC)} " +
-                $"adoptionsKept={kept.ToString(IC)} adoptionsDropped={dropped.ToString(IC)} status={route.Status}");
+                $"adoptionsKept={kept.ToString(IC)} adoptionsDropped={dropped.ToString(IC)} " +
+                $"holdCleared={holdCleared} status={route.Status}");
 
             EmitTrimmedEvent(route, preview, ctx);
             return new RouteTrimApplyOutcome
@@ -460,6 +468,8 @@ namespace Parsek.Logistics
             to.WindowAnchorCycleIndex = from.WindowAnchorCycleIndex;
             to.ReaimWindowBasisEngaged = from.ReaimWindowBasisEngaged;
             to.CursorSeedPending = from.CursorSeedPending;
+            to.BackingCadenceSeconds = from.BackingCadenceSeconds;
+            to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;
         }
 
         /// <summary>Resets the route's own derived caches (the auto-exclude set, the

@@ -31,6 +31,8 @@ Not released yet.
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
+- **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
+  undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 
 ### Mission Rewatch
 
@@ -43,14 +45,20 @@ Not released yet.
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
-- **Games saved by 1.0.5** get back the link from a ship's old flight to the flight that flew it on,
-  where no kerbal is aboard; the save is backed up first. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
+- **Games saved by 1.0.5** get back a ship's link to the flight that flew it on where no kerbal
+  is aboard. The save is backed up first, off the Load list. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
+- **A quickload no longer drops a staging step from the Mission Log** when the staged parts were too
+  small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
+- **A looped landing on another planet no longer starts down before its ship arrives;** a docking
+  after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
+- **A looped landing with no time to wait for its spot in every window now flies every second one**
+  and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
 
 ### Installing Parsek into a running career
 
@@ -71,11 +79,20 @@ Not released yet.
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
+- **No more "Kept your earned reputation" message for a tiny rounding difference** when a
+  flight is merged. (REP-CURVE-ROUNDING-LEAK-TOAST)
+- **A kerbal who stood still before boarding no longer stays reserved after the ship is recovered,**
+  and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 
 ### Rewind
 
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
+
+### Fast-forward
+
+- **Fast-forwarding in orbit no longer turns your orbit with the planet or drops nearby ships:**
+  ships carry on along their orbits. (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS)
 
 ### Supply routes
 
@@ -85,13 +102,22 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **A route between two orbiting stations now pauses when its destination station is moved,**
   and runs again when the station is back on its orbit.
+- **A looped landing route to another planet delivers when its ship lands,** no longer up to a
+  day early or late when the ship was not on screen. (REAIM-S4-DELIVERY-OFFSET-COLD-CACHE)
 - **Mining earlier in a ship's recording now still counts when you fly that ship on,** so a supply
   route from it is no longer refused for cargo with no recorded source.
+- **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
+  tick the legs up to a stop that receives cargo and the route ends there.
+- **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
+- **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
+  flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
 
 ### Performance
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+- **Recovering a ship that brings back a lot of science no longer freezes the game for seconds;**
+  its results are booked in one go. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 
 ---
 

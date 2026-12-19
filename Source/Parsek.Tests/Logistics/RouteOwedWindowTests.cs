@@ -246,26 +246,23 @@ namespace Parsek.Tests.Logistics
         }
 
         // ==================================================================
-        // The descent-trigger refusal (REAIM-S4-DELIVERY-OFFSET-COLD-CACHE)
+        // Descent-trigger units (REAIM-S4-DELIVERY-OFFSET-COLD-CACHE, closed)
         // ==================================================================
 
-        // catches: a descent-trigger window dropped because its instant cannot be computed
-        // yet, or computed through the cold cache. It stays owed, at the tick UT, logged.
+        // catches: a descent-trigger window still parked at the tick UT after its clock became
+        // exact cold: it owes the instant the rendered ghost docks (live 350), with no fallback line.
         [Fact]
-        public void DescentTriggerUnit_WindowStaysOwed_AtTheTickUT_WithALogLine()
+        public void DescentTriggerUnit_WindowOwesTheRenderedDockInstant()
         {
             var unit = RouteDockInstantTests.DescentUnit();
             Route route = SingleStop(dockUT: 1250.0);
             Assert.True(RouteOrchestrator.NextOwedWindow(route, unit, 900.0, out OwedWindow w));
             Assert.Equal(0L, w.Cycle);
-            Assert.True(w.IsInstantApproximate);
-            Assert.Equal(900.0, w.InstantUT);
-            Assert.Equal(DockInstantRefusal.DescentTriggerColdCache, w.Refusal);
-            Assert.Contains(logLines, l => l.Contains("[Route]")
-                && l.Contains("instant unresolved (DescentTriggerColdCache)")
-                && l.Contains("REAIM-S4-DELIVERY-OFFSET-COLD-CACHE")
-                && l.Contains("ut=900"));
-            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("Route catch-up"));
+            Assert.False(w.IsInstantApproximate);
+            Assert.Equal(DockInstantRefusal.None, w.Refusal);
+            Assert.InRange(w.InstantUT, 350.0 - RouteLoopClock.DockInstantToleranceSeconds - 1e-6,
+                350.0 + RouteLoopClock.DockInstantToleranceSeconds + 1e-6);
+            Assert.DoesNotContain(logLines, l => l.Contains("instant unresolved"));
         }
 
         // ==================================================================

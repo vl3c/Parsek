@@ -1,10 +1,8 @@
 # Plan: a route between two orbiting stations is locked to its destination (todo ROUTES-FINISH-1-0-6 item C3)
 
-Status 2026-12-19: rev 2, analysis and plan; step 0's characterization cells are merged
-(`Source/Parsek.Tests/RouteDestinationLockTests.cs`, PR #3317); step 1a is BUILT on branch
-`claude/route-destination-lock-1a` (not merged; built on the recommended answers to Q1, Q2 and Q4,
-the choice in `RouteBackingMission.ChooseDestinationStopIndex`; lane LSD-6's hold half authored,
-not flown, needs PR #3319); steps 1b, 2 and 3 are not built. Rev 1 was read on branch `claude/project-thread-12v8z1` at 658937c15 (main
+Status 2026-12-19: rev 2, analysis and plan; step 0's characterization cells are written
+(`Source/Parsek.Tests/RouteDestinationLockTests.cs`, branch `claude/route-destination-lock-step0`),
+nothing else is built. Rev 1 was read on branch `claude/project-thread-12v8z1` at 658937c15 (main
 12cd82b plus the route docs of PR #3313); rev 2 takes in the Fable review of 2026-12-19 (section 11
 lists every change) and was re-read on main 59c45e928, whose `Source/` is identical to 658937c15's,
 so every line number below still holds. Index: `docs/dev/supply-routes-index.md`; the 1.0.6 plan of
