@@ -855,8 +855,8 @@ namespace Parsek.Logistics
         /// ticked docked row or Tail is refused). The first ticked row names the start: the
         /// launch leg (or the Flight leaving a mid-tree Default origin) is Default, another
         /// Flight is a Stop start at the stop it departs from (whatever its row hint says:
-        /// <see cref="RouteTrimService.Preview"/> judges it with the real end), Mining is Harvest. The end is
-        /// the stop the last ticked leg arrives at, null when that is the last stop. Pure.
+        /// <see cref="Preview"/> judges it with the real end), Mining is Harvest. The end
+        /// is the stop the last ticked leg arrives at, null when that is the last stop. Pure.
         /// </summary>
         internal static RouteTrimSelection SelectionToChoice(List<RouteTrimSection> sections, bool[] ticked)
         {
