@@ -429,8 +429,12 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(2, Delivered().Count); // the window DID fire
             Assert.True(route.ReaimWindowBasisEngaged);
+            // The flat cursor is first carried onto the synodic clock (3999 -> 399, the cursor
+            // clock conversion), then the Engage re-baseline owes exactly the current window.
+            Assert.Contains(logLines, l => l.Contains("Route cursor clock:")
+                && l.Contains("lastObserved 3999->399"));
             Assert.Contains(logLines, l => l.Contains("ENGAGED")
-                && l.Contains("3999->400") && l.Contains("window space"));
+                && l.Contains("399->400") && l.Contains("window space"));
             Assert.Equal(401L, route.LastObservedLoopCycleIndex);
             Assert.Equal(401L, route.WindowAnchorCycleIndex); // re-anchored at the fire
         }

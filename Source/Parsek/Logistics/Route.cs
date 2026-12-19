@@ -620,13 +620,16 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The loop clock the cursors (<see cref="LastObservedLoopCycleIndex"/>, every stop's
-        /// <see cref="RouteStop.LastFiredCycleIndex"/>) count, when it is a reserved one (W1
-        /// landings PR M): a looped landing whose arrival hold does not fit its cadence flies every
-        /// k-th window, so the same UT has a smaller cycle index than on the unreserved clock.
-        /// NaN (the default, and every route saved before the reserve) means "the unit's unreserved
-        /// clock" (<c>LoopUnit.UnreservedCadenceSeconds</c>, or its own cadence when it is not
-        /// reserved). The loop tick converts the cursors when this differs from the unit's current
-        /// clock (<c>RouteOrchestrator.ReconcileCursorClock</c>) and stamps it; every cursor reset
+        /// <see cref="RouteStop.LastFiredCycleIndex"/>) count: the cadence of the backing unit the
+        /// last tick ran on, when that unit is reserved (W1 landings PR M: a looped landing whose
+        /// arrival hold does not fit its cadence flies every k-th window) or runs a plain lattice
+        /// clock (no relaunch schedule). The clock can change under the cursors: a reserve, or a
+        /// destination station moved off its orbit, which drops the station lock until it is back
+        /// (todo ROUTES-FINISH-1-0-6 C3). NaN (the default, every route saved before the stamp,
+        /// a reset, a scheduled unit) means "the unit's unreserved clock"
+        /// (<c>LoopUnit.UnreservedCadenceSeconds</c>, or its own cadence when it is not reserved).
+        /// The loop tick converts the cursors when this differs from the unit's current clock
+        /// (<c>RouteOrchestrator.ReconcileCursorClock</c>) and stamps it; every cursor reset
         /// clears it with the cursors. Sparse in the codec (omitted when NaN; additive key).
         /// </summary>
         public double BackingCadenceSeconds = double.NaN;
@@ -636,7 +639,7 @@ namespace Parsek.Logistics
         /// started. Sparse in the codec.</summary>
         public double BackingPhaseAnchorUT = double.NaN;
 
-        /// <summary>True when the cursors count a stored (reserved) clock.</summary>
+        /// <summary>True when the cursors count a stored clock.</summary>
         internal bool HasBackingClock =>
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
             && !double.IsNaN(BackingPhaseAnchorUT);

@@ -324,7 +324,7 @@ namespace Parsek.Tests.Logistics
 
         // catches: a route stamped on the reserved clock whose unit is back to today's cadence
         // (the reserve no longer needed) keeping reserved cursor 5 on the 300 s clock, where it
-        // would owe windows 6..10 again. Back down it is 10, and the stamp is cleared.
+        // would owe windows 6..10 again. Back down it is 10, and the stamp names the 300 s clock.
         [Fact]
         public void ReverseConversion_BackToTheUnreservedClock_ClearsTheStamp()
         {
@@ -337,16 +337,20 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.Tick(4200.0, env); // window 10's dock at 4150, consumed
             Assert.Empty(DeliveryUTs());
             Assert.Equal(10L, route.LastObservedLoopCycleIndex);
-            Assert.False(route.HasBackingClock);
+            Assert.Equal(Unreserved, route.BackingCadenceSeconds);
+            Assert.Equal(Anchor, route.BackingPhaseAnchorUT);
 
             RouteOrchestrator.Tick(4500.0, env); // window 11 dock at 4450
             Assert.Equal(new[] { 4500.0 }, DeliveryUTs());
         }
 
-        // catches: a route on a unit the reserve never touched gaining a stamp (its save would
-        // no longer be byte-identical) or a conversion line.
+        // catches (todo ROUTES-FINISH-1-0-6 C3): a route saved before the stamp, on a unit the
+        // reserve never touched, converted (its cursors count this clock: today's rule, no
+        // stall and no window owed twice) or left unstamped (a later change of the clock, a
+        // destination station moved, could not be carried over). It is stamped with the unit's
+        // clock, which the codec then writes, and no conversion line is printed.
         [Fact]
-        public void UnreservedUnit_NoStamp_WritesNothing()
+        public void UnreservedUnit_NoStamp_StampsItsClockWithoutConverting()
         {
             Route route = LoopRoute(cursor: 10);
             RouteStore.AddRoute(route);
@@ -354,12 +358,71 @@ namespace Parsek.Tests.Logistics
 
             RouteOrchestrator.Tick(4500.0, new EligibleEnv());
             Assert.Equal(new[] { 4500.0 }, DeliveryUTs());
-            Assert.False(route.HasBackingClock);
+            Assert.Equal(11L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(Unreserved, route.BackingCadenceSeconds);
+            Assert.Equal(Anchor, route.BackingPhaseAnchorUT);
             var node = new ConfigNode("ROUTE");
             RouteCodec.SerializeInto(route, node);
-            Assert.Null(node.GetValue("backingCadenceSeconds"));
-            Assert.Null(node.GetValue("backingPhaseAnchorUT"));
-            Assert.Equal(0, logLines.Count(l => l.Contains("Route cursor clock:")));
+            Assert.Equal("300", node.GetValue("backingCadenceSeconds"));
+            Assert.Equal("1000", node.GetValue("backingPhaseAnchorUT"));
+            Assert.Equal(0, ClockLines());
+            Assert.Contains(logLines, l => l.Contains("Route cursor clock:")
+                && l.Contains("cursors stamped with the unit's clock cadence=300 anchor=1000"));
+        }
+
+        // catches: a scheduled unit (its cycle index counts its launch list, not a lattice)
+        // stamped, which would let a later change convert its cursors through a lattice it does
+        // not run. It keeps today's rule: no stamp, no conversion; an earlier stamp is dropped.
+        [Fact]
+        public void ScheduledUnit_IsNotStamped()
+        {
+            var sched = new MissionRelaunchSchedule(0.0, 100.0, new[] { 777.0 }, new[] { 0.001 }, 0.0, 64, 0.0);
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 },
+                spanStartUT: 1000.0, spanEndUT: 1300.0,
+                cadenceSeconds: Unreserved, phaseAnchorUT: Anchor,
+                overlapCadenceSeconds: Unreserved, memberWindows: null,
+                relaunchSchedule: sched, reaimPlan: null, reaimSchedule: null,
+                unreservedCadenceSeconds: double.NaN, unreservedPhaseAnchorUT: double.NaN);
+            Assert.False(RouteOrchestrator.IsStampableClock(unit));
+            Assert.True(RouteOrchestrator.IsStampableClock(UnreservedFlatUnit()));
+            Assert.True(RouteOrchestrator.IsStampableClock(ReservedFlatUnit()));
+
+            Route route = LoopRoute(cursor: 4);
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit));
+            Assert.False(route.HasBackingClock);
+            Assert.Equal(4L, route.LastObservedLoopCycleIndex);
+        }
+
+        // catches (todo ROUTES-FINISH-1-0-6 C3): an unreserved lattice clock change (a station
+        // lock dropped and back) not converting: the cursor counted on a 300 s clock carried
+        // verbatim onto a 2000 s clock stalls the route for months. Window 12 of the 300 s clock
+        // (relaunch 4600) is cycle 1 of the 2000 s clock anchored at 2500; back down it is 12.
+        [Fact]
+        public void UnreservedClockChange_ConvertsBothWays()
+        {
+            var plain = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 },
+                spanStartUT: 1000.0, spanEndUT: 1300.0,
+                cadenceSeconds: Unreserved, phaseAnchorUT: Anchor);
+            var locked = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 },
+                spanStartUT: 1000.0, spanEndUT: 1300.0,
+                cadenceSeconds: 2000.0, phaseAnchorUT: 2500.0);
+            Route route = LoopRoute(cursor: 12);
+            Stamp(route, Unreserved, Anchor);
+
+            Assert.True(RouteOrchestrator.ReconcileCursorClock(route, locked));
+            Assert.Equal(1L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(1L, route.Stops[0].LastFiredCycleIndex);
+            Assert.Equal(2000.0, route.BackingCadenceSeconds);
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, locked));
+
+            Assert.True(RouteOrchestrator.ReconcileCursorClock(route, plain));
+            Assert.Equal(12L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(Unreserved, route.BackingCadenceSeconds);
+            Assert.Contains(logLines, l => l.Contains("Route cursor clock:") && l.Contains("[INFO]")
+                && l.Contains("(reserved=0): lastObserved 12->1"));
         }
 
         // catches: the codec writing a NaN stamp, losing precision, or reading a half stamp as a

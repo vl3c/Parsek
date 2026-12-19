@@ -1017,15 +1017,18 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Stamps the clock <paramref name="unit"/> runs as the one <paramref name="route"/>'s
-        /// cursors count (W1 landings PR M): its cadence and phase anchor when the landing room
-        /// reserve raised it, nothing (cleared) on an unreserved unit, whose clock is what an
-        /// absent stamp already means.
+        /// cursors count: its cadence and phase anchor on a reserved unit (W1 landings PR M) and
+        /// on every lattice unit (no relaunch schedule), whose cycle index is
+        /// <c>(UT - anchor) / cadence</c>, so a later change of that clock (a destination station
+        /// moved and back, todo ROUTES-FINISH-1-0-6 C3) can be carried over. Cleared on an
+        /// unreserved scheduled unit, whose index counts its launch list, not a lattice: its
+        /// cursors keep today's rule (they count whatever clock the unit runs).
         /// </summary>
         internal static void StampCursorClock(Route route, GhostPlaybackLogic.LoopUnit unit)
         {
             if (route == null)
                 return;
-            if (unit.IsCadenceReserved)
+            if (IsStampableClock(unit))
             {
                 route.BackingCadenceSeconds = unit.CadenceSeconds;
                 route.BackingPhaseAnchorUT = unit.PhaseAnchorUT;
@@ -1036,10 +1039,27 @@ namespace Parsek.Logistics
             }
         }
 
+        /// <summary>True when a route's cursors on <paramref name="unit"/> are stamped with its
+        /// clock: a reserved unit, or an unscheduled one with a finite positive cadence and a
+        /// finite anchor. Pure.</summary>
+        internal static bool IsStampableClock(GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (unit.IsCadenceReserved)
+                return true;
+            return unit.RelaunchSchedule == null
+                && !double.IsNaN(unit.CadenceSeconds) && !double.IsInfinity(unit.CadenceSeconds)
+                && unit.CadenceSeconds > 0.0
+                && !double.IsNaN(unit.PhaseAnchorUT) && !double.IsInfinity(unit.PhaseAnchorUT);
+        }
+
         /// <summary>
         /// Carries the route's loop cursors onto the clock <paramref name="unit"/> runs (W1 landings
-        /// PR M). The cursors count <see cref="Route.BackingCadenceSeconds"/> when stamped, else
-        /// the unit's unreserved clock (every route saved before the landing room reserve). When
+        /// PR M; any clock change since todo ROUTES-FINISH-1-0-6 C3, where a destination station
+        /// moved off its orbit drops the station lock and the unit runs its plain clock until the
+        /// station is back). The cursors count <see cref="Route.BackingCadenceSeconds"/> when
+        /// stamped, else the unit's unreserved clock on a reserved unit (every route saved before
+        /// the landing room reserve), else the unit's own clock (a route saved before the stamp,
+        /// or reset: today's rule; the clock is stamped now, one Verbose line). When
         /// that clock's cadence is not the unit's, every consumed cursor (the route's and each
         /// stop's) converts through <see cref="RouteLoopClock.ConvertCursorBetweenClocks"/>, the
         /// window modulo anchor resets (as the basis rebase does, so the next owed window adopts
@@ -1074,7 +1094,15 @@ namespace Parsek.Logistics
             }
             else
             {
-                return false; // the cursors count this unreserved clock: every route before PR M
+                // No stamp on an unreserved unit: the cursors count this clock (a route saved
+                // before the stamp, or reset). Stamp it so a later change of the clock converts.
+                StampCursorClock(route, unit);
+                if (route.HasBackingClock)
+                    ParsekLog.Verbose(Tag,
+                        $"Route cursor clock: route {ShortIdForLog(route)} cursors stamped with the unit's clock " +
+                        $"cadence={toCadence.ToString("R", IC)} anchor={toAnchor.ToString("R", IC)} " +
+                        $"(no stamp: counted on this clock) lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)}");
+                return false;
             }
 
             if (RouteLoopClock.SameLoopCadence(fromCadence, toCadence))

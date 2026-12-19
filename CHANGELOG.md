@@ -101,7 +101,7 @@ Not released yet.
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **A supply route between orbiting stations now pauses when its first station stop is moved,**
-  and runs again when that station is back on its orbit. (ROUTES-FINISH-1-0-6)
+  and runs again on its usual timing once that station is back on its orbit. (ROUTES-FINISH-1-0-6)
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a
   day early or late when the ship was not on screen. (REAIM-S4-DELIVERY-OFFSET-COLD-CACHE)
 - **Mining earlier in a ship's recording now still counts when you fly that ship on,** so a supply

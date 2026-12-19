@@ -464,8 +464,17 @@ For 1.0.6 (rungs 1, 2, 4):
 
 - Step 1a: PR #3323. R-4 made (2026-12-19: `ChooseDestinationStopIndex` names the first station
   stop that is not the start station; cell `RouteFocus_ThreeStations_TimedToTheFirstLegStation_StationsStillHold`:
-  A to B to C timed to B, B and A hold, a later station has no reading until step 6). Owed: its
-  clean review; LSD-6's hold half flown (PR #3319 is merged, so the lane can fly; its patterns were
+  A to B to C timed to B, B and A hold, a later station has no reading until step 6). LSD-6's
+  first flight (`2026-12-19_2244`, PARSEK-FAIL(expectations)) showed the lock and the hold working
+  and the route never running after the restore: the lock is what times the loop (Locked: the
+  station's period; NotMatched: no constraint, the plain clock), so the clock changes with the
+  station, and the held crossing's cursor, snapped on the plain clock, was carried verbatim onto
+  the locked one (cursor 22 there, about cycle 3 on the locked clock). Fixed on the PR: the route
+  stamps the clock its cursors count on every lattice unit, not only a reserved one, and
+  `RouteOrchestrator.ReconcileCursorClock` converts them at any clock change (both directions;
+  a scheduled unit keeps today's rule; a route saved before the stamp counts the clock it loads
+  on), so held windows stay unowed, no window is owed twice and the route resumes at the next due
+  window of its own timing. Owed: its clean review; LSD-6's hold half re-flown (PR #3319 is merged, so the lane can fly; its patterns were
   dry-checked against the C# formats, status row on the branch). Then merge.
 - Step 1b: the ` lock=` field of `FormatReading` (`Missions/StationLoopCancel.cs`) alone, with the
   six xUnit captures and the committed LSD patterns it touches. BUILT 2026-12-19 in its own commit

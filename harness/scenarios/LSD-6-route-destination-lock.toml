@@ -64,6 +64,15 @@ tier = "operator"
 #        one crossing (the route's interval is at most the 3775 s between them; RDK-1's
 #        3900 -> 7000 send covered one). The setup before the 4200 jump takes about 60 game s
 #        (RDK-1's whole flight was 65 s wall), so 4200 is past it.
+#   The route's clock changes with B (first flight `2026-12-19_2244`, PARSEK-FAIL(expectations)):
+#        Locked, the loop is timed to B (cadence 1957.13, anchor 4386.01); while B is moved the lock
+#        drops and the loop runs its plain clock (cadence 165, anchor 4201.57), on which the held
+#        crossing at 8000 snapped the cursor to 22. That flight carried 22 back onto the 1957 s clock
+#        (around cycle 3 at 12000) and never ran again. Fixed on the branch: the cursors carry the
+#        clock they count and convert at every clock change (`Route cursor clock: ... cursors moved
+#        from the stamped clock`), 22 -> 1 at the restore (window 1, dock about 6505, passed in the
+#        hold and not owed). The 8008 -> 12000 jump then crosses windows 2 (dock about 8462) and 3
+#        (about 10420) and fires once; window 4 (about 12377) is after the jump.
 #   Ore: A 150, B 45 through the hold (a hold that failed would fire and read A 105, B 90); after
 #        the resume A + B = 195 whatever the number of runs the last jump fires (each moves 45).
 #   Recordings: the fixture's 10; this lane records nothing.
@@ -193,6 +202,8 @@ required = [
   # resumed message names it.
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?setvesselorbit applied: op=restore pid=2710513000 vessel='Station B' body=Kerbin ut=80[0-9]{2}\\.[0-9] [^\\r\\n]*smaAfter=6997[0-9]{2}\\.[0-9] [^\\r\\n]*memory=restored",
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]* lock=Locked -> the route runs",
+  # The restore moves the cursors from the moved station's plain clock onto the locked one.
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Route cursor clock: route [^ \\r\\n]+ cursors moved from the stamped clock cadence=[0-9.E+]+ anchor=[0-9.E+]+ to cadence=19[0-9]{2}(?:\\.[0-9]+)? anchor=[0-9.E+]+ \\(reserved=0\\): lastObserved [0-9]+->[0-9]+ ",
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ released text='Supply route LSD6 Ore Run resumed: Station B is back on its recorded orbit\\.'",
   # 5. THE RUN: at least one FIRED cycle after the restore, 45 Ore out of A into B, conserved.
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
