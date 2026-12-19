@@ -36,6 +36,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch's `>>>` warp now stops 5 s before the moment instead of 10 s,** so there is less
+  waiting at 1x (touchdowns and docks keep their 30 s approach).
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 

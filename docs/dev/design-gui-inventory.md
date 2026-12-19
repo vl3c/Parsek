@@ -1612,7 +1612,7 @@ no longer exists`).
 
 Rewatch extension (2026-12-02, design-mission-profile.md 6.1, design-mission-rewatch.md 13): in a
 Mission Rewatch of this window's mission only, a first column headed `Warp to...` (wide enough for the header and the
-`>>>` / `1x` buttons, at least `ColW_JumpMin` 64) carries one button per moment row: `>>>` ahead of the clock (`Warp to this moment (arrives 10 s before it)` / `... 30 s
+`>>>` / `1x` buttons, at least `ColW_JumpMin` 64) carries one button per moment row: `>>>` ahead of the clock (`Warp to this moment (arrives 5 s before it)` / `... 30 s
 before it`), `1x` on the running jump's row (`Warping here now. Press to stop the warp`; label centred, `x` until 2026-12-10), a greyed
 `>>>` behind the clock (`Already passed. Time only moves forward in a rewatch`) or on the current
 row, the deepest greyed moment of the watched line (`The mission is at this moment now`, its element bold and green), all greyed `Not available now` while

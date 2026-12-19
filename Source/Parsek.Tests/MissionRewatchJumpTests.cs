@@ -159,7 +159,7 @@ namespace Parsek.Tests
             Assert.False(RewatchJumpRows.IsMoment(null));
         }
 
-        // catches: the lead read wrong: 10 s before an ordinary moment, 30 s before a touchdown,
+        // catches: the lead read wrong: 5 s before an ordinary moment, 30 s before a touchdown,
         // splashdown, dock or the surface-stay / docked phase they open (owner ruling).
         [Fact]
         public void JumpColumn_IsHeadedWarpTo_WithTripleChevronButtons()
@@ -204,11 +204,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TargetUT_LeadsTenSeconds_ThirtyForAnArrival()
+        public void TargetUT_LeadsFiveSeconds_ThirtyForAnArrival()
         {
             List<MissionProfileRow> rows = Rows();
-            Assert.Equal(990.0, RewatchJumpRows.TargetUTFor(rows[2]));
-            Assert.Equal(4990.0, RewatchJumpRows.TargetUTFor(rows[5]));
+            Assert.Equal(995.0, RewatchJumpRows.TargetUTFor(rows[2]));
+            Assert.Equal(4995.0, RewatchJumpRows.TargetUTFor(rows[5]));
             Assert.Equal(5170.0, RewatchJumpRows.TargetUTFor(rows[6]));
             Assert.Equal(5170.0, RewatchJumpRows.TargetUTFor(rows[7]));
             Assert.True(RewatchJumpRows.IsArrival(Row("dock", MissionProfileRowKind.Event, 1, ev: ProfileEventKind.Docking)));
@@ -232,10 +232,10 @@ namespace Parsek.Tests
             Assert.Equal(RewatchJumpRowState.Current, RewatchJumpRows.DecideRowState(rows[3], facts, current));
             Assert.Equal(RewatchJumpRowState.Ahead, RewatchJumpRows.DecideRowState(rows[4], facts, current));
             Assert.Equal(RewatchJumpRowState.None, RewatchJumpRows.DecideRowState(rows[8], facts, current));
-            // 2 s rule: target 1290 is ahead of 1287.9, not of 1288.
-            facts.NowUT = 1287.9;
+            // 2 s rule: target 1295 is ahead of 1292.9, not of 1293.
+            facts.NowUT = 1292.9;
             Assert.Equal(RewatchJumpRowState.Ahead, RewatchJumpRows.DecideRowState(rows[4], facts, null));
-            facts.NowUT = 1288.0;
+            facts.NowUT = 1293.0;
             Assert.Equal(RewatchJumpRowState.Passed, RewatchJumpRows.DecideRowState(rows[4], facts, null));
             facts.NowUT = 1100.0;
             facts.Running = true;
@@ -258,17 +258,17 @@ namespace Parsek.Tests
             rows.Add(Row("lander-orbit", MissionProfileRowKind.Phase, 1200.0, ProfilePhaseKind.Orbit, line: "L2"));
             // Every moment still ahead: no mark.
             Assert.Null(RewatchJumpRows.FindCurrentRowKey(rows, "L1", 980.0));
-            // The pad countdown 10 s before launch: the launch cells are grey, the mark is on the
+            // The pad countdown 7 s before launch: the launch cells are grey, the mark is on the
             // ascent (the header and the phase share the UT; the phase is the deeper row).
-            Assert.Equal("ascent", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 990.0));
+            Assert.Equal("ascent", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 993.0));
             // An event under the phase: the mark moves down to it.
             Assert.Equal("stage", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1250.0));
             Assert.Equal("lander-orbit", RewatchJumpRows.FindCurrentRowKey(rows, "L2", 1250.0));
-            // In sync with the cells: the orbit cell greys 12 s before its UT, and so the mark moves.
-            Assert.Equal("stage", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1287.9));
+            // In sync with the cells: the orbit cell greys 7 s before its UT, and so the mark moves.
+            Assert.Equal("stage", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1292.9));
             Assert.Equal(RewatchJumpRowState.Ahead, RewatchJumpRows.DecideRowState(rows[4],
-                new RewatchJumpFacts { InVisit = true, Watching = true, NowUT = 1287.9 }, null));
-            Assert.Equal("orbit", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1288.0));
+                new RewatchJumpFacts { InVisit = true, Watching = true, NowUT = 1292.9 }, null));
+            Assert.Equal("orbit", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 1293.0));
             // The touchdown and the surface stay share a UT: the surface stay (later in the table).
             Assert.Equal("surface", RewatchJumpRows.FindCurrentRowKey(rows, "L1", 5250.0));
             // The End row is no moment, so the mark stays on the last moment past it.
@@ -412,7 +412,7 @@ namespace Parsek.Tests
         {
             List<MissionProfileRow> rows = Rows();
             Assert.Equal("stage", RewatchJumpRows.FindNextMoment(rows, 1000.0).Key);
-            Assert.Equal("orbit", RewatchJumpRows.FindNextMoment(rows, 1048.5).Key);
+            Assert.Equal("orbit", RewatchJumpRows.FindNextMoment(rows, 1053.5).Key);
             // The last moment ahead: the touchdown and the surface stay share 5170; table order wins.
             Assert.Equal("touch", RewatchJumpRows.FindLastMoment(rows, 1000.0).Key);
             Assert.Null(RewatchJumpRows.FindNextMoment(rows, 5169.0));
