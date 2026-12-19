@@ -117,6 +117,11 @@ namespace Parsek
             WarpToTimeRequest.DropAll("cold-load:" + (reason ?? "unspecified"));
             storesReset++;
 
+            // The re-aim window cache, its failed builds and the log lines it held back describe the
+            // previous save's missions (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
+            Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForColdLoad(reason);
+            storesReset++;
+
             coldLoadsThisProcess++;
             ParsekLog.Info("Scenario",
                 "Save-scoped session state reset: reason=" + (reason ?? "unspecified")

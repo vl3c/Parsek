@@ -283,6 +283,50 @@ namespace Parsek.Tests
                 && l.Contains(TerminalOrbitSpawnSafety.ReasonTerminalOrbitResolutionFailed));
         }
 
+        [Fact]
+        public void RejectUnresolvedTerminalOrbitSpawn_RepeatedRefusal_LogsOneInfoLineAndRefusesEveryTime()
+        {
+            var rec = new Recording
+            {
+                RecordingId = "rec-terminal-unresolved-repeat",
+                VesselName = "Impacting Debris"
+            };
+
+            for (int i = 0; i < 4; i++)
+            {
+                rec.TerminalSpawnCannotSpawnSafely = false;
+                VesselSpawner.RejectUnresolvedTerminalOrbitSpawn(
+                    rec, index: 3, body: null, currentUT: 1000.0 + i, fallbackAltitude: 130000.0);
+                // The refusal itself is stamped on every attempt.
+                Assert.True(rec.TerminalSpawnCannotSpawnSafely);
+                Assert.Equal(TerminalOrbitSpawnSafety.ReasonTerminalOrbitResolutionFailed,
+                    rec.TerminalSpawnSafetyReasonCode);
+            }
+
+            Assert.Single(logLines.FindAll(l => l.Contains("Cannot spawn terminal orbit safely")));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Spawner]")
+                && l.Contains("Cannot spawn terminal orbit safely: rec=rec-terminal-unresolved-repeat"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("Cannot spawn terminal orbit safely"));
+
+            // Another recording prints its own line.
+            var other = new Recording { RecordingId = "rec-terminal-unresolved-other", VesselName = "Other" };
+            VesselSpawner.RejectUnresolvedTerminalOrbitSpawn(
+                other, index: 4, body: null, currentUT: 2000.0, fallbackAltitude: 130000.0);
+            Assert.Equal(2, logLines.FindAll(l => l.Contains("Cannot spawn terminal orbit safely")).Count);
+        }
+
+        [Fact]
+        public void UnresolvedTerminalOrbitRefusalLogKey_CarriesRecordingAndReason()
+        {
+            Assert.Equal("terminal-orbit-unresolved.r1.terminal-orbit-resolution-failed",
+                VesselSpawner.UnresolvedTerminalOrbitRefusalLogKey("r1", "terminal-orbit-resolution-failed"));
+            Assert.NotEqual(
+                VesselSpawner.UnresolvedTerminalOrbitRefusalLogKey("r1", "a"),
+                VesselSpawner.UnresolvedTerminalOrbitRefusalLogKey("r1", "b"));
+            Assert.Equal("terminal-orbit-unresolved.(null).(null)",
+                VesselSpawner.UnresolvedTerminalOrbitRefusalLogKey(null, null));
+        }
+
         [Theory]
         [InlineData(0u, 0u, 0u, false)]
         [InlineData(777u, 777u, 0u, true)]

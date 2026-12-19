@@ -1304,6 +1304,14 @@ namespace Parsek.Display
             };
 
         /// <summary>
+        /// Whether the per-recording <c>Polyline head:</c> sample (rate-limited) prints this frame:
+        /// only while a leg draws. An undrawn head is a standing state the <c>Polyline active-leg
+        /// CHANGED:</c> line reports on change, so sampling it every 2 s for every multi-leg ghost in
+        /// map view only repeated the same state.
+        /// </summary>
+        internal static bool ShouldLogPolylineHeadSample(bool anyDrawn) => anyDrawn;
+
+        /// <summary>
         /// Scene-wide MonoBehaviour that performs the per-frame walk over
         /// <c>RecordingStore.CommittedRecordings</c>, refreshes the cache
         /// (hash-gated), and draws each leg's own VectorLine full-range.
@@ -2308,14 +2316,20 @@ namespace Parsek.Display
                         // (=GetWorldSurfacePosition) calls run only when one of the two logs below
                         // actually emits (rate-limit elapsed / change), not every frame for a
                         // multi-leg recording.
-                        ParsekLog.VerboseRateLimited(DriverTag, $"polyline.head.{rec.RecordingId}",
-                            System.Globalization.CultureInfo.InvariantCulture,
-                            $"Polyline head: rec={rec.RecordingId} legs={set.legs.Length} headUT={headUT:F1} " +
-                            $"activeLeg={activeLeg} drawn={anyDrawn} {DescribeActiveLeg(scene, set.legs, activeLeg)} " +
-                            $"firstLeg=[{set.legs[0].startUT:F1},{set.legs[0].endUT:F1}] " +
-                            $"lastLeg=[{set.legs[set.legs.Length - 1].startUT:F1},{set.legs[set.legs.Length - 1].endUT:F1}] " +
-                            $"body0={set.legs[0].bodyName ?? "(null)"} bodyN={set.legs[set.legs.Length - 1].bodyName ?? "(null)"}",
-                            2.0);
+                        // The periodic head sample runs only while a leg draws: an undrawn head is a
+                        // standing state (most multi-leg ghosts in map view, every frame), and the
+                        // active-leg CHANGED line below already reports when it starts and ends.
+                        if (ShouldLogPolylineHeadSample(anyDrawn))
+                        {
+                            ParsekLog.VerboseRateLimited(DriverTag, $"polyline.head.{rec.RecordingId}",
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                $"Polyline head: rec={rec.RecordingId} legs={set.legs.Length} headUT={headUT:F1} " +
+                                $"activeLeg={activeLeg} drawn={anyDrawn} {DescribeActiveLeg(scene, set.legs, activeLeg)} " +
+                                $"firstLeg=[{set.legs[0].startUT:F1},{set.legs[0].endUT:F1}] " +
+                                $"lastLeg=[{set.legs[set.legs.Length - 1].startUT:F1},{set.legs[set.legs.Length - 1].endUT:F1}] " +
+                                $"body0={set.legs[0].bodyName ?? "(null)"} bodyN={set.legs[set.legs.Length - 1].bodyName ?? "(null)"}",
+                                2.0);
+                        }
 
                         // CHANGE-based companion to the rate-limited head log: a discrete event whenever the
                         // active leg, its body, or the drawn state flips. The polyline's part of the SOI-exit

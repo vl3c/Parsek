@@ -395,12 +395,20 @@ namespace Parsek
                 for (int i = tree.BranchPoints.Count - 1; i >= 0; i--)
                 {
                     BranchPoint bp = tree.BranchPoints[i];
+                    // A branch point already childless before the prune (a debris-only staging
+                    // whose trivial pieces were never recorded) is history and stays; only the
+                    // ones the prune empties go.
+                    bool emptyBeforePrune =
+                        (bp.ParentRecordingIds == null || bp.ParentRecordingIds.Count == 0)
+                        || (bp.ChildRecordingIds == null || bp.ChildRecordingIds.Count == 0);
                     bp.ParentRecordingIds?.RemoveAll(id => rejectedRecordingIds.Contains(id));
                     bp.ChildRecordingIds?.RemoveAll(id => rejectedRecordingIds.Contains(id));
 
                     int parentCount = bp.ParentRecordingIds != null ? bp.ParentRecordingIds.Count : 0;
                     int childCount = bp.ChildRecordingIds != null ? bp.ChildRecordingIds.Count : 0;
                     if (parentCount > 0 && childCount > 0)
+                        continue;
+                    if (emptyBeforePrune)
                         continue;
 
                     if (removedBranchPointIds == null)

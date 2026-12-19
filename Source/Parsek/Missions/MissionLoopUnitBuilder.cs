@@ -679,6 +679,22 @@ namespace Parsek
             memberArray = memberIndices.ToArray();
             Dictionary<int, HashSet<uint>> memberHiddenPartPids =
                 ResolveMemberHiddenPartPids(mission, indexById, memberArray);
+            // The transfer member's recorded segments ride the unit so the S4 site-align offset can
+            // build its window's answer on demand (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). The same
+            // list the flight render and the map hand the resolver, so they share one entry.
+            IReadOnlyList<OrbitSegment> transferMemberSegments =
+                transferMemberRecordingId != null
+                && transferMemberIndex >= 0 && transferMemberIndex < committed.Count
+                && committed[transferMemberIndex] != null
+                && committed[transferMemberIndex].RecordingId == transferMemberRecordingId
+                    ? committed[transferMemberIndex].OrbitSegments
+                    : null;
+            // Each member's re-aim cache token (eligibility + plan digest), computed once here so every
+            // reader of this unit (flight, map, span clock, route clock, render manifest) reads the
+            // same token in O(1); a rebuild (the committed set or the missions changed) computes fresh
+            // ones (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
+                BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -695,7 +711,9 @@ namespace Parsek
                 seamMarkers,
                 renderSpanEndUT,
                 stationApproach,
-                memberHiddenPartPids);
+                memberHiddenPartPids,
+                transferMemberSegments,
+                reaimMemberKeys);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -709,6 +727,42 @@ namespace Parsek
                 stationLock);
 
             return true;
+        }
+
+        /// <summary>
+        /// The re-aim cache token of every member of a re-aim unit, keyed by recording id
+        /// (<see cref="ReaimMemberKey"/>: the eligibility walk, then the plan digest of an eligible
+        /// member), or null when the unit does not re-aim. Computed once per unit build; every reader
+        /// of the unit looks its member's token up instead of hashing the segments per read. Pure.
+        /// </summary>
+        internal static Dictionary<string, ReaimMemberKey> BuildReaimMemberKeys(
+            IReadOnlyList<Recording> committed, int[] memberIndices,
+            ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule)
+        {
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue || committed == null || memberIndices == null)
+                return null;
+            var keys = new Dictionary<string, ReaimMemberKey>(StringComparer.Ordinal);
+            int eligible = 0;
+            for (int i = 0; i < memberIndices.Length; i++)
+            {
+                int idx = memberIndices[i];
+                if (idx < 0 || idx >= committed.Count)
+                    continue;
+                Recording rec = committed[idx];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || keys.ContainsKey(rec.RecordingId))
+                    continue;
+                ReaimMemberKey key = ReaimMemberKey.Compute(
+                    rec.RecordingId, rec.OrbitSegments, reaimPlan.Value, reaimSchedule.Value);
+                keys[rec.RecordingId] = key;
+                if (key.Eligible)
+                    eligible++;
+            }
+            if (!SuppressLogging)
+                ParsekLog.Verbose("Mission",
+                    "MissionLoopUnit: re-aim member keys computed: members=" +
+                    keys.Count.ToString(CultureInfo.InvariantCulture) + " eligible=" +
+                    eligible.ToString(CultureInfo.InvariantCulture));
+            return keys;
         }
 
         /// <summary>
@@ -1308,8 +1362,16 @@ namespace Parsek
                         ReaimClassifier.HeliocentricSemiMajorAxis(plan.LaunchBody, plan.CommonAncestor, bodyInfo),
                         ReaimClassifier.HeliocentricSemiMajorAxis(plan.TargetBody, plan.CommonAncestor, bodyInfo),
                         bodyInfo.GravParameter(plan.CommonAncestor));
-                    double descCaptureShift = double.IsNaN(descGeomTof)
+                    // The geometric shift is what the resolver applies to the capture conics on the
+                    // heliocentric PARKING path only; a direct transfer departs from the launch body's
+                    // centre and its conics are drawn at their recorded times (shift 0). The trigger
+                    // keeps the geometric shift on the direct path only where the fence below keeps
+                    // today's trigger (no hold that aligns this arrival, or no room for it).
+                    double descGeomShift = double.IsNaN(descGeomTof)
                         ? double.NaN : descGeomTof - plan.RecordedTransferTofSeconds;
+                    bool descDirectPath = ReaimSegmentAssembler.DepartsFromLaunchBodyCenter(
+                        plan.DepartedFromHeliocentricPark);
+                    double descCaptureShift = descGeomShift;
 
                     // SEAM = the transfer member's last (max-endUT) non-predicted target-body OrbitSegment
                     // end. This is where the in-orbit capture/parking/deorbit-transition conics end and the
@@ -1372,6 +1434,70 @@ namespace Parsek
                         Parsek.Reaim.DescentTrigger.EvaluateEngage(
                             foundDescentRun, descentWindows, descentSet.Length, seamUT,
                             descCaptureShift, descTrot, plan.RecordedSoiExitUT, descentSeamEpsSeconds);
+
+                    // DIRECT-PATH FENCE (W1 landings PR A, todo REAIM-DIRECT-DESCENT-TRIGGER-EARLY): on
+                    // the direct path the geometric shift times the trigger off a conic end the drawn
+                    // conics never reach, so the descent or docking approach plays before the ship
+                    // arrives. The trigger is left off only where the unit's arrival hold aligns this
+                    // arrival and fits the cadence (DescentTrigger.DecideDirectPathTrigger); everywhere
+                    // else it stays engaged on the geometric shift, today's early play at the recorded
+                    // site, with one line naming why.
+                    Parsek.Reaim.DescentTrigger.DirectPathTriggerFence descFence =
+                        Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.ParkingPath;
+                    string descFenceShape = null;
+                    double descFenceCompressedSpan = double.NaN;
+                    double descFenceLaunchPeriod = launchHoldEngaged ? launchHoldRotationPeriod : double.NaN;
+                    if (descDirectPath)
+                    {
+                        bool fenceLanding = false;
+                        bool fenceStationDock = false;
+                        if (descentDecision.Engage)
+                        {
+                            DestinationConstraintExtractor.DestinationConstraintSet fenceDestSet =
+                                DestinationConstraintExtractor.ExtractDestinationConstraints(
+                                    extraction.Constraints, plan.TargetBody, bodyInfo);
+                            fenceLanding = fenceDestSet.HasLandingRotation;
+                            fenceStationDock = fenceDestSet.HasStation && !fenceDestSet.HasLandingRotation;
+                            descFenceShape = fenceLanding
+                                ? (fenceDestSet.HasStation ? "landing+station" : "landing")
+                                : (fenceStationDock ? "dock" : "orbit");
+                            double fenceTotalCut = GhostPlaybackLogic.TotalCutLength(loiterCuts);
+                            descFenceCompressedSpan = (fenceTotalCut > 0.0 && fenceTotalCut < span)
+                                ? span - fenceTotalCut : span;
+                        }
+                        descFence = Parsek.Reaim.DescentTrigger.DecideDirectPathTrigger(
+                            true, descentDecision.Engage, arrivalHold, fenceLanding, fenceStationDock,
+                            descFenceCompressedSpan, descFenceLaunchPeriod, effectiveCadence);
+                        if (!Parsek.Reaim.DescentTrigger.KeepsGeometricShift(descFence))
+                        {
+                            descCaptureShift = 0.0;
+                            descentDecision = Parsek.Reaim.DescentTrigger.EvaluateEngage(
+                                foundDescentRun, descentWindows, descentSet.Length, seamUT,
+                                descCaptureShift, descTrot, plan.RecordedSoiExitUT, descentSeamEpsSeconds);
+                        }
+                        if (descFence != Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.NotEngaged
+                            && !SuppressLogging)
+                        {
+                            var fic = CultureInfo.InvariantCulture;
+                            bool kept = Parsek.Reaim.DescentTrigger.KeepsGeometricShift(descFence);
+                            string reason = descFence == Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.KeepNoRoom
+                                ? "no-room" : "no-hold";
+                            ParsekLog.Info("ReaimDescent",
+                                $"MissionLoopUnit: mission='{mission.Name}' descent trigger " +
+                                (kept ? $"kept path=direct reason={reason} " : "left path=direct reason=hold ") +
+                                $"dest={plan.TargetBody} shape={descFenceShape} " +
+                                $"hold={Parsek.Reaim.DescentTrigger.DescribeArrivalHoldKind(arrivalHold)} " +
+                                $"Talign={arrivalHold.AlignPeriodSeconds.ToString("R", fic)}s " +
+                                $"compressedSpan={descFenceCompressedSpan.ToString("R", fic)} " +
+                                $"launchHold={descFenceLaunchPeriod.ToString("R", fic)}s " +
+                                $"cadence={effectiveCadence.ToString("R", fic)} " +
+                                $"geomShift={descGeomShift.ToString("R", fic)}s " +
+                                $"appliedShift={descCaptureShift.ToString("R", fic)}s " +
+                                (kept
+                                    ? "(today's early play at the recorded site)"
+                                    : "(the arrival hold times the descent after the arrival)"));
+                        }
+                    }
                     double descentSetEndUT = descentDecision.SetEndUT;
                     double descentSetMinStartUT = descentDecision.SetMinStartUT;
                     double conicEndRecorded = seamUT + descCaptureShift; // for the engage log line below
@@ -1565,7 +1691,8 @@ namespace Parsek
                             $"Trot={descTrot.ToString("R", dic)} seam={seamUT.ToString("R", dic)} " +
                             $"descentSet=[{string.Join(",", descentSet)}] setEnd={descentSetEndUT.ToString("R", dic)} " +
                             $"contiguous={descentDecision.Contiguous} startMatchesSeam={descentDecision.StartMatchesSeam} " +
-                            $"conicInRegion={descentDecision.ConicInRegion} setMinStart={descentSetMinStartUT.ToString("R", dic)})");
+                            $"conicInRegion={descentDecision.ConicInRegion} setMinStart={descentSetMinStartUT.ToString("R", dic)}) " +
+                            $"geomShift={descGeomShift.ToString("R", dic)} appliedShift={descCaptureShift.ToString("R", dic)}");
                     }
 
                     // ORBIT-ARRIVAL TURN eligibility (todo REAIM-SOI-EDGE-ARRIVAL-JUMP, owner rulings

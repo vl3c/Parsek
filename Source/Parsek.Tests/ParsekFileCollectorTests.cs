@@ -846,6 +846,33 @@ namespace Parsek.Tests
             Assert.True(File.Exists(rp), "expected kept: " + rp);
         }
 
+        // plan-switch-link-old-saves.md 7.1: the lost switch link repair's copies of the saves live
+        // under Parsek/Backups/pre-switch-link-repair and still keep the files they name, so a copy
+        // put back into the save folder loads whole.
+        // catches: the backup folder dropped from the referrers (the old head is quarantined, the
+        // version and the rewind point deleted).
+        [Fact]
+        public void Collect_SwitchLinkRepairBackupIsAReferrer()
+        {
+            string dir = NewSaveDir("swbackup");
+            Write(dir, "persistent.sfs", ParsekScenarioText(RecordingNode("rec-a")));
+            Write(dir, RecordingPaths.SwitchLinkRepairBackupsSubdir + "/persistent.sfs",
+                ParsekScenarioText(RecordingNode("rec-old", precHash: HashA2) + PointsNode("rp-old")));
+            AddMemoryRecording("rec-a");
+            string head = Write(dir, "Parsek/Recordings/rec-old.prec");
+            string version = Write(dir, VersionName("rec-old", HashA2, SidecarKind.Prec));
+            string rp = Write(dir, "Parsek/RewindPoints/rp-old.sfs");
+
+            var result = ParsekFileCollector.Run("test", null);
+
+            Assert.Equal(2, result.Referrers);
+            Assert.True(File.Exists(head), "expected kept: " + head);
+            Assert.True(File.Exists(version), "expected kept: " + version);
+            Assert.True(File.Exists(rp), "expected kept: " + rp);
+            Assert.Contains(ParsekFileCollector.ListReferrers(dir),
+                p => p.EndsWith(Path.Combine("pre-switch-link-repair", "persistent.sfs"), StringComparison.Ordinal));
+        }
+
         [Fact]
         public void Collect_TwoSavesInOneFolder_TheOtherSavesFilesSurvive()
         {

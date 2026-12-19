@@ -526,12 +526,15 @@ namespace Parsek
         /// <summary>
         /// Copies every top-level <c>*.sfs</c> of <paramref name="saveDir"/> (persistent.sfs and any
         /// quicksave or named save: which file the load read is not known) to
-        /// <c>&lt;name&gt;.pre-switch-link-repair.sfs</c> beside it, through
-        /// <see cref="FileIOUtils.SafeWriteBytes(byte[],string,string,bool)"/>. An existing backup is
-        /// never overwritten, a backup is never itself backed up, and a file
-        /// <paramref name="isParsekTempSave"/> names (Parsek's own temp saves, which the cold-load
-        /// sweep deletes; a copy would outlive them in the Load menu) is left. True when every file
-        /// has a backup; false (one Warn) when the folder is unknown or a copy failed.
+        /// <c>Parsek/Backups/pre-switch-link-repair/&lt;name&gt;.sfs</c>
+        /// (<see cref="RecordingPaths.SwitchLinkRepairBackupsSubdir"/>), through
+        /// <see cref="FileIOUtils.SafeWriteBytes(byte[],string,string,bool)"/>. The folder is under
+        /// <c>Parsek/</c> so stock's Load list, which shows only the top-level saves, does not list the
+        /// copies (owner ruling 2026-12-19). An existing backup is never overwritten, a backup an older
+        /// build left beside the saves (<c>&lt;name&gt;.pre-switch-link-repair.sfs</c>) is never itself
+        /// backed up, and a file <paramref name="isParsekTempSave"/> names (Parsek's own temp saves,
+        /// which the cold-load sweep deletes) is left. True when every file has a backup; false (one
+        /// Warn) when the folder is unknown or a copy failed.
         /// </summary>
         internal static bool BackUpSaveFolder(string saveDir, string source, Func<string, bool> isParsekTempSave = null)
         {
@@ -542,6 +545,7 @@ namespace Parsek
                     $"no save folder '{saveDir ?? "<null>"}'");
                 return false;
             }
+            string backupDir = RecordingPaths.SwitchLinkRepairBackupDirectory(saveDir);
             int written = 0, kept = 0, temp = 0;
             try
             {
@@ -552,12 +556,14 @@ namespace Parsek
                     string name = Path.GetFileNameWithoutExtension(src);
                     if (name.EndsWith(BackupSuffix, StringComparison.OrdinalIgnoreCase)) continue;
                     if (isParsekTempSave != null && isParsekTempSave(Path.GetFileName(src))) { temp++; continue; }
-                    string dst = Path.Combine(saveDir, name + BackupSuffix + ".sfs");
+                    string dst = Path.Combine(backupDir, name + ".sfs");
                     if (File.Exists(dst)) { kept++; continue; }
+                    Directory.CreateDirectory(backupDir);
                     FileIOUtils.SafeWriteBytes(File.ReadAllBytes(src), dst, Tag, flushToDisk: true);
                     written++;
                     ParsekLog.Info(Tag, $"{source ?? "load"}: save backed up before the lost switch link repair: " +
-                        $"'{Path.GetFileName(src)}' -> '{Path.GetFileName(dst)}' in '{saveDir}'");
+                        $"'{Path.GetFileName(src)}' -> '{RecordingPaths.SwitchLinkRepairBackupsSubdir}/{Path.GetFileName(dst)}' " +
+                        $"in '{saveDir}'");
                 }
             }
             catch (Exception ex)
@@ -569,6 +575,145 @@ namespace Parsek
             ParsekLog.Verbose(Tag, $"{source ?? "load"}: save backup before the lost switch link repair: " +
                 $"written={written.ToString(ic)} alreadyThere={kept.ToString(ic)} parsekTempSavesLeft={temp.ToString(ic)}");
             return true;
+        }
+
+        /// <summary>
+        /// Pure: for a top-level file name of the save folder that an older build's backup left beside
+        /// the saves (<c>&lt;name&gt;.pre-switch-link-repair.sfs</c>, or the <c>.loadmeta</c> stock's Load
+        /// list writes for it), the save's own name and the extension; false for any other name.
+        /// </summary>
+        internal static bool TryParseOldBackupFileName(string fileName, out string saveName, out string extension)
+        {
+            saveName = null;
+            extension = null;
+            if (string.IsNullOrEmpty(fileName)) return false;
+            string ext = Path.GetExtension(fileName);
+            if (!string.Equals(ext, ".sfs", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(ext, FileIOUtils.LoadMetaExtension, StringComparison.OrdinalIgnoreCase))
+                return false;
+            string stem = fileName.Substring(0, fileName.Length - ext.Length);
+            if (!stem.EndsWith(BackupSuffix, StringComparison.OrdinalIgnoreCase)) return false;
+            string name = stem.Substring(0, stem.Length - BackupSuffix.Length);
+            if (name.Length == 0) return false;
+            saveName = name;
+            extension = ext;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: the name a moved backup takes in the backup folder: <paramref name="saveName"/> when
+        /// none of <paramref name="extensions"/> is taken there, else <c>&lt;saveName&gt; (2)</c>,
+        /// <c>(3)</c>, ... (one name for the save and its <c>.loadmeta</c>, so they stay a pair).
+        /// Null when no free name is found within <paramref name="maxTries"/>.
+        /// </summary>
+        internal static string FreeBackupName(string saveName, ICollection<string> extensions,
+            Func<string, bool> taken, int maxTries = 1000)
+        {
+            for (int k = 1; k <= maxTries; k++)
+            {
+                string candidate = k == 1 ? saveName : saveName + " (" + k.ToString(CultureInfo.InvariantCulture) + ")";
+                bool free = true;
+                foreach (string ext in extensions)
+                {
+                    if (taken(candidate + ext)) { free = false; break; }
+                }
+                if (free) return candidate;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Moves the backups an older build wrote beside the saves (<c>&lt;name&gt;.pre-switch-link-repair.sfs</c>
+        /// and the <c>.loadmeta</c> stock's Load list wrote for each) into the backup folder as
+        /// <c>&lt;name&gt;.sfs</c> / <c>&lt;name&gt;.loadmeta</c>, so the Load list stops showing them
+        /// (owner ruling 2026-12-19). By rename only: nothing is deleted and nothing is overwritten; a
+        /// name already taken in the backup folder keeps both, the moved pair as <c>&lt;name&gt; (2)</c>.
+        /// Runs on every cold load; once the folder is tidy it finds nothing. One summary line (Info when
+        /// something moved, Warn when a move failed, Verbose when nothing was there). Returns the number
+        /// of files moved.
+        /// </summary>
+        internal static int MoveOldBackupsIntoBackupFolder(string saveDir)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            if (string.IsNullOrEmpty(saveDir) || !Directory.Exists(saveDir))
+            {
+                ParsekLog.Verbose(Tag, $"Old switch link repair backups: no save folder '{saveDir ?? "<null>"}', nothing to move");
+                return 0;
+            }
+            string backupDir = RecordingPaths.SwitchLinkRepairBackupDirectory(saveDir);
+            var groups = new SortedDictionary<string, List<KeyValuePair<string, string>>>(StringComparer.OrdinalIgnoreCase);
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(saveDir, "*", SearchOption.TopDirectoryOnly);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"Old switch link repair backups: could not list '{saveDir}': {ex.GetType().Name}: {ex.Message}");
+                return 0;
+            }
+            Array.Sort(files, StringComparer.Ordinal);
+            foreach (string path in files)
+            {
+                if (!TryParseOldBackupFileName(Path.GetFileName(path), out string saveName, out string ext)) continue;
+                if (!groups.TryGetValue(saveName, out var list))
+                {
+                    list = new List<KeyValuePair<string, string>>();
+                    groups[saveName] = list;
+                }
+                list.Add(new KeyValuePair<string, string>(path, ext));
+            }
+            if (groups.Count == 0)
+            {
+                ParsekLog.Verbose(Tag, $"Old switch link repair backups: none beside the saves in '{saveDir}'");
+                return 0;
+            }
+            try
+            {
+                Directory.CreateDirectory(backupDir);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"Old switch link repair backups: could not create '{backupDir}': " +
+                    $"{ex.GetType().Name}: {ex.Message}; left beside the saves");
+                return 0;
+            }
+            int moved = 0, renamed = 0, failed = 0;
+            foreach (var group in groups)
+            {
+                var exts = new List<string>();
+                foreach (var file in group.Value) exts.Add(file.Value);
+                string target = FreeBackupName(group.Key, exts, n => File.Exists(Path.Combine(backupDir, n)));
+                if (target == null)
+                {
+                    failed += group.Value.Count;
+                    ParsekLog.Warn(Tag, $"Old switch link repair backups: no free name for '{group.Key}' in '{backupDir}'; left beside the saves");
+                    continue;
+                }
+                if (!string.Equals(target, group.Key, StringComparison.Ordinal)) renamed++;
+                foreach (var file in group.Value)
+                {
+                    string dst = Path.Combine(backupDir, target + file.Value);
+                    try
+                    {
+                        // File.Move refuses an existing destination, so nothing is ever overwritten.
+                        File.Move(file.Key, dst);
+                        moved++;
+                    }
+                    catch (Exception ex)
+                    {
+                        failed++;
+                        ParsekLog.Warn(Tag, $"Old switch link repair backups: could not move '{Path.GetFileName(file.Key)}' " +
+                            $"to '{dst}': {ex.GetType().Name}: {ex.Message}");
+                    }
+                }
+            }
+            string summary = $"Old switch link repair backups moved out of the Load list into " +
+                $"'{RecordingPaths.SwitchLinkRepairBackupsSubdir}': saves={groups.Count.ToString(ic)} " +
+                $"files={moved.ToString(ic)} renamedOnClash={renamed.ToString(ic)} failed={failed.ToString(ic)} in '{saveDir}'";
+            if (failed > 0) ParsekLog.Warn(Tag, summary);
+            else ParsekLog.Info(Tag, summary);
+            return moved;
         }
     }
 }

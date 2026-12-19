@@ -58,11 +58,11 @@ more become one summary row; a dry source delivers nothing; a paused route owes 
 | T1.4 | Plan step 4: Route History summary rows in the pure `RouteHistoryBuilder` (threshold 3, wording, multi-stop per stop). Stacked on T1.3, which also edits `RouteHistoryBuilder`; the summary reads the expanded runs. | T1.3 | not started |
 | T1.5 | Plan step 5, the rest of the lanes: new IR-6b (roomy destination, N computed before the first flight, one summary row), a multi-stop warp lane on `rover-relay-c` (RVR-22 host), a lane for R7 (Parsek's own time jump delivers like a warp), re-read IR-5, H34, H77. Flown before T3.2a, which re-pins the same host. Then todo A1 closed. | T1.2b to T1.4 | not started |
 | T1.6 | A2 at warp (todo A2: "under A1 the same check at warp"): the cargo of each caught-up run lands at its run's instant; an xUnit over the queue plus one lane reading after a warp. | T1.2b | not started |
-| T1.7 | `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`, owned by the solver thread; F1's descent-trigger path is enabled once it is fixed (one small PR here). | the solver thread | open, asked for |
+| T1.7 | `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`, owned by the solver thread; F1's descent-trigger path is enabled once it is fixed (one small PR here). | the solver thread | fixed 2026-12-19 on branch `claude/reaim-turn-provider-1797695123`, which also lifts the refusal |
 
-Known gaps carried into the tasks: the descent-trigger path of plan 4.1 is refused (window owed,
-instant falls back to the tick UT, one Info line naming the todo) until
-`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` is fixed (solver thread); units with hold arguments also use
+Known gaps carried into the tasks: the descent-trigger path of plan 4.1 was refused until
+`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` was fixed (fixed 2026-12-19, refusal lifted on the same
+branch, T1.7); units with hold arguments also use
 bisection, and `TryComputeSecondsToNextDockCrossing` may share that gap (T1.2 checks it). A
 catch-up lane should use the rails warp, not the forward jump, until
 `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` (T6.3, built 2026-12-19) is seen fixed in game.
@@ -87,7 +87,7 @@ resolve must be ignored, not reject the rendezvous.
 |---|---|---|---|
 | T2.0 | Plan rev 2 with the review's P1, P2 and step split; characterization cells (both LSD-5 shapes, destination docked earlier in the tree, a non-focus anchor that fails to resolve). Cloud work. | nothing | DONE on branch `claude/route-destination-lock-step0-r` (PR #3317) (plan rev 2, `RouteDestinationLockTests` 7 cells green), not merged |
 | T2.0c | Read the `_1815` `ExtractConstraints` reject reason in LSD-5's archived log (results archive on the owner's PC: a PC session, not a cloud agent). | a PC turn | not started |
-| T2.0b | A test-command seam that moves a non-active station, and LSD-5 re-aimed to use it (closes `LSD5-SEPRATRON-NO-PUSH`, unblocks B1 and B2). | nothing | not started |
+| T2.0b | A test-command seam that moves a non-active station, and LSD-5 re-aimed to use it (closes `LSD5-SEPRATRON-NO-PUSH`, unblocks B1 and B2). | nothing | done 2026-12-19: PR #3319, LSD-5 green `2026-12-19_1702` |
 | T2.1a | Route names its destination to the backing mission (runtime fields, nothing saved); the extraction and the lock consider only that station; lock by dock UT including an in-tree destination; the reading and the hold on a moved destination. Check that W1's station-visit exclusion keys on the dock the lock chose (lock plan section 8). Fly the hold half of a new lane LSD-6 only: the timing half waits for T2.2, which replaces the fixed-cadence path. | W1 orbit-arrival PR merged (both edit `MissionLoopUnitBuilder.cs`); owner answers to Q1, Q2, Q4 | not started |
 | T2.1b | The ` lock=` field of `FormatReading` in its own commit (six captures and committed LSD patterns change). | T2.1a | not started |
 | T2.2 | A lone locked station builds a station-locked schedule; the approach plan uses the destination's dock (carry the dock's branch point id on `StationLockResult`); launch commitment. Fly LSD-6 timing and B6 together. | T2.1a | not started |
@@ -131,7 +131,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | Task | Content | Waits on | State |
 |---|---|---|---|
 | ~~T4.1~~ | Todo D1: Fable final review of the whole trim build (`plan-route-loop-start-choice.md` R8 / Step F); fixes it finds become tasks here; it also settles the trim plan's two open points (its section 3: the PadAlignLaunch day snap, a Default-start END at a pickup-only stop). | nothing | done: the review ran 2026-12-19; its findings are T4.1a to T4.1d and T4.5 below, the day snap moved under F2 (T4.1e); how an untrimmed route picks its end (the pickup-only END) stays an owner question, untouched by T4.1b |
-| T4.1a | Converter output delivered free: cargo a transport's converter made from an input it carried is delivered with no charge for the input. Owner card asked 2026-12-19; recommended: charge the converted input. | the owner's answer | owner question |
+| ~~T4.1a~~ | Converter output delivered free: cargo a transport's converter made from an input it carried is delivered with no charge for the input. Owner card 2026-12-19: "Charge the converted input". Todo D12. | nothing | done 2026-12-19, branch `claude/route-converter-input-charge`: the input a converter used is charged to the route's depot (start depot on a stop start), a harvest origin or mining start that did not mine it is refused; only inputs of converters that make route cargo count (a fuel cell's fuel never does), and flights recorded before the build are not charged |
 | ~~T4.1b~~ | Review D-2: a row's start probe ended at the flight's last stop and the selection refused on it whatever end was ticked (a stop or mining start before a last stop that only loads). Todo D8. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 | ~~T4.1c~~ | Review D-3 (Apply live on a choice that settles to the current trim, writing a history row) and D-4 (the last hold kept across a trim). Todo D9, D10. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 | T4.1d | The trim plan's T3 dry build of the loop unit in `Preview` for non-Default choices (`plan-route-loop-start-choice.md` section 3), never built: a trim whose loop unit cannot be built (an inter-body route starting in a parking orbit) is not refused by the preview. | nothing | not built |
@@ -162,7 +162,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.0c | fixture | Record a station stay of several orbits for T3.3 | a PC turn |
 | T5.0d | fixture | Record an interplanetary flight with a docked stop for T3.4 | a PC turn |
 | T5.0e | fixture | Record a pad-launched miner under Parsek for T5.11 | a PC turn |
-| T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold) | T2.0b |
+| T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold): DONE 2026-12-19 `2026-12-19_1702` | T2.0b |
 | T5.2 | B2 | A station route that holds when either station moves and resumes when it is back | T2.0b, T2.1a |
 | T5.3 | B3 | A route ended at an earlier stop (end-only trim) | nothing |
 | T5.4 | B4 | The Trim window's own Apply pressed by the seam (if it needs a new seam op, it touches `TestCommands/` and the hlib verb sets like T2.0b: merge one after the other) | nothing |

@@ -1159,6 +1159,47 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the UT a Dock / Board merge branches at. The instant the stopped recorder
+        /// stopped (<paramref name="recorderStopUT"/>, the clock read at the board / dock), else
+        /// the live clock, never before the recorder's last trajectory sample. The last sample
+        /// alone is not the merge instant: adaptive sampling skips a vessel that does not move
+        /// (a kerbal standing at the hatch), so it can be seconds old, while the merge partner's
+        /// background recording, the merged child and the stopped recording's own closing
+        /// section all read the live clock. Every split (EVA, undock, decouple) branches at the
+        /// live clock too. <paramref name="source"/> names the input used: <c>stop</c>,
+        /// <c>live</c> or <c>last-sample</c>.
+        /// </summary>
+        internal static double ResolveMergeBranchUT(
+            double recorderStopUT, double lastCapturedPointUT, double liveUT, out string source)
+        {
+            double ut;
+            if (!double.IsNaN(recorderStopUT) && !double.IsInfinity(recorderStopUT))
+            {
+                ut = recorderStopUT;
+                source = "stop";
+            }
+            else if (!double.IsNaN(liveUT) && !double.IsInfinity(liveUT))
+            {
+                ut = liveUT;
+                source = "live";
+            }
+            else
+            {
+                ut = lastCapturedPointUT;
+                source = "last-sample";
+                return ut;
+            }
+
+            if (!double.IsNaN(lastCapturedPointUT) && !double.IsInfinity(lastCapturedPointUT)
+                && lastCapturedPointUT > ut)
+            {
+                ut = lastCapturedPointUT;
+                source = "last-sample";
+            }
+            return ut;
+        }
+
+        /// <summary>
         /// Pure data-model method: creates the BranchPoint and one child Recording object
         /// for a vessel merge (dock or board). Testable without Unity.
         /// Takes a list of parent recording IDs (1 for foreign vessel merge, 2 for two-tree merge)

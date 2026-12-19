@@ -243,7 +243,19 @@ namespace Parsek
         {
             public string ChildRecordingId;
             public double ChildStartUT;
+            /// <summary>The branch point is a Dock / Board merge: every parent of a merge
+            /// ends at it by construction, so the end-vs-child-start check does not apply
+            /// (<see cref="ResolveSplitHandoffUT"/>).</summary>
+            public bool AtMerge;
         }
+
+        /// <summary>
+        /// <c>treeId \n branchPointId</c> of every Dock / Board branch point in the committed
+        /// trees (<see cref="MergeBranchPointKey"/>), read by <see cref="CollectSplitHandoffs"/>.
+        /// Built in <see cref="PrePass"/>, cleared in <see cref="Reset"/>.
+        /// </summary>
+        private readonly HashSet<string> mergeBranchPointKeys =
+            new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
         /// A Dock / Board branch point (any tree) whose target is a recorded vessel, or an
@@ -694,6 +706,7 @@ namespace Parsek
             recoveryClosures.Clear();
             splitHandoffs.Clear();
             splitBranchPointsByParent.Clear();
+            mergeBranchPointKeys.Clear();
             splitChainStartByRecording.Clear();
             dockClaims.Clear();
             rowKerbalsByRecording.Clear();

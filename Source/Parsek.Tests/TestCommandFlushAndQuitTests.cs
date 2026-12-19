@@ -101,6 +101,8 @@ namespace Parsek.Tests
         [InlineData("CheatTeleport", true)]
         // MenusKey stores a setting (bind) and presses a key stock also reads (press).
         [InlineData("MenusKey", true)]
+        // SetVesselOrbit moves a vessel onto another orbit.
+        [InlineData("SetVesselOrbit", true)]
         // PartParitySweep spawns and removes vessels.
         [InlineData("PartParitySweep", true)]
         public void IsStateMutatingVerb_ClassifiesTheSeamVerbs(string verb, bool expected)

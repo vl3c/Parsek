@@ -61,6 +61,7 @@ namespace Parsek
 
             spec.VesselName = vesselNode.GetValue("name") ?? "";
             spec.VesselTypeName = vesselNode.GetValue("type");
+            spec.RootPartPid = RootPartDecouple.ReadSnapshotRootPartPid(vesselNode);
             ConfigNode[] parts = vesselNode.GetNodes("PART");
             for (int p = 0; p < parts.Length; p++)
             {

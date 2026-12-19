@@ -326,8 +326,8 @@ mark T open (`MergeState`), a write the owner's exception does not cover; it sta
 When the offer closes, the load-time sweep and `RewindPointReaper.ReapOrphanedRPs` unlist the rewind
 point on the same load (the reaper only removes the point from `REWIND_POINTS` and the slot list).
 Its quicksave file is deleted later by `ParsekFileCollector`, and only once no save file in the save
-folder (`*.sfs`, `Backup/*.sfs`) names the point; the backup of section 7.1 names it, so the file
-stays as long as the backup does.
+folder (`*.sfs`, `Backup/*.sfs`, `Parsek/Backups/pre-switch-link-repair/*.sfs`) names the point; the
+backup of section 7.1 names it, so the file stays as long as the backup does.
 
 ### 7.1 The backup (owner: "Save backed up first")
 
@@ -336,11 +336,27 @@ and any quicksave or named save: Parsek cannot tell which file the load read) ex
 temp saves (`parsek_rw_*`, `Parsek_Rewind_*`, `Parsek_TempRP_*`, the names the cold-load sweep
 deletes, `ParsekScenario.IsStaleParsekTempSaveFileName`; a copy would outlive them in the Load menu)
 is copied to
-`<name>.pre-switch-link-repair.sfs` beside it, with `FileIOUtils.SafeWriteBytes` (temp file and
-rename). An existing backup is never overwritten, a backup file is never itself backed up, and a load
-that repairs nothing copies nothing. One Info line names each file written and the folder. The backup
-is a save file of the folder, so the stock load dialog lists it and the file collector keeps every
-recording and rewind point file it names.
+`Parsek/Backups/pre-switch-link-repair/<name>.sfs` (`RecordingPaths.SwitchLinkRepairBackupsSubdir`),
+with `FileIOUtils.SafeWriteBytes` (temp file and rename). An existing backup is never overwritten, a
+backup file is never itself backed up, and a load that repairs nothing copies nothing. One Info line
+names each file written and the folder.
+
+Where the copies live (owner ruling 2026-12-19, todo SWITCH-LINK-REPAIR-BACKUPS-IN-LOAD-LIST): the
+first build wrote them beside the saves as `<name>.pre-switch-link-repair.sfs`, so stock's Load list
+showed one extra row per save (37 in the owner's Steam career) and stock wrote a `.loadmeta` for each.
+The owner, asked whether to move them into a subfolder: "yes, i don't think i will actually use them".
+The folder is under `Parsek/`, which the Load list does not show (it lists the top-level saves only).
+Every cold load (`ParsekScenario.LoadExternalFiles`) moves such old backups and their `.loadmeta` into
+the folder under the save's own name (`LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder`): by
+rename only, never a delete and never over an existing file; a name already taken keeps both, the
+`.sfs` and its `.loadmeta` taking one free name `<name> (2)` together; one summary line.
+
+The file collector still reads the folder's `*.sfs` as referrers (`ParsekFileCollector.ListReferrers`),
+so it keeps every recording, version and rewind point file a backup names, and a backup copied back
+into the save folder loads whole. Not counting them would let the next collection quarantine and then
+delete the files only a backup names, which empties the backup of what it exists to restore; the cost
+is that those files stay while the backup does, as they did when the backups sat beside the saves.
+Deleting the folder lets them go.
 
 ## 8. HEAD-KEEPS-SWITCH-LINK-OF-LATER-PIECE (rows before version 4)
 

@@ -98,6 +98,8 @@ namespace Parsek.Logistics
                     return "The route already starts at that stop.";
                 case "no-delivery-after-clamp":
                     return "Nothing taken on after the start is delivered later.";
+                case "converted-input-not-mined":
+                    return "A converter on the way uses cargo that was not mined on this flight.";
                 case "every-stop-is-origin":
                     return "Every later stop is the starting depot itself.";
                 case "end-not-after-start":

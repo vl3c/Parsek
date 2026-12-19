@@ -142,6 +142,7 @@ namespace Parsek
             Vessel recordedVessel = null, bool sampleFinalPhysicsPoint = false)
         {
             double stopUT = ReadStopUT();
+            LastStopUT = stopUT;
 
             // Before the stop changes any state: the figures the game holds now are this
             // recording's end.
@@ -624,6 +625,7 @@ namespace Parsek
             }
 
             IsRecording = true;
+            LastStopUT = double.NaN;
             RemoveDeltaVStopSnapshotForResume();
 
             // Undo orphaned terminal events added by FinalizeRecordingState (#255).

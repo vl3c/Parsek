@@ -43,7 +43,7 @@ KSP fires `GameEvents.onPartUndock(undockedPart)` where `undockedPart` is the do
 **Verified KSP event contract (decompiled `Part.Undock(DockedVesselInfo)`, KSP 1.12.5).** Inside one `Part.Undock()` call, in order:
 
 1. `GameEvents.onPartUndock.Fire(this)`: fired FIRST, exactly once, before any split work. The part still belongs to the combined vessel, so `undockedPart.vessel.persistentId == mergedPid` here. This is the only `onPartUndock.Fire` in the method; do not expect a second one.
-2. `attachJoint.DestroyJoint()`: synchronous; this is where the docking-port `onPartJointBreak` fires (consumed by `recorder.ConsumePendingJointBreakCheck()` so the within-segment PartDestroyed fallback does not also process the split).
+2. `attachJoint.DestroyJoint()`: synchronous; this is where the docking-port `onPartJointBreak` fires (consumed by `recorder.ConsumePendingJointBreakCheck()` so the within-segment PartDestroyed fallback does not also process the split). The same undock also releases autostrut joints whose child is the vessel's root part, which fire `onPartJointBreak` with force 0; both recorders skip a break on the root part, so it never names the split cause (a root break arriving first once made an undock read as DECOUPLE).
 3. The split: a new `Vessel` is created (`AddComponent<Vessel>()`, fresh `Guid`), parts are reparented and removed from the old vessel.
 4. `GameEvents.onVesselsUndocking.Fire(oldVessel, vessel)`: fired LAST, **unconditionally on every code path** (both the `newVesselInfo == null` branch and the `newVesselInfo != null` / sub-assembly / EVA branch converge on this single `Fire` immediately before `return`). `oldVessel` keeps the merged PID; `vessel` is the freshly split-off half with its final new PID.
 
@@ -314,7 +314,7 @@ KSP fires `onPartCouple` with `data.from.vessel.pid=2167625385`, `data.to.vessel
 
 Next frame, `HandleTreeDockMerge` runs:
 
-6. `CreateMergeBranch(BranchPointType.Dock, mergedPid=3965530352, activeParentId=430d3a0d, bgParentId=null, mergeUT=118.06, ...)`.
+6. `CreateMergeBranch(BranchPointType.Dock, mergedPid=3965530352, activeParentId=430d3a0d, bgParentId=null, mergeUT=118.06, ...)`. The merge UT is the instant the recorder stopped in step 4 (`FlightRecorder.LastStopUT` through `ParsekFlight.ResolveMergeBranchUT`, never before its last sample), not its last trajectory sample, which adaptive sampling can leave seconds older (todo BOARD-POINT-AT-STALE-SAMPLE); a Board merge reads it the same way.
 7. Merged-vessel snapshot captured: 28 parts, `LiquidFuel = 400/800` (both tanks now on the merged vessel).
 8. `mergedChild = Recording 5b385a6f`, `VesselPersistentId=3965530352`, `ParentBranchPointId=BP(40c3ad0d)`, `VesselSnapshot = mergedSnapshot.CreateCopy()`.
 9. Route window built: `endpointPreCoupleSnapshot = pendingDockPartnerSnapshot`, so `DockEndpointResources` extracts from the partner's pre-dock state → `LiquidFuel = 200/400` (correct!). Window appended to `5b385a6f.RouteConnectionWindows`.
