@@ -52,7 +52,8 @@ The owner's process rules for this work, each with its date (from the project th
   launches Fable itself, `.claude/CLAUDE.md`).
 - Every PR gets a review by a clean-context Opus agent (2026-12-12 14:21Z).
 - Test flights before merge (2026-12-11), and a lane for every section B item (C6, 2026-12-16).
-- While a question waits on the owner, a Fable agent gives a second opinion on the recommended
+- While a question waits on the owner, a Fable agent gives a second opinion (the owner's project
+  rule, which overrides `.claude/CLAUDE.md`'s "no agent names fable" for this) on the recommended
   answer (2026-12-12 08:44Z); "lets fix things the right way, no risks, no bugs" (2026-12-18
   13:30Z); a Fable second opinion before implementing (2026-12-18 23:16Z).
 - Open questions go to the owner as an interview of decision cards, one gameplay situation each,
@@ -174,8 +175,9 @@ lane is B13), `CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE`, `ROUTE-DELETED-MID-CYCLE
 Lanes: `docs/dev/autotest-status.md` is the status authority. Route lanes are the RVR, IR, MINE,
 LSD, RS, RDK and AST rows, GUI-25 / GUI-26, and RCN-1, RSF-1, SSC-1, H57, H58, H59, H76, V18T,
 V26T, V27M, LX-1, LX-2 and MC-6. Not green today: LSD-5 (red on `LSD5-SEPRATRON-NO-PUSH`), V18T
-(re-aimed 2026-12-13, not re-flown), GUI-25 (probe changed 2026-12-12, not re-flown), GUI-26
-(reshaped 2026-12-12, not re-flown).
+(re-aimed 2026-12-13, not re-flown), GUI-26
+(reshaped 2026-12-12, not re-flown). GUI-25 was re-flown green on 2026-12-18 (PR #3311 body,
+"Green re-flights"); its `autotest-status.md` row still says not re-flown and is owed an update.
 
 ## 5. Owner rulings, one line each
 
