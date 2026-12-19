@@ -479,7 +479,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>The committed direct dock (interbody-route-recorded, Duna Supply 1 to the
-        /// Duna depot after a 4-revolution parking orbit) with its station live: no station hold
+        /// Duna depot after a 5-revolution parking orbit) with its station live: no station hold
         /// (the loiter is cut), so it keeps today's trigger on the geometric shift.</summary>
         [Fact]
         public void InterbodyRoute_CommittedDirectDock_KeepsTodaysTrigger()
