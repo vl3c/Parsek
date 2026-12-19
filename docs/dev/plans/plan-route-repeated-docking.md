@@ -1,15 +1,18 @@
 # Plan: repeated docking at one supply route stop (todo ROUTES-FINISH-1-0-6 item A7)
 
-Status 2026-12-18: PRs 0, 1, 2, 2b, 3 and 4 DONE, merged as PR #3297 (branch
-`claude/project-thread-5g96ul-route-visits`; not flown; as built: `docs/parsek-logistics-supply-routes-design.md` 5.5.1).
-PR 6 DONE as PR #3296 (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY; the default depot origin pays the
-clamp's draw over every stop, read over the visits; its lane is owed). PR 5 (the fixture
-`bdock-redock-transfer-recorded` and its two lanes) is OWED and needs the PC. Found while building PR 6
+Status 2026-12-19 (main 12cd82b): PRs 0, 1, 2, 2b, 3 and 4 DONE, merged as PR #3297 (as built:
+`docs/parsek-logistics-supply-routes-design.md` 5.5.1). PR 6 DONE as PR #3296 (todo
+ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY; the default depot origin pays the clamp's draw over every stop,
+read over the visits; its lane is owed, todo ROUTES-FINISH-1-0-6 B12: no fixture has a depot and two
+delivering stations). PR 5 DONE as PR #3311, flown green on the PC on 2026-12-18: the fixture
+`bdock-redock-transfer-recorded` from RDK-0 `2026-12-18_2039`, RDK-1 `2026-12-18_2053` and RDK-2
+`2026-12-18_2008` (as built: Ore 75 / 30 on `station-pair-lko`, net 45; see PR 5 below). Index:
+`docs/dev/supply-routes-index.md`. Found while building PR 6
 (filed by #3296): ROUTE-VISIT-ORIGIN-REDOCK-SPAN (a mid-tree depot origin with two docks builds no
 route) and ROUTE-VISIT-EARLY-DOCK-RENDER (a skipped dock before the first stop may not render like a
 middle stop).
 Not built from this plan: the fold of a re-dock into a START-DOCKED (M1) origin (it stays a stop at
-the depot, as before), and D6 (still untraced). Written as analysis and plan, rev 1, 2026-12-17. The four owner questions were answered on
+the depot, as before), and D6 (traced, the decision is open: see PR 5 and later below). Written as analysis and plan, rev 1, 2026-12-17. The four owner questions were answered on
 2026-12-17 (section 7). The analysis was read on main `b7fad44`; nothing in it was run (see the
 evidence tags). A line number below is that commit's.
 
@@ -539,8 +542,8 @@ probes, part adoption, station timing, split rules, the ledger (routes write no 
 
 ## 6. Build plan
 
-Small PRs, each with its tests. Status 2026-12-18: PRs 0, 1, 2, 2b, 3 and 4 DONE (#3297), PR 6 DONE
-(#3296), PR 5 OWED (PC), D6 open.
+Small PRs, each with its tests. Status 2026-12-19: PRs 0, 1, 2, 2b, 3 and 4 DONE (#3297), PR 6 DONE
+(#3296, lane owed), PR 5 DONE (#3311, flown green 2026-12-18), D6 open as a decision.
 
 PR 0 (DONE, #3297). Tests only, no behaviour change.
 - Characterization tests for today's behaviour at one vessel: 2.a (two stops), 2.c (refusal),
@@ -573,7 +576,13 @@ PR 4 (DONE, #3297; D3 fixed). The middle-visit station render and the transporte
 tree shape `RouteTrimRedockStartDepotTests` already builds; an in-game or lane check of the map
 geometry dump that no second station is drawn.
 
-PR 5 (OWED, needs the PC). Fixture and lane. Record `bdock-redock-transfer-recorded`: mission = SD-1's `d5_redock`
+PR 5 (DONE, #3311, flown green 2026-12-18). As built, the plan's LiquidFuel +100 / -40 became
+Ore 75 / 30 on LSD-5's host `station-pair-lko`, net 45: `RDK-0-redock-transfer-record` recorded the
+fixture (`2026-12-18_2039`, harvested at once: ten recordings, three docks), `RDK-1-redock-route-net-delivery`
+gated one stop with `netDelivery=[Ore:45]`, the run ending at the first dock and a Send of 45
+(`2026-12-18_2053`), `RDK-2-redock-bounce-route-offered` gated the bounce (one stop of 75, a Send of 75,
+`2026-12-18_2008`); the two negatives are xUnit `RouteVisitsFixtureTests` over the committed fixtures.
+The plan as written: Fixture and lane. Record `bdock-redock-transfer-recorded`: mission = SD-1's `d5_redock`
 plus `bdock_dock_transfer`'s transfer steps (dock, +100 LiquidFuel, undock, re-dock, -40, undock).
 Lane 1: create the route, assert one stop, net 60, run ends at the first dock, a Send once
 delivers 60. Lane 2 (bounce): dock with no transfer, undock, re-dock, transfer; assert the route
@@ -592,7 +601,10 @@ that the mid-tree origin exemption still holds (a parked empty ORIGIN window is 
 dropped visit), and that an empty visit BETWEEN two visits at one vessel does not let those two
 fold (another vessel's dock lies between; the fold rule reads the windows before the drop).
 
-Later, after its characterization test: D6.
+Later: D6, as a decision. The trace exists: `RouteAnalysisEngineTests.RepeatedDocks.cs`
+`RD_RoleFlippedRedock_StaysASecondStop` pins that a re-dock flown from the station half is eligible
+and becomes a second stop whose endpoint is the transport ship's own pid. Open: is a stop at the
+transport ship itself correct, or should the flipped window map into its visit by part set?
 
 Coordination: the instant-docks step 1a reader lives on an unmerged branch
 (`claude/project-thread-y3qgsm`); whoever resumes it reads visits, not windows, as stays. The warp
@@ -603,7 +615,7 @@ Docs to change with the code: `docs/parsek-logistics-supply-routes-design.md` 5.
 windows fail validation), 10.13 (per-stop amounts become per-visit), 19.4 M4a (run end, middle-stop
 render); `docs/dev/plans/plan-route-loop-start-choice.md` (R15 rows, R7 at a visit);
 `docs/dev/plans/plan-route-instant-docks.md` section 7 step 1a (a stay is a visit);
-`docs/dev/supply-routes-index.md` section 5 and `docs/dev/todo-and-known-bugs.md` A7 (status, and
+`docs/dev/supply-routes-index.md` section 7 ("Owner notes not yet analysed") and `docs/dev/todo-and-known-bugs.md` A7 (status, and
 new entries for D2, D3, D6); `docs/dev/dock-undock-recording-structure.md` (one paragraph: windows
 are per dock, visits are derived); `docs/dev/autotest-status.md` for the lanes; `CHANGELOG.md`.
 
@@ -661,10 +673,10 @@ back to the owner in the thread on 2026-12-17; no objection so far.
   cannot be skipped is replayed as recorded (O9).
 - A route start still needs an undock (R7); the Trim window lists journey legs with grey docked
   rows (R15); a route delivers only cargo taken on after its start (R2)
-  (`docs/dev/supply-routes-index.md:105-111`).
+  (`docs/dev/supply-routes-index.md` section 5, "Trim").
 - Each stop gets its recorded amount; room is checked once, at dispatch (owner ruling 2026-10-25,
   design 10.13). Under visits "stop" reads "visit"; the ruling's meaning is unchanged.
-- No crew, one route per flight, no ElectricCharge, no money (index C4, line 121).
+- No crew, one route per flight, no ElectricCharge, no money (index section 5, "1.0.6 scope", C4).
 - Ports and claw only; a decoupler never ends a cargo window (design 19.2.2).
 - No new windows, dialogs or panels (CLAUDE.md hard rule); the Trim window exception covers its
   own rows and wording.

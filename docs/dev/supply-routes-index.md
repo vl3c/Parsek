@@ -4,7 +4,12 @@ Start here for anything about supply routes (Logistics). This page only points: 
 plans and todo entries it names are the authority for what they say. Each ruling below is one line
 with a link to where it is written in full.
 
-Last verified: 2026-12-18 against main 295080b, written as if PR #3296 (depot debit over every stop) has merged.
+How this page is kept (owner choice 2026-12-17, decision card 16:12Z, "New index page in the
+repo"): this is the one index for supply routes; every new route doc, plan, owner ruling or
+handoff gets a line here in the same change that adds it.
+
+Last verified: 2026-12-19 against main 12cd82b (route docs audit; its working notes are in the
+project files, `routes-audit-2026-12-19/`, outside git).
 
 ## 1. Where things stand
 
@@ -14,90 +19,167 @@ Last verified: 2026-12-18 against main 295080b, written as if PR #3296 (depot de
   modules, the multi-stop fixes.
 - 1.0.6 is the "finish and prove routes" release. The one work list is todo
   `ROUTES-FINISH-1-0-6` (`docs/dev/todo-and-known-bugs.md`): section A rulings, section B features
-  never proven in game (each owes a test lane), section C the owner's decisions.
-- Built in the owner's other account, not in this project's threads (owner 2026-12-16): the warp
-  catch-up (A1), instant docks (A4), and the two postponed trim features (C5: cutting waiting time
-  out of a loop, routes that qualify only once trimmed).
-- Not started: two-station routes locked to the destination (C3), the test lanes of section B.
-- Built 2026-12-18, not flown: repeated docks at one stop folded into one stop (A7; plan
-  `plan-route-repeated-docking.md` PRs 0 to 4, PR #3297; PR 5, the fixture
-  `bdock-redock-transfer-recorded` and two lanes, needs the PC).
+  never proven in game (each owes a test lane), section C the owner's decisions, section D owed
+  reviews and cleanups.
+- On 2026-12-16 the owner set the warp catch-up (A1), instant docks (A4) and the two postponed trim
+  features (C5: cutting waiting time out of a loop, routes that qualify only once trimmed) to be
+  built from the owner's other account. None of it is built: the warp plan's rev 2 is not started,
+  instant docks step 1a is only on an unmerged branch, C5 has no plan. On 2026-12-19 the owner
+  asked for route work to start in this project ("lets start the work related to routes, per our
+  plans"); who builds what is waiting on the owner's decision card.
+- Not started: two-station routes locked to the destination (C3, decided, no plan). Section B: B1
+  (LSD-5) is flown and red on its own push; the other B lanes are not started.
+- Built and flown green 2026-12-18: repeated docks at one stop folded into one stop (A7; PR #3297,
+  plan `plan-route-repeated-docking.md` PRs 0 to 4; PR 5 is #3311: the fixture
+  `bdock-redock-transfer-recorded` from RDK-0 `2026-12-18_2039`, RDK-1 `2026-12-18_2053` and RDK-2
+  `2026-12-18_2008`, all PASS).
 - Fixed 2026-12-18, not flown: a depot route with several stops pays the depot for every stop's
-  cargo, not only the first stop's (`ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY`, plan PR 6, PR #3296; its
-  lane is owed).
-- Fixed 2026-12-18, not flown: a Parsek time jump in low orbit no longer turns a loaded station's
-  orbit, which held station routes (`ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP`, PR #3298); LSD-5
-  (B1) owes a re-flight.
+  cargo, not only the first stop's (`ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY`, plan PR 6, PR #3296). Its
+  lane (B12) needs a fixture with a depot and two delivering stations, which no committed fixture
+  has (`station-pair-lko` has two stations only); #3311 did not build it, though its title names it.
+- Fixed 2026-12-18: a Parsek time jump in low orbit no longer turns a loaded station's orbit, which
+  held station routes (`ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP`, PR #3298). LSD-5 (B1) was
+  re-flown twice (`2026-12-18_1815`, `_1933`): the time jump fix is shown in game, and the lane is
+  red on `LSD5-SEPRATRON-NO-PUSH` (Station A's Sepratron burns but the station does not move), so
+  the origin hold is still not seen in game.
 
-## 2. Documents
+## 2. How route work is run
+
+The owner's process rules for this work, each with its date (from the project threads):
+
+- Opus agents implement; a Fable session the owner opens plans, supervises and does the final
+  review (owner 2026-12-12 14:21Z for the trim build, 2026-12-13 19:43Z for instant docks; no agent
+  launches Fable itself, `.claude/CLAUDE.md`).
+- Every PR gets a review by a clean-context Opus agent (2026-12-12 14:21Z).
+- Test flights before merge (2026-12-11), and a lane for every section B item (C6, 2026-12-16).
+- While a question waits on the owner, a Fable agent gives a second opinion (the owner's project
+  rule, which overrides `.claude/CLAUDE.md`'s "no agent names fable" for this) on the recommended
+  answer (2026-12-12 08:44Z); "lets fix things the right way, no risks, no bugs" (2026-12-18
+  13:30Z); a Fable second opinion before implementing (2026-12-18 23:16Z).
+- Open questions go to the owner as an interview of decision cards, one gameplay situation each,
+  and the answers are written into the plan or the handoff (2026-12-12 22:13Z, 2026-12-17 17:08Z).
+- After each route fix, update the route docs and the future-work plans (2026-12-18 15:06Z), and
+  "clearly cross out done items in the todo" (2026-12-18 15:07Z).
+
+## 3. Documents
 
 Design and player docs:
 
 - `docs/parsek-logistics-supply-routes-design.md`: the design. Section 0 (routes on Missions) and
-  19 (provenance model, milestones) are authoritative; 5.5.1 several docks at one vessel are one
-  stop; 5.6 is the player story of trimming; 6.5 what a depot origin pays; 6.8 the trim as built;
-  7.2 the station holds and the time jump; 10.7 (warp) is replaced by the warp catch-up plan when that
-  is built. PDF: `docs/pdf/parsek-logistics-supply-routes-design.pdf`.
+  19 (provenance model, milestones) are authoritative; 5.3 validation and one route per flight;
+  5.5.1 several docks at one vessel are one stop; 5.6 is the player story of trimming; 6.5 what a
+  depot origin pays; 6.6 pause, Activate, Send, cancel; 6.7 hold rows; 6.8 the trim as built; 7.1
+  endpoint resolution (100 m radius, adopted endpoint parts); 7.2 the station holds, the time jump
+  and the planned destination lock (C3); 10.1 a lost surface destination; 10.6 rewind and why
+  routes carry no money; 10.7 (warp) is replaced by the warp catch-up plan when that is built.
+  PDF: `docs/pdf/parsek-logistics-supply-routes-design.pdf` (rebuild owed, todo D4).
+- `docs/dev/design-mission-phasing-alignment.md` 5.5 to 5.9: the live station lock, the owner's
+  looped docking decisions, the live approach, the loop stop and the route hold (numbers and
+  messages).
+- `docs/parsek-ghost-trajectory-rendering-design.md` 7.10.1: the looped station dock as drawn.
 - `docs/parsek-missions-design.md` 6.1 / 7.3: the route span floor and member clip.
 - `docs/dev/design-logistics-claw-producer.md`: the claw as a connection.
-- `docs/dev/design-gui-inventory.md` 3.6-3.7 and the 2026-12-12 change notes: the Logistics window,
-  Route History, Trim window, depot configuration confirm.
+- `docs/dev/dock-undock-recording-structure.md` 6.6: windows are per dock, visits (stops) are
+  derived.
+- `docs/dev/design-gui-inventory.md` 3.6, 3.7 and 3.7c and the 2026-12-12 change notes: the
+  Logistics window, Route History, Trim window, depot configuration confirm.
 - `docs/user-guide.md`, section "Logistics (Supply Routes)" and "Trimming a route".
+- `docs/roadmap.md`: Phase 13 and the 1.0.6 paragraph.
 - `.claude/CLAUDE.md`, "Hard rules": the UI exceptions for the Route History window, the Trim
   window and the depot configuration confirm.
+- `docs/dev/plans/launch-site-mod-support-priority.md` section 1: a launch site on another world
+  as a cargo source (ruling below; not built).
 
 Plans:
 
 | Plan | Status |
 | --- | --- |
-| `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered, NOT built (owner's other account); status note 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix). Todo A1. |
-| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the owner says go. Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged; status note 2026-12-18: its reader must read stops as visits (A7). Todo `ROUTE-DOCKED-TIME-IN-RUN`. |
-| `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers moved to `ROUTES-FINISH-1-0-6` B1, B4, B11. Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
-| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), analysis and plan, the owner's four answers in its section 7. PRs 0 to 4 MERGED 2026-12-18 (#3297), PR 6 (depot debit) #3296, not flown; PR 5 (fixture and lanes) owed on the PC; D6 open. Todo A7. |
-| none yet | C3 two-station routes locked to the destination; the section B lanes. |
+| `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered, NOT built. Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
+| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED. Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged, unreviewed, 77 commits behind main on 2026-12-19 (a merge conflicts in the plan, add / add, and the todo only). Owed: a Fable review and a clean review of 3fdfcaa, then a PR from the PC (todo D2). Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
+| `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B1, B4, B11, the final review (D1) and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
+| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 is an open decision (the trace exists). Todo A7. |
+| none yet | C3 two-station routes locked to the destination; C5; the section B lanes. |
 
-Done plans and research (history only): `docs/dev/done/plans/plan-logistics-*.md`,
-`plan-mmis9-route-branch-freeze.md`, `plan-route-rewind-dormant-visibility.md`,
-`logistics-without-money.md`, `fix-logistics-rewind-determinism.md`; `docs/dev/done/research/`
-`logistics-*`, `loop-playback-and-logistics.md`, `route-funds-vs-cargo-2026-10-21.md`;
-`docs/dev/research/g10-interbody-route-feasibility.md`, `claw-grapple-coupling-internals.md`.
+Done plans and research (history only): `docs/dev/done/plans/*logistics*.md`,
+`plan-mmis9-route-branch-freeze.md`, `plan-route-rewind-dormant-visibility.md`;
+`docs/dev/done/research/` `logistics-*`, `loop-playback-and-logistics.md`,
+`route-funds-vs-cargo-2026-10-21.md`; `docs/dev/research/g10-interbody-route-feasibility.md`,
+`claw-grapple-coupling-internals.md`.
+
+Research and test registers that bear on routes:
+
+- `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`: the trajectory solver's
+  weaknesses (W10 is routes), and the source of `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`.
+- `docs/dev/autotest-roadmap.md` (IR-8, IC-1 to IC-4 route interaction lanes) and
+  `docs/dev/research/integration-coverage-gaps-2026-10-06.md` (the IR / IC program): the older
+  register that section B of `ROUTES-FINISH-1-0-6` is meant to replace.
 
 Owner pages (claude.ai artifacts, readable from the owner's account only; anything load-bearing is
 copied into the plans):
 
-- Route loop trim analysis (2026-12-12): https://claude.ai/artifact/HHP4D7sHptsDWPVVtrzr9M
+- Route loop trim analysis (2026-12-12): https://claude.ai/artifact/HHP4D7sHptsDWPVVtrzr9M (its
+  option D, "Cut the waiting inside a loop", is C5's waiting cuts; copied into the trim plan
+  section 3)
 - Trim window mock (2026-12-12): https://claude.ai/artifact/H4TrG7iqKeBVy1dT1a1GKj
+- Earlier analysis for the Trim window: https://claude.ai/artifact/JjUhfC2aRc55v1gQXwDLty
 - Instant docks owner doc (2026-12-13): https://claude.ai/artifact/2Lbo2gX2DgdNa2zi5xFEGa
 - Looped docking to a live station (2026-12-10): https://claude.ai/artifact/HTd1cHQc8URi3Kq1QL8fvT
 - Gameplay map, section "Finishing supply routes": https://claude.ai/artifact/3YxYrbPGLU51VcEXpTBN4j
 
-## 3. Todo entries
+Project files (outside git):
+
+- `looped-station-docking/plan-2026-12-10.md` and `looped-station-docking/fable-review-2026-12-12.md`
+  (cited by todo `LOOPED-DOCK-LIVE-STATION`).
+- `handoff/2026-12-12/route-loop-trim/` (section 7).
+- `routes-audit-2026-12-19/`: the findings of this page's 2026-12-19 audit.
+
+## 4. Todo entries
 
 Open:
 
 - `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
 - `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; plan above, paused.
-- `ROUTE-VISIT-ORIGIN-REDOCK-SPAN`: a depot origin docked to twice before leaving builds no route (`origin-span-mismatch`); filed with #3296.
+- `ROUTE-VISIT-ORIGIN-REDOCK-SPAN`: a depot origin docked to twice before leaving builds no route
+  (`origin-span-mismatch`); filed with #3296. Its lane needs a fixture whose transport docks twice
+  at its depot origin (none committed).
 - `ROUTE-VISIT-EARLY-DOCK-RENDER`: a skipped dock before the first stop, or on a one-stop route, may not render like a middle stop; filed with #3296.
-- `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump may still turn loaded orbits in low orbit (the FF button's twin of the fix below).
-- `LOOPED-DOCK-LIVE-STATION`: leftovers of the live-station approach routes use.
+- `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`: a looped landing route's delivery can read the arrival
+  re-stitch offset as 0, so cargo can arrive before the ghost lands (an A2 defect; a prerequisite
+  of the warp catch-up's descent-trigger path).
+- `LSD5-SEPRATRON-NO-PUSH`: the push in lane LSD-5 (B1) moves nothing; the lane's blocker.
+- `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump may still turn loaded orbits in low orbit (the FF button's twin of the time jump fix).
+- `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.
+- `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`:
+  looped-docking leftovers.
 - `ROUTE-CREATION-TREE-IDS-UNREAD`.
+- Route items inside umbrella entries: `NEXT-TESTS-TO-BUILD-2026-11-11` (linked round-trip routes and
+  the "every N loops" cadence, live, which is B8; a live claw grab of a derelict and a route through
+  it), `TEST-GAP-AUDIT-2026-10-31-RESIDUE` (route render lanes that still pin counts; fixes proven
+  by xUnit only, such as `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`; the C1 remainder, per-resource
+  conservation), `RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07` (`ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
+  lane owed), `HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES` (the route row term).
 - Older test-program entries, to re-read against B before work: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
-  `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND`, `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
-  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH`, `FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`,
-  `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING`.
+  `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND` (the route half is moot since 2026-10-21; at most a
+  route-cutoff check over `ROUTE_EVENT_LOG` remains), `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
+  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH` (its remainder is B7), `FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`
+  (only V18M owed). `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING` is a mission-loop render subject, not
+  a route item.
 
 Closed recently (struck in the todo file): `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (2026-12-18,
-#3298, LSD-5 re-flight owed), `ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY` (2026-12-18, #3296, lane owed),
-`ROUTE-LOOP-TRIM` (2026-12-17),
+#3298, LSD-5 re-flown, red on its push), `ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY` (2026-12-18, #3296,
+lane owed, B12), `ROUTE-LOOP-TRIM` (2026-12-17),
 `ROUTE-ORIGIN-PEELED-TRANSPORT-REFUSED`, `ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT`,
-`ROUTE-STATION-SPEED-CHECK-FALSE-MOVED`, `ROUTE-MIDDLE-STOP-STATION-GHOST`,
-`CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE`, `ROUTE-DELETED-MID-CYCLE-LOSES-CARGO`.
+`ROUTE-STATION-SPEED-CHECK-FALSE-MOVED`, `ROUTE-MIDDLE-STOP-STATION-GHOST` (its foreign-station
+lane is B13), `CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE`, `ROUTE-DELETED-MID-CYCLE-LOSES-CARGO`.
 
 Lanes: `docs/dev/autotest-status.md` is the status authority. Route lanes are the RVR, IR, MINE,
-LSD, RS and AST rows and GUI-25 / GUI-26. Not green today: LSD-5.
+LSD, RS, RDK and AST rows, GUI-25 / GUI-26, and RCN-1, RSF-1, SSC-1, H57, H58, H59, H76, V18T,
+V26T, V27M, LX-1, LX-2 and MC-6. Not green today: LSD-5 (red on `LSD5-SEPRATRON-NO-PUSH`), V18T
+(re-aimed 2026-12-13, not re-flown), GUI-26
+(reshaped 2026-12-12, not re-flown). GUI-25 was re-flown green on 2026-12-18 (PR #3311 body,
+"Green re-flights"); its `autotest-status.md` row still says not re-flown and is owed an update.
 
-## 4. Owner rulings, one line each
+## 5. Owner rulings, one line each
 
 Standing:
 
@@ -105,25 +187,49 @@ Standing:
   design header "Route money removed".
 - 2026-11-20: a deleted route loses the cargo it has taken (warned in the dialog).
 - 2026-12-03: committed recordings are immutable; a route never rewrites one.
+- Older rulings kept in the design: proximity transfer of a lost surface endpoint (2026-09-04,
+  10.1), its 100 m radius (2026-12-13, 7.1); the harvest plausibility cap (2026-10-06, 19.4 M2);
+  adopted endpoint parts (2026-10-07, 7.1); room checked once at dispatch for a multi-stop run
+  (2026-10-25, 10.13); a mission spanning a route tree is route-bound (2026-10-31, 0.6); route
+  overview lines retired (2026-11-12, 17); a route seals the Re-Fly of its destination
+  (2026-11-30, 5.3); a Re-Fly of a route's source is refused (Q17, 10.16).
+- 2026-12-16 (launch-site thread, 14:52Z): a launch site on another world (a Kerbal Konstructs site
+  on the Mun) counts as a free cargo source for routes, like the KSC.
+  `docs/dev/plans/launch-site-mod-support-priority.md` section 1; not built (today such a run is
+  refused unless it started docked to a depot).
 
 Loops, stations and layout (2026-12-10 to 12-12):
 
 - Looped docking to another mission's station waits for the live station, approaches it live, and
   stops while the station is off its recorded orbit (position within about 500 m scaled by orbit,
-  speed within 2 m/s); routes hold the same way. `LOOPED-DOCK-LIVE-STATION`, design 7.2.
+  speed within 2 m/s); routes hold the same way, with one paused and one resumed screen message
+  each (wording: phasing doc 5.8 and 5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
+- 2026-12-12 18:27Z: no second Fable review of the looped-docking PRs ("I agree with the 'No'"),
+  which settles the owner's 2026-12-11 request for a full review of every PR; the review of
+  2026-12-12 ran and its fixes are #3168 and #3172.
 - Send on a paused route restarts the run at the press; a phase-locked route waits for its window.
 - Route row: Go to | Watch; details: Rename | Delete, Log, Add docked modules (confirm window listing
   the changes), Link round-trip.
 - Missions window: a mission a route repeats shows a Route button that opens Logistics.
+- 2026-12-12 19:24Z (PR #3186): a route's interval in the Logistics window uses the game time
+  format y d h m s with zero parts hidden, and the cell drops "every" (the header says it). The
+  question whether the details estimate (`2x (~4m 42s)`) keeps its short `~` form was never
+  answered; the defaults stayed.
+- 2026-12-12 16:50Z: the README leads with the big features, naming "Logistics network with
+  automated supply routes" (the README has an "Automated supply routes" section).
 
 Trim (plan `plan-route-loop-start-choice.md` section 1, R1 to R15):
 
+- 2026-12-12 14:05Z, an idea later superseded: trim routes with the Mission Profile / Mission Log
+  sections. The analysis recommended start and end pickers in the Profile's words instead, and the
+  owner picked "Stop pickers and mining start" (R1).
 - R1 build stop starts and a mining start; R2 a route delivers only cargo taken on after its start;
   R3 / R4 mining time stays in the run and plays as a ghost; R5 miner and refinery may be separate
   routes; R6 a new route starts at the launch; R7 an undock is still required; R9 / R10 Trim window,
   also shown at creation, start and end trim; R12 the window is the only create flow; R13 refineries
   keep the stock rule; R14 a moved start station pauses the route; R15 the window lists journey legs,
   docked time is grey and never chosen.
+- 2026-12-13 19:45Z: "Load from base" is the launch leg (plan R15).
 
 1.0.6 scope (todo `ROUTES-FINISH-1-0-6` sections A and C, 2026-12-16):
 
@@ -134,17 +240,21 @@ Trim (plan `plan-route-loop-start-choice.md` section 1, R1 to R15):
   to the destination; A5 Pause then Activate has no backlog; A6 the owner plays routes by hand too.
 - C4 final limits: no crew, one route per flight, no ElectricCharge, deleted route loses its cargo,
   no cancel of a run in flight, docking port or claw only.
-- C5 waiting-time cuts and trimmed-only candidates are in 1.0.6, built in the other account.
+- C5 waiting-time cuts and trimmed-only candidates are in 1.0.6. The waiting cuts are option D of
+  the trim analysis (docked and landed waits collapse automatically, orbit waits in whole station
+  orbits, later perhaps a mining wait shrunk to its drill time), which is largely A4 by another
+  name; the todo's A4 and C5 point at each other.
 - C6 every item of section B gets a test lane.
 
 Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
 
 - 2026-12-13: docked time does not count in a run, loading is instant; the window change first;
   docked time is a wait place the schedule may use.
-- 2026-12-16: a ground stop pauses about 10 s; a station stop waits for the station's lap; a dock
-  with no cargo is a stop like any other; every existing route shortens at once; a stay that cannot
-  be skipped is replayed and the Trim window says so; transfer windows: launch late, one up-front
-  deterministic solve over every wait place; routes first, other looped missions later.
+- 2026-12-16: a ground stop pauses about 10 s (chosen over the recommended "leaves at once"); a
+  station stop waits for the station's lap; a dock with no cargo is a stop like any other; every
+  existing route shortens at once; a stay that cannot be skipped is replayed and the Trim window
+  says so; transfer windows: launch late, one up-front deterministic solve over every wait place;
+  routes first, other looped missions later.
 
 Repeated docking at one stop (plan `plan-route-repeated-docking.md` section 7, 2026-12-17):
 
@@ -160,12 +270,33 @@ Repeated docking at one stop (plan `plan-route-repeated-docking.md` section 7, 2
   one vessel, a re-dock flown from the other half, a vessel somewhere else at the second dock stay
   two stops; a re-dock at a start-docked (M1) depot is not folded into the origin.
 
-## 5. Owner notes not yet analysed
+## 6. Build order (proposed 2026-12-19, not an owner ruling)
+
+No document gave an order across the open items; this is the audit's proposal, for the owner to
+confirm or change:
+
+1. Docs first (this page and the plans brought up to date, 2026-12-19).
+2. A1 warp catch-up steps 1 and 2 before A4 instant docks step 2: the two touch the same code
+   (closed form, run-row folding, cursor resets; both plans' section "A1 x A4"), and in this order
+   instant docks adds one reset kind to a list the warp build has already audited.
+3. C3 planned now and built after the trajectory solver thread's W1 orbit-arrival PR merges: both
+   change `Missions/MissionLoopUnitBuilder.cs`. The A3 reading it waited on is taken from LSD-5's
+   archived logs of 2026-12-18 (todo A3): today the route is never timed to its destination.
+4. The section B lanes for surface and station routes at any time.
+5. B7 (Duna) after the solver's W1 landing step, which moves delivery times
+   (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), and after
+   `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`.
+6. A4 step 4 (one up-front schedule over every wait place) coordinated with the solver work, which
+   owns the same scheduling.
+7. C5's waiting cuts with A4 (they are largely the same work); the trimmed-only candidates after
+   the final review of the trim build (D1).
+
+## 7. Owner notes not yet analysed
 
 None. The 2026-12-17 note on repeated docking is analysed and planned (todo `ROUTES-FINISH-1-0-6`
 item A7, plan `plan-route-repeated-docking.md`).
 
-## 6. Handoffs and threads
+## 8. Handoffs and threads
 
 - Instant docks: `docs\handoff\trim-instant-docks\HANDOFF.md` in the umbrella folder on the
   owner's PC (outside git). Its rulings and next steps are now in `plan-route-instant-docks.md`
@@ -175,6 +306,10 @@ item A7, plan `plan-route-repeated-docking.md`).
   branch `claude/route-loop-trim-handoff`. DONE: every step it lists merged by 2026-12-13
   (#3179 #3184 #3193 #3202 #3204 #3211 #3212 #3222 #3233 #3236, PDFs #3223 #3237). Its thread
   stopped on 2026-12-13 before the last steps; other sessions finished them. Not found: a record
-  of the final review of the whole trim build (plan R8, Step F); it is listed in the todo.
-- The project's route threads (trim, multi-stop bugs, route Watch, looped docking, warp plan) are
-  closed or finished; their rulings are in section 4 and their leftovers in the todo entries above.
+  of the final review of the whole trim build (plan R8, Step F); it is todo D1.
+- The project's route threads (trim, multi-stop bugs, route Watch, looped docking, warp plan,
+  repeated docking, the 2026-12-18 top-10 fixes) are closed or finished. Their rulings are in
+  section 5. Their leftovers were checked on 2026-12-19: the ones found only in the threads (the
+  PR #3177 review non-blockers, a GUIClip error on Logistics rename, the foreign-station
+  multi-stop lane, the depot two-stop lane, the owed reviews) are now `ROUTES-FINISH-1-0-6` B12,
+  B13 and D1 to D7.
