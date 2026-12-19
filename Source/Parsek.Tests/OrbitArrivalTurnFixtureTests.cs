@@ -134,6 +134,7 @@ namespace Parsek.Tests
             internal ReaimWindowPlanner.ReaimWindowSchedule Schedule;
             internal int TransferMemberIndex;
             internal List<Recording> Committed;
+            internal GhostPlaybackLogic.LoopUnit Unit;
         }
 
         /// <summary>Loads a committed fixture and builds its loop unit through the real builder.
@@ -166,6 +167,7 @@ namespace Parsek.Tests
                         Schedule = unit.ReaimSchedule.Value,
                         TransferMemberIndex = unit.TransferMemberIndex,
                         Committed = committed,
+                        Unit = unit,
                     };
             }
             throw new Xunit.Sdk.XunitException(fixture + ": no tree built an engaged re-aim unit");
@@ -181,6 +183,7 @@ namespace Parsek.Tests
             internal OrbitArrivalTurn.ShellResult Shell;
             internal double ArrivalGapMeters = double.NaN;
             internal string CentreTilt;
+            internal BallisticExtrapolator.TwoBodyOrbit Conic; // the turned window's shell conic
         }
 
         // Candidate 0 of the centre synthesis: the synthesizer's guard chain on the centre conic.
@@ -269,14 +272,127 @@ namespace Parsek.Tests
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(turned, t.Mu, out var tOrbit));
                 Vector3d chainStart = rT + tOrbit.GetPositionAtUT(plan.RecordedArrivalUT).xzy;
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, o.Shell.V1.xzy, SunMu, dep, out var conic));
+                o.Conic = conic;
                 o.ArrivalGapMeters = (conic.GetPositionAtUT(arr).xzy - chainStart).magnitude;
             }
             return o;
         }
 
+        // ------------------------------------------------------------------ the census on the loop clock
+
+        internal struct CensusReading
+        {
+            internal double LiveUT, LoopUT, Shift, SeamUT, DestinationSeamUT;
+            internal SeamEndpointOracleResult Result;
+        }
+
+        internal struct SeamEndpointOracleResult
+        {
+            internal double Ratio;
+            internal bool OutsideSoi;
+        }
+
+        /// <summary>
+        /// The seam-endpoint census (MapRenderProbe.ComputeSeamEndpointGeometry) on a turned
+        /// window, read at live <paramref name="liveUT"/> on the unit's own loop clock: the shift
+        /// the ghost's conic is baked with this frame, the seam on that conic's clock
+        /// (ResolveSeamUTOnRenderedClock, baked), the live instant the clock reaches the seam
+        /// (ResolveDestinationSeamUT), the conic's end there against the target there, through
+        /// the product's oracle. The conic stands in for the drawn re-aimed leg: the resolver
+        /// shifts it into recorded time by RecordedDepartureUT - departureUT and the director bakes
+        /// the loop shift on top, so on its own clock it sits at departureUT + (t - shift - recDep).
+        /// Null when the clock does not put the ghost on the heliocentric leg at
+        /// <paramref name="liveUT"/>.
+        /// </summary>
+        internal static CensusReading? ReadCensus(LoadedUnit u, WindowOutcome o, Planet target, double liveUT)
+        {
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(u.Unit, liveUT, out double loopUT, out _))
+                return null;
+            Recording member = u.Committed[u.TransferMemberIndex];
+            int covering = MapRenderProbe.FindCoveringOrbitSegmentIndex(member.OrbitSegments, loopUT);
+            if (covering < 0 || member.OrbitSegments[covering].bodyName != u.Plan.CommonAncestor)
+                return null;
+            int next = MapRenderProbe.FindCrossBodySuccessorIndex(
+                member.OrbitSegments, covering, u.Plan.CommonAncestor);
+            if (next < 0 || member.OrbitSegments[next].bodyName != u.Plan.TargetBody)
+                return null;
+            double recordedSeamUT = member.OrbitSegments[next].startUT;
+            if (recordedSeamUT < loopUT)
+                return null;
+            double shift = liveUT - loopUT;
+            double coveringEpoch = member.OrbitSegments[covering].epoch;
+            double seamUT = MapRenderProbe.ResolveSeamUTOnRenderedClock(
+                coveringEpoch + shift, coveringEpoch, shift, recordedSeamUT, out string convention);
+            Assert.Equal(MapRenderProbe.SeamClockBaked, convention);
+            double destinationSeamUT = MapRenderProbe.ResolveDestinationSeamUT(
+                u.Unit, liveUT, shift, recordedSeamUT, seamUT);
+            double conicUT = o.DepartureUT + (seamUT - shift - u.Plan.RecordedDepartureUT);
+            Vector3d arcEnd = o.Conic.GetPositionAtUT(conicUT).xzy; // Sun-relative, the Sun does not move
+            double dist = (arcEnd - target.Pos(destinationSeamUT)).magnitude;
+            var result = Parsek.MapRender.SeamEndpointOracle.Evaluate(
+                dist, target.Soi, Parsek.MapRender.SeamEndpointOracle.DefaultRatioTolerance);
+            return new CensusReading
+            {
+                LiveUT = liveUT, LoopUT = loopUT, Shift = shift, SeamUT = seamUT,
+                DestinationSeamUT = destinationSeamUT,
+                Result = new SeamEndpointOracleResult { Ratio = result.Ratio, OutsideSoi = result.OutsideSoi },
+            };
+        }
+
+        // Live instants of window w the census is read at: across the launch hold's SOI-exit repay
+        // (where the clock stands at the departure while live time runs; V10 jumped to D - 900),
+        // at the departure and mid-transfer.
+        private static readonly double[] CensusOffsetsBeforeDeparture = { 30000.0, 15000.0, 5000.0, 900.8, 300.0, 1.0, 0.0 };
+
+        private static List<CensusReading> ReadWindowCensus(LoadedUnit u, WindowOutcome o, Planet target)
+        {
+            var list = new List<CensusReading>();
+            foreach (double before in CensusOffsetsBeforeDeparture)
+            {
+                CensusReading? r = ReadCensus(u, o, target, o.DepartureUT - before);
+                if (r.HasValue) list.Add(r.Value);
+            }
+            CensusReading? mid = ReadCensus(u, o, target, o.DepartureUT + (o.ArrivalUT - o.DepartureUT) * 0.5);
+            if (mid.HasValue) list.Add(mid.Value);
+            return list;
+        }
+
+        // V10 (2026-12-19, PR #3315): Dres window 0 turned, and the census raised
+        // seam-endpoint-outside-soi ratio=1.0157 at a probe frame taken 900.8 s into the launch
+        // hold's SOI-exit repay, reading Dres at the seam on THAT frame's loop shift although the
+        // ghost reaches the seam 900.8 s later. The turned arc ends at 0.909 of Dres's SOI, where
+        // the census must read it.
+        [Fact]
+        public void Dres_V10Window0_CensusReadsTheTargetWhenTheLoopClockReachesTheSeam()
+        {
+            LoadedUnit u = BuildUnit("dres-orbit-recorded");
+            Assert.True(u.Unit.LaunchHoldEngaged, "the Dres unit flies the launch hold");
+            Planet k = Body(u.Plan.LaunchBody), t = Body(u.Plan.TargetBody);
+            double d0 = u.Schedule.DepartureUTForWindow(0);
+            WindowOutcome o = SolveWindow(u.Plan, k, t, 0, d0, u.Schedule.TofSeconds);
+            Assert.Null(o.Reason);
+
+            CensusReading? held = ReadCensus(u, o, t, d0 - 900.8);
+            Assert.True(held.HasValue);
+            // The clock stands at the recorded departure (the repay hold), 900.8 s short of the shift
+            // the ghost carries from the departure on.
+            Assert.Equal(u.Plan.RecordedDepartureUT, held.Value.LoopUT, 6);
+            Assert.False(held.Value.Result.OutsideSoi,
+                "census ratio " + held.Value.Result.Ratio.ToString("F4", IC) + " at a frame in the repay hold");
+            Assert.True(held.Value.Result.Ratio < 1.0, "the turned arc ends inside the SOI, at the recorded entry radius");
+            Assert.Equal(d0 + u.Schedule.TofSeconds, held.Value.DestinationSeamUT, 2);
+            Assert.True(held.Value.SeamUT < held.Value.DestinationSeamUT - 900.0);
+        }
+
         private List<WindowOutcome> RunFixture(string fixture, out ReaimMissionPlan plan)
         {
+            return RunFixture(fixture, out plan, out _);
+        }
+
+        private List<WindowOutcome> RunFixture(string fixture, out ReaimMissionPlan plan, out LoadedUnit unit)
+        {
             LoadedUnit u = BuildUnit(fixture);
+            unit = u;
             plan = u.Plan;
             Planet k = Body(plan.LaunchBody), t = Body(plan.TargetBody);
             var list = new List<WindowOutcome>();
@@ -297,6 +413,26 @@ namespace Parsek.Tests
                     + " repin=" + o.Shell.RepinPlaneAngleDeg.ToString("F3", IC) + " " + o.Shell.Detail);
             output.WriteLine(sb.ToString());
             return list;
+        }
+
+        // The census the render probe runs on a turned window, on the unit's own loop clock: every
+        // reading puts the target where the solve put it (departure + tof, the instant the clock
+        // reaches the seam, holds included) and finds the arc's end inside the SOI. The shell
+        // solve's own gates (gap, inbound, entry radius) are judged at one absolute instant and
+        // cannot see the loop clock, which is how V10's repay-hold reading got past them.
+        private static void AssertCensusOnTheLoopClock(string fixture, LoadedUnit unit, WindowOutcome o, Planet target)
+        {
+            List<CensusReading> readings = ReadWindowCensus(unit, o, target);
+            Assert.NotEmpty(readings);
+            foreach (CensusReading r in readings)
+            {
+                string at = fixture + " w" + o.Window + " live=" + r.LiveUT.ToString("R", IC)
+                    + " shift=" + r.Shift.ToString("R", IC);
+                Assert.True(Math.Abs(r.DestinationSeamUT - o.ArrivalUT) < 1.0,
+                    at + ": the census reads the target at " + r.DestinationSeamUT.ToString("R", IC)
+                    + ", the solve put it there at " + o.ArrivalUT.ToString("R", IC));
+                Assert.False(r.Result.OutsideSoi, at + ": census ratio " + r.Result.Ratio.ToString("F4", IC));
+            }
         }
 
         // A stage dropped at the target (owner ruling 2026-12-19: keep today's look): an IsDebris
@@ -367,7 +503,8 @@ namespace Parsek.Tests
         [InlineData("eve-orbit-recorded", 16)]
         public void FixtureWindows_TurnWithClosedGapOrNameTheirReason(string fixture, int expectedFallbacks)
         {
-            List<WindowOutcome> windows = RunFixture(fixture, out ReaimMissionPlan plan);
+            List<WindowOutcome> windows = RunFixture(fixture, out ReaimMissionPlan plan, out LoadedUnit unit);
+            Planet target = Body(plan.TargetBody);
             Assert.True(plan.OrbitArrivalTurnEligible,
                 fixture + ": the builder must stamp the orbit-arrival turn eligible, decline=" + plan.OrbitArrivalTurnDecline);
             int fallbacks = 0;
@@ -382,6 +519,7 @@ namespace Parsek.Tests
                 Assert.True(o.Shell.InboundDot < 0.0, fixture + " w" + o.Window + " not inbound");
                 Assert.True(o.Shell.MinEntryRadiusRatio >= 1.0 - OrbitArrivalTurn.InsideRadiusMargin,
                     fixture + " w" + o.Window + " inside the entry radius");
+                AssertCensusOnTheLoopClock(fixture, unit, o, target);
             }
             if (expectedFallbacks >= 0)
                 Assert.Equal(expectedFallbacks, fallbacks);

@@ -1122,6 +1122,7 @@ name = "Parsek.MapRender.ShadowRenderDriver"
 reason = "the map-render Director"
 [type.fields]
 runFramePidScratch = "process: per-call scratch of RunFrame's ghost pids, cleared and refilled at the top of every RunFrame and read only inside it, so no load or scene change leaves it holding anything a later call reads"
+seedLoopUnitByPid = "process: the loop unit each StockConic seed was sampled under, written and removed with seedByPid (RunFrame, PruneStaleState, Reset) and read only behind seedByPid's frame-freshness check, so no load or scene change leaves an entry a later read uses"
 
 [[type]]
 name = "Parsek.FrameCostProbe"

@@ -3888,6 +3888,87 @@ namespace Parsek
         /// <c>true</c> only persists while <paramref name="watchedIndex"/> still lags
         /// <paramref name="newLiveMemberIndex"/>.
         /// </summary>
+        /// <summary>
+        /// The live UT at which <paramref name="unit"/>'s span clock first reaches the recorded
+        /// <paramref name="targetLoopUT"/> in the cycle it plays at <paramref name="currentUT"/>:
+        /// the inverse of <see cref="TryComputeSpanLoopUT"/>, holds and loiter cuts included. A
+        /// hold between now and the target (the launch hold's SOI-exit repay, an arrival hold)
+        /// keeps the clock still while live time runs, so the target arrives later than
+        /// <c>currentUT + (target - loopUT)</c> by whatever of the hold is left; the seam-endpoint
+        /// census reads the destination at the instant this returns (MapRenderProbe).
+        /// Returns false when the clock is unresolved at <paramref name="currentUT"/>, the unit has
+        /// a relaunch schedule (no uniform cycle to search), or the target is not reached before
+        /// the cycle ends. When the clock is already at or past the target, liveUT = currentUT.
+        /// Pure apart from the clock's own rate-limited launch-advance line, which this search
+        /// silences (it asks the clock about instants nobody draws). Bisection to 1 ms.
+        /// </summary>
+        internal static bool TryResolveLiveUTAtLoopUT(
+            in LoopUnit unit, double currentUT, double targetLoopUT, out double liveUT)
+        {
+            liveUT = double.NaN;
+            if (unit.RelaunchSchedule != null
+                || double.IsNaN(currentUT) || double.IsInfinity(currentUT)
+                || double.IsNaN(targetLoopUT) || double.IsInfinity(targetLoopUT))
+                return false;
+            using (ParsekLog.SuppressScope())
+            {
+                if (!TryComputeUnitLoopUT(unit, currentUT, out double loopNow, out long cycleNow))
+                    return false;
+                if (loopNow >= targetLoopUT)
+                {
+                    liveUT = currentUT;
+                    return true;
+                }
+                double cycle = Math.Max(unit.CadenceSeconds, LoopTiming.MinCycleDuration);
+                double lo = currentUT;
+                // First guess: the clock runs 1:1 from here (exact when no hold lies before the
+                // target, early by the hold left otherwise). Double the step until it is reached.
+                double step = Math.Max(targetLoopUT - loopNow, 1e-3);
+                double hi = lo + step;
+                while (!ReachedLoopUT(unit, hi, targetLoopUT, cycleNow))
+                {
+                    if (hi - currentUT > cycle)
+                        return false;
+                    lo = hi;
+                    step *= 2.0;
+                    hi = currentUT + step;
+                }
+                for (int i = 0; i < 80 && hi - lo > 1e-3; i++)
+                {
+                    double mid = lo + (hi - lo) * 0.5;
+                    if (ReachedLoopUT(unit, mid, targetLoopUT, cycleNow))
+                        hi = mid;
+                    else
+                        lo = mid;
+                }
+                if (!TryComputeUnitLoopUT(unit, hi, out double loopAtHi, out long cycleAtHi)
+                    || cycleAtHi != cycleNow || loopAtHi < targetLoopUT - 1.0)
+                    return false;
+                liveUT = hi;
+                return true;
+            }
+        }
+
+        // The search predicate of TryResolveLiveUTAtLoopUT: monotone in live time inside one cycle
+        // (the clock never runs backwards there; a later cycle counts as reached).
+        private static bool ReachedLoopUT(in LoopUnit unit, double ut, double targetLoopUT, long cycle)
+        {
+            if (!TryComputeUnitLoopUT(unit, ut, out double loopUT, out long c))
+                return false;
+            return c > cycle || loopUT >= targetLoopUT;
+        }
+
+        internal static bool TryComputeUnitLoopUT(in LoopUnit unit, double ut, out double loopUT, out long cycle)
+        {
+            return TryComputeSpanLoopUT(
+                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                out loopUT, out cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
+                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
+                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
+                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                unit.ArrivalJointMaxWholeHoldPeriods);
+        }
+
         internal static bool ResolveUnitHandoffStoredRenderingEdge(
             bool retargetFired, int watchedIndex, int newLiveMemberIndex, bool watchedIsRendering)
         {

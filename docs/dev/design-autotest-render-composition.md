@@ -737,6 +737,16 @@ same numbering.
    GS-13 requires that allowance line and forbids `outsideSoi=[1-9]` again; V6M,
    V7M, V14M and V21M keep their forbids. V8F's required raises (ratios 4.80 to
    203.2) sit far above any allowance and are unchanged.
+   The destination is read at the live instant the ghost's own loop clock
+   reaches the recorded seam (`MapRenderProbe.ResolveDestinationSeamUT` over
+   `GhostPlaybackLogic.TryResolveLiveUTAtLoopUT`), not at `recordedSeamUT + the
+   current shift`: a probe frame inside a launch hold's SOI-exit repay sees a
+   shift the ghost will no longer have when it gets there (V10, 2026-12-19:
+   900.8 s early, ratio 1.0157 on an arc that ends at 0.91 SOI). The arc's
+   body-relative end is placed at that instant too, the tolerance's phase
+   residual uses that instant's shift, and the line prints `destSeamUT=`; with
+   no hold before the seam, or a unit clock that does not reproduce the drawn
+   shift, both instants are `seamUT`.
 
 Two further facts a reader of this design needs about what shipped:
 
