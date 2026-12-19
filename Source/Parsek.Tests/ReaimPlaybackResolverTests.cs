@@ -9,7 +9,7 @@ namespace Parsek.Tests
     // the live clock (cadence is a whole synodic multiple, so each relaunch lands on a real window and the
     // mission fits one cadence - a single instance, no overlap). These tests pin the LIVE currentUT path:
     // the (member, window) keying, the per-window caching ("solve once per window"), the unsupported /
-    // no-heliocentric-leg fail-closed paths, and Clear().
+    // no-heliocentric-leg fail-closed paths, and the loop-unit rebuild.
     //
     // BuildWindowSegments is Unity-bound (FlightGlobals.Bodies + live orbit reconstruction), so it cannot
     // run headless. The resolver exposes BuilderOverrideForTesting (null in production; the live path is
@@ -239,9 +239,10 @@ namespace Parsek.Tests
             Assert.Empty(fake.BuiltWindows);
         }
 
-        // Clear() drops all cached windows -> the next resolve rebuilds (a recording edit must not survive).
+        // A loop-unit rebuild keeps an unchanged window (never recomputed within a session), and an
+        // edited recording (another digest) builds its own entry: a stale window cannot survive an edit.
         [Fact]
-        public void Clear_DropsCachedWindow_NextResolveRebuilds()
+        public void LoopUnitsRebuilt_KeepsAnUnchangedWindow_AnEditBuildsANewOne()
         {
             var schedule = PlanSchedule();
             var fake = new FakeBuilder();
@@ -255,13 +256,23 @@ namespace Parsek.Tests
                 out _, out long w));
             Assert.Equal(1, fake.BuildCountByWindow[w]);
 
-            resolver.Clear();
+            resolver.OnLoopUnitsRebuilt();
             Assert.True(resolver.TryResolveWindowSegments(
                 "mA", HeliocentricMemberSegments(), plan, schedule,
                 schedule.PhaseAnchorUT, SpanStart, SpanEnd, schedule.CadenceSeconds, currentUT,
                 out _, out long w2));
             Assert.Equal(w, w2);
-            Assert.Equal(2, fake.BuildCountByWindow[w]); // rebuilt after Clear
+            Assert.Equal(1, fake.BuildCountByWindow[w]); // same inputs: the same entry
+
+            List<OrbitSegment> edited = HeliocentricMemberSegments();
+            OrbitSegment seg = edited[0];
+            seg.semiMajorAxis = 1.6e10;
+            edited[0] = seg;
+            Assert.True(resolver.TryResolveWindowSegments(
+                "mA", edited, plan, schedule,
+                schedule.PhaseAnchorUT, SpanStart, SpanEnd, schedule.CadenceSeconds, currentUT,
+                out _, out _));
+            Assert.Equal(2, fake.BuildCountByWindow[w]); // edited recording: rebuilt
         }
 
         // =====================================================================================

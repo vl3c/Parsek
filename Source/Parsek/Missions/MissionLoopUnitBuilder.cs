@@ -679,6 +679,16 @@ namespace Parsek
             memberArray = memberIndices.ToArray();
             Dictionary<int, HashSet<uint>> memberHiddenPartPids =
                 ResolveMemberHiddenPartPids(mission, indexById, memberArray);
+            // The transfer member's recorded segments ride the unit so the S4 site-align offset can
+            // build its window's answer on demand (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). The same
+            // list the flight render and the map hand the resolver, so they share one entry.
+            IReadOnlyList<OrbitSegment> transferMemberSegments =
+                transferMemberRecordingId != null
+                && transferMemberIndex >= 0 && transferMemberIndex < committed.Count
+                && committed[transferMemberIndex] != null
+                && committed[transferMemberIndex].RecordingId == transferMemberRecordingId
+                    ? committed[transferMemberIndex].OrbitSegments
+                    : null;
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -695,7 +705,8 @@ namespace Parsek
                 seamMarkers,
                 renderSpanEndUT,
                 stationApproach,
-                memberHiddenPartPids);
+                memberHiddenPartPids,
+                transferMemberSegments);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,

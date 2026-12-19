@@ -1,7 +1,8 @@
 # Plan: a time warp delivers every supply route run that came due
 
 Status 2026-12-19 (later): step 1 (5) BUILT on branch `claude/route-warp-catch-up-step1`, not merged; the
-descent-trigger bisection is refused until REAIM-S4-DELIVERY-OFFSET-COLD-CACHE is fixed (the window stays owed, at the tick UT).
+descent-trigger bisection was refused until REAIM-S4-DELIVERY-OFFSET-COLD-CACHE was fixed; that fix (2026-12-19, branch
+`claude/reaim-turn-provider-1797695123`) lifts the refusal, and such a unit now bisects to its rendered dock instant.
 Status 2026-12-19 (main 12cd82b): still not built. Index of all route material:
 `docs/dev/supply-routes-index.md`. Two prerequisites found since: todo
 REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for the descent-trigger path of 4.1 (below), and the overlap with

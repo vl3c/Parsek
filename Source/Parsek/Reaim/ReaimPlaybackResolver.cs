@@ -5,12 +5,15 @@ using System.Globalization;
 namespace Parsek.Reaim
 {
     // Per-window playback resolver for re-aimed interplanetary loops (docs/dev/plans/
-    // reaim-interplanetary-transfers.md, Phase 3c). Owned by the flight scene (ParsekFlight); called
-    // once per frame per re-aim loop member from the trajectory-substitution seam. It maps the live
-    // clock to a synodic window index, synthesizes that window's heliocentric transfer (live Lambert +
-    // PatchedConics), assembles the recorded-span OrbitSegment list, wraps it in a ReaimedTrajectory,
-    // and CACHES the result by (member, window) so the expensive Lambert/CalculatePatch run happens
-    // only when the window advances (never on the per-frame hot path).
+    // reaim-interplanetary-transfers.md, Phase 3c). Called once per frame per re-aim loop member from
+    // the trajectory-substitution seam (flight) and the map / Tracking Station orbit path, and on
+    // demand by the span clock and the route delivery clock. It maps the live clock to a synodic
+    // window index, synthesizes that window's heliocentric transfer (live Lambert + PatchedConics),
+    // assembles the recorded-span OrbitSegment list, wraps it in a ReaimedTrajectory, and CACHES the
+    // result by (member, plan digest, window) so the expensive Lambert/CalculatePatch run happens once
+    // per window (never on the per-frame hot path). A reader that never drew the window (a cold route
+    // delivery, an evicted window, a scene that draws nothing) builds the SAME entry on demand, so
+    // every reader gets one answer per window (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
     //
     // Failure handling (fail to faithful, never half-applied): if the window's Lambert solve / patch
     // finds no sane transfer or no target encounter, the resolver returns the inner (recorded)
@@ -18,11 +21,11 @@ namespace Parsek.Reaim
     // The miss is cached too, so a bad window is not re-solved every frame.
     internal sealed class ReaimPlaybackResolver
     {
-        // Process-shared so the flight engine (cachedTrajectories substitution) and the map-presence /
-        // tracking-station orbit path resolve the SAME per-window adapter from one cache. Cleared when
-        // the committed set / missions change (ParsekFlight.DriveMissionLoopUnits rebuild) so a stale
-        // window adapter cannot survive a recording edit. Member ids are globally unique, so a single
-        // shared cache is safe.
+        // Process-shared so every reader of a window's answer (the flight engine's substitution, the
+        // map / Tracking Station orbit path, the span clock's S4 site-align offset and the route
+        // delivery clock) reads ONE entry per window. Member ids are globally unique, and the key
+        // carries a digest of everything the build reads (ReaimWindowDigest), so one shared cache is
+        // safe across scenes, units and edits.
         internal static readonly ReaimPlaybackResolver Shared = new ReaimPlaybackResolver();
 
         private struct CacheEntry
@@ -45,64 +48,177 @@ namespace Parsek.Reaim
             // spin-axis angle that built the shell endpoint. 0 when the window keeps today's look.
             // ResolveForFrame turns the terminal orbit LAN by the same angle.
             public double OrbitArrivalTurnDeg;
+            // Least-recently-used stamp (useClock at the last read or the build).
+            public long LastUse;
         }
 
-        // Keyed by (member recording id, synodic window) - the member id is stable across frames (the
-        // committed index can shuffle) and the window discriminator means advancing the window inserts a
-        // new key rather than clobbering the prior window's entry. The live clock resolves ONE window per
-        // frame (cadence is now a whole synodic multiple, so each relaunch lands on a real window and the
-        // mission fits one cadence - a single instance, no overlap), but the band keeps the prior window
-        // briefly so a window-boundary frame is not a forced rebuild. CacheEntry.Window is kept (some
-        // entries are read back through it for diagnostics), but the tuple KEY is authoritative for which
-        // window an entry belongs to.
-        private readonly Dictionary<(string memberId, long window), CacheEntry> cacheByMemberWindow =
-            new Dictionary<(string memberId, long window), CacheEntry>();
+        /// <summary>
+        /// The per-window answer every reader shares (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE):
+        /// built on demand from stored data and the bodies' rails orbits, so a cold read, a warm
+        /// read, a read after <see cref="OnLoopUnitsRebuilt"/> and a read in any scene agree.
+        /// </summary>
+        internal struct WindowDecision
+        {
+            /// <summary>True when the window re-aimed; false when it fell back faithful.</summary>
+            public bool Reaimed;
+            /// <summary>The S4 arrival re-stitch rotation (0 unless re-aimed on the S4 path).</summary>
+            public double ArrivalRestitchRotationDeg;
+            /// <summary>The parking-path capture shift (0 on the direct path / faithful).</summary>
+            public double CaptureShiftSeconds;
+            /// <summary>The orbit-arrival turn psi (0 when the window keeps today's look).</summary>
+            public double OrbitArrivalTurnDeg;
+        }
 
-        // Test-only seam for the (member, window) cache keying / eviction / window-derivation contract.
+        // Keyed by (member recording id, plan digest, synodic window). The member id is stable across
+        // frames (the committed index can shuffle); the digest (ReaimWindowDigest: the member's own
+        // segments, the plan and the schedule) separates a route's own unit with another schedule for
+        // the same member, and a recording edit, from the entry the flight render built; the window
+        // discriminator means advancing the window inserts a new key rather than clobbering the prior
+        // window's entry. An entry is never recomputed while it is cached: a rebuild of the same inputs
+        // agrees only up to floating-point noise, and at a hold's wrap point that noise is a whole
+        // target day. CacheEntry.Window is kept for diagnostics; the tuple KEY is authoritative.
+        private readonly Dictionary<(string memberId, ulong digest, long window), CacheEntry> cacheByKey =
+            new Dictionary<(string memberId, ulong digest, long window), CacheEntry>();
+
+        // The digest each member was last resolved with, for the read-only (member, window) lookups
+        // (diagnostics and the render manifest), which carry no build inputs.
+        private readonly Dictionary<string, ulong> latestDigestByMember = new Dictionary<string, ulong>();
+
+        // Cached entries per member (every digest), for the per-member LRU cap.
+        private readonly Dictionary<string, int> entryCountByMember = new Dictionary<string, int>();
+
+        private long useClock;
+
+        // Lines a build wrote inside a suppressed walk (the clock's inverse search runs under
+        // ParsekLog.SuppressScope): held back and written at the first visible resolver call, so the
+        // decision lines of a window first built inside a hidden walk still print once.
+        private readonly List<ParsekLog.CapturedLine> pendingLogLines = new List<ParsekLog.CapturedLine>();
+
+        // The (member, digest, window) keys whose failed build was already reported (a failed build
+        // is not memoized, so every later read retries it; its Warn prints once).
+        private readonly HashSet<(string memberId, ulong digest, long window)> reportedBuildFailures =
+            new HashSet<(string memberId, ulong digest, long window)>();
+
+        /// <summary>The most windows one member keeps cached (least recently used goes first). The
+        /// drawn clock walks forward one window per cadence and the route bisection touches a few,
+        /// so 64 is many loops of headroom.</summary>
+        internal const int MaxWindowsPerMember = 64;
+
+        /// <summary>The most entries the whole cache keeps (least recently used goes first): a bound
+        /// for a long session that visits many missions, never reached by one save.</summary>
+        internal const int MaxEntriesTotal = 4096;
+
+        /// <summary>The most held-back log lines kept while no visible read comes (oldest dropped).</summary>
+        internal const int MaxPendingLogLines = 512;
+
+        // Test-only seam for the cache keying / eviction / window-derivation contract.
         // BuildWindowSegments is Unity-bound (it reads FlightGlobals.Bodies and reconstructs live orbits),
         // so it cannot run headless; an xUnit test sets this to a pure synthetic builder to exercise the
-        // cache logic + tuple key + eviction band without Unity. NULL in production => the core calls the
-        // real BuildWindowSegments, so the live path is byte-identical (no branch, no behavior change).
-        // The args mirror BuildWindowSegments: (memberId, memberSegments, plan, schedule, window) ->
-        // (segments, captureShiftSeconds). Returning null models a window miss (=> faithful).
+        // cache logic without Unity. NULL in production => the core calls the real BuildWindowSegments,
+        // so the live path is unchanged. The args mirror BuildWindowSegments: (memberId, memberSegments,
+        // plan, schedule, window) -> (segments, captureShiftSeconds). Returning null models a window
+        // miss (=> faithful); throwing models a failed build.
         internal delegate List<OrbitSegment> WindowSegmentsBuilderForTesting(
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long window, out double captureShiftSeconds);
         internal WindowSegmentsBuilderForTesting BuilderOverrideForTesting;
 
-        // Eviction band half-width (windows): on every insert, drop any of THIS member's cached windows
-        // whose index falls outside [currentWindow - CacheWindowBandHalfWidth, currentWindow +
-        // CacheWindowBandHalfWidth]. A symmetric +-1 band (3 windows max per member) is the smallest bound
-        // that (a) never evicts the window just inserted - it is the band center, so it is always kept -
-        // and keeps the immediately-prior window across a boundary frame, and (b) caps the per-member
-        // entry count at a small constant so a tuple dict cannot leak old windows at high warp between
-        // Clear() calls. Per-member: one member's eviction never touches another member's entries.
-        private const long CacheWindowBandHalfWidth = 1;
-
-        /// <summary>Drops all cached window adapters (call when the committed set / missions change so a
-        /// stale window adapter cannot survive a recording edit).</summary>
-        internal void Clear()
-        {
-            cacheByMemberWindow.Clear();
-        }
+        // Test-only: the S4 rotation the override builder's window carries (member, window) -> deg.
+        // Read only on the BuilderOverrideForTesting path; null => 0.
+        internal Func<string, long, double> RestitchRotationOverrideForTesting;
 
         /// <summary>
-        /// The S4 arrival re-stitch rotation the resolver applied to window
-        /// (<paramref name="memberId"/>, <paramref name="window"/>), or false when that window is not
-        /// cached / declined to faithful. The descent-trigger site-align offset MUST come from here
-        /// (the SAME cache entry that rendered the rotation) so the rotated arrival chain and the
-        /// trigger congruence can never disagree: on any miss both fall back together to the shipped
-        /// behavior (no rotation, offset 0). Read-only; never builds a window.
+        /// Called when the committed set / missions change and the loop units are rebuilt. Keeps
+        /// every cached window: the key carries the digest of everything a build reads, so an edited
+        /// recording, plan or schedule gets a new key, while an unchanged one keeps the answer it
+        /// already gave this session (a rebuild would agree only up to floating-point noise).
+        /// </summary>
+        internal void OnLoopUnitsRebuilt()
+        {
+            FlushPendingLogLinesIfVisible();
+            ParsekLog.Verbose("ReaimPlayback",
+                $"loop units rebuilt: keeping {CachedWindowCount.ToString(CultureInfo.InvariantCulture)} " +
+                $"cached window(s) across {entryCountByMember.Count.ToString(CultureInfo.InvariantCulture)} member(s) " +
+                "(keyed by plan digest; never recomputed in a session)");
+        }
+
+        /// <summary>Test-only: drops every cached window, the held-back lines and the failure set.</summary>
+        internal void ResetForTesting()
+        {
+            cacheByKey.Clear();
+            latestDigestByMember.Clear();
+            entryCountByMember.Clear();
+            pendingLogLines.Clear();
+            reportedBuildFailures.Clear();
+            useClock = 0;
+        }
+
+        /// <summary>Cached window count (diagnostics and tests).</summary>
+        internal int CachedWindowCount => cacheByKey.Count;
+
+        /// <summary>
+        /// The S4 arrival re-stitch rotation of window (<paramref name="memberId"/>,
+        /// <paramref name="window"/>) under the digest the member was last resolved with, or false
+        /// when that window is not cached / declined to faithful. Read-only; never builds a window.
+        /// Every clock reader uses the building overload below; this one serves diagnostics.
         /// </summary>
         internal bool TryGetArrivalRestitchRotationDeg(string memberId, long window, out double rotationDeg)
         {
             rotationDeg = 0.0;
-            if (string.IsNullOrEmpty(memberId))
-                return false;
-            if (!cacheByMemberWindow.TryGetValue((memberId, window), out CacheEntry entry)
-                || !entry.Resolved || entry.Segments == null)
+            if (!TryPeekLatest(memberId, window, out CacheEntry entry) || entry.Segments == null)
                 return false;
             rotationDeg = entry.ArrivalRestitchRotationDeg;
+            return true;
+        }
+
+        /// <summary>
+        /// The S4 arrival re-stitch rotation of one window, built on demand when it is not cached
+        /// (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE): the same entry the renderer draws, so the
+        /// descent trigger's site-align offset and the rendered rotation can never disagree, cold
+        /// or warm, in any scene. False (rotation 0) when the window is ineligible, declined to
+        /// faithful, or its build failed.
+        /// </summary>
+        internal bool TryGetArrivalRestitchRotationDeg(
+            string memberId,
+            IReadOnlyList<OrbitSegment> memberSegments,
+            ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule,
+            long window,
+            out double rotationDeg)
+        {
+            rotationDeg = 0.0;
+            if (!TryGetWindowDecision(memberId, memberSegments, plan, schedule, window,
+                    out WindowDecision decision)
+                || !decision.Reaimed)
+                return false;
+            rotationDeg = decision.ArrivalRestitchRotationDeg;
+            return true;
+        }
+
+        /// <summary>
+        /// The whole per-window answer for (<paramref name="memberId"/>, the inputs' digest,
+        /// <paramref name="window"/>), built on demand on a miss and memoized. False when the
+        /// window is not eligible (unsupported plan, invalid schedule, negative window, a member
+        /// with no heliocentric leg in the transfer window) or its build failed (not memoized;
+        /// one Warn). A faithful window answers true with <see cref="WindowDecision.Reaimed"/> false.
+        /// </summary>
+        internal bool TryGetWindowDecision(
+            string memberId,
+            IReadOnlyList<OrbitSegment> memberSegments,
+            ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule,
+            long window,
+            out WindowDecision decision)
+        {
+            decision = default(WindowDecision);
+            if (window < 0 || !IsMemberEligible(memberId, memberSegments, plan, schedule))
+                return false;
+            if (!TryGetOrBuildEntry(memberId, memberSegments, plan, schedule, window, out CacheEntry entry))
+                return false;
+            decision.Reaimed = entry.Segments != null;
+            decision.ArrivalRestitchRotationDeg = entry.ArrivalRestitchRotationDeg;
+            decision.CaptureShiftSeconds = entry.CaptureShiftSeconds;
+            decision.OrbitArrivalTurnDeg = entry.OrbitArrivalTurnDeg;
             return true;
         }
 
@@ -111,25 +227,21 @@ namespace Parsek.Reaim
         /// <paramref name="window"/>) - the instant the rendered heliocentric leg actually ends on the
         /// re-timed clock, which is <c>RecordedArrivalUT + CaptureShiftSeconds</c> exactly (the
         /// clamped <c>newArrivalUT</c> <c>BuildWindowSegments</c> computed). False when the window is
-        /// not cached / declined to faithful.
+        /// not cached under the member's latest digest / declined to faithful.
         ///
         /// <para>M-A7: the render-composition manifest emits this per observed window as a
         /// <c>reaim-window</c> clock event. Without it RC-SEAM cannot evaluate a re-timed crossing at
         /// all - the RECORDED seam UT is the wrong measurement instant for a re-timed window, which is
         /// exactly what <c>MapRenderProbe</c>'s own <c>reaimed-seam-instant-unknown</c> skip
-        /// documents. The cache is lazy (populated on the frames a window resolves) and evicted
-        /// outside a +/-1 window band, so this is a PER-WINDOW read at observation time, never a
-        /// plan-time precompute. Read-only; never builds a window.</para>
+        /// documents. This is a PER-WINDOW read at observation time, never a plan-time precompute.
+        /// Read-only; never builds a window.</para>
         /// </summary>
         internal bool TryGetWindowRetimedArrivalUT(
             string memberId, long window, out double retimedArrivalUT, out double captureShiftSeconds)
         {
             retimedArrivalUT = double.NaN;
             captureShiftSeconds = 0.0;
-            if (string.IsNullOrEmpty(memberId))
-                return false;
-            if (!cacheByMemberWindow.TryGetValue((memberId, window), out CacheEntry entry)
-                || !entry.Resolved || entry.Segments == null)
+            if (!TryPeekLatest(memberId, window, out CacheEntry entry) || entry.Segments == null)
                 return false;
             captureShiftSeconds = entry.CaptureShiftSeconds;
             retimedArrivalUT = entry.RecordedArrivalUT + entry.CaptureShiftSeconds;
@@ -137,17 +249,29 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// Test-only: stamps the S4 rotation onto an ALREADY-RESOLVED cache entry so headless tests
-        /// can exercise the trigger-offset threading without the Unity-bound BuildWindowSegments
-        /// (which is the only production writer). No-op when the (member, window) entry is absent.
+        /// Test-only: stamps the S4 rotation onto an ALREADY-RESOLVED cache entry (the member's latest
+        /// digest) so headless tests can exercise the trigger-offset threading without the Unity-bound
+        /// BuildWindowSegments. No-op when the entry is absent.
         /// </summary>
         internal void SetArrivalRestitchRotationForTesting(string memberId, long window, double rotationDeg)
         {
-            var key = (memberId, window);
-            if (!cacheByMemberWindow.TryGetValue(key, out CacheEntry entry))
+            if (string.IsNullOrEmpty(memberId)
+                || !latestDigestByMember.TryGetValue(memberId, out ulong digest))
+                return;
+            var key = (memberId, digest, window);
+            if (!cacheByKey.TryGetValue(key, out CacheEntry entry))
                 return;
             entry.ArrivalRestitchRotationDeg = rotationDeg;
-            cacheByMemberWindow[key] = entry;
+            cacheByKey[key] = entry;
+        }
+
+        private bool TryPeekLatest(string memberId, long window, out CacheEntry entry)
+        {
+            entry = default(CacheEntry);
+            if (string.IsNullOrEmpty(memberId)
+                || !latestDigestByMember.TryGetValue(memberId, out ulong digest))
+                return false;
+            return cacheByKey.TryGetValue((memberId, digest, window), out entry) && entry.Resolved;
         }
 
         /// <summary>
@@ -174,9 +298,10 @@ namespace Parsek.Reaim
             }
             // The member's OWN recorded segments are the substitution base: only this member's
             // heliocentric leg (if any) is re-aimed; its body-relative segments pass through.
-            if (TryResolveWindowSegments(memberId, inner.OrbitSegments, plan, schedule,
+            if (TryResolveWindowEntry(memberId, inner.OrbitSegments, plan, schedule,
                     unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT, unitCadenceSeconds, currentUT,
-                    out List<OrbitSegment> segments, out windowIndex))
+                    out CacheEntry resolved, out windowIndex)
+                && resolved.Segments != null)
             {
                 // Re-time the in-capture PartEvents by the SAME shift the capture OrbitSegment moved (review
                 // FIX #2): the parking-departure F2 path arrives on the shorter Hohmann tof, so the capture
@@ -184,17 +309,13 @@ namespace Parsek.Reaim
                 // flight engine consumes ReaimedTrajectory.PartEvents for FX (GhostPlaybackLogic.ApplyPartEvents),
                 // so a non-zero shift here would otherwise fire capture FX |captureShift| off from the shifted
                 // geometry when the ghost is watched at the arrival. captureShift is 0 on the direct path /
-                // decline / miss (TryResolveWindowSegments only returns true with a cached resolved entry), so
-                // this is a no-op copy there. Map/TS paths read only OrbitSegments, never these PartEvents.
-                // Read the SAME (member, window) entry TryResolveWindowSegments just resolved this frame
-                // (windowIndex is its out-param), not a bare per-member slot - with two windows cached at
-                // once the per-member key alone is ambiguous.
-                cacheByMemberWindow.TryGetValue((memberId, windowIndex), out CacheEntry resolved);
+                // decline / miss, so this is a no-op copy there. Map/TS paths read only OrbitSegments, never
+                // these PartEvents. The entry is the SAME (member, digest, window) entry resolved this frame.
                 List<PartEvent> retimedPartEvents = ReaimSegmentAssembler.ShiftCapturePartEvents(
                     inner.PartEvents, resolved.RecordedArrivalUT, resolved.CaptureShiftSeconds);
                 // An orbit arrival ends on the (turned) arrival orbit: hand the terminal orbit out
                 // turned by the same angle (0 = delegated, byte-identical).
-                return new ReaimedTrajectory(inner, segments, retimedPartEvents,
+                return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
                     resolved.OrbitArrivalTurnDeg, plan.TargetBody);
             }
             return inner;
@@ -206,8 +327,8 @@ namespace Parsek.Reaim
         /// engine (which wraps the list in a <see cref="ReaimedTrajectory"/>) AND the map-presence /
         /// tracking-station orbit path (which searches the list at the recorded-span effUT). The window is
         /// mapped from the LIVE <paramref name="currentUT"/> using the SAME span-clock + unit fields the
-        /// engine uses, so flight and map resolve the IDENTICAL window. Cached by (member, window) so the
-        /// live Lambert / CalculatePatch solve runs only when the window advances.
+        /// engine uses, so flight and map resolve the IDENTICAL window. Cached by (member, digest, window)
+        /// so the live Lambert / CalculatePatch solve runs only when the window advances.
         /// <paramref name="windowIndex"/> is the resolved synodic window (or -1 before the first window).
         /// </summary>
         internal bool TryResolveWindowSegments(
@@ -220,15 +341,27 @@ namespace Parsek.Reaim
             out List<OrbitSegment> segments, out long windowIndex)
         {
             segments = null;
-            windowIndex = -1;
-            if (!plan.Supported || !schedule.Valid || string.IsNullOrEmpty(memberId))
-                return false;
+            if (!TryResolveWindowEntry(memberId, memberSegments, plan, schedule,
+                    unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT, unitCadenceSeconds, currentUT,
+                    out CacheEntry entry, out windowIndex)
+                || entry.Segments == null)
+                return false; // ineligible / pre-first-window / failed build / window miss => faithful
+            segments = entry.Segments;
+            return true;
+        }
 
-            // Cheap pre-check: a member with no heliocentric leg in the transfer window (a launch /
-            // arrival / debris leg of a chained mission) has nothing to re-aim - skip the Lambert solve
-            // entirely and keep its faithful body-relative segments.
-            if (!ReaimSegmentAssembler.HasHeliocentricLegInWindow(
-                    memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT))
+        private bool TryResolveWindowEntry(
+            string memberId,
+            IReadOnlyList<OrbitSegment> memberSegments,
+            ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule,
+            double unitPhaseAnchorUT, double unitSpanStartUT, double unitSpanEndUT, double unitCadenceSeconds,
+            double currentUT,
+            out CacheEntry entry, out long windowIndex)
+        {
+            entry = default(CacheEntry);
+            windowIndex = -1;
+            if (!IsMemberEligible(memberId, memberSegments, plan, schedule))
                 return false;
 
             // Map the live clock to the synodic window index using the SAME span-clock the engine uses
@@ -241,88 +374,191 @@ namespace Parsek.Reaim
                 return false;
             }
             windowIndex = cycleIndex;
-
-            // The window is derived; the lookup/build/cache for (memberId, cycleIndex) lives in the shared
-            // core so the cache keying / eviction stay in one place.
-            return TryResolveWindowSegmentsCore(
-                memberId, memberSegments, plan, schedule, cycleIndex, out segments);
+            return TryGetOrBuildEntry(memberId, memberSegments, plan, schedule, cycleIndex, out entry);
         }
 
-        // Shared lookup/build/cache core, keyed by (memberId, window). The currentUT path derives the
-        // window from the live clock, then passes it here. BuildWindowSegments is pure in its window
-        // argument (it reads schedule.DepartureUTForWindow(window) etc.), so the cached geometry matches
-        // what the live clock derives for that window.
-        private bool TryResolveWindowSegmentsCore(
+        // The gates every reader runs before a window is looked up or built: a supported plan, a valid
+        // schedule, a member id, and a heliocentric leg in the transfer window (a launch / arrival /
+        // debris leg of a chained mission has nothing to re-aim - skip the Lambert solve entirely and
+        // keep its faithful body-relative segments).
+        private static bool IsMemberEligible(
+            string memberId,
+            IReadOnlyList<OrbitSegment> memberSegments,
+            ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule)
+        {
+            if (!plan.Supported || !schedule.Valid || string.IsNullOrEmpty(memberId))
+                return false;
+            return ReaimSegmentAssembler.HasHeliocentricLegInWindow(
+                memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT);
+        }
+
+        // Shared lookup/build/cache core, keyed by (memberId, digest, window). BuildWindowSegments is
+        // pure in its window argument and its other inputs (it reads schedule.DepartureUTForWindow(window)
+        // etc. and the bodies' rails orbits), so an entry built for a window by any reader, in any scene,
+        // is the entry every other reader of that window gets.
+        private bool TryGetOrBuildEntry(
             string memberId,
             IReadOnlyList<OrbitSegment> memberSegments,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule,
             long window,
-            out List<OrbitSegment> segments)
+            out CacheEntry entry)
         {
-            segments = null;
+            FlushPendingLogLinesIfVisible();
 
-            var key = (memberId, window);
-            if (!cacheByMemberWindow.TryGetValue(key, out CacheEntry entry) || !entry.Resolved)
+            ulong digest = ReaimWindowDigest.Compute(memberSegments, plan, schedule);
+            latestDigestByMember[memberId] = digest;
+            var key = (memberId, digest, window);
+            if (cacheByKey.TryGetValue(key, out entry) && entry.Resolved)
             {
-                // BuilderOverrideForTesting is null in production => the real (Unity-bound) builder runs,
-                // byte-identical to before; only headless tests swap in a pure synthetic builder (the
-                // override path carries no S4 rotation - tests stamp it via
-                // SetArrivalRestitchRotationForTesting).
-                double captureShiftSeconds;
-                double arrivalRestitchRotationDeg = 0.0;
-                double orbitArrivalTurnDeg = 0.0;
-                List<OrbitSegment> built = BuilderOverrideForTesting != null
-                    ? BuilderOverrideForTesting(
-                        memberId, memberSegments, plan, schedule, window, out captureShiftSeconds)
-                    : BuildWindowSegments(
-                        memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
-                        out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg);
-                entry = new CacheEntry
-                {
-                    Window = window,
-                    Resolved = true,
-                    Segments = built,
-                    CaptureShiftSeconds = captureShiftSeconds,
-                    RecordedArrivalUT = plan.RecordedArrivalUT,
-                    ArrivalRestitchRotationDeg = arrivalRestitchRotationDeg,
-                    OrbitArrivalTurnDeg = orbitArrivalTurnDeg
-                };
-                cacheByMemberWindow[key] = entry;
-                // Cap the dict: drop THIS member's windows outside the +-CacheWindowBandHalfWidth band
-                // around the window just inserted (the band center is always kept). Per-member so another
-                // member's entries are untouched. Runs only on an insert (window advance), not per frame.
-                EvictStaleWindowsForMember(memberId, window);
+                entry.LastUse = ++useClock;
+                cacheByKey[key] = entry;
+                return true;
             }
 
-            if (entry.Segments == null)
-                return false; // window miss (cached) => faithful
-            segments = entry.Segments;
+            // A first build inside a hidden walk keeps its lines and writes them at the first visible
+            // read (FlushPendingLogLinesIfVisible), so they still print exactly once.
+            bool hidden = ParsekLog.SuppressLogging;
+            List<ParsekLog.CapturedLine> captured = hidden ? new List<ParsekLog.CapturedLine>() : null;
+            double captureShiftSeconds;
+            double arrivalRestitchRotationDeg = 0.0;
+            double orbitArrivalTurnDeg = 0.0;
+            List<OrbitSegment> built;
+            try
+            {
+                using (hidden ? ParsekLog.CaptureScope(captured) : null)
+                {
+                    // BuilderOverrideForTesting is null in production => the real (Unity-bound) builder runs;
+                    // only headless tests swap in a pure synthetic builder.
+                    if (BuilderOverrideForTesting != null)
+                    {
+                        built = BuilderOverrideForTesting(
+                            memberId, memberSegments, plan, schedule, window, out captureShiftSeconds);
+                        if (RestitchRotationOverrideForTesting != null)
+                            arrivalRestitchRotationDeg = RestitchRotationOverrideForTesting(memberId, window);
+                    }
+                    else
+                    {
+                        built = BuildWindowSegments(
+                            memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
+                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // Not memoized: the bodies may not be ready yet (FlightGlobals not populated) and a later
+                // read must be able to build the real answer. Answered as a faithful window meanwhile.
+                if (captured != null)
+                    HoldBackLogLines(captured);
+                ReportBuildFailure(key, ex);
+                entry = default(CacheEntry);
+                return false;
+            }
+            if (captured != null && captured.Count > 0)
+                HoldBackLogLines(captured);
+
+            entry = new CacheEntry
+            {
+                Window = window,
+                Resolved = true,
+                Segments = built,
+                CaptureShiftSeconds = captureShiftSeconds,
+                RecordedArrivalUT = plan.RecordedArrivalUT,
+                ArrivalRestitchRotationDeg = arrivalRestitchRotationDeg,
+                OrbitArrivalTurnDeg = orbitArrivalTurnDeg,
+                LastUse = ++useClock
+            };
+            cacheByKey[key] = entry;
+            entryCountByMember.TryGetValue(memberId, out int count);
+            entryCountByMember[memberId] = count + 1;
+            EvictOverflow(memberId);
             return true;
         }
 
-        // Drops cached entries for THIS member whose window is outside the symmetric band
-        // [centerWindow - CacheWindowBandHalfWidth, centerWindow + CacheWindowBandHalfWidth]. Other
-        // members' entries are never inspected or removed. The center window (just inserted) is inside
-        // the band, so it is never evicted. Bounded scan: the dict holds at most a few windows per
-        // member between Clear()s, and the band keeps it that way.
-        private void EvictStaleWindowsForMember(string memberId, long centerWindow)
+        // Drops the least recently used entry of THIS member while it holds more than
+        // MaxWindowsPerMember, then the least recently used entry of the whole cache while it holds more
+        // than MaxEntriesTotal. Runs only on an insert; the entry just inserted is the most recent, so
+        // it is never the one dropped.
+        private void EvictOverflow(string memberId)
         {
-            long lo = centerWindow - CacheWindowBandHalfWidth;
-            long hi = centerWindow + CacheWindowBandHalfWidth;
-            List<(string memberId, long window)> stale = null;
-            foreach (var kvp in cacheByMemberWindow)
+            while (entryCountByMember.TryGetValue(memberId, out int count) && count > MaxWindowsPerMember)
             {
-                if (kvp.Key.memberId != memberId)
-                    continue; // per-member: never evict another member's window
-                long w = kvp.Key.window;
-                if (w < lo || w > hi)
-                    (stale ?? (stale = new List<(string, long)>())).Add(kvp.Key);
+                if (!RemoveLeastRecentlyUsed(memberId))
+                    break;
             }
-            if (stale == null)
+            while (cacheByKey.Count > MaxEntriesTotal)
+            {
+                if (!RemoveLeastRecentlyUsed(null))
+                    break;
+            }
+        }
+
+        private bool RemoveLeastRecentlyUsed(string onlyMemberId)
+        {
+            bool found = false;
+            (string memberId, ulong digest, long window) oldest = default((string, ulong, long));
+            long oldestUse = long.MaxValue;
+            foreach (var kvp in cacheByKey)
+            {
+                if (onlyMemberId != null && kvp.Key.memberId != onlyMemberId)
+                    continue;
+                if (kvp.Value.LastUse < oldestUse)
+                {
+                    oldestUse = kvp.Value.LastUse;
+                    oldest = kvp.Key;
+                    found = true;
+                }
+            }
+            if (!found)
+                return false;
+            cacheByKey.Remove(oldest);
+            if (entryCountByMember.TryGetValue(oldest.memberId, out int count))
+            {
+                if (count <= 1)
+                    entryCountByMember.Remove(oldest.memberId);
+                else
+                    entryCountByMember[oldest.memberId] = count - 1;
+            }
+            return true;
+        }
+
+        private void ReportBuildFailure((string memberId, ulong digest, long window) key, Exception ex)
+        {
+            if (reportedBuildFailures.Count >= MaxEntriesTotal)
+                reportedBuildFailures.Clear();
+            if (!reportedBuildFailures.Add(key))
                 return;
-            for (int i = 0; i < stale.Count; i++)
-                cacheByMemberWindow.Remove(stale[i]);
+            string message =
+                $"reaim window build failed: member={key.memberId} " +
+                $"window={key.window.ToString(CultureInfo.InvariantCulture)} " +
+                $"({ex.GetType().Name}: {ex.Message}) - faithful this window, not memoized (retried on the next read)";
+            if (ParsekLog.SuppressLogging)
+                HoldBackLogLines(new List<ParsekLog.CapturedLine>
+                {
+                    new ParsekLog.CapturedLine("WARN", "ReaimPlayback", message)
+                });
+            else
+                ParsekLog.Warn("ReaimPlayback", message);
+        }
+
+        private void HoldBackLogLines(List<ParsekLog.CapturedLine> lines)
+        {
+            pendingLogLines.AddRange(lines);
+            int excess = pendingLogLines.Count - MaxPendingLogLines;
+            if (excess > 0)
+                pendingLogLines.RemoveRange(0, excess);
+        }
+
+        // Writes the held-back lines at the first resolver call made outside a suppress scope.
+        private void FlushPendingLogLinesIfVisible()
+        {
+            if (pendingLogLines.Count == 0 || ParsekLog.SuppressLogging)
+                return;
+            var lines = pendingLogLines.ToArray();
+            pendingLogLines.Clear();
+            ParsekLog.Replay(lines);
         }
 
         // Synthesizes the window transfer and replaces the member's heliocentric leg with it. Returns null
@@ -347,9 +583,10 @@ namespace Parsek.Reaim
             CelestialBody targetBody = FindBody(plan.TargetBody);
             if (launchBody == null || targetBody == null)
             {
-                ParsekLog.Warn("ReaimPlayback",
-                    $"member={memberId} window={windowIndex} cannot resolve bodies launch='{plan.LaunchBody}' target='{plan.TargetBody}' - faithful");
-                return null;
+                // Not an answer for this window: the bodies are not loaded yet. Thrown so the caller
+                // does not memoize a faithful window that a later read would build re-aimed.
+                throw new InvalidOperationException(
+                    $"cannot resolve bodies launch='{plan.LaunchBody}' target='{plan.TargetBody}'");
             }
 
             // Adapt to the RECORDED transfer's direction (handedness) instead of forcing prograde: find the
@@ -527,8 +764,8 @@ namespace Parsek.Reaim
                     $"synth failed across {candidateTofs.Count} tof candidates (recordedTof={schedule.TofSeconds.ToString("R", ic)} " +
                     $"geomTof={geomTofSeconds.ToString("R", ic)} eTarget={eTarget.ToString("F4", ic)} halfWidthFraction={halfWidthFraction.ToString("F4", ic)}) " +
                     $"({failReason}) - faithful this window");
-                // And say it at WARN - once per (member, window) per CACHE GENERATION (Clear() on committed-set
-                // changes and the eviction band re-emit on rebuilds; never per-frame, misses are cached) -
+                // And say it at WARN - once per cached (member, digest, window) entry (a window evicted by
+                // the LRU cap re-emits on its rebuild; never per-frame, misses are cached) -
                 // on a grep-stable token of its OWN. The line above stays
                 // Verbose and its text is untouched (armed lane specs pin it verbatim). Why the second line:
                 // an ENGAGED unit degrading one window to the recorded transfer is silent today, and it is the

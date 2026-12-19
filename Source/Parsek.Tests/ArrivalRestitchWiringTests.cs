@@ -27,13 +27,13 @@ namespace Parsek.Tests
 
         public ArrivalRestitchWiringTests()
         {
-            ReaimPlaybackResolver.Shared.Clear();
+            ReaimPlaybackResolver.Shared.ResetForTesting();
             ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
         }
 
         public void Dispose()
         {
-            ReaimPlaybackResolver.Shared.Clear();
+            ReaimPlaybackResolver.Shared.ResetForTesting();
             ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
             ParsekLog.ResetTestOverrides();
         }
@@ -178,13 +178,15 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.ResolveDescentSiteAlignOffsetSeconds(DescentUnit(XferId), w + 500), 9);
         }
 
+        // A hand-built unit carries no transfer segments, so it cannot build a window on demand: with
+        // the cache empty its offset is 0 (a builder-built unit builds; ReaimWindowDecisionProviderTests).
         [Fact]
-        public void Offset_ClearedCache_IsZero()
+        public void Offset_EmptyCache_UnitWithoutTransferSegments_IsZero()
         {
             var schedule = PlanSchedule();
             long w = ResolveOneWindowOnShared(BuildOk, schedule, out _);
             ReaimPlaybackResolver.Shared.SetArrivalRestitchRotationForTesting(XferId, w, 90.0);
-            ReaimPlaybackResolver.Shared.Clear();
+            ReaimPlaybackResolver.Shared.ResetForTesting();
             Assert.Equal(0.0,
                 GhostPlaybackLogic.ResolveDescentSiteAlignOffsetSeconds(DescentUnit(XferId), w), 9);
         }
