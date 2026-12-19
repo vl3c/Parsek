@@ -84,6 +84,19 @@ namespace Parsek.Logistics
         /// <summary>The live clock UT the event was written at.</summary>
         public double UT;
 
+        /// <summary>
+        /// The instant of the run the event belongs to: the moment its ghost docked, which a
+        /// warp catch-up writes later than it happened (docs/dev/plans/plan-route-warp-catch-up.md
+        /// 4.3). NaN on a row written outside a run (lifecycle markers, trims) and on every row
+        /// older than the field. <see cref="UT"/> stays the write time: the rewind retire, the
+        /// replay backstop and the chain-tip cargo match read it.
+        /// </summary>
+        public double RunUT = double.NaN;
+
+        /// <summary>The time the Route History shows the row at: its run's instant when it
+        /// has one, else its write time.</summary>
+        internal double HistoryUT => double.IsNaN(RunUT) ? UT : RunUT;
+
         /// <summary>Order among events of one cycle at the same UT (a window's stride block:
         /// dispatch +0, debit +1, pickup +2, delivery +3).</summary>
         public int Sequence;
@@ -169,6 +182,8 @@ namespace Parsek.Logistics
             ConfigNode n = parent.AddNode(NodeName);
             n.AddValue("type", Type.ToString());
             n.AddValue("ut", UT.ToString("R", IC));
+            if (!double.IsNaN(RunUT) && !double.IsInfinity(RunUT))
+                n.AddValue("runUT", RunUT.ToString("R", IC));
             if (Sequence != 0)
                 n.AddValue("seq", Sequence.ToString(IC));
             if (!string.IsNullOrEmpty(RouteId))
@@ -251,6 +266,9 @@ namespace Parsek.Logistics
                 RouteInventoryManifest = ReadInventoryManifest(n, InventoryManifestNode),
                 RouteRequestedInventoryManifest = ReadInventoryManifest(n, RequestedInventoryManifestNode),
             };
+            if (double.TryParse(n.GetValue("runUT"), NS, IC, out double runUT)
+                && !double.IsNaN(runUT) && !double.IsInfinity(runUT))
+                e.RunUT = runUT;
             if (int.TryParse(n.GetValue("seq"), NumberStyles.Integer, IC, out int seq))
                 e.Sequence = seq;
             if (int.TryParse(n.GetValue("routeStopIndex"), NumberStyles.Integer, IC, out int stop))

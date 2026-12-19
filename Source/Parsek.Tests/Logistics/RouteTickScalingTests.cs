@@ -177,6 +177,25 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => units[r.Id];
         }
 
+        // The runs every route of InstallRoutes owes between two UTs (closed form of its clock:
+        // dock of cycle k at Anchor + cadence / 2 + k * cadence).
+        private static int OwedRuns(int n, double fromUT, double toUT)
+        {
+            int owed = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double cadence = 300.0 + 7.0 * i;
+                owed += (int)(DockIndex(toUT, cadence) - DockIndex(fromUT, cadence));
+            }
+            return owed;
+        }
+
+        private static long DockIndex(double ut, double cadence)
+        {
+            double t = ut - (Anchor + cadence / 2.0);
+            return t < 0.0 ? -1 : (long)Math.Floor(t / cadence);
+        }
+
         private struct Phase
         {
             internal double MeanMicros;
@@ -295,11 +314,22 @@ namespace Parsek.Tests.Logistics
                         idle = next;
                 }
                 report.Add(Describe("1x no fire (same UT)", n, idle, 400));
+                double warpFrom = ut;
                 Phase warp = Run(env, ref ut, 1000.0, 100);
                 report.Add(Describe("warp 1000s", n, warp, 100));
+                // What the per-tick budget carried over drains at the warp's last UT.
+                int drained = 0;
+                for (int k = 0; k < 1000 && RouteOrchestrator.HasOpenCatchUpBacklog; k++)
+                    drained += Run(env, ref ut, 0.0, 1).Fires;
                 string all = string.Join(Environment.NewLine, report);
 
-                Assert.True(warp.Fires == n * 100, "every route fires once per warp tick: " + all);
+                // Every run the warp passed is flown (warp catch-up): during the warp, at most
+                // the window budget per tick, and the rest right after it.
+                int owed = OwedRuns(n, warpFrom, ut);
+                Assert.True(warp.Fires + drained == owed,
+                    $"every passed run flown: warp {warp.Fires} + drained {drained} != owed {owed}: " + all);
+                Assert.True(warp.Fires <= RouteOrchestrator.CatchUpMaxWindowsPerTick * 100,
+                    "the per-tick window budget held: " + all);
                 Assert.True(idle.Fires == 0, "a tick at an unchanged UT fired: " + all);
                 Assert.True(steady.MeanMicros < 5000.0, all);
                 Assert.True(warp.MeanMicros < 200000.0, all);

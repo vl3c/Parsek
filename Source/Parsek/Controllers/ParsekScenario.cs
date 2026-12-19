@@ -403,7 +403,8 @@ namespace Parsek
         /// <summary>
         /// Unity MonoBehaviour Update hook driven by the live ScenarioModule.
         /// Drives the route dispatch orchestrator at the cadence defined by
-        /// <see cref="RouteOrchestrator.TickIntervalSec"/>. UT-delta accumulator
+        /// <see cref="RouteOrchestrator.CurrentTickIntervalSec"/> (one second of game time,
+        /// every Update while a catch-up backlog is open). UT-delta accumulator
         /// (not wall-clock) so time warp is respected — at 10000x the route
         /// system sees one Tick per ~100ms wall-clock instead of one per
         /// 10000s game time. Exceptions from the tick body are caught and
@@ -481,7 +482,9 @@ namespace Parsek
 
             // Seeds on the first Update and re-seeds when the clock is behind the baseline (the
             // go-back rewind moves the UT back after this instance's first Update).
-            if (RouteTickClock.Advance(ref lastRouteTickUT, currentUT, RouteOrchestrator.TickIntervalSec)
+            // The interval is 0 while a route catch-up backlog is open (a tick's budget carried
+            // owed runs over), so the backlog drains every Update instead of once per game second.
+            if (RouteTickClock.Advance(ref lastRouteTickUT, currentUT, RouteOrchestrator.CurrentTickIntervalSec)
                 != RouteTickClockStep.Tick)
                 return;
 

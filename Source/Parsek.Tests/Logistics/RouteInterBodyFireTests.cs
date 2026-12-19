@@ -14,7 +14,7 @@ namespace Parsek.Tests.Logistics
     /// modulo on the loop path (single-stop + multi-stop cMin), the D3 anchor
     /// adoption, the D4 skip semantics (marker-only, credit flush, no partner
     /// advance), the D5 warp rule, the D6 engage/decline re-baselines wired
-    /// into <c>ProcessLoopRoute</c>, the C4 windowed cadence rebase, and the
+    /// into <c>the loop-route run queue</c>, the C4 windowed cadence rebase, and the
     /// zero-drift / flat behavior-identity guards.
     ///
     /// <para><b>Real path, not the false-green fake (the M4a lesson).</b>
@@ -327,14 +327,15 @@ namespace Parsek.Tests.Logistics
         }
 
         // ==================================================================
-        // D5: warp over several windows
+        // Warp over several windows (D5 retired: each window decided on its own)
         // ==================================================================
 
-        // catches: a warp tick spanning deliverable + skipped windows either
-        // replaying each one, firing for a NON-deliverable window, or failing
-        // to snap the marker fully forward.
+        // catches: a warp tick spanning deliverable + skipped windows replaying a window,
+        // firing for a NON-deliverable window, or failing to move the marker fully forward.
+        // Every window is decided on its own (warp catch-up 4.6): window 1 skipped, window 2
+        // delivered at its own instant, window 3 skipped.
         [Fact]
-        public void WarpOverThreeWindows_N2_FiresOnceHighestDeliverable_SnapsForward()
+        public void WarpOverThreeWindows_N2_FiresEachDeliverableWindow_SkipsTheRest()
         {
             var route = BuildReaimRoute(
                 cadenceMultiplier: 2, lastObserved: 0, windowAnchor: 0,
@@ -347,11 +348,15 @@ namespace Parsek.Tests.Logistics
             // Warp from window 0 straight past windows 1, 2, 3 (dock 3 passed).
             RouteOrchestrator.Tick(DockUT + 3 * Synodic + 100.0, env);
 
-            // Exactly ONE fire (for window 2, the highest deliverable under
-            // anchor 0 / N=2 in (0, 3]); marker snapped to 3 (never replay).
-            Assert.Single(Delivered());
+            var delivered = Delivered();
+            Assert.Single(delivered);
+            Assert.Equal(DockUT + 2 * Synodic, delivered[0].RunUT, 3);
             Assert.Equal(3L, route.LastObservedLoopCycleIndex);
-            Assert.Contains(logLines, l => l.Contains("highest deliverable window 2"));
+            Assert.Equal(0, route.SkippedCycles); // D4: a modulo skip is not a held run
+            // H34 / H77 pin this line's text up to "nothing emitted"; runUT trails it.
+            Assert.Contains(logLines, l => System.Text.RegularExpressions.Regex.IsMatch(l,
+                @"LoopRoute: route .* window 1 SKIPPED by cadence modulo \(N=2 anchor=0 basis=ReaimWindows\) - marker advanced, nothing emitted"));
+            Assert.DoesNotContain(logLines, l => l.Contains("highest deliverable window"));
 
             // The next deliverable window (4) still fires normally after the warp.
             RouteOrchestrator.Tick(DockUT + 4 * Synodic, env);
@@ -643,18 +648,12 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(2, route.CompletedCycles); // bumped once for the fired cycle
         }
 
-        // REQUIRED-RED (review M5-1, the multi-stop warp-collapse modulo skip):
-        // after a long warp the per-stop owed-crossing emitters collapse every
-        // intermediate cycle into the single HIGHEST passed dock cycle, so a
-        // non-deliverable collapsed cMin (wrong parity at N=2) must NOT skip
-        // the whole catch-up - the downward mirror of the single-stop D5 rule
-        // fires the highest deliverable window passed during the warp. RED
-        // shape (the pre-fix gate): deliverability checked on cMin ONLY ->
-        // skip -> snap all stops to the landed window -> the deliverable
-        // window passed mid-warp is silently dropped (~2 synodic periods with
-        // zero deliveries).
+        // catches (review M5-1's case, now without the collapse it worked around): a long
+        // warp over windows 1, 2 and 3 of a two-stop route at N=2 must deliver window 2 whole
+        // (dispatch + window A + window B under one cycle id) and skip windows 1 and 3 whole,
+        // in time order, ending with every cursor on window 3.
         [Fact]
-        public void MultiStop_WarpCollapse_FiresHighestDeliverableWindow_NotSkipped()
+        public void MultiStop_WarpOverWindows_N2_DeliversWindow2Whole()
         {
             var route = BuildReaimRoute(
                 cadenceMultiplier: 2, lastObserved: 0, windowAnchor: 0,
@@ -685,12 +684,7 @@ namespace Parsek.Tests.Logistics
             var env = new EligibleEnv();
 
             // Warp from window 0 clean past windows 1, 2 and 3, landing past
-            // BOTH docks of window 3 (loopUT 1250): each stop's owed crossing
-            // collapses to cycle 3 -> cMin = 3, NOT deliverable (anchor 0,
-            // N=2). Window 2 - deliverable, passed mid-warp - must fire ONCE
-            // as a normal full cycle (dispatch + window A + window B under one
-            // cycleId, CompletedCycles bumped once); the same tick's catch-up
-            // then D4-skips the landed window 3 and snaps every cursor to it.
+            // BOTH docks of window 3 (loopUT 1250).
             RouteOrchestrator.Tick(SpanStart + 3 * Synodic + 250.0, env); // ut 10250
 
             var delivered = Delivered();
@@ -702,10 +696,11 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(2, route.CompletedCycles);         // bumped exactly once
             Assert.Equal(0, route.SkippedCycles);           // D4 purity for the landed skip
             Assert.False(RouteStore.HasEscrow(route.Id));   // no residual escrow
-            Assert.Contains(logLines, l => l.Contains("highest deliverable window 2"));
+            Assert.Equal(SpanStart + 2 * Synodic + 150.0, delivered[0].RunUT, 3);
+            Assert.Equal(SpanStart + 2 * Synodic + 200.0, delivered[1].RunUT, 3);
             Assert.Contains(logLines, l => l.Contains("SKIPPED by cadence modulo")
-                && l.Contains("window 3"));
-            // Cursors end snapped to the LANDED window (3), not the fired one.
+                && l.Contains("window 1"));
+            // Cursors end on the last window flown (3, skipped).
             Assert.Equal(3L, route.LastObservedLoopCycleIndex);
             Assert.Equal(3L, route.Stops[0].LastFiredCycleIndex);
             Assert.Equal(3L, route.Stops[1].LastFiredCycleIndex);

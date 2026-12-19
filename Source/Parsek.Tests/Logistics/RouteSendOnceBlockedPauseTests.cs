@@ -419,7 +419,7 @@ namespace Parsek.Tests.Logistics
         //      (SENDONCE-RESIDUAL-PATHS item 1)
         // ==================================================================
 
-        // THE item-1 defect. ProcessMultiStopCrossings fires EVERY due window of the
+        // THE item-1 defect. FlyMultiStopWindow fires EVERY due window of the
         // cycle in ONE pass with no status re-check, and the armed tail used to run PER
         // WINDOW: window A's delivery consumed the arm and paused (toast: "route is now
         // Paused"), then window B's delivery in the SAME pass saw the flag already

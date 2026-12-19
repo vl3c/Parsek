@@ -12,7 +12,7 @@ namespace Parsek.Tests.Logistics
     /// M4c Phase C1 (plan D12 / OQ8): the round-trip linking chain-constraint
     /// scheduler. A linked route B holds <c>WaitingForPartner</c> until its
     /// partner A completes a NEW cycle, alternating A-&gt;B-&gt;A. These tests drive
-    /// the REAL <see cref="RouteOrchestrator.ProcessLoopRoute"/> path through
+    /// the REAL <c>RouteOrchestrator.Tick</c>'s run queue path through
     /// <see cref="RouteOrchestrator.Tick(double, IRouteRuntimeEnvironment)"/> with
     /// the loop-unit + delivery-row-emitter seams (the same fixture pattern as
     /// <see cref="RouteMultiStopFireTests"/>), so the partner gate

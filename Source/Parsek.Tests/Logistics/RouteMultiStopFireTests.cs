@@ -437,13 +437,13 @@ namespace Parsek.Tests.Logistics
         // (6) Warp past multiple cycles AND windows in one tick
         // ==================================================================
 
-        // catches: a warp tick that jumps past several cycles AND both windows
-        // replaying each skipped cycle instead of firing each due window once and
-        // bumping ONCE for the landing cycle. lastObserved=0, stops already fired
-        // cycle 0; a tick lands deep in cycle 3 PAST dock B -> both windows fire
-        // once for cycle 3, CompletedCycles bumps once.
+        // catches: a warp tick that jumps past several cycles AND both windows collapsing
+        // them into the landing cycle (the retired design 10.7 rule; owner ruling
+        // 2026-12-16: every run that came due is flown). lastObserved=0, stops already fired
+        // cycle 0; a tick lands deep in cycle 3 PAST dock B -> cycles 1, 2 and 3 each fly
+        // both windows, in time order, one dispatch per cycle.
         [Fact]
-        public void WarpPastCyclesAndWindows_FiresEachDueWindowOnce_BumpsOnce()
+        public void WarpPastCyclesAndWindows_FliesEveryWindowOfEveryCycle()
         {
             // After cycle 0: lastObserved 0, both stops fired cycle 0. CompletedCycles 1.
             var route = Build2StopRoute(
@@ -455,23 +455,53 @@ namespace Parsek.Tests.Logistics
             var env = new EligibleEnv();
 
             // Tick deep in cycle 3, past dock B: ut = 1000 + 3*400 + 350 = 2550,
-            // loopUT = 1350 (>= dock B 1300). Both windows due for cycle 3.
+            // loopUT = 1350 (>= dock B 1300).
             RouteOrchestrator.Tick(2550.0, env);
 
-            // Each window fired exactly ONCE for the landing cycle (3), NOT replayed
-            // for cycles 1 and 2.
-            Assert.Single(Delivered().Where(d => d.RouteStopIndex == 0));
-            Assert.Single(Delivered().Where(d => d.RouteStopIndex == 1));
-            Assert.Single(Dispatched());
-            // The fired cycle's id is cycle-{Completed(1)+Skipped(0)} = cycle-1.
-            Assert.Equal("cycle-1", Dispatched()[0].RouteCycleId);
-            Assert.All(Delivered(), d => Assert.Equal("cycle-1", d.RouteCycleId));
-            // CompletedCycles bumped ONCE (1 -> 2) for the single landing cycle.
-            Assert.Equal(2, route.CompletedCycles);
-            // Both stops + the route marker snapped forward to the landing cycle (3).
+            Assert.Equal(new[] { "cycle-1", "cycle-2", "cycle-3" },
+                Dispatched().Select(d => d.RouteCycleId).ToArray());
+            // The six windows in time order: A then B of each cycle, each at its instant.
+            var delivered = Delivered();
+            Assert.Equal(new[] { 0, 1, 0, 1, 0, 1 }, delivered.Select(d => d.RouteStopIndex).ToArray());
+            Assert.Equal(new[] { "cycle-1", "cycle-1", "cycle-2", "cycle-2", "cycle-3", "cycle-3" },
+                delivered.Select(d => d.RouteCycleId).ToArray());
+            Assert.Equal(new[] { 1550.0, 1700.0, 1950.0, 2100.0, 2350.0, 2500.0 },
+                delivered.Select(d => d.RunUT).ToArray());
+            Assert.Equal(4, route.CompletedCycles);
             Assert.Equal(3, route.LastObservedLoopCycleIndex);
             Assert.Equal(3, route.Stops[0].LastFiredCycleIndex);
             Assert.Equal(3, route.Stops[1].LastFiredCycleIndex);
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("Route catch-up: flew 6 window(s) for 1 route(s)"));
+        }
+
+        // catches: a cycle left half-flown by a warp tick that ends between its two docks:
+        // the tick at 2400 flies cycles 1 and 2 whole and cycle 3's first window (dock A at
+        // 2350), and the next tick flies cycle 3's second window under the same cycle id
+        // without a second dispatch.
+        [Fact]
+        public void WarpEndingBetweenDocks_FinishesTheCycleNextTick_OneDispatch()
+        {
+            var route = Build2StopRoute(
+                lastObservedLoopCycleIndex: 0, stop0LastFired: 0, stop1LastFired: 0);
+            route.CompletedCycles = 1;
+            RouteStore.AddRoute(route);
+            InstallUnitResolver(BuildUnit());
+            InstallRealPathRowEmitter();
+            var env = new EligibleEnv();
+
+            RouteOrchestrator.Tick(2400.0, env); // cycle 3: dock A (2350) passed, dock B (2500) not
+            Assert.Equal(3, route.Stops[0].LastFiredCycleIndex);
+            Assert.Equal(2, route.Stops[1].LastFiredCycleIndex);
+            Assert.Equal(2, route.LastObservedLoopCycleIndex);
+            Assert.Equal(3, route.CompletedCycles);
+
+            RouteOrchestrator.Tick(2550.0, env);
+            Assert.Equal(new[] { "cycle-1", "cycle-2", "cycle-3" },
+                Dispatched().Select(d => d.RouteCycleId).ToArray());
+            Assert.Equal(6, Delivered().Count);
+            Assert.Equal(4, route.CompletedCycles);
+            Assert.Equal(3, route.LastObservedLoopCycleIndex);
         }
 
         // ==================================================================
@@ -801,15 +831,21 @@ namespace Parsek.Tests.Logistics
 
         // catches LOOP-ROUTE-LOST-DELIVERY-COUNTED-COMPLETED: the last-dock crossing
         // counting a cycle whose windows lost their endpoint and delivered nothing as
-        // completed. No row emitter, so the REAL delivery path re-resolves each stop;
-        // the env resolves no vessel, so both windows lose their endpoint.
+        // completed. Stop A already fired cycle 0 with nothing delivered (its dispatch is
+        // logged); no row emitter, so the REAL delivery path re-resolves stop B, and the env
+        // resolves no vessel.
         [Fact]
         public void LastDockReached_EndpointLostNothingDelivered_CountsSkipped()
         {
-            var route = Build2StopRoute();
+            var route = Build2StopRoute(stop0LastFired: 0);
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildUnit());
             var env = new EligibleEnv();
+            RouteEventLog.Add(new RouteEvent
+            {
+                Type = RouteEventType.RouteDispatched, UT = 1150.0, RouteId = route.Id,
+                RouteCycleId = "cycle-0", RouteStopIndex = 0, Sequence = 0,
+            });
 
             RouteOrchestrator.Tick(1350.0, env);
 
@@ -823,6 +859,29 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("last dock reached")
                 && l.Contains("completedCycles=0") && l.Contains("skippedCycles=1")
                 && l.Contains("lostUndelivered=1"));
+        }
+
+        // catches: a tick that crosses both docks flying stop B after stop A's window
+        // took the route out of running (EndpointLost). At 1 s ticks stop B's window comes
+        // in a later tick, which a non-running route does not fly; one tick across both docks
+        // must leave the same state (warp catch-up: the log does not depend on the ticks).
+        [Fact]
+        public void EndpointLostAtTheFirstWindow_LaterWindowIsNotFlown_AsAtOneX()
+        {
+            var route = Build2StopRoute();
+            RouteStore.AddRoute(route);
+            InstallUnitResolver(BuildUnit());
+            var env = new EligibleEnv();
+
+            RouteOrchestrator.Tick(1350.0, env);
+
+            Assert.Equal(RouteStatus.EndpointLost, route.Status);
+            Assert.Empty(Delivered());
+            Assert.Single(Dispatched());
+            Assert.Equal(0, route.Stops[0].LastFiredCycleIndex);
+            Assert.Equal(-1, route.Stops[1].LastFiredCycleIndex);
+            Assert.Equal(-1, route.LastObservedLoopCycleIndex);
+            Assert.Equal(0, route.CompletedCycles + route.SkippedCycles);
         }
 
         // The mirror: a cycle that delivered at one stop and lost the other stays

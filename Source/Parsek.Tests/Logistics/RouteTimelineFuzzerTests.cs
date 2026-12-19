@@ -25,9 +25,10 @@ namespace Parsek.Tests.Logistics
     /// the route's counters equal the model's (delivered and blocked), the tank equals the
     /// model's and never passes its capacity, the tank equals the start fill plus one manifest
     /// per delivered row in the route event log (cargo conserved), and no cycle id carries two
-    /// dispatches or two deliveries. The model is the AS-BUILT rule of logistics design 10.7:
-    /// one fire per tick for the newest owed dock cycle, so a tick that spans several dock
-    /// instants fires once (collapse) and a tick shorter than the cadence never loses one.</para>
+    /// dispatches or two deliveries. The model is the rule of logistics design 10.7 (warp
+    /// catch-up, owner ruling 2026-12-16): every owed dock cycle runs, oldest first, so a tick
+    /// that spans several dock instants flies each of them and the event log does not depend
+    /// on how the time was cut into ticks.</para>
     ///
     /// <para>The vessel-origin variant runs the same timeline with the cargo drawn from an
     /// unloaded origin depot through the production origin debit (no debit seam): the depot
@@ -266,20 +267,22 @@ namespace Parsek.Tests.Logistics
         {
             m.UT = ut;
             long dock = ModelDockCycle(ut);
-            if (dock <= m.LastFired)
-                return;
-            m.LastFired = dock;
-            bool originCovers = !m.VesselOrigin || m.Origin >= Manifest - 1e-9;
-            if (originCovers && m.Tank + Manifest <= Capacity + 1e-9)
+            // Every owed cycle runs, oldest first (warp catch-up, owner ruling 2026-12-16).
+            while (m.LastFired < dock)
             {
-                m.Tank += Manifest;
-                if (m.VesselOrigin)
-                    m.Origin -= Manifest;
-                m.Delivered++;
-            }
-            else
-            {
-                m.Blocked++;
+                m.LastFired++;
+                bool originCovers = !m.VesselOrigin || m.Origin >= Manifest - 1e-9;
+                if (originCovers && m.Tank + Manifest <= Capacity + 1e-9)
+                {
+                    m.Tank += Manifest;
+                    if (m.VesselOrigin)
+                        m.Origin -= Manifest;
+                    m.Delivered++;
+                }
+                else
+                {
+                    m.Blocked++;
+                }
             }
         }
 
@@ -396,26 +399,89 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain(logLines, l => l.Contains("warp jump="));
         }
 
-        // catches: the AS-BUILT collapse moving silently. A tick spanning several dock
-        // instants fires ONCE for the newest (logistics design 10.7); 3000 s ticks over ten
-        // dock instants fire on each tick that crossed at least one.
+        // catches: a warp collapsing several owed runs into one (the retired design 10.7
+        // rule). A tick spanning several dock instants flies every one of them: 3000 s ticks
+        // over twenty dock instants deliver twenty runs, the tank capped at its capacity.
         [Fact]
-        public void WarpLongerThanCadence_CollapsesToOneFirePerTick()
+        public void WarpLongerThanCadence_FliesEveryOwedRun()
         {
             tank = 0.0;
             RouteStore.AddRoute(BuildRoute());
             Install();
             var env = new TankEnv(this);
 
-            // Ticks at 1000, 4000, 7000: dock cycles crossed 0..9 at 4000 (one fire), 10..19 at
-            // 7000 (one fire).
+            // Ticks at 1000, 4000, 7000: dock cycles 0..9 owed at 4000, 10..19 at 7000.
             foreach (double ut in new[] { 1000.0, 4000.0, 7000.0 })
                 RouteOrchestrator.Tick(ut, env);
 
-            Assert.Equal(2, Live().CompletedCycles);
+            Assert.Equal(10, Live().CompletedCycles);
+            Assert.Equal(10, Live().SkippedCycles);
             Assert.Equal(19, Live().LastObservedLoopCycleIndex);
-            Assert.Equal(200.0, tank, 6);
-            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("warp jump=10 "));
+            Assert.Equal(1000.0, tank, 6);
+            Assert.DoesNotContain(logLines, l => l.Contains("warp jump="));
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("Route catch-up: flew 10 window(s) for 1 route(s)") && l.Contains("carried=0"));
+            // Each run's rows carry the run's own instant (runUT), the write UT stays the tick's.
+            var delivered = RouteEventLog.Events
+                .Where(e => e.Type == RouteEventType.RouteCargoDelivered).OrderBy(e => e.RunUT).ToList();
+            Assert.Equal(10, delivered.Count);
+            for (int k = 0; k < delivered.Count; k++)
+            {
+                Assert.Equal(1150.0 + Cadence * k, delivered[k].RunUT, 3);
+                Assert.Equal(4000.0, delivered[k].UT, 6);
+            }
+        }
+
+        // catches: the event log depending on how game time was cut into ticks (plan 4.3:
+        // "the same totals at 1 s ticks and at one big tick"). The same span flown at 1 s
+        // ticks and in one tick writes the same rows (type, cycle id, run instant, amounts)
+        // and leaves the same counters, cursor and tank.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(700.0)]
+        public void OneBigTick_WritesTheSameLogAsOneSecondTicks(double startTank)
+        {
+            var fine = FlyAndFingerprint(startTank, Ticks(Anchor, 6000.0, 1.0));
+            ResetStores();
+            logLines.Clear();
+            var coarse = FlyAndFingerprint(startTank, new List<double> { Anchor, 6000.0 });
+
+            Assert.Equal(fine.Counters, coarse.Counters);
+            Assert.Equal(fine.Tank, coarse.Tank, 6);
+            Assert.Equal(fine.Rows, coarse.Rows);
+            Assert.True(fine.Rows.Count > 5, "the span flew runs");
+        }
+
+        private sealed class Fingerprint
+        {
+            internal string Counters;
+            internal double Tank;
+            internal List<string> Rows;
+        }
+
+        private Fingerprint FlyAndFingerprint(double startTank, List<double> ticks)
+        {
+            tank = startTank;
+            RouteStore.AddRoute(BuildRoute());
+            Install();
+            var env = new TankEnv(this);
+            foreach (double ut in ticks)
+                RouteOrchestrator.Tick(ut, env);
+            Route r = Live();
+            return new Fingerprint
+            {
+                Counters = $"c={r.CompletedCycles} s={r.SkippedCycles} cur={r.LastObservedLoopCycleIndex}",
+                Tank = tank,
+                Rows = RouteEventLog.Events
+                    .Where(e => e.RouteId == r.Id)
+                    .Select(e => e.Type + "|" + (e.RouteCycleId ?? "-") + "|"
+                        + e.HistoryUT.ToString("F3", IC) + "|"
+                        + (e.RouteResourceManifest != null
+                            ? string.Join(",", e.RouteResourceManifest.OrderBy(kv => kv.Key)
+                                .Select(kv => kv.Key + "=" + kv.Value.ToString("R", IC)))
+                            : ""))
+                    .ToList(),
+            };
         }
 
         // catches: a full destination double-counting or losing its place: deliveries stop at

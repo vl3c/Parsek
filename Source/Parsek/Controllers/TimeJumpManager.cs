@@ -316,6 +316,9 @@ namespace Parsek
                 // Step 2: Set game clock to target UT
                 Planetarium.SetUniversalTime(targetUT);
                 ArmTimeJumpLaunchAutoRecordSuppression("epoch-shift");
+                // Supply routes owe every run of the skipped time (owner ruling R7):
+                // the next route ticks drain it under the raised catch-up budget.
+                Parsek.Logistics.RouteOrchestrator.NoteTimeJump("epoch-shift", t0, targetUT);
 
                 ParsekLog.Verbose(Tag,
                     string.Format(ic, "UT set to {0:F1}", targetUT));
@@ -471,6 +474,9 @@ namespace Parsek
                 // Advance UT — orbits propagate naturally (no epoch shift)
                 Planetarium.SetUniversalTime(targetUT);
                 ArmTimeJumpLaunchAutoRecordSuppression("forward");
+                // Supply routes owe every run of the skipped time (owner ruling R7):
+                // the next route ticks drain it under the raised catch-up budget.
+                Parsek.Logistics.RouteOrchestrator.NoteTimeJump("forward", t0, targetUT);
 
                 ParsekLog.Verbose(Tag,
                     string.Format(ic, "Forward jump: UT set to {0:F1}", targetUT));

@@ -89,7 +89,7 @@ namespace Parsek.Tests.Logistics
         // ==================================================================
 
         // Drives the ACTUAL fire path for a single sample: resolve the loop
-        // state the way ProcessLoopRoute does, then ask the emitter. False when
+        // state the way the loop-route run queue does, then ask the emitter. False when
         // the loop state does not resolve (pre-anchor / pre-first-launch park).
         private static bool EmitterFiresAt(
             GhostPlaybackLogic.LoopUnit unit, double ut, double recordedDockUT,
