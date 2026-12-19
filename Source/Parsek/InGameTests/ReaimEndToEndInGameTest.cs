@@ -1270,8 +1270,9 @@ namespace Parsek.InGameTests
 
                 // Determinism: a cache-cleared re-solve of the SAME window must reproduce the
                 // outcome (and the same transfer conic when resolved). Also locks cache-vs-fresh
-                // equivalence.
-                resolver.Clear();
+                // equivalence. (OnLoopUnitsRebuilt keeps entries, so this private resolver drops
+                // them through the test reset to force the re-solve.)
+                resolver.ResetForTesting();
                 bool ok2 = resolver.TryResolveWindowSegments(
                     memberId, memberSegments, plan, sched,
                     sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,

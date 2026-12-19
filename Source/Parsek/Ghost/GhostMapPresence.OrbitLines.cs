@@ -77,7 +77,8 @@ namespace Parsek
             if (!unit.IsReaim)
                 return recorded;
             if (Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
-                    recordingId, recorded, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    unit.ResolveReaimMemberKey(recordingId, recorded),
+                    recorded, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                     unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                     liveCurrentUT, out List<OrbitSegment> reaimed, out long resolvedWindow))
             {

@@ -500,5 +500,14 @@ namespace Parsek.Tests
                 + (expected.z - actual.z) * (expected.z - actual.z));
             Assert.True(d <= tol, "expected " + expected + " actual " + actual + " distance " + d);
         }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        public void ShouldLogPolylineHeadSample_OnlyWhileALegDraws(bool anyDrawn, bool expected)
+        {
+            // An undrawn head is the standing state the active-leg CHANGED line reports.
+            Assert.Equal(expected, GhostTrajectoryPolylineRenderer.ShouldLogPolylineHeadSample(anyDrawn));
+        }
     }
 }

@@ -679,6 +679,22 @@ namespace Parsek
             memberArray = memberIndices.ToArray();
             Dictionary<int, HashSet<uint>> memberHiddenPartPids =
                 ResolveMemberHiddenPartPids(mission, indexById, memberArray);
+            // The transfer member's recorded segments ride the unit so the S4 site-align offset can
+            // build its window's answer on demand (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). The same
+            // list the flight render and the map hand the resolver, so they share one entry.
+            IReadOnlyList<OrbitSegment> transferMemberSegments =
+                transferMemberRecordingId != null
+                && transferMemberIndex >= 0 && transferMemberIndex < committed.Count
+                && committed[transferMemberIndex] != null
+                && committed[transferMemberIndex].RecordingId == transferMemberRecordingId
+                    ? committed[transferMemberIndex].OrbitSegments
+                    : null;
+            // Each member's re-aim cache token (eligibility + plan digest), computed once here so every
+            // reader of this unit (flight, map, span clock, route clock, render manifest) reads the
+            // same token in O(1); a rebuild (the committed set or the missions changed) computes fresh
+            // ones (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
+                BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -695,7 +711,9 @@ namespace Parsek
                 seamMarkers,
                 renderSpanEndUT,
                 stationApproach,
-                memberHiddenPartPids);
+                memberHiddenPartPids,
+                transferMemberSegments,
+                reaimMemberKeys);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -709,6 +727,42 @@ namespace Parsek
                 stationLock);
 
             return true;
+        }
+
+        /// <summary>
+        /// The re-aim cache token of every member of a re-aim unit, keyed by recording id
+        /// (<see cref="ReaimMemberKey"/>: the eligibility walk, then the plan digest of an eligible
+        /// member), or null when the unit does not re-aim. Computed once per unit build; every reader
+        /// of the unit looks its member's token up instead of hashing the segments per read. Pure.
+        /// </summary>
+        internal static Dictionary<string, ReaimMemberKey> BuildReaimMemberKeys(
+            IReadOnlyList<Recording> committed, int[] memberIndices,
+            ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule)
+        {
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue || committed == null || memberIndices == null)
+                return null;
+            var keys = new Dictionary<string, ReaimMemberKey>(StringComparer.Ordinal);
+            int eligible = 0;
+            for (int i = 0; i < memberIndices.Length; i++)
+            {
+                int idx = memberIndices[i];
+                if (idx < 0 || idx >= committed.Count)
+                    continue;
+                Recording rec = committed[idx];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || keys.ContainsKey(rec.RecordingId))
+                    continue;
+                ReaimMemberKey key = ReaimMemberKey.Compute(
+                    rec.RecordingId, rec.OrbitSegments, reaimPlan.Value, reaimSchedule.Value);
+                keys[rec.RecordingId] = key;
+                if (key.Eligible)
+                    eligible++;
+            }
+            if (!SuppressLogging)
+                ParsekLog.Verbose("Mission",
+                    "MissionLoopUnit: re-aim member keys computed: members=" +
+                    keys.Count.ToString(CultureInfo.InvariantCulture) + " eligible=" +
+                    eligible.ToString(CultureInfo.InvariantCulture));
+            return keys;
         }
 
         /// <summary>

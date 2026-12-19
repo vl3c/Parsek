@@ -58,11 +58,11 @@ more become one summary row; a dry source delivers nothing; a paused route owes 
 | T1.4 | Plan step 4: Route History summary rows in the pure `RouteHistoryBuilder` (threshold 3, wording, multi-stop per stop). Stacked on T1.3, which also edits `RouteHistoryBuilder`; the summary reads the expanded runs. | T1.3 | not started |
 | T1.5 | Plan step 5, the rest of the lanes: new IR-6b (roomy destination, N computed before the first flight, one summary row), a multi-stop warp lane on `rover-relay-c` (RVR-22 host), a lane for R7 (Parsek's own time jump delivers like a warp), re-read IR-5, H34, H77. Flown before T3.2a, which re-pins the same host. Then todo A1 closed. | T1.2b to T1.4 | not started |
 | T1.6 | A2 at warp (todo A2: "under A1 the same check at warp"): the cargo of each caught-up run lands at its run's instant; an xUnit over the queue plus one lane reading after a warp. | T1.2b | not started |
-| T1.7 | `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`, owned by the solver thread; F1's descent-trigger path is enabled once it is fixed (one small PR here). | the solver thread | open, asked for |
+| T1.7 | `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`, owned by the solver thread; F1's descent-trigger path is enabled once it is fixed (one small PR here). | the solver thread | fixed 2026-12-19 on branch `claude/reaim-turn-provider-1797695123`, which also lifts the refusal |
 
-Known gaps carried into the tasks: the descent-trigger path of plan 4.1 is refused (window owed,
-instant falls back to the tick UT, one Info line naming the todo) until
-`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` is fixed (solver thread); units with hold arguments also use
+Known gaps carried into the tasks: the descent-trigger path of plan 4.1 was refused until
+`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` was fixed (fixed 2026-12-19, refusal lifted on the same
+branch, T1.7); units with hold arguments also use
 bisection, and `TryComputeSecondsToNextDockCrossing` may share that gap (T1.2 checks it). A
 catch-up lane should use the rails warp, not the forward jump, until
 `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` is fixed (T6.3).
