@@ -514,6 +514,9 @@ namespace Parsek.Logistics
                         RouteAnalysisResult probe = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
                             startChoice);
                         row.StartRefusal = ProbeRefusal(tree, probe, startChoice);
+                        if (row.StartRefusal == RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing
+                            && TryProbeEarlierEnd(set, tree, startChoice.Start, out _, out _))
+                            row.StartRefusal = null;
                         row.CanStartHere = row.StartRefusal == null;
                     }
                 }
@@ -554,6 +557,12 @@ namespace Parsek.Logistics
             RouteAnalysisResult probe = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
                 harvestChoice);
             string refusal = ProbeRefusal(tree, probe, harvestChoice);
+            if (refusal == RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing
+                && TryProbeEarlierEnd(set, tree, harvestChoice.Start, out RouteAnalysisResult earlier, out _))
+            {
+                probe = earlier;
+                refusal = null;
+            }
             if (refusal == null && !(probe.HarvestStartUT > 0.0))
                 refusal = RouteTrimRefusals.NotEligible;
             if (refusal != null)
@@ -648,6 +657,51 @@ namespace Parsek.Logistics
                 }
             }
             return Math.Min(departure, arrivalUT);
+        }
+
+        /// <summary>
+        /// A start whose probe ends at the flight's last stop is refused
+        /// <c>end-stop-delivers-nothing</c> when that stop only loads, though a route
+        /// from the same start ending at an earlier stop may build. Tries the ends from
+        /// the latest stop before the last back to the first stop after the start, and
+        /// returns the first that analyses eligible and builds (its probe and end). Only
+        /// the rows read it (a Flight row's start hint, the Mining row's place): the
+        /// selection names its own end and the preview decides. False when none does.
+        /// </summary>
+        private static bool TryProbeEarlierEnd(RouteTrimSectionSet set, RecordingTree tree,
+            RouteStartChoice start, out RouteAnalysisResult probe, out string endWindowId)
+        {
+            probe = null;
+            endWindowId = null;
+            List<string> ids = set.CargoWindowIds;
+            int first = 0;
+            if (start?.Kind == RouteStartKind.Stop)
+            {
+                int startIndex = ids.IndexOf(start.WindowId);
+                if (startIndex < 0)
+                    return false;
+                first = startIndex + 1;
+            }
+            int tried = 0;
+            for (int k = ids.Count - 2; k >= first; k--)
+            {
+                var choice = new RouteTrimChoice { Start = start, EndWindowId = ids[k] };
+                RouteAnalysisResult candidate = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, choice);
+                tried++;
+                if (ProbeRefusal(tree, candidate, choice) != null)
+                    continue;
+                probe = candidate;
+                endWindowId = ids[k];
+                ParsekLog.Verbose(Tag, $"Trim sections: tree={RouteIds.Short(tree?.Id)} start offered with an earlier end " +
+                    $"start={start?.Kind.ToString() ?? "Default"} startWindow={start?.WindowId ?? "<none>"} " +
+                    $"end={endWindowId} (the open end refused reason={RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing}) " +
+                    $"tried={tried.ToString(IC)}");
+                return true;
+            }
+            ParsekLog.Verbose(Tag, $"Trim sections: tree={RouteIds.Short(tree?.Id)} no earlier end builds " +
+                $"start={start?.Kind.ToString() ?? "Default"} startWindow={start?.WindowId ?? "<none>"} " +
+                $"tried={tried.ToString(IC)}");
+            return false;
         }
 
         /// <summary>
@@ -800,7 +854,8 @@ namespace Parsek.Logistics
         /// unbroken run among them (a docked row between two ticked legs is no gap, a
         /// ticked docked row or Tail is refused). The first ticked row names the start: the
         /// launch leg (or the Flight leaving a mid-tree Default origin) is Default, another
-        /// Flight is a Stop start at the stop it departs from, Mining is Harvest. The end is
+        /// Flight is a Stop start at the stop it departs from (whatever its row hint says:
+        /// <see cref="RouteTrimService.Preview"/> judges it with the real end), Mining is Harvest. The end is
         /// the stop the last ticked leg arrives at, null when that is the last stop. Pure.
         /// </summary>
         internal static RouteTrimSelection SelectionToChoice(List<RouteTrimSection> sections, bool[] ticked)
@@ -832,7 +887,10 @@ namespace Parsek.Logistics
                     start = new RouteStartChoice { Kind = RouteStartKind.Harvest };
                     break;
                 case RouteTrimSectionKind.Flight when !head.IsDefaultOrigin:
-                    if (!head.CanStartHere)
+                    // The row's CanStartHere is a hint from probes that end elsewhere; the
+                    // start goes through with this selection's end and the preview decides.
+                    // Only a Flight departing no stop (the one after the Mining row) is refused.
+                    if (string.IsNullOrEmpty(head.FromWindowId))
                         return Refuse(head.StartRefusal ?? RouteTrimRefusals.NotEligible);
                     start = new RouteStartChoice { Kind = RouteStartKind.Stop, WindowId = head.FromWindowId };
                     break;

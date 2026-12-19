@@ -425,17 +425,62 @@ namespace Parsek.Tests.Logistics
                 RouteTrimService.SelectionToChoice(rows, new[] { true, true, true, false, false, false }).Refusal);
         }
 
-        // catches: a flight row that cannot start a route accepted as the start.
+        // catches: a flight row that cannot start a route applied as the start. The
+        // selection passes the start through (the row's probe ends at the flight's last
+        // stop, the selection may end earlier) and the preview refuses it with the
+        // row's own reason.
         [Fact]
-        public void SelectionToChoice_FlightThatCannotStart_RefusedWithItsReason()
+        public void SelectionToChoice_FlightThatCannotStart_PreviewRefusesWithItsReason()
         {
-            List<RouteTrimSection> rows = Sections(F.BuildKscShuttleTree(thirdStop: true)).Rows;
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true);
+            List<RouteTrimSection> rows = Sections(tree).Rows;
             RouteTrimSelection sel = RouteTrimService.SelectionToChoice(
                 rows, new[] { false, false, false, false, true, false });
 
-            Assert.False(sel.Ok);
+            Assert.True(sel.Ok, sel.Refusal);
+            Assert.Equal("start=Stop:w-a", RouteTrimChoice.Describe(sel.Choice));
             Assert.False(string.IsNullOrEmpty(rows[4].StartRefusal));
-            Assert.Equal(rows[4].StartRefusal, sel.Refusal);
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, sel.Choice);
+            Assert.False(preview.Eligible);
+            Assert.Equal(rows[4].StartRefusal, preview.RefusalDetail);
+        }
+
+        // catches (todo ROUTES-FINISH-1-0-6 T4.1b, review D-2): a stop start ticked to
+        // end before a last stop that only loads refused with that last stop's
+        // end-stop-delivers-nothing, because the row's start probe ended at the flight's
+        // last stop; the end-at-A route analyses and builds.
+        [Fact]
+        public void SelectionToChoice_StopStartEndingBeforeAPickupOnlyLastStop_Builds()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true, thirdWindow: F.PickupOnlyAtC());
+            Assert.True(RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                F.EndAt("w-a", startWindowId: "w-b")).IsEligible);
+            List<RouteTrimSection> rows = Sections(tree).Rows;
+            Assert.Equal(new[]
+            {
+                RouteTrimSectionKind.LaunchLeg, RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Flight,
+                RouteTrimSectionKind.DockedStop, RouteTrimSectionKind.Flight, RouteTrimSectionKind.Tail
+            }, rows.Select(r => r.Kind).ToArray());
+
+            // The row's hint: the start is offered, since a route ending at A builds.
+            Assert.True(rows[2].CanStartHere, rows[2].StartRefusal);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("start offered with an earlier end")
+                && l.Contains("end=w-a"));
+
+            RouteTrimSelection sel = RouteTrimService.SelectionToChoice(
+                rows, new[] { false, false, true, false, false, false });
+            Assert.True(sel.Ok, sel.Refusal);
+            Assert.Equal("start=Stop:w-b end=w-a", RouteTrimChoice.Describe(sel.Choice));
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, sel.Choice);
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+
+            // Ticked on to the pickup-only stop, the preview still refuses the end there.
+            RouteTrimSelection toC = RouteTrimService.SelectionToChoice(
+                rows, new[] { false, false, true, false, true, false });
+            Assert.True(toC.Ok, toC.Refusal);
+            RouteTrimPreview toCPreview = RouteTrimService.Preview(tree, toC.Choice);
+            Assert.False(toCPreview.Eligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing, toCPreview.RefusalDetail);
         }
 
         // catches (R15): the mapping from ticked legs to start and end over the

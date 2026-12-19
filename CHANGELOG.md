@@ -85,6 +85,8 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Mining earlier in a ship's recording now still counts when you fly that ship on,** so a supply
   route from it is no longer refused for cargo with no recorded source.
+- **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
+  tick the legs up to a stop that receives cargo and the route ends there.
 
 ### Performance
 
