@@ -184,7 +184,9 @@ namespace Parsek
                 IReadOnlyList<LoopSeamMarker> seamMarkers = null,
                 double renderSpanEndUT = double.NaN,
                 LoopStationApproachPlan stationApproach = null,
-                IReadOnlyDictionary<int, HashSet<uint>> memberHiddenPartPids = null)
+                IReadOnlyDictionary<int, HashSet<uint>> memberHiddenPartPids = null,
+                IReadOnlyList<OrbitSegment> transferMemberSegments = null,
+                IReadOnlyDictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -222,7 +224,35 @@ namespace Parsek
                 RenderSpanEndUT = renderSpanEndUT > spanEndUT ? renderSpanEndUT : spanEndUT;
                 StationApproach = stationApproach;
                 this.memberHiddenPartPids = memberHiddenPartPids;
+                TransferMemberSegments = transferMemberSegments;
+                this.reaimMemberKeys = reaimMemberKeys;
             }
+
+            // member recording id -> its re-aim cache token, computed once per member when the unit is
+            // built (MissionLoopUnitBuilder.BuildReaimMemberKeys). Null on a non-re-aim / hand-built unit.
+            private readonly IReadOnlyDictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys;
+
+            /// <summary>
+            /// The re-aim cache token of member <paramref name="memberId"/>: the one the builder computed
+            /// for this unit (an O(1) lookup, the same token for every reader of the unit), or, for a
+            /// unit built without tokens (a hand-built unit in a test), one computed now from
+            /// <paramref name="memberSegments"/>. An ineligible token on a non-re-aim unit.
+            /// </summary>
+            internal Parsek.Reaim.ReaimMemberKey ResolveReaimMemberKey(
+                string memberId, IReadOnlyList<OrbitSegment> memberSegments)
+            {
+                if (memberId != null && reaimMemberKeys != null
+                    && reaimMemberKeys.TryGetValue(memberId, out Parsek.Reaim.ReaimMemberKey key))
+                    return key;
+                if (!ReaimPlan.HasValue || !ReaimSchedule.HasValue)
+                    return new Parsek.Reaim.ReaimMemberKey(memberId, false, 0UL);
+                return Parsek.Reaim.ReaimMemberKey.Compute(
+                    memberId, memberSegments, ReaimPlan.Value, ReaimSchedule.Value);
+            }
+
+            /// <summary>True when the builder computed a re-aim token for <paramref name="memberId"/>.</summary>
+            internal bool HasReaimMemberKey(string memberId)
+                => memberId != null && reaimMemberKeys != null && reaimMemberKeys.ContainsKey(memberId);
 
             // committed index -> part persistentIds the member's ghost hides (a supply route's
             // docked stretch at a middle stop draws only the transporter). Null = none.
@@ -549,6 +579,15 @@ namespace Parsek
             /// (byte-identical-off) on every non-descent-trigger unit.
             /// </summary>
             internal string TransferMemberRecordingId { get; }
+
+            /// <summary>
+            /// The recorded orbit segments of the transfer member named by
+            /// <see cref="TransferMemberRecordingId"/> (the same list the flight render and the map
+            /// hand the re-aim resolver), or null when the descent trigger is not engaged. With them
+            /// <see cref="ResolveDescentSiteAlignOffsetSeconds"/> builds a window's answer on demand
+            /// when no scene drew it (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). Read-only.
+            /// </summary>
+            internal IReadOnlyList<OrbitSegment> TransferMemberSegments { get; }
 
             /// <summary>
             /// Precomputed loop seam explanations for this unit (design 7.3), sorted by
@@ -2585,11 +2624,15 @@ namespace Parsek
         /// The S4 arrival re-stitch site-align offset for one descent-trigger unit at one loop cycle
         /// (docs/dev/plans/reaim-s4-arrival-restitch.md): the extra body-rotation congruence delay
         /// that puts the RECORDED body-fixed landing site under the (rotated) deorbit point. Resolved
-        /// by reading the re-aim resolver's cached rotation for
-        /// (<see cref="LoopUnit.TransferMemberRecordingId"/>, <paramref name="cycleIndex"/>) - the
-        /// SAME cache entry that rendered the window's rotated arrival chain - so the offset and the
-        /// rotation can never disagree: a declined / faithful / uncached window yields 0 here AND an
-        /// unrotated render there (the shipped behavior, together). Returns 0 for every
+        /// by reading the re-aim resolver's rotation for
+        /// (<see cref="LoopUnit.TransferMemberRecordingId"/>, the plan digest the unit's builder
+        /// computed for that member (<see cref="LoopUnit.ResolveReaimMemberKey"/>, an O(1) lookup),
+        /// <paramref name="cycleIndex"/>) - the SAME cache entry that renders the window's rotated
+        /// arrival chain, built on demand from <see cref="LoopUnit.TransferMemberSegments"/> when no
+        /// scene drew it yet (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE), so the offset is the same
+        /// cold, warm, after a rebuild and in every scene, and the offset and the rotation can never
+        /// disagree: a declined / faithful window yields 0 here AND an unrotated render there. A unit
+        /// with no transfer segments and no token (hand-built) answers 0. Returns 0 for every
         /// non-descent-trigger unit, null id, negative cycle, or zero rotation (byte-identical-off).
         /// Every production DescentTrigger head/timing call site of a descent-trigger unit MUST pass
         /// this value (wiring pinned by ArrivalRestitchWiringTests).
@@ -2599,9 +2642,18 @@ namespace Parsek
             if (!unit.HasDescentTrigger || cycleIndex < 0
                 || string.IsNullOrEmpty(unit.TransferMemberRecordingId))
                 return 0.0;
-            if (!Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(
-                    unit.TransferMemberRecordingId, cycleIndex, out double rotationDeg)
-                || rotationDeg == 0.0)
+            if (!unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
+                return 0.0;
+            Parsek.Reaim.ReaimMemberKey member = unit.ResolveReaimMemberKey(
+                unit.TransferMemberRecordingId, unit.TransferMemberSegments);
+            double rotationDeg;
+            bool haveRotation = unit.TransferMemberSegments != null
+                ? Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(
+                    member, unit.TransferMemberSegments, unit.ReaimPlan.Value,
+                    unit.ReaimSchedule.Value, cycleIndex, out rotationDeg)
+                : Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetArrivalRestitchRotationDeg(
+                    member, cycleIndex, out rotationDeg);
+            if (!haveRotation || rotationDeg == 0.0)
                 return 0.0;
             double offset = Parsek.Reaim.ArrivalRestitch.SiteAlignOffsetSeconds(
                 rotationDeg, unit.DestinationBodyRotationPeriodSeconds);
