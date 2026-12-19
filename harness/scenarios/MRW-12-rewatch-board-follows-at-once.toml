@@ -144,8 +144,10 @@ required = [
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[TestCommands\\] rewatch probe check=NextKey watchedBefore=([0-9]+) watchedAfter=(?!\\1\\b)[0-9]+ dialog=closed state=Watching",
   # THE FIX: the kerbal's recording ended Boarded at the board merge's branch point and the
-  # watch follows the vessel he merged into at once.
-  "Tree merge created: type=Board, bp=([0-9a-f]+), parents=\\[([0-9a-f]+),[0-9a-f]+\\], child=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] Adopted drone=[\\s\\S]*: rec 'Jebediah Kerman' \\(\\2\\) ended Boarded at branch \\1 type=Board bpUT=[0-9.]+ recEndUT=[0-9.]+ - following the vessel it merged into",
+  # watch follows the vessel he merged into at once. Since #3328 the Board branch point sits at
+  # the recorder's stop UT, which is the kerbal's recording end, so the merge exemption line no
+  # longer prints and the camera hand-over from the kerbal to the capsule is the evidence.
+  "Tree merge created: type=Board, bp=([0-9a-f]+), parents=\\[([0-9a-f]+),[0-9a-f]+\\], child=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] Adopted drone=[\\s\\S]*(?:: rec 'Jebediah Kerman' \\(\\2\\) ended Boarded at branch \\1 type=Board bpUT=[0-9.]+ recEndUT=[0-9.]+ - following the vessel it merged into|Auto-following: #[0-9]+ \"Jebediah Kerman\" -> #[0-9]+ \"mk1-capsule\")",
   "Tree merge created: type=Board, bp=[0-9a-f]+, parents=\\[([0-9a-f]+),[0-9a-f]+\\], child=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] Adopted drone=[\\s\\S]*follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
