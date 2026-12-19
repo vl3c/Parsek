@@ -36,6 +36,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerHeldWindow.Clear("test");
             RecoveryDispatchScope.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
             KspStatePatcher.ResetForTesting();
@@ -50,6 +51,7 @@ namespace Parsek.Tests
 
         private void ResetAll()
         {
+            LedgerHeldWindow.Clear("test");
             RecoveryDispatchScope.ResetForTesting();
             GameStateStore.ResetForTesting();
             GameStateRecorder.ResetForTesting();
@@ -183,16 +185,12 @@ namespace Parsek.Tests
         [Fact]
         public void AnotherWalkInsideTheBatch_RunsTheHeldOneFirst()
         {
-            SeedCareer();
-            LedgerOrchestrator.RecalculateAndPatch();
-            walks = 0;
+            List<string> perRequest = RunSubjectThenFullWalk(inScope: false);
+            Assert.Equal(2, walks);
+
+            ResetAll();
             logLines.Clear();
-
-            RecoveryDispatchScope.Open(Identity(), RecoveredPid, Route);
-            LedgerOrchestrator.TryRecordKscScienceSubject(Subject(0), vesselName: null);
-            Assert.Equal(0, walks);
-
-            LedgerOrchestrator.RecalculateAndPatch();
+            List<string> batched = RunSubjectThenFullWalk(inScope: true);
 
             Assert.Equal(2, walks);
             Assert.False(LiveRecalcBatch.HasPending);
@@ -200,11 +198,135 @@ namespace Parsek.Tests
                 l.Contains("Coalesced live-event recalc") && l.Contains("trigger=before-another-walk")
                 && l.Contains("absorbed=1"));
             Assert.True(drained >= 0);
-
-            RecoveryDispatchScope.Close(Route);
-            Assert.Equal(2, walks);
+            // After the other walk is requested: the held walk runs to its end first (its
+            // decision line, then a completed walk), then the other walk completes.
+            int requested = logLines.FindIndex(l => l.Contains("other-walk-requested"));
+            int heldDecision = logLines.FindIndex(l =>
+                l.Contains("Live-event recalc decision: reason=ksc-science"));
+            var walkEnds = new List<int>();
+            for (int i = requested; i < logLines.Count; i++)
+                if (logLines[i].Contains("test-walk-completed"))
+                    walkEnds.Add(i);
+            Assert.True(requested < drained && drained < heldDecision,
+                "requested=" + requested + " drained=" + drained + " held=" + heldDecision);
+            Assert.Equal(2, walkEnds.Count);
+            Assert.True(heldDecision < walkEnds[0], "held=" + heldDecision + " firstEnd=" + walkEnds[0]);
             Assert.Contains(logLines, l =>
                 l.Contains("Live-event recalc batch closed") && l.Contains("absorbed=0"));
+
+            List<string> diff = CareerStateDump.Diff(perRequest, batched);
+            Assert.True(diff.Count == 0, "career differs:\n" + string.Join("\n", diff.Take(60)));
+        }
+
+        private List<string> RunSubjectThenFullWalk(bool inScope)
+        {
+            SeedCareer();
+            LedgerOrchestrator.RecalculateAndPatch();
+            walks = 0;
+
+            if (inScope)
+                RecoveryDispatchScope.Open(Identity(), RecoveredPid, Route);
+            Assert.True(LedgerOrchestrator.TryRecordKscScienceSubject(Subject(0), vesselName: null));
+            Assert.Equal(inScope ? 0 : 1, walks);
+
+            LedgerTimelineSignal.OnTimelineDataChanged = () =>
+            {
+                walks++;
+                logLines.Add("test-walk-completed");
+            };
+            logLines.Add("other-walk-requested");
+            LedgerOrchestrator.RecalculateAndPatch();
+            if (inScope)
+                RecoveryDispatchScope.Close(Route);
+
+            var lines = CareerStateDump.Capture();
+            lines.AddRange(CareerStateDump.CaptureKerbals());
+            return Normalize(lines);
+        }
+
+        [Fact]
+        public void ClockAdvanceInsideTheBatch_HeldWalkKeepsTheHeldThroughFloor()
+        {
+            SeedCareer();
+            // A committed future row past the subject's UT makes the held request a cutoff walk.
+            Ledger.AddAction(new GameAction
+            {
+                ActionId = "act_future_science",
+                UT = 1500.0,
+                Type = GameActionType.ScienceEarning,
+                SubjectId = "mysteryGoo@DunaSrfLanded",
+                ScienceAwarded = 12f,
+                SubjectMaxValue = 40f,
+                Method = ScienceMethod.Recovered,
+                RecordingId = "future-rec",
+            });
+            LedgerOrchestrator.RecalculateAndPatch();
+            LedgerHeldWindow.InstallAfterLoad(100.0, 2000.0, "test");
+            Assert.True(LedgerHeldWindow.IsSet);
+            walks = 0;
+            logLines.Clear();
+
+            RecoveryDispatchScope.Open(Identity(), RecoveredPid, Route);
+            Assert.True(LedgerOrchestrator.TryRecordKscScienceSubject(Subject(0), vesselName: null));
+            Assert.Equal(0, walks);
+
+            LedgerOrchestrator.RecalculateAndPatchForClockAdvance(2500.0, "clock-test");
+            RecoveryDispatchScope.Close(Route);
+
+            Assert.Equal(2, walks);
+            Assert.False(LedgerHeldWindow.IsSet);
+            int drained = logLines.FindIndex(l =>
+                l.Contains("Coalesced live-event recalc") && l.Contains("trigger=before-another-walk"));
+            int raised = logLines.FindIndex(l =>
+                l.Contains("walk cutoff 1000 raised to the ledger held-through UT 2000"));
+            int expired = logLines.FindIndex(l =>
+                l.Contains("reached the ledger held-through UT") && l.Contains("floor expired"));
+            Assert.True(drained >= 0 && raised > drained && expired > raised,
+                "drained=" + drained + " raised=" + raised + " expired=" + expired);
+        }
+
+        [Fact]
+        public void LoadWithNoRecoveryScope_ResetsALeakedBatch()
+        {
+            LiveRecalcBatch.CoalesceRefusalForTesting = () => null;
+            LiveRecalcBatch.Begin("recovery:leaked");
+            Assert.True(LiveRecalcBatch.TryAbsorb(10.0, "ksc-science", false, () => null));
+
+            RecoveryDispatchScope.ResetLeakedLiveRecalcBatch("OnLoad");
+
+            Assert.False(LiveRecalcBatch.IsOpen);
+            Assert.False(LiveRecalcBatch.HasPending);
+            Assert.Equal(0, walks);
+            Assert.Single(logLines, l =>
+                l.Contains("[WARN]") && l.Contains("Live-event recalc batch found left open and reset")
+                && l.Contains("site=OnLoad") && l.Contains("depth=1") && l.Contains("absorbed=1")
+                && l.Contains("reasons=[ksc-science x1]"));
+        }
+
+        [Fact]
+        public void LoadWithNoRecoveryScope_CleanBatch_LogsNothing()
+        {
+            RecoveryDispatchScope.ResetLeakedLiveRecalcBatch("OnLoad");
+
+            Assert.False(LiveRecalcBatch.IsOpen);
+            Assert.DoesNotContain(logLines, l => l.Contains("found left open"));
+        }
+
+        [Fact]
+        public void LoadWithARecoveryScopeOpen_LeavesTheBatchToIt()
+        {
+            LiveRecalcBatch.CoalesceRefusalForTesting = () => null;
+            RecoveryDispatchScope.Open(Identity(), RecoveredPid, Route);
+            Assert.True(LiveRecalcBatch.TryAbsorb(10.0, "ksc-science", false, () => null));
+
+            RecoveryDispatchScope.ResetLeakedLiveRecalcBatch("OnLoad");
+
+            Assert.True(LiveRecalcBatch.IsOpen);
+            Assert.True(LiveRecalcBatch.HasPending);
+            Assert.DoesNotContain(logLines, l => l.Contains("found left open"));
+            Assert.Contains(logLines, l => l.Contains("Live-event recalc batch left to the open recovery scope"));
+            LiveRecalcBatch.ResetForTesting();
+            RecoveryDispatchScope.ResetForTesting();
         }
 
         [Fact]

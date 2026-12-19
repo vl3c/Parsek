@@ -266,7 +266,34 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>
+        /// Clears a batch found open or holding a walk where none can be (a load, with no
+        /// recovery scope open): a scope whose close never ran would otherwise hold every later
+        /// live-event recalculation. The held walk is dropped, not run: the load walks the
+        /// ledger itself. One Warn names what was found. Returns true when something was reset.
+        /// </summary>
+        internal static bool ResetIfLeaked(string site)
+        {
+            if (depth == 0 && !pending && !draining)
+                return false;
+
+            ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Live-event recalc batch found left open and reset: site={0} depth={1} openSite={2} " +
+                "pending={3} absorbed={4} reasons=[{5}] draining={6} - the held walk is dropped, " +
+                "the load walks the ledger",
+                string.IsNullOrEmpty(site) ? "(none)" : site, depth, openSite ?? "(none)",
+                pending, absorbedCount, FormatAbsorbedByReason(), draining));
+            ClearState();
+            return true;
+        }
+
         internal static void ResetForTesting()
+        {
+            ClearState();
+            CoalesceRefusalForTesting = null;
+        }
+
+        private static void ClearState()
         {
             depth = 0;
             openSite = null;
@@ -277,7 +304,6 @@ namespace Parsek
             absorbedByReason.Clear();
             absorbedReasonOrder.Clear();
             draining = false;
-            CoalesceRefusalForTesting = null;
         }
     }
 }

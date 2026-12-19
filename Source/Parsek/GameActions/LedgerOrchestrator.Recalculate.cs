@@ -98,6 +98,9 @@ namespace Parsek
             // Station FF) moves the clock past committed-future rows the same way the clock
             // cursor does, so the reached rows get the same treatment; a backward jump
             // reaches none of them.
+            // A held live-event walk came first in the per-request order, so it walks before
+            // the floor can expire (RunAsClockAdvance drains too late for that).
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             ExpireHeldThroughFloorAtTrustedClock(utCutoff, "time-jump");
             RunAsClockAdvance(() => RecalculateAndPatchForCurrentTimelineUT(utCutoff, "time-jump"));
         }
@@ -386,6 +389,9 @@ namespace Parsek
         /// </summary>
         internal static void RecalculateAndPatchForClockAdvance(double currentUT, string reason)
         {
+            // A held live-event walk came first in the per-request order: it walks under the
+            // held-through floor it would have seen, before the clock expires that floor.
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             ExpireHeldThroughFloorAtTrustedClock(currentUT, reason ?? "clock-advance");
             RunAsClockAdvance(() => RecalculateAndPatchForLiveTimelineEvent(currentUT, reason));
         }

@@ -1115,7 +1115,7 @@ reason = "the DontDestroyOnLoad placement pass singleton (KSPAddon once)"
 [[type]]
 name = "Parsek.LiveRecalcBatch"
 default = "scoped"
-reason = "todo LEDGER-RECOVERY-RECALC-PER-SUBJECT: opened and closed with each RecoveryDispatchScope frame (a Harmony prefix and its Finalizer); the outermost close runs the held recalculation and clears the batch, so between recoveries the depth is 0 and nothing is held"
+reason = "todo LEDGER-RECOVERY-RECALC-PER-SUBJECT: opened and closed with each RecoveryDispatchScope frame (a Harmony prefix and its Finalizer); the outermost close runs the held recalculation and clears the batch, so between recoveries the depth is 0 and nothing is held; every OnLoad with no recovery scope open resets a batch left open (RecoveryDispatchScope.ResetLeakedLiveRecalcBatch)"
 [type.fields]
 CoalesceRefusalForTesting = "test-hook"
 

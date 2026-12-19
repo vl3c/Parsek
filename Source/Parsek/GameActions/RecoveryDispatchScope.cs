@@ -318,6 +318,24 @@ namespace Parsek
             return DecideOwner(pendingMatched, targetCount, targetId, committedPick);
         }
 
+        /// <summary>
+        /// Called on every load: with no recovery scope open, no live-event recalc batch can be
+        /// open either, so a batch found open or holding a walk leaked from a scope whose close
+        /// never ran and is reset (<see cref="LiveRecalcBatch.ResetIfLeaked"/>, one Warn). An
+        /// open scope owns its batch and is left alone.
+        /// </summary>
+        internal static void ResetLeakedLiveRecalcBatch(string site)
+        {
+            if (IsOpen)
+            {
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Live-event recalc batch left to the open recovery scope: site={0} depth={1}",
+                    site ?? "(none)", frames.Count));
+                return;
+            }
+            LiveRecalcBatch.ResetIfLeaked(site);
+        }
+
         internal static void ResetForTesting()
         {
             frames.Clear();
