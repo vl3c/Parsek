@@ -68,13 +68,15 @@ namespace Parsek.Logistics
                 : double.NegativeInfinity;
 
             List<Dictionary<string, double>> harvestBefore;
+            List<Dictionary<string, double>> convertedBefore = null;
             int bridges = 0;
             if (harvestEngaged && tree != null)
             {
                 HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
                 harvestBefore = HarvestBeforeEachStop(
                     tree, CollectHarvestWindows(tree, carrierLine), carrierLine, kept,
-                    ConnectionWindowsOf(built), harvestFromUT, plausible: true, out bridges);
+                    ConnectionWindowsOf(built), harvestFromUT, plausible: true, out bridges,
+                    out convertedBefore);
             }
             else
             {
@@ -86,7 +88,7 @@ namespace Parsek.Logistics
             Dictionary<string, double> pool = DepotPoolAtFirstStop(
                 ToAmountDict(first.DockTransportResources), harvestBefore[0]);
             RouteProvenanceClampResult clamp = RouteProvenanceClamp.Apply(
-                pool, first.DockTransportInventory, ClampStops(kept, harvestBefore),
+                pool, first.DockTransportInventory, ClampStops(kept, harvestBefore, convertedBefore),
                 RouteProvenanceDrawOrder.OriginLast);
             Dictionary<string, double> poolDraw = clamp.OriginDraw;
             ChargeUncoveredToDepot(clamp);
@@ -101,6 +103,8 @@ namespace Parsek.Logistics
                 $"harvestBridges={bridges.ToString(CultureInfo.InvariantCulture)} " +
                 $"fromPool=[{FormatAmounts(poolDraw)}] " +
                 $"uncovered=[{FormatAmounts(clamp.Uncovered)}] " +
+                $"converted=[{FormatAmounts(SumPools(convertedBefore))}] " +
+                $"convertedUncovered=[{FormatAmounts(clamp.UncoveredConverted)}] " +
                 $"uncoveredParts={clamp.UncoveredInventory.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"uncoveredEntries={(clamp.ReducedEntries + clamp.DroppedEntries).ToString(CultureInfo.InvariantCulture)} " +
                 $"draw=[{FormatAmounts(clamp.OriginDraw)}] order=origin-last " +
@@ -122,6 +126,7 @@ namespace Parsek.Logistics
             var draw = new Dictionary<string, double>(StringComparer.Ordinal);
             AddAmounts(draw, clamp.OriginDraw);
             AddAmounts(draw, clamp.Uncovered);
+            AddAmounts(draw, clamp.UncoveredConverted);
             clamp.OriginDraw = draw;
 
             if (clamp.UncoveredInventory == null || clamp.UncoveredInventory.Count == 0)
@@ -135,6 +140,25 @@ namespace Parsek.Logistics
             for (int i = 0; i < kinds.Count; i++)
                 parts.Add(RouteProvenanceClamp.WithAnyQuantity(templates[kinds[i]], totals[kinds[i]]));
             clamp.OriginInventoryDraw = parts;
+        }
+
+        /// <summary>
+        /// Adds the converted input no pool covered
+        /// (<see cref="RouteProvenanceClampResult.UncoveredConverted"/>) to the clamp's
+        /// origin draw, in place, and returns it: a stop start's start depot pays for the
+        /// input its route's converters used that no load or harvest after the start paid
+        /// for (owner ruling 2026-12-19, "Charge the converted input"). Pure.
+        /// </summary>
+        internal static Dictionary<string, double> ChargeUncoveredConvertedToOrigin(
+            RouteProvenanceClampResult clamp)
+        {
+            if (clamp?.UncoveredConverted == null || clamp.UncoveredConverted.Count == 0)
+                return null;
+            var draw = new Dictionary<string, double>(StringComparer.Ordinal);
+            AddAmounts(draw, clamp.OriginDraw);
+            AddAmounts(draw, clamp.UncoveredConverted);
+            clamp.OriginDraw = draw;
+            return clamp.UncoveredConverted;
         }
 
         private static void AddAmounts(Dictionary<string, double> into, Dictionary<string, double> amounts)

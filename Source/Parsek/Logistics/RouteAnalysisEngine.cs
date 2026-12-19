@@ -211,6 +211,21 @@ namespace Parsek.Logistics
         /// </summary>
         public Dictionary<string, double> PlausibleHarvestedManifest;
 
+        /// <summary>
+        /// The input the transport's converters turned into route cargo per run
+        /// (owner ruling 2026-12-19, "Charge the converted input"; an ISRU refinery's
+        /// Ore that became the delivered LiquidFuel), scaled by each window's
+        /// plausible share of its output. The converters' output is harvest, so the
+        /// route's source pays for this input instead: <c>RouteBuilder</c> adds it to a
+        /// single-stop docked origin's debit before the D8 harvest reduction (harvest of
+        /// the same resource, ore the run mined itself, pays for it first). On a Default
+        /// depot draw and a stop start the provenance clamp draws it per stop instead
+        /// (<see cref="RouteProvenanceClampStop.ConvertedBefore"/>); this field then
+        /// reports the total. Null on the legacy path and when nothing was converted
+        /// is read as empty.
+        /// </summary>
+        public Dictionary<string, double> ConvertedInputManifest;
+
         /// <summary>Resources whose witnessed harvest the plausibility bound lowered; null when the gain check did not engage.</summary>
         public List<HarvestCapEntry> HarvestCaps;
 
@@ -1361,7 +1376,47 @@ namespace Parsek.Logistics
                     }
                 }
             }
-            return undockedRejectReason;
+            return undockedRejectReason ?? FindUnharvestedConvertedInputReason(gainAnchor, gainCheck);
+        }
+
+        /// <summary>
+        /// Why the converters' input is NOT covered by witnessed harvest, or null when
+        /// it is (owner ruling 2026-12-19, "Charge the converted input"): a harvest
+        /// origin has no depot to charge the input to, so per resource the harvest
+        /// must cover the delivery AND the input the converters used
+        /// (<see cref="HarvestGainCheckResult.ConvertedInputManifest"/>), else the run
+        /// made route cargo from cargo it did not mine (a refinery fed from Ore that
+        /// was aboard before the run). Witnessed figures and the same edge slack as the
+        /// delivery check; the first resource in ordinal order. Pure.
+        /// </summary>
+        private static string FindUnharvestedConvertedInputReason(
+            PerWindowManifests gainAnchor,
+            HarvestGainCheckResult gainCheck)
+        {
+            Dictionary<string, double> converted = gainCheck?.ConvertedInputManifest;
+            if (converted == null || converted.Count == 0)
+                return null;
+            var names = new List<string>(converted.Keys);
+            names.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < names.Count; i++)
+            {
+                string name = names[i];
+                double used = converted[name];
+                if (!(used > RouteHarvestAnalysis.GainEpsilon))
+                    continue;
+                double delivered = 0.0;
+                gainAnchor.Resources?.TryGetValue(name, out delivered);
+                double harvestedAmount = 0.0;
+                gainCheck.HarvestedManifest?.TryGetValue(name, out harvestedAmount);
+                double edgeSlack = 0.0;
+                gainCheck.HarvestEdgeSlack?.TryGetValue(name, out edgeSlack);
+                if (used + delivered > harvestedAmount + RouteHarvestAnalysis.GainEpsilon + edgeSlack)
+                    return $"converted-input-not-harvested resource={name} " +
+                        $"converted={used.ToString("R", CultureInfo.InvariantCulture)} " +
+                        $"delivered={delivered.ToString("R", CultureInfo.InvariantCulture)} " +
+                        $"harvested={harvestedAmount.ToString("R", CultureInfo.InvariantCulture)}";
+            }
+            return null;
         }
 
         /// <summary>
@@ -1456,6 +1511,7 @@ namespace Parsek.Logistics
                 InventoryLoadManifest = anchorHasInventoryLoad ? anchor.LoadInventory : null,
                 HarvestedManifest = harvestEngaged ? gainCheck.HarvestedManifest : null,
                 PlausibleHarvestedManifest = harvestEngaged ? gainCheck.PlausibleHarvestedManifest : null,
+                ConvertedInputManifest = harvestEngaged ? gainCheck.PlausibleConvertedInputManifest : null,
                 HarvestCaps = harvestCaps,
                 IsHarvestOrigin = isHarvestOrigin,
                 FirstHarvestWindow = harvestEngaged ? gainCheck.FirstHarvestWindow : null,

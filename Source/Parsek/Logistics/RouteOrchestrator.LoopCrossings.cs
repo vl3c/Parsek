@@ -52,24 +52,63 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Per-tick loop-route processing (plan Phase 4). Builds (or resolves)
-        /// the route's backing-mission <see cref="GhostPlaybackLogic.LoopUnit"/>,
-        /// asks <see cref="RouteLoopClock"/> for the span-clock state, detects a
-        /// crossing (cycleIndex advanced past the last observed, NOT parked in the
-        /// inter-cycle tail, and the recorded dock UT falls inside the span), and
-        /// on a confirmed crossing runs eligibility then either emits the FULL
-        /// cycle (<see cref="EmitLoopCycle"/>) or skips it. In all crossing cases
-        /// it SNAPS <c>LastObservedLoopCycleIndex = cycleIndex</c> so a blocked or
-        /// warp-jumped cycle never re-fires every tick.
-        ///
-        /// <para>The legacy Dispatch / InTransit / InTransitComplete state machine
-        /// and the <c>PendingDeliveryUT</c> fire gate are NEVER reached for a
-        /// loop-route — the crossing detector + <c>LastObservedLoopCycleIndex</c>
-        /// own the dispatch phase (design §0.5 decision b).</para>
+        /// One loop route's state for one tick of the run queue
+        /// (docs/dev/plans/plan-route-warp-catch-up.md 4.3): the unit resolved once at the
+        /// tick, the basis and residual cadence derived from it, the route's place in the tick
+        /// order (the tie-break of two windows at one instant) and the window it owes next.
+        /// Instances are pooled by the tick (one per loop route), so a tick allocates none on
+        /// the common path.
         /// </summary>
-        private static void ProcessLoopRoute(
-            Route route, double currentUT, IRouteRuntimeEnvironment env,
-            ref int dispatched, ref int transitioned, ref int skipped)
+        private sealed class LoopRouteRun
+        {
+            internal Route Route;
+            internal GhostPlaybackLogic.LoopUnit Unit;
+            internal RouteWindowBasis Basis;
+            internal int NResidual;
+            internal int Order;
+            internal double LoopUT;
+            internal long CycleIndex;
+            internal bool IsInInterCycleTail;
+            internal bool HasWindow;
+            internal OwedWindow Window;
+            internal int Flown;
+
+            internal void Clear()
+            {
+                Route = null;
+                Unit = default(GhostPlaybackLogic.LoopUnit);
+                HasWindow = false;
+                Window = default(OwedWindow);
+                Flown = 0;
+            }
+        }
+
+        /// <summary>What flying one owed window did (the queue's counters and its summary).</summary>
+        private enum WindowOutcome
+        {
+            /// <summary>The window ran: a single-stop run fired, or a multi-stop window fired.</summary>
+            Flown,
+            /// <summary>The run was held by a gate (no dispatch, no debit, no delivery).</summary>
+            Held,
+            /// <summary>The residual cadence skipped the window (D4): the cursor moved, nothing else.</summary>
+            ModuloSkipped,
+            /// <summary>The event-log replay backstop found the run already logged.</summary>
+            Replay,
+        }
+
+        /// <summary>
+        /// Per-tick loop-route preparation (plan Phase 4, warp catch-up 4.3 step 1): the status
+        /// gate, the unit (resolved once per tick, as before), the station hold observation,
+        /// the clock-args line, the basis-flip re-baseline and the pending cursor seed. Fills
+        /// <paramref name="run"/> and returns true when the route takes part in this tick's run
+        /// queue; false when it is not ghost-driving, has no unit, or its clock has not started.
+        ///
+        /// <para>The legacy Dispatch / InTransit / InTransitComplete state machine and the
+        /// <c>PendingDeliveryUT</c> fire gate are NEVER reached for a loop route: the owed
+        /// windows and the cursors own the dispatch phase (design 0.5 decision b).</para>
+        /// </summary>
+        private static bool PrepareLoopRoute(
+            Route route, double currentUT, int order, LoopRouteRun run, ref int skipped)
         {
             // Status gate: only ghost-driving routes run the loop clock. Paused /
             // EndpointLost / MissingSourceRecording / SourceChanged render no
@@ -81,12 +120,13 @@ namespace Parsek.Logistics
                 // A route that does not run announces no station hold; when it runs again its
                 // first observation seeds without a message.
                 StationLoopCancel.ForgetRouteHold(route.Id);
+                ForgetNoLoopUnit(route);
                 // A paused route takes this branch every tick: the message is built only
                 // when the line emits.
                 ParsekLog.VerboseRateLimitedComposed(Tag, logKeys.SkipStatus, route,
                     r => $"LoopRoute: route {ShortIdForLog(r)} status={r.Status} " +
                     "not ghost-driving — skipped", 5.0);
-                return;
+                return false;
             }
 
             // Resolve the backing-mission loop unit (test seam or live build).
@@ -94,15 +134,18 @@ namespace Parsek.Logistics
             if (!unitOpt.HasValue)
             {
                 skipped++;
-                // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): while no unit
-                // resolves the cursors stand still on the kept anchor and would read as a
-                // backlog once the unit comes back; the first tick with a unit seeds them.
-                MarkCursorSeedPending(route, "no-loop-unit");
+                NoteNoLoopUnit(route, currentUT);
                 ParsekLog.VerboseRateLimited(Tag, "loop-skip-nounit-" + route.Id,
                     $"LoopRoute: route {ShortIdForLog(route)} no resolvable loop unit — skipped", 5.0);
-                return;
+                return false;
             }
             GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
+
+            // W1 landings PR M: a looped landing whose arrival hold did not fit its cadence now
+            // flies every k-th window. Cursors counted on another clock (a route saved before the
+            // reserve, or a unit whose reserve changed) are carried to this one before anything
+            // reads them, so the route neither stalls nor owes a window twice.
+            ReconcileCursorClock(route, unit);
 
             // The resolve just read the backing mission's station (on a rebuild): one screen
             // message when the route enters or leaves its station hold (RouteStationOrbitGate).
@@ -125,242 +168,203 @@ namespace Parsek.Logistics
                     + " loiterCuts=" + (st.unit.LoiterCuts != null ? st.unit.LoiterCuts.Count.ToString(IC) : "0")
                     + " " + RouteLoopClock.DescribeHoldArgs(st.unit));
 
-            // Span-clock state.
+            // Span-clock state at the tick (the basis transition re-baselines against it).
             bool ok = RouteLoopClock.TryGetRouteLoopState(
                 unit, currentUT, out double loopUT, out long cycleIndex, out bool isInInterCycleTail);
             if (!ok)
             {
-                // Before the phase anchor, or a degenerate span — no cycle yet.
+                // Before the phase anchor, or a degenerate span: no cycle yet. Before the
+                // anchor is not a cursor reset (Appendix B): every cycle from 0 is really
+                // owed. A degenerate span (a unit with no length) runs nothing, like a
+                // missing unit, so it takes the same grace rule: a long stretch of it owes
+                // no backlog when the span recovers.
+                if (IsDegenerateLoopSpan(unit))
+                    NoteNoLoopUnit(route, currentUT);
+                else
+                    ForgetNoLoopUnit(route);
                 skipped++;
                 ParsekLog.VerboseRateLimited(Tag, "loop-clock-early-" + route.Id,
                     $"LoopRoute: route {ShortIdForLog(route)} clock pre-anchor/degenerate — skipped " +
                     RouteLoopClock.DescribeState(unit, currentUT, loopUT, cycleIndex,
                         isInInterCycleTail, route.RecordedDockUT, route.LastObservedLoopCycleIndex),
                     5.0);
-                return;
+                return false;
             }
+
+            ForgetNoLoopUnit(route);
 
             // M5 (D1/D6): derive the route-side window basis once per tick from
             // the resolved unit and run the basis-flip transition evaluator
-            // BEFORE any crossing consumption - a build-level flip re-baselines
+            // BEFORE any window is flown - a build-level flip re-baselines
             // the cycle cursors between the flat and window index spaces
             // (Engage: the review-C6 permanent-silent-skip guard; Decline: the
-            // mis-fire guard, no fire this tick by construction). Behaviorally
-            // inert for flat routes (basis FlatInterval + marker false =
-            // steady-state None; no field writes, no logs).
+            // mis-fire guard). Behaviorally inert for flat routes (basis
+            // FlatInterval + marker false = steady-state None; no field writes,
+            // no logs).
             RouteWindowBasis basis = RouteLoopClock.DeriveWindowBasis(unit);
             ApplyWindowBasisTransition(route, basis, loopUT, cycleIndex, currentUT);
 
+            // Warp catch-up (plan 4.2): a reset that kept the anchor (a cadence change, a
+            // rewind not restored, a basis flip, a recovery, a long stretch with no unit)
+            // asked for a seed; the first tick with a unit applies it, after the basis
+            // transition so a flip's request is served in the same tick. A run under way
+            // defers it until that run is done (TrySeedPendingCursors).
+            TrySeedPendingCursors(route, unit, currentUT);
+
+            run.Route = route;
+            run.Unit = unit;
+            run.Basis = basis;
             // M5 (D2): the residual cadence modulo - live only when > 1, which
             // is only possible under the ReaimWindows basis (flat: N is fully
             // consumed by the flat cadence DispatchInterval = N x span;
             // zero-drift: N is fully consumed Missions-side by the schedule's
             // minSpacing throttle, sIdx indexes the THROTTLED launch list).
-            int nResidual = RouteLoopClock.ResolveResidualCadence(basis, route.CadenceMultiplier);
+            run.NResidual = RouteLoopClock.ResolveResidualCadence(basis, route.CadenceMultiplier);
+            run.Order = order;
+            run.LoopUT = loopUT;
+            run.CycleIndex = cycleIndex;
+            run.IsInInterCycleTail = isInInterCycleTail;
+            run.HasWindow = false;
+            run.Flown = 0;
+            return true;
+        }
 
-            // M4a A3 (Horn A, BLOCKER-1 fix): a multi-stop DELIVERY route fires N
-            // windows under ONE cycleId, each at its OWN recorded dock phase via the
-            // loop clock. The dispatch half fires once (cycle open), each window's
-            // delivery (+pickup) fires at its own RecordedDockUT, and CompletedCycles
-            // bumps once per completed cycle. A single-stop route keeps the
-            // byte-identical scalar path below.
-            //
-            // Catch-up loop (BLOCKER-1): ProcessMultiStopCrossings processes EXACTLY
-            // ONE dock-cycle per pass - the LOWEST owed cycle (cMin). Processing one
-            // cycle at a time, in ascending order, with Completed/Skipped bumped
-            // exactly once when cMin's last dock is reached, is what keeps the
-            // invariant Completed+Skipped == cMin (so cycleId = cycle-{C+S} is
-            // genuinely UNIQUE per cycle and the per-window replay guards never
-            // collide across cycles). When a tick straddles >1 owed cycle (a gap tick
-            // with a prior owed window, or a long warp), the pass returns
-            // stillDue=true and this loop re-invokes the helper - the next pass sees
-            // the bumped C+S baseline and a fresh cycleId for cMin+1. Bounded by the
-            // same MaxCatchUpCyclesPerTick cap as the legacy catch-up loop.
+        /// <summary>
+        /// True when the unit's span has no length (or is not finite): its clock never
+        /// resolves, whatever the UT. Pure.
+        /// </summary>
+        internal static bool IsDegenerateLoopSpan(GhostPlaybackLogic.LoopUnit unit)
+        {
+            double span = unit.SpanEndUT - unit.SpanStartUT;
+            return double.IsNaN(span) || double.IsInfinity(span) || span <= 0.0;
+        }
+
+        /// <summary>
+        /// The route owes no window at this tick: the per-route, per-tick common path (one
+        /// tick per frame under warp), so the message is built only when the line emits.
+        /// </summary>
+        private static void LogNoOwedWindow(LoopRouteRun run, double currentUT)
+        {
+            Route route = run.Route;
             if (route.Stops != null && route.Stops.Count > 1)
             {
-                int passes = 0;
-                bool stillDue = true;
-                while (stillDue && passes < MaxCatchUpCyclesPerTick)
-                {
-                    ProcessMultiStopCrossings(
-                        route, currentUT, env, unit, loopUT, cycleIndex, isInInterCycleTail,
-                        basis, nResidual,
-                        ref dispatched, ref transitioned, ref skipped, out stillDue);
-                    passes++;
-
-                    // SENDONCE-RESIDUAL-PATHS item 1 (second half): a pass can take the
-                    // route OUT of ghost-driving status MID-TICK - an armed pause honored
-                    // on the cycle it just completed or blocked, or an endpoint lost at a
-                    // window's delivery. Re-check the SAME gate this method opens with
-                    // (RouteStatusPolicy.GhostDriving) rather than trusting the pass's own
-                    // stillDue: a later owed cycle must never be dispatched + debited on a
-                    // route that stopped driving its ghost part-way through the tick.
-                    if (!RouteStatusPolicy.GhostDriving(route.Status))
-                    {
-                        ParsekLog.Info(Tag,
-                            $"LoopRoute(multi): route {ShortIdForLog(route)} left ghost-driving " +
-                            $"status={route.Status} after catch-up pass {passes.ToString(IC)} " +
-                            $"at ut={currentUT.ToString("R", IC)} - stopping catch-up " +
-                            $"(stillDue={(stillDue ? "1" : "0")} deferred/rebased away)");
-                        stillDue = false;
-                        break;
-                    }
-                }
-                if (stillDue)
-                {
-                    ParsekLog.Warn(Tag,
-                        $"LoopRoute(multi): route {ShortIdForLog(route)} hit max catch-up " +
-                        $"passes ({MaxCatchUpCyclesPerTick.ToString(IC)}) at ut={currentUT.ToString("R", IC)} " +
-                        "- deferring remaining owed cycles to next tick");
-                }
-                return;
-            }
-
-            // Dock-phase crossing detection (DEL-2), via the shared owed-crossing
-            // emitter (M-MIS-11 item 2). A new span-clock cycle alone does NOT
-            // fire: the delivery is gated on the loop clock having reached the
-            // recorded dock PHASE within the cycle (loopUT >= RecordedDockUT), so
-            // one loop-clock crossing == one ghost relaunch == one delivery that
-            // fires when the ghost reaches the recorded dock. The emitter's
-            // DockCycleIndex is the cycle whose dock instant has most recently
-            // passed (== cycleIndex once the dock phase is reached, cycleIndex-1
-            // while the ghost is still pre-dock); the route snaps
-            // LastObservedLoopCycleIndex to THIS, not the raw cycleIndex, so a
-            // tick landing early in a fresh cycle does not consume that cycle
-            // before its dock.
-            bool crossing = RouteLoopClock.TryGetOwedDockCrossing(
-                unit, loopUT, cycleIndex, route.RecordedDockUT,
-                route.LastObservedLoopCycleIndex, out RouteLoopClock.OwedDockCrossing owedCrossing);
-            long dockCycleIndex = owedCrossing.DockCycleIndex;
-            // M-A7 render-composition CLOCK-EVENT capture (capture point 4, route half). The DELIVERY
-            // clock is now the SAME clock as the render one - TryGetRouteLoopState forwards the unit's
-            // whole optional surface, hold arguments included - so this event is the instrument that
-            // keeps it so rather than the instrument that measures a known divergence. Instant no-op
-            // when unarmed.
-            if (crossing)
-            {
-                Parsek.MapRender.RenderCompositionRecorder.NoteRouteDockCrossing(
-                    unit.OwnerIndex, dockCycleIndex, currentUT, route.Id);
-            }
-            if (!crossing)
-            {
-                skipped++;
-                // The common per-route, per-tick path (one tick per frame under warp): the
-                // message (ten round-trip double formats) is built only when the line emits.
-                ParsekLog.VerboseRateLimitedComposed(Tag, logKeys.NonCross,
-                    (route, unit, currentUT, loopUT, cycleIndex, isInInterCycleTail, dockCycleIndex),
-                    st => $"LoopRoute: route {ShortIdForLog(st.route)} no dock crossing " +
-                    $"(dockCycleIdx={st.dockCycleIndex.ToString(IC)}) — " +
-                    RouteLoopClock.DescribeState(st.unit, st.currentUT, st.loopUT, st.cycleIndex,
-                        st.isInInterCycleTail, st.route.RecordedDockUT, st.route.LastObservedLoopCycleIndex),
+                ParsekLog.VerboseRateLimitedComposed(Tag, LogKeysFor(route).NonCrossMulti,
+                    (route, run.LoopUT, run.CycleIndex, currentUT),
+                    st => $"LoopRoute(multi): route {ShortIdForLog(st.route)} stops={st.route.Stops.Count.ToString(IC)} " +
+                    $"no due window — loopUT={st.LoopUT.ToString("R", IC)} " +
+                    $"cycleIdx={st.CycleIndex.ToString(IC)} " +
+                    $"lastObserved={st.route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                    $"at ut={st.currentUT.ToString("R", IC)}",
                     5.0);
                 return;
             }
+            // dockCycleIdx is the cycle whose dock instant most recently passed (the
+            // harness lanes read it on this line, V18T).
+            long dockCycleIndex = RouteLoopClock.ComputeDockCycleIndex(
+                run.LoopUT, run.CycleIndex, route.RecordedDockUT);
+            ParsekLog.VerboseRateLimitedComposed(Tag, LogKeysFor(route).NonCross,
+                (route, run.Unit, currentUT, run.LoopUT, run.CycleIndex, run.IsInInterCycleTail, dockCycleIndex),
+                st => $"LoopRoute: route {ShortIdForLog(st.route)} no dock crossing " +
+                $"(dockCycleIdx={st.dockCycleIndex.ToString(IC)}) — " +
+                RouteLoopClock.DescribeState(st.Unit, st.currentUT, st.LoopUT, st.CycleIndex,
+                    st.IsInInterCycleTail, st.route.RecordedDockUT, st.route.LastObservedLoopCycleIndex),
+                5.0);
+        }
 
-            // Confirmed dock crossing. Verbose-log the fire DECISION (cycleIndex,
-            // loopUT, recordedDockUT, dockCycleIndex) before the eligibility / emit
-            // branches so the dock-phase gate is auditable in the log.
+        /// <summary>
+        /// Flies one owed window of a SINGLE-STOP loop route (plan 4.3 step 2): the run of
+        /// cycle <c>window.Cycle</c>, checked at the window's instant (eligibility, the hold),
+        /// its rows written at the tick (<paramref name="currentUT"/>, so the rewind retire, the
+        /// replay backstop and the chain-tip cargo match keep reading the write time) and
+        /// stamped with the instant as <c>runUT</c> by the caller. The cursor
+        /// <c>LastObservedLoopCycleIndex</c> moves to the window's cycle in every case, so a
+        /// held, skipped or replayed run never re-fires, and the next window the route owes is
+        /// the cycle after it: a warp flies every run, one window at a time, in time order
+        /// (owner ruling R1 2026-12-16, replacing design 10.7's fire-once collapse).
+        /// </summary>
+        private static WindowOutcome FlySingleStopWindow(
+            LoopRouteRun run, OwedWindow window, double currentUT, IRouteRuntimeEnvironment env,
+            ref int dispatched, ref int transitioned, ref int skipped)
+        {
+            Route route = run.Route;
+            long dockCycleIndex = window.Cycle;
+            double runUT = window.InstantUT;
+
+            // M-A7 render-composition CLOCK-EVENT capture (capture point 4, route half). The DELIVERY
+            // clock is the SAME clock as the render one - TryGetRouteLoopState forwards the unit's
+            // whole optional surface, hold arguments included - so this event is the instrument that
+            // keeps it so. Instant no-op when unarmed.
+            Parsek.MapRender.RenderCompositionRecorder.NoteRouteDockCrossing(
+                run.Unit.OwnerIndex, dockCycleIndex, currentUT, route.Id);
+
+            // Verbose-log the fire DECISION before the eligibility / emit branches so the
+            // dock-phase gate is auditable in the log.
             ParsekLog.Verbose(Tag,
                 $"LoopRoute: route {ShortIdForLog(route)} DOCK CROSSING confirmed " +
-                $"dockCycleIdx={dockCycleIndex.ToString(IC)} cycleIdx={cycleIndex.ToString(IC)} " +
-                $"loopUT={loopUT.ToString("R", IC)} recordedDockUT={route.RecordedDockUT.ToString("R", IC)} " +
+                $"dockCycleIdx={dockCycleIndex.ToString(IC)} runUT={runUT.ToString("R", IC)} " +
+                $"instant={window.Method} recordedDockUT={route.RecordedDockUT.ToString("R", IC)} " +
                 $"lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)} at ut={currentUT.ToString("R", IC)}");
 
-            // Warp: dockCycleIndex may jump N>1 since the last tick (~1 Hz
-            // orchestrator vs fast warp). We fire ONCE per tick and snap
-            // LastObservedLoopCycleIndex forward to dockCycleIndex (do NOT replay
-            // each skipped cycle). A single warp frame that jumps past the recorded
-            // dock still fires exactly once for the highest cycle whose dock instant
-            // has passed. Event-log (routeId, cycleId) idempotency is the backstop if a
-            // save/reload or a double-tick re-fires the same cycleId.
-            long jump = dockCycleIndex - route.LastObservedLoopCycleIndex;
-            if (jump > 1)
-            {
-                ParsekLog.Verbose(Tag,
-                    $"LoopRoute: route {ShortIdForLog(route)} warp jump={jump.ToString(IC)} " +
-                    $"(lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)} -> " +
-                    $"dockCycleIndex={dockCycleIndex.ToString(IC)}); firing ONCE and snapping forward");
-            }
-
-            // M5 (D2/D3/D4/D5): the residual cadence modulo, live only under the
+            // M5 (D2/D3/D4): the residual cadence modulo, live only under the
             // ReaimWindows basis (nResidual > 1 is impossible elsewhere, D2).
-            // Decided AFTER the crossing is confirmed and BEFORE the cycleId /
-            // eligibility machinery, so a skipped window touches neither.
+            // Decided per window and BEFORE the cycleId / eligibility machinery, so a
+            // skipped window touches neither. (D5, "fire once for the highest deliverable
+            // window of a warp", is gone: each window is decided on its own.)
+            int nResidual = run.NResidual;
             if (nResidual > 1)
             {
                 if (route.WindowAnchorCycleIndex < 0)
                 {
-                    // D3 anchor adoption: the first owed crossing after creation /
+                    // D3 anchor adoption: the first owed window after creation /
                     // activation / rebase / engage anchors the modulo and DELIVERS
                     // (fall through to the fire path below).
                     route.WindowAnchorCycleIndex = dockCycleIndex;
                     ParsekLog.Info(Tag,
                         $"LoopRoute: route {ShortIdForLog(route)} window-anchor ADOPTED " +
-                        $"anchor={dockCycleIndex.ToString(IC)} (N={nResidual.ToString(IC)} basis={basis}) " +
+                        $"anchor={dockCycleIndex.ToString(IC)} (N={nResidual.ToString(IC)} basis={run.Basis}) " +
                         $"- this window delivers, every {nResidual.ToString(IC)}th after it");
                 }
-                else
+                else if (!RouteLoopClock.IsDeliverableWindow(
+                    dockCycleIndex, route.WindowAnchorCycleIndex, nResidual))
                 {
-                    long deliverable = RouteLoopClock.ComputeHighestDeliverableWindow(
-                        route.LastObservedLoopCycleIndex, dockCycleIndex,
-                        route.WindowAnchorCycleIndex, nResidual);
-                    if (deliverable == RouteLoopClock.NoDeliverableWindow)
-                    {
-                        // D4: a modulo-SKIPPED window advances the marker and
-                        // NOTHING else. No SkippedCycles bump (scheduled behavior,
-                        // not a failure; cycleId uniqueness is per FIRED cycle
-                        // only), no hold, no route events, no escrow, no
-                        // partner-alternation advance.
-                        route.LastObservedLoopCycleIndex = dockCycleIndex;
-                        skipped++;
-                        ParsekLog.VerboseRateLimited(Tag, "loop-modulo-skip-" + route.Id,
-                            $"LoopRoute: route {ShortIdForLog(route)} window {dockCycleIndex.ToString(IC)} " +
-                            $"SKIPPED by cadence modulo (N={nResidual.ToString(IC)} " +
-                            $"anchor={route.WindowAnchorCycleIndex.ToString(IC)} basis={basis}) " +
-                            "- marker advanced, nothing emitted", 5.0);
-                        return;
-                    }
-                    if (deliverable != dockCycleIndex)
-                    {
-                        // D5 warp rule: the jump spans a deliverable window plus
-                        // trailing skipped one(s). Fire ONCE for the highest
-                        // deliverable window; the snap below still goes to
-                        // dockCycleIndex (never replay, never re-fire).
-                        ParsekLog.Verbose(Tag,
-                            $"LoopRoute: route {ShortIdForLog(route)} warp spans modulo windows - " +
-                            $"firing for highest deliverable window {deliverable.ToString(IC)} " +
-                            $"within (lastObserved, {dockCycleIndex.ToString(IC)}]; snapping to " +
-                            $"{dockCycleIndex.ToString(IC)}");
-                    }
+                    // D4: a modulo-SKIPPED window advances the marker and
+                    // NOTHING else. No SkippedCycles bump (scheduled behavior,
+                    // not a failure; cycleId uniqueness is per FIRED cycle
+                    // only), no hold, no route events, no escrow, no
+                    // partner-alternation advance.
+                    route.LastObservedLoopCycleIndex = dockCycleIndex;
+                    skipped++;
+                    ParsekLog.VerboseRateLimited(Tag, "loop-modulo-skip-" + route.Id,
+                        $"LoopRoute: route {ShortIdForLog(route)} window {dockCycleIndex.ToString(IC)} " +
+                        $"SKIPPED by cadence modulo (N={nResidual.ToString(IC)} " +
+                        $"anchor={route.WindowAnchorCycleIndex.ToString(IC)} basis={run.Basis}) " +
+                        $"- marker advanced, nothing emitted, runUT={runUT.ToString("R", IC)}", 5.0);
+                    return WindowOutcome.ModuloSkipped;
                 }
             }
 
             // cycleId pins the dispatch+debit+delivered triple under one id
             // (cycle-{Completed+Skipped}, the existing formula). On the PASS path
             // CompletedCycles increments (via ApplyDelivery); on the SKIP path
-            // SkippedCycles increments — either way the next cycleId advances so
+            // SkippedCycles increments - either way the next cycleId advances so
             // the sequence stays strictly-unique.
             string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
 
-            // Eligibility WITHOUT EvaluateRoute (must-fix #3): the loop path uses
-            // the extracted CheckEligibility helper, never EvaluateRoute (which
-            // would drive Dispatch->InTransit + the PendingDeliveryUT self-timer).
+            // Eligibility WITHOUT EvaluateRoute (must-fix #3), at the run's own instant
+            // (plan 4.5): every earlier window of every route already wrote its state, so a
+            // full destination, a dry source or a partner that has not run holds THIS run.
             RouteDispatchEvaluator.EligibilityResult elig =
-                RouteDispatchEvaluator.CheckEligibility(route, currentUT, env);
+                RouteDispatchEvaluator.CheckEligibility(route, runUT, env);
 
             if (!elig.Eligible)
             {
-                // Blocked cycle: no run (no dispatch, debit or delivery; the ghost
-                // still renders - "world looks busy, transfers nothing"); the only
-                // row it may write is the Route History's hold row below. Bump
-                // SkippedCycles and STILL snap the cycle index forward (to the
-                // dock-phase cycle, DEL-2) so the blocked cycle does not re-fire
-                // every tick.
+                // Blocked run: no dispatch, debit or delivery; the only row it may write is
+                // the Route History's hold row below. Bump SkippedCycles and move the cursor
+                // to this window's cycle so the held run does not re-fire.
                 route.SkippedCycles += 1;
                 route.LastObservedLoopCycleIndex = dockCycleIndex;
                 // M6 hold reasons: persist the block verdict so the Logistics
-                // window can name it. Zero new computation - the evaluator
-                // already produced kind/reason/shortfall for the log line below.
+                // window can name it.
                 route.RecordHold(elig.Kind, elig.Reason, elig.Shortfall, currentUT);
                 // Route History: one Held row per episode and reason, BEFORE any
                 // same-UT blocked-then-paused marker the armed-pause tail emits.
@@ -372,444 +376,165 @@ namespace Parsek.Logistics
                     $"BLOCKED kind={elig.Kind} reason={elig.Reason ?? "<none>"} " +
                     $"shortfall={elig.Shortfall.ToString("R", IC)} - no run, " +
                     $"holdRow={(heldRowWritten ? "1" : "0")}, " +
-                    $"snapped lastObserved={dockCycleIndex.ToString(IC)} skippedCycles={route.SkippedCycles.ToString(IC)}");
+                    $"snapped lastObserved={dockCycleIndex.ToString(IC)} skippedCycles={route.SkippedCycles.ToString(IC)} " +
+                    $"runUT={runUT.ToString("R", IC)}");
                 // An armed one-shot / pause-after-cycle is CONSUMED by this blocked
-                // cycle: pause instead of looping on forever with the flag still
-                // armed (which would silently deliver at some arbitrary future
-                // crossing once the block cleared). The hold recorded above is kept.
+                // run: pause instead of looping on with the flag still armed. The route
+                // stops being ghost-driving, which ends its windows for this tick.
                 TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId);
-                return;
+                return WindowOutcome.Held;
             }
 
-            // M6 hold reasons: the crossing is ELIGIBLE, so clear any prior hold
-            // NOW, BEFORE EmitLoopCycle - ApplyDelivery can record an
-            // EndpointLost hold INSIDE that call (endpoint lost at delivery),
-            // and EmitLoopCycle returns true even on that branch, so a
-            // post-call clear would erase it. One clear here covers both the
-            // fired and the replay-backstop branches below.
+            // M6 hold reasons: the run is ELIGIBLE, so clear any prior hold NOW,
+            // BEFORE EmitLoopCycle - ApplyDelivery can record an EndpointLost hold
+            // INSIDE that call (endpoint lost at delivery).
             route.ClearHold("crossing-eligible");
 
-            // Confirmed crossing + eligible: emit the FULL cycle (must-fix #1).
-            // Returns false on the event-log replay backstop (nothing emitted) so the
-            // log line below distinguishes a real fire from a replay no-op.
+            // Eligible: emit the FULL cycle (must-fix #1). Returns false on the
+            // event-log replay backstop (nothing emitted).
             bool emitted = EmitLoopCycle(route, currentUT, env, cycleId);
 
-            // Snap forward in BOTH cases (event-log idempotency is the backstop;
-            // CompletedCycles was bumped inside EmitLoopCycle -> ApplyDelivery on
-            // the fire path, or by the replay branch on the backstop path). Snap to
-            // the dock-phase cycle (DEL-2), NOT the raw span-clock cycleIndex, so a
-            // tick that already advanced into a fresh cycle before its dock does not
-            // consume that next cycle's delivery.
+            // Move the cursor in BOTH cases (event-log idempotency is the backstop;
+            // CompletedCycles was bumped inside EmitLoopCycle -> ApplyDelivery on the fire
+            // path, or by the replay branch on the backstop path).
             route.LastObservedLoopCycleIndex = dockCycleIndex;
             if (emitted)
             {
                 // M4c Phase C1 (plan D12 / OQ8): a fresh dispatch consumes the
                 // partner's current cycle so the route holds WaitingForPartner until
                 // the partner completes ANOTHER cycle (strict A->B->A alternation).
-                // Advance ONLY on a genuine fire (emitted true), NOT on the
-                // event-log replay backstop below (a replay re-presents an already-consumed
-                // cycle - re-advancing would skip a partner cycle).
+                // Advance ONLY on a genuine fire, NOT on the replay backstop.
                 AdvancePartnerAlternationOnDispatch(route, currentUT);
                 dispatched++;
                 transitioned++;
                 ParsekLog.Info(Tag,
                     $"LoopRoute: route {ShortIdForLog(route)} cycle={cycleId} FIRED full cycle " +
                     $"(dispatch+debit+delivered) at ut={currentUT.ToString("R", IC)}; " +
-                    $"snapped lastObserved={dockCycleIndex.ToString(IC)} completedCycles={route.CompletedCycles.ToString(IC)}");
+                    $"snapped lastObserved={dockCycleIndex.ToString(IC)} completedCycles={route.CompletedCycles.ToString(IC)} " +
+                    $"runUT={runUT.ToString("R", IC)}");
+                return WindowOutcome.Flown;
             }
-            else
-            {
-                skipped++;
-                ParsekLog.Info(Tag,
-                    $"LoopRoute: route {ShortIdForLog(route)} cycle={cycleId} replay backstop " +
-                    "(already logged) — emitted nothing; " +
-                    $"snapped lastObserved={dockCycleIndex.ToString(IC)} completedCycles={route.CompletedCycles.ToString(IC)}");
-            }
+
+            skipped++;
+            ParsekLog.Info(Tag,
+                $"LoopRoute: route {ShortIdForLog(route)} cycle={cycleId} replay backstop " +
+                "(already logged) — emitted nothing; " +
+                $"snapped lastObserved={dockCycleIndex.ToString(IC)} completedCycles={route.CompletedCycles.ToString(IC)} " +
+                $"runUT={runUT.ToString("R", IC)}");
+            return WindowOutcome.Replay;
         }
 
         /// <summary>
-        /// (M4a A3 / Horn A) Per-window firing for a MULTI-STOP delivery route.
-        /// Within ONE span cycle, N windows fire each at its OWN recorded dock
-        /// phase under ONE cycleId (<c>cycle-{Completed+Skipped}</c>): the dispatch
-        /// half fires once (cycle open, the once-per-cycle origin debit), each
-        /// stop's delivery (+ pickup if witnessed) fires at <c>stop.RecordedDockUT</c>
-        /// via the loop clock, and <see cref="Route.CompletedCycles"/> bumps ONCE
-        /// after the LAST window's phase has been reached.
+        /// (M4a A3 / Horn A, warp catch-up 4.3) Flies ONE owed window of a MULTI-STOP route:
+        /// the stop <c>window.StopIndex</c> of cycle <c>window.Cycle</c>. Within one cycle N
+        /// windows fire, each at its OWN recorded dock phase, under ONE cycleId
+        /// (<c>cycle-{Completed+Skipped}</c>): the cycle's FIRST window runs the dispatch half
+        /// (eligibility at the window's instant, the once-per-cycle origin debit, the escrow
+        /// reserve, the partner alternation), every window fires its own pickup / delivery,
+        /// and the window that leaves no in-span stop behind the cycle completes it
+        /// (<see cref="Route.CompletedCycles"/> or, for a cycle that lost an endpoint and
+        /// delivered nothing, <see cref="Route.SkippedCycles"/>; the route marker; the escrow
+        /// drop; the armed pause).
         ///
-        /// <para><b>Per-stop fire state (OQ3).</b> Each <see cref="RouteStop"/>
-        /// carries <see cref="RouteStop.LastFiredCycleIndex"/>; a window fires when
-        /// its dock phase has been reached for a cycle index strictly greater than
-        /// that, then snaps it forward (fire-once across save/reload). The route-
-        /// level <see cref="Route.LastObservedLoopCycleIndex"/> snap is DEFERRED
-        /// until <c>loopUT &gt;= max(stop.RecordedDockUT)</c> (the cycle's last
-        /// dock), so a tick landing between dock A and dock B still fires window B
-        /// on the next tick (it would otherwise see the cycle consumed). Warp:
-        /// each due window fires ONCE for the highest passed dock cycle and snaps
-        /// forward; the per-stop guard + the dispatch event-log backstop keep it
-        /// idempotent.</para>
+        /// <para>The queue hands windows over in time order, one at a time, so a warp that
+        /// spans many cycles flies each cycle's windows in turn (no collapse to the newest
+        /// cycle, no per-route catch-up cap; M5-1's retarget is gone with the collapse it
+        /// worked around). <c>cycleLastDockReached</c> is read per window: the cycle is
+        /// complete once every in-span stop's cursor has reached it.</para>
         ///
-        /// <para><b>Dispatch-once / eligibility.</b> Eligibility is checked once
-        /// per cycle, the first tick a window of the cycle is due. A blocked cycle
-        /// emits nothing, bumps <see cref="Route.SkippedCycles"/>, snaps every
-        /// stop + the route marker forward to the cycle, and records the hold. The
-        /// dispatch half is gated by <see cref="IsDispatchAlreadyLogged"/> on the
-        /// cycle's first-window stop index, so the second tick (window B's) does NOT
-        /// re-dispatch.</para>
-        ///
-        /// <para><b>BLOCKER-1: one dock-cycle per pass.</b> This helper processes
-        /// EXACTLY ONE dock-cycle per invocation - the LOWEST owed cycle
-        /// <c>cMin</c> across the stops. When a tick straddles more than one owed
-        /// cycle (a gap tick with a prior owed window, or a long warp jump), only
-        /// <c>cMin</c>'s windows fire this pass; the dispatch half fires
-        /// once for <c>cMin</c>, and Completed/Skipped is bumped exactly once when
-        /// <c>cMin</c>'s last dock is reached. That bump advances the
-        /// <c>cycle-{C+S}</c> baseline so the NEXT pass computes a FRESH cycleId for
-        /// <c>cMin+1</c>. The caller (<see cref="ProcessLoopRoute"/>) re-invokes
-        /// while <paramref name="stillDue"/> is true so multiple owed cycles in one
-        /// tick are processed in ascending order. The invariant <c>C+S == cMin</c>
-        /// holds at the start of every pass, which is what makes the per-window
-        /// replay guard keys (<c>RouteId, cycleId, stopIndex</c>) genuinely unique
-        /// per cycle - closing the gap-tick guard collision that dropped a whole
-        /// cycle's dispatch + a delivery under a frozen single cycleId.</para>
+        /// <para><b>Blocked cycle.</b> Eligibility gates the cycle at its dispatch only
+        /// (OQ4: all-or-nothing at the source gate). A blocked cycle emits nothing, bumps
+        /// SkippedCycles once and snaps EVERY stop not yet past the cycle (and the route
+        /// marker) to it, so the whole cycle is skipped at once and dock B can never fire as a
+        /// separately dispatched delivery of a logically skipped cycle.</para>
         /// </summary>
-        /// <param name="stillDue">On return, true when the route has at least one
-        /// owed window of a LATER cycle than the one just processed (so the caller's
-        /// catch-up loop should re-invoke). False when no window is owed (terminal:
-        /// either nothing was due this pass, or the highest passed dock cycle was
-        /// just processed).</param>
-        private static void ProcessMultiStopCrossings(
-            Route route, double currentUT, IRouteRuntimeEnvironment env,
-            GhostPlaybackLogic.LoopUnit unit, double loopUT, long cycleIndex, bool isInInterCycleTail,
-            RouteWindowBasis basis, int nResidual,
-            ref int dispatched, ref int transitioned, ref int skipped, out bool stillDue)
+        private static WindowOutcome FlyMultiStopWindow(
+            LoopRouteRun run, OwedWindow window, double currentUT, IRouteRuntimeEnvironment env,
+            ref int dispatched, ref int transitioned, ref int skipped)
         {
-            stillDue = false;
+            Route route = run.Route;
             int stopCount = route.Stops.Count;
+            long cycle = window.Cycle;
+            int stopIdx = window.StopIndex;
+            double runUT = window.InstantUT;
 
             // The dispatch/debit rows of a multi-stop cycle carry a CYCLE-STABLE
-            // carrier stop index (stop 0, the first stop in DockUT order). It MUST
-            // be stable across the whole cycle - NOT the "first window due this
-            // tick" - so a partial-cycle resume (window 0 fired + persisted; the
-            // resume tick has only window 1 due) does NOT re-dispatch under a
-            // different stop index. The dispatch fires exactly once per cycleId,
-            // guarded by IsDispatchAlreadyLogged on (cycleId, this carrier index).
+            // carrier stop index (stop 0). It MUST be stable across the whole cycle - NOT
+            // "the first window due" - so a partial-cycle resume does NOT re-dispatch under
+            // a different stop index. The dispatch fires exactly once per cycleId, guarded by
+            // IsDispatchAlreadyLogged on (cycleId, this carrier index).
             const int dispatchCarrierStopIndex = 0;
 
-            // max dock UT across the route's stops (the cycle's LAST dock).
-            double maxDockUT = double.NegativeInfinity;
-            for (int i = 0; i < stopCount; i++)
-            {
-                RouteStop s = route.Stops[i];
-                if (s.RecordedDockUT > maxDockUT) maxDockUT = s.RecordedDockUT;
-            }
-
-            // BLOCKER-1: scan every stop's owed dock-cycle and find the LOWEST owed
-            // cycle cMin. A window is owed when its dock phase has been reached for a
-            // cycle index strictly greater than its own LastFiredCycleIndex (the
-            // shared owed-crossing emitter, RouteLoopClock.TryGetOwedDockCrossing,
-            // gated per stop on the stop's OWN LastFiredCycleIndex - M-MIS-11 item 2
-            // keeps this per-stop sub-gate here). We process ONLY cMin this pass:
-            // each stop is "due this pass" iff its owed dock-cycle equals cMin AND
-            // its dock phase is reached for cMin (sDockCycle == cMin). A later-cycle
-            // owed window (sDockCycle > cMin, e.g. an earlier stop already in cMin+1)
-            // sets stillDue so the caller re-invokes after the C+S bump advances the
-            // cycleId. Stops are walked in DockUT-ascending order (RouteBuilder A1/A2).
-            long cMin = long.MaxValue;
-            bool anyOwed = false;
-            for (int i = 0; i < stopCount; i++)
-            {
-                RouteStop s = route.Stops[i];
-                bool windowCrossing = RouteLoopClock.TryGetOwedDockCrossing(
-                    unit, loopUT, cycleIndex, s.RecordedDockUT,
-                    s.LastFiredCycleIndex, out RouteLoopClock.OwedDockCrossing sOwed);
-                if (!windowCrossing)
-                    continue;
-                long sDockCycle = sOwed.DockCycleIndex;
-                anyOwed = true;
-                if (sDockCycle < cMin)
-                    cMin = sDockCycle;
-            }
-
-            if (!anyOwed)
-            {
-                skipped++;
-                // The common per-tick path of a multi-stop route: the message is built only
-                // when the line emits.
-                ParsekLog.VerboseRateLimitedComposed(Tag, LogKeysFor(route).NonCrossMulti,
-                    (route, stopCount, loopUT, cycleIndex, maxDockUT, currentUT),
-                    st => $"LoopRoute(multi): route {ShortIdForLog(st.route)} stops={st.stopCount.ToString(IC)} " +
-                    $"no due window — loopUT={st.loopUT.ToString("R", IC)} " +
-                    $"cycleIdx={st.cycleIndex.ToString(IC)} " +
-                    $"lastObserved={st.route.LastObservedLoopCycleIndex.ToString(IC)} " +
-                    $"maxDockUT={st.maxDockUT.ToString("R", IC)} at ut={st.currentUT.ToString("R", IC)}",
-                    5.0);
-                return;
-            }
-
-            // Collect the windows belonging to cMin (the only cycle fired this pass).
-            // A window belongs to cMin when its dock phase has been reached for
-            // EXACTLY cMin (its own owed dock-cycle == cMin). dueCount > 0 always
-            // here (cMin is the min of a non-empty owed set), and every cMin window
-            // has sDockCycle == cMin so all share ONE cycleId.
-            var dueStopIndex = new List<int>(stopCount);
-            int laterOwed = 0;
-            for (int i = 0; i < stopCount; i++)
-            {
-                RouteStop s = route.Stops[i];
-                bool windowCrossing = RouteLoopClock.TryGetOwedDockCrossing(
-                    unit, loopUT, cycleIndex, s.RecordedDockUT,
-                    s.LastFiredCycleIndex, out RouteLoopClock.OwedDockCrossing sOwed);
-                if (!windowCrossing)
-                    continue;
-                if (sOwed.DockCycleIndex == cMin)
-                    dueStopIndex.Add(i);
-                else
-                    laterOwed++; // a window of cMin+1.. (processed on a later pass)
-            }
-            int dueCount = dueStopIndex.Count;
-
-            // M5 (D10): the modulo decision is CYCLE-level, taken once per pass
-            // on cMin, BEFORE the dispatch guard / escrow reserve below. Live
-            // only under the ReaimWindows basis (nResidual > 1, D2). A
-            // non-deliverable cMin is skipped ATOMICALLY - the blocked-cycle
-            // snap shape MINUS the SkippedCycles bump, the hold, and the rows:
-            // every stop's LastFiredCycleIndex and the route marker snap through
-            // cMin, no escrow is reserved, and stillDue
-            // reports as usual so a deliverable LATER owed cycle still fires in
-            // this tick's catch-up loop. A partially-fired deliverable cycle
-            // always IS cMin (its stops' cursors lag there until it completes),
-            // so this gate can never strand or leapfrog a half-fired cycle
-            // (review Missed #4).
-            //
-            // M5-1 (review CONFIRMED-MINOR): cMin is the COLLAPSED owed cycle -
-            // after a long warp each stop's owed-crossing emitter reports only
-            // the HIGHEST passed dock cycle, so a non-deliverable cMin can hide
-            // a deliverable window that was passed DURING the warp (N=2: land
-            // on wrong parity and a naive skip drops a whole deliverable
-            // window, ~2 synodic periods with zero deliveries). Before
-            // skipping, mirror the single-stop D5 downward search on the
-            // collapsed cMin (ComputeHighestDeliverableWindow, reused): when a
-            // deliverable window exists in (lastObserved, cMin), RETARGET this
-            // pass to fire THAT cycle in the normal one-dock-cycle-per-pass
-            // shape; the still-owed collapsed cycle then reports stillDue and a
-            // later pass D4-skips it, snapping the cursors to the landed
-            // window. When none exists, skip exactly as before.
+            // M5 (D10): the modulo decision is CYCLE-level. Live only under the
+            // ReaimWindows basis (nResidual > 1, D2). A non-deliverable cycle is
+            // skipped ATOMICALLY - the blocked-cycle snap shape MINUS the
+            // SkippedCycles bump, the hold and the rows. A partially-fired cycle
+            // is always deliverable (it dispatched), so this can never strand one.
+            int nResidual = run.NResidual;
             if (nResidual > 1)
             {
                 if (route.WindowAnchorCycleIndex < 0)
                 {
-                    // D3 anchor adoption: the first owed cycle after creation /
-                    // activation / rebase / engage anchors the modulo and
-                    // delivers (fall through to the dispatch/fire path below).
-                    route.WindowAnchorCycleIndex = cMin;
+                    route.WindowAnchorCycleIndex = cycle;
                     ParsekLog.Info(Tag,
                         $"LoopRoute(multi): route {ShortIdForLog(route)} window-anchor ADOPTED " +
-                        $"anchor={cMin.ToString(IC)} (N={nResidual.ToString(IC)} basis={basis}) " +
+                        $"anchor={cycle.ToString(IC)} (N={nResidual.ToString(IC)} basis={run.Basis}) " +
                         $"- this cycle delivers, every {nResidual.ToString(IC)}th after it");
                 }
                 else if (!RouteLoopClock.IsDeliverableWindow(
-                    cMin, route.WindowAnchorCycleIndex, nResidual))
+                    cycle, route.WindowAnchorCycleIndex, nResidual))
                 {
-                    // M5-1 downward mirror of D5 on the collapsed cMin.
-                    long deliverable = RouteLoopClock.ComputeHighestDeliverableWindow(
-                        route.LastObservedLoopCycleIndex, cMin,
-                        route.WindowAnchorCycleIndex, nResidual);
-                    bool retargeted = false;
-                    if (deliverable != RouteLoopClock.NoDeliverableWindow)
-                    {
-                        // Rebuild the due set + later-owed count for the
-                        // retargeted cycle. Every crossing stop's collapsed
-                        // DockCycleIndex is >= the collapsed cMin > deliverable,
-                        // so its dock phase for the retargeted cycle was passed
-                        // during the warp; a stop is due iff its own cursor has
-                        // not consumed the retargeted cycle yet (the per-stop
-                        // sub-gate - which also makes a pre-warp half-fired
-                        // deliverable cycle resume correctly: its already-fired
-                        // stops filter out here and its dispatch resumes under
-                        // the existing cycle-{C+S} id via the dispatchAlready
-                        // branch below). All crossing stops remain owed ABOVE
-                        // the retargeted cycle, so they count as laterOwed and
-                        // stillDue re-invokes the caller until the D4 skip
-                        // snaps them through the landed cycle.
-                        var retargetDue = new List<int>(stopCount);
-                        int retargetLaterOwed = 0;
-                        for (int i = 0; i < stopCount; i++)
-                        {
-                            RouteStop s = route.Stops[i];
-                            bool windowCrossing = RouteLoopClock.TryGetOwedDockCrossing(
-                                unit, loopUT, cycleIndex, s.RecordedDockUT,
-                                s.LastFiredCycleIndex, out RouteLoopClock.OwedDockCrossing sOwed);
-                            if (!windowCrossing)
-                                continue;
-                            if (s.LastFiredCycleIndex < deliverable
-                                && sOwed.DockCycleIndex >= deliverable)
-                                retargetDue.Add(i);
-                            if (sOwed.DockCycleIndex > deliverable)
-                                retargetLaterOwed++;
-                        }
-                        if (retargetDue.Count > 0)
-                        {
-                            ParsekLog.Info(Tag,
-                                $"LoopRoute(multi): route {ShortIdForLog(route)} warp-collapsed window {cMin.ToString(IC)} " +
-                                $"NOT deliverable (N={nResidual.ToString(IC)} " +
-                                $"anchor={route.WindowAnchorCycleIndex.ToString(IC)} basis={basis}) " +
-                                $"- retargeting pass to highest deliverable window {deliverable.ToString(IC)} " +
-                                $"within ({route.LastObservedLoopCycleIndex.ToString(IC)}, {cMin.ToString(IC)}); " +
-                                $"dueWindows={retargetDue.Count.ToString(IC)} " +
-                                $"laterOwed={retargetLaterOwed.ToString(IC)}");
-                            cMin = deliverable;
-                            dueStopIndex = retargetDue;
-                            laterOwed = retargetLaterOwed;
-                            dueCount = retargetDue.Count;
-                            retargeted = true;
-                        }
-                        else
-                        {
-                            // Defensive: a deliverable window below the collapsed
-                            // cMin with NO due stop should be impossible (a
-                            // completed cycle advances the route marker past it;
-                            // a half-fired one leaves its unfired stops due).
-                            // Warn + fall through to the D4 skip rather than
-                            // dispatching an empty cycle.
-                            ParsekLog.Warn(Tag,
-                                $"LoopRoute(multi): route {ShortIdForLog(route)} downward search found " +
-                                $"deliverable window {deliverable.ToString(IC)} below collapsed " +
-                                $"cMin {cMin.ToString(IC)} but NO stop is due there " +
-                                "- falling back to the modulo skip");
-                        }
-                    }
-                    if (!retargeted)
-                    {
-                        for (int j = 0; j < stopCount; j++)
-                        {
-                            if (route.Stops[j].LastFiredCycleIndex < cMin)
-                                route.Stops[j].LastFiredCycleIndex = cMin;
-                        }
-                        if (route.LastObservedLoopCycleIndex < cMin)
-                            route.LastObservedLoopCycleIndex = cMin;
-                        skipped++;
-                        stillDue = laterOwed > 0;
-                        ParsekLog.VerboseRateLimited(Tag, "loop-modulo-skip-multi-" + route.Id,
-                            $"LoopRoute(multi): route {ShortIdForLog(route)} window {cMin.ToString(IC)} " +
-                            $"SKIPPED by cadence modulo (N={nResidual.ToString(IC)} " +
-                            $"anchor={route.WindowAnchorCycleIndex.ToString(IC)} basis={basis}) " +
-                            $"- marker+stops snapped, nothing emitted, stillDue={(stillDue ? "1" : "0")}",
-                            5.0);
-                        return;
-                    }
-                    // Retargeted: fall through - the pass now fires the
-                    // retargeted deliverable cycle exactly like a normal cMin
-                    // pass (dispatch guard, eligibility, per-window emit,
-                    // deferred completion snap).
+                    SnapCycleCursors(route, cycle);
+                    skipped++;
+                    ParsekLog.VerboseRateLimited(Tag, "loop-modulo-skip-multi-" + route.Id,
+                        $"LoopRoute(multi): route {ShortIdForLog(route)} window {cycle.ToString(IC)} " +
+                        $"SKIPPED by cadence modulo (N={nResidual.ToString(IC)} " +
+                        $"anchor={route.WindowAnchorCycleIndex.ToString(IC)} basis={run.Basis}) " +
+                        $"- marker+stops snapped, nothing emitted, runUT={runUT.ToString("R", IC)}",
+                        5.0);
+                    return WindowOutcome.ModuloSkipped;
                 }
             }
 
-            // The cycle's id. The SAFETY PROPERTY (BLOCKER-1 fix) is that the
-            // cycleId is unique per FIRED cycle: CompletedCycles + SkippedCycles is
-            // strictly monotonic, bumped exactly once per cycle as each completes /
-            // is skipped, and a partially-fired cycle resumes under its EXISTING
-            // count-id (the per-window guard keys (RouteId, cycleId, stopIndex)
-            // therefore never collide across cycles). NOTE: the stronger equality
-            // C+S == cMin holds only for same-tick, NON-warp ascending catch-up
-            // passes; across a warp that SKIPS span cycles, cMin (a loop-cycle
-            // index) runs ahead of C+S (a fired-cycle COUNT). The fix does NOT rely
-            // on that equality - only on per-fired-cycle id uniqueness + correct
-            // partial-bucket resume, both of which hold under warp.
+            // The cycle's id: unique per FIRED cycle (CompletedCycles + SkippedCycles is
+            // bumped exactly once per cycle as it completes / is skipped, and a partially
+            // fired cycle resumes under its EXISTING count-id), so the per-window guard keys
+            // (RouteId, cycleId, stopIndex) never collide across cycles.
             string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
 
-            // True when this tick's loop phase has reached/passed the cycle's LAST
-            // dock for CMIN: the cycle is complete this pass. Because we fire only
-            // cMin per pass, a tick deep in a later cycle still completes cMin here
-            // (its last dock is long past), then the caller re-invokes for cMin+1.
-            // A tick that lands in cMin's own (dockA, dockB) gap leaves this false
-            // and strands cMin's window B for the next TICK (stillDue stays false -
-            // there is no LATER owed cycle, only cMin's own un-reached window).
-            bool cycleLastDockReached = loopUT >= maxDockUT
-                ? true
-                // The last dock is reached for cMin when the highest cMin-window dock
-                // phase has been crossed. For the in-gap case all cMin windows whose
-                // dock is reached are due; cMin's last dock is reached iff the
-                // highest-DockUT stop's owed dock-cycle is also cMin (it is due).
-                : IsMaxDockStopDue(route, dueStopIndex, maxDockUT);
-
-            ParsekLog.Verbose(Tag,
-                $"LoopRoute(multi): route {ShortIdForLog(route)} cMin={cMin.ToString(IC)} " +
-                $"DUE windows={dueCount.ToString(IC)} laterOwed={laterOwed.ToString(IC)} " +
-                $"cycle={cycleId} dispatchCarrierStop={dispatchCarrierStopIndex.ToString(IC)} " +
-                $"loopUT={loopUT.ToString("R", IC)} maxDockUT={maxDockUT.ToString("R", IC)} " +
-                $"lastDockReached={(cycleLastDockReached ? "1" : "0")} " +
-                $"lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)} at ut={currentUT.ToString("R", IC)}");
-
-            // Has CMIN's dispatch already fired (a prior tick of the same cycle, or a
-            // save/reload)? The dispatch/debit rows carry the cycle-STABLE carrier
-            // stop index (stop 0), so this is true on the SECOND tick of a multi-tick
-            // cycle (window B) AND on a partial-cycle resume - the carrier index never
-            // drifts to a later due window.
+            // Has this cycle's dispatch already fired (an earlier window of the cycle, or a
+            // save/reload)? The dispatch rows carry the cycle-stable carrier stop index.
             bool dispatchAlready = IsDispatchAlreadyLogged(route.Id, cycleId, dispatchCarrierStopIndex);
 
-            // Eligibility gates the cycle at DISPATCH only (OQ4: all-or-nothing is
-            // at the source gate, NOT mid-cycle delivery). Once the cycle is
-            // committed (dispatch fired on an earlier tick), the later windows fire
-            // unconditionally - a witnessed delivery to A is not discarded because a
-            // later eligibility re-check would fail. So skip the eligibility gate
-            // entirely on a dispatch-already cycle.
             if (!dispatchAlready)
             {
                 RouteDispatchEvaluator.EligibilityResult elig =
-                    RouteDispatchEvaluator.CheckEligibility(route, currentUT, env);
+                    RouteDispatchEvaluator.CheckEligibility(route, runUT, env);
 
                 if (!elig.Eligible)
                 {
-                    // Blocked cycle cMin (NOT yet committed): no run for any window
-                    // (the only row it may write is the Route History's hold row
-                    // below). Bump SkippedCycles ONCE (C+S advances to cMin+1 for the next pass),
-                    // and ATOMICALLY skip the WHOLE blocked cycle by snapping EVERY
-                    // stop not yet fired through cMin forward to cMin (OQ4 all-or-
-                    // nothing-at-dispatch / OQ3 snap-every-stop). The unconditional
-                    // `< cMin` snap is required for correctness, NOT just the windows
-                    // dock-crossed THIS tick: when the block tick lands in cMin's own
-                    // (dockA, dockB) gap, dock B's stop has not dock-crossed yet, but
-                    // it MUST still be marked skipped for cMin - otherwise, if the
-                    // block clears before the ghost reaches dock B, dock B would fire
-                    // next tick as a SEPARATELY-dispatched delivery under a fresh
-                    // cycleId, splitting one logically-skipped cycle into
-                    // "dock A skipped" + "dock B dispatched + delivered" (an
-                    // unaffordable cycle the player's resources never supported).
-                    // Safe with laterOwed: a stop owed at cMin+1 has LastFired == cMin
-                    // (it fired/skipped cMin already), so `cMin < cMin` is false and
-                    // its cMin+1 obligation survives for the next catch-up pass.
+                    // Blocked cycle (NOT yet committed): no run for any of its windows.
+                    // Bump SkippedCycles ONCE and ATOMICALLY skip the WHOLE cycle by
+                    // snapping every stop not yet past it (and the route marker) to it.
                     route.SkippedCycles += 1;
-                    for (int j = 0; j < stopCount; j++)
-                    {
-                        if (route.Stops[j].LastFiredCycleIndex < cMin)
-                            route.Stops[j].LastFiredCycleIndex = cMin;
-                    }
-                    if (route.LastObservedLoopCycleIndex < cMin)
-                        route.LastObservedLoopCycleIndex = cMin;
+                    SnapCycleCursors(route, cycle);
                     route.RecordHold(elig.Kind, elig.Reason, elig.Shortfall, currentUT);
                     bool heldRowWritten = TryEmitRouteHeldRow(
                         route, elig.Kind, elig.Reason, elig.Shortfall, currentUT, cycleId);
                     skipped++;
-                    stillDue = laterOwed > 0;
                     ParsekLog.Info(Tag,
-                        $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cMin.ToString(IC)} " +
+                        $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
                         $"BLOCKED kind={elig.Kind} reason={elig.Reason ?? "<none>"} " +
                         $"shortfall={elig.Shortfall.ToString("R", IC)} - no run, " +
-                        $"holdRow={(heldRowWritten ? "1" : "0")}, for {dueCount.ToString(IC)} " +
-                        $"cMin window(s), snapped due stops+lastObserved={cMin.ToString(IC)} " +
-                        $"skippedCycles={route.SkippedCycles.ToString(IC)} stillDue={(stillDue ? "1" : "0")}");
-                    // An armed one-shot / pause-after-cycle is CONSUMED by this
-                    // blocked cycle (same contract as the single-stop path). The
-                    // route goes quiet HERE, so the catch-up loop must stop too:
-                    // clear stillDue or the caller would keep processing later owed
-                    // cycles on a route the player just paused. Those owed cycles
-                    // are then REBASED AWAY, deliberately: TryActivate resets every
-                    // per-stop cursor and LastObservedLoopCycleIndex, so a later
-                    // re-activation starts fresh instead of replaying cycles the
-                    // player never authorized.
-                    if (TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId))
-                        stillDue = false;
-                    return;
+                        $"holdRow={(heldRowWritten ? "1" : "0")}, " +
+                        $"snapped stops+lastObserved={cycle.ToString(IC)} " +
+                        $"skippedCycles={route.SkippedCycles.ToString(IC)} runUT={runUT.ToString("R", IC)}");
+                    // An armed one-shot / pause-after-cycle is CONSUMED by this blocked
+                    // cycle (same contract as the single-stop path); the route stops being
+                    // ghost-driving, which ends its windows (a later re-activation rebases
+                    // the cursors, TryActivate).
+                    TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId);
+                    return WindowOutcome.Held;
                 }
 
                 // Eligible + first commit of the cycle: clear any prior hold BEFORE
@@ -818,195 +543,250 @@ namespace Parsek.Logistics
                 route.ClearHold("crossing-eligible");
 
                 // Dispatch half (once per cycle): origin debit + the
-                // RouteDispatched/RouteCargoDebited pair under the cycle's carrier
-                // stop index. The dispatch event-log guard suppresses a re-dispatch on the
-                // SECOND tick (window B) / on a save-reload resume.
+                // RouteDispatched/RouteCargoDebited pair under the carrier stop index.
                 EmitDispatchDebit(route, currentUT, env, cycleId,
                     applyPhysicalOriginDebit: true, dispatchStopIndex: dispatchCarrierStopIndex);
 
                 // M4b B3 (plan D11 / OQ7): RESERVE this cycle's per-source cargo escrow
-                // at dispatch (once per cycle, post-eligibility, pre-emit). The summed
-                // per-pid reservation holds across the dispatch-to-window-phase gap so a
-                // competing route's B1 gate sees it; each pickup window RELEASEs its own
-                // portion at its physical debit (or on a window endpoint loss), netting
-                // the reservation to zero by cycle end (the leak-free invariant).
+                // at dispatch (once per cycle); each pickup window RELEASEs its own portion.
                 ReserveCycleEscrow(route, currentUT, env, cycleId);
 
                 // M4c Phase C1 (plan D12 / OQ8): the cycle's once-per-cycle dispatch
-                // just fired (this is the !dispatchAlready first-commit branch), so
-                // consume the partner's current cycle. A dispatchAlready resume (the
-                // else branch below) does NOT re-advance - the cycle's dispatch was
-                // already counted on its first tick.
+                // just fired, so consume the partner's current cycle.
                 AdvancePartnerAlternationOnDispatch(route, currentUT);
                 dispatched++;
                 ParsekLog.Info(Tag,
-                    $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cMin.ToString(IC)} " +
+                    $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
                     $"dispatch fired (carrierStopIndex={dispatchCarrierStopIndex.ToString(IC)}) " +
-                    $"at ut={currentUT.ToString("R", IC)}");
+                    $"at ut={currentUT.ToString("R", IC)} runUT={runUT.ToString("R", IC)}");
             }
             else
             {
-                // Cycle already committed (dispatch in the route event log): fire only the due
-                // window(s), no eligibility re-gate. The crossing is eligible by
-                // construction (the cycle dispatched), so clear any stale hold.
+                // Cycle already committed (dispatch in the route event log): fire this
+                // window, no eligibility re-gate (a witnessed delivery is not discarded
+                // because a later re-check would fail).
                 route.ClearHold("crossing-eligible");
 
-                // M4b B3 C1 (plan OQ7/D11 "recomputed from pending state on the next
-                // Tick"): a dispatchAlready resume of an IN-FLIGHT multi-stop cycle
-                // re-establishes the escrow for this cycle's still-UN-FIRED pickup
-                // windows when the escrow was CLEARED mid-cycle (a scene-switch
-                // ClearAllEscrow or a reload dropped the RAM-only map). Idempotent:
-                // a no-op when the route already holds escrow (a normal in-session
-                // resume - no clear happened), so it never double-reserves. The C2
-                // cycle-complete drop sweeps it when the cycle finishes.
-                ReEstablishEscrowForUnfiredWindows(route, currentUT, env, cycleId, cMin);
+                // M4b B3 C1: a resume of an IN-FLIGHT cycle re-establishes the escrow for
+                // the cycle's still-UN-FIRED pickup windows when a scene switch or reload
+                // dropped it. Idempotent (a no-op when the route already holds escrow).
+                ReEstablishEscrowForUnfiredWindows(route, currentUT, env, cycleId, cycle);
 
                 ParsekLog.Verbose(Tag,
-                    $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cMin.ToString(IC)} " +
-                    $"dispatch already logged - firing only the due window(s), no re-gate");
+                    $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
+                    $"dispatch already logged - firing only the due window(s), no re-gate stop={stopIdx.ToString(IC)}");
             }
 
-            // Fire each DUE window of cMin's pickup (+ delivery), in DockUT order.
-            // Each window carries its OWN stop index (drives ResolveCycleStop +
-            // RouteHas*Manifest via PendingStopIndex, the Sequence stride, and the
-            // per-window delivery event-log guard). No window bumps CompletedCycles — the
-            // once-per-cycle bump fires below when the last dock is reached.
-            int firedWindows = 0;
-            for (int d = 0; d < dueStopIndex.Count; d++)
+            // Fire this window's pickup (+ delivery). PendingStopIndex drives
+            // ResolveCycleStop / RouteHas*Manifest to THIS window's stop (C5).
+            route.PendingStopIndex = stopIdx;
+            bool windowEmitted;
+            try
             {
-                int stopIdx = dueStopIndex[d];
-
-                // Drive PendingStopIndex so ResolveCycleStop / RouteHasDeliveryManifest /
-                // RouteHasPickupManifest resolve THIS window's stop (C5 - the helpers
-                // need no rewrite).
-                route.PendingStopIndex = stopIdx;
-
-                EmitMultiStopWindow(route, currentUT, env, cycleId, stopIdx,
-                    out bool windowEmitted);
-
-                // Snap THIS stop's fire index forward to cMin (fire-once across
-                // reload). Every due window of this pass belongs to cMin.
-                if (route.Stops[stopIdx].LastFiredCycleIndex < cMin)
-                    route.Stops[stopIdx].LastFiredCycleIndex = cMin;
-
-                if (windowEmitted)
-                    firedWindows++;
-                transitioned++;
+                EmitMultiStopWindow(route, currentUT, env, cycleId, stopIdx, out windowEmitted);
             }
-
-            // PendingStopIndex is a within-tick scratch for the helpers; clear it so
-            // a later non-loop read never sees a stale value.
-            route.PendingStopIndex = -1;
-
-            // Deferred route-level cycle-completion snap (OQ3) + the once-per-cycle
-            // Completed bump (BLOCKER-1): advance the route marker + COUNT cMin ONLY
-            // when cMin's last dock has been reached this pass. The CompletedCycles
-            // bump lives HERE (not in any per-window applier) so it fires exactly once
-            // per multi-stop cycle regardless of which half(s) the windows emitted,
-            // and it advances C+S to cMin+1 so the next catch-up pass computes a fresh
-            // cycleId.
-            if (cycleLastDockReached)
+            finally
             {
-                // A cycle that lost an endpoint in one of its windows and delivered
-                // nothing in any window counts as skipped, as the single-stop path and
-                // the rewind's counter rebuild count it. Either bump advances C+S by
-                // one, so the next cycle id is the same.
-                bool lostUndelivered = IsLostUndeliveredMultiStopCycle(route, cycleId);
-                if (lostUndelivered)
-                    route.SkippedCycles += 1;
-                else
-                    route.CompletedCycles += 1;
-                if (route.LastObservedLoopCycleIndex < cMin)
-                    route.LastObservedLoopCycleIndex = cMin;
+                // PendingStopIndex is a within-window scratch for the helpers.
+                route.PendingStopIndex = -1;
+            }
+            if (route.Stops[stopIdx].LastFiredCycleIndex < cycle)
+                route.Stops[stopIdx].LastFiredCycleIndex = cycle;
+            transitioned++;
 
-                // M4b B3 C2 (close the reserve-pid != release-pid leak robustly): at
-                // cycle-complete EVERY window has fired (debited+released) or been
-                // skipped, so ANY residual reservation for this route is stale - e.g.
-                // a window whose resolved release pid diverged from the dispatch-time
-                // reserve pid (a mid-cycle source-identity change / surface-fallback
-                // / craft-baked-pid regeneration), where the release missed the
-                // reserved key. Dropping the whole route's escrow here guarantees no
-                // positive-residual leak regardless of pid divergence. Safe because a
-                // loop route is single-instance (cadence >= span, only one cycle in
-                // flight). This also drops the C1 re-established reservation. A no-op
-                // when nothing is held (the normal leak-free path already netted to
-                // zero).
-                RouteStore.DropRouteEscrow(route.Id);
-
-                // A LATER owed cycle remains -> ask the caller to re-invoke. (cMin's
-                // own un-fired windows are all reached this pass, so the only
-                // remaining work is cMin+1's windows.)
-                stillDue = laterOwed > 0;
-
-                // SENDONCE-RESIDUAL-PATHS item 1: an armed one-shot / pause-after-cycle
-                // is resolved by the COMPLETED cycle, here - not by whichever window
-                // happened to deliver first (see TryHonorArmedPauseOnCompletedCycle).
-                // The route goes quiet, so the catch-up loop must stop with it: clear
-                // stillDue exactly as the blocked branch does, or the caller would
-                // dispatch + debit a whole further cycle on a route the player just
-                // paused. Those owed cycles are then REBASED AWAY deliberately
-                // (TryActivate resets every cursor on a later re-activation).
-                bool armedPauseHonored =
-                    TryHonorArmedPauseOnCompletedCycle(route, currentUT, env, cycleId);
-                if (armedPauseHonored)
-                    stillDue = false;
-
+            if (!IsMultiStopCycleComplete(run.Unit, route, cycle))
+            {
+                // More windows of this cycle are still ahead: the cycle is not counted and
+                // the route marker is held until its last window.
                 ParsekLog.Info(Tag,
-                    $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cMin.ToString(IC)} " +
-                    $"last dock reached — firedWindows={firedWindows.ToString(IC)} " +
-                    $"snapped lastObserved={cMin.ToString(IC)} completedCycles={route.CompletedCycles.ToString(IC)} " +
-                    $"skippedCycles={route.SkippedCycles.ToString(IC)} lostUndelivered={(lostUndelivered ? "1" : "0")} " +
-                    $"armedPause={(armedPauseHonored ? "honored" : "none")} " +
-                    $"stillDue={(stillDue ? "1" : "0")}");
-            }
-            else
-            {
-                // cMin's last dock NOT yet reached this tick (the ghost is between
-                // cMin's dock A and dock B): the cycle is NOT counted, the route
-                // marker is held, and there is no LATER owed cycle (a window of cMin+1
-                // cannot be due before cMin's last dock). stillDue stays false: cMin's
-                // remaining windows fire on a future TICK, not a same-tick re-pass.
-                stillDue = false;
-                ParsekLog.Info(Tag,
-                    $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cMin.ToString(IC)} " +
-                    $"partial — firedWindows={firedWindows.ToString(IC)} (more windows pending this cycle); " +
+                    $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
+                    $"partial — window stop={stopIdx.ToString(IC)} emitted={(windowEmitted ? "1" : "0")} " +
+                    $"(more windows pending this cycle); " +
                     $"lastObserved held at {route.LastObservedLoopCycleIndex.ToString(IC)} " +
-                    $"completedCycles={route.CompletedCycles.ToString(IC)}");
+                    $"completedCycles={route.CompletedCycles.ToString(IC)} runUT={runUT.ToString("R", IC)}");
+                return WindowOutcome.Flown;
             }
+
+            // The cycle's last window: snap any stop not yet past it (a stop whose dock lies
+            // outside the span never owes a window), then count the cycle once. A cycle that
+            // lost an endpoint in one of its windows and delivered nothing counts as skipped,
+            // as the single-stop path and the rewind's counter rebuild count it. Either bump
+            // advances C+S by one, so the next cycle id is the same.
+            SnapCycleCursors(route, cycle);
+            bool lostUndelivered = IsLostUndeliveredMultiStopCycle(route, cycleId);
+            if (lostUndelivered)
+                route.SkippedCycles += 1;
+            else
+                route.CompletedCycles += 1;
+
+            // M4b B3 C2: at cycle-complete every window has fired (debited+released) or
+            // been skipped, so ANY residual reservation for this route is stale; dropping
+            // the whole route's escrow guarantees no positive-residual leak. Safe because a
+            // loop route is single-instance (cadence >= span, one cycle in flight).
+            RouteStore.DropRouteEscrow(route.Id);
+
+            // SENDONCE-RESIDUAL-PATHS item 1: an armed one-shot / pause-after-cycle is
+            // resolved by the COMPLETED cycle, here. The route goes quiet, which ends its
+            // windows for this tick.
+            bool armedPauseHonored =
+                TryHonorArmedPauseOnCompletedCycle(route, currentUT, env, cycleId);
+
+            ParsekLog.Info(Tag,
+                $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
+                $"last dock reached — window stop={stopIdx.ToString(IC)} emitted={(windowEmitted ? "1" : "0")} " +
+                $"snapped lastObserved={cycle.ToString(IC)} completedCycles={route.CompletedCycles.ToString(IC)} " +
+                $"skippedCycles={route.SkippedCycles.ToString(IC)} lostUndelivered={(lostUndelivered ? "1" : "0")} " +
+                $"armedPause={(armedPauseHonored ? "honored" : "none")} runUT={runUT.ToString("R", IC)}");
+            return WindowOutcome.Flown;
         }
 
         /// <summary>
-        /// (M4a A3 / BLOCKER-1) True when the stop carrying the route's LAST dock
-        /// (max <c>RecordedDockUT</c>) is among the windows due THIS pass
-        /// (<paramref name="dueStopIndex"/>). Used only on the in-gap branch
-        /// (<c>loopUT &lt; maxDockUT</c> is false on the fast path): a cycle's last
-        /// dock is reached this pass iff the max-DockUT stop's owed dock-cycle is the
-        /// cycle being processed (so it is due). When the last-dock stop is NOT due
-        /// this pass (a true mid-cycle gap tick), the cycle is left open and its
-        /// remaining windows fire on a future tick. Pure.
+        /// Moves every stop cursor not yet past <paramref name="cycle"/> and the route marker
+        /// to it (never lowers one): a cycle skipped whole (blocked, modulo) or completed.
         /// </summary>
-        private static bool IsMaxDockStopDue(
-            Route route, List<int> dueStopIndex, double maxDockUT)
+        private static void SnapCycleCursors(Route route, long cycle)
         {
-            // Find the stop index that carries the max dock UT.
-            int maxStopIdx = -1;
+            for (int j = 0; j < route.Stops.Count; j++)
+            {
+                RouteStop s = route.Stops[j];
+                if (s != null && s.LastFiredCycleIndex < cycle)
+                    s.LastFiredCycleIndex = cycle;
+            }
+            if (route.LastObservedLoopCycleIndex < cycle)
+                route.LastObservedLoopCycleIndex = cycle;
+        }
+
+        /// <summary>
+        /// True when no stop of <paramref name="route"/> whose dock lies in the unit's span
+        /// is still behind <paramref name="cycle"/>: the window just flown was the cycle's
+        /// last (warp catch-up 4.3, <c>cycleLastDockReached</c> read per window instead of
+        /// from the tick's loop phase). A stop outside the span never owes a window, so it
+        /// cannot hold a cycle open. Pure.
+        /// </summary>
+        internal static bool IsMultiStopCycleComplete(
+            GhostPlaybackLogic.LoopUnit unit, Route route, long cycle)
+        {
+            if (route == null || route.Stops == null)
+                return true;
             for (int i = 0; i < route.Stops.Count; i++)
             {
-                if (route.Stops[i].RecordedDockUT == maxDockUT)
-                {
-                    maxStopIdx = i;
-                    break;
-                }
+                RouteStop s = route.Stops[i];
+                if (s == null || s.LastFiredCycleIndex >= cycle)
+                    continue;
+                if (RouteLoopClock.IsDockUTInSpan(unit, s.RecordedDockUT))
+                    return false;
             }
-            if (maxStopIdx < 0)
-                return false;
-            return dueStopIndex.Contains(maxStopIdx);
+            return true;
         }
 
         /// <summary>Clears the per-session transition-thrash counters (test isolation).</summary>
         internal static void ResetWindowBasisTransitionCountsForTesting()
         {
             windowBasisTransitionCounts.Clear();
+        }
+
+        /// <summary>
+        /// Stamps the clock <paramref name="unit"/> runs as the one <paramref name="route"/>'s
+        /// cursors count (W1 landings PR M): its cadence and phase anchor when the landing room
+        /// reserve raised it, nothing (cleared) on an unreserved unit, whose clock is what an
+        /// absent stamp already means.
+        /// </summary>
+        internal static void StampCursorClock(Route route, GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (route == null)
+                return;
+            if (unit.IsCadenceReserved)
+            {
+                route.BackingCadenceSeconds = unit.CadenceSeconds;
+                route.BackingPhaseAnchorUT = unit.PhaseAnchorUT;
+            }
+            else
+            {
+                route.ClearBackingClock();
+            }
+        }
+
+        /// <summary>
+        /// Carries the route's loop cursors onto the clock <paramref name="unit"/> runs (W1 landings
+        /// PR M). The cursors count <see cref="Route.BackingCadenceSeconds"/> when stamped, else
+        /// the unit's unreserved clock (every route saved before the landing room reserve). When
+        /// that clock's cadence is not the unit's, every consumed cursor (the route's and each
+        /// stop's) converts through <see cref="RouteLoopClock.ConvertCursorBetweenClocks"/>, the
+        /// window modulo anchor resets (as the basis rebase does, so the next owed window adopts
+        /// it), and the unit's clock is stamped: one Info line. A window the new clock no longer
+        /// flies is neither owed nor delivered; a cycle half-fired on the old clock resumes under
+        /// its own cycle id at the next flown window. Same cadence: only the stamp is kept in step.
+        /// Idempotent: a second call finds the stamp equal and changes nothing. Returns true when
+        /// the cursors were converted.
+        /// </summary>
+        internal static bool ReconcileCursorClock(Route route, GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (route == null || !route.IsLoopRoute)
+                return false;
+            double toCadence = unit.CadenceSeconds;
+            double toAnchor = unit.PhaseAnchorUT;
+            if (double.IsNaN(toCadence) || toCadence <= 0.0 || double.IsNaN(toAnchor))
+                return false;
+
+            double fromCadence, fromAnchor;
+            string fromKind;
+            if (route.HasBackingClock)
+            {
+                fromCadence = route.BackingCadenceSeconds;
+                fromAnchor = route.BackingPhaseAnchorUT;
+                fromKind = "stamped";
+            }
+            else if (unit.IsCadenceReserved)
+            {
+                fromCadence = unit.UnreservedCadenceSeconds;
+                fromAnchor = unit.UnreservedPhaseAnchorUT;
+                fromKind = "unreserved";
+            }
+            else
+            {
+                return false; // the cursors count this unreserved clock: every route before PR M
+            }
+
+            if (RouteLoopClock.SameLoopCadence(fromCadence, toCadence))
+            {
+                StampCursorClock(route, unit);
+                return false;
+            }
+
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            long prevAnchor = route.WindowAnchorCycleIndex;
+            int converted = 0;
+            route.LastObservedLoopCycleIndex = RouteLoopClock.ConvertCursorBetweenClocks(
+                route.LastObservedLoopCycleIndex, fromCadence, fromAnchor, toCadence, toAnchor);
+            if (prevObserved >= 0)
+                converted++;
+            int stops = route.Stops?.Count ?? 0;
+            for (int i = 0; i < stops; i++)
+            {
+                RouteStop s = route.Stops[i];
+                if (s == null)
+                    continue;
+                if (s.LastFiredCycleIndex >= 0)
+                    converted++;
+                s.LastFiredCycleIndex = RouteLoopClock.ConvertCursorBetweenClocks(
+                    s.LastFiredCycleIndex, fromCadence, fromAnchor, toCadence, toAnchor);
+            }
+            route.WindowAnchorCycleIndex = -1;
+            StampCursorClock(route, unit);
+
+            string line =
+                $"Route cursor clock: route {ShortIdForLog(route)} cursors moved from the {fromKind} clock " +
+                $"cadence={fromCadence.ToString("R", IC)} anchor={fromAnchor.ToString("R", IC)} to " +
+                $"cadence={toCadence.ToString("R", IC)} anchor={toAnchor.ToString("R", IC)} " +
+                $"(reserved={(unit.IsCadenceReserved ? "1" : "0")}): lastObserved " +
+                $"{prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"windowAnchor {prevAnchor.ToString(IC)}->-1 stops={stops.ToString(IC)} " +
+                $"cursorsConverted={converted.ToString(IC)}";
+            if (converted > 0 || prevAnchor >= 0)
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.Verbose(Tag, line);
+            return true;
         }
 
         /// <summary>
@@ -1044,7 +824,7 @@ namespace Parsek.Logistics
         /// between docks. Cold-load belt (BUG-F class): never evaluates at
         /// <paramref name="currentUT"/> &lt;= 0. Returns the applied kind
         /// (<see cref="WindowBasisTransitionKind.None"/> when nothing changed).
-        /// Wired into <see cref="ProcessLoopRoute"/> (P2); internal static for
+        /// Wired into <see cref="PrepareLoopRoute"/> (P2); internal static for
         /// direct xUnit coverage.
         /// </summary>
         internal static WindowBasisTransitionKind ApplyWindowBasisTransition(
@@ -1151,7 +931,7 @@ namespace Parsek.Logistics
         /// <para><b>CompletedCycles is NOT bumped here.</b> Every multi-stop window
         /// passes <c>bumpCompletedCycle=false</c> to <see cref="ApplyDelivery"/>;
         /// the once-per-cycle bump is owned by
-        /// <see cref="ProcessMultiStopCrossings"/> (fired after the last window,
+        /// <see cref="FlyMultiStopWindow"/> (fired after the last window,
         /// independent of which half a window emits), so a pickup-only last window
         /// still completes the cycle.</para>
         /// </summary>

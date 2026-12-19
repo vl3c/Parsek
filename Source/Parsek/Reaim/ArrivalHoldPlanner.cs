@@ -126,6 +126,21 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// The reference hold W_0 the unit stores for a single-period hold whose window 0 is
+        /// already aligned (W_0 exactly 0): one whole align period. The clock reads only
+        /// W_N = (W_0 - N * (cadence mod T)) mod T, so window 0 still plays with no wait, while a
+        /// stored 0 reads as "no hold" and leaves every later window unaligned (review R8).
+        /// Every other value, NaN and a degenerate period included, is returned unchanged. Pure.
+        /// </summary>
+        internal static double WholePeriodWhenAligned(double w0, double alignPeriodSeconds)
+        {
+            if (w0 == 0.0 && !double.IsNaN(alignPeriodSeconds) && !double.IsInfinity(alignPeriodSeconds)
+                && alignPeriodSeconds > 0.0)
+                return alignPeriodSeconds;
+            return w0;
+        }
+
+        /// <summary>
         /// The loop-clock arrival hold for a re-aim arrival, or None. GATED (fail closed to faithful,
         /// leaving the span clock byte-identical): an unsupported destination (the still-deferred D8
         /// station-bearing duals station+moon / moon-orbiting-station, incl. station-bearing
@@ -243,8 +258,9 @@ namespace Parsek.Reaim
             double w = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
                 isStationHold ? StationHoldReferenceUT(destSet, recordedArrivalUT) : recordedArrivalUT,
                 liveEntryUT, tAlign);
+            w = WholePeriodWhenAligned(w, tAlign);
             if (!(w > 0.0) || double.IsInfinity(w))
-                return ArrivalHoldResult.None;  // already aligned (w == 0) or degenerate: no hold
+                return ArrivalHoldResult.None;  // degenerate: no hold
 
             ArrivalHoldResult single = ArrivalHoldResult.None;
             single.HoldSeconds = w;
@@ -254,6 +270,25 @@ namespace Parsek.Reaim
             single.IsStationHold = isStationHold;
             single.AlignAnchorPid = isStationHold ? destSet.StationAnchorPid : 0;
             return single;
+        }
+
+        /// <summary>
+        /// True when <see cref="ComputeArrivalHold"/> aligns this destination with the single-period
+        /// ROTATION hold: a Supported, station-free landing on the target that is neither the joint
+        /// landing+station shape nor a moon configuration shape, with rotation alignment on (not
+        /// Drop). The cadence room reserve of a looped landing (W1 landings PR M) applies to this
+        /// shape only; every other arrival keeps its cadence. Pure.
+        /// </summary>
+        internal static bool TakesLandingRotationHold(
+            DestinationConstraintExtractor.DestinationConstraintSet destSet,
+            TransitedBodyRotationMode mode)
+        {
+            return destSet.Supported
+                && destSet.HasLandingRotation
+                && !destSet.HasStation
+                && !destSet.IsJointLandingStation
+                && mode != TransitedBodyRotationMode.Drop
+                && !UsesMoonConfigurationHold(destSet, mode);
         }
 
         /// <summary>

@@ -1,7 +1,9 @@
 # Plan: the 1.0.6 supply route work, split into features and tasks
 
 Rev 2, 2026-12-19, on main 59c45e928 (rev 1 had a Fable review the same day, SOUND WITH CHANGES;
-rev 2 takes in every change it asked for, listed in section 10). The owner asked for "a clear plan split in features and
+rev 2 takes in every change it asked for, listed in section 10). Section 3 (F2) and the
+owner questions of section 9 were brought up to date on 2026-12-19 with the owner's station timing
+rulings (the fallback ladder, `plan-route-destination-lock.md` rev 3). The owner asked for "a clear plan split in features and
 tasks, then a Fable review of the whole plan, then start working on it with opus agents"
 (2026-12-19 13:39Z). This page is that plan: one list of every 1.0.6 route feature, its tasks, what
 each task waits on and its state. It does not redesign anything: each feature keeps its own plan
@@ -31,7 +33,7 @@ route document and ruling is `docs/dev/supply-routes-index.md`.
 | Feature | What the player gets | Plan | Todo | State 2026-12-19 |
 |---|---|---|---|---|
 | F1 Warp catch-up | A warp or a Parsek time jump delivers every run that came due | `plan-route-warp-catch-up.md` rev 2 | A1, C1, C2 | step 1 built, not merged |
-| F2 Destination lock | A two-station route is timed to its destination and closes on the live station | `plan-route-destination-lock.md` rev 2 | C3, A3 | planned, Fable-reviewed, owner questions open |
+| F2 Station timing (destination lock and ladder) | A two-station route leaves the live start station and docks at the live destination, with a fallback ladder so no route stops for good | `plan-route-destination-lock.md` rev 3 | C3, A3 | step 1a built (draft PR #3323); ladder planned (rev 3, owner rulings 2026-12-19); Q1 open |
 | F3 Instant docks and waiting cuts | Docked waits leave a route's run; orbit waits cut in whole station orbits | `plan-route-instant-docks.md` rev 2 | A4, C5 (first half), `ROUTE-DOCKED-TIME-IN-RUN` | step 1a on an unmerged branch |
 | F4 Trim follow-ups | A flight that qualifies only once trimmed is offered as a route | none yet (task T4.2 writes it) | C5 (second half), D1, D3, D5 | not started |
 | F5 Proving lanes | Every route feature flown green in a real game | this page, section 7 | B1 to B13, A2, A3, C6 | partly green |
@@ -39,8 +41,8 @@ route document and ruling is `docs/dev/supply-routes-index.md`.
 | F7 Close-out | Docs, PDFs, the owner's career play | this page | A6, D4 | owed at the end |
 
 Order between features (owner card 2026-12-19 "Warp first, then instant docks", index section 6):
-F1 steps 1 and 2 land before F3 step 2; F2 step 1a waits for the trajectory solver thread's W1
-orbit-arrival PR to merge; F3 step 4 and lane B7 are coordinated with the solver thread. F4, F5 and
+F1 steps 1 and 2 land before F3 step 2; F2 step 1a waited for the trajectory solver thread's W1
+orbit-arrival PR (merged, #3315); F3 step 4 and lane B7 are coordinated with the solver thread. F4, F5 and
 F6 tasks run alongside where they touch other files.
 
 ## 2. F1 Warp catch-up (A1)
@@ -53,7 +55,7 @@ more become one summary row; a dry source delivers nothing; a paused route owes 
 |---|---|---|---|
 | T1.1 | Plan step 1: dock instant (closed form on flat units, bisection elsewhere), `NextOwedWindow`, the two kinds of cursor reset, `CursorSeedPending` (saved as an optional key). Pure, no behaviour change, xUnit. | nothing | BUILT, branch `claude/route-warp-catch-up-step1` (d36ba881b), 32 new tests green; owes its clean review and PR |
 | T1.2a | Plan step 2, inert half: set `CursorSeedPending` at every kind-2 reset (the cadence change, a rewind not restored, the Engage floor, the no-unit return) and audit the 8 `TransitionTo(Active)` sites. Nothing reads the flag yet, so no behaviour change. | T1.1 merged | BUILT, branch `claude/route-warp-catch-up-2a`, inert; table in the warp plan's Appendix B (one more way back to running found: source recovery in `RevalidateSources`) |
-| T1.2b | Plan step 2, the behaviour change: the run queue in the tick for single- and multi-stop routes; rows and gates at each run's instant (`runUT` key, rows keep their write UT); the budget and carry-over; delete D5 / M5-1; the fuzzer invariant "same event log at 1 s ticks and at one big tick"; check `TryComputeSecondsToNextDockCrossing` on hold units; design 10.7, 0.9, 9, 19.4 M5, user guide, CHANGELOG. In the same PR, because it deletes the `warp jump=` collapse they pin: the IR-6 and IR-6T phase C re-pin and one flight of each. Full review (the risky step). | T1.2a merged | not started |
+| T1.2b | Plan step 2, the behaviour change: the run queue in the tick for single- and multi-stop routes; rows and gates at each run's instant (`runUT` key, rows keep their write UT); the budget and carry-over; delete D5 / M5-1; the fuzzer invariant "same event log at 1 s ticks and at one big tick"; check `TryComputeSecondsToNextDockCrossing` on hold units; design 10.7, 0.9, 9, 19.4 M5, user guide, CHANGELOG. In the same PR, because it deletes the `warp jump=` collapse they pin: the IR-6 and IR-6T phase C re-pin and one flight of each. Full review (the risky step). | T1.2a merged | BUILT 2026-12-19, branch `claude/route-warp-catch-up-2b` (no PR yet); IR-6 / IR-6T re-pinned, their flights owed (a PC turn); the open points of the warp plan's Appendix B decided there; other lanes whose time jump or warp crosses several runs of an Active route are listed in the warp plan's section 6 for a re-read |
 | T1.3 | Plan step 3: run-length rows (type 102), fold rule, `ExpandRunTable`, every consumer, codec, golden and size tests, the rewind split test. Ships in the same release as T1.2b (plan risk 4). | T1.2b | not started |
 | T1.4 | Plan step 4: Route History summary rows in the pure `RouteHistoryBuilder` (threshold 3, wording, multi-stop per stop). Stacked on T1.3, which also edits `RouteHistoryBuilder`; the summary reads the expanded runs. | T1.3 | not started |
 | T1.5 | Plan step 5, the rest of the lanes: new IR-6b (roomy destination, N computed before the first flight, one summary row), a multi-stop warp lane on `rover-relay-c` (RVR-22 host), a lane for R7 (Parsek's own time jump delivers like a warp), re-read IR-5, H34, H77. Flown before T3.2a, which re-pins the same host. Then todo A1 closed. | T1.2b to T1.4 | not started |
@@ -65,47 +67,47 @@ Known gaps carried into the tasks: the descent-trigger path of plan 4.1 was refu
 branch, T1.7); units with hold arguments also use
 bisection, and `TryComputeSecondsToNextDockCrossing` may share that gap (T1.2 checks it). A
 catch-up lane should use the rails warp, not the forward jump, until
-`FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` is fixed (T6.3).
+`FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` (T6.3, built 2026-12-19) is seen fixed in game.
 
 `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` (an A2 defect: a looped landing route's delivery can read its
 arrival re-stitch offset as 0) is owned by the trajectory solver thread, which filed it and is
-changing the same code (W1). This plan asks that thread for it and tracks it as T1.7; if it is not
-fixed when F1 ships, landing routes use the fallback instant, which is an owner question (section
-3, Q8).
+changing the same code (W1). This plan asks that thread for it and tracks it as T1.7. Owner ruling
+Q8 (2026-12-19): landing routes get the warp catch-up only with that fix, never on a fallback
+instant.
 
-## 3. F2 Destination lock (C3)
+## 3. F2 Station timing: destination lock and the fallback ladder (C3)
 
-Owner ruling C3 (2026-12-16): a route between two orbiting stations is locked to its DESTINATION
-station; the start station only holds it. Plan rev 1 plus the Fable review of 2026-12-19 (to be
-folded into the plan as rev 2 by T2.0): P1, a destination the tree docked with earlier is not
-"foreign" (`StationMeetingDiagnostic.FindForeignDocks` drops a same-tree dock), so the route-mode
-lock must pick the Dock branch point by the stop's dock UT and read the meeting from the in-tree
-station recording, as `StationOriginLock` does for the undock; P2, a non-focus anchor that fails to
-resolve must be ignored, not reject the rendezvous.
+Owner rulings (lock plan section 2): C3 (2026-12-16) locks a two-station route to its destination;
+on 2026-12-19 the owner ruled the station timing a per-run FALLBACK LADDER ("Ladder, all four
+steps"): rung 1 as recorded when both stations line up (start exact, destination within its
+tolerance); rung 2 free extra whole laps of a coast the ship already flew (up to about 30); rung 3
+a solver near-copy within +10% delta-v or 5 m/s, extra fuel charged to the route's source (after
+1.0.6); rung 4 after about 2 Kerbin days with no earlier rung, timed to the destination only. Also
+ruled 2026-12-19: Q3 (no route ship while the destination is moved), Q5 (existing routes switch
+at once, even where waits grow), Q6 (looped non-route orbit-start missions with one station change
+too, in 1.0.6); the earlier Q4 card is superseded by the ladder. Open: Q1 (A to B to C;
+recommended: wait docked at B whole B laps until C lines up, each leg on its own ladder, with
+instant docks' docked wait), F3 (does the moon-system "no per-leg Lambert" ruling cover a
+one-planet transfer; needed only for rung 3a) and the plan's R-1 (the cap read as a search
+horizon, not a wait), R-2, R-3, R-4 (lock plan section 3).
 
 | Task | Content | Waits on | State |
 |---|---|---|---|
-| T2.0 | Plan rev 2 with the review's P1, P2 and step split; characterization cells (both LSD-5 shapes, destination docked earlier in the tree, a non-focus anchor that fails to resolve). Cloud work. | nothing | DONE on branch `claude/route-destination-lock-step0-r` (PR #3317) (plan rev 2, `RouteDestinationLockTests` 7 cells green), not merged |
-| T2.0c | Read the `_1815` `ExtractConstraints` reject reason in LSD-5's archived log (results archive on the owner's PC: a PC session, not a cloud agent). | a PC turn | not started |
-| T2.0b | A test-command seam that moves a non-active station, and LSD-5 re-aimed to use it (closes `LSD5-SEPRATRON-NO-PUSH`, unblocks B1 and B2). | nothing | done 2026-12-19: PR #3319, LSD-5 green `2026-12-19_1702` |
-| T2.1a | Route names its destination to the backing mission (runtime fields, nothing saved); the extraction and the lock consider only that station; lock by dock UT including an in-tree destination; the reading and the hold on a moved destination. Check that W1's station-visit exclusion keys on the dock the lock chose (lock plan section 8). Fly the hold half of a new lane LSD-6 only: the timing half waits for T2.2, which replaces the fixed-cadence path. | W1 orbit-arrival PR merged (both edit `MissionLoopUnitBuilder.cs`); owner answers to Q1, Q2, Q4 | not started |
-| T2.1b | The ` lock=` field of `FormatReading` in its own commit (six captures and committed LSD patterns change). | T2.1a | not started |
-| T2.2 | A lone locked station builds a station-locked schedule; the approach plan uses the destination's dock (carry the dock's branch point id on `StationLockResult`); launch commitment. Fly LSD-6 timing and B6 together. | T2.1a | not started |
-| T2.3 | Lock plan step 3: a route with stations at several stops and the round trip, per the owner's answers to Q1 and Q2 (whether a moved middle station holds the route is Q1's second half; the trim plan's rule T2 covers the start depot and the destination only). Needs the three-station fixture of T5.0b and its own lane. | T2.1a, Q1, Q2, T5.0b | not started |
+| T2.0 | Plan rev 2 and the step 0 characterization cells. | nothing | DONE, merged PR #3317 |
+| T2.0r3 | Plan rev 3: the owner's rulings of 2026-12-19 and the ladder's build. | nothing | DONE, branch `claude/route-destination-lock-plan-rev3` |
+| T2.0c | Read the `_1815` `ExtractConstraints` reject reason in LSD-5's archived log (a PC session). No longer changes the design (the route focus ignores it). | a PC turn | not started, low |
+| T2.0b | The seam verb `SetVesselOrbit`, LSD-5 re-aimed on it. | nothing | DONE, PR #3319, LSD-5 green `2026-12-19_1702` |
+| T2.1a | Lock plan step 1a: the route names its destination, the extraction and the lock consider only it, dock by UT (in-tree too), the hold on a moved destination. Owed: its clean review, the R-4 switch to the first-leg station if taken (Q1 default), LSD-6's hold half flown. | Q1 for R-4 only | BUILT, draft PR #3323, LSD-6 hold half authored, never flown |
+| T2.1b | Lock plan step 1b: the ` lock=` field of `FormatReading` alone. | T2.1a | not started |
+| T2.2 | Lock plan step 2, pure: rungs 1 and 4 (the start station emits a timing constraint and is forced as the exact anchor, two strict stations, the equal-lap rule for a station pair, the 2 Kd cap, rung 4's lone-destination schedule), the ladder log line, xUnit and mutation checks. | T2.1a | not started |
+| T2.3 | Lock plan step 3: the builder wiring, the approach plan on the lock's dock, Q6's lone-station path, the no-launch state in the Next cell; lanes LSD-6 timing half with B6, new LSD-7 (stations out of step: a new `SetVesselOrbit op=phase`), a Q6 lane. | T2.2 | not started |
+| T2.4 | Lock plan step 4: rung 2 on recorded whole-lap coasts (the phasing knob without a pad, route limit 30 laps, strict rung order, the A to B to A return constraint). Lane on fixture T5.0f. | T2.3, T5.0f | not started |
+| T2.5 | Lock plan step 5: rung 2 on a coast under one lap (the direct transfer). Last 1.0.6 step; may slip without harm (rung 4 covers). | T2.4 | not started |
+| T2.6 | Lock plan step 6: A to B to C per leg, every station's hold. After 1.0.6 unless F3's docked wait lands first. | Q1, T3.4, T5.0b | not started |
+| T2.7 | Lock plan step 7: rung 3 (catch-up hop, then the bent transfer), extra fuel charged to the source. After 1.0.6; design pass first. | T2.5, F3 question, the solver thread | later |
 
-Owner questions (lock plan section 9, cards after T2.0's Fable second opinion; all six are asked,
-some with a short framing so the cards stay quick):
-- Q1 two station stops: time to the last stop; does a moved middle station hold the route.
-- Q2 round trip A to B to A, reworded: time to B (timing to A is larger later work, not a like
-  option, review P1).
-- Q3 no ghost while the destination is moved (as built for one-station routes).
-- Q4 stations on different orbits: the ghost leaves from where the start station was (option "only
-  when both line up" marked as against the ruling "the start station only holds the route").
-- Q5 existing routes take the new timing at once (nothing is stored; the other answer needs a saved
-  flag).
-- Q6 may 1.0.6 also change looped missions that are not routes and start in orbit with one station
-  (the lone-station schedule reaches them by construction; they move from a fixed cadence to a
-  schedule and need their own lane).
+T4.1e (the PadAlignLaunch day snap for orbit starts) moved under F2 but is not part of the lock
+plan's steps: it stays an open item here.
 
 ## 4. F3 Instant docks and waiting cuts (A4, C5 first half)
 
@@ -131,7 +133,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | Task | Content | Waits on | State |
 |---|---|---|---|
 | ~~T4.1~~ | Todo D1: Fable final review of the whole trim build (`plan-route-loop-start-choice.md` R8 / Step F); fixes it finds become tasks here; it also settles the trim plan's two open points (its section 3: the PadAlignLaunch day snap, a Default-start END at a pickup-only stop). | nothing | done: the review ran 2026-12-19; its findings are T4.1a to T4.1d and T4.5 below, the day snap moved under F2 (T4.1e); how an untrimmed route picks its end (the pickup-only END) stays an owner question, untouched by T4.1b |
-| T4.1a | Converter output delivered free: cargo a transport's converter made from an input it carried is delivered with no charge for the input. Owner card asked 2026-12-19; recommended: charge the converted input. | the owner's answer | owner question |
+| ~~T4.1a~~ | Converter output delivered free: cargo a transport's converter made from an input it carried is delivered with no charge for the input. Owner card 2026-12-19: "Charge the converted input". Todo D12. | nothing | done 2026-12-19, branch `claude/route-converter-input-charge`: the input a converter used is charged to the route's depot (start depot on a stop start), a harvest origin or mining start that did not mine it is refused; only inputs of converters that make route cargo count (a fuel cell's fuel never does), and flights recorded before the build are not charged |
 | ~~T4.1b~~ | Review D-2: a row's start probe ended at the flight's last stop and the selection refused on it whatever end was ticked (a stop or mining start before a last stop that only loads). Todo D8. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 | ~~T4.1c~~ | Review D-3 (Apply live on a choice that settles to the current trim, writing a history row) and D-4 (the last hold kept across a trim). Todo D9, D10. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 | T4.1d | The trim plan's T3 dry build of the loop unit in `Preview` for non-Default choices (`plan-route-loop-start-choice.md` section 3), never built: a trim whose loop unit cannot be built (an inter-body route starting in a parking orbit) is not refused by the preview. | nothing | not built |
@@ -147,7 +149,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 |---|---|---|---|
 | T6.1 | `ROUTE-VISIT-ORIGIN-REDOCK-SPAN` | A route from a depot the transport docked to twice before leaving cannot be created; the fix owes a fixture and a lane. | open, low |
 | T6.2 | `ROUTE-VISIT-EARLY-DOCK-RENDER` | A dock skipped before the first stop, or on a one-stop route, may not draw like a middle stop. | open, low, code read |
-| T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit may turn loaded ships' orbits. Gates T5.10 and steers T1.5 and T3.3 (they use the rails warp meanwhile). First a characterization cell and a decompile read like #3298's, then the fix. Whether it is in 1.0.6 is an owner question (Q7). | open, medium |
+| T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit turned loaded ships' orbits, the active vessel's included (confirmed by code and decompile read; characterization cell). Fixed per vessel: an orbit that holds stays on rails under the unpack hold and stock places it at its first fixed update; vessels already on rails before the jump too. Gates T5.10 and steers T1.5 and T3.3. Owner Q7: yes, in 1.0.6. | built 2026-12-19, branch `claude/forward-jump-rotating-frame`, not yet seen in game |
 | T6.4 | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | open |
 | T6.5 | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | open |
 | T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | owner question |
@@ -162,19 +164,20 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.0c | fixture | Record a station stay of several orbits for T3.3 | a PC turn |
 | T5.0d | fixture | Record an interplanetary flight with a docked stop for T3.4 | a PC turn |
 | T5.0e | fixture | Record a pad-launched miner under Parsek for T5.11 | a PC turn |
+| T5.0f | fixture | Record two stations on different orbits round Kerbin with a recorded whole-lap phasing coast between them (and a direct-hop flight) for T2.4 and T2.5 | a PC turn |
 | T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold): DONE 2026-12-19 `2026-12-19_1702` | T2.0b |
-| T5.2 | B2 | A station route that holds when either station moves and resumes when it is back | T2.0b, T2.1a |
+| T5.2 | B2 | A station route that holds when either station moves and resumes when it is back (start half: LSD-5 green; destination half: LSD-6 hold half) | T2.1a |
 | T5.3 | B3 | A route ended at an earlier stop (end-only trim) | nothing |
 | T5.4 | B4 | The Trim window's own Apply pressed by the seam (if it needs a new seam op, it touches `TestCommands/` and the hlib verb sets like T2.0b: merge one after the other) | nothing |
 | T5.5 | B5 | Watch and Go to on a route row | nothing |
-| T5.6 | B6, A2 | Route ship seen docking as the cargo lands, destination loaded | T2.2 |
+| T5.6 | B6, A2 | Route ship seen docking as the cargo lands, destination loaded (LSD-6's last phase) | T2.3 |
 | T5.7a | B7 | Duna route through real warp to a real delivery, gated | solver W1 landing step, T1.7, T1.2b |
 | T5.7b | B7 | A Minmus depot route | T1.2b |
-| T5.7c | B7 | A Duna or Ike station route | T5.7a, T2.2 |
+| T5.7c | B7 | A Duna or Ike station route | T5.7a, T2.3 |
 | T5.7d | B7 | A career twin of the inter-body fixture | T5.7a |
 | T5.8 | B8 | A linked round-trip pair dispatching in turn ("every N loops" cadence live) | T1.2b; a fixture may be owed |
 | T5.9 | B9 | Routes on the modded installs: re-fly MC-6 and the route lanes of RVR-7, IR-5 and LSD-1 on `modded-compat` and `modded-restock`, and RVR-7 plus one station lane on `steam-mirror` (the copy of the owner's game) | T1.2b, so the pins hold |
-| T5.10 | B10 | Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route | T1.2b, T2.2 (or pins timing does not move), T6.3 for any lane that jumps |
+| T5.10 | B10 | Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route | T1.2b, T2.3 (or pins timing does not move), T6.3 for any lane that jumps |
 | T5.11 | B11 | The clamp half of the mining start | T5.0e |
 | T5.12 | B12 | Depot route with two delivering stops (depot loss equals the stations' gain) | T5.0a |
 | T5.13 | B13 | Multi-stop route whose middle stop is a foreign station | T5.0b |
@@ -203,7 +206,7 @@ Without waiting on the solver thread, on owner answers or on each other:
 
 1. T1.1: its clean review and PR first; T1.2a starts once it merges (stacked on its branch only if
    the review is clean, accepting a rebase).
-2. T2.0 (plan rev 2 and characterization cells) and T2.0b (the station-moving seam, LSD-5 re-aim).
+2. T2.0 (plan rev 2 and characterization cells) and T2.0b (the station-moving seam, LSD-5 re-aim): both done.
 3. T3.0 (the owed reviews of instant docks step 1a, branch merge, PR).
 4. T4.1 (Fable review of the trim build) alongside; T4.3 and T4.4 as one agent.
 5. Lanes that wait on nothing: T5.3, T5.4 (after T2.0b if both add seam ops), T5.5, T5.14, as PC
@@ -214,10 +217,15 @@ codec), T3.0 (`RouteBuilder.cs`, `RouteDockedStays.cs`), T4.3 (`ParsekFlight.Rec
 `RouteProofCapture.cs`) and T4.4 (`RouteCreationFormatters.cs`); the shared files are
 `facts_pins.toml` and the lane docs (section 0). At most six build agents at once.
 
-Owner questions to ask now: Q1 to Q6 (section 3), and
+Owner questions: Q2 to Q6 answered or superseded on 2026-12-19 (section 3); open:
+- Q1: a route A to B to C (card asked; recommended: per leg, docked wait at B).
+- F3: does the moon-system "no per-leg Lambert" ruling cover a one-planet station transfer
+  (rung 3a only).
+- R-1: is the ladder's 2 Kd cap a search horizon (rung 4 at once when no closer launch is inside
+  it, recommended) or a wait before rung 4? (lock plan section 3; R-2 to R-4 there are smaller.)
 - Q7: is the forward jump fix (T6.3) in 1.0.6?
-- Q8: may the warp catch-up ship with landing routes on the fallback instant if the solver
-  thread's delivery-offset fix is not in by then?
+- ~~Q8~~ ANSWERED 2026-12-19 (card "Wait for the solver fix"): the warp catch-up for landing
+  routes ships only with the solver thread's delivery-offset fix; no fallback instant.
 
 ## 10. Changes from rev 1 (Fable review 2026-12-19)
 
