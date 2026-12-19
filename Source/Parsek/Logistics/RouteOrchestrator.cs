@@ -161,6 +161,14 @@ namespace Parsek.Logistics
                 RestartLoopObservation(route, currentUT);
                 restartedLoop = true;
             }
+            else if (previousStatus == RouteStatus.Paused && route.IsLoopRoute)
+            {
+                // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): a run under way
+                // keeps the anchor and its cursors, which stood still while the route was
+                // paused; the paused time owes nothing (R3), so they ask for a seed. The seed
+                // must still let the run under way finish (T1.2b).
+                MarkCursorSeedPending(route, "send-once-run-under-way");
+            }
 
             // Un-pause so the dispatch evaluator can fire on the next tick.
             if (route.Status == RouteStatus.Paused)
