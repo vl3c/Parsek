@@ -110,5 +110,63 @@ namespace Parsek.Tests
             Assert.True(Expected.SequenceEqual(rows),
                 "census changed:\n" + string.Join("\n", rows));
         }
+
+        /// <summary>
+        /// W1 landings PR A2: which committed re-aim units the whole-loiter hold retry touches,
+        /// over stock bodies (no live station) and with the interbody route's Duna depot live.
+        /// Over stock bodies it engages on none, so the pinned rows above do not move; with the
+        /// depot live the committed direct dock (5-revolution parking orbit) takes the station
+        /// hold with its loiter whole and leaves the trigger (review F1).
+        /// </summary>
+        [Fact]
+        public void WholeLoiterHoldRetry_CommittedUnitsItTouches_ArePinned()
+        {
+            var rows = new List<string>();
+            foreach (string fx in FixtureCorpus.FixturesWithTrees())
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+                OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fx));
+                var trees = RecordingStore.CommittedTrees.ToList();
+                var committed = RecordingStore.CommittedRecordings.ToList();
+                foreach (RecordingTree tree in trees)
+                {
+                    IBodyInfo[] bodySets = fx == "interbody-route-recorded"
+                        ? new IBodyInfo[]
+                        {
+                            new OrbitArrivalTurnFixtureTests.RotatingStockBodies(),
+                            new DescentTriggerDirectPathHazardTests.LiveStationBodies(1413036399u, 5400.0, "Duna"),
+                        }
+                        : new IBodyInfo[] { new OrbitArrivalTurnFixtureTests.RotatingStockBodies() };
+                    foreach (IBodyInfo bodies in bodySets)
+                    {
+                        logLines.Clear();
+                        ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+                        MissionLoopUnitBuilder.SuppressLogging = false;
+                        var mission = new Mission("m-" + tree.Id, tree.Id, fx)
+                        {
+                            LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0
+                        };
+                        if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
+                                bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit)
+                            || !unit.IsReaim)
+                            continue;
+                        string line = logLines.FirstOrDefault(l => l.Contains("whole-loiter hold"));
+                        if (line == null)
+                            continue;
+                        string verdict = line.Contains("keeps the destination loiter whole") ? "kept-whole"
+                            : line.Contains("reason=no-room") ? "declined-no-room" : "declined-no-hold";
+                        rows.Add(fx + " " + tree.Id.Substring(0, 8)
+                            + (bodies is DescentTriggerDirectPathHazardTests.LiveStationBodies ? " live-station" : " stock")
+                            + " " + verdict + " trig=" + unit.HasDescentTrigger
+                            + " T=" + unit.ArrivalAlignPeriodSeconds.ToString("R", CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+            var expected = new[]
+            {
+                "interbody-route-recorded 3daf0cff live-station kept-whole trig=False T=5400",
+            };
+            Assert.True(expected.SequenceEqual(rows), "whole-loiter census changed:\n" + string.Join("\n", rows));
+        }
     }
 }

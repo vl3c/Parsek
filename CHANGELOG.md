@@ -57,6 +57,8 @@ Not released yet.
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
 - **A looped landing on another planet no longer starts down before its ship arrives;** a docking
   after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
+- **Every looped landing on another planet now waits at the planet's edge and lands on its spot,**
+  and a docking after a long parking orbit waits for its station. (REAIM-LANDING-HOLD-EVERY-LANDING)
 
 ### Installing Parsek into a running career
 
