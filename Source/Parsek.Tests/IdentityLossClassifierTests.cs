@@ -32,6 +32,119 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
         }
 
+        #region ControllersHandedOffBySeparation - pure predicate
+
+        private static Recording WithController(string id, uint controllerPid, bool isDebris = false,
+            string chainId = null)
+        {
+            return new Recording
+            {
+                RecordingId = id,
+                IsDebris = isDebris,
+                ChainId = chainId,
+                Controllers = controllerPid == 0 ? null : new List<ControllerInfo>
+                {
+                    new ControllerInfo { type = "CrewedPod", partName = "landerCabinSmall", partPersistentId = controllerPid }
+                }
+            };
+        }
+
+        private static RecordingTree TreeWith(BranchPointType type, string parentId, string childId,
+            params Recording[] recs)
+        {
+            var tree = new RecordingTree { Id = "t" };
+            foreach (var r in recs) tree.Recordings[r.RecordingId] = r;
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp",
+                Type = type,
+                ParentRecordingIds = new List<string> { parentId },
+                ChildRecordingIds = new List<string> { childId }
+            });
+            return tree;
+        }
+
+        [Theory]
+        [InlineData(BranchPointType.JointBreak)]
+        [InlineData(BranchPointType.Undock)]
+        public void HandedOff_SeparationChildCarriesTheController_True(BranchPointType type)
+        {
+            var remnant = WithController("base", 632109504u);
+            var cabin = WithController("cabin", 632109504u);
+            var tree = TreeWith(type, "base", "cabin", remnant, cabin);
+
+            Assert.True(IdentityLossClassifier.ControllersHandedOffBySeparation(
+                remnant, tree, out string child, out string bp));
+            Assert.Equal("cabin", child);
+            Assert.Equal("bp", bp);
+        }
+
+        [Fact]
+        public void HandedOff_BranchFromAnEarlierChainPiece_True()
+        {
+            // The Mun 9 shape: the undock was recorded on the first chain piece; the
+            // remnant's surface piece (same chain) is the one that goes on rails.
+            var head = WithController("head", 7u, chainId: "chain");
+            var surface = WithController("surface", 7u, chainId: "chain");
+            var cabin = WithController("cabin", 7u);
+            var tree = TreeWith(BranchPointType.JointBreak, "head", "cabin", head, surface, cabin);
+
+            Assert.True(IdentityLossClassifier.ControllersHandedOffBySeparation(
+                surface, tree, out _, out _));
+        }
+
+        [Fact]
+        public void HandedOff_CrashBreakup_False()
+        {
+            // A controller carried off in a crash breakup keeps the crash verdict.
+            var remnant = WithController("wreck", 7u);
+            var pod = WithController("pod", 7u);
+            var tree = TreeWith(BranchPointType.Breakup, "wreck", "pod", remnant, pod);
+
+            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
+                remnant, tree, out _, out _));
+        }
+
+        [Fact]
+        public void HandedOff_ChildWithOtherControllersOrDebris_False()
+        {
+            var remnant = WithController("base", 7u);
+            var otherProbe = WithController("probe", 9u);
+            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
+                remnant, TreeWith(BranchPointType.JointBreak, "base", "probe", remnant, otherProbe),
+                out _, out _));
+
+            var debris = WithController("debris", 7u, isDebris: true);
+            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
+                remnant, TreeWith(BranchPointType.JointBreak, "base", "debris", remnant, debris),
+                out _, out _));
+        }
+
+        [Fact]
+        public void HandedOff_BranchOfAnotherVesselLine_False()
+        {
+            var remnant = WithController("base", 7u, chainId: "chain-a");
+            var otherParent = WithController("other", 7u, chainId: "chain-b");
+            var child = WithController("child", 7u);
+            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
+                remnant, TreeWith(BranchPointType.JointBreak, "other", "child", remnant, otherParent, child),
+                out _, out _));
+        }
+
+        [Fact]
+        public void HandedOff_NullOrNoControllers_False()
+        {
+            var remnant = WithController("base", 0u);
+            var cabin = WithController("cabin", 7u);
+            var tree = TreeWith(BranchPointType.JointBreak, "base", "cabin", remnant, cabin);
+            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(remnant, tree, out _, out _));
+            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(null, tree, out _, out _));
+            Assert.False(IdentityLossClassifier.ControllersHandedOffBySeparation(
+                WithController("x", 7u), null, out _, out _));
+        }
+
+        #endregion
+
         #region ShouldClassifyRecordedIdentityLost — pure predicate
 
         [Fact]

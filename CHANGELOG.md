@@ -22,6 +22,8 @@ Not released yet.
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
+- **A lander base left behind when its cabin undocks no longer explodes in the replay;** it stays
+  where it landed and comes back after a rewind. (REMNANT-AFTER-UNDOCK-SEALED-DESTROYED)
 - **Ghost orbits in the map view and the Tracking Station no longer show Ap, Pe, AN and DN
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no

@@ -489,6 +489,52 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void FinalizeIndividualRecording_ControllersLeftInARecordedUndock_RemnantTakesItsSituation()
+        {
+            // REMNANT-AFTER-UNDOCK-SEALED-DESTROYED: the lander base kept the vessel id when the
+            // cabin undocked at touchdown; the cabin flies on as its own recording, so the base
+            // is a surviving piece that ends Landed, not a wreck.
+            var tree = new RecordingTree { Id = "tree-remnant-undock", TreeName = "Mun 9" };
+            Recording rec = RemnantRecording("base");
+            var cabin = new Recording
+            {
+                RecordingId = "cabin",
+                VesselPersistentId = 888u,
+                Controllers = new List<ControllerInfo>
+                {
+                    new ControllerInfo { partName = "mk1pod.v2", partPersistentId = 5000u }
+                }
+            };
+            tree.Recordings[rec.RecordingId] = rec;
+            tree.Recordings[cabin.RecordingId] = cabin;
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp-undock",
+                UT = 105.0,
+                Type = BranchPointType.JointBreak,
+                SplitCause = "UNDOCK",
+                ParentRecordingIds = new List<string> { "base" },
+                ChildRecordingIds = new List<string> { "cabin" }
+            });
+            Vessel lander = TestVessel(rec.VesselPersistentId, Vessel.Situations.LANDED);
+
+            ParsekFlight.FinalizeIndividualRecording(
+                rec,
+                commitUT: 120.0,
+                isSceneExit: false,
+                treeContext: tree,
+                findVesselByPid: pid => pid == rec.VesselPersistentId ? lander : null,
+                liveVesselAccess: IdentityAccess(identityLost: true));
+
+            Assert.Equal(TerminalState.Landed, rec.TerminalStateValue);
+            Assert.False(rec.VesselDestroyed);
+            Assert.Contains(logLines, l => l.Contains("[Flight]")
+                && l.Contains("recorded controllers of 'base' left through a separation")
+                && l.Contains("child=cabin bp=bp-undock"));
+            Assert.DoesNotContain(logLines, l => l.Contains("recorded controllable identity lost for 'base'"));
+        }
+
+        [Fact]
         public void FinalizeIndividualRecording_LiveRemnantKeptItsControllers_TakesItsSituation()
         {
             var tree = new RecordingTree { Id = "tree-remnant-ok", TreeName = "Kerbal X" };
