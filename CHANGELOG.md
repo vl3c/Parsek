@@ -45,6 +45,8 @@ Not released yet.
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
 - **Games saved by 1.0.5** get back a ship's link to the flight that flew it on where no kerbal
   is aboard. The save is backed up first, off the Load list. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
+- **A quickload no longer drops a staging step from the Mission Log** when the staged parts were too
+  small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
@@ -71,6 +73,8 @@ Not released yet.
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
+- **A kerbal who stood still before boarding no longer stays reserved after the ship is recovered,**
+  and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 
 ### Rewind
 
@@ -83,8 +87,13 @@ Not released yet.
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
+- **A looped landing route to another planet delivers when its ship lands,** no longer up to a
+  day early or late when the ship was not on screen. (REAIM-S4-DELIVERY-OFFSET-COLD-CACHE)
 - **Mining earlier in a ship's recording now still counts when you fly that ship on,** so a supply
   route from it is no longer refused for cargo with no recorded source.
+- **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
+  tick the legs up to a stop that receives cargo and the route ends there.
+- **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 
 ### Performance
 

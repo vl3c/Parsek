@@ -374,8 +374,9 @@ per-frame fallback, and on a frame whose lines are rate-limited away it allocate
 - the `Render run:` line is a struct state (`RenderRunLogState`) behind
   `VerboseRateLimitedComposed`, formatted only on the frame it prints (one per recording per 2 s),
   byte-identical to the eager line the lanes pin;
-- `Map group:` / `Map group fallback:` are the struct-state `VerboseOnChangeComposed` /
-  `VerboseRateLimitedComposed` (every string built once per line, group or reason);
+- `Map group:` is the struct-state `VerboseOnChangeComposed` (every string built once per line or
+  group), and `Map group fallback:` prints only when the recording's fallback reason changes (a
+  string compare on a stable frame, `MapGroupLookup.ShouldLogFallback`);
 - a body's facts are read once per lookup (`MapGroupLookup` caches them by name until
   `Invalidate`), so the piece test does not name a Unity object each frame;
 - the overlap fact is asked only without a loop unit (the fallback reads the loop unit first) and
@@ -1261,7 +1262,7 @@ All on the existing map tags, InvariantCulture where a test reads them.
   closedBy=<...> src= skipped=<n>`.
 - `Map groups built:` (Verbose, one per tree build): `tree= lines= recordings= groups=
   fallbackLines= ms=`, beside the lookup's own `Recording sections built:` line.
-- `Map group fallback:` (VerboseRateLimited, keyed by recording and reason): `rec= reason=`
+- `Map group fallback:` (Verbose, when the recording's fallback reason changes): `rec= reason=`
   (loop-unit, overlap, loop-shifted, outside-line, eva, tiling, none:<NoneReason>, not-ready).
 - The arc patch's clip line gains `clipFrom=segment|head clipTo=segment|group`; a stay logs `Arc
   full stay: pid= rec= span= period=` (rate-limited per pid).
@@ -1276,8 +1277,9 @@ All on the existing map tags, InvariantCulture where a test reads them.
   src=fallback:<reason>`, and the run line `group=none groupStart=NaN groupEnd=NaN piece=none`.
   `skipped=` counts the groups between the last logged one and this one on the same line. `piece=`
   is `stay` on a conic `IsStayConic` passes (or on no conic in an orbit group with stay elements),
-  `open` for any other head with a group, `none` with no group. `Map group fallback:` repeats every
-  5 s per recording and reason. Two lines beyond 7.1: `Map groups invalidated: trees=` when the
+  `open` for any other head with a group, `none` with no group. `Map group fallback:` prints when a
+  recording's fallback reason changes, a profile answer in between counting as a change (until
+  2026-12-19 it repeated every 5 s per recording and reason; todo DUNA4-LOG-NOISE). Two lines beyond 7.1: `Map groups invalidated: trees=` when the
   cache key moves, and the build-failed Warn (2.7). No `LogContractTests` entry: those in-game cells
   check the log pipeline's structure, not single lines, and an added in-game cell would move the
   pinned batch tallies. The lanes pin the shapes (7.3).

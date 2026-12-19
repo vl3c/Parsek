@@ -52,17 +52,17 @@ more become one summary row; a dry source delivers nothing; a paused route owes 
 | Task | Content | Waits on | State |
 |---|---|---|---|
 | T1.1 | Plan step 1: dock instant (closed form on flat units, bisection elsewhere), `NextOwedWindow`, the two kinds of cursor reset, `CursorSeedPending` (saved as an optional key). Pure, no behaviour change, xUnit. | nothing | BUILT, branch `claude/route-warp-catch-up-step1` (d36ba881b), 32 new tests green; owes its clean review and PR |
-| T1.2a | Plan step 2, inert half: set `CursorSeedPending` at every kind-2 reset (the cadence change, a rewind not restored, the Engage floor, the no-unit return) and audit the 8 `TransitionTo(Active)` sites. Nothing reads the flag yet, so no behaviour change. | T1.1 merged | not started |
+| T1.2a | Plan step 2, inert half: set `CursorSeedPending` at every kind-2 reset (the cadence change, a rewind not restored, the Engage floor, the no-unit return) and audit the 8 `TransitionTo(Active)` sites. Nothing reads the flag yet, so no behaviour change. | T1.1 merged | BUILT, branch `claude/route-warp-catch-up-2a`, inert; table in the warp plan's Appendix B (one more way back to running found: source recovery in `RevalidateSources`) |
 | T1.2b | Plan step 2, the behaviour change: the run queue in the tick for single- and multi-stop routes; rows and gates at each run's instant (`runUT` key, rows keep their write UT); the budget and carry-over; delete D5 / M5-1; the fuzzer invariant "same event log at 1 s ticks and at one big tick"; check `TryComputeSecondsToNextDockCrossing` on hold units; design 10.7, 0.9, 9, 19.4 M5, user guide, CHANGELOG. In the same PR, because it deletes the `warp jump=` collapse they pin: the IR-6 and IR-6T phase C re-pin and one flight of each. Full review (the risky step). | T1.2a merged | not started |
 | T1.3 | Plan step 3: run-length rows (type 102), fold rule, `ExpandRunTable`, every consumer, codec, golden and size tests, the rewind split test. Ships in the same release as T1.2b (plan risk 4). | T1.2b | not started |
 | T1.4 | Plan step 4: Route History summary rows in the pure `RouteHistoryBuilder` (threshold 3, wording, multi-stop per stop). Stacked on T1.3, which also edits `RouteHistoryBuilder`; the summary reads the expanded runs. | T1.3 | not started |
 | T1.5 | Plan step 5, the rest of the lanes: new IR-6b (roomy destination, N computed before the first flight, one summary row), a multi-stop warp lane on `rover-relay-c` (RVR-22 host), a lane for R7 (Parsek's own time jump delivers like a warp), re-read IR-5, H34, H77. Flown before T3.2a, which re-pins the same host. Then todo A1 closed. | T1.2b to T1.4 | not started |
 | T1.6 | A2 at warp (todo A2: "under A1 the same check at warp"): the cargo of each caught-up run lands at its run's instant; an xUnit over the queue plus one lane reading after a warp. | T1.2b | not started |
-| T1.7 | `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`, owned by the solver thread; F1's descent-trigger path is enabled once it is fixed (one small PR here). | the solver thread | open, asked for |
+| T1.7 | `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`, owned by the solver thread; F1's descent-trigger path is enabled once it is fixed (one small PR here). | the solver thread | fixed 2026-12-19 on branch `claude/reaim-turn-provider-1797695123`, which also lifts the refusal |
 
-Known gaps carried into the tasks: the descent-trigger path of plan 4.1 is refused (window owed,
-instant falls back to the tick UT, one Info line naming the todo) until
-`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` is fixed (solver thread); units with hold arguments also use
+Known gaps carried into the tasks: the descent-trigger path of plan 4.1 was refused until
+`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE` was fixed (fixed 2026-12-19, refusal lifted on the same
+branch, T1.7); units with hold arguments also use
 bisection, and `TryComputeSecondsToNextDockCrossing` may share that gap (T1.2 checks it). A
 catch-up lane should use the rails warp, not the forward jump, until
 `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` is fixed (T6.3).
@@ -130,10 +130,16 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 
 | Task | Content | Waits on | State |
 |---|---|---|---|
-| T4.1 | Todo D1: Fable final review of the whole trim build (`plan-route-loop-start-choice.md` R8 / Step F); fixes it finds become tasks here; it also settles the trim plan's two open points (its section 3: the PadAlignLaunch day snap, a Default-start END at a pickup-only stop). | nothing | not started |
+| ~~T4.1~~ | Todo D1: Fable final review of the whole trim build (`plan-route-loop-start-choice.md` R8 / Step F); fixes it finds become tasks here; it also settles the trim plan's two open points (its section 3: the PadAlignLaunch day snap, a Default-start END at a pickup-only stop). | nothing | done: the review ran 2026-12-19; its findings are T4.1a to T4.1d and T4.5 below, the day snap moved under F2 (T4.1e); how an untrimmed route picks its end (the pickup-only END) stays an owner question, untouched by T4.1b |
+| T4.1a | Converter output delivered free: cargo a transport's converter made from an input it carried is delivered with no charge for the input. Owner card asked 2026-12-19; recommended: charge the converted input. | the owner's answer | owner question |
+| ~~T4.1b~~ | Review D-2: a row's start probe ended at the flight's last stop and the selection refused on it whatever end was ticked (a stop or mining start before a last stop that only loads). Todo D8. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
+| ~~T4.1c~~ | Review D-3 (Apply live on a choice that settles to the current trim, writing a history row) and D-4 (the last hold kept across a trim). Todo D9, D10. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
+| T4.1d | The trim plan's T3 dry build of the loop unit in `Preview` for non-Default choices (`plan-route-loop-start-choice.md` section 3), never built: a trim whose loop unit cannot be built (an inter-body route starting in a parking orbit) is not refused by the preview. | nothing | not built |
+| T4.1e | The PadAlignLaunch day snap for orbit starts (the trim plan's section 3 open point), moved under F2 (destination lock, `plan-route-destination-lock.md`). | F2 | moved to F2 |
 | T4.2 | Plan the trimmed-only candidates (a flight that qualifies as a route only once trimmed, C5): an Opus proposal, a Fable review, owner questions if any, then the build as T4.2b. | T4.1 | no plan |
 | T4.3 | Todo D3: `ApplyCapturedLogisticsMetadataToRecording` replaces a row's harvest window list when a recorder resumes it (code read): characterize, then fix. | nothing | not started |
 | T4.4 | Todo D5: delete `RouteCreationFormatters.BuildSummaryBlock` and the one-argument `FormatRejectMessage` with their tests (the two-argument one is live). | nothing | not started |
+| ~~T4.5~~ | `ParsekScenario.TrimRecordingPastUT` (the quickload-resume trim) did not trim `RouteHarvestWindows`, so mining from the abandoned future stayed on the row and, since PR #3318 merges a resumed recorder's windows into it, would be credited (follow-up of #3318). Todo D11. | #3318 | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 
 ## 6. F6 Route bugs
 

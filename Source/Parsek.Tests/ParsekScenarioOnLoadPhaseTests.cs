@@ -199,9 +199,44 @@ namespace Parsek.Tests
             Assert.NotNull(spawned.VesselSnapshot);
             Assert.False(noSnapshot.VesselSpawned);
             Assert.Single(logLines.FindAll(l => l.Contains("Auto-unreserved crew for recording")));
-            Assert.Contains(logLines, l => l.Contains("[Scenario]")
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][Scenario]")
                 && l.Contains("Auto-unreserved crew for recording #0 (V-due)")
                 && l.Contains("EndUT passed without spawn"));
+            // One Info summary for the pass, not one Info line per recording.
+            Assert.Single(logLines.FindAll(l => l.Contains("[INFO][Scenario]") && l.Contains("Crew auto-unreserve:")));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Scenario]")
+                && l.Contains("Crew auto-unreserve: released crew of 1 past-end recording(s) without a spawn, " +
+                    "kept 0 past-end recording(s) in replay scope"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[INFO]") && l.Contains("Auto-unreserved crew for recording"));
+        }
+
+        [Fact]
+        public void AutoUnreserve_ManyRecordings_OneInfoSummaryForThePass()
+        {
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            var recordings = new List<Recording>();
+            for (int i = 0; i < 30; i++)
+            {
+                Recording r = Rec("many" + i, 10, 90);
+                r.VesselSnapshot = Snapshot();
+                recordings.Add(r);
+            }
+
+            ParsekScenario.OnLoadPhaseAutoUnreserveCrewPastEndUT(recordings, 100.0);
+
+            Assert.All(recordings, r => Assert.True(r.VesselSpawned));
+            List<string> info = logLines.FindAll(l => l.Contains("[INFO][Scenario]"));
+            Assert.Single(info);
+            Assert.Contains("released crew of 30 past-end recording(s)", info[0]);
+            Assert.Equal(30, logLines.FindAll(l => l.Contains("[VERBOSE][Scenario] Auto-unreserved crew for recording")).Count);
+        }
+
+        [Theory]
+        [InlineData(0, 0, "Crew auto-unreserve: released crew of 0 past-end recording(s) without a spawn, kept 0 past-end recording(s) in replay scope for their end spawn")]
+        [InlineData(150, 2, "Crew auto-unreserve: released crew of 150 past-end recording(s) without a spawn, kept 2 past-end recording(s) in replay scope for their end spawn")]
+        public void FormatAutoUnreserveSummary_NamesBothCounts(int released, int kept, string expected)
+        {
+            Assert.Equal(expected, ParsekScenario.FormatAutoUnreserveSummary(released, kept));
         }
 
         // A cold load straight into flight must not settle an in-scope recording that still
@@ -228,7 +263,8 @@ namespace Parsek.Tests
             Assert.Null(historical.VesselSnapshot);
             Assert.True(historical.VesselSpawned);
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Crew auto-unreserve: kept 1 past-end recording(s) in replay scope"));
+                && l.Contains("Crew auto-unreserve: released crew of 1 past-end recording(s) without a spawn, " +
+                    "kept 1 past-end recording(s) in replay scope"));
             Assert.Single(logLines.FindAll(l => l.Contains("Auto-unreserved crew for recording")));
         }
 

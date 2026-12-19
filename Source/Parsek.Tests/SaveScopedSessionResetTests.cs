@@ -856,6 +856,62 @@ namespace Parsek.Tests
                 && l.Contains("Deferred flight warp dropped: Y3 D12 6:30 reason=cold-load:save-file"));
         }
 
+        // catches: REAIM-S4-DELIVERY-OFFSET-COLD-CACHE review. The process-shared re-aim resolver's
+        // cached windows, failed builds and held-back log lines of the previous save surviving a Cold
+        // load (they describe that save's missions; the held lines would print in the next save's log).
+        [Fact]
+        public void ReaimResolverState_IsDroppedByTheColdReset()
+        {
+            var resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
+            var plan = new Parsek.Reaim.ReaimMissionPlan
+            {
+                Supported = true, CommonAncestor = "Sun", RecordedDepartureUT = 100.0, RecordedArrivalUT = 1100.0,
+            };
+            var schedule = new Parsek.Reaim.ReaimWindowPlanner.ReaimWindowSchedule
+            {
+                Valid = true, FirstDepartureUT = 100.0, SynodicPeriodSeconds = 4000.0, TofSeconds = 1000.0,
+                CadenceSeconds = 4000.0, Prograde = true,
+            };
+            var segments = new List<OrbitSegment>
+            {
+                new OrbitSegment { startUT = 100.0, endUT = 1100.0, bodyName = "Sun", semiMajorAxis = 1.5e10 },
+            };
+            try
+            {
+                resolver.ResetForTesting();
+                resolver.BuilderOverrideForTesting =
+                    (string id, IReadOnlyList<OrbitSegment> s, Parsek.Reaim.ReaimMissionPlan p,
+                     Parsek.Reaim.ReaimWindowPlanner.ReaimWindowSchedule sc, long w, out double shift) =>
+                    {
+                        shift = 0.0;
+                        ParsekLog.Verbose("ReaimPlayback", "held-line-from-the-old-save");
+                        if (w == 1)
+                            throw new InvalidOperationException("bodies not ready");
+                        return new List<OrbitSegment>();
+                    };
+                var member = Parsek.Reaim.ReaimMemberKey.Compute("xfer-reset-gate", segments, plan, schedule);
+                using (ParsekLog.SuppressScope())
+                {
+                    resolver.TryGetWindowDecision(member, segments, plan, schedule, 0, out _);
+                    resolver.TryGetWindowDecision(member, segments, plan, schedule, 1, out _);
+                }
+                Assert.Equal(1, resolver.CachedWindowCount);
+                Assert.Equal(1, resolver.FailedBuildCount);
+                Assert.True(resolver.PendingLogLineCount > 0);
+
+                ParsekScenario.ResetSaveScopedSessionState("save-file");
+
+                Assert.Equal(0, resolver.CachedWindowCount);
+                Assert.Equal(0, resolver.FailedBuildCount);
+                Assert.Equal(0, resolver.PendingLogLineCount);
+            }
+            finally
+            {
+                resolver.BuilderOverrideForTesting = null;
+                resolver.ResetForTesting();
+            }
+        }
+
         // ---- COLD-RESET-LEFTOVERS ----
 
         // catches: a stock revert armed in one save (its LoadScene swallowed, or its own load
@@ -950,7 +1006,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=16"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=17"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 
