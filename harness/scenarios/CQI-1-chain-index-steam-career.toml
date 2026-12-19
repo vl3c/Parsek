@@ -1,0 +1,90 @@
+schema = 1
+id = "CQI-1-chain-index-steam-career"
+# =====================================================================================
+# THE PLAYBACK FLAGS PASS ON A BIG CAREER OF SPLIT-RULE-VERSION-4 CHAINS: ONE CHAIN INDEX
+# PER PASS, NO WALK FALLBACK, NO SLOW PASS.
+#
+# AUTHORED 2026-12-20 (todo PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC, PR #3334). Before the fix
+# the flight playback flags pass (ParsekFlightPlaybackHost.ComputePlaybackFlags) asked about
+# seven whole-list walks of the committed list per chain piece every frame; now it builds one
+# CommittedChainIndex at the start of the pass and every chain query inside the pass answers
+# from it. The unit cells (CommittedChainIndexTests, PlaybackFlagsPassChainCostTests) prove the
+# answers equal the walks; this lane proves the pass in a real game with the owner's career.
+#
+# HOST: the operator-local fixture `steam-c1` (GITIGNORED, staged on the owner's PC from his
+# Steam career, 2026-12-19: 539 recordings, 349 rows at split rule version 4), on the
+# steam-mirror install (his mods). Stage it into this worktree with
+# harness/tools/stage_local_fixture.py --from <a worktree's local-saves/steam-c1> --as steam-c1.
+#
+# THE FLIGHT: load the career at the Space Center, launch the stock Jumping Flea (no recording),
+# sit on the pad at 1x for 150 s of game time (the summary line is rate-limited to one per 30 s,
+# so several print), then rails warp one hour on the pad (passes under warp).
+#
+# WHAT IT PROVES:
+#   1. The pass builds the index over the whole committed list and answers every chain query
+#      from it: `[RecordingStore] Chain query index: rows=N chainBranches=M lookups=L
+#      walkFallbacks=0` with N in the hundreds and L above zero; no line with a fallback
+#      (nothing in this flight commits or deletes a recording, so none is expected).
+#   2. No `Playback flags pass slow:` warning (the 250 ms budget) in the whole flight.
+#   Read by hand from KSP.log (not gated: a stop-the-world collection in a 6 GB modded game is
+#   not this pass's work): any `Frame gap:` line and its `playbackFlagsPass total=`.
+#
+# Fast-lane checklist: 1 reuse: no flight on this host enters flight with verbose logging and
+# no other mutation (the MRW / SGH hosts rewatch or run a batch); 2 waits: explicit-UT
+# WarpToUT only (one 1x wait, one rails warp); 3 dwell: 150 s, five rate-limited summaries;
+# 4 burns: none; 5 b5 coasts: none; 6 fail fast: every verb refuses in one frame, retry none;
+# 7 count windows: rows is pinned to three digits (the career grows); 8 tier: operator
+# (local fixture).
+# =====================================================================================
+tier = "operator"
+description = "Playback flags pass on the owner's Steam career (operator-local fixture steam-c1, steam-mirror; 539 recordings, 349 at split rule version 4): launch the Jumping Flea without recording, sit 150 s at 1x and warp an hour on the pad; every pass answers its chain queries from one index (Chain query index line, walkFallbacks=0) and no pass is slow."
+instanceProfile = "steam-mirror"
+tags = ["CQI-1", "playback", "performance", "chain", "career", "steam-mirror", "operator-local-fixture"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/steam-c1"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget: LoadGame 540 + editor 180 + launch 300 + 1x wait 300 + warp 300 = about 1600;
+# runtime 2400.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent" },          expect = "OK", budget = 540 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },     expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },         expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor",                                           label = "fl",      expect = "OK", budget = 300 },
+  { cmd = "MissionMark",      args = { label = "cqi1-on-pad" },         label = "pad",     expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+150}", maxRate = "1" },              expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+3750}", maxRate = "100" },           expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[RecordingStore\\] Chain query index: rows=[1-9][0-9]{2} chainBranches=[1-9][0-9]* lookups=[1-9][0-9]* walkFallbacks=0 ",
+]
+forbidden = [
+  "Chain query index: [^\\n]*walkFallbacks=[1-9]",
+  "Playback flags pass slow:",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
