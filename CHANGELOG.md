@@ -59,6 +59,8 @@ Not released yet.
   after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
 - **More looped landings flown straight to another planet now wait at its edge and land on their
   spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
+- **A looped landing with no time to wait for its spot in every window now flies every second one**
+  and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
 
 ### Installing Parsek into a running career
 
@@ -89,6 +91,11 @@ Not released yet.
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 
+### Fast-forward
+
+- **Fast-forwarding in orbit no longer turns your orbit with the planet or drops nearby ships:**
+  ships carry on along their orbits. (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS)
+
 ### Supply routes
 
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
@@ -102,6 +109,8 @@ Not released yet.
 - **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
   tick the legs up to a stop that receives cargo and the route ends there.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
+- **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
+  flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
 
 ### Performance
 

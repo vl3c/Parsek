@@ -152,7 +152,7 @@ Open:
   demand); the warp catch-up's descent-trigger refusal is lifted there.
 - ~~`LSD5-SEPRATRON-NO-PUSH`~~: closed 2026-12-19 (PR #3319): lane LSD-5 moves Station A with the
   seam verb `SetVesselOrbit`; green `2026-12-19_1702`.
-- `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump may still turn loaded orbits in low orbit (the FF button's twin of the time jump fix).
+- `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump turned loaded orbits in low orbit (the FF button's twin of the time jump fix); built 2026-12-19 (T6.3), not yet seen in game.
 - `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.
 - `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`:
   looped-docking leftovers.

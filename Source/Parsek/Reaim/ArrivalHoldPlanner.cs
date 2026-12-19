@@ -273,6 +273,25 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// True when <see cref="ComputeArrivalHold"/> aligns this destination with the single-period
+        /// ROTATION hold: a Supported, station-free landing on the target that is neither the joint
+        /// landing+station shape nor a moon configuration shape, with rotation alignment on (not
+        /// Drop). The cadence room reserve of a looped landing (W1 landings PR M) applies to this
+        /// shape only; every other arrival keeps its cadence. Pure.
+        /// </summary>
+        internal static bool TakesLandingRotationHold(
+            DestinationConstraintExtractor.DestinationConstraintSet destSet,
+            TransitedBodyRotationMode mode)
+        {
+            return destSet.Supported
+                && destSet.HasLandingRotation
+                && !destSet.HasStation
+                && !destSet.IsJointLandingStation
+                && mode != TransitedBodyRotationMode.Drop
+                && !UsesMoonConfigurationHold(destSet, mode);
+        }
+
+        /// <summary>
         /// True when the destination shape's arrival hold is the moon CONFIGURATION hold
         /// (<see cref="ComputeMultiMoonConfigHold"/>): a Supported, station-free set with either
         /// 2+ constrained moons (M-MIS-6), or exactly ONE constrained moon and no destination

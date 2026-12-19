@@ -186,7 +186,9 @@ namespace Parsek
                 LoopStationApproachPlan stationApproach = null,
                 IReadOnlyDictionary<int, HashSet<uint>> memberHiddenPartPids = null,
                 IReadOnlyList<OrbitSegment> transferMemberSegments = null,
-                IReadOnlyDictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys = null)
+                IReadOnlyDictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys = null,
+                double unreservedCadenceSeconds = double.NaN,
+                double unreservedPhaseAnchorUT = double.NaN)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -226,7 +228,28 @@ namespace Parsek
                 this.memberHiddenPartPids = memberHiddenPartPids;
                 TransferMemberSegments = transferMemberSegments;
                 this.reaimMemberKeys = reaimMemberKeys;
+                UnreservedCadenceSeconds = unreservedCadenceSeconds;
+                UnreservedPhaseAnchorUT = unreservedPhaseAnchorUT;
             }
+
+            /// <summary>
+            /// The cadence this unit would run without the landing room reserve (W1 landings PR M,
+            /// <c>ReaimWindowPlanner.ReserveLandingHoldRoom</c>): set only when the reserve raised
+            /// <see cref="CadenceSeconds"/> to a larger multiple of the synodic period, NaN on every
+            /// other unit. A supply route whose loop cursors were counted on this clock (every route
+            /// saved before the reserve) converts them through it
+            /// (<c>RouteOrchestrator.ReconcileCursorClock</c>).
+            /// </summary>
+            internal double UnreservedCadenceSeconds { get; }
+
+            /// <summary>The phase anchor that goes with <see cref="UnreservedCadenceSeconds"/>
+            /// (pad-aligned when today's unit was), NaN when the cadence is not reserved.</summary>
+            internal double UnreservedPhaseAnchorUT { get; }
+
+            /// <summary>True when the landing room reserve raised this unit's cadence.</summary>
+            internal bool IsCadenceReserved =>
+                !double.IsNaN(UnreservedCadenceSeconds) && UnreservedCadenceSeconds > 0.0
+                && !double.IsNaN(UnreservedPhaseAnchorUT);
 
             // member recording id -> its re-aim cache token, computed once per member when the unit is
             // built (MissionLoopUnitBuilder.BuildReaimMemberKeys). Null on a non-re-aim / hand-built unit.

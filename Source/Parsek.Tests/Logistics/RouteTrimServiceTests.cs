@@ -938,6 +938,9 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.WindowAnchorCycleIndex):
                 case nameof(Route.ReaimWindowBasisEngaged):
                 case nameof(Route.CursorSeedPending):
+                case nameof(Route.BackingCadenceSeconds):
+                case nameof(Route.BackingPhaseAnchorUT):
+                case nameof(Route.HasBackingClock):
                 case nameof(Route.IsLoopRoute):
                     return RouteTrimFieldClass.Definition;
                 case nameof(Route.Id):
