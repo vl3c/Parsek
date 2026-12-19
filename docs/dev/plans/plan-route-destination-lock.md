@@ -104,8 +104,9 @@ here as technical decisions.
 - R-4, DECIDED (technical, per the review). Q1's default makes the first leg's station time a
   three-station route's launch: A to B to C is timed to B, not to C (the last stop, which step 1a
   picks). #3323 switches `RouteBackingMission.ChooseDestinationStopIndex` to "the first station
-  stop after the start that is not the start station" before it merges, with one cell; every
-  station still holds the route. This follows the open Q1 recommendation, so 1.0.6 never ships a
+  stop after the start that is not the start station" before it merges, with one cell. Until
+  step 6 a station after the first stop (C) has no reading of its own, so a moved C does not hold
+  the route; the start (A) and the first stop (B) do. This follows the open Q1 recommendation, so 1.0.6 never ships a
   timing a later version flips; if Q1 is ruled otherwise, that one function flips back.
 
 ## 4. The ladder
@@ -334,7 +335,7 @@ flown in 1.0.6.
 
 ### 5.4 Round trip A to B to A
 
-Timed to B (1a's choice, the last stop that is not the start); A is the start and exact. Fable's
+Timed to B (R-4: the first station stop that is not the start); A is the start and exact. Fable's
 "the return lines up for free" holds on rung 1 only to A's live period error times the trip, and not
 at all on rung 2 (R-3). Rule (R-3, decided): the return dock is a second STRICT constraint, A's
 period with A's tolerance, scored in the schedule's convention at the return dock's offset plus `n *
@@ -442,7 +443,7 @@ hold half. All of it is rung 4's lock and the hold every rung needs.
 Changes: `ChooseDestinationStopIndex`'s comment (Q2 is answered by the ladder: A to B to A is
 timed to B with A exact; the index does not move) and, with the Q1 default, its rule for three
 stations (R-4, decided: the first-leg station, following the open Q1 recommendation). Made in
-#3323 before it merges, with a cell (A to B to C timed to B, every station still holding); a
+#3323 before it merges, with a cell (A to B to C timed to B; A and B hold, C has no reading until step 6); a
 different Q1 answer flips that one function. The design doc's 7.2 paragraph ("the start station
 only holds the route") changes with step 2b.
 
@@ -540,7 +541,7 @@ After 1.0.6:
 
 - Step 6 (A to B to C, Q1): after Q1 is ruled and instant docks' docked wait (its step 4) exists:
   the per-leg ladder, the docked wait at each middle station, every station's hold (one
-  origin-style reading per middle station). Lane on the three-station fixture (T5.0b).
+  origin-style reading per station after the first stop). Lane on the three-station fixture (T5.0b).
 - Step 7 (rung 3): 3b catch-up hop first (stations on one orbit out of step; the textbook phasing
   sum, no Lambert): two added small burns, a synthesized phasing orbit, joins at both ends, a live
   departure from S, per-launch run length; then 3a, the bent transfer (one-planet Lambert, F3),
