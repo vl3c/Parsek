@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Xunit;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
@@ -201,19 +202,76 @@ namespace Parsek.Tests
         {
             Assert.Equal(new[]
             {
+                ForwardJumpStep.ZeroKrakensbaneFrame,
                 ForwardJumpStep.TakeKeptVesselsOffRails,
                 ForwardJumpStep.HoldVesselUnpack,
                 ForwardJumpStep.IgnoreGForcesOnPlaced,
-            }, TimeJumpManager.ForwardJumpStepsAfterPlacement(0, 1));
+            }, TimeJumpManager.ForwardJumpStepsAfterPlacement(0, 1, true));
         }
 
         [Fact]
         public void Steps_PlacedAndLeftOnRails_AreStocksPostOrbitSetTail()
         {
-            Assert.Equal(TimeJumpManager.ForwardJumpStepsAfterPlacement(1),
-                TimeJumpManager.ForwardJumpStepsAfterPlacement(1, 2));
+            Assert.Equal(TimeJumpManager.ForwardJumpStepsAfterPlacement(1, 0, true),
+                TimeJumpManager.ForwardJumpStepsAfterPlacement(1, 2, true));
             Assert.Equal(new[] { ForwardJumpStep.TakeKeptVesselsOffRails },
-                TimeJumpManager.ForwardJumpStepsAfterPlacement(0, 0));
+                TimeJumpManager.ForwardJumpStepsAfterPlacement(0, 0, false));
+        }
+
+        // ---------------------------------------------------------------------------------
+        // The Krakensbane frame: a kept vessel unpacked next to a packed active vessel resumes
+        // orbit.GetVel() - Krakensbane.GetFrameVelocity() (Part.ResumeVelocity), and the next
+        // Krakensbane.FixedUpdate zeroes the frame without ChangeWorldVelocity while the active
+        // vessel is packed, so the frame must be zero before the kept vessels go off rails.
+
+        [Theory]
+        [InlineData(1, 0)] // inertial frame, the active vessel placed in the jump frame
+        [InlineData(0, 1)] // rotating frame, the active vessel left on rails for stock
+        [InlineData(2, 3)]
+        [InlineData(0, 0)] // the active vessel on rails before the jump, its orbit not holding
+        public void Steps_ActiveStaysPacked_ZeroTheFrameBeforeAnyKeptVesselGoesOffRails(int placed, int left)
+        {
+            ForwardJumpStep[] steps = TimeJumpManager.ForwardJumpStepsAfterPlacement(placed, left, true);
+            Assert.Equal(ForwardJumpStep.ZeroKrakensbaneFrame, steps[0]);
+            Assert.Equal(ForwardJumpStep.TakeKeptVesselsOffRails, steps[1]);
+            Assert.Equal(1, Array.FindAll(steps, s => s == ForwardJumpStep.ZeroKrakensbaneFrame).Length);
+        }
+
+        [Theory]
+        [InlineData(0, 0)] // nothing placed: the kept active vessel re-engages the frame itself
+        [InlineData(1, 0)] // a neighbour placed, the active vessel kept and unpacked
+        [InlineData(0, 2)]
+        public void Steps_ActiveVesselKept_LeaveTheFrameAlone(int placed, int left)
+        {
+            // An unpacked active vessel keeps the frame valid: Krakensbane.FixedUpdate does not
+            // zero it, and the active vessel's own GoOffRails re-engages it
+            // (Krakensbane.AddFrameVelocity, which moves every unpacked vessel with it).
+            Assert.DoesNotContain(ForwardJumpStep.ZeroKrakensbaneFrame,
+                TimeJumpManager.ForwardJumpStepsAfterPlacement(placed, left, false));
+        }
+
+        [Fact]
+        public void Steps_FrameZeroingAddsNothingElse()
+        {
+            for (int placed = 0; placed <= 1; placed++)
+            for (int left = 0; left <= 1; left++)
+            {
+                var packed = new List<ForwardJumpStep>(
+                    TimeJumpManager.ForwardJumpStepsAfterPlacement(placed, left, true));
+                packed.Remove(ForwardJumpStep.ZeroKrakensbaneFrame);
+                Assert.Equal(TimeJumpManager.ForwardJumpStepsAfterPlacement(placed, left, false), packed.ToArray());
+            }
+        }
+
+        [Theory]
+        [InlineData(true, true, false, true)]   // placed or left on rails: stays packed
+        [InlineData(true, true, true, false)]   // kept: the plan takes it off rails
+        [InlineData(true, false, false, false)] // not packed (never put on rails)
+        [InlineData(false, false, false, false)] // no active vessel (the KSC jump)
+        public void ActiveVesselStaysPacked_OnlyWhenPackedAndNotKept(
+            bool hasActive, bool packed, bool kept, bool expected)
+        {
+            Assert.Equal(expected, TimeJumpManager.ActiveVesselStaysPackedThroughJump(hasActive, packed, kept));
         }
 
         // ---------------------------------------------------------------------------------
@@ -249,7 +307,9 @@ namespace Parsek.Tests
             int pack = body.IndexOf("PutLoadedVesselsOnRails()", StringComparison.Ordinal);
             int clock = body.IndexOf("Planetarium.SetUniversalTime(targetUT)", StringComparison.Ordinal);
             int place = body.IndexOf("PlaceOnRailsVesselsFromOrbit(onRailsVessels, alreadyPacked, targetUT)", StringComparison.Ordinal);
-            int plan = body.IndexOf("ForwardJumpStepsAfterPlacement(placement.Placed.Count, placement.LeftOnRails.Count)", StringComparison.Ordinal);
+            int plan = body.IndexOf("ForwardJumpStepsAfterPlacement(placement.Placed.Count, placement.LeftOnRails.Count,", StringComparison.Ordinal);
+            Assert.True(body.IndexOf("placement.ActiveVesselStaysPacked), placement);", StringComparison.Ordinal) > plan,
+                "the step plan reads whether the active vessel stays packed");
             Assert.True(collect >= 0 && pack > collect, "already-packed vessels read before the jump packs any");
             Assert.True(clock > pack && place > clock && plan > place, "pack, clock, place, then the step plan");
         }
@@ -269,7 +329,21 @@ namespace Parsek.Tests
             string collect = MethodBody(src, "private static List<Vessel> CollectAlreadyPackedLoadedVessels(");
             Assert.Contains("GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)", collect);
 
+            int sorted = place.IndexOf("SortAlreadyPackedVessels(", StringComparison.Ordinal);
+            int staysPacked = place.IndexOf("result.ActiveVesselStaysPacked = ActiveVesselStaysPackedThroughJump(", StringComparison.Ordinal);
+            Assert.True(sorted >= 0 && staysPacked > sorted, "the active vessel's fate is read after every vessel is sorted");
+            Assert.Contains("result.Kept.Contains(active)", place);
+
+            string zero = MethodBody(src, "private static void ZeroKrakensbaneFrameWhileAllPacked(");
+            Assert.Contains("Krakensbane.ResetVelocityFrame(false);", zero);
+            Assert.DoesNotContain("ResetVelocityFrame(true)", zero);
+
             string run = MethodBody(src, "private static void RunForwardJumpStepsAfterPlacement(");
+            int zeroCase = run.IndexOf("case ForwardJumpStep.ZeroKrakensbaneFrame:", StringComparison.Ordinal);
+            int keptCase = run.IndexOf("case ForwardJumpStep.TakeKeptVesselsOffRails:", StringComparison.Ordinal);
+            Assert.True(zeroCase >= 0 && run.IndexOf("ZeroKrakensbaneFrameWhileAllPacked(", zeroCase, StringComparison.Ordinal) > zeroCase
+                && run.IndexOf("ZeroKrakensbaneFrameWhileAllPacked(", zeroCase, StringComparison.Ordinal) < keptCase,
+                "the frame-zeroing step runs ResetVelocityFrame(false)");
             int ignore = run.IndexOf("case ForwardJumpStep.IgnoreGForcesOnPlaced:", StringComparison.Ordinal);
             Assert.True(run.IndexOf("foreach (Vessel v in placement.LeftOnRails)", ignore, StringComparison.Ordinal) > ignore,
                 "the vessels left on rails get stock's g-force ignore too");

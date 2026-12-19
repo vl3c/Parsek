@@ -79,8 +79,8 @@ Not released yet.
 
 ### Fast-forward
 
-- **Fast-forwarding in a low orbit no longer turns your ship's orbit with the planet:** it and
-  nearby ships carry on along their orbits. (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS)
+- **Fast-forwarding in orbit no longer turns your orbit with the planet or drops nearby ships:**
+  ships carry on along their orbits. (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS)
 
 ### Supply routes
 

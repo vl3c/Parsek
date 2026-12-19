@@ -497,10 +497,12 @@ namespace Parsek
 
                 // Then stock's PostOrbitSet tail for the placed ones (origin on the active
                 // vessel while packed, reference frame, unpack hold), the hold for the ones left
-                // on rails, and the immediate off-rails for the kept ones
+                // on rails, and the immediate off-rails for the kept ones, after a zeroed
+                // Krakensbane frame when the active vessel stays packed
                 // (ForwardJumpStepsAfterPlacement).
                 RunForwardJumpStepsAfterPlacement(
-                    ForwardJumpStepsAfterPlacement(placement.Placed.Count, placement.LeftOnRails.Count), placement);
+                    ForwardJumpStepsAfterPlacement(placement.Placed.Count, placement.LeftOnRails.Count,
+                        placement.ActiveVesselStaysPacked), placement);
 
                 // Mirror normal time-warp exit after the clock has advanced naturally,
                 // preserving the jump target as the ledger cutoff.

@@ -530,7 +530,11 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   and it is in range of the active vessel, near the moved origin, so no part is unpacked up to
   twice the semi-major axis from the origin and rounded to float spacing. A kept vessel goes
   off rails at once, as before, ahead of the origin step (`ForwardJumpStepsAfterPlacement`,
-  pure, pins the order); with nothing placed the jump is exactly as before. One Verbose line per
+  pure, pins the order); while the active vessel stays packed, the Krakensbane frame is zeroed
+  first (`Krakensbane.ResetVelocityFrame(false)`), since `Part.ResumeVelocity` subtracts the
+  frame velocity and the next `Krakensbane.FixedUpdate` zeroes it without moving unpacked
+  vessels while the active one is packed (a kept vessel would lose about 2.1 km/s in low
+  Kerbin orbit); with nothing placed the jump is exactly as before. One Verbose line per
   vessel (`Forward jump: placed pid=...` or `kept pid=... reason=...`), one summary, the origin
   and hold lines. A loaded station's token carries no bias, so that re-phase showed only at the
   next pack (the warp), not at the jump. Open: the timing change (a placed vessel unpacks about

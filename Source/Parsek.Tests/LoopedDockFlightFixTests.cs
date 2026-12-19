@@ -974,7 +974,7 @@ namespace Parsek.Tests
         public void ForwardJump_StepsWithNothingPlaced_AreTodaysOffRailsOnly()
         {
             Assert.Equal(new[] { ForwardJumpStep.TakeKeptVesselsOffRails },
-                TimeJumpManager.ForwardJumpStepsAfterPlacement(0));
+                TimeJumpManager.ForwardJumpStepsAfterPlacement(0, 0, false));
         }
 
         [Fact]
@@ -983,15 +983,17 @@ namespace Parsek.Tests
             // FlightGlobals.PostOrbitSet (decompiled, KSP 1.12.5): updateFromParameters;
             // CollisionEnhancer.bypass; FloatingOrigin.SetOffset(active); CheckReferenceFrame;
             // HoldVesselUnpack(10); IgnoreGForces(20) / IgnoreSpeed(20). No GoOffRails for a
-            // placed vessel: stock unpacks it after the hold.
+            // placed vessel: stock unpacks it after the hold. The placed active vessel stays
+            // packed, so the Krakensbane frame is zeroed before any kept vessel goes off rails.
             Assert.Equal(new[]
             {
+                ForwardJumpStep.ZeroKrakensbaneFrame,
                 ForwardJumpStep.TakeKeptVesselsOffRails,
                 ForwardJumpStep.OriginOnActiveVessel,
                 ForwardJumpStep.CheckReferenceFrame,
                 ForwardJumpStep.HoldVesselUnpack,
                 ForwardJumpStep.IgnoreGForcesOnPlaced,
-            }, TimeJumpManager.ForwardJumpStepsAfterPlacement(1));
+            }, TimeJumpManager.ForwardJumpStepsAfterPlacement(1, 0, true));
             Assert.Equal(10, TimeJumpManager.ForwardJumpUnpackHoldFixedUpdates);
             Assert.Equal(20, TimeJumpManager.ForwardJumpIgnoreGForceFrames);
         }
@@ -1005,7 +1007,7 @@ namespace Parsek.Tests
                 Path.Combine("Controllers", "TimeJumpManager.cs"), "internal static void ExecuteForwardJump(");
             int setUt = body.IndexOf("Planetarium.SetUniversalTime(targetUT);", StringComparison.Ordinal);
             int place = body.IndexOf("PlaceOnRailsVesselsFromOrbit(onRailsVessels, alreadyPacked, targetUT);", StringComparison.Ordinal);
-            int plan = body.IndexOf("ForwardJumpStepsAfterPlacement(placement.Placed.Count, placement.LeftOnRails.Count)", StringComparison.Ordinal);
+            int plan = body.IndexOf("ForwardJumpStepsAfterPlacement(placement.Placed.Count, placement.LeftOnRails.Count,", StringComparison.Ordinal);
             int run = body.IndexOf("RunForwardJumpStepsAfterPlacement(", StringComparison.Ordinal);
             Assert.True(setUt >= 0 && place >= 0 && plan >= 0 && run >= 0, "the jump's steps are present");
             Assert.True(setUt < place && place < run, "placement runs after the clock moves and before the step plan");
@@ -1021,6 +1023,7 @@ namespace Parsek.Tests
             string body = SourceMethodBody(
                 Path.Combine("Controllers", "TimeJumpManager.ForwardJumpPlacement.cs"),
                 "private static void RunForwardJumpStepsAfterPlacement(");
+            AssertCaseCalls(body, "ForwardJumpStep.ZeroKrakensbaneFrame", "ZeroKrakensbaneFrameWhileAllPacked(");
             AssertCaseCalls(body, "ForwardJumpStep.TakeKeptVesselsOffRails", "TakeVesselsOffRails(placement.Kept);");
             AssertCaseCalls(body, "ForwardJumpStep.OriginOnActiveVessel", "CollisionEnhancer.bypass = true;");
             AssertCaseCalls(body, "ForwardJumpStep.OriginOnActiveVessel", "FloatingOrigin.SetOffset(active.transform.position);");

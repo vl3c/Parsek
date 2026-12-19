@@ -67,6 +67,15 @@ namespace Parsek
     /// <summary>The steps after the placement, in the order <c>ExecuteForwardJump</c> runs them.</summary>
     internal enum ForwardJumpStep
     {
+        /// <summary><c>Krakensbane.ResetVelocityFrame(false)</c>: zero the Krakensbane frame
+        /// velocity while every loaded vessel is still packed, so a kept vessel taken off rails
+        /// next resumes its full velocity (decompiled <c>Part.ResumeVelocity</c>: <c>vel =
+        /// orbit.GetVel() - rotFrameVel - Krakensbane.GetFrameVelocity()</c>). Only when the
+        /// active vessel stays packed through the jump: <c>Krakensbane.FixedUpdate</c> then takes
+        /// its packed-active branch (<c>FrameVel.Zero(); excessV.Zero();</c>) at the next tick
+        /// with no <c>ChangeWorldVelocity</c> on the unpacked vessels, which would drop the
+        /// pre-jump frame velocity from a kept vessel's world velocity.</summary>
+        ZeroKrakensbaneFrame,
         /// <summary>The vessels the gate kept go off rails at once, as before the placement.</summary>
         TakeKeptVesselsOffRails,
         /// <summary><c>CollisionEnhancer.bypass</c>, then <c>FloatingOrigin.SetOffset</c> on the
@@ -91,6 +100,9 @@ namespace Parsek
         /// vessels and the vessels already on rails before the jump (rails warp) whose orbit holds.</summary>
         internal readonly List<Vessel> LeftOnRails = new List<Vessel>();
         internal readonly List<Vessel> Kept = new List<Vessel>();
+        /// <summary>The active vessel is packed and not kept, so it stays on rails through the
+        /// step plan (placed, left on rails, or on rails before the jump).</summary>
+        internal bool ActiveVesselStaysPacked;
         /// <summary>Vessels already on rails before the jump whose orbit does not hold: left to
         /// stock as before (its unpack in this frame, or the hold when one is armed).</summary>
         internal int AlreadyPackedNotOnOrbit;
@@ -265,28 +277,53 @@ namespace Parsek
         /// (<c>OrbitPhysicsManager.LateUpdate</c>) once the hold expires and they are in range
         /// of the active vessel, after the origin has moved to it, so no part is unpacked far
         /// from the origin.
+        /// <para>When the active vessel stays packed through the jump
+        /// (<paramref name="activeVesselStaysPacked"/>), every plan starts with
+        /// <see cref="ForwardJumpStep.ZeroKrakensbaneFrame"/>, before the kept vessels go off
+        /// rails. Stock's teleport never unpacks a vessel next to a packed active one
+        /// (<c>FlightGlobals.PrepForOrbitSet</c> puts every unpacked vessel on rails), but the
+        /// jump must: a kept vessel's orbit does not hold, so leaving it packed would let stock's
+        /// first fixed update propagate it along that conic over the jumped span (into the
+        /// ground, past a moon), the very placement the gate refused. Unpacked next to a packed
+        /// active vessel, it resumes <c>orbit.GetVel() - Krakensbane.GetFrameVelocity()</c>
+        /// (<c>Part.ResumeVelocity</c>), and the next <c>Krakensbane.FixedUpdate</c> zeroes the
+        /// frame without moving it (packed-active branch), so the pre-jump frame velocity (about
+        /// 2.1 km/s in low Kerbin orbit) would be lost from its world velocity. Zeroing the frame
+        /// first is that same tick's zeroing done before the unpack: every loaded vessel is packed
+        /// here, so <c>ResetVelocityFrame(false)</c> (no <c>ChangeWorldVelocity</c>) changes no
+        /// unpacked rigidbody.</para>
         /// </summary>
-        internal static ForwardJumpStep[] ForwardJumpStepsAfterPlacement(int placedCount, int leftOnRailsCount = 0)
+        internal static ForwardJumpStep[] ForwardJumpStepsAfterPlacement(
+            int placedCount, int leftOnRailsCount, bool activeVesselStaysPacked)
         {
-            if (placedCount <= 0 && leftOnRailsCount <= 0)
-                return new[] { ForwardJumpStep.TakeKeptVesselsOffRails };
-            if (placedCount <= 0)
+            var steps = new List<ForwardJumpStep>(6);
+            if (activeVesselStaysPacked)
+                steps.Add(ForwardJumpStep.ZeroKrakensbaneFrame);
+            steps.Add(ForwardJumpStep.TakeKeptVesselsOffRails);
+            if (placedCount > 0)
             {
-                return new[]
-                {
-                    ForwardJumpStep.TakeKeptVesselsOffRails,
-                    ForwardJumpStep.HoldVesselUnpack,
-                    ForwardJumpStep.IgnoreGForcesOnPlaced,
-                };
+                steps.Add(ForwardJumpStep.OriginOnActiveVessel);
+                steps.Add(ForwardJumpStep.CheckReferenceFrame);
             }
-            return new[]
+            if (placedCount > 0 || leftOnRailsCount > 0)
             {
-                ForwardJumpStep.TakeKeptVesselsOffRails,
-                ForwardJumpStep.OriginOnActiveVessel,
-                ForwardJumpStep.CheckReferenceFrame,
-                ForwardJumpStep.HoldVesselUnpack,
-                ForwardJumpStep.IgnoreGForcesOnPlaced,
-            };
+                steps.Add(ForwardJumpStep.HoldVesselUnpack);
+                steps.Add(ForwardJumpStep.IgnoreGForcesOnPlaced);
+            }
+            return steps.ToArray();
+        }
+
+        /// <summary>
+        /// Pure: whether the active vessel stays on rails through the step plan. It is packed
+        /// after the placement unless the gate kept it, in which case the plan takes it off rails
+        /// with the other kept vessels and its own <c>Vessel.GoOffRails</c> re-engages the
+        /// Krakensbane frame (decompiled: <c>Krakensbane.AddFrameVelocity(vel - rotFrameVel -
+        /// Krakensbane.GetFrameVelocity())</c> for the active vessel).
+        /// </summary>
+        internal static bool ActiveVesselStaysPackedThroughJump(
+            bool hasActiveVessel, bool activeVesselPacked, bool activeVesselKept)
+        {
+            return hasActiveVessel && activeVesselPacked && !activeVesselKept;
         }
 
         /// <summary>
@@ -346,10 +383,14 @@ namespace Parsek
                 }
             }
             SortAlreadyPackedVessels(alreadyPacked, active, rotatingFrameActive, targetUT, result);
+            bool hasActive = active != null;
+            result.ActiveVesselStaysPacked = ActiveVesselStaysPackedThroughJump(
+                hasActive, hasActive && active.packed, hasActive && result.Kept.Contains(active));
             ParsekLog.Verbose(Tag,
                 string.Format(ic,
-                    "Forward jump: placed {0} on-rails vessel(s) on their orbits at the new UT, left {1} on rails for stock's first fixed update, kept {2} in place, {3} already on rails not on an orbit that holds",
-                    result.Placed.Count, result.LeftOnRails.Count, result.Kept.Count, result.AlreadyPackedNotOnOrbit));
+                    "Forward jump: placed {0} on-rails vessel(s) on their orbits at the new UT, left {1} on rails for stock's first fixed update, kept {2} in place, {3} already on rails not on an orbit that holds, activeStaysPacked={4}",
+                    result.Placed.Count, result.LeftOnRails.Count, result.Kept.Count, result.AlreadyPackedNotOnOrbit,
+                    result.ActiveVesselStaysPacked));
             return result;
         }
 
@@ -450,6 +491,9 @@ namespace Parsek
             {
                 switch (steps[i])
                 {
+                    case ForwardJumpStep.ZeroKrakensbaneFrame:
+                        ZeroKrakensbaneFrameWhileAllPacked(placement.Kept.Count);
+                        break;
                     case ForwardJumpStep.TakeKeptVesselsOffRails:
                         TakeVesselsOffRails(placement.Kept);
                         break;
@@ -494,6 +538,31 @@ namespace Parsek
                         }
                         break;
                 }
+            }
+        }
+
+        /// <summary>
+        /// <c>Krakensbane.ResetVelocityFrame(false)</c> (decompiled: <c>fetch.FrameVel.Zero()</c>,
+        /// no <c>ChangeWorldVelocity</c>), the zeroing <c>Krakensbane.FixedUpdate</c> does at its
+        /// next tick while the active vessel is packed, done before the kept vessels go off rails
+        /// (see <see cref="ForwardJumpStep.ZeroKrakensbaneFrame"/>).
+        /// </summary>
+        private static void ZeroKrakensbaneFrameWhileAllPacked(int keptCount)
+        {
+            try
+            {
+                Vector3d frameVel = Krakensbane.GetFrameVelocity();
+                Krakensbane.ResetVelocityFrame(false);
+                ParsekLog.Verbose(Tag,
+                    string.Format(ic,
+                        "Forward jump: Krakensbane frame velocity {0:F1} m/s zeroed while the active vessel stays packed, before {1} kept vessel(s) go off rails",
+                        frameVel.magnitude, keptCount));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "Forward jump: failed to zero the Krakensbane frame velocity: {0}", ex.Message));
             }
         }
 
