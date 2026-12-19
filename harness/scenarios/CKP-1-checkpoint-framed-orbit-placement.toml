@@ -1,0 +1,118 @@
+schema = 1
+id = "CKP-1-checkpoint-framed-orbit-placement"
+tier = "nightly"
+# =====================================================================================
+# CKP-1: AN ORBITAL CHECKPOINT SECTION THAT HOLDS FRAMES IS DRAWN FROM ITS CONIC.
+# AUTHORED 2026-12-19, NEVER FLOWN. Todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD (PR #3337):
+# an OrbitalCheckpoint TrackSection with frames is placed from its recorded OrbitSegment
+# whenever a segment covers the playback UT, and from its frames only in a segment gap
+# (ParsekFlightGhostPositioner.TryResolveCheckpointSectionOrbitPoint, shared by the draw
+# and the world-position read). No flown lane ever reached a framed section: every
+# `OrbitalCheckpoint placement:` line logged so far reads `frames=none`. This lane is the
+# deterministic proof.
+#
+# THE ROAD. gloops-airshow boots to FLIGHT on its focusable vessel (the H7 Focusable
+# route), then `RunTests category=CheckpointPlacement`: six FLIGHT cells
+# (CheckpointPlacementInGameTests.cs), each one synthetic recording around the active
+# vessel's body (one OrbitalCheckpoint section over a 1200 s elliptic conic, UTs just
+# after the live UT, indices past the committed list), drawn through the real flight
+# positioner and read through TryResolvePlaybackWorldPosition, both compared with an
+# independent stock Orbit built from the segment's elements:
+#   single          one closing frame, UT mid-section -> conic   (frames=single)
+#   cover           five frames turned 30 deg of longitude -> conic (frames=cover, D2)
+#   after-last      three early frames, UT past them -> conic     (frames=after-last)
+#   gap             two segments with a 200 s hole, UT in it -> the frames
+#                   (decided=Frames, no-covering-segment)
+#   loop-surface    a loop over a surface-coupled body: the conic turned with the planet
+#   loop-orbit-only a loop over an orbit-only body: the conic not turned
+# Each cell also checks that the wrong surface (the held frame, the turned frames, the
+# conic outside its segments, the unturned / turned conic) lies far from the right one,
+# so it cannot pass by accident. Nothing is recorded, committed or injected.
+#
+# PRE-REGISTERED (the reading run classifies into one; a Parsek-side outcome is a FINDING
+# filed in docs/dev/todo-and-known-bugs.md, never re-flown away):
+#   (P1) the expected shape: six `[CheckpointPlacement] case=... verdict=ok` lines and
+#        `BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0`.
+#   (P2) a `verdict=bad` line: read its drawErrM / readErrM / line= tokens. line=missing
+#        with drawErrM tiny means the placement line did not reach the observer (verbose
+#        gate); drawErrM large on a conic case is the placement defect this lane exists for.
+#   (P3) the loop cells skipped: the active vessel's body does not rotate (a lane-host
+#        fact, not a product finding).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no existing lane can host it: the H7-shaped
+# gloops-airshow lanes each own exactly one RunTests category (IngameBatchWiringGroupTests),
+# so a second category is a new lane on the same cheap boot. (2) no waits at all. (3) no
+# dwell keys. (4)-(5) no burn, no coast. (6) the cells fail at once with their tokens;
+# the outcome is deterministic, so retry is "none". (7) count is exact (0). (8) nightly
+# on the cheapest FLIGHT boot (H7 measured 49 s wall). (9) flight_efficiency.py owed
+# after the first green flight.
+# =====================================================================================
+description = "AUTHORED 2026-12-19, NEVER FLOWN (todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD, PR #3337). gloops-airshow boots to FLIGHT and the CheckpointPlacement category draws and reads six synthetic OrbitalCheckpoint sections that hold frames through the real flight positioner: a single closing frame, frames turned 30 deg, a UT past the last frame and two loop turns are placed on the recorded conic; a UT in a segment gap is placed on the frames."
+instanceProfile = "stock-minimal"
+tags = ["CKP1", "ingame-batch", "orbital-checkpoint", "ghost-position", "ghost-render"]
+
+[fixture]
+# The H7 host: SANDBOX, one focusable vessel, no recordings. The cells build their own.
+saveTemplate = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },          expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "RunTests",   args = { category = "CheckpointPlacement" },                  expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                             expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule). The
+# subject is D3 orbital-checkpoint playback, claimed after the reading run.
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+# PLACEMENT IS LOAD-BEARING (see H7): this table must stay ahead of the sub-tables.
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: the cells' recordings never enter the store, and nothing records.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # CheckpointPlacementInGameTests.cs drives the draw with verbose forced on, so the
+  # positioner's own placement line (ParsekFlightGhostPositioner.Checkpoint.cs) reaches
+  # KSP.log for each framed shape: the conic chosen over a single frame, over covering
+  # frames and past the last frame, and the frames chosen in a segment gap.
+  "OrbitalCheckpoint placement: rec=ckp-single-[0-9]+ section\\[0\\] [^\\r\\n]*surface=Orbit decided=Orbit reason=segment-covers frames=single frames=1",
+  "OrbitalCheckpoint placement: rec=ckp-cover-[0-9]+ section\\[0\\] [^\\r\\n]*surface=Orbit decided=Orbit reason=segment-covers frames=cover frames=5",
+  "OrbitalCheckpoint placement: rec=ckp-after-last-[0-9]+ section\\[0\\] [^\\r\\n]*surface=Orbit decided=Orbit reason=segment-covers frames=after-last frames=3",
+  "OrbitalCheckpoint placement: rec=ckp-gap-[0-9]+ section\\[0\\] [^\\r\\n]*surface=Frames decided=Frames reason=no-covering-segment frames=cover frames=3",
+  # Each cell's own verdict line: the draw and the read at the independent conic (or the
+  # frames in the gap), and the wrong surface far away.
+  "\\[CheckpointPlacement\\] case=single [^\\r\\n]*verdict=ok",
+  "\\[CheckpointPlacement\\] case=cover [^\\r\\n]*verdict=ok",
+  "\\[CheckpointPlacement\\] case=after-last [^\\r\\n]*verdict=ok",
+  "\\[CheckpointPlacement\\] case=gap [^\\r\\n]*verdict=ok",
+  "\\[CheckpointPlacement\\] case=loop-surface [^\\r\\n]*verdict=ok",
+  "\\[CheckpointPlacement\\] case=loop-orbit-only [^\\r\\n]*verdict=ok",
+  # Interim pin (INTERIM_PIN_IDS): total literal, split regexed until the reading run
+  # (pre-registered P1: passed=6 skipped=0).
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=CheckpointPlacement scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[CheckpointPlacement\\] [^\\r\\n]*verdict=bad",
+]
+
+[runtime]
+# 720, the H7 convention: LoadGame 300 + RunTests 540 ceiling; six synchronous cells
+# finish in well under a second of batch time.
+budgetSeconds = 720
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

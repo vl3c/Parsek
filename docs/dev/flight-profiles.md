@@ -8,21 +8,21 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 | what | lanes |
 |---|---|
-| lanes | 861 |
+| lanes | 862 |
 | tier daily | 39 |
-| tier nightly | 349 |
+| tier nightly | 350 |
 | tier operator | 468 |
 | tier longhaul | 5 |
-| profile stock-minimal | 767 |
+| profile stock-minimal | 768 |
 | profile stock-tree | 64 |
 | profile c1-career | 13 |
 | profile modded-compat | 12 |
 | profile steam-mirror | 3 |
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 180 |
-| seam-only lanes | 681 |
+| seam-only lanes | 682 |
 | LIVE-PROVEN date in status row | 742 |
-| no LIVE-PROVEN date | 119 |
+| no LIVE-PROVEN date | 120 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -30,7 +30,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 76 implemented): `CleanVessel`
 - Dimension values (2 of 254 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (6 of 167 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
+- In-game test categories (6 of 168 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
 
 ## Lanes per family
 
@@ -51,6 +51,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | CHEAT | 3 | - | 3 | - | - | - | 3 |
 | CHEATDB | 1 | - | - | 1 | - | - | 1 |
 | CI | 12 | 1 | 7 | 4 | - | 2 | 11 |
+| CKP | 1 | - | 1 | - | - | - | - |
 | CL | 2 | - | 1 | 1 | - | 2 | 2 |
 | CLK | 1 | - | 1 | - | - | - | 1 |
 | CN | 6 | - | 4 | 2 | - | - | 6 |
@@ -203,11 +204,11 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 175 hosts serve 861 lanes.
+The host is the leaf of `fixture.saveTemplate`. 175 hosts serve 862 lanes.
 
 | host save | lanes | families |
 |---|---|---|
-| gloops-airshow | 106 | H 40, S 12, QL 7, CI 5, CN 5, FRM 4, MC 4, VN 4, MRW 3, EVA 2 +14 |
+| gloops-airshow | 107 | H 40, S 12, QL 7, CI 5, CN 5, FRM 4, MC 4, VN 4, MRW 3, EVA 2 +15 |
 | eva2-lko-crewed | 55 | PP 10, SPW 7, S 6, EVA 4, CI 3, FLY 3, FW 3, RSC 2, SWC 2, VN 2 +13 |
 | gs1-two-stage-pad | 44 | GS 8, VN 7, RF 6, ASR 4, QL 4, AIR 3, H 3, MRW 3, RB 2, BAY 1, CA 1 +2 |
 | cs-career-mun4 | 36 | RW 22, RSQ 5, RFK 2, RFN 2, CS 1, REV 1, RLH 1, SWS 1, WTT 1 |
@@ -444,7 +445,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 3 | 1 | - | V 2, B 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 181 | 7 | 155 | H 62, RVR 22, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +36 |
+| (none derived) | 182 | 7 | 155 | H 62, RVR 22, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +37 |
 
 ## Lanes per timeline operation
 
@@ -463,7 +464,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | scene-change | 274 | V 30, RW 28, QL 14, RF 13, CS 11, MRW 11, RLH 9, LAB 8, IR 6 +79 |
 | vessel-switch | 40 | FLY 6, S 5, EVA 3, RLH 3, ASR 2, CI 2, FW 2, MINE 2, SWC 2, AJ 1 +12 |
 | new-game | 3 | CS 2, SWS 1 |
-| (none) | 239 | H 70, B 36, GUI 22, L 16, V 13, GS 7, S 7, MC 5, EVA 4, LT 4, PP 4 +32 |
+| (none) | 240 | H 70, B 36, GUI 22, L 16, V 13, GS 7, S 7, MC 5, EVA 4, LT 4, PP 4 +33 |
 
 ## Body x timeline operation
 
@@ -488,7 +489,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Pol | 4 | - | - | - | 1 | - | 1 | - | 1 | 1 | - | - |
 | Eeloo | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
 | Sun | 12 | - | - | - | 3 | 3 | 10 | - | 10 | 3 | - | - |
-| (none derived) | 181 | 7 | 14 | 5 | 21 | 55 | 30 | - | 47 | 21 | 3 | 2 |
+| (none derived) | 182 | 7 | 14 | 5 | 21 | 55 | 30 | - | 47 | 21 | 3 | 2 |
 
 ## Family x timeline operation
 
@@ -511,6 +512,7 @@ Lanes per family (rows) per timeline operation (columns).
 | CHEAT | 3 | - | - | - | 1 | - | 1 | - | - | 2 | - | - |
 | CHEATDB | 1 | - | - | - | 1 | 1 | 1 | - | 1 | 1 | - | - |
 | CI | 12 | - | 4 | - | 1 | 1 | 8 | - | 1 | 5 | 2 | - |
+| CKP | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | CL | 2 | - | - | - | - | - | - | - | 1 | 1 | - | - |
 | CLK | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | CN | 6 | 1 | - | - | 1 | 1 | 6 | - | - | 1 | - | - |
@@ -732,9 +734,9 @@ Lanes per family (rows) per timeline operation (columns).
 
 | verb | lanes | families |
 |---|---|---|
-| FlushAndQuit | 861 | H 75, V 67, B 41, RF 33, FW 32, GUI 28, RW 28, QL 26, RVR 23 +155 |
-| LoadGame | 861 | H 75, V 67, B 41, RF 33, FW 32, GUI 28, RW 28, QL 26, RVR 23 +155 |
-| SetSetting | 849 | H 75, V 67, B 41, FW 32, RF 32, GUI 28, RW 28, QL 26, RVR 23 +154 |
+| FlushAndQuit | 862 | H 75, V 67, B 41, RF 33, FW 32, GUI 28, RW 28, QL 26, RVR 23 +156 |
+| LoadGame | 862 | H 75, V 67, B 41, RF 33, FW 32, GUI 28, RW 28, QL 26, RVR 23 +156 |
+| SetSetting | 850 | H 75, V 67, B 41, FW 32, RF 32, GUI 28, RW 28, QL 26, RVR 23 +155 |
 | StopRecording | 490 | V 65, FW 28, RW 27, RF 26, RVR 23, EVA 19, LAB 17, H 15, MINE 15 +102 |
 | WarpToUT | 415 | FW 32, RW 28, V 21, LAB 18, EVA 15, MINE 15, MRW 15, QL 15 +108 |
 | SaveGame | 385 | RW 28, QL 25, V 21, RVR 18, MRW 17, EVA 15, LAB 14, RF 14, CS 13 +93 |
@@ -742,7 +744,7 @@ Lanes per family (rows) per timeline operation (columns).
 | RecordingState | 323 | RF 28, V 21, FW 20, QL 19, LAB 14, EVA 13, MINE 13, VN 12, CS 11 +74 |
 | MissionMark | 295 | RW 28, EVA 17, LAB 17, MINE 13, SPW 11, CS 10, QL 9, RLH 9, IR 7 +90 |
 | StartRecording | 275 | RW 26, B 23, EVA 18, LAB 14, MINE 13, RLH 9, SPW 9, QL 8, VN 8 +74 |
-| RunTests | 256 | H 71, RW 27, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +61 |
+| RunTests | 257 | H 71, RW 27, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +62 |
 | CommitTree | 247 | RW 27, EVA 17, QL 12, MINE 10, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +72 |
 | ListHandles | 222 | RF 23, QL 19, EVA 15, MINE 13, CI 12, SPW 11, VN 11, LAB 9, IR 7 +59 |
 | TimeJump | 154 | V 44, RVR 16, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, MINE 5 +28 |
@@ -811,7 +813,7 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per in-game test category
 
-Categories named by `RunTests` steps (`(all)`: a step with no category). 256 lanes run at least one batch.
+Categories named by `RunTests` steps (`(all)`: a step with no category). 257 lanes run at least one batch.
 
 | category | lanes | lane ids |
 |---|---|---|
@@ -850,6 +852,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 256 lan
 | ChainTipBlockedGhost | 1 | LT-5-long-tail-playback-flight |
 | CheatMenuBlocks | 1 | CHEAT-1-cheat-menu-blocks |
 | CheatMenuFollowUps | 1 | CHEATDB-1-database-reload-ksc-ghosts |
+| CheckpointPlacement | 1 | CKP-1-checkpoint-framed-orbit-placement |
 | ClawCouple | 1 | H42-claw-couple |
 | ClockCauseScope | 1 | CLK-1-ground-station-contract-untagged |
 | Coalescer | 1 | H62-coalescer-isolated |
@@ -983,8 +986,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 256 lan
 
 | block | lanes present |
 |---|---|
-| logContracts | 860 |
-| recordings | 805 |
+| logContracts | 861 |
+| recordings | 806 |
 | rewind | 186 |
 | renderComposition | 42 |
 | routes | 38 |
@@ -1196,6 +1199,12 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | CI-7-chain-tip-ts-recover-no-respawn | nightly | gloops-airshow +inj chain-tip-r... | seam | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-10-03 |
 | CI-8-chain-tip-original-pid | nightly | gloops-airshow +inj chain-tip-r... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-10-03 |
 | CI-9-chain-tip-dock | nightly | eva2-lko-crewed +inj chain-tip-... | ci9_tip_dock | Kerbin | warp | - | LIVE-PROVEN 2026-10-03 |
+
+### CKP (1)
+
+| lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
+|---|---|---|---|---|---|---|---|
+| CKP-1-checkpoint-framed-orbit-placement | nightly | gloops-airshow | seam | - | - | CheckpointPlacement | AUTHORED 2026-12-19, NEVER FLOWN |
 
 ### CL (2)
 
