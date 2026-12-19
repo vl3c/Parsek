@@ -313,6 +313,41 @@ namespace Parsek.Tests.Logistics
                 RouteTrimService.TicksOf(Sections(tree, current).Rows));
         }
 
+        // catches (todo ROUTES-FINISH-1-0-6 T4.1c, review D-3): with a stop start whose
+        // clamp-derived end is stored (end=w-a), ticking the leg on to the dropped last
+        // stop names no end, so Apply was live although it rebuilds the same route and
+        // writes a Trimmed history row. The comparison reads the previewed route's
+        // settled end.
+        [Fact]
+        public void ConfirmDisabledReason_DerivedEndTickedToTheLastStop_SameAsNow()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true, thirdWindow: F.KerbinFuelOnlyAtC());
+            Route route = BuildDefaultPausedRoute(tree);
+            Assert.True(RouteTrimService.Apply(route, F.StopAt("w-b"), Context(tree, new List<RouteEvent>())).Applied);
+            RouteTrimChoice current = RouteTrimService.CurrentChoice(route);
+            Assert.Equal("start=Stop:w-b end=w-a", RouteTrimChoice.Describe(current));
+            List<RouteTrimSection> rows = Sections(tree, current).Rows;
+
+            RouteTrimSelection toLast = RouteTrimService.SelectionToChoice(
+                rows, new[] { false, false, true, false, true, false });
+            Assert.True(toLast.Ok, toLast.Refusal);
+            Assert.Null(toLast.Choice.EndWindowId);
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, toLast.Choice);
+            Assert.True(preview.Eligible, preview.Refusal + " " + preview.RefusalDetail);
+            Assert.Equal("w-a", preview.Scratch.EndWindowId);
+
+            Assert.Equal(RouteTrimPresentation.SameAsNowReason, RouteTrimPresentation.ConfirmDisabledReason(
+                RouteTrimWindowMode.Trim, toLast, preview, current));
+            // The create form is not compared with anything.
+            Assert.Null(RouteTrimPresentation.ConfirmDisabledReason(
+                RouteTrimWindowMode.Create, toLast, preview, current));
+            // A real change still enables Apply: back to the whole flight.
+            RouteTrimSelection whole = RouteTrimService.SelectionToChoice(
+                rows, new[] { true, false, true, false, true, false });
+            Assert.Null(RouteTrimPresentation.ConfirmDisabledReason(
+                RouteTrimWindowMode.Trim, whole, RouteTrimService.Preview(tree, whole.Choice), current));
+        }
+
         // catches: the ticks not following a stored trim (start and end).
         [Fact]
         public void Sections_TicksFollowTheCurrentTrim()
