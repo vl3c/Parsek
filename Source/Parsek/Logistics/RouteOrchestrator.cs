@@ -316,6 +316,11 @@ namespace Parsek.Logistics
             // cursor rebases - the first crossing after the restart on a windowed route
             // re-anchors and delivers (anchor adoption).
             route.WindowAnchorCycleIndex = -1;
+            // Warp catch-up (plan-route-warp-catch-up.md 4.2): this reset MOVES the anchor
+            // to the press, so cycle 0 of the new anchor starts here and every cycle from it
+            // is really owed. A seed request left by an earlier anchor-keeping reset must not
+            // survive it, or the seed would skip the runs between the press and the next tick.
+            route.CursorSeedPending = false;
             // Deliberately NOT reset: ReaimWindowBasisEngaged. It is the D6
             // flip-detector's MEMORY, not cycle state - keeping it across a stop
             // lets the first tick after the restart still detect a basis flip that

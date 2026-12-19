@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 381
+bound = 396
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -213,6 +213,7 @@ keys = [
     "Parsek.LedgerRolloutAdoption::TryAdoptRolloutAction(string,float64,Parsek.Recording,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>)",
     "Parsek.LoadReconcileDecision::get_IsKnownGap()",
     "Parsek.LoadReconcilePolicy::IsConsumedEarly(Parsek.LoadStateCategory)",
+    "Parsek.Logistics.OwedWindow::get_IsInstantApproximate()",
     "Parsek.Logistics.RetiredRouteCargoTipTag::Clone()",
     "Parsek.Logistics.RouteAnalysisEngine::AnalyzeRecording(Parsek.Recording,Parsek.Logistics.RouteAnalysisLogMode)",
     "Parsek.Logistics.RouteAnalysisEngine::ComputeFlowClosure(System.Collections.Generic.Dictionary`2<string,float64>,System.Collections.Generic.List`1<System.Collections.Generic.Dictionary`2<string,float64>>,System.Collections.Generic.Dictionary`2<string,float64>,System.Collections.Generic.List`1<System.Collections.Generic.Dictionary`2<string,float64>>,System.Collections.Generic.Dictionary`2<string,float64>)",
@@ -225,7 +226,21 @@ keys = [
     "Parsek.Logistics.RouteEventRetire::RetireFutureEvents(System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.RouteEvent>,float64,int32&)",
     "Parsek.Logistics.RouteHarvestAnalysis::CheckTransportGains(Parsek.RecordingTree,Parsek.Recording,Parsek.RouteConnectionWindow,Parsek.Logistics.RouteAnalysisLogMode)",
     "Parsek.Logistics.RouteLoadReconcile::ReconcileAtInSessionLoad(Parsek.LoadKind,float64,float64,System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.Route>)",
+    "Parsek.Logistics.RouteLoopClock::ComputeClosedFormDockInstant(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64)",
+    "Parsek.Logistics.RouteLoopClock::DockCycleIndexAt(Parsek.GhostPlaybackLogic/LoopUnit,float64,float64)",
+    "Parsek.Logistics.RouteLoopClock::IsClosedFormDockInstantUnit(Parsek.GhostPlaybackLogic/LoopUnit)",
     "Parsek.Logistics.RouteLoopClock::IsDockCrossing(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,float64,int64,int64&)",
+    "Parsek.Logistics.RouteLoopClock::TryBisectDockInstant(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,float64,float64,float64&,Parsek.Logistics.DockInstantRefusal&)",
+    "Parsek.Logistics.RouteLoopClock::TryGetDockInstant(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,float64,float64,float64&,Parsek.Logistics.DockInstantMethod&,Parsek.Logistics.DockInstantRefusal&)",
+    "Parsek.Logistics.RouteOrchestrator::BracketOwedInstantLow(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,float64)",
+    "Parsek.Logistics.RouteOrchestrator::IsEarlierWindow(Parsek.Logistics.OwedWindow,float64,Parsek.Logistics.OwedWindow,float64)",
+    "Parsek.Logistics.RouteOrchestrator::IsWindowOwed(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,float64)",
+    "Parsek.Logistics.RouteOrchestrator::LogOwedInstantFallback(Parsek.Logistics.Route,int64,int32,float64,Parsek.Logistics.DockInstantRefusal)",
+    "Parsek.Logistics.RouteOrchestrator::MarkCursorSeedPending(Parsek.Logistics.Route,string)",
+    "Parsek.Logistics.RouteOrchestrator::NextCycleAfter(int64)",
+    "Parsek.Logistics.RouteOrchestrator::NextOwedWindow(Parsek.Logistics.Route,Parsek.GhostPlaybackLogic/LoopUnit,float64,Parsek.Logistics.OwedWindow&)",
+    "Parsek.Logistics.RouteOrchestrator::ResolveOwedWindow(Parsek.Logistics.Route,Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,int32,float64)",
+    "Parsek.Logistics.RouteOrchestrator::SeedPendingCursors(Parsek.Logistics.Route,Parsek.GhostPlaybackLogic/LoopUnit,float64)",
     "Parsek.Logistics.RoutePickupSourceGate::TryBuildReservations(Parsek.Logistics.Route,System.Func`2<Parsek.RouteEndpoint,Parsek.Logistics.RoutePickupSourceGate/PickupSourceResolution>,System.Collections.Generic.List`1<Parsek.Logistics.RoutePickupSourceGate/PickupSourceReservation>&,string&)",
     "Parsek.Logistics.RouteStore::IsCandidatePrompted(string)",
     "Parsek.LogisticsCountdownPresentation::ResolveDetailCountdown(Parsek.Logistics.RouteStatus,System.Nullable`1<float64>,bool,float64,float64)",
