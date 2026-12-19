@@ -53,6 +53,7 @@ namespace Parsek.Tests
             { "loopReplayOffsetSeconds", Decision.Reset },
             { "partTree", Decision.Derive },
             { "decoupleSnapshot", Decision.Derive },
+            { "decoupleSnapshotRootPid", Decision.Derive },
             { "decoupleTopology", Decision.Derive },
             { "lastDecoupleBurstPid", Decision.Reset },
             { "lastDecoupleBurstUT", Decision.Reset },
