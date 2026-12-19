@@ -5191,10 +5191,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # CKP-1-checkpoint-framed-orbit-placement ENTERED on 2026-12-19 (todo
     # COAST-CHECKPOINT-SINGLE-FRAME-HOLD, PR #3337: the new CheckpointPlacement category,
     # `total=6` literal with the split regexed, 6 / 0 predicted on gloops-airshow). Not an
-    # H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. It leaves on its
-    # first green flight.
+    # H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. LEFT on
+    # 2026-12-19 (`_2324`, 6 / 0), pinned whole.
     INTERIM_PIN_IDS: set = {
-        "CKP-1-checkpoint-framed-orbit-placement",
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
     }

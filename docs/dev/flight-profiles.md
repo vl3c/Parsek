@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 180 |
 | seam-only lanes | 682 |
-| LIVE-PROVEN date in status row | 742 |
-| no LIVE-PROVEN date | 120 |
+| LIVE-PROVEN date in status row | 743 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -51,7 +51,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | CHEAT | 3 | - | 3 | - | - | - | 3 |
 | CHEATDB | 1 | - | - | 1 | - | - | 1 |
 | CI | 12 | 1 | 7 | 4 | - | 2 | 11 |
-| CKP | 1 | - | 1 | - | - | - | - |
+| CKP | 1 | - | 1 | - | - | - | 1 |
 | CL | 2 | - | 1 | 1 | - | 2 | 2 |
 | CLK | 1 | - | 1 | - | - | - | 1 |
 | CN | 6 | - | 4 | 2 | - | - | 6 |
@@ -445,7 +445,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 3 | 1 | - | V 2, B 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 182 | 7 | 155 | H 62, RVR 22, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +37 |
+| (none derived) | 182 | 7 | 156 | H 62, RVR 22, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +37 |
 
 ## Lanes per timeline operation
 
@@ -1204,7 +1204,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| CKP-1-checkpoint-framed-orbit-placement | nightly | gloops-airshow | seam | - | - | CheckpointPlacement | AUTHORED 2026-12-19, NEVER FLOWN |
+| CKP-1-checkpoint-framed-orbit-placement | nightly | gloops-airshow | seam | - | - | CheckpointPlacement | LIVE-PROVEN 2026-12-19 |
 
 ### CL (2)
 

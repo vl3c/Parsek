@@ -3,7 +3,12 @@ id = "CKP-1-checkpoint-framed-orbit-placement"
 tier = "nightly"
 # =====================================================================================
 # CKP-1: AN ORBITAL CHECKPOINT SECTION THAT HOLDS FRAMES IS DRAWN FROM ITS CONIC.
-# AUTHORED 2026-12-19, NEVER FLOWN. Todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD (PR #3337):
+# AUTHORED 2026-12-19. LIVE-PROVEN 2026-12-19 on its first flight:
+# `2026-12-19_2324_CKP-1-checkpoint-framed-orbit-placement` PASS attempt 1 (63 s wall),
+# outcome P1: all six cells `verdict=ok` on Kerbin (draw and read within 0.06 m of the
+# independent conic or the frames; the wrong surface 390 km to 1,079 km away against a
+# 86 km floor), `BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0`.
+# Todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD (PR #3337):
 # an OrbitalCheckpoint TrackSection with frames is placed from its recorded OrbitSegment
 # whenever a segment covers the playback UT, and from its frames only in a segment gap
 # (ParsekFlightGhostPositioner.TryResolveCheckpointSectionOrbitPoint, shared by the draw
@@ -29,7 +34,7 @@ tier = "nightly"
 # conic outside its segments, the unturned / turned conic) lies far from the right one,
 # so it cannot pass by accident. Nothing is recorded, committed or injected.
 #
-# PRE-REGISTERED (the reading run classifies into one; a Parsek-side outcome is a FINDING
+# PRE-REGISTERED (the reading run `2026-12-19_2324` read P1; a Parsek-side outcome is a FINDING
 # filed in docs/dev/todo-and-known-bugs.md, never re-flown away):
 #   (P1) the expected shape: six `[CheckpointPlacement] case=... verdict=ok` lines and
 #        `BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0`.
@@ -44,10 +49,11 @@ tier = "nightly"
 # so a second category is a new lane on the same cheap boot. (2) no waits at all. (3) no
 # dwell keys. (4)-(5) no burn, no coast. (6) the cells fail at once with their tokens;
 # the outcome is deterministic, so retry is "none". (7) count is exact (0). (8) nightly
-# on the cheapest FLIGHT boot (H7 measured 49 s wall). (9) flight_efficiency.py owed
-# after the first green flight.
+# on the cheapest FLIGHT boot: the first flight measured 63 s wall (H7 49 s), far under
+# the 1,800 s longhaul line, so the tier stays nightly beside its H7-shaped siblings.
+# (9) flight_efficiency.py: see the note below the dimension claims.
 # =====================================================================================
-description = "AUTHORED 2026-12-19, NEVER FLOWN (todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD, PR #3337). gloops-airshow boots to FLIGHT and the CheckpointPlacement category draws and reads six synthetic OrbitalCheckpoint sections that hold frames through the real flight positioner: a single closing frame, frames turned 30 deg, a UT past the last frame and two loop turns are placed on the recorded conic; a UT in a segment gap is placed on the frames."
+description = "LIVE-PROVEN 2026-12-19: 2026-12-19_2324 PASS attempt 1 (63 s, six of six cells green; todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD, PR #3337). gloops-airshow boots to FLIGHT and the CheckpointPlacement category draws and reads six synthetic OrbitalCheckpoint sections that hold frames through the real flight positioner: a single closing frame, frames turned 30 deg, a UT past the last frame and two loop turns are placed on the recorded conic; a UT in a segment gap is placed on the frames."
 instanceProfile = "stock-minimal"
 tags = ["CKP1", "ingame-batch", "orbital-checkpoint", "ghost-position", "ghost-render"]
 
@@ -67,9 +73,16 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule). The
-# subject is D3 orbital-checkpoint playback, claimed after the reading run.
+# HONEST: the green flight `2026-12-19_2324` drew and read OrbitalCheckpoint sections that
+# hold frames through the real flight positioner, on the conic where a segment covers the
+# UT and on the frames in a segment gap (D3 orbital-checkpoint, the reference frame the
+# six cells exercise). The run is SANDBOX on the FLIGHT-scene pod host (D14). NOT claimed:
+# any recording lifecycle or storage token - the cells' recordings never enter the store.
+D3  = ["orbital-checkpoint"]
 D14 = ["sandbox", "scene-flight"]
+# flight_efficiency.py on `2026-12-19_2324` (63 s): kspBoot 27.6 s, seam steps 12.4 s
+# (LoadGame 8.5, RunTests 3.8), postQuitTail 18.1 s, preLaunch 3.9 s; no 1x idle and no
+# coast, so nothing in the lane's own steps is left to cut.
 
 [expectations]
 # PLACEMENT IS LOAD-BEARING (see H7): this table must stay ahead of the sub-tables.
@@ -97,9 +110,8 @@ required = [
   "\\[CheckpointPlacement\\] case=gap [^\\r\\n]*verdict=ok",
   "\\[CheckpointPlacement\\] case=loop-surface [^\\r\\n]*verdict=ok",
   "\\[CheckpointPlacement\\] case=loop-orbit-only [^\\r\\n]*verdict=ok",
-  # Interim pin (INTERIM_PIN_IDS): total literal, split regexed until the reading run
-  # (pre-registered P1: passed=6 skipped=0).
-  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=CheckpointPlacement scene=FLIGHT",
+  # Pinned exactly from the first green flight `2026-12-19_2324` (pre-registered P1).
+  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=CheckpointPlacement scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
