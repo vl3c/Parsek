@@ -98,6 +98,9 @@ namespace Parsek
             // Station FF) moves the clock past committed-future rows the same way the clock
             // cursor does, so the reached rows get the same treatment; a backward jump
             // reaches none of them.
+            // A held live-event walk came first in the per-request order, so it walks before
+            // the floor can expire (RunAsClockAdvance drains too late for that).
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             ExpireHeldThroughFloorAtTrustedClock(utCutoff, "time-jump");
             RunAsClockAdvance(() => RecalculateAndPatchForCurrentTimelineUT(utCutoff, "time-jump"));
         }
@@ -326,6 +329,11 @@ namespace Parsek
             string reason)
         {
             string safeReason = string.IsNullOrEmpty(reason) ? "live-event" : reason;
+            // LEDGER-RECOVERY-RECALC-PER-SUBJECT: inside one stock recovery call the walk
+            // runs once, when the batch closes, after every row of the recovery is in.
+            if (LiveRecalcBatch.TryAbsorb(
+                    eventUT, safeReason, clockAdvanceRecalcInProgress, DescribeLiveRecalcCoalesceRefusal))
+                return;
             bool hasFuture = HasActionsAfterUT(eventUT);
             ParsekLog.Verbose(Tag,
                 $"Live-event recalc decision: reason={safeReason} eventUT={eventUT.ToString("R", CultureInfo.InvariantCulture)} " +
@@ -341,6 +349,34 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Why a live-event recalculation must walk at once instead of joining the open
+        /// <see cref="LiveRecalcBatch"/>, or null to join it. A walk first takes the
+        /// once-per-save captures it still owes (<see cref="PrepareRecalculationWalk"/>), and
+        /// those read live stock state and the rows already in the ledger: moving that walk to
+        /// the end of the batch would move the moment of the capture. Each capture counts as
+        /// settled once taken, or (the stock module captures read) when its stock source is
+        /// absent, so the capture defers whatever the moment. The live probes are read only
+        /// for a capture not yet taken.
+        /// </summary>
+        internal static string DescribeLiveRecalcCoalesceRefusal()
+        {
+            bool progressSettled = Ledger.ProgressSeed.Captured
+                || !ReadProgressSeedProbe().TrackerPresent;
+            bool subjectSettled = Ledger.SubjectSeed.Captured
+                || !ReadSubjectSeedProbe().RndPresent;
+            bool contractSettled = Ledger.ContractAdoption.Captured
+                || !ReadContractAdoptionProbe().ContractSystemPresent;
+            return LiveRecalcBatch.DecideCoalesceRefusal(
+                fundsSeedDone,
+                scienceSeedDone,
+                repSeedDone,
+                progressSettled,
+                subjectSettled,
+                contractSettled,
+                Ledger.OpenGapTakeover != null);
+        }
+
+        /// <summary>
         /// The clock cursor's recalculation (<see cref="CareerLedgerClockCursor"/>, the Space
         /// Center and Tracking Station warp). Same walk as
         /// <see cref="RecalculateAndPatchForLiveTimelineEvent"/>, plus one thing: the
@@ -353,6 +389,9 @@ namespace Parsek
         /// </summary>
         internal static void RecalculateAndPatchForClockAdvance(double currentUT, string reason)
         {
+            // A held live-event walk came first in the per-request order: it walks under the
+            // held-through floor it would have seen, before the clock expires that floor.
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             ExpireHeldThroughFloorAtTrustedClock(currentUT, reason ?? "clock-advance");
             RunAsClockAdvance(() => RecalculateAndPatchForLiveTimelineEvent(currentUT, reason));
         }
@@ -373,6 +412,9 @@ namespace Parsek
 
         private static void RunAsClockAdvance(Action recalc)
         {
+            // A live-event recalculation the open batch holds ran before this clock advance in
+            // the per-request order, so it walks now, outside the clock-advance flag.
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             bool previous = clockAdvanceRecalcInProgress;
             clockAdvanceRecalcInProgress = true;
             try
@@ -596,6 +638,9 @@ namespace Parsek
             bool reFlyDiscard = false,
             string patchLeftToLoadWalkReason = null)
         {
+            // A walk that starts while a live-event recalculation is held by the open batch
+            // runs the held one first, so the batch never reorders walks.
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             var timing = new RecalculationTiming();
             lastRecalculationUnfinished = true;
             Initialize();

@@ -30,6 +30,8 @@ C:KerbalOccupancyAudit.OnScenarioLoad
 C:ResolveRestoredWorldAuditContext
 C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
+C:RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
+S:"OnLoad"
 C:CameraDroneIdentity.ClearOnLoad
 S:"OnLoad"
 C:RewatchSession.ReapplyDroneIdentityOnLoad
