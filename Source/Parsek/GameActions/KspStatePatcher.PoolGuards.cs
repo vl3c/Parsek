@@ -547,12 +547,15 @@ namespace Parsek
         /// what stock applied for the ledger's rows): the existing guarded-clamp WARN and its
         /// one-per-session toast, Up for live above the expectation (an earning the ledger
         /// does not model, kept) and Down for live below it (a spend it does not model, held).
-        /// Nothing on a patch that measured no leak.
+        /// Nothing on a patch that measured no leak. A leak within
+        /// <paramref name="curveRoundingTolerance"/> (reputation's curve rounding,
+        /// <see cref="ResolveReputationCurveRoundingTolerance"/>) is kept the same way but
+        /// logs one Info line instead: no clamp WARN, no toast.
         /// </summary>
-        private static void EmitStockPoolLeak(
+        internal static void EmitStockPoolLeak(
             string resource, StockPoolMeasurement m, double runningBalance,
             double targetWithoutLeak, double writtenTarget, string toastUp, string toastDown,
-            bool perSubjectScienceNote)
+            bool perSubjectScienceNote, double curveRoundingTolerance = 0.0)
         {
             if (m == null || !m.LeakKept)
                 return;
@@ -565,6 +568,20 @@ namespace Parsek
                     $"(running={runningBalance.ToString("R", IC)} live={m.Live.ToString("R", IC)})");
                 return;
             }
+            if (curveRoundingTolerance > 0.0 && Math.Abs(m.Leak) <= curveRoundingTolerance)
+            {
+                // Stock applied the same rows on a curve at another pool level: the leak is
+                // that rounding, kept as an adjustment like any leak, but nothing the player
+                // lost or gained, so no clamp warning and no toast.
+                ParsekLog.Info(Tag,
+                    $"Patch{resource}: kept the pool change {m.Leak.ToString("R", IC)} as curve rounding " +
+                    $"(within {curveRoundingTolerance.ToString("R", IC)}: {m.SteppedRows.ToString(IC)} stepped row(s) " +
+                    $"moving {m.SteppedAbsTotal.ToString("R", IC)} applied by stock at a pool " +
+                    $"{Math.Abs(runningBalance - m.Live).ToString("R", IC)} away from the walk's) " +
+                    $"running={runningBalance.ToString("R", IC)} live={m.Live.ToString("R", IC)} " +
+                    $"writtenTarget={writtenTarget.ToString("R", IC)}");
+                return;
+            }
             ClampDirection direction = m.Leak > 0.0 ? ClampDirection.Up : ClampDirection.Down;
             ref bool latch = ref DrawdownGuardSessionToastLatch(resource, direction);
             EmitDrawdownGuardClamp(
@@ -574,6 +591,47 @@ namespace Parsek
                 sessionToastLatch: ref latch,
                 perSubjectScienceNote: perSubjectScienceNote,
                 direction: direction);
+        }
+
+        /// <summary>
+        /// The steepest slope of stock's two reputation curves (multiplier per unit of
+        /// normalized reputation, rep / <see cref="ReputationModule.RepRange"/>), rounded up:
+        /// the addition curve reaches 2.773 at its -0.5056 key and the subtraction curve
+        /// stays under 1.0 inside (-1, 1) (sampled over the Spike A keyframes
+        /// <see cref="ReputationModule.EvaluateAdditionCurve"/> /
+        /// <see cref="ReputationModule.EvaluateSubtractionCurve"/>).
+        /// </summary>
+        internal const double ReputationCurveMaxSlope = 3.0;
+
+        /// <summary>
+        /// The most a reputation leak may be and still read as curve rounding, whatever the
+        /// slope bound allows: under the smallest reputation row a missing channel has left
+        /// in play (a Fundraising Campaign debit, 0.25), so a missing row of that size still
+        /// warns. The measured curve-rounding leak (Duna 4 recovery, 2026-12-19) was 0.0346
+        /// against a slope bound of 0.187.
+        /// </summary>
+        internal const double ReputationCurveRoundingCap = 0.2;
+
+        /// <summary>
+        /// Pure: how far stock's reputation can land from the walk's for the same rows just
+        /// because each side ran them through the curve at a different pool level. A row
+        /// of effect s applied at a level dR away moves by at most
+        /// |s| * <see cref="ReputationCurveMaxSlope"/> * |dR| / RepRange. The level gap is
+        /// taken as |running - live| (the walk's value against stock's, the gap the rows the
+        /// walk applies and stock does not, such as committed rows whose patch was deferred,
+        /// open between them) and the row effect as every step stock applied since the last
+        /// patch, capped at <see cref="ReputationCurveRoundingCap"/>. Zero when no row was
+        /// stepped: a leak with no row to explain it is not rounding.
+        /// </summary>
+        internal static double ResolveReputationCurveRoundingTolerance(
+            double steppedAbsTotal, double runningRep, double liveRep)
+        {
+            if (!(steppedAbsTotal > 0.0)) return 0.0;
+            if (double.IsNaN(runningRep) || double.IsInfinity(runningRep)) return 0.0;
+            if (double.IsNaN(liveRep) || double.IsInfinity(liveRep)) return 0.0;
+            double bound = steppedAbsTotal * ReputationCurveMaxSlope * Math.Abs(runningRep - liveRep)
+                / ReputationModule.RepRange;
+            return bound < ReputationCurveRoundingCap ? bound : ReputationCurveRoundingCap;
         }
 
         /// <summary>
