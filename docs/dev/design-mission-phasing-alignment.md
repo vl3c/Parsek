@@ -14,7 +14,8 @@ loiter knob) SHIPPED 2026-06-11 (branch `mission-loiter-knob`, plan
 section-8 anchor-orbit signature input, deferred from M4a, shipped with it). The D8
 post-M4c follow-up (wiring `DestinationArrivalSolver.SolveArrivalWindow` for the
 landing+station dual) SHIPPED 2026-07-07 (branch `mmis4-solve-arrival-window`; see the D8
-row update and section 6).
+row update and section 6). Looped docking to a live station (todo LOOPED-DOCK-LIVE-STATION, sections
+5.5 to 5.9) steps 1 to 7 merged 2026-12-10 to 12-12 (#3145 to #3172).
 Parent doc: `docs/parsek-missions-design.md`
 (sections 7.4 / 7.5 / 14). Consumers: logistics supply routes
 (`docs/parsek-logistics-supply-routes-design.md`), M-MIS-2 P4 (the destination-loiter
@@ -30,16 +31,22 @@ Three coupled gaps, all forms of "the loop relaunches at an arbitrary phase":
    vessel inside the included window flags the whole mission
    `Support.UnsupportedRendezvous` (`MissionPeriodicity.HasRendezvousWithinWindow`,
    `MissionPeriodicity.cs:1474`; consumed at `:351`/`:464`): no phase-lock, no re-aim, the
-   loop relaunches at whatever phase the cadence lands on. The docked/approach Relative
-   sections do NOT render against the live station in production today: loop playback
+   loop relaunches at whatever phase the cadence lands on. As written (2026-12-10), the
+   docked/approach Relative sections did NOT render against the live station: loop playback
    follows a live anchor only through `Recording.LoopAnchorVesselId`
    (`GhostPlaybackLogic.ShouldUseLoopAnchor`), and no recorder writes that field (only the
-   codec, copies and synthetic test recordings set it), so a loop draws a Relative section
-   from its body-fixed shadow, at the recorded place. The recorder also opens a Relative
+   codec, copies and synthetic test recordings set it), so a loop drew a Relative section
+   from its body-fixed shadow, at the recorded place; and the recorder opened a Relative
    section only against a vessel of its own tree, so an approach to another mission's
-   station is recorded Absolute (the committed `bdock-recorded` shape). Every leg of the
-   loop, the final approach included, therefore replays at the recorded station phase while
-   the live station is elsewhere. This is the rendezvous twin of the Mun desync. The fix is
+   station was recorded Absolute (the committed `bdock-recorded` shape). Every leg of the
+   loop, the final approach included, therefore replayed at the recorded station phase while
+   the live station was elsewhere. Since looped-docking step 4 (#3151) the recorder anchors
+   a new recording's approach to a live station outside its tree
+   (`Recording/ForeignAnchorSelection.cs`), and since step 5 (#3156) a station-LOCKED unit
+   (5.5) draws its carrier's approach and dock against the live station
+   (`Missions/StationApproachPlanBuilder.cs`, `Ghost/LoopStationAnchor.cs`,
+   `Ghost/GhostPlaybackEngine.StationApproach.cs`; section 5.7); a unit that is not
+   station-locked still draws from the body-fixed shadow, at the recorded place. This is the rendezvous twin of the Mun desync. The fix is
    todo LOOPED-DOCK-LIVE-STATION (its step 1 measures the meeting point and the live
    station's pass, step 3 times the launches to the live station, section 5.5, step 5
    draws the approach and dock against the live station, section 5.7, and step 6 stops the
@@ -380,10 +387,12 @@ Tolerance: a station phase tolerance expressed in seconds,
 `T_station * (StationPhaseToleranceDegrees / 360)`. It was 1 degree at design time (the window
 frequency estimate above uses it) and is 3 degrees as built (about 20 s on LKO;
 `MissionPeriodicity.StationPhaseToleranceDegrees`), which sustains several consecutive daily
-windows instead of one. The approach does NOT follow the live station in a loop today (section
-3.3): it replays at the recorded place, so at the tolerance edge the replayed final approach can
-miss the live station visibly (up to tens of km on LKO; the dock's loop-clock marker is
-unaffected). A locked station (5.5) uses its own, tighter tolerance. Not a player setting;
+windows instead of one. Without a station lock the approach does not follow the live station
+in a loop (section 3.3): it replays at the recorded place, so at the tolerance edge the replayed
+final approach can miss the live station visibly (up to tens of km on LKO; the dock's loop-clock
+marker is unaffected). A locked station (5.5) uses its own, tighter tolerance, and since step 5
+(#3156) its approach and dock are drawn against the live station (5.7,
+`Missions/StationApproachPlanBuilder.cs`, `Ghost/LoopStationAnchor.cs`). Not a player setting;
 revisit with the Loose/Tight pattern only if playtest needs it.
 
 ### 5.4 UI

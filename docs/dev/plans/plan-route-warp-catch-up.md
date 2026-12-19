@@ -1,5 +1,9 @@
 # Plan: a time warp delivers every supply route run that came due
 
+Status 2026-12-19 (main 12cd82b): still not built. Index of all route material:
+`docs/dev/supply-routes-index.md`. Two prerequisites found since: todo
+REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for the descent-trigger path of 4.1 (below), and the overlap with
+instant docks (section "A1 x A4" at the end).
 Status 2026-12-18: still not built; nothing here is redesigned. Three merged changes move what this
 plan reads, and the build reads them as follows:
 - A stop is a VISIT (PR #3297, todo A7, design 5.5.1): consecutive docks at one vessel with no dock
@@ -118,7 +122,14 @@ New pure `RouteLoopClock.TryGetDockInstant(unit, recordedDockUT, cycle, loUT, hi
   samples each unit kind and asserts it; a unit where it fails falls back to the tick UT for that
   window and logs one Warn (fail-safe: the run is still flown, only its instant is approximate).
 - Cost: bisection runs only on inter-body and other non-flat units, whose runs are days to years
-  apart, so it is a handful of runs per warp.
+  apart, so it is a handful of runs per warp. (Instant docks step 2 puts cuts on flat ground routes,
+  which would move them onto this path: section "A1 x A4".)
+- Prerequisite of the descent-trigger path (added 2026-12-19): todo
+  REAIM-S4-DELIVERY-OFFSET-COLD-CACHE. On a descent-trigger unit `TryGetRouteLoopState` reads the
+  arrival re-stitch offset through a per-window cache that is filled only when the window is drawn;
+  a cold cache reads 0, so the cargo can arrive before the ghost lands. A catch-up evaluates windows
+  that were never drawn, so it meets the cold cache far more often than live play. Fix that entry
+  before this bisection runs on such units.
 
 ### 4.2 Which windows a route owes
 
@@ -325,7 +336,7 @@ Each step is its own PR with its own tests, CHANGELOG / todo / design doc lines 
    no loop unit for N periods owing no backlog; a time jump draining under the raised budget (R7).
    `runUT` written and read back. Design doc 10.7, 0.9,
    9 and 19.4 M5 rewritten in the same commit; user guide "Supply routes" gains one sentence on warp;
-   one CHANGELOG entry (under 1.0.5 until the owner opens 1.0.6).
+   one CHANGELOG entry (under 1.0.6).
 3. The run-length rows (storage): type 102, the fold rule, `ExpandRunTable`, every consumer from 4.7, the
    codec, the golden and size tests, the rewind split test (cutoff inside a table: retired runs reach
    the chain-tip capture one by one; counters rebuilt equal to an unfolded log).
@@ -402,3 +413,35 @@ One clean review (a fresh agent, the code on main bdf17f1). Its findings and wha
 6. Second opinions on the two questions: agreed with both recommendations, and suggested draining a
    time jump's backlog before the player can act (the raised budget, 4.4). The owner then picked
    both recommendations.
+
+## A1 x A4: the warp catch-up and instant docks touch the same code
+
+Proposed 2026-12-19 by the route docs audit, not an owner ruling. Both plans change how a run is
+counted (`plan-route-warp-catch-up.md` R4, todo ROUTES-FINISH-1-0-6 A1 and A4), and neither plan
+says what the other does to it:
+
+- The closed form. Warp catch-up 4.1 takes the closed form (`PhaseAnchorUT + k * cadence + dock
+  phase`) only for a flat unit with no loiter cuts, and bisects every other unit (up to 60 steps a
+  window), counting on such units being few and their runs far apart (4.1, "Cost"). Instant docks
+  step 2 puts cuts on exactly the flat ground routes (the first cuts on the FlatInterval basis), so
+  after it every ground route with a middle stop leaves the closed form; at 100000x a 50 s route
+  owes about 33 windows a frame (warp catch-up 4.4), each one a bisection.
+- Folding. Warp catch-up 4.7 never folds the runs of a non-flat unit into a run-length row, the
+  storage its risk 4 exists for; after instant docks step 2 those ground routes stop folding.
+  Instant docks section 2 rule 4 (the computed wait can differ from run to run) also breaks the row's
+  "first instant + period" encoding of run instants.
+- Cursor resets. Warp catch-up 4.2 files every cursor reset as either a move of the anchor to the
+  press or a `CursorSeedPending` reset. Instant docks step 2's O8 re-baseline (existing routes
+  shorten at once, loop cursors re-baselined with no fire) is a new reset that keeps the anchor and
+  changes the cadence; unless it sets `CursorSeedPending`, the warp queue reads the shorter cadence's
+  cycle indices as an owed backlog on the first tick after the load (warp catch-up section 9,
+  findings 2 and 3).
+- The countdown. `RouteLoopClock.TryComputeSecondsToNextDockCrossing`, whose arithmetic warp
+  catch-up 4.1 reuses for the closed form, is on instant docks' 9.1 list of readers that refuse a
+  unit with cuts.
+
+Rule: whichever of the two lands second owns (a) the closed form for a unit with cuts, (b) folding
+of run rows on a unit with cuts, and (c) the O8 re-baseline filed under `CursorSeedPending`.
+Proposed order (`docs/dev/supply-routes-index.md` section "Build order"): warp catch-up steps 1 and
+2 before instant docks step 2, so instant docks adds one reset kind to a list the warp build has
+already audited.
