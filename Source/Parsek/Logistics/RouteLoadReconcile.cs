@@ -432,6 +432,8 @@ namespace Parsek.Logistics
 
                 kept.LastObservedLoopCycleIndex = saved.LastObservedLoopCycleIndex;
                 kept.WindowAnchorCycleIndex = saved.WindowAnchorCycleIndex;
+                // The save's warp catch-up seed request goes with the save's cursors.
+                kept.CursorSeedPending = saved.CursorSeedPending;
                 int stops = kept.Stops?.Count ?? 0;
                 for (int s = 0; s < stops; s++)
                 {

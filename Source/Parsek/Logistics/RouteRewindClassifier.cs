@@ -666,6 +666,7 @@ namespace Parsek.Logistics
             route.LastObservedLoopCycleIndex = -1;
             route.WindowAnchorCycleIndex = -1;
             route.ReaimWindowBasisEngaged = false;
+            route.CursorSeedPending = false;
             route.LoopAnchorUT = -1.0;
             route.CurrentCycleStartUT = null;
             route.CurrentSegmentIndex = -1;
