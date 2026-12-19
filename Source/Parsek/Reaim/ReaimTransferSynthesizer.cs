@@ -470,6 +470,29 @@ namespace Parsek.Reaim
             Vector3d departureOverrideVelUnswizzled = default(Vector3d),
             bool hasDepartureOverride = false)
         {
+            return TrySynthesizeTransfer(
+                launchBody, targetBody, departureUT, tofSeconds, prograde,
+                out transferOrbit, out soiEntryUT, out encounterBody, out failReason, out _,
+                departureOverridePosUnswizzled, departureOverrideVelUnswizzled, hasDepartureOverride);
+        }
+
+        /// <summary>
+        /// <see cref="TrySynthesizeTransfer(CelestialBody, CelestialBody, double, double, bool, out Orbit, out double, out CelestialBody, out string, Vector3d, Vector3d, bool)"/>,
+        /// also saying whether the returned conic is the tilt guard's RE-PINNED one
+        /// (<paramref name="tiltRepinned"/>: disposition Fire and the re-pinned conic met the
+        /// target, so it was kept). The orbit-arrival turn reads it: a window whose drawn transfer
+        /// is re-pinned flat is the one the tilt rule decides on (OrbitArrivalTurn).
+        /// </summary>
+        internal static bool TrySynthesizeTransfer(
+            CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
+            bool prograde,
+            out Orbit transferOrbit, out double soiEntryUT, out CelestialBody encounterBody,
+            out string failReason, out bool tiltRepinned,
+            Vector3d departureOverridePosUnswizzled = default(Vector3d),
+            Vector3d departureOverrideVelUnswizzled = default(Vector3d),
+            bool hasDepartureOverride = false)
+        {
+            tiltRepinned = false;
             transferOrbit = null;
             soiEntryUT = double.NaN;
             encounterBody = null;
@@ -743,6 +766,8 @@ namespace Parsek.Reaim
             {
                 transferOrbit = transfer;
                 encounterBody = targetBody;
+                tiltRepinned = disposition == TiltDisposition.Fire
+                    && next != EncounterMissDisposition.RetainUncorrected;
                 return true;
             }
 

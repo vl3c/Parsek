@@ -57,6 +57,19 @@ namespace Parsek.Reaim
         // arrivals, station docks, Drop mode, unsupported destinations, and declined trigger shapes.
         public bool ArrivalRestitchEligible;
 
+        // Orbit-arrival turn (todo REAIM-SOI-EDGE-ARRIVAL-JUMP): stamped by MissionLoopUnitBuilder
+        // when the transfer member's arrival STAYS IN ORBIT at the target and nothing else of the
+        // unit lives in the destination system after the arrival (OrbitArrivalTurn.DecideEligibility).
+        // When set, ReaimPlaybackResolver solves each window's heliocentric leg to the target's SOI
+        // shell and turns the recorded arrival chain about the target's spin axis to meet it.
+        // Separate from ArrivalRestitchEligible (that flag means "the descent trigger engaged").
+        // Default false => today's look (transfer to the target's centre, the jump at the seam).
+        public bool OrbitArrivalTurnEligible;
+
+        // The first failing eligibility reason when OrbitArrivalTurnEligible is false after the
+        // stamp ran (null when it never ran). Diagnostic only.
+        public string OrbitArrivalTurnDecline;
+
         internal static ReaimMissionPlan Unsupported(string launchBody, string reason)
         {
             return new ReaimMissionPlan { Supported = false, LaunchBody = launchBody, Reason = reason };
