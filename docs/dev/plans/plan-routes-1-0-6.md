@@ -85,7 +85,7 @@ resolve must be ignored, not reject the rendezvous.
 
 | Task | Content | Waits on | State |
 |---|---|---|---|
-| T2.0 | Plan rev 2 with the review's P1, P2 and step split; characterization cells (both LSD-5 shapes, destination docked earlier in the tree, a non-focus anchor that fails to resolve). Cloud work. | nothing | DONE on branch `claude/route-destination-lock-step0` (plan rev 2, `RouteDestinationLockTests` 7 cells green), not merged |
+| T2.0 | Plan rev 2 with the review's P1, P2 and step split; characterization cells (both LSD-5 shapes, destination docked earlier in the tree, a non-focus anchor that fails to resolve). Cloud work. | nothing | DONE on branch `claude/route-destination-lock-step0-r` (PR #3317) (plan rev 2, `RouteDestinationLockTests` 7 cells green), not merged |
 | T2.0c | Read the `_1815` `ExtractConstraints` reject reason in LSD-5's archived log (results archive on the owner's PC: a PC session, not a cloud agent). | a PC turn | not started |
 | T2.0b | A test-command seam that moves a non-active station, and LSD-5 re-aimed to use it (closes `LSD5-SEPRATRON-NO-PUSH`, unblocks B1 and B2). | nothing | not started |
 | T2.1a | Route names its destination to the backing mission (runtime fields, nothing saved); the extraction and the lock consider only that station; lock by dock UT including an in-tree destination; the reading and the hold on a moved destination. Check that W1's station-visit exclusion keys on the dock the lock chose (lock plan section 8). Fly the hold half of a new lane LSD-6 only: the timing half waits for T2.2, which replaces the fixed-cadence path. | W1 orbit-arrival PR merged (both edit `MissionLoopUnitBuilder.cs`); owner answers to Q1, Q2, Q4 | not started |
