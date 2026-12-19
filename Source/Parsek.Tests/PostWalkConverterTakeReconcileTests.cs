@@ -377,7 +377,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ComputeConverterScienceFold_NonScienceLeg_IsEmpty()
+        public void ComputeConverterFold_ScienceRowOnANonScienceLeg_IsEmpty()
         {
             var owner = LabCredit(LabUt, 12.5f, ScienceMethod.Transmitted);
             var leg = new PostWalkActionReconciler.PostWalkLeg
@@ -387,7 +387,7 @@ namespace Parsek.Tests
                 ReasonKey = "ScienceTransmission",
                 EventType = GameStateEventType.FundsChanged
             };
-            var fold = PostWalkActionReconciler.ComputeConverterScienceFold(
+            var fold = PostWalkActionReconciler.ComputeConverterFold(
                 owner, leg, LabUt - 0.1, LabUt + 0.1,
                 new List<GameAction> { ConverterTake(LabUt, 0.625f) },
                 new List<GameStateEvent> { ScienceEvent(LabUt, 0, 11.875, "ScienceTransmission") },

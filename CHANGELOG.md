@@ -75,6 +75,8 @@ Not released yet.
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
+- **No more "Kept your earned reputation" message for a tiny rounding difference** when a
+  flight is merged. (REP-CURVE-ROUNDING-LEAK-TOAST)
 - **A kerbal who stood still before boarding no longer stays reserved after the ship is recovered,**
   and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 
