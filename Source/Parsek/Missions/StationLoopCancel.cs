@@ -758,7 +758,10 @@ namespace Parsek
             unchecked { readingsEpoch++; }
         }
 
-        private static string FormatReading(in StationLockResult result)
+        // The reading tokens of a station loop / route reading line: lock=<State> alone when no
+        // live read ran, else the live fields and lock=<State> last (lock plan step 1b), so the
+        // lock state is in every reading line the lanes read.
+        internal static string FormatReading(in StationLockResult result)
         {
             var ic = CultureInfo.InvariantCulture;
             if (!result.LiveRead)
@@ -771,7 +774,8 @@ namespace Parsek
                 " speedDelta=" + (double.IsNaN(m.SpeedDeltaMetersPerSecond) || double.IsInfinity(m.SpeedDeltaMetersPerSecond) ? "n/a"
                     : StationOrbitMatch.FormatSpeed(m.SpeedDeltaMetersPerSecond) + "m/s") +
                 " speedLimit=" + StationOrbitMatch.FormatSpeed(StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond) + "m/s" +
-                " speedFrom=" + (result.HaveMeeting ? result.Meeting.VelocitySource.ToString() : "n/a");
+                " speedFrom=" + (result.HaveMeeting ? result.Meeting.VelocitySource.ToString() : "n/a") +
+                " lock=" + result.State.ToString();
         }
 
         private static string NameOr(string name, string fallback)

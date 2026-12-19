@@ -175,12 +175,45 @@ namespace Parsek.Tests
 
             Assert.Equal(0, set.Count);
             Assert.Contains(CancelLines(), l => l.Contains("Station loop seeded")
-                && l.Contains("cancelled=true") && l.Contains("class=" + kind) && l.Contains("reason='"));
+                && l.Contains("cancelled=true") && l.Contains("class=" + kind) && l.Contains("reason='")
+                && l.Contains(" lock=NotMatched"));
             string reason = StationLoopCancel.StandingReason("m1");
             Assert.NotNull(reason);
             Assert.StartsWith("Loop stopped: ", reason);
             // The first reading since the load seeds: no screen message.
             Assert.Empty(screenMessages);
+        }
+
+        // catches (lock plan step 1b): a reading line without the lock state. With no live read
+        // the line is the lock state alone; with one, the live fields come first and lock=<State>
+        // last, so a lane's `[^\r\n]*` patterns over the live fields still match.
+        [Fact]
+        public void FormatReading_EndsWithTheLockState()
+        {
+            var none = new StationLockResult { State = StationLockState.MultipleStations };
+            Assert.Equal("lock=MultipleStations", StationLoopCancel.FormatReading(none));
+
+            var live = new StationLockResult
+            {
+                State = StationLockState.Locked,
+                LiveRead = true,
+                Match = new StationOrbitMatchResult
+                {
+                    Class = StationOrbitClass.Match,
+                    MissDistanceMeters = 12.4,
+                    MoveLimitMeters = 504.0,
+                    Reason = "ok",
+                    SpeedDeltaMetersPerSecond = 0.0,
+                },
+            };
+            string text = StationLoopCancel.FormatReading(live);
+            Assert.StartsWith("class=Match miss=12m limit=504m reason='ok' speedDelta=", text);
+            Assert.Contains(" speedFrom=n/a lock=Locked", text);
+            Assert.EndsWith(" lock=Locked", text);
+
+            live.State = StationLockState.NotMatched;
+            live.Match.Class = StationOrbitClass.Moved;
+            Assert.EndsWith(" lock=NotMatched", StationLoopCancel.FormatReading(live));
         }
 
         // catches: the cancel being sticky (owner ruling Q2: the loop resumes by itself), or a

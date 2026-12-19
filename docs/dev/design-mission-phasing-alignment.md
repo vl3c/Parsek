@@ -739,7 +739,8 @@ at the recorded phase against a station that was no longer there.
 - **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
   after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
   `Station loop resumed:` once per change, with the class, miss, limit, reason and the speed
-  difference (`speedDelta=` / `speedLimit=` / `speedFrom=`, appended), rate-limited
+  difference (`speedDelta=` / `speedLimit=` / `speedFrom=`, appended) and the lock state
+  last (`lock=<State>`, also the whole reading when no live read ran), rate-limited
   over the same 10 s with the mission and the new state in the key (the Missions window rebuilds
   every frame, so a loaded station at the limit would otherwise log every frame; a real change
   still prints at once), and `Station loop screen message:` / `... suppressed` for the message.

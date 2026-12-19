@@ -138,7 +138,8 @@ namespace Parsek.Tests
             Assert.Equal(D.StationPid, reading.StationPid);
             Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
             Assert.True(RouteDispatchEvaluator.CheckEligibility(route, 1150.0, new EligibleEnv()).Eligible);
-            Assert.Contains(logLines, l => l.Contains("Station route reading seeded"));
+            Assert.Contains(logLines, l => l.Contains("Station route reading seeded")
+                && l.Contains("class=Match") && l.Contains(" lock=Locked -> the route runs"));
         }
 
         // catches: a station off its recorded orbit not reaching the route as EndpointLost, the

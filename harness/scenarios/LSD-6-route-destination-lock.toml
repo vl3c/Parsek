@@ -14,8 +14,8 @@ tier = "operator"
 # the sample), none measured yet.
 #
 # THE TIMING HALF (lock plan rev 4 step 3: `rung=1` on the ladder line, `station approach plan:
-# mode=TimingOnly station=2710513000`, a FIRED run on the window) and the ` lock=` field of the
-# reading line (step 1b) are NOT in this spec; they join it with their steps.
+# mode=TimingOnly station=2710513000`, a FIRED run on the window) is NOT in this spec; it joins
+# with its step. The reading lines end their tokens with ` lock=<State>` (step 1b).
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (RDK-0's `2026-12-18_2039` PASS, the host of
 # RDK-1). Station A (pid 2710512000) 150 Ore, Station B (pid 2710513000) 45 Ore, the tug 30
@@ -177,14 +177,14 @@ required = [
   # lock considers B only and reads it Locked from that dock.
   "BuildMission: id=[^ \\r\\n]+ tree=[0-9a-f]{32} [^\\r\\n]*originStation=2710512000 destinationStation=2710513000 destinationStop=0 dockUT=633\\.95[0-9]* ",
   "Route destination lock: mission='[^'\\r\\n]*' tree=[0-9a-f]{32} focus pid=2710513000 dockUT=633\\.95 ignoredAnchors=[0-9]+ unresolvedAnchors=0 ignoredDocks=0 lock=Locked source=(?:dock|relative) bp=[^ \\r\\n]+ meetingUT=[0-9.]+",
-  "Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]*-> the route runs",
+  "Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]* lock=Locked -> the route runs",
   # 3. THE HOLD: activated, seeded unheld before the move, Station B moved 20 km up by the seam,
   # the destination reading turns Moved, the paused message, the blocked crossing and its
   # history row at stop 0, and neither station's Ore moved.
   "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD6 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   "(?s)MISSIONMARK label=lsd6-active (?:(?!MISSIONMARK label=lsd6-move ).)*?Station route hold seeded: route='LSD6 Ore Run' id=[^ \\r\\n]+ held=false ",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?setvesselorbit applied: op=shift pid=2710513000 vessel='Station B' body=Kerbin ut=42[0-9]{2}\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=20000\\.0 dInc=0\\.000 smaBefore=6997[0-9]{2}\\.[0-9] smaAfter=7197[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.010[0-9]{3} peAfter=112[0-9]{3} apAfter=127[0-9]{3} posDelta=(?:19[7-9]|20[0-2])[0-9]{2}\\.[0-9] memory=new",
-  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=true class=Moved [^\\r\\n]*-> the route holds its runs and hides its ghost until the station matches again",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=true class=Moved [^\\r\\n]* lock=NotMatched -> the route holds its runs and hides its ghost until the station matches again",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ held text='Supply route LSD6 Ore Run paused: Station B (?:was moved off the orbit the route was recorded to\\. Put it back to resume deliveries|now passes the docking point at a different speed\\. Put it back on its recorded orbit to resume deliveries)\\.'",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED kind=EndpointLost reason=stop-0-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 - no run, holdRow=1, ",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?RouteHeld: route [^ \\r\\n]+ kind=EndpointLost detail=stop-0-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 cycle=cycle-[0-9]+ ut=[0-9.E+]+ - hold row written",
@@ -192,7 +192,7 @@ required = [
   # 4. THE RESUME: Station B back on its remembered orbit, the reading matches again, the
   # resumed message names it.
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?setvesselorbit applied: op=restore pid=2710513000 vessel='Station B' body=Kerbin ut=80[0-9]{2}\\.[0-9] [^\\r\\n]*smaAfter=6997[0-9]{2}\\.[0-9] [^\\r\\n]*memory=restored",
-  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]*-> the route runs",
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]* lock=Locked -> the route runs",
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ released text='Supply route LSD6 Ore Run resumed: Station B is back on its recorded orbit\\.'",
   # 5. THE RUN: at least one FIRED cycle after the restore, 45 Ore out of A into B, conserved.
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",

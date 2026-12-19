@@ -2,7 +2,8 @@
 
 Status 2026-12-19: rev 2, analysis and plan; step 0's characterization cells are merged (PR
 #3317); step 1a is BUILT on draft PR #3323, not merged, with the destination chosen as rev 4's R-4
-decides (the first station stop that is not the start station); rev 4 of this plan is on branch
+decides (the first station stop that is not the start station), and step 1b (the reading line's
+` lock=` field) in its own commit on the same PR; rev 4 of this plan is on branch
 `claude/route-destination-lock-plan-rev3b` (PR #3339). Rev 1 was read on branch `claude/project-thread-12v8z1` at 658937c15 (main
 12cd82b plus the route docs of PR #3313); rev 2 takes in the Fable review of 2026-12-19 (section 11
 lists every change) and was re-read on main 59c45e928, whose `Source/` is identical to 658937c15's,
