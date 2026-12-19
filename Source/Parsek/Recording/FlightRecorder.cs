@@ -168,6 +168,12 @@ namespace Parsek
         /// diff of one would be meaningless.
         /// </summary>
         private Dictionary<uint, int> evaThrustFrameCounts = new Dictionary<uint, int>();
+        /// <summary>
+        /// S4: the UT of the first thrusting frame of each pid's current run, the UT the debounced
+        /// <c>EvaJetpackThrustStarted</c> is stamped with. Same lifetime as
+        /// <see cref="evaThrustFrameCounts"/> and cleared with it.
+        /// </summary>
+        private Dictionary<uint, double> evaThrustRunStartUTs = new Dictionary<uint, double>();
         private HashSet<uint> lightsOn = new HashSet<uint>();
         private HashSet<uint> blinkingLights = new HashSet<uint>();
         private Dictionary<uint, float> lightBlinkRates = new Dictionary<uint, float>();
@@ -1993,6 +1999,7 @@ namespace Parsek
             // off-rails that its own frames never earned.
             thrustingJetpackParts.Clear();
             evaThrustFrameCounts.Clear();
+            evaThrustRunStartUTs.Clear();
             decoupledPartIds.Clear();
         }
 

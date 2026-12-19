@@ -1926,9 +1926,35 @@ namespace Parsek
 
         /// <summary>
         /// S4: the puff's steady emission rate. A jetpack has no throttle a player can set, so
-        /// there is one rate rather than a power curve.
+        /// there is one rate rather than a power curve. Raised from 45 (todo
+        /// GHOST-EVA-JETPACK-PUFFS-INVISIBLE): at 45/s a 0.1 s burst emitted about 5 faint dots,
+        /// invisible at a watch distance of 13 m.
         /// </summary>
-        internal const float EvaJetpackPlumeEmissionRate = 45f;
+        internal const float EvaJetpackPlumeEmissionRate = 120f;
+
+        /// <summary>
+        /// Particles emitted at once on every thrust START edge (<c>ParticleSystem.Emit</c>), so a
+        /// burst of a frame or two, or one whose Started and Stopped land in the same frame at
+        /// warp, still shows one puff. Stock's own jetpack FXGroups latch on for the frame the
+        /// input is held (<c>KerbalEVA.updateJetpackEffects</c>, every Update), so a stock tap
+        /// shows too.
+        /// </summary>
+        internal const int EvaJetpackPuffBurstCount = 8;
+
+        /// <summary>Start size of one puff particle, metres (was 0.18).</summary>
+        internal const float EvaJetpackPlumeStartSize = 0.35f;
+
+        /// <summary>Lifetime of one puff particle, seconds (was 0.35).</summary>
+        internal const float EvaJetpackPlumeLifetime = 0.5f;
+
+        /// <summary>Start alpha of one puff particle (was 0.45).</summary>
+        internal const float EvaJetpackPlumeStartAlpha = 0.7f;
+
+        /// <summary>
+        /// Particle cap: the steady rate times the lifetime (60) plus a burst's worth of room,
+        /// rounded up (was 60).
+        /// </summary>
+        internal const int EvaJetpackPlumeMaxParticles = 80;
 
         /// <summary>Pure: the vessel name a replayed flag is planted under.</summary>
         internal static string FlagVesselNameOf(FlagEvent evt)

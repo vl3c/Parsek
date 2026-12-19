@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -592,6 +593,140 @@ namespace Parsek.InGameTests
             finally
             {
                 DestroyBuild(ref build);
+            }
+        }
+
+        /// <summary>
+        /// The puff burst (todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE): a recorded jetpack burst is
+        /// often a few frames long, and at warp its Started and Stopped are applied in the SAME
+        /// frame, so a steady emission alone shows nothing (Play() followed by
+        /// Stop(StopEmitting) before the system simulates a step). Every thrust start edge now
+        /// also emits <see cref="GhostVisualBuilder.EvaJetpackPuffBurstCount"/> particles at once.
+        /// This cell applies Started and Stopped in one frame on an active kerbal ghost and asserts
+        /// live particles both right after the stop and on the next frame.
+        ///
+        /// It also logs the stock kerbalEVA prefab's own particle systems (start size, lifetime,
+        /// rate, cap), the values stock's jetpack FXGroups scale by visual power 0.2 to 0.9, so the
+        /// ghost puff can be compared with stock from a flight log; that line asserts nothing.
+        /// </summary>
+        [InGameTest(Category = "PartEventFidelity", Scene = GameScenes.FLIGHT,
+            Description = "A ghost EVA jetpack burst whose start and stop land in one frame still shows a puff")]
+        public IEnumerator EvaJetpackPuffBurstShowsASameFrameBurst()
+        {
+            GhostBuildResult build = null;
+            try
+            {
+                GhostPlaybackState state = null;
+                string usedPart = null;
+
+                foreach (string partName in CandidateKerbalParts())
+                {
+                    build = BuildGhost(partName, "parsektest-eva-puff", out state);
+                    if (build != null) { usedPart = partName; break; }
+                    DestroyBuild(ref build);
+                }
+
+                if (state == null)
+                {
+                    InGameAssert.Skip(
+                        "no loaded KerbalEVA prefab produced a ghost; needs a stock kerbalEVA part " +
+                        "for the plume to have a ghost root to parent itself to");
+                    yield break;
+                }
+
+                LogStockKerbalParticleSystems(usedPart);
+
+                // A shown ghost with its pack out, the way an in-range replay reaches a burst.
+                GhostPlaybackEngine.ActivateGhostVisualsIfNeededForTesting(state);
+                GhostPlaybackLogic.ApplyEvaState(state, PartEventType.EvaJetpackDeployed);
+
+                // THE CASE: start and stop in one frame (a short tap, or any burst at warp).
+                GhostPlaybackLogic.ApplyEvaState(state, PartEventType.EvaJetpackThrustStarted);
+                if (state.evaJetpackPlumeUnavailable)
+                {
+                    InGameAssert.Skip(
+                        "the additive particle shader (KSP/Particles/Additive) is unavailable in this " +
+                        "install, so no plume can be built; the burst gate is covered headless");
+                    yield break;
+                }
+                InGameAssert.IsTrue(state.evaJetpackPlumeInfo != null
+                        && state.evaJetpackPlumeInfo.particles != null,
+                    "S4: no plume was built on '" + usedPart + "' when the thrust started on an " +
+                    "active ghost with the pack out");
+                ParticleSystem ps = state.evaJetpackPlumeInfo.particles;
+                GhostPlaybackLogic.ApplyEvaState(state, PartEventType.EvaJetpackThrustStopped);
+
+                int afterStop = ps.particleCount;
+                InGameAssert.IsTrue(afterStop > 0,
+                    "S4: a burst whose Started and Stopped landed in one frame left no particles on '" +
+                    usedPart + "' - the thrust start edge should emit a puff burst of " +
+                    GhostVisualBuilder.EvaJetpackPuffBurstCount + " at once, which the " +
+                    "StopEmitting stop lets live out its lifetime");
+                InGameAssert.IsFalse(ps.isEmitting,
+                    "S4: the plume is still emitting after the burst stopped");
+
+                // One frame on (the puff lives EvaJetpackPlumeLifetime seconds, far longer than a frame).
+                yield return null;
+                int nextFrame = ps != null ? ps.particleCount : 0;
+                InGameAssert.IsTrue(nextFrame > 0,
+                    "S4: the same-frame burst's puff was gone one frame later on '" + usedPart +
+                    "' (particles=" + nextFrame + ", lifetime " +
+                    GhostVisualBuilder.EvaJetpackPlumeLifetime + " s)");
+
+                ParsekLog.Info("InGameTest",
+                    "S4 puff burst on '" + usedPart + "': afterStop=" + afterStop +
+                    " nextFrame=" + nextFrame + " burst=" + GhostVisualBuilder.EvaJetpackPuffBurstCount +
+                    " rate=" + GhostVisualBuilder.EvaJetpackPlumeEmissionRate +
+                    " size=" + GhostVisualBuilder.EvaJetpackPlumeStartSize +
+                    " lifetime=" + GhostVisualBuilder.EvaJetpackPlumeLifetime);
+            }
+            finally
+            {
+                DestroyBuild(ref build);
+            }
+        }
+
+        /// <summary>
+        /// Diagnostic only: one line per particle system on the stock kerbalEVA prefab (at most
+        /// 24, then a count), with the values stock's jetpack FXGroups scale. Never asserts.
+        /// </summary>
+        private static void LogStockKerbalParticleSystems(string partName)
+        {
+            try
+            {
+                AvailablePart info = PartLoader.getPartInfoByName(partName);
+                Part prefab = info != null ? info.partPrefab : null;
+                if (prefab == null)
+                {
+                    ParsekLog.Info("InGameTest", "S4 stock kerbal FX: no prefab for '" + partName + "'");
+                    return;
+                }
+
+                ParticleSystem[] systems = prefab.GetComponentsInChildren<ParticleSystem>(true);
+                int logged = 0;
+                for (int i = 0; i < systems.Length && logged < 24; i++)
+                {
+                    ParticleSystem sys = systems[i];
+                    if (sys == null) continue;
+                    ParticleSystem.MainModule main = sys.main;
+                    ParsekLog.Info("InGameTest",
+                        "S4 stock kerbal FX '" + partName + "' ps='" + sys.gameObject.name +
+                        "' parent='" + (sys.transform.parent != null ? sys.transform.parent.name : "") +
+                        "' size=" + main.startSize.constantMin + ".." + main.startSize.constantMax +
+                        " lifetime=" + main.startLifetime.constantMin + ".." + main.startLifetime.constantMax +
+                        " speed=" + main.startSpeed.constantMax +
+                        " rate=" + sys.emission.rateOverTime.constantMax +
+                        " max=" + main.maxParticles +
+                        " space=" + main.simulationSpace);
+                    logged++;
+                }
+                ParsekLog.Info("InGameTest",
+                    "S4 stock kerbal FX '" + partName + "': particleSystems=" + systems.Length +
+                    " logged=" + logged + " fxGroups=" + (prefab.fxGroups != null ? prefab.fxGroups.Count : 0));
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Info("InGameTest", "S4 stock kerbal FX read failed: " + ex.Message);
             }
         }
 

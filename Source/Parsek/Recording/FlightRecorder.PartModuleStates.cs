@@ -706,11 +706,22 @@ namespace Parsek
         /// <c>value = 1.0</c> on the start event says "full", and the plume needs no magnitude.
         ///
         /// Budget: 2 events per sustained thrust burst.
+        ///
+        /// THE START IS STAMPED AT THE RUN'S FIRST THRUSTING FRAME, not at the frame the debounce
+        /// confirms it (todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE). The debounce decides WHETHER a run
+        /// is a burst; it must not move WHEN the burst began. Stamping the confirming frame cut the
+        /// first ~0.16 s off every burst, so a player's 0.2 to 0.3 s tap replayed as a 16 to 108 ms
+        /// burst the ghost could not show. <paramref name="thrustRunStartUTs"/> holds the first
+        /// frame's UT from the 0 -> 1 count edge until the run ends (or is filtered). The backdated
+        /// event lands before events appended during the run's first frames, which is safe: every
+        /// stop, flush and append sorts the list stably by UT (<c>StableSortPartEventsByUT</c>), and
+        /// the run cannot predate the recording, because the counts and run starts are cleared at
+        /// every recording start, promotion and rails transition.
         /// </summary>
         internal static void ProcessEvaThrustDebounce(
             uint partPersistentId, string partName, bool thrusting, double ut,
-            Dictionary<uint, int> thrustFrameCounts, HashSet<uint> thrustingParts,
-            List<PartEvent> events)
+            Dictionary<uint, int> thrustFrameCounts, Dictionary<uint, double> thrustRunStartUTs,
+            HashSet<uint> thrustingParts, List<PartEvent> events)
         {
             if (thrusting)
             {
@@ -719,6 +730,15 @@ namespace Parsek
                 count++;
                 thrustFrameCounts[partPersistentId] = count;
 
+                double runStartUT;
+                if (count == 1 || !thrustRunStartUTs.TryGetValue(partPersistentId, out runStartUT))
+                {
+                    // The run's first frame (or a run whose start was never seen, which then starts
+                    // here rather than nowhere).
+                    runStartUT = ut;
+                    thrustRunStartUTs[partPersistentId] = ut;
+                }
+
                 // Only the frame that EXACTLY reaches the threshold emits. Past it there is nothing
                 // to say: unlike RCS there is no continuous power to re-report.
                 if (ShouldStartRcsRecording(count, RcsDebounceFrameThreshold)
@@ -726,7 +746,7 @@ namespace Parsek
                 {
                     events.Add(new PartEvent
                     {
-                        ut = ut,
+                        ut = runStartUT,
                         partPersistentId = partPersistentId,
                         eventType = PartEventType.EvaJetpackThrustStarted,
                         partName = partName,
@@ -741,6 +761,9 @@ namespace Parsek
                 return;
 
             thrustFrameCounts.Remove(partPersistentId);
+            // The run is over either way (a burst's end or a filtered micro-tap), so the next run
+            // is stamped at ITS first frame, never at this one's.
+            thrustRunStartUTs.Remove(partPersistentId);
             if (IsRcsRecordingSustained(held, RcsDebounceFrameThreshold))
             {
                 if (thrustingParts.Remove(partPersistentId))
@@ -812,7 +835,8 @@ namespace Parsek
                 reusableEventBuffer.Clear();
                 ProcessEvaThrustDebounce(
                     pid, partName, eva.JetpackIsThrusting, ut,
-                    evaThrustFrameCounts, thrustingJetpackParts, reusableEventBuffer);
+                    evaThrustFrameCounts, evaThrustRunStartUTs, thrustingJetpackParts,
+                    reusableEventBuffer);
                 for (int e = 0; e < reusableEventBuffer.Count; e++)
                 {
                     PartEvents.Add(reusableEventBuffer[e]);

@@ -601,14 +601,101 @@ namespace Parsek
         /// P8 step 1 outcome-reporting core. The only non-apply here is an event type
         /// the flag reducer does not model (a null state, or a member routed to this
         /// arm by mistake), which is exactly UnhandledEventType.
+        ///
+        /// <paramref name="allowTransientEffects"/>, <paramref name="eventUT"/> and
+        /// <paramref name="currentUT"/> are the part-event walk's own: they decide whether a thrust
+        /// start puffs (<see cref="TryClaimEvaJetpackPuffBurst"/>). A caller with no walk (NaN UTs)
+        /// is treated as a live event.
         /// </summary>
         internal static GhostPartEventOutcome ApplyEvaStateWithOutcome(
-            GhostPlaybackState state, PartEventType type)
+            GhostPlaybackState state, PartEventType type, bool allowTransientEffects = true,
+            double eventUT = double.NaN, double currentUT = double.NaN)
         {
-            if (!TryUpdateEvaFlags(state, type)) return GhostPartEventOutcome.UnhandledEventType;
-            ReconcileEvaJetpackPlume(state);
+            bool thrustStartEdge;
+            if (!TryUpdateEvaFlags(state, type, out thrustStartEdge))
+                return GhostPartEventOutcome.UnhandledEventType;
+            bool puffBurst = TryClaimEvaJetpackPuffBurst(
+                state, thrustStartEdge, allowTransientEffects, eventUT, currentUT);
+            ReconcileEvaJetpackPlume(state, puffBurst);
             return GhostPartEventOutcome.Applied;
         }
+
+        /// <summary>
+        /// How old (playback UT minus event UT, seconds) a thrust start may be and still puff.
+        /// A walk that consumes older events is catching up (a ghost built mid-flight, a loop
+        /// restart, a jump, a high-warp frame), and those starts are history.
+        /// </summary>
+        internal const double EvaJetpackPuffBurstMaxEventAgeSeconds = 1.0;
+
+        /// <summary>
+        /// The jetpack puff burst gate (todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE). A recorded burst
+        /// is often only a few frames long, and at warp its Started and Stopped land in the same
+        /// frame, so steady emission alone shows nothing: a thrust START puffs a burst of
+        /// <see cref="GhostVisualBuilder.EvaJetpackPuffBurstCount"/> particles at once.
+        ///
+        /// Pure. Yes only when every one holds:
+        /// <list type="bullet">
+        /// <item><description>the START EDGE (thrusting false -> true, from the event, never from
+        /// the per-frame self-heal), so a held burst puffs once;</description></item>
+        /// <item><description>the plume gate's own conditions (pack out, not ragdolled);</description></item>
+        /// <item><description>a walk that allows transient effects and a ghost whose FX are not
+        /// suppressed (warp-hidden or out of the FX zone);</description></item>
+        /// <item><description>a FRESH event, at most
+        /// <see cref="EvaJetpackPuffBurstMaxEventAgeSeconds"/> behind the playback UT, so a
+        /// catch-up walk does not stack every past burst into one fat puff;</description></item>
+        /// <item><description>no burst yet in this walk (<paramref name="lastBurstWalkUT"/> is the
+        /// playback UT of the walk that last puffed), so many starts consumed in one frame make
+        /// at most one puff.</description></item>
+        /// </list>
+        /// NaN UTs (no walk context) pass the freshness and once-per-walk checks.
+        /// </summary>
+        internal static bool ShouldEmitEvaJetpackPuffBurst(
+            bool thrustStartEdge, bool deployed, bool ragdoll, bool allowTransientEffects,
+            bool fxSuppressed, double eventUT, double currentUT, double lastBurstWalkUT)
+        {
+            if (!thrustStartEdge || !deployed || ragdoll) return false;
+            if (!allowTransientEffects || fxSuppressed) return false;
+            if (currentUT - eventUT > EvaJetpackPuffBurstMaxEventAgeSeconds) return false;
+            if (currentUT == lastBurstWalkUT) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Applies <see cref="ShouldEmitEvaJetpackPuffBurst"/> to the ghost's state and, on a yes,
+        /// claims the walk (stamps <c>evaJetpackPuffBurstWalkUT</c>), so a second start in the
+        /// same walk is refused. Pure over the state (no Unity), so headless-testable.
+        /// </summary>
+        internal static bool TryClaimEvaJetpackPuffBurst(
+            GhostPlaybackState state, bool thrustStartEdge, bool allowTransientEffects,
+            double eventUT, double currentUT)
+        {
+            if (state == null) return false;
+            bool yes = ShouldEmitEvaJetpackPuffBurst(
+                thrustStartEdge, state.evaJetpackDeployed, state.evaRagdoll, allowTransientEffects,
+                state.visualFxSuppressed, eventUT, currentUT, state.evaJetpackPuffBurstWalkUT);
+            if (thrustStartEdge && !yes)
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst-skipped",
+                    "EVA jetpack puff burst skipped (vessel='" + (state.vesselName ?? "unknown") +
+                    "' deployed=" + state.evaJetpackDeployed + " ragdoll=" + state.evaRagdoll +
+                    " transient=" + allowTransientEffects + " fxSuppressed=" + state.visualFxSuppressed +
+                    " age=" + (currentUT - eventUT).ToString("F2", CultureInfo.InvariantCulture) +
+                    " sameWalk=" + (currentUT == state.evaJetpackPuffBurstWalkUT) + ")", 5.0);
+            }
+            if (yes) state.evaJetpackPuffBurstWalkUT = currentUT;
+            return yes;
+        }
+
+        /// <summary>
+        /// Whether a wanted puff burst can be emitted after a reconcile that ended in
+        /// <paramref name="action"/>: only when the system exists and the ghost is active, i.e.
+        /// it was just started (Build / Play) or was already playing. A deferred, unavailable or
+        /// shut reconcile drops the burst: its moment is gone by the time the ghost shows.
+        /// </summary>
+        internal static bool CanEmitEvaJetpackPuffBurst(EvaPlumeReconcileAction action)
+            => action == EvaPlumeReconcileAction.Build
+                || action == EvaPlumeReconcileAction.Play
+                || action == EvaPlumeReconcileAction.AlreadyPlaying;
 
         /// <summary>
         /// S4: folds one EVA event into the three playback flags. Returns false for an event type
@@ -621,13 +708,29 @@ namespace Parsek
         /// </summary>
         internal static bool TryUpdateEvaFlags(GhostPlaybackState state, PartEventType type)
         {
+            bool thrustStartEdge;
+            return TryUpdateEvaFlags(state, type, out thrustStartEdge);
+        }
+
+        /// <summary>
+        /// The flag fold, also reporting the THRUST START EDGE: a ThrustStarted that found the
+        /// thrust flag false. A repeated ThrustStarted (a seed followed by the recorded start) is
+        /// not an edge, so it never asks for a second puff burst.
+        /// </summary>
+        internal static bool TryUpdateEvaFlags(
+            GhostPlaybackState state, PartEventType type, out bool thrustStartEdge)
+        {
+            thrustStartEdge = false;
             if (state == null) return false;
 
             switch (type)
             {
                 case PartEventType.EvaJetpackDeployed: state.evaJetpackDeployed = true; return true;
                 case PartEventType.EvaJetpackStowed: state.evaJetpackDeployed = false; return true;
-                case PartEventType.EvaJetpackThrustStarted: state.evaJetpackThrusting = true; return true;
+                case PartEventType.EvaJetpackThrustStarted:
+                    thrustStartEdge = !state.evaJetpackThrusting;
+                    state.evaJetpackThrusting = true;
+                    return true;
                 case PartEventType.EvaJetpackThrustStopped: state.evaJetpackThrusting = false; return true;
                 case PartEventType.EvaRagdollStarted: state.evaRagdoll = true; return true;
                 case PartEventType.EvaRagdollEnded: state.evaRagdoll = false; return true;
@@ -714,6 +817,19 @@ namespace Parsek
         /// </summary>
         internal static void ReconcileEvaJetpackPlume(GhostPlaybackState state)
         {
+            ReconcileEvaJetpackPlume(state, puffBurst: false);
+        }
+
+        /// <summary>
+        /// The reconcile, also emitting a puff burst when <paramref name="puffBurst"/> asks for one
+        /// and the action leaves a playing system on an active ghost
+        /// (<see cref="CanEmitEvaJetpackPuffBurst"/>). <c>ParticleSystem.Emit</c> places the
+        /// particles at once, so a burst whose Stopped arrives in the same frame still shows: the
+        /// Stop that follows is <c>StopEmitting</c>, which lets emitted particles live out their
+        /// lifetime.
+        /// </summary>
+        internal static void ReconcileEvaJetpackPlume(GhostPlaybackState state, bool puffBurst)
+        {
             if (state == null) return;
 
             bool wanted = ShouldEmitEvaJetpackPlume(
@@ -730,6 +846,42 @@ namespace Parsek
             EvaPlumeReconcileAction action = ClassifyEvaPlumeReconcile(
                 wanted, hasPlume, state.evaJetpackPlumeUnavailable, hierarchyActive, isPlaying);
 
+            ApplyEvaPlumeReconcileAction(state, action, ps);
+
+            if (!puffBurst) return;
+            if (ShouldSuppressVisualFx(ReadWarpRateForPuffBurst()))
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst-dropped",
+                    "EVA jetpack puff burst dropped (vessel='" + (state.vesselName ?? "unknown") +
+                    "' warp above the FX limit)", 5.0);
+                return;
+            }
+            if (!CanEmitEvaJetpackPuffBurst(action))
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst-dropped",
+                    "EVA jetpack puff burst dropped (vessel='" + (state.vesselName ?? "unknown") +
+                    "' action=" + action + ")", 5.0);
+                return;
+            }
+
+            ps = state.evaJetpackPlumeInfo != null ? state.evaJetpackPlumeInfo.particles : null;
+            if (ps == null) return;
+            ps.Emit(GhostVisualBuilder.EvaJetpackPuffBurstCount);
+            ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst",
+                "EVA jetpack puff burst (vessel='" + (state.vesselName ?? "unknown") +
+                "' count=" + GhostVisualBuilder.EvaJetpackPuffBurstCount +
+                " action=" + action + " particles=" + ps.particleCount + ")", 5.0);
+        }
+
+        // The live warp rate, behind NoInlining so the Unity read never inlines into a method a
+        // headless test reaches.
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ReadWarpRateForPuffBurst() => TimeWarp.CurrentRate;
+
+        private static void ApplyEvaPlumeReconcileAction(
+            GhostPlaybackState state, EvaPlumeReconcileAction action, ParticleSystem ps)
+        {
             switch (action)
             {
                 case EvaPlumeReconcileAction.None:

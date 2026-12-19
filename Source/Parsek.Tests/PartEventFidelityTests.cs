@@ -1008,13 +1008,14 @@ namespace Parsek.Tests
         private static List<PartEvent> RunThrustFrames(params bool[] thrustingPerFrame)
         {
             var counts = new Dictionary<uint, int>();
+            var runStarts = new Dictionary<uint, double>();
             var thrusting = new HashSet<uint>();
             var events = new List<PartEvent>();
             for (int i = 0; i < thrustingPerFrame.Length; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
                     KerbalPid, KerbalName, thrustingPerFrame[i], ut: 1000.0 + i,
-                    counts, thrusting, events);
+                    counts, runStarts, thrusting, events);
             }
             return events;
         }
@@ -1066,17 +1067,143 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheStartEventFiresOnTheThresholdFrame_AndCarriesValueOne()
+        public void TheStartEventFiresOnTheThresholdFrame_StampedAtTheRunsFirstFrame_AndCarriesValueOne()
         {
+            // GHOST-EVA-JETPACK-PUFFS-INVISIBLE: the debounce decides WHETHER a run is a burst,
+            // never WHEN it began. Stamped at the threshold frame, every burst lost its first
+            // threshold-1 frames (about 0.14 s at 50 Hz), so a short tap replayed as a few frames.
             int threshold = FlightRecorder.RcsDebounceFrameThreshold;
-            var events = RunThrustFrames(Frames(true, threshold));
+            Assert.Empty(RunThrustFrames(Frames(true, threshold - 1)));
 
+            var events = RunThrustFrames(Frames(true, threshold));
             PartEvent start = Assert.Single(events);
             Assert.Equal(PartEventType.EvaJetpackThrustStarted, start.eventType);
-            // The threshold frame's own UT: frames start at 1000 and the Nth frame is 1000+(N-1).
-            Assert.Equal(1000.0 + (threshold - 1), start.ut);
+            // The run's FIRST frame: frames start at 1000.
+            Assert.Equal(1000.0, start.ut);
             // Binary, not power-valued: a jetpack has no throttle a player can set.
             Assert.Equal(1f, start.value);
+        }
+
+        [Fact]
+        public void EvaThrustDebounce_StartStampedAtRunStart()
+        {
+            // The worked case: eight thrusting frames 0.02 s apart from ut 10.00, then the first
+            // idle frame at 10.30.
+            var counts = new Dictionary<uint, int>();
+            var runStarts = new Dictionary<uint, double>();
+            var thrusting = new HashSet<uint>();
+            var events = new List<PartEvent>();
+            for (int i = 0; i < 8; i++)
+            {
+                FlightRecorder.ProcessEvaThrustDebounce(
+                    KerbalPid, KerbalName, true, 10.00 + 0.02 * i,
+                    counts, runStarts, thrusting, events);
+            }
+            PartEvent start = Assert.Single(events);
+            Assert.Equal(PartEventType.EvaJetpackThrustStarted, start.eventType);
+            Assert.Equal(10.00, start.ut, 9);
+
+            FlightRecorder.ProcessEvaThrustDebounce(
+                KerbalPid, KerbalName, false, 10.30, counts, runStarts, thrusting, events);
+            Assert.Equal(2, events.Count);
+            Assert.Equal(PartEventType.EvaJetpackThrustStopped, events[1].eventType);
+            Assert.Equal(10.30, events[1].ut, 9);
+            Assert.Empty(runStarts);
+            Assert.Empty(counts);
+        }
+
+        [Fact]
+        public void EvaThrustDebounce_MicroTapStillFiltered_RunStartCleared()
+        {
+            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            var counts = new Dictionary<uint, int>();
+            var runStarts = new Dictionary<uint, double>();
+            var thrusting = new HashSet<uint>();
+            var events = new List<PartEvent>();
+
+            // A tap one frame short of the threshold, then idle: nothing, and no run start left.
+            for (int i = 0; i < threshold - 1; i++)
+            {
+                FlightRecorder.ProcessEvaThrustDebounce(
+                    KerbalPid, KerbalName, true, 100.0 + i, counts, runStarts, thrusting, events);
+            }
+            FlightRecorder.ProcessEvaThrustDebounce(
+                KerbalPid, KerbalName, false, 200.0, counts, runStarts, thrusting, events);
+            Assert.Empty(events);
+            Assert.Empty(runStarts);
+
+            // The next sustained run is stamped at ITS first frame, never at the tap's.
+            for (int i = 0; i < threshold + 2; i++)
+            {
+                FlightRecorder.ProcessEvaThrustDebounce(
+                    KerbalPid, KerbalName, true, 300.0 + i, counts, runStarts, thrusting, events);
+            }
+            Assert.Equal(300.0, Assert.Single(events).ut);
+        }
+
+        [Fact]
+        public void EvaThrustDebounce_ResetClearsRunStart_NoEventBeforeTheRecordingStart()
+        {
+            // A run already going when a recording starts (or is promoted, or comes off rails):
+            // the reset clears the frame counts AND the run starts, so the backdated start is the
+            // first frame the NEW recording polled, never a UT before its StartUT.
+            var counts = new Dictionary<uint, int>();
+            var runStarts = new Dictionary<uint, double>();
+            var thrusting = new HashSet<uint>();
+            var events = new List<PartEvent>();
+            for (int i = 0; i < 3; i++)
+            {
+                FlightRecorder.ProcessEvaThrustDebounce(
+                    KerbalPid, KerbalName, true, 50.0 + i, counts, runStarts, thrusting, events);
+            }
+            Assert.Equal(50.0, runStarts[KerbalPid]);
+
+            // The reset (ResetPartEventTrackingState / the rails transition), then the new
+            // recording polls from its StartUT on while the kerbal keeps thrusting.
+            counts.Clear();
+            runStarts.Clear();
+            const double recordingStartUT = 53.0;
+            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            for (int i = 0; i < threshold; i++)
+            {
+                FlightRecorder.ProcessEvaThrustDebounce(
+                    KerbalPid, KerbalName, true, recordingStartUT + i, counts, runStarts, thrusting,
+                    events);
+            }
+            PartEvent start = Assert.Single(events);
+            Assert.True(start.ut >= recordingStartUT,
+                "a backdated start (" + start.ut + ") precedes the recording start " + recordingStartUT);
+            Assert.Equal(recordingStartUT, start.ut);
+        }
+
+        [Fact]
+        public void EvaThrustDebounce_EveryResetSiteClearsTheRunStartsWithTheCounts()
+        {
+            // Source pin: every place that clears evaThrustFrameCounts (the recording / promotion
+            // reset and the rails transition) also clears evaThrustRunStartUTs, or a backdated
+            // start could land before its recording's StartUT.
+            foreach (string file in new[] { "FlightRecorder.cs", "FlightRecorder.PartEvents.cs" })
+            {
+                string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                    RepoRootForSource(), "Source", "Parsek", "Recording", file));
+                int counts = CountOccurrences(text, "evaThrustFrameCounts.Clear();");
+                int starts = CountOccurrences(text, "evaThrustRunStartUTs.Clear();");
+                Assert.True(counts > 0, file + " no longer clears the frame counts");
+                Assert.Equal(counts, starts);
+            }
+        }
+
+        private static int CountOccurrences(string text, string needle)
+        {
+            int n = 0, i = 0;
+            while ((i = text.IndexOf(needle, i, StringComparison.Ordinal)) >= 0) { n++; i += needle.Length; }
+            return n;
+        }
+
+        private static string RepoRootForSource()
+        {
+            return System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
         }
 
         [Fact]
@@ -1371,6 +1498,7 @@ namespace Parsek.Tests
             // terminal emit exists to prevent.
             int threshold = FlightRecorder.RcsDebounceFrameThreshold;
             var counts = new Dictionary<uint, int>();
+            var runStarts = new Dictionary<uint, double>();
             var thrusting = new HashSet<uint>();
             var partEvents = new List<PartEvent>();
 
@@ -1378,7 +1506,8 @@ namespace Parsek.Tests
             for (int i = 0; i < threshold + 5; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
-                    KerbalPid, KerbalName, true, ut: 1000.0 + i, counts, thrusting, partEvents);
+                    KerbalPid, KerbalName, true, ut: 1000.0 + i, counts, runStarts, thrusting,
+                    partEvents);
             }
             Assert.Single(partEvents);
             Assert.Equal(PartEventType.EvaJetpackThrustStarted, partEvents[0].eventType);
@@ -1403,10 +1532,11 @@ namespace Parsek.Tests
             for (int i = 0; i < 20; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
-                    KerbalPid, KerbalName, true, ut: 2100.0 + i, counts, thrusting, partEvents);
+                    KerbalPid, KerbalName, true, ut: 2100.0 + i, counts, runStarts, thrusting,
+                    partEvents);
             }
             FlightRecorder.ProcessEvaThrustDebounce(
-                KerbalPid, KerbalName, false, ut: 2200.0, counts, thrusting, partEvents);
+                KerbalPid, KerbalName, false, ut: 2200.0, counts, runStarts, thrusting, partEvents);
 
             // Exactly one close, at the REAL edge rather than the abandoned stop's UT.
             PartEvent stop = Assert.Single(
@@ -1435,6 +1565,172 @@ namespace Parsek.Tests
         // The plume reconcile classifier — added after the 2026-08-12 H37
         // measuring flight found the inactive-hierarchy no-op
         // ------------------------------------------------------------------
+
+        [Fact]
+        public void TryUpdateEvaFlags_ReportsThrustStartEdge()
+        {
+            var state = new GhostPlaybackState();
+            bool edge;
+
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(
+                state, PartEventType.EvaJetpackDeployed, out edge));
+            Assert.False(edge);
+
+            // false -> true is the edge.
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(
+                state, PartEventType.EvaJetpackThrustStarted, out edge));
+            Assert.True(edge);
+            Assert.True(state.evaJetpackThrusting);
+
+            // A repeated Started (a seed followed by the recorded start) is not an edge.
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(
+                state, PartEventType.EvaJetpackThrustStarted, out edge));
+            Assert.False(edge);
+
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(
+                state, PartEventType.EvaJetpackThrustStopped, out edge));
+            Assert.False(edge);
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(
+                state, PartEventType.EvaJetpackThrustStarted, out edge));
+            Assert.True(edge);
+
+            // A non-EVA type is unhandled and never an edge.
+            Assert.False(GhostPlaybackLogic.TryUpdateEvaFlags(
+                state, PartEventType.LightOn, out edge));
+            Assert.False(edge);
+            Assert.False(GhostPlaybackLogic.TryUpdateEvaFlags(
+                null, PartEventType.EvaJetpackThrustStarted, out edge));
+            Assert.False(edge);
+        }
+
+        [Theory]
+        // edge, deployed, ragdoll, transient, fxSuppressed, eventUT, currentUT, lastWalkUT -> burst
+        [InlineData(true, true, false, true, false, 100.0, 100.02, double.NaN, true)]
+        [InlineData(true, true, false, true, false, 100.0, 101.0, double.NaN, true)]   // 1 s old: still fresh
+        [InlineData(false, true, false, true, false, 100.0, 100.02, double.NaN, false)] // held burst: no edge
+        [InlineData(true, false, false, true, false, 100.0, 100.02, double.NaN, false)] // Started while stowed
+        [InlineData(true, true, true, true, false, 100.0, 100.02, double.NaN, false)]   // Started while ragdolled
+        [InlineData(true, true, false, false, false, 100.0, 100.02, double.NaN, false)] // catch-up walk
+        [InlineData(true, true, false, true, true, 100.0, 100.02, double.NaN, false)]   // FX suppressed (warp-hidden)
+        [InlineData(true, true, false, true, false, 100.0, 101.5, double.NaN, false)]   // stale: a jump or high warp
+        [InlineData(true, true, false, true, false, 100.0, 100.02, 100.02, false)]      // this walk already puffed
+        [InlineData(true, true, false, true, false, 100.0, 100.04, 100.02, true)]       // the next walk may
+        [InlineData(true, true, false, true, false, double.NaN, double.NaN, double.NaN, true)] // no walk context
+        public void ShouldEmitEvaJetpackPuffBurst_TruthTable(
+            bool edge, bool deployed, bool ragdoll, bool transient, bool fxSuppressed,
+            double eventUT, double currentUT, double lastWalkUT, bool expected)
+        {
+            Assert.Equal(expected, GhostPlaybackLogic.ShouldEmitEvaJetpackPuffBurst(
+                edge, deployed, ragdoll, transient, fxSuppressed, eventUT, currentUT, lastWalkUT));
+        }
+
+        [Fact]
+        public void TenStartStopPairsInOneWalk_PuffAtMostOnce()
+        {
+            // A high-warp frame (or a jump landing inside a busy EVA) consumes many bursts in one
+            // walk: one puff, not ten stacked into one fat cloud.
+            var state = new GhostPlaybackState();
+            GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackDeployed);
+            const double currentUT = 500.0;
+            int claims = 0;
+            for (int i = 0; i < 10; i++)
+            {
+                double ut = currentUT - 0.9 + i * 0.05;
+                bool edge;
+                GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStarted, out edge);
+                Assert.True(edge);
+                if (GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst(state, edge, true, ut, currentUT))
+                    claims++;
+                GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStopped);
+            }
+            Assert.Equal(1, claims);
+            Assert.Equal(currentUT, state.evaJetpackPuffBurstWalkUT);
+
+            // The next frame's walk may puff again.
+            bool nextEdge;
+            GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStarted, out nextEdge);
+            Assert.True(GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst(
+                state, nextEdge, true, currentUT + 0.01, currentUT + 0.02));
+        }
+
+        [Fact]
+        public void ACatchUpWalkOfOldBursts_NeverPuffs()
+        {
+            // A ghost built (or a loop restarted, or a jump landing) well after its bursts: every
+            // start is more than a second behind the playback UT.
+            var state = new GhostPlaybackState();
+            GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackDeployed);
+            const double currentUT = 900.0;
+            for (int i = 0; i < 10; i++)
+            {
+                bool edge;
+                GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStarted, out edge);
+                Assert.False(GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst(
+                    state, edge, true, 100.0 + i * 10.0, currentUT));
+                GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStopped);
+            }
+            Assert.True(double.IsNaN(state.evaJetpackPuffBurstWalkUT));
+        }
+
+        [Fact]
+        public void ALoopCycleResetClearsThePuffBurstWalk()
+        {
+            // Both the state's own clear and the loop cycle's flag reset.
+            foreach (string file in new[] { "GhostPlaybackState.cs", "GhostPlaybackLogic.Visibility.cs" })
+            {
+                string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                    RepoRootForSource(), "Source", "Parsek", "Ghost", file));
+                Assert.Contains("evaJetpackPuffBurstWalkUT = double.NaN;", text);
+            }
+        }
+
+        [Fact]
+        public void CanEmitEvaJetpackPuffBurst_OnlyWhenASystemIsPlayingOnAnActiveGhost()
+        {
+            Assert.True(GhostPlaybackLogic.CanEmitEvaJetpackPuffBurst(
+                GhostPlaybackLogic.EvaPlumeReconcileAction.Build));
+            Assert.True(GhostPlaybackLogic.CanEmitEvaJetpackPuffBurst(
+                GhostPlaybackLogic.EvaPlumeReconcileAction.Play));
+            Assert.True(GhostPlaybackLogic.CanEmitEvaJetpackPuffBurst(
+                GhostPlaybackLogic.EvaPlumeReconcileAction.AlreadyPlaying));
+            Assert.False(GhostPlaybackLogic.CanEmitEvaJetpackPuffBurst(
+                GhostPlaybackLogic.EvaPlumeReconcileAction.DeferInactiveHierarchy));
+            Assert.False(GhostPlaybackLogic.CanEmitEvaJetpackPuffBurst(
+                GhostPlaybackLogic.EvaPlumeReconcileAction.Unavailable));
+            Assert.False(GhostPlaybackLogic.CanEmitEvaJetpackPuffBurst(
+                GhostPlaybackLogic.EvaPlumeReconcileAction.None));
+            Assert.False(GhostPlaybackLogic.CanEmitEvaJetpackPuffBurst(
+                GhostPlaybackLogic.EvaPlumeReconcileAction.Stop));
+        }
+
+        [Fact]
+        public void EvaJetpackPlumeConstants_ArePinned()
+        {
+            // GHOST-EVA-JETPACK-PUFFS-INVISIBLE: the old puff (45/s, 0.18 m, 0.35 s, alpha 0.45)
+            // showed a 0.1 s burst as about 5 faint dots at 13 m. Changing these is a visual
+            // decision; re-check a watched EVA (lane EVA-17) when you do.
+            Assert.Equal(120f, GhostVisualBuilder.EvaJetpackPlumeEmissionRate);
+            Assert.Equal(8, GhostVisualBuilder.EvaJetpackPuffBurstCount);
+            Assert.Equal(0.35f, GhostVisualBuilder.EvaJetpackPlumeStartSize);
+            Assert.Equal(0.5f, GhostVisualBuilder.EvaJetpackPlumeLifetime);
+            Assert.Equal(0.7f, GhostVisualBuilder.EvaJetpackPlumeStartAlpha);
+            Assert.Equal(80, GhostVisualBuilder.EvaJetpackPlumeMaxParticles);
+            Assert.Equal(1.0, GhostPlaybackLogic.EvaJetpackPuffBurstMaxEventAgeSeconds);
+            // The cap holds the steady state (rate x lifetime) plus one burst.
+            Assert.True(GhostVisualBuilder.EvaJetpackPlumeMaxParticles >=
+                GhostVisualBuilder.EvaJetpackPlumeEmissionRate * GhostVisualBuilder.EvaJetpackPlumeLifetime
+                + GhostVisualBuilder.EvaJetpackPuffBurstCount);
+        }
+
+        [Fact]
+        public void ThePartEventWalkPassesItsTransientFlagAndUTsToTheEvaApplier()
+        {
+            // Source pin: the EVA arm of ApplyOnePartEvent hands on the walk's transient flag, the
+            // event's UT and the playback UT, which the puff burst's catch-up checks need.
+            string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackLogic.PartEvents.cs"));
+            Assert.Contains("state, evt.eventType, allowTransientEffects, evt.ut, currentUT)", text);
+        }
 
         [Fact]
         public void AnInactiveHierarchyDefersThePlumeRatherThanBuildingOrFailingIt()

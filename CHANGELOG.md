@@ -28,6 +28,8 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
+- **A ghost kerbal's jetpack now shows a clear puff for every burst,** short taps and warp
+  included. (GHOST-EVA-JETPACK-PUFFS-INVISIBLE)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)

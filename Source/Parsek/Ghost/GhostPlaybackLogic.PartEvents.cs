@@ -353,7 +353,8 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.Eva,
                         evt.partPersistentId,
-                        ApplyEvaStateWithOutcome(state, evt.eventType));
+                        ApplyEvaStateWithOutcome(
+                            state, evt.eventType, allowTransientEffects, evt.ut, currentUT));
                     break;
                 case PartEventType.ThermalAnimationHot:
                     tally.Record(
