@@ -31,7 +31,7 @@ route document and ruling is `docs/dev/supply-routes-index.md`.
 | Feature | What the player gets | Plan | Todo | State 2026-12-19 |
 |---|---|---|---|---|
 | F1 Warp catch-up | A warp or a Parsek time jump delivers every run that came due | `plan-route-warp-catch-up.md` rev 2 | A1, C1, C2 | step 1 built, not merged |
-| F2 Destination lock | A two-station route is timed to its destination and closes on the live station | `plan-route-destination-lock.md` rev 1 | C3, A3 | planned, Fable-reviewed, owner questions open |
+| F2 Destination lock | A two-station route is timed to its destination and closes on the live station | `plan-route-destination-lock.md` rev 2 | C3, A3 | planned, Fable-reviewed, owner questions open |
 | F3 Instant docks and waiting cuts | Docked waits leave a route's run; orbit waits cut in whole station orbits | `plan-route-instant-docks.md` rev 2 | A4, C5 (first half), `ROUTE-DOCKED-TIME-IN-RUN` | step 1a on an unmerged branch |
 | F4 Trim follow-ups | A flight that qualifies only once trimmed is offered as a route | none yet (task T4.2 writes it) | C5 (second half), D1, D3, D5 | not started |
 | F5 Proving lanes | Every route feature flown green in a real game | this page, section 7 | B1 to B13, A2, A3, C6 | partly green |
@@ -85,7 +85,7 @@ resolve must be ignored, not reject the rendezvous.
 
 | Task | Content | Waits on | State |
 |---|---|---|---|
-| T2.0 | Plan rev 2 with the review's P1, P2 and step split; characterization cells (both LSD-5 shapes, destination docked earlier in the tree, a non-focus anchor that fails to resolve). Cloud work. | nothing | not started |
+| T2.0 | Plan rev 2 with the review's P1, P2 and step split; characterization cells (both LSD-5 shapes, destination docked earlier in the tree, a non-focus anchor that fails to resolve). Cloud work. | nothing | DONE on branch `claude/route-destination-lock-step0-r` (PR #3317) (plan rev 2, `RouteDestinationLockTests` 7 cells green), not merged |
 | T2.0c | Read the `_1815` `ExtractConstraints` reject reason in LSD-5's archived log (results archive on the owner's PC: a PC session, not a cloud agent). | a PC turn | not started |
 | T2.0b | A test-command seam that moves a non-active station, and LSD-5 re-aimed to use it (closes `LSD5-SEPRATRON-NO-PUSH`, unblocks B1 and B2). | nothing | not started |
 | T2.1a | Route names its destination to the backing mission (runtime fields, nothing saved); the extraction and the lock consider only that station; lock by dock UT including an in-tree destination; the reading and the hold on a moved destination. Check that W1's station-visit exclusion keys on the dock the lock chose (lock plan section 8). Fly the hold half of a new lane LSD-6 only: the timing half waits for T2.2, which replaces the fixed-cadence path. | W1 orbit-arrival PR merged (both edit `MissionLoopUnitBuilder.cs`); owner answers to Q1, Q2, Q4 | not started |
