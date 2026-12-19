@@ -18,7 +18,7 @@ namespace Parsek.InGameTests
     /// CompletedCycles bump); these tests pin the part only live KSP can
     /// exercise: a 2-window DELIVERY route firing BOTH deliveries through the
     /// production <see cref="RouteOrchestrator.Tick(double)"/> -&gt;
-    /// <see cref="RouteOrchestrator.ProcessMultiStopCrossings"/> path against
+    /// <c>RouteOrchestrator.FlyMultiStopWindow</c> path against
     /// LIVE endpoint vessels (loaded <c>PartResource.amount</c> AND unloaded
     /// <c>ProtoPartResourceSnapshot.amount</c> writes), and a real
     /// <see cref="GamePersistence.SaveGame"/> round-trip mid-cycle proving the
@@ -44,7 +44,7 @@ namespace Parsek.InGameTests
     /// == span, anchor == spanStart; dock A at loop UT 1500, dock B (the LAST
     /// dock) at loop UT 2500. A single tick at UT 2500 reaches BOTH dock phases
     /// for cycle 0 (each stop's LastFiredCycleIndex starts at -1), so
-    /// ProcessMultiStopCrossings fires window A then window B under ONE cycleId
+    /// FlyMultiStopWindow fires window A then window B under ONE cycleId
     /// and bumps CompletedCycles exactly once (loopUT &gt;= maxDockUT). The
     /// partial-resume test ticks at 1500 first (only window A reached), saves,
     /// reloads the route from the .sfs, then ticks at 2500 for window B.</para>
@@ -96,7 +96,7 @@ namespace Parsek.InGameTests
             AllowBatchExecution = false,
             RestoreBatchFlightBaselineAfterExecution = true,
             BatchSkipReason = IsolatedOnlyBatchSkipReason,
-            Description = "A 2-stop DELIVERY route crossing through RouteOrchestrator.Tick (ProcessMultiStopCrossings) fires delivery at BOTH recorded dock phases in one pass onto the LOADED active vessel: the destination LiquidFuel tank rises by the SUM of both window manifests, TWO RouteCargoDelivered ledger rows (one per stopIndex) plus the single RouteDispatched row land, and CompletedCycles bumps exactly once")]
+            Description = "A 2-stop DELIVERY route crossing through RouteOrchestrator.Tick (FlyMultiStopWindow) fires delivery at BOTH recorded dock phases in one pass onto the LOADED active vessel: the destination LiquidFuel tank rises by the SUM of both window manifests, TWO RouteCargoDelivered ledger rows (one per stopIndex) plus the single RouteDispatched row land, and CompletedCycles bumps exactly once")]
         public IEnumerator MultiStop_LoadedEndpoint_DeliversAtBothDocks()
         {
             // Post-restore unpack wait (yields BEFORE any seam/mutation).
@@ -497,7 +497,7 @@ namespace Parsek.InGameTests
 
                 // ---- TICK 2: reach dock B (UT 2500). Window 1 fires and COMPLETES
                 //      the same cycle exactly once. Window 0 must NOT re-fire. ----
-                RouteOrchestrator.Tick(TickUtBothDocks);
+                RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(TickUtBothDocks);
 
                 InGameAssert.IsTrue(RouteStore.TryGetRoute(routeId, out Route afterTick2),
                     "Route disappeared after the resume tick");
@@ -635,7 +635,7 @@ namespace Parsek.InGameTests
                     $"dockA={DockUtA.ToString("R", IC)} dockB={DockUtB.ToString("R", IC)} tickUT={tickUT.ToString("R", IC)}");
 
                 // ACT - one production no-env tick through the multi-stop loop branch.
-                RouteOrchestrator.Tick(tickUT);
+                RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(tickUT);
 
                 assertions(capturedLog);
             }

@@ -11,7 +11,7 @@ namespace Parsek.Tests.Logistics
     /// <summary>
     /// M4b Phase B3 (plan D10/D11 / OQ7): pins the per-window SOURCE-DEBIT firing +
     /// the reserve / debit / release ESCROW lifecycle on the REAL
-    /// <see cref="RouteOrchestrator.ProcessMultiStopCrossings"/> /
+    /// <c>RouteOrchestrator.FlyMultiStopWindow</c> /
     /// <see cref="RouteOrchestrator.EmitPickupHalf"/> path (through the production
     /// <see cref="RouteOrchestrator.Tick(double, IRouteRuntimeEnvironment)"/>), using the
     /// A3 <see cref="RouteOrchestrator.PickupDebitApplierForTesting"/> seam to verify

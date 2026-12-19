@@ -29,7 +29,7 @@ namespace Parsek.InGameTests
     /// NON-member (the route ghost retires at the dock). Part (c) then fires TWO
     /// consecutive delivery cycles through the LIVE
     /// <see cref="RouteOrchestrator.Tick(double)"/> path (the real
-    /// <c>ProcessLoopRoute</c> -> <c>EmitLoopCycle</c> -> live <c>ApplyDelivery</c>
+    /// <c>the loop-route run queue</c> -> <c>EmitLoopCycle</c> -> live <c>ApplyDelivery</c>
     /// writer) and asserts the delivery-to-delivery gap == <c>DispatchInterval</c>,
     /// that each cycle delivered EXACTLY once (the destination LiquidFuel tank rose
     /// by the manifest amount each cycle), and that each cycle wrote the dispatch
@@ -370,7 +370,7 @@ namespace Parsek.InGameTests
                 // No frame may pass between the two synthetic-UT ticks and their
                 // asserts: ParsekScenario.Update ticks every route at the LIVE UT once
                 // per second of game time, and a live tick on this Active route reads
-                // a warp jump against the seam's 1000 s clock, fires once and snaps
+                // the seam's 1000 s clock as many owed runs and flies them, moving
                 // LastObservedLoopCycleIndex far past cycle 1 (H40 2026-10-24_0045).
                 // Tick and the loaded-tank delivery are synchronous.
                 RouteOrchestrator.Tick(tick0UT);

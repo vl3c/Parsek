@@ -98,6 +98,8 @@ Not released yet.
 
 ### Supply routes
 
+- **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
+  each delivering or held as it would have been at its own time, not only the last one.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
