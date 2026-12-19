@@ -66,7 +66,6 @@ namespace Parsek
         internal static Func<string> CoalesceRefusalForTesting;
 
         internal static bool IsOpen => depth > 0;
-        internal static int Depth => depth;
         internal static bool HasPending => pending;
         internal static int PendingAbsorbedCount => absorbedCount;
 
@@ -108,7 +107,7 @@ namespace Parsek
 
             string closedSite = openSite ?? "(none)";
             openSite = null;
-            if (!pending)
+            if (!HasPending)
             {
                 ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                     "Live-event recalc batch closed: site={0} absorbed=0 (no recalculation owed)",
@@ -128,7 +127,7 @@ namespace Parsek
         internal static bool TryAbsorb(
             double eventUT, string reason, bool clockAdvance, Func<string> describeRefusal)
         {
-            if (depth == 0 || draining || clockAdvance)
+            if (!IsOpen || draining || clockAdvance)
                 return false;
 
             string refusal = ResolveCoalesceRefusal(describeRefusal);
@@ -142,7 +141,7 @@ namespace Parsek
                 return false;
             }
 
-            if (!pending)
+            if (!HasPending)
             {
                 ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                     "Live-event recalc deferred to the end of the batch: site={0} firstReason={1} " +
@@ -185,7 +184,7 @@ namespace Parsek
         {
             double ut = pendingEventUT;
             string reason = pendingReason;
-            int absorbed = absorbedCount;
+            int absorbed = PendingAbsorbedCount;
             string byReason = FormatAbsorbedByReason();
             pending = false;
             pendingEventUT = 0.0;
