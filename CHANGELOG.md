@@ -83,6 +83,8 @@ Not released yet.
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
+- **A route between two orbiting stations now pauses when its destination station is moved,**
+  and runs again when the station is back on its orbit.
 
 ### Performance
 
