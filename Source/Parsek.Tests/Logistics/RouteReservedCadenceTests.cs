@@ -35,6 +35,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             GhostPlaybackLogic.ResetForTesting();
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;
@@ -175,6 +176,10 @@ namespace Parsek.Tests.Logistics
             .Where(e => e.Type == RouteEventType.RouteCargoDelivered)
             .Select(e => e.UT).ToList();
 
+        private static List<double> DeliveryRunUTs() => RouteEventLog.Events
+            .Where(e => e.Type == RouteEventType.RouteCargoDelivered)
+            .Select(e => e.RunUT).ToList();
+
         private int ClockLines() => logLines.Count(l =>
             l.Contains("[Route]") && l.Contains("Route cursor clock:") && l.Contains("[INFO]"));
 
@@ -263,16 +268,22 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: a warp jump over several reserved cycles right after the load firing nothing
-        // (cursor read on the wrong clock) or more than once (the flat warp rule fires once).
+        // (cursor read on the wrong clock) or owing the wrong runs. Warp catch-up (owner ruling
+        // 2026-12-16) delivers every run that was due: converted cursor 5, so docks 6, 7 and 8,
+        // each row stamped with its own run instant, in order.
         [Fact]
-        public void WarpJump_AfterConversion_FiresOnce_AndSnaps()
+        public void WarpJump_AfterConversion_DeliversEveryDueRun_InOrder()
         {
             Route route = LoopRoute(cursor: 10);
             RouteStore.AddRoute(route);
             Install(ReservedFlatUnit());
 
             RouteOrchestrator.Tick(6400.0, new EligibleEnv()); // cycle 9 relaunch, dock cycle 8
-            Assert.Equal(new[] { 6400.0 }, DeliveryUTs());
+            Assert.Equal(new[] { 6400.0, 6400.0, 6400.0 }, DeliveryUTs());
+            List<double> runs = DeliveryRunUTs();
+            Assert.Equal(3, runs.Count);
+            Assert.True(runs[0] < runs[1] && runs[1] < runs[2] && runs[2] <= 6400.0,
+                "run instants " + string.Join(",", runs));
             Assert.Equal(8L, route.LastObservedLoopCycleIndex);
         }
 
