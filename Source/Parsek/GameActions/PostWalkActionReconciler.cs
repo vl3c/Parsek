@@ -639,10 +639,15 @@ namespace Parsek
         /// pending credit exists, it was measured at a clock inside the comparison's
         /// observed window (padded by the KSC coalesce epsilon, the window the pending
         /// figure itself is read over), and it covers the surplus within the tolerance.
-        /// A shortfall, a surplus larger than the pending credit, or a pending credit at
-        /// another clock is not covered and stays a mismatch.
+        /// Only a comparison keyed by a subject reason (ScienceTransmission,
+        /// VesselRecovery: <see cref="GameStateRecorder.IsScienceSubjectReasonKey"/>, the
+        /// keys the pending figure sums) can be covered; a milestone or contract science
+        /// surplus at the same clock is not that credit. A shortfall, a surplus larger than
+        /// the pending credit, or a pending credit at another clock is not covered and stays
+        /// a mismatch.
         /// </summary>
         internal static bool IsSurplusCoveredByPendingScienceCredit(
+            string reasonKey,
             double expected,
             double observed,
             double tolerance,
@@ -651,6 +656,7 @@ namespace Parsek
             double windowStartUt,
             double windowEndUt)
         {
+            if (!GameStateRecorder.IsScienceSubjectReasonKey(reasonKey)) return false;
             double surplus = observed - expected;
             if (!(surplus > tolerance)) return false;
             if (!(pendingCredit > 0.0)) return false;
@@ -1382,11 +1388,12 @@ namespace Parsek
             // the same in-flight credit, not a mismatch. The next recalc compares it.
             if (pendingScience != null
                 && leg.EventType == GameStateEventType.ScienceChanged
+                && GameStateRecorder.IsScienceSubjectReasonKey(leg.ReasonKey)
                 && observed - aggregate.Expected > tolerance)
             {
                 pendingScience.Resolve();
                 if (IsSurplusCoveredByPendingScienceCredit(
-                        aggregate.Expected, observed, tolerance,
+                        leg.ReasonKey, aggregate.Expected, observed, tolerance,
                         pendingScience.Remaining, pendingScience.NowUt,
                         observedWindowStartUt, observedWindowEndUt))
                 {

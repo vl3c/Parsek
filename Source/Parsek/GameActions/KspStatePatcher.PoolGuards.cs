@@ -605,10 +605,14 @@ namespace Parsek
 
         /// <summary>
         /// The most a reputation leak may be and still read as curve rounding, whatever the
-        /// slope bound allows: under the smallest reputation row a missing channel has left
-        /// in play (a Fundraising Campaign debit, 0.25), so a missing row of that size still
-        /// warns. The measured curve-rounding leak (Duna 4 recovery, 2026-12-19) was 0.0346
-        /// against a slope bound of 0.187.
+        /// slope bound allows. It bounds the message, not the result: the leak is kept as an
+        /// adjustment row whatever its size, so the reputation written never depends on it.
+        /// What it decides is only how a leak is reported, and it is not a floor under every
+        /// real channel: a converter debit scales with its award and a curve-shrunk award at
+        /// high reputation can be under 0.2, so a real unmodelled change that small, inside
+        /// the slope bound, now logs an Info line instead of the Warn and the message. The
+        /// measured curve-rounding leak (Duna 4 commit, 2026-12-19) was 0.0346 against a
+        /// slope bound of 0.187.
         /// </summary>
         internal const double ReputationCurveRoundingCap = 0.2;
 

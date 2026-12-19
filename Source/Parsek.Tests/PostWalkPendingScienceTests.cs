@@ -246,14 +246,69 @@ namespace Parsek.Tests
             double expected, double observed, double pending, double nowUt, bool covered)
         {
             Assert.Equal(covered, PostWalkActionReconciler.IsSurplusCoveredByPendingScienceCredit(
-                expected, observed, 0.1, pending, nowUt, 994.0, 1006.0));
+                "VesselRecovery", expected, observed, 0.1, pending, nowUt, 994.0, 1006.0));
         }
 
         [Fact]
         public void IsSurplusCoveredByPendingScienceCredit_NaNClock_IsNotCovered()
         {
             Assert.False(PostWalkActionReconciler.IsSurplusCoveredByPendingScienceCredit(
-                10.0, 25.0, 0.1, 15.0, double.NaN, 994.0, 1006.0));
+                "VesselRecovery", 10.0, 25.0, 0.1, 15.0, double.NaN, 994.0, 1006.0));
+        }
+
+        [Theory]
+        [InlineData("VesselRecovery", true)]
+        [InlineData("ScienceTransmission", true)]
+        [InlineData("Progression", false)]
+        [InlineData("ContractReward", false)]
+        [InlineData(null, false)]
+        public void IsSurplusCoveredByPendingScienceCredit_OnlySubjectReasonKeys(string key, bool covered)
+        {
+            Assert.Equal(covered, PostWalkActionReconciler.IsSurplusCoveredByPendingScienceCredit(
+                key, 10.0, 25.0, 0.1, 15.0, 1000.0, 994.0, 1006.0));
+        }
+
+        [Fact]
+        public void MilestoneScienceSurplusAtThePendingClock_StillReports()
+        {
+            // A recovery's subject credit is pending at this clock, but the surplus sits on a
+            // milestone's Progression comparison: that is not the pending credit, so it reports.
+            var events = new List<GameStateEvent>
+            {
+                new GameStateEvent
+                {
+                    ut = RecoveryUt,
+                    eventType = GameStateEventType.ScienceChanged,
+                    key = "Progression",
+                    valueBefore = 100.0,
+                    valueAfter = 121.0,
+                    recordingId = ""
+                }
+            };
+            var actions = new List<GameAction>
+            {
+                new GameAction
+                {
+                    UT = RecoveryUt,
+                    Type = GameActionType.MilestoneAchievement,
+                    MilestoneId = "Duna/Landing",
+                    Effective = true,
+                    MilestoneScienceAwarded = 6f
+                }
+            };
+            int reads = 0;
+
+            PostWalkActionReconciler.ReconcilePostWalk(events, actions, null,
+                () => { reads++; return new PostWalkActionReconciler.PendingScienceCredit(15.0, RecoveryUt); });
+
+            Assert.Equal(0, reads);
+            Assert.Contains(logLines, l => l.Contains("[WARN]")
+                && l.Contains("Earnings reconciliation (post-walk, sci): MilestoneAchievement")
+                && l.Contains("expected=6.0, observed=21.0")
+                && l.Contains("post-walk delta mismatch"));
+            string summary = SummaryLine();
+            Assert.Contains("mismatches(funds/rep/sci)=0/0/1", summary);
+            Assert.Contains("pendingSci=0", summary);
         }
     }
 }
