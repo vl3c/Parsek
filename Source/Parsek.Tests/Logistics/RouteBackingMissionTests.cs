@@ -1110,7 +1110,8 @@ namespace Parsek.Tests.Logistics
                 l.Contains("ComputeAutoExcludedNewIntervalKeys") &&
                 l.Contains("startTrimAdded=0"));
         }
-            // -----------------------------------------------------------------
+
+        // -----------------------------------------------------------------
         // The destination station (todo ROUTES-FINISH-1-0-6 C3)
         // -----------------------------------------------------------------
 

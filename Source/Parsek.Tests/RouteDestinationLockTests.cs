@@ -796,6 +796,176 @@ namespace Parsek.Tests
             }
         }
 
+        // ---- A cross-parent route keeps today's extraction and lock ------------------------
+
+        private const uint KerbinStationPid = 5151u;
+        private const uint DunaStationPid = 6262u;
+        private const double DunaDockUT = 2200.0;
+
+        // Kerbin and Duna around the Sun (Duna is not a child of Kerbin), the Kerbin station in
+        // a closed Kerbin orbit, the Duna station in a closed Duna orbit, and no live station
+        // geometry (a read finds no vessel).
+        private sealed class CrossParentBodies : IBodyInfo, IStationGeometrySource
+        {
+            public double RotationPeriod(string b) => b == "Kerbin" ? 21549.425 : b == "Duna" ? 65517.86 : double.NaN;
+            public double OrbitPeriod(string b) => b == "Kerbin" ? 9203544.6 : b == "Duna" ? 17315400.0 : double.NaN;
+            public string ReferenceBodyName(string b) => b == "Kerbin" || b == "Duna" ? "Sun" : null;
+            public double SoiRadius(string b) => b == "Kerbin" ? 84159286.0 : b == "Duna" ? 47921949.0 : double.NaN;
+            public double OrbitalVelocity(string b) => b == "Kerbin" ? 9284.5 : b == "Duna" ? 7915.0 : double.NaN;
+            public double GravParameter(string b) => b == "Kerbin" ? StationMeetingPointTests.KerbinMu : double.NaN;
+            public double Radius(string b) => StationMeetingPointTests.KerbinRadius;
+
+            public bool TryGetVesselOrbit(uint pid, string g, out double p, out string body)
+            {
+                p = pid == KerbinStationPid ? 2000.0 : pid == DunaStationPid ? 3000.0 : double.NaN;
+                body = pid == KerbinStationPid ? "Kerbin" : pid == DunaStationPid ? "Duna" : null;
+                return body != null;
+            }
+
+            public TrajectoryMath.BoundaryFrame.BodyRotation? BodyRotationOf(string bodyName) => StationMeetingPointTests.Bodies(bodyName);
+            public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid) => default(StationLiveOrbit);
+        }
+
+        private static Recording CrossParentLeg(string id, double start, double end, string body,
+            SegmentEnvironment env, ReferenceFrame frame)
+        {
+            var rec = new Recording
+            {
+                RecordingId = id, VesselName = "Tug", IsDebris = false, ChainId = "C",
+                ExplicitStartUT = start, ExplicitEndUT = end, StartBodyName = body, SegmentBodyName = body,
+            };
+            var seg = new OrbitSegment { startUT = start, endUT = end, bodyName = body, semiMajorAxis = 700000 };
+            if (frame == ReferenceFrame.OrbitalCheckpoint)
+                rec.OrbitSegments.Add(seg);
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = env, referenceFrame = frame,
+                source = frame == ReferenceFrame.OrbitalCheckpoint ? TrackSectionSource.Checkpoint : TrackSectionSource.Active,
+                startUT = start, endUT = end,
+                frames = frame == ReferenceFrame.OrbitalCheckpoint
+                    ? new List<TrajectoryPoint>()
+                    : new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = start, bodyName = body, rotation = UnityEngine.Quaternion.identity },
+                        new TrajectoryPoint { ut = end, bodyName = body, rotation = UnityEngine.Quaternion.identity },
+                    },
+                checkpoints = frame == ReferenceFrame.OrbitalCheckpoint
+                    ? new List<OrbitSegment> { seg }
+                    : new List<OrbitSegment>(),
+            });
+            return rec;
+        }
+
+        // A two-station route from a Kerbin station to a Duna station (the `_1933` shape across
+        // parents): the tug's Kerbin leg is anchored to the Kerbin station only (it undocks from
+        // it), the transfer reaches Duna, and the Duna leg docks with the Duna station at 2200,
+        // which no recording of the tree claims (the merged child carries the station's pid).
+        private static RecordingTree CrossParentRouteTree(out List<Recording> committed)
+        {
+            Recording ascent = CrossParentLeg("s", 1000, 1100, "Kerbin", SegmentEnvironment.Atmospheric, ReferenceFrame.Absolute);
+            Recording kerbin = CrossParentLeg("o", 1100, 1600, "Kerbin", SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint);
+            kerbin.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Relative,
+                source = TrackSectionSource.Active, startUT = 1150, endUT = 1250, anchorVesselId = KerbinStationPid,
+                frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment>(),
+            });
+            Recording duna = CrossParentLeg("a", 1600, DunaDockUT, "Duna", SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint);
+            Recording docked = CrossParentLeg("b", DunaDockUT, 2300, "Duna", SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint);
+            docked.ChainId = null;
+            docked.VesselPersistentId = DunaStationPid;
+            ascent.ChainIndex = 0;
+            kerbin.ChainIndex = 1;
+            duna.ChainIndex = 2;
+            var tree = new RecordingTree { Id = "t-cross-parent", RootRecordingId = "s" };
+            foreach (Recording r in new[] { ascent, kerbin, duna, docked })
+                tree.Recordings[r.RecordingId] = r;
+            tree.BranchPoints.Add(D.Dock("bp-duna", "a", "b", DunaDockUT, DunaStationPid));
+            committed = new List<Recording> { ascent, kerbin, duna, docked };
+            return tree;
+        }
+
+        private static string DescribeExtraction(ConstraintExtraction x)
+            => "support=" + x.Support + " reason=" + (x.UnsupportedReason ?? "-")
+                + " applied=" + x.RendezvousFocusApplied
+                + " ignored=" + x.RendezvousFocusIgnoredAnchors + " unresolved=" + x.RendezvousFocusUnresolvedAnchors
+                + " constraints=[" + string.Join("; ", x.Constraints.Select(c => c.Kind + "(" + c.BodyName + ")"
+                    + " P=" + c.PeriodSeconds.ToString("R") + " off=" + c.PhaseOffsetSeconds.ToString("R")
+                    + " pid=" + c.AnchorVesselPid + " parent=" + c.RelativeToParent)) + "]";
+
+        // catches (review of C3 step 1a): the destination focus reaching a cross-parent route. The
+        // re-aim arrival hold owns a mission whose orbit body is not a child of the launch body,
+        // so its extraction stays today's: the focus is not applied, the start station's anchor
+        // still emits its constraint (no anchor ignored), and the extraction is the one built with
+        // no focus.
+        [Fact]
+        public void RouteFocus_CrossParentDestination_ExtractionKeepsTodaysRules()
+        {
+            RecordingTree tree = CrossParentRouteTree(out List<Recording> committed);
+            var structure = MissionStructureBuilder.Build(tree);
+            var view = MissionThroughLineBuilder.Build(structure);
+            var compRoots = MissionCompositionBuilder.Build(structure);
+            var bodies = new CrossParentBodies();
+            var focus = new StationLockFocus { StationPid = DunaStationPid, DockUT = DunaDockUT };
+
+            ConstraintExtraction focused = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
+                view, compRoots, committed, new HashSet<string>(), bodies, -1.0, focus);
+            ConstraintExtraction plain = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
+                view, compRoots, committed, new HashSet<string>(), bodies, -1.0, StationLockFocus.None);
+            output.WriteLine("focused: " + DescribeExtraction(focused));
+            output.WriteLine("plain:   " + DescribeExtraction(plain));
+
+            Assert.Equal(Support.UnsupportedCrossParent, plain.Support);
+            Assert.False(focused.RendezvousFocusApplied);
+            Assert.Equal(0, focused.RendezvousFocusIgnoredAnchors);
+            Assert.Equal(KerbinStationPid, Assert.Single(VesselOrbitals(focused)).AnchorVesselPid);
+            Assert.Equal(DescribeExtraction(plain), DescribeExtraction(focused));
+        }
+
+        // catches (review of C3 step 1a): a cross-parent route's lock focused on its destination
+        // while its extraction is not. Through the builder, a route backing mission (id suffix
+        // `-backing`) naming the Duna station keeps today's lock: it meets the start station on
+        // its anchored section (MultipleStations with the foreign Duna dock), so the route
+        // reading names the start station, and the decision line says the focus was not applied.
+        [Fact]
+        public void RouteFocus_CrossParentDestination_BuilderLockUnfocused()
+        {
+            var lines = new List<string>();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.ResetRateLimitsForTesting();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            StationLoopCancel.ResetForTesting();
+            try
+            {
+                RecordingTree tree = CrossParentRouteTree(out List<Recording> committed);
+                var mission = new Mission("route-duna" + StationLoopCancel.RouteBackingIdSuffix, tree.Id, "Kerbin to Duna")
+                {
+                    LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 1000.0,
+                    RouteDestinationStationPid = DunaStationPid, RouteDestinationDockUT = DunaDockUT,
+                };
+                Assert.True(StationPhaseLock.RouteFocusFor(mission).IsSet);
+
+                MissionLoopUnitBuilder.Build(new List<Mission> { mission }, new[] { tree }, committed, 30.0,
+                    new CrossParentBodies());
+                foreach (string l in lines.Where(l => l.Contains("Route destination lock")))
+                    output.WriteLine(l);
+
+                Assert.True(StationLoopCancel.TryGetRouteBackingReading(mission.Id, out StationLoopReading reading));
+                Assert.Equal(KerbinStationPid, reading.StationPid);
+                string decision = Assert.Single(lines, l => l.Contains("Route destination lock:"));
+                Assert.Contains("(not applied: cross-parent", decision);
+                Assert.Contains("lock=MultipleStations", decision);
+            }
+            finally
+            {
+                StationLoopCancel.ResetForTesting();
+                ParsekLog.ResetTestOverrides();
+                ParsekLog.SuppressLogging = true;
+                MissionLoopUnitBuilder.SuppressLogging = true;
+            }
+        }
+
         // ---- Which missions are focused ---------------------------------------------------
 
         // catches: the focus reaching a mission that is not a route's backing mission, or a route
