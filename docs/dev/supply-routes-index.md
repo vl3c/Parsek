@@ -96,6 +96,7 @@ Plans:
 
 | Plan | Status |
 | --- | --- |
+| `docs/dev/plans/plan-routes-1-0-6.md` | rev 2 (2026-12-19, Fable-reviewed), the ONE plan of all 1.0.6 route work: features F1 to F7, their tasks, what each waits on, the first wave of build agents and the owner questions Q1 to Q8. Each feature keeps its own plan below for the how. |
 | `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered; the build starts 2026-12-19 in this project (owner card). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
 | `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the warp catch-up's steps 1 and 2 land (owner card 2026-12-19: built in this project after A1, with C5's waiting cuts). Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged, unreviewed, 77 commits behind main on 2026-12-19 (a merge conflicts in the plan, add / add, and the todo only). Owed: a Fable review and a clean review of 3fdfcaa, then a PR from the PC (todo D2). Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
 | `docs/dev/plans/plan-route-destination-lock.md` | rev 1 (2026-12-19), NOT built; six owner questions open. Two-station routes timed to the destination station (todo C3, A3). Steps 0 and 0b any time, step 1 after the trajectory solver's W1 orbit-arrival PR merges (both edit `Missions/MissionLoopUnitBuilder.cs`). |
@@ -285,6 +286,9 @@ Owner cards of 2026-12-19 (route plans audit, PR #3313 and its follow-up):
 - Route PR descriptions keep the "Requested by" line.
 
 ## 6. Build order (owner card 2026-12-19)
+
+The full task-level order is `plans/plan-routes-1-0-6.md` (sections 1 and 9); this section keeps
+the feature-level order.
 
 No document gave an order across the open items. The audit proposed this order on 2026-12-19 and
 the owner confirmed its core on a card the same day ("Warp first, then instant docks": both built
