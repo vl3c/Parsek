@@ -273,6 +273,7 @@ namespace Parsek.Logistics
             bool windowedRebase = false;
             double loopUT = 0.0;
             long cycleIndex = 0;
+            GhostPlaybackLogic.LoopUnit windowedUnit = default(GhostPlaybackLogic.LoopUnit);
             if (currentUT > 0.0 && route.IsLoopRoute)
             {
                 GhostPlaybackLogic.LoopUnit? unitOpt =
@@ -282,6 +283,7 @@ namespace Parsek.Logistics
                 {
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
                         unitOpt.Value, currentUT, out loopUT, out cycleIndex, out _);
+                    windowedUnit = unitOpt.Value;
                 }
             }
 
@@ -315,6 +317,8 @@ namespace Parsek.Logistics
                 }
                 long prevAnchor = route.WindowAnchorCycleIndex;
                 route.WindowAnchorCycleIndex = -1;
+                // The snapped cursors count the unit's current clock (W1 landings PR M).
+                RouteOrchestrator.StampCursorClock(route, windowedUnit);
                 // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the anchor is
                 // kept and the cursors re-baselined, so the time before owes no backlog.
                 RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed");
@@ -342,6 +346,8 @@ namespace Parsek.Logistics
             // double-fire. We only reach here when N genuinely changed (the no-op
             // same-N path returned false above), so the reset is never spurious.
             route.LastObservedLoopCycleIndex = -1;
+            // The reset cursors count no clock (W1 landings PR M).
+            route.ClearBackingClock();
 
             // M4a A3 (OQ3 / C1): the per-stop fire sub-gates rebase with the
             // route-level cursor. A multi-stop route's later windows would

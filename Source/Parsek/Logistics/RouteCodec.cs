@@ -239,6 +239,13 @@ namespace Parsek.Logistics
             // save format bump: a build without it ignores the key).
             if (route.CursorSeedPending)
                 node.AddValue("cursorSeedPending", route.CursorSeedPending.ToString());
+            // Sparse reserved cursor clock (W1 landings PR M): written only while the cursors
+            // count a reserved landing cadence, so every other route node stays byte-identical.
+            if (route.HasBackingClock)
+            {
+                node.AddValue("backingCadenceSeconds", route.BackingCadenceSeconds.ToString("R", ic));
+                node.AddValue("backingPhaseAnchorUT", route.BackingPhaseAnchorUT.ToString("R", ic));
+            }
 
             // EXCLUDED_INTERVALS: one child node carrying repeated excludedInterval
             // values. Empty set writes NO node (keeps the empty-definition save lean).
@@ -440,6 +447,14 @@ namespace Parsek.Logistics
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
+            // Missing (every route saved before the reserve) -> NaN: the cursors count the
+            // unit's unreserved clock.
+            TryParseDoubleWithDefault(node.GetValue("backingCadenceSeconds"), inv, ic, double.NaN,
+                out route.BackingCadenceSeconds);
+            TryParseDoubleWithDefault(node.GetValue("backingPhaseAnchorUT"), inv, ic, double.NaN,
+                out route.BackingPhaseAnchorUT);
+            if (!route.HasBackingClock)
+                route.ClearBackingClock();
 
             LoadStringList(node, ExcludedIntervalsNode, ExcludedIntervalValue, route.ExcludedIntervalKeys);
 
