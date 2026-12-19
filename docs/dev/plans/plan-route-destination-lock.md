@@ -1,11 +1,15 @@
 # Plan: a route between two orbiting stations is locked to its destination (todo ROUTES-FINISH-1-0-6 item C3)
 
-Status 2026-12-19: rev 1, written as analysis and plan, NOTHING BUILT. Read on branch
-`claude/project-thread-12v8z1` at 658937c15 (main 12cd82b plus the route docs of PR #3313). Index:
-`docs/dev/supply-routes-index.md`. Build order (index section 6, item 3): build after the trajectory
-solver thread's W1 orbit-arrival PR merges, because both change `Missions/MissionLoopUnitBuilder.cs`
-(section 8). The owner questions of section 9 are open; the plan marks every choice that waits on
-them.
+Status 2026-12-19: rev 2, analysis and plan; step 0's characterization cells are written
+(`Source/Parsek.Tests/RouteDestinationLockTests.cs`, branch `claude/route-destination-lock-step0`),
+nothing else is built. Rev 1 was read on branch `claude/project-thread-12v8z1` at 658937c15 (main
+12cd82b plus the route docs of PR #3313); rev 2 takes in the Fable review of 2026-12-19 (section 11
+lists every change) and was re-read on main 59c45e928, whose `Source/` is identical to 658937c15's,
+so every line number below still holds. Index: `docs/dev/supply-routes-index.md`; the 1.0.6 plan of
+all the route work is `docs/dev/plans/plan-routes-1-0-6.md` (this plan is its feature F2, tasks
+T2.0 to T2.3). Build order (index section 6, item 3): build after the trajectory solver thread's W1
+orbit-arrival PR merges, because both change `Missions/MissionLoopUnitBuilder.cs` (section 8). The
+owner questions of section 9 are open; the plan marks every choice that waits on them.
 
 The owner's ruling (2026-12-16 decision card "Lock to the destination", todo ROUTES-FINISH-1-0-6 C3):
 a route between two orbiting stations is locked to its DESTINATION station: the launch is timed to
@@ -20,7 +24,8 @@ How to read the evidence tags:
 - `[log]` a KSP.log line quoted in todo ROUTES-FINISH-1-0-6 A3 from LSD-5's archived flights
   `2026-12-18_1815` and `_1933` (results archive on the owner's PC; not re-read in this pass).
 - `[scan]` a read-only scan of a committed fixture save, run in this pass.
-- `[read]` read from the source at the cited file and line; NOT run. No test was run in this pass.
+- `[read]` read from the source at the cited file and line; NOT run.
+- `[cell]` pinned by a step 0 characterization cell in `RouteDestinationLockTests` (run, green).
 - `[doc]` a statement of a repo document (an owner ruling, an as-built note).
 - `[proposal]` this plan's choice, not an owner ruling.
 
@@ -47,14 +52,20 @@ Source paths are relative to `Source/Parsek/` unless they start with `docs/`, `h
    `Missions/StationApproachPlanBuilder.cs:40-44`) and the engine draws no live approach
    (`Ghost/GhostPlaybackEngine.StationApproach.cs:250-256`). C3 has to close that too.
 4. The fix, for a route's backing mission only `[proposal]`: the route names its destination
-   station to the backing mission (runtime fields, nothing saved); the extraction and the station
-   lock then consider only that station (other stations' anchors and docks are logged and ignored),
-   so the lock is `Locked` on the destination in both shapes; a lone locked station constraint
-   builds a station-locked schedule; the approach plan uses the destination's own dock. The start
-   station keeps its read-only origin hold (`StationOriginLock`, unchanged). Every other looped
-   mission keeps today's rules, `MultipleStations` included.
-5. Four build steps (section 7), each a PR flown before the next; one harness step (a seam that
-   moves a non-active station) can be built now, before W1 lands. No save format change.
+   station and its dock UT to the backing mission (runtime fields, nothing saved); the extraction
+   and the station lock then consider only that station (other stations' anchors and docks are
+   logged and ignored, and so is an anchor that does not resolve at all), and the lock picks the
+   destination's Dock branch point by the stop's dock UT whether or not the tree docked with that
+   station earlier (an in-tree destination, read like the origin undock), so the lock is `Locked`
+   on the destination in both shapes; a lone locked station constraint builds a station-locked
+   schedule; the approach plan uses the dock the lock chose. The start station keeps its read-only
+   origin hold (`StationOriginLock`, unchanged). Every other looped mission keeps today's rules,
+   `MultipleStations` included.
+5. Build steps (section 7): step 0 (characterization cells, written) and 0b (a harness seam that
+   moves a non-active station) need nothing; step 1a (the lock and the hold) and 1b (the reading's
+   ` lock=` field) wait on W1; step 2 (the schedule and the plan) follows 1a; step 3 (several
+   station stops, the round trip) waits on owner answers. Each step is a PR flown before the next.
+   No save format change.
 
 ## 2. What happens today (the trace)
 
@@ -75,7 +86,11 @@ Source paths are relative to `Source/Parsek/` unless they start with `docs/`, `h
   `:508`). A route that starts in orbit has no surface segment, so no rotation constraint; its
   launch body is the body of the earliest orbit segment (`:528-531`).
 - Step 5 of the extraction (`:701-728`) hands the anchors to `ClassifyVesselOrbitalConstraint`
-  (`:2544`): anchors resolving to SELF are reattributed; the rest merge on identity
+  (`:2544`): each entry is resolved first (`ResolveAnchorCandidate`, `:2720`), and an entry that
+  does not resolve (a pid-less section whose anchor recording is not committed or carries no pid,
+  or a self-anchored section on a partner member with no pid) rejects the WHOLE rendezvous at once,
+  inside the loop (`:2580-2583`), before any test of which vessel it is `[read, cell]`; anchors
+  resolving to SELF are reattributed; the rest merge on identity
   (`IsSameAnchorIdentity`, `:2507`: same pid with guids not conclusively different, or a link row);
   two distinct foreign identities reject with "multiple distinct vessel anchors (multi-rendezvous)"
   (`:2640-2645`) and the extraction's Support becomes `UnsupportedRendezvous` (`:721-724`), which
@@ -84,9 +99,16 @@ Source paths are relative to `Source/Parsek/` unless they start with `docs/`, `h
 - `StationPhaseLock.Apply` (`Missions/StationPhaseLock.cs:89-220`, called at
   `MissionLoopUnitBuilder.cs:455-457` with the timing windows) picks the candidate
   (`StationMeetingDiagnostic.TryFindStation`, `Missions/StationMeetingDiagnostic.cs:70-96`): the
-  earliest Relative section on the EMITTED constraint's station wins; else the earliest foreign
-  Dock branch point inside a member window (`FindForeignDocks`, `:184-249`: single parent a member,
-  target set, not claimed by the tree, not the mission's own debris). Then every foreign dock that
+  earliest Relative section on the EMITTED constraint's station wins (an in-tree anchor counts:
+  the section's anchor recording resolves to the station's pid); else the earliest foreign Dock
+  branch point inside a member window (`FindForeignDocks`, `:184-249`: exactly ONE parent recording
+  and it a member, target set, not claimed by the tree through
+  `MissionCrossTreeDock.FindSameTreeDockClaims`, not the mission's own debris). So a dock with a
+  station the tree already holds is never a candidate: a two-parent dock (the station's own
+  recording is the second parent, the usual shape once an earlier undock put the station in the
+  tree) or a single-parent dock whose target pid a tree recording carries from before the dock
+  `[read, cell]`. `TryFindStation` has a second caller, `StationMeetingDiagnostic.Measure`
+  (`:400`), the measurement line of a build whose lock did not run (`MissionLoopUnitBuilder.cs:800`). Then every foreign dock that
   is not the same station (`IsSameStation`, `StationPhaseLock.cs:240`) makes the state
   `MultipleStations`, with NO live read and the extraction untouched (`:125-136`). Otherwise the
   meeting point is read, the live station is classified once (`:148-158`), and on `Match` the
@@ -109,13 +131,17 @@ Source paths are relative to `Source/Parsek/` unless they start with `docs/`, `h
 - Timing: `MissionPeriodicity.Solve` (`MissionPeriodicity.cs:852`) refuses anything not Supported
   (`unsupported-no-lock`, `:860-864`); a single constraint is `single-vessel-orbital` with residual 0
   (`:933-940`), its window origin shifted by a locked bias (`:972-975`). `TryBuildRelaunchSchedule`
-  (`:1538`) needs Supported and at least two constraints (`:1553-1558`, again `:1641-1644`), so a
-  lone station constraint gets the fixed quantized cadence and no `MissionRelaunchSchedule`.
+  (`:1538`) needs Supported and at least two constraints (`:1553-1558`, again after the Drop filter
+  at `:1579`), and then refuses an empty list of other constraints (`:1642-1645`: "a uniform
+  schedule == today's fixed cadence"), so a lone station constraint, locked or not, gets the fixed
+  quantized cadence and no `MissionRelaunchSchedule` `[read, cell]`.
 - Drawing: the approach plan is built only on a station-locked schedule
   (`MissionLoopUnitBuilder.cs:654-673`; `StationApproachPlanBuilder.TryBuild`, `:27-129`, refusing
-  "no station-locked schedule" at `:40-44`). It takes the FIRST foreign dock on the locked station
-  (`:52-61`); `LiveApproach` needs the carrier's foreign-anchored Relative run reaching that dock,
-  else `TimingOnly`. The engine reads the active launch and its stored leftover from the schedule,
+  "no station-locked schedule" at `:40-44`). It calls `FindForeignDocks` again itself and takes
+  the FIRST foreign dock on the locked station (`:52-61`), so an in-tree dock is invisible to it
+  too; `LiveApproach` needs the carrier's FOREIGN-anchored Relative run reaching that dock
+  (`IsStationSection`, `:220-226`), so an approach anchored in-tree to the station's own recording
+  is `TimingOnly`. The engine reads the active launch and its stored leftover from the schedule,
   so without one the frame is `None` (`GhostPlaybackEngine.StationApproach.cs:250-256`).
 - The station arrival hold `ArrivalHoldPlanner.StationHoldReferenceUT` (`Reaim/ArrivalHoldPlanner.cs:116`)
   is the cross-parent (re-aim) path only; a two-station route around one body never reaches it.
@@ -132,7 +158,7 @@ Station B pid 2710513000), but each flight recorded its own tree `[log]`.
   from a Relative section in the route's windows; `TryFindStation` took that section (relative
   wins); the foreign dock at B made it `MultipleStations` before any meeting read (hence
   `meeting=unresolved`); the extraction stayed as it was, so its single A constraint phase-locked the
-  loop on A's period with bias 0 (the period-only rule) `[read]`.
+  loop on A's period with bias 0 (the period-only rule) `[read, cell]`.
 - The committed fixture `bdock-redock-transfer-recorded` (RDK-0's flight on the same host,
   `station-pair-lko`, stations 80 m apart) shows where an A anchor comes from `[scan]`: after the A
   undock the tug `1902b5ea` (pid 608498235) records Relative sections 471.61-474.97 and
@@ -140,7 +166,18 @@ Station B pid 2710513000), but each flight recorded its own tree `[log]`.
   to the B dock at 633.95, because the recorder prefers an in-tree anchor in range (2300 m) over a
   foreign one, and A is 80 m away. The run ends at the B dock, so the windows hold only A anchors;
   the B dock is foreign (the B recordings start after it). That is exactly the `_1933` shape, and
-  the fixture should reproduce it headless (step 0).
+  the fixture reproduces it headless over the tug's window alone `[cell]`
+  (`Lsd5StartStationAnchorsOnly_MultipleStations_PeriodOnlyLockOnTheStartStation`: one unlocked
+  `VesselOrbital` on A and no other constraint, `MultipleStations` with A as the relative-sourced
+  candidate and no live read, no relaunch schedule).
+- The same fixture also holds the review's P1 shape `[scan, cell]`: the tug undocks from B at
+  640.41 and docks with B AGAIN at 958.55 (branch point `5b9fcfc5`), a dock with two parents (the
+  tug `7377d372` and B's own recording `1533a138`, which the undock put in the tree), so
+  `FindForeignDocks` drops it. Over that leg's window the tug's sections are anchored in-tree to
+  `1533a138`, so today the extraction emits one `VesselOrbital` on B and the lock is `Locked` on B,
+  relative-sourced, but its meeting is the first anchored instant (640.43, just after the undock),
+  not the dock, and no lock, lead clip or approach plan can see the dock
+  (`DestinationDockedEarlierInTheTree_TwoParentDock_NotForeign`).
 - `_1815`: `MissionPeriodicity Solve: ... method=unsupported-no-lock ... support=UnsupportedRendezvous`
   and `StationMeeting: ... source=dock station=2710513000 ... class=Match miss=1.4m` `[log]`.
   Reading: the extraction rejected the rendezvous, so no constraint was emitted, `TryFindStation`
@@ -148,21 +185,25 @@ Station B pid 2710513000), but each flight recorded its own tree `[log]`.
   meeting point was read and matched, and the dock-sourced constraint was refused for
   `UnsupportedRendezvous` (`StationPhaseLock.cs:183-185`): state `NoConstraint`, with a live read.
   The destination reading therefore names B and a moved B WOULD hold this route; only the timing
-  and the approach are missing `[read]`.
+  and the approach are missing `[read]`. The fixture with the tug's long approach section
+  re-anchored to B by pid reproduces it `[cell]`
+  (`Lsd5AnchorsOnBothStations_UnsupportedRendezvous_DestinationReadButNotLocked`: multi-rendezvous
+  reject, dock candidate at B read live as `Match`, `NoConstraint` "rendezvous was rejected").
 - What rejected the rendezvous in `_1815` is not in the quoted lines: the extraction's summary line
   (`ExtractConstraints: ... support=UnsupportedRendezvous` with its reason) in that KSP.log names it.
   The likely cause is two foreign identities in the windows (an A anchor and a B anchor, e.g. a tug
   section anchored foreign to B once the stock target was B), the "multi-rendezvous" reject; the
   other reject reasons (anchor not in the save, a station around a body the mission does not enter)
-  fit the flight worse. Step 0 reads that line on the owner's PC. It does not change the design:
-  section 4.2 makes every non-destination anchor irrelevant to a route.
+  fit the flight worse. That line is read on the owner's PC (task T2.0c of the 1.0.6 plan; a cloud
+  agent cannot reach the results archive). It does not change the design: section 4.2 makes every
+  non-destination anchor, and every anchor that does not resolve, irrelevant to a route.
 - The realistic case (two stations kilometres apart) is the `_1815` shape: the departure is
   anchored to A (in range), the approach to B (A out of range), two identities, rejected.
 
 ## 3. Which station is "the destination" (proposal)
 
 The rule `[proposal]`, computed by a new pure `RouteBackingMission.ResolveDestinationStation(route)`
-over the BUILT route (a trimmed route's `Stops` are its kept stops; step 1 pins that with a test):
+over the BUILT route (a trimmed route's `Stops` are its kept stops; step 1a pins that with a test):
 
 1. The destination is the route's LAST stop: the run ends at its first dock (A7 decision of
    2026-12-17: "a last stop ends the run there"), so it is the stop whose window the loop ends at,
@@ -176,7 +217,12 @@ over the BUILT route (a trimmed route's `Stops` are its kept stops; step 1 pins 
    visit's FIRST dock since A7), else the route-level dock UT for a single-stop route. The lock
    matches the tree's Dock branch point within 1 s of it (the `StationOriginLock.UndockMatchSeconds`
    pattern), not the earliest dock on that station, so a route that visits the same station twice
-   meets it at the last stop.
+   meets it at the last stop. The match is by UT among ALL Dock branch points of the tree, not
+   among `FindForeignDocks`' result (review P1, 2026-12-19): a destination the tree docked with
+   earlier is in the tree (its own recording is a parent of the dock, or the same-tree claim owns
+   the dock), and `FindForeignDocks` drops exactly those docks (2.1). The dock found is checked to
+   name the destination station (`IsSameAnchorIdentity` on its target pid / guid), and to have the
+   route's carrier as a parent inside a member window.
 4. A round trip whose last stop is the start station itself (A to B to A): OPEN, owner question Q2.
    The plan's recommendation is the last stop that is not the start station (B); the start station
    keeps its origin hold.
@@ -210,7 +256,16 @@ none, so the Missions window, the in-game finders and every existing test call s
 With a focus, `ClassifyVesselOrbitalConstraint` skips every resolved foreign candidate that is not
 the focus identity (`IsSameAnchorIdentity`, links included) before the merge, counts them, and logs
 one Verbose `ExtractConstraints: route destination focus pid=<p>: ignored <n> anchor(s) of other
-vessels (<pids>)` under the usual `SuppressLogging`. Then:
+vessels (<pids>), <u> unresolved` under the usual `SuppressLogging`.
+
+An entry that does not resolve (`ResolveAnchorCandidate` returns `Rejected`: a pid-less section
+whose anchor recording is not committed or has no pid, or a self-anchored section on a partner
+member with no pid) is, with a focus, skipped and counted as unresolved instead of rejecting the
+rendezvous (review P2, 2026-12-19). Today that return ends the whole classification inside the loop
+(`MissionPeriodicity.cs:2580-2583`) before any test of which vessel the entry names `[cell]`. Its
+identity is unknown, so it cannot be proven "not the destination"; it is ignored anyway because a
+route's destination no longer comes from the anchors at all (the dock by UT, 4.3, names it), and an
+anchor that cannot name a vessel cannot time one. Without a focus the reject stays as today. Then:
 
 - `_1933` shape: the only foreign anchor is A, ignored: `NoForeignAnchor`, no constraint, Support
   untouched (Supported).
@@ -228,10 +283,25 @@ the one unit-build call site.
 `StationPhaseLock.Apply` gains the same focus (or the mission; `[proposal]`: a small
 `StationLockFocus` struct, pid / guid / dock UT, `None` for every non-route caller). With a focus:
 
-- Candidate: a Relative section on the destination only when it belongs to the approach run that
-  reaches the destination dock (the run rule of `StationApproachPlanBuilder.FindApproachRun`), so
-  the lock's meeting instant and the plan's agree; else the destination's Dock branch point chosen
-  by `RouteDestinationDockUT` (3.3). The relative-section search stays as today for focus `None`.
+- Candidate: the destination's Dock branch point chosen by `RouteDestinationDockUT` among ALL the
+  tree's Dock branch points (3.3, review P1), foreign or in-tree; a Relative section on the
+  destination is the candidate instead only when it belongs to the foreign-anchored approach run
+  that reaches that dock (the run rule of `StationApproachPlanBuilder.FindApproachRun`), so the
+  lock's meeting instant and the plan's agree. An approach anchored in-tree to the destination's
+  own recording is never that run (`IsStationSection` takes foreign-anchored sections only), so an
+  in-tree destination is always dock-sourced. The relative-section search stays as today for focus
+  `None`.
+- Meeting point of an in-tree destination dock: read like the origin undock
+  (`StationOriginLock.Read`): the position from the carrier at the dock UT, the station's velocity
+  from the docked stack after it, else from the destination's OWN in-tree recording around it (the
+  dock's second parent, or the recording the same-tree claim names). `FindStationRecording`
+  (`StationMeetingDiagnostic.cs:290-303`) looks only in OTHER trees, so the in-tree recording is
+  handed in by the focus path, not found there.
+- The emitted constraint: with a dock candidate, the focus path sets the emitted constraint's
+  `PhaseOffsetSeconds` to the dock UT - UT0 before locking it, so the constraint's phase reference
+  and the lock's meeting are one instant. Today they agree only because the relative source meets
+  at the earliest anchored instant, which is also the constraint's offset; in the P1 fixture shape
+  that instant is 640.43, five minutes before the 958.55 dock `[cell]`.
 - Other foreign docks (the origin's, a middle stop's) do not make `MultipleStations`: they are
   counted (`IgnoredDockCount` on `StationLockResult`) and logged.
 - No destination dock found in the windows (a recording that never docked there, a broken route):
@@ -242,7 +312,13 @@ the one unit-build call site.
   emitted the dock-sourced constraint is added (its `UnsupportedRendezvous` refusal can no longer
   fire for a route, by 4.2).
 - `ClipLeadToCarrierWindow` and `ComputeLeadSeconds` take the chosen dock's carrier, not the first
-  dock on the station.
+  dock on the station (`ClipLeadToCarrierWindow` reads the `FindForeignDocks` list today, so an
+  in-tree dock is invisible to it too).
+- The second `TryFindStation` caller: `StationMeetingDiagnostic.Measure`
+  (`StationMeetingDiagnostic.cs:400`) writes the StationMeeting line for a build whose lock did not
+  run (`MissionLoopUnitBuilder.cs:797-800`: `MeasureFromLock` when the lock has a candidate, else
+  `Measure`). It gets the same focus, so a route's measurement line never names a station the lock
+  would not; with focus `None` it stays as today.
 
 Result per shape: `_1933` becomes `Locked` on B, dock-sourced, `TimingOnly` (the tug's approach is
 anchored in-tree to A's piece, not to B); `_1815` becomes `Locked` on B, relative-sourced when its B
@@ -250,19 +326,25 @@ sections reach the dock (`LiveApproach`), else dock-sourced `TimingOnly`.
 
 ### 4.4 A lone locked station builds a schedule
 
-`TryBuildRelaunchSchedule` gains one branch before the two-constraint guard (`MissionPeriodicity.cs:1557`):
+`TryBuildRelaunchSchedule` gains one branch before the two-constraint guard (`MissionPeriodicity.cs:1557`)
+(today a lone constraint returns false there, locked or not `[cell]`
+`OneOrbitStartConstraint_BuildsNoRelaunchSchedule`):
 exactly one effective constraint, `StationLocked`, Support Supported: build a station-locked
 `MissionRelaunchSchedule` whose anchor IS the station (pinned at `UT0 - bias + k * T_station`, no
 other constraints, no knob), throttled to `minSpacing` (the route interval, floored at the span),
 leftover 0 at every launch. Everything else (`rawCount < 2` for an unlocked single constraint, two or
-more constraints) is untouched, so every unit that builds today builds byte-identically. To verify
-in the step's tests `[read, not run]`: that the schedule's scan accepts empty other / shift lists
-(`PartitionScheduleConstraints`, `BuildStationLockScheduleInput` with the station as anchor); if it
-does not, a small dedicated schedule shape instead of bending the scan.
+more constraints) is untouched, so every unit that builds today builds byte-identically. The scan
+does NOT accept empty other / shift lists: past the two-constraint guards it returns false at
+`:1642-1645` when the partition leaves no other constraint (the "uniform schedule == today's fixed
+cadence" rule) `[read]`. So the branch builds a small dedicated schedule shape (the station as the
+only pinned anchor, `IsStationLocked` true, the launch commitment honoured) before any of those
+guards, instead of bending the scan; the step's tests pin that the scan path is unchanged.
 
 With a station-locked schedule the 7g gate (`MissionLoopUnitBuilder.cs:657`) builds the approach
 plan with no change there. `StationApproachPlanBuilder.TryBuild` takes the dock the lock chose
-(`StationLockResult` carries its branch point id) instead of the first foreign dock on the station.
+(`StationLockResult` carries its branch point id, step 2) instead of calling `FindForeignDocks`
+again and taking the first foreign dock on the station (`StationApproachPlanBuilder.cs:52-61`),
+which would miss an in-tree destination dock (review P1).
 
 ### 4.5 The live approach and the hold on the destination
 
@@ -275,7 +357,7 @@ plan with no change there. `StationApproachPlanBuilder.TryBuild` takes the dock 
 - Hold: the destination reading now always names the destination, with a live read, so
   `RouteStationOrbitGate.TryGetBlock` holds on it in both shapes (today it does not in `_1933`).
   `FindStationStop` returns the FIRST stop matching the station; with the destination also at an
-  earlier stop the hold detail names that earlier stop index. Step 1 makes it prefer the last stop
+  earlier stop the hold detail names that earlier stop index. Step 1a makes it prefer the last stop
   when the reading is the destination's (detail text only).
 - Ghost while held: hidden by `RouteGhostDriverSelector` as built for one-station routes; owner
   question Q3.
@@ -341,7 +423,9 @@ plan with no change there. `StationApproachPlanBuilder.TryBuild` takes the dock 
   suppression as today).
 - `Station route reading seeded|changed:` (Info, not suppressed): `FormatReading` appends
   ` lock=<State>` after the live fields too, so `lock=Locked` is in the line the lanes read. Additive;
-  the committed LSD-5 patterns end in `[^\r\n]*` and survive; six xUnit captures to re-check.
+  the committed LSD-5 patterns end in `[^\r\n]*` and survive; six xUnit captures to re-check. This
+  is step 1b, its own commit after 1a, so the captures and patterns it moves are reviewed apart
+  from the lock change.
 - `station approach plan: mode=... station=<destination pid>` (existing Info).
 - Lone-station schedule: one Verbose `TryBuildRelaunchSchedule: lone locked station pid=... period=...
   bias=...` line.
@@ -351,14 +435,35 @@ plan with no change there. `StationApproachPlanBuilder.TryBuild` takes the dock 
 
 Over committed fixtures where possible, through the `SaveStations` helper of
 `LoopedDockFlightFixTests` (an `IBodyInfo` and `IStationGeometrySource` from the save's own orbits)
-and `FixtureCorpus`:
+and `FixtureCorpus`.
+
+Step 0, WRITTEN (`Source/Parsek.Tests/RouteDestinationLockTests.cs`, 7 cells, pure and headless,
+today's behaviour pinned, no production change; each cell's comment names the step that flips it):
+
+- `Lsd5StartStationAnchorsOnly_MultipleStations_PeriodOnlyLockOnTheStartStation`: the `_1933`
+  shape over `bdock-redock-transfer-recorded`, the tug's leg 471.57 to 633.95 as the window.
+- `Lsd5AnchorsOnBothStations_UnsupportedRendezvous_DestinationReadButNotLocked`: the `_1815` shape,
+  the same leg with the long approach section re-anchored to B by pid.
+- `DestinationDockedEarlierInTheTree_TwoParentDock_NotForeign`: the fixture's second B dock
+  (958.55, two parents) is not foreign; the relative source locks B at 640.43, not at the dock.
+- `DestinationDockedEarlierInTheTree_ClaimedSingleParentDock_NotForeign`: synthetic, the same-tree
+  claim drops a single-parent dock; the lock reads `NoStation` with no live read.
+- `AnchorThatFailsToResolve_RejectsTheRendezvous_BeforeAnyIdentityTest` (both orders, and the
+  pid-less partner member) and `AnchorThatFailsToResolve_ThroughTheExtraction_UnsupportedRendezvous`.
+- `OneOrbitStartConstraint_BuildsNoRelaunchSchedule`: one constraint, unlocked or locked, builds
+  none, and the approach plan refuses "no station-locked schedule".
+
+Not in step 0: the reading line (`Station route reading seeded: ... lock=MultipleStations`) goes
+through `StationLoopCancel.ObserveRouteBacking` with a built route; step 1a pins it with the flip.
+
+Later steps:
 
 - `bdock-redock-transfer-recorded` (RDK-1's route: mid-tree origin A, one stop at B, the run ending
-  at the B dock at 633.95): characterization first (step 0: `MultipleStations` on A from the
-  relative section, single-vessel-orbital lock on A, no schedule, no plan, reading names A with
-  `lock=MultipleStations`), then the flip (step 1: `Locked` on B dock-sourced, A anchors ignored,
-  reading B with a live read; step 2: lone-station schedule, leftover 0, plan `TimingOnly` with
-  carrier `1902b5ea` and dock 633.95). Moved B in the fake source: reading `NotMatched`,
+  at the B dock at 633.95): the flip of the step 0 cells (step 1a: `Locked` on B dock-sourced, A
+  anchors ignored, reading B with a live read; step 2: lone-station schedule, leftover 0, plan
+  `TimingOnly` with carrier `1902b5ea` and dock 633.95). The second B visit (window 640.41 to
+  958.55, P1): step 1a `Locked` on B, dock-sourced at the 958.55 dock found by UT, meeting velocity
+  from B's in-tree recording `1533a138`, offset moved to the dock; step 2 plan on that dock. Moved B in the fake source: reading `NotMatched`,
   `RouteStationOrbitGate.TryGetBlock` stop 0; moved A: the origin hold first, unchanged.
 - The same tree as a plain looped Mission (not `-backing`): still `MultipleStations`, unit
   byte-identical (the "unchanged" pin).
@@ -375,9 +480,14 @@ and `FixtureCorpus`:
 - `TryBuildRelaunchSchedule`: one locked station builds; one unlocked constraint still returns false;
   two constraints byte-identical (the existing `StationPhaseBiasTests` and zero-drift cells).
 - `BuildSignature` has `RD:` only for a route mission with a destination.
+- A non-focus anchor that does not resolve: route mode `Locked` on the destination with the
+  unresolved count in the focus line; without a focus still `UnsupportedRendezvous` (P2).
+- `StationMeetingDiagnostic.Measure` with the focus names the destination (its second
+  `TryFindStation` caller).
 - Mutation checks to run: the focus removed reds the two flip cells; `FindForeignDocks` filtering
   removed reds the `_1933` flip; the lone-station branch removed reds the plan cell; the dock-UT
-  choice replaced by first-dock reds the visited-twice cell.
+  choice replaced by first-dock reds the visited-twice cell; the dock search narrowed back to
+  `FindForeignDocks` reds the P1 cell; the unresolved-anchor skip removed reds the P2 cell.
 
 ## 6. Flight lanes
 
@@ -396,10 +506,11 @@ and `FixtureCorpus`:
   changed: ... class=Moved`, the blocked crossing `origin-endpoint-station-off-orbit:Moved`, one
   RouteHeld row, the paused message; then restore, the resumed message, a FIRED run.
 - New LSD-6 "route destination lock" (B2, the destination half; host `bdock-redock-transfer-recorded`,
-  route as RDK-1 creates it, activated): `Station route reading seeded: ... station=2710513000 ...
-  lock=Locked`, the lone-station schedule line, `station approach plan: mode=TimingOnly
-  station=2710513000`, a FIRED run whose delivery UT falls on the schedule's window; push B: held
+  route as RDK-1 creates it, activated), flown in two halves. Hold half (step 1a): `Station route
+  reading seeded: ... station=2710513000` (with ` lock=Locked` once step 1b lands); push B: held
   `stop-0-endpoint-station-off-orbit:Moved`, ghost hidden, paused message; restore: resumed, FIRED.
+  Timing half (step 2): the lone-station schedule line, `station approach plan: mode=TimingOnly
+  station=2710513000`, a FIRED run whose delivery UT falls on the schedule's window.
 - B6 (A2) as LSD-6's last phase or its own lane: the player at Station B (B loaded), the route ghost
   watched to the dock: `dock reached: ... distance=` small and the `Delivery write:` line within one
   route tick of it.
@@ -409,27 +520,42 @@ and `FixtureCorpus`:
 
 ## 7. Build steps (each its own PR, flown before the next)
 
-- Step 0 (now, docs and tests only): the characterization cells of section 5 over
-  `bdock-redock-transfer-recorded` (pins today's `_1933` shape) and the synthetic `_1815` tree; read
-  the `_1815` KSP.log's `ExtractConstraints` reason on the owner's PC and note it in todo A3.
-  Files: `Source/Parsek.Tests/` (new `RouteDestinationLockTests.cs`). No production change.
+- Step 0 (DONE as written, tests only, branch `claude/route-destination-lock-step0`): the seven
+  characterization cells of section 5 (both LSD-5 shapes, the destination docked earlier in the
+  tree, an anchor that fails to resolve, a lone orbit-start constraint). Files:
+  `Source/Parsek.Tests/RouteDestinationLockTests.cs` (new) and `LoopedDockFlightFixTests.cs`
+  (`CollectVessels` made internal). No production change. Step 0c (a PC session, 1.0.6 task T2.0c):
+  read the `_1815` KSP.log's `ExtractConstraints` reason and note it in todo A3.
 - Step 0b (now, harness): the seam that moves a non-active station (section 6), LSD-5 re-aimed on
   it, flown (B1). Files: `TestCommands/` (verb, applier), `harness/lib/hlib.py` verb sets,
   `harness/scenarios/LSD-5-route-start-station-moved.toml`, `docs/dev/autotest-status.md`.
-- Step 1 (after W1 merges): lock to the destination. `Missions/Mission.cs` (three runtime fields),
-  `Logistics/RouteBackingMission.cs` (`ResolveDestinationStation`, `BuildMission`),
-  `Missions/MissionPeriodicity.cs` (focus in `ExtractConstraints` / `ClassifyVesselOrbitalConstraint`),
-  `Missions/StationPhaseLock.cs` and `Missions/StationMeetingDiagnostic.cs` (focus, dock by UT),
-  `Missions/StationLoopCancel.cs` (`FormatReading`), `Logistics/RouteStationOrbitGate.cs`
-  (`FindStationStop` prefers the destination stop), `Missions/MissionLoopUnitBuilder.cs` (section 8).
-  Flight: LSD-6's reading and timing half (no plan yet: no approach line is expected).
+- Step 1a (after W1 merges; the owner's answers to Q1, Q2 and Q4 first): lock to the destination.
+  `Missions/Mission.cs` (three runtime fields), `Logistics/RouteBackingMission.cs`
+  (`ResolveDestinationStation`, `BuildMission`), `Missions/MissionPeriodicity.cs` (focus in
+  `ExtractConstraints` / `ClassifyVesselOrbitalConstraint`, the unresolved-anchor skip),
+  `Missions/StationPhaseLock.cs` and `Missions/StationMeetingDiagnostic.cs` (focus, dock by UT among
+  all the tree's docks, the in-tree meeting read, the offset at the dock, `Measure` focused),
+  `Logistics/RouteStationOrbitGate.cs` (`FindStationStop` prefers the destination stop),
+  `Missions/MissionLoopUnitBuilder.cs` (section 8). Check that W1's station-visit exclusion keys on
+  the dock the lock chose (section 8). Flight: the HOLD half of LSD-6 only (reading B, push B, held,
+  restore, resumed). Its timing half waits for step 2: an orbit-start route still has one
+  constraint after 1a, so it keeps the fixed quantized cadence until step 2 replaces that path, and
+  a timing assertion flown now would pin the path step 2 removes.
+- Step 1b (after 1a, own commit or PR): the ` lock=` field of `FormatReading`
+  (`Missions/StationLoopCancel.cs`) alone, with the six xUnit captures and the committed LSD
+  patterns it touches.
 - Step 2: the lone-station schedule and the plan's dock. `Missions/MissionPeriodicity.cs`
-  (`TryBuildRelaunchSchedule`), `Missions/StationApproachPlanBuilder.cs`, `Missions/StationPhaseLock.cs`
-  (lead on the chosen carrier). Flight: LSD-6 in full and B6.
-- Step 3 (per the owner's answers): middle-station holds (Q1: one origin-style reading per middle
-  station, read only, kept by `StationLoopCancel` beside the origin and destination readings, gated
-  by `RouteStationOrbitGate`), the round-trip rule (Q2). Flight: a two-station-stop lane on a new
-  fixture (none committed has three stations).
+  (`TryBuildRelaunchSchedule`, the dedicated lone-station shape of 4.4),
+  `Missions/StationApproachPlanBuilder.cs` (the dock the lock chose), `Missions/StationPhaseLock.cs`
+  (`StationLockResult` carries the dock's branch point id; lead on the chosen carrier), the launch
+  commitment. Flight: LSD-6's timing half and B6 together.
+- Step 3 (waits on the owner's answers to Q1 and Q2; no ruling covers it yet: the trim plan's rule
+  T2, `plan-route-loop-start-choice.md` section 3, holds a route on its start depot and its
+  destination only, so a middle station's hold is Q1's second half): middle-station holds (if Q1
+  says so: one origin-style reading per middle station, read only, kept by `StationLoopCancel`
+  beside the origin and destination readings, gated by `RouteStationOrbitGate`), the round-trip
+  rule (Q2). Flight: a two-station-stop lane on the three-station fixture of 1.0.6 task T5.0b (none
+  committed has three stations).
 - Every step: CHANGELOG `## 1.0.6` one entry for C3 (rewritten, not added to), design
   `docs/parsek-logistics-supply-routes-design.md` 7.2 (the "PLANNED" paragraph becomes as-built),
   `docs/dev/design-mission-phasing-alignment.md` 5.5 ("What it does not change"), 5.7 and 5.9, todo
@@ -455,9 +581,11 @@ file and touches `Missions/MissionLoopUnitBuilder.cs` in these places only:
 5. `ClassifyStationConstraintState` / `LogStationMeeting` (`:748`, `:773`): the `focus=` and
    `ignoredDocks=` fields of the StationMeeting line, if they are formatted there (they may live in
    `StationMeetingDiagnostic.FormatLine` instead; prefer that).
+6. `:797-800`, the `MeasureFromLock` / `Measure` choice: `Measure` (the second `TryFindStation`
+   caller) gets the focus (rev 2, review P1).
 
 Not touched: the 7g plan gate (`:654-673`), `ApplyReaim`, the arrival hold, the knob input.
-Proposal: build steps 1 and 2 on top of W1's merged PR, re-run W1's tests in the C3 PR, and check
+Proposal: build steps 1a, 1b and 2 on top of W1's merged PR, re-run W1's tests in the C3 PR, and check
 that W1's "station visit" exclusion keys on the same dock the lock chose (a route's destination dock
 is a station visit; if W1 reads the `VesselOrbital` constraint or the station lock to find it, the
 focus changes which station that is for a route, and W1's cells must say so). The cross-parent
@@ -470,20 +598,24 @@ exclusion of 4.2 keeps every interplanetary route on W1's path unchanged.
   visit as recorded (the ship docks where B was in the recording); (b) time it to B. And if B is
   moved: (i) the route pauses, like the start and destination stations; (ii) it keeps running.
   Recommendation: (a) and (i).
-- Q2. A round trip whose last stop is its start station (A to B, then back to A). Options: (a) time
-  it to B and let A only pause the route (the ship leaves and returns where A was in the recording);
-  (b) time it to A, so it leaves and returns at the live A, and the B dock is drawn where B was.
-  Recommendation: (a), because the cargo is delivered at B and A2 asks that it arrive when the ship
-  is seen to dock.
+- Q2. A round trip whose last stop is its start station (A to B, then back to A). Proposal: time it
+  to B and let A only pause the route (the ship leaves and returns where A was in the recording),
+  because the cargo is delivered at B and A2 asks that it arrive when the ship is seen to dock.
+  Timing it to A instead (it leaves and returns at the live A, and the B dock is drawn where B was)
+  is not a like option: the return dock at A is the dock the tree made with a station it already
+  holds (review P1), and A's undock is the origin reading, so it is larger later work (a second
+  in-tree lock on the start station, and an origin reading that also times), not a choice for
+  1.0.6.
 - Q3. What the route ship does while its destination is moved off its orbit. Options: (a) no ghost
   until the station is back (as built for one-station routes); (b) keep flying the recorded path to
   where the station was, without delivering. Recommendation: (a).
 - Q4. Two stations on different orbits: timed to the destination, the ghost leaves from where the
   start station was at that point of the recording, which is not where the live start station is.
   Options: (a) accept it; (b) hide the ghost until it is some distance from the start station; (c)
-  launch only when both stations line up (rare windows, days to months apart). Recommendation: (a)
-  for 1.0.6 (two stations sharing one orbit, the usual pair, line up anyway), (b) as later work if
-  it looks wrong in play.
+  launch only when both stations line up (rare windows, days to months apart). Option (c) goes
+  against the ruling "the start station only holds the route" (it would time the route to the start
+  station too). Recommendation: (a) for 1.0.6 (two stations sharing one orbit, the usual pair, line
+  up anyway), (b) as later work if it looks wrong in play.
 - Q5. Existing two-station routes. Options: (a) take the destination timing at once (the next run
   waits for the destination's window, at most one station orbit for a route that starts in orbit);
   (b) only routes created or trimmed after the update. Recommendation: (a): nothing is stored, and a
@@ -495,8 +627,13 @@ exclusion of 4.2 keeps every interplanetary route on W1's path unchanged.
 
 ## 10. Risks and unverified points
 
-- `[read, not run]` everywhere; no test was run in this pass. The lone-station schedule (4.4) and
-  the empty other-constraint lists in the schedule scan are the least certain piece.
+- Rev 1 was `[read, not run]`; rev 2's step 0 cells now run today's behaviour of both LSD-5
+  shapes, P1 and P2 headless. The lone-station schedule (4.4) is the least certain piece: the scan
+  refuses an empty other-constraint list (read), so it needs its own schedule shape.
+- The in-tree destination meeting (4.3) reads the station's velocity from the in-tree recording;
+  at the P1 fixture's second B dock the station was pushed by the 640.41 undock, so the live B
+  classifies against the orbit after that push, which is the orbit the route meets. Step 1a's cell
+  reads the `miss=` it gets.
 - The tug's approach in `bdock-redock-transfer-recorded` is Relative to Station A's in-tree piece,
   which the route's members exclude; how a loop draws an in-tree Relative section whose anchor is
   not a member, at a later cycle, decides where the `TimingOnly` ghost reaches B. RDK-1 flew green
@@ -505,3 +642,29 @@ exclusion of 4.2 keeps every interplanetary route on W1's path unchanged.
   (LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED is the nearest filed entry).
 - The `_1815` reject reason is inferred (2.2) until its `ExtractConstraints` line is read.
 - A1 and A4 read the route clock's basis; an orbit-start route moves to a scheduled basis (4.7).
+
+## 11. Changes from rev 1 (Fable review 2026-12-19)
+
+- P1 (sections 2.1, 2.2, 3.3, 4.3, 4.4): a destination the tree docked with earlier is not
+  "foreign": `FindForeignDocks` drops a dock with two parents or one that
+  `MissionCrossTreeDock.FindSameTreeDockClaims` claims. In route mode the lock picks the Dock
+  branch point by the stop's dock UT among all the tree's docks, reads the meeting like the origin
+  undock (velocity from the destination's in-tree recording), and moves the emitted constraint's
+  offset to the dock; `StationApproachPlanBuilder.TryBuild` gets the same dock handed in instead of
+  its own `FindForeignDocks` call; `StationMeetingDiagnostic.Measure` is a second `TryFindStation`
+  caller and gets the focus too. Verified in the source and pinned by step 0 cells; the committed
+  fixture already holds the shape (the second B dock at 958.55).
+- P2 (sections 2.1, 4.2): `ResolveAnchorCandidate` can return `Rejected` inside the loop
+  (`MissionPeriodicity.cs:2580-2583`) before any identity test, so an anchor that does not resolve
+  rejects the rendezvous whatever else the windows hold. With a focus it is skipped and counted.
+  Verified and pinned.
+- Step split (section 7): step 1 became 1a (fields, focus, lock by dock UT including in-tree, the
+  reading and the hold; LSD-6's hold half only) and 1b (the `FormatReading` ` lock=` change alone);
+  step 2 carries the dock's branch point id on `StationLockResult` and flies timing, plan and B6;
+  step 3 waits on the owner's Q1 and Q2 (the trim plan's rule T2 covers the start and the
+  destination only).
+- Section 9: all six questions kept; Q2 reworded (timing to A is larger later work, not a like
+  option), Q4 marks "only when both line up" as against the ruling.
+- Found in this pass (not in the review): the schedule scan's empty-others refusal (4.4), so the
+  lone-station branch needs its own shape; the relative source's meeting instant and the dock
+  differ for an in-tree destination (4.3, the offset rule).
