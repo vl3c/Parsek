@@ -393,6 +393,7 @@ namespace Parsek
                     $"flagTwins={ctx.SkippedFlagDuplicates} " +
                     $"partEvents: seeds={ctx.SkippedSeeds} debris={ctx.SkippedDebris} " +
                     $"dockCoupling={ctx.SkippedDockCoupling} duplicates={ctx.SkippedDuplicates} " +
+                    $"rootDecoupled={ctx.SkippedRootDecoupled} " +
                     $"absorbed={ctx.AbsorbedCount} loose={loose.Count} " +
                     $"mergedEndsSkipped={ctx.SkippedMergedEnds} " +
                     $"continuedEndsSkipped={ctx.SkippedContinuedEnds} " +
@@ -516,6 +517,7 @@ namespace Parsek
             internal int SkippedDebris;
             internal int SkippedDockCoupling;
             internal int SkippedDuplicates;
+            internal int SkippedRootDecoupled;
             internal int AbsorbedCount;
             internal int SkippedMergedEnds;
             internal int SkippedContinuedEnds;
@@ -763,6 +765,8 @@ namespace Parsek
             {
                 if (rec?.PartEvents == null) continue;
                 bool continuation = ctx.IsContinuation(rec);
+                uint rootPid = 0u;
+                bool rootPidRead = false;
                 foreach (PartEvent pe in rec.PartEvents)
                 {
                     if (!IsStagingEvent(pe.eventType)) continue;
@@ -770,6 +774,19 @@ namespace Parsek
                     {
                         ctx.SkippedDebris++;
                         continue;
+                    }
+                    if (pe.eventType == PartEventType.Decoupled)
+                    {
+                        if (!rootPidRead)
+                        {
+                            rootPid = RootPartDecouple.ReadRecordingRootPartPid(rec);
+                            rootPidRead = true;
+                        }
+                        if (RootPartDecouple.IsRootPartDecoupled(pe, rootPid))
+                        {
+                            ctx.SkippedRootDecoupled++;
+                            continue;
+                        }
                     }
                     if (IsSeed(ctx, rec, pe, continuation))
                     {

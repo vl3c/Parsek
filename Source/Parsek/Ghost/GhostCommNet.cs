@@ -115,6 +115,9 @@ namespace Parsek
         public readonly List<GhostRelayEnablerSpec> RelayEnablers = new List<GhostRelayEnablerSpec>();
         /// <summary>Snapshot PART order with parent indices, for decouple subtrees.</summary>
         public readonly List<GhostPartNodeSpec> Parts = new List<GhostPartNodeSpec>();
+        /// <summary>The snapshot's root part pid (0 = unknown). A Decoupled event on it is a false
+        /// joint break and removes nothing (<see cref="RootPartDecouple"/>).</summary>
+        public uint RootPartPid;
         public int PartsMissingPrefab;
         public int ModuleSnapshotsMissing;
         public int UnknownCrew;
@@ -561,6 +564,7 @@ namespace Parsek
             // part can matter; collect the events that can change state.
             var events = new List<PartEvent>();
             int eventCount = partEvents != null ? partEvents.Count : 0;
+            int rootDecoupledSkipped = 0;
             var snapshotPids = new HashSet<uint>();
             for (int i = 0; i < spec.Parts.Count; i++)
                 snapshotPids.Add(spec.Parts[i].Pid);
@@ -576,6 +580,11 @@ namespace Parsek
                             events.Add(e);
                         break;
                     case PartEventType.Decoupled:
+                        if (RootPartDecouple.IsRootPartDecoupled(e, spec.RootPartPid))
+                        {
+                            rootDecoupledSkipped++;
+                            break;
+                        }
                         if (snapshotPids.Contains(e.partPersistentId)
                             || relevantPids.Contains(e.partPersistentId))
                             events.Add(e);
@@ -586,6 +595,11 @@ namespace Parsek
                         break;
                 }
             }
+            if (rootDecoupledSkipped > 0)
+                ParsekLog.Verbose(Tag,
+                    $"Timeline for '{spec.VesselName}': skipped {rootDecoupledSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                    $"Decoupled event(s) on the root part pid={spec.RootPartPid.ToString(CultureInfo.InvariantCulture)} " +
+                    "(reason=root-part: the root cannot separate from its own vessel)");
             // Stable sort by UT (List.Sort is unstable; order by UT then original index).
             var order = new List<int>(events.Count);
             for (int i = 0; i < events.Count; i++) order.Add(i);

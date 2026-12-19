@@ -416,9 +416,11 @@ namespace Parsek
             var childAttachJoint = joint.Child.attachJoint;
             bool childAttachMatchesJoint = joint == childAttachJoint;
             bool childAttachJointPresent = childAttachJoint != null;
+            bool childIsRootPart = joint.Child.parent == null;
             bool structuralJointBreak = IsStructuralJointBreak(
                 childAttachMatchesJoint,
-                childAttachJointPresent);
+                childAttachJointPresent,
+                childIsRootPart);
             double jointBreakUT = Planetarium.GetUniversalTime();
             LogJointBreakDiagnostics(
                 joint,
@@ -427,6 +429,18 @@ namespace Parsek
                 structuralJointBreak,
                 childAttachMatchesJoint,
                 childAttachJointPresent);
+            if (childIsRootPart)
+            {
+                // Not a separation, and nothing below may run for it: no Decoupled event, no
+                // split cause, no pending split check.
+                ParsekLog.Verbose("Recorder",
+                    $"OnPartJointBreak: joint break on the vessel's root part " +
+                    $"'{joint.Child.partInfo?.name}' pid={joint.Child.persistentId} " +
+                    $"breakForce={breakForce.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"ut={jointBreakUT.ToString("F2", CultureInfo.InvariantCulture)}, skipping " +
+                    $"(reason=root-part: the root has no parent to separate from)");
+                return;
+            }
             if (!structuralJointBreak)
             {
                 ParsekLog.VerboseRateLimited("Recorder", $"joint-break-nonstructural-{joint.Child.persistentId}",
@@ -758,11 +772,25 @@ namespace Parsek
         internal bool PartLeftThroughPreAttachedUndock(uint partPid)
             => partPid != 0 && preAttachedUndockPartIds.Contains(partPid);
 
-        internal static bool IsStructuralJointBreak(bool brokenJointIsAttachJoint, bool hasAttachJoint)
+        /// <summary>
+        /// Whether a joint break separates its child part from the vessel (a Decoupled event).
+        /// Only the child's structural attach joint does that: a part's other joints (wheel
+        /// suspension under stress) break without a separation.
+        ///
+        /// The vessel's root part has no parent and so no attach joint, but it can still be the
+        /// child of other PartJoints: its autostruts (<c>Part.SecureAutoStrut</c> creates them
+        /// with the strutted part as child) and a same-vessel docking joint. KSP destroys those
+        /// through <c>PartJoint.DestroyJoint</c>, which fires <c>onPartJointBreak</c> with force
+        /// 0, whenever it re-cycles the autostruts (unpack, staging, undock). The root cannot
+        /// leave its own vessel, so a break whose child is the root is never a separation.
+        /// A part with a parent but no attach joint (a physicsless part) keeps the old rule:
+        /// any break on it is structural.
+        /// </summary>
+        internal static bool IsStructuralJointBreak(
+            bool brokenJointIsAttachJoint, bool hasAttachJoint, bool childIsRootPart)
         {
-            // If the child has no attach joint (root part), any break is structural
+            if (childIsRootPart) return false;
             if (!hasAttachJoint) return true;
-            // Only the structural attach joint indicates real separation
             return brokenJointIsAttachJoint;
         }
 
