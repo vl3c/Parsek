@@ -530,6 +530,37 @@ namespace Parsek.Tests.Logistics
             Assert.True(windowedBack.ReaimWindowBasisEngaged);
         }
 
+        // catches (warp catch-up step 1, plan 4.2): the cursor seed request lost across a
+        // save (a save between an anchor-keeping reset and the next tick would then read
+        // the whole old anchor's history as an owed backlog), or written when false (a
+        // route node without a pending seed must stay byte-identical).
+        [Fact]
+        public void RoundTrip_CursorSeedPending_SparseOmittedWhenFalse()
+        {
+            Route plain = BuildLeanSingleStopRoute("seed-default");
+            var plainNode = new ConfigNode("ROUTE");
+            plain.SerializeInto(plainNode);
+            Assert.False(plainNode.HasValue("cursorSeedPending"),
+                "cursorSeedPending must be omitted at the false default");
+            Route plainBack = Route.DeserializeFrom(plainNode);
+            Assert.NotNull(plainBack);
+            Assert.False(plainBack.CursorSeedPending);
+
+            Route pending = BuildLeanSingleStopRoute("seed-set");
+            pending.CursorSeedPending = true;
+            var pendingNode = new ConfigNode("ROUTE");
+            pending.SerializeInto(pendingNode);
+            Assert.Equal("True", pendingNode.GetValue("cursorSeedPending"));
+            Route pendingBack = Route.DeserializeFrom(pendingNode);
+            Assert.NotNull(pendingBack);
+            Assert.True(pendingBack.CursorSeedPending);
+
+            // A second save of the loaded route writes the same key (no drift).
+            var rewritten = new ConfigNode("ROUTE");
+            pendingBack.SerializeInto(rewritten);
+            Assert.Equal("True", rewritten.GetValue("cursorSeedPending"));
+        }
+
         // catches (ROUTE-INTERBODY-SCOPE-NEVER-REACHABLE): the scope fix moved the
         // render authority off Route.DispatchWindowPeriod onto the endpoint bodies
         // WITHOUT touching the wire. An INTER-BODY route (origin Kerbin, stop Duna)

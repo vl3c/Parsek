@@ -79,8 +79,8 @@ Not released yet.
 
 ### Supply routes
 
-- **A depot route with several stops now takes from the depot what the stops get from it:** not just
-  the first stop's cargo, nor cargo picked up on the way. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
+- **A depot route with several stops now takes from the depot what every stop gets from it.** A
+  route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 

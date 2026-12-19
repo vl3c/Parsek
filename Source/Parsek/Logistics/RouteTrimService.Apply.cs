@@ -459,6 +459,7 @@ namespace Parsek.Logistics
             to.LastObservedLoopCycleIndex = from.LastObservedLoopCycleIndex;
             to.WindowAnchorCycleIndex = from.WindowAnchorCycleIndex;
             to.ReaimWindowBasisEngaged = from.ReaimWindowBasisEngaged;
+            to.CursorSeedPending = from.CursorSeedPending;
         }
 
         /// <summary>Resets the route's own derived caches (the auto-exclude set, the

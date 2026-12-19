@@ -235,6 +235,10 @@ namespace Parsek.Logistics
                     route.WindowAnchorCycleIndex.ToString(ic));
             if (route.ReaimWindowBasisEngaged)
                 node.AddValue("reaimWindowBasisEngaged", route.ReaimWindowBasisEngaged.ToString());
+            // Sparse warp catch-up seed request (omitted when false; additive key, no
+            // save format bump: a build without it ignores the key).
+            if (route.CursorSeedPending)
+                node.AddValue("cursorSeedPending", route.CursorSeedPending.ToString());
 
             // EXCLUDED_INTERVALS: one child node carrying repeated excludedInterval
             // values. Empty set writes NO node (keeps the empty-definition save lean).
@@ -435,6 +439,7 @@ namespace Parsek.Logistics
             // engaged). Every pre-M5 save has neither key.
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
+            TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
 
             LoadStringList(node, ExcludedIntervalsNode, ExcludedIntervalValue, route.ExcludedIntervalKeys);
 
