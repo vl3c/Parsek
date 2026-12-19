@@ -63,6 +63,21 @@ namespace Parsek.Logistics
         /// <summary>The resources whose witnessed harvest exceeded the plausible amount (ordinal order).</summary>
         public List<HarvestCapEntry> HarvestCaps;
         /// <summary>
+        /// The input the transport's converters turned into route cargo over the
+        /// checked span (owner ruling 2026-12-19, "Charge the converted input";
+        /// <see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/> summed over the
+        /// same windows and bridges as <see cref="HarvestedManifest"/>), witnessed.
+        /// The harvest-origin verdict reads it: harvest must cover it as well as the
+        /// delivery. Empty (never null) once the check engaged.
+        /// </summary>
+        public Dictionary<string, double> ConvertedInputManifest;
+        /// <summary>
+        /// <see cref="ConvertedInputManifest"/> scaled by each window's plausible share
+        /// of its output, the per-run figure the route's source is charged for beside
+        /// the D8 debit (it pairs with <see cref="PlausibleHarvestedManifest"/>).
+        /// </summary>
+        public Dictionary<string, double> PlausibleConvertedInputManifest;
+        /// <summary>
         /// Per-resource production the in-span windows can miss at their edges
         /// (HARVEST-WINDOW-EDGE-FRAME, <see cref="RouteHarvestCapture.ComputeWindowEdgeSlack"/>
         /// summed). A VERDICT-ONLY tolerance: the gain verdict, the flow closure and
@@ -228,7 +243,9 @@ namespace Parsek.Logistics
                 out RouteHarvestWindow firstWindow,
                 out Dictionary<string, double> plausible,
                 out Dictionary<string, double> edgeSlack,
-                out int freeInputsCheatSkipped);
+                out int freeInputsCheatSkipped,
+                out Dictionary<string, double> converted,
+                out Dictionary<string, double> plausibleConverted);
             if (freeInputsCheatSkipped > 0)
                 Diag(logMode, "harvest-free-inputs-cheat",
                     $"RouteAnalysis harvest: {freeInputsCheatSkipped.ToString(IC)} harvest window(s) or " +
@@ -243,6 +260,12 @@ namespace Parsek.Logistics
                 loadedManifest, edgeSlack, freeInputsCheatSkipped);
             result.FreeInputsCheatSkipped = freeInputsCheatSkipped;
             result.PlausibleHarvestedManifest = plausible;
+            result.ConvertedInputManifest = converted;
+            result.PlausibleConvertedInputManifest = plausibleConverted;
+            if (converted.Count > 0)
+                Diag(logMode, "harvest-converted-input",
+                    $"RouteAnalysis harvest: converted input source={source.RecordingId ?? "<none>"} " +
+                    $"witnessed=[{FormatAmountsForLog(converted)}] plausible=[{FormatAmountsForLog(plausibleConverted)}]");
             result.HarvestEdgeSlack = edgeSlack;
             result.HarvestCaps = ComputeHarvestCaps(harvested, plausible);
             if (result.HarvestCaps.Count > 0)
@@ -1176,6 +1199,11 @@ namespace Parsek.Logistics
         /// inputs that were not drained, todo CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE):
         /// no harvest, plausible or edge-slack credit, and such a window is never the
         /// first window. <paramref name="freeInputsCheatSkipped"/> counts them.</para>
+        /// <para>Over the same windows and bridges it also sums the input the converters
+        /// turned into route cargo: <paramref name="converted"/> witnessed and
+        /// <paramref name="plausibleConverted"/> scaled by each window's (bridge's)
+        /// plausible share of its output
+        /// (<see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/>).</para>
         /// </summary>
         internal static Dictionary<string, double> ComputeHarvestedTotals(
             List<LineageLeg> lineage,
@@ -1186,9 +1214,13 @@ namespace Parsek.Logistics
             out RouteHarvestWindow firstWindow,
             out Dictionary<string, double> plausible,
             out Dictionary<string, double> edgeSlack,
-            out int freeInputsCheatSkipped)
+            out int freeInputsCheatSkipped,
+            out Dictionary<string, double> converted,
+            out Dictionary<string, double> plausibleConverted)
         {
             freeInputsCheatSkipped = 0;
+            converted = new Dictionary<string, double>(StringComparer.Ordinal);
+            plausibleConverted = new Dictionary<string, double>(StringComparer.Ordinal);
             var harvested = new Dictionary<string, double>(StringComparer.Ordinal);
             plausible = new Dictionary<string, double>(StringComparer.Ordinal);
             edgeSlack = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -1235,6 +1267,8 @@ namespace Parsek.Logistics
                         AddTo(plausible, kvp.Key, kvp.Value);
                     foreach (KeyValuePair<string, double> kvp in RouteHarvestCapture.ComputeWindowEdgeSlack(hw))
                         AddTo(edgeSlack, kvp.Key, kvp.Value);
+                    AddAllTo(converted, RouteHarvestCapture.ComputeWindowConvertedInputs(hw, plausible: false));
+                    AddAllTo(plausibleConverted, RouteHarvestCapture.ComputeWindowConvertedInputs(hw, plausible: true));
                 }
             }
 
@@ -1280,21 +1314,13 @@ namespace Parsek.Logistics
                 // harvested).
                 if (mN1.StartTransportResources == null)
                     continue;
-                Dictionary<string, double> boundaryRates = BoundaryPlausibleRates(legN, legN1);
-                double gapSeconds = legN1.StartUT - legN.EndUT;
-                foreach (KeyValuePair<string, ResourceAmount> kvp in mN1.StartTransportResources)
-                {
-                    if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
-                        continue;
-                    double delta = kvp.Value.amount - GetAmount(mN.EndTransportResources, kvp.Key);
-                    if (delta > 0.0)
-                    {
-                        AddTo(harvested, kvp.Key, delta);
-                        double limit = RouteHarvestCapture.ComputePlausibleLimit(
-                            boundaryRates, kvp.Key, gapSeconds);
-                        AddTo(plausible, kvp.Key, Math.Min(delta, limit));
-                    }
-                }
+                BridgedHarvestGain bridge = TryBridge(legN, legN1);
+                if (bridge == null)
+                    continue;
+                AddAllTo(harvested, bridge.Witnessed);
+                AddAllTo(plausible, bridge.Plausible);
+                AddAllTo(converted, bridge.Converted);
+                AddAllTo(plausibleConverted, bridge.PlausibleConverted);
             }
 
             return harvested;
@@ -1307,6 +1333,10 @@ namespace Parsek.Logistics
             public double BoundaryUT;
             public Dictionary<string, double> Witnessed;
             public Dictionary<string, double> Plausible;
+            /// <summary>The input the converters used across the seam to make <see cref="Witnessed"/>.</summary>
+            public Dictionary<string, double> Converted;
+            /// <summary><see cref="Converted"/> scaled by the bridge's plausible share of what it made.</summary>
+            public Dictionary<string, double> PlausibleConverted;
         }
 
         /// <summary>
@@ -1378,7 +1408,14 @@ namespace Parsek.Logistics
                 AddTo(gain.Plausible, kvp.Key,
                     Math.Min(delta, RouteHarvestCapture.ComputePlausibleLimit(rates, kvp.Key, gapSeconds)));
             }
-            return gain.Witnessed.Count > 0 ? gain : null;
+            if (gain.Witnessed.Count == 0)
+                return null;
+            gain.Converted = RouteHarvestCapture.ComputeConvertedInputs(
+                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed, 1.0);
+            gain.PlausibleConverted = RouteHarvestCapture.ComputeConvertedInputs(
+                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed,
+                RouteHarvestCapture.PlausibleShare(gain.Witnessed, gain.Plausible));
+            return gain;
         }
 
         // D5 bridge condition (c): leg N's LAST window closed at the recording
@@ -1523,6 +1560,27 @@ namespace Parsek.Logistics
         {
             manifest.TryGetValue(name, out double existing);
             manifest[name] = existing + amount;
+        }
+
+        private static void AddAllTo(Dictionary<string, double> manifest, Dictionary<string, double> amounts)
+        {
+            if (amounts == null)
+                return;
+            foreach (KeyValuePair<string, double> kvp in amounts)
+                AddTo(manifest, kvp.Key, kvp.Value);
+        }
+
+        /// <summary><c>Ore:100,LiquidFuel:2.5</c> in ordinal order (InvariantCulture, R format).</summary>
+        internal static string FormatAmountsForLog(Dictionary<string, double> amounts)
+        {
+            if (amounts == null || amounts.Count == 0)
+                return string.Empty;
+            var names = new List<string>(amounts.Keys);
+            names.Sort(StringComparer.Ordinal);
+            var parts = new List<string>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+                parts.Add(names[i] + ":" + amounts[names[i]].ToString("R", IC));
+            return string.Join(",", parts);
         }
 
         // M2 logging plan: the legacy fallback is logged once per analysis in

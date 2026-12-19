@@ -30,6 +30,7 @@ namespace Parsek.Logistics
             internal const string EndWindowNotFound = "end-window-not-found";
             internal const string EndNotAfterStart = "end-not-after-start";
             internal const string EndStopDeliversNothing = "end-stop-delivers-nothing";
+            internal const string ConvertedInputNotMined = "converted-input-not-mined";
         }
 
         private static RouteAnalysisResult AnalyzeTrimmed(
@@ -284,10 +285,16 @@ namespace Parsek.Logistics
             HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<Dictionary<string, double>> harvestBefore = HarvestBeforeEachStop(
                 tree, CollectHarvestWindows(tree, carrierLine), carrierLine, later, ConnectionWindowsOf(built),
-                w.UndockUT, plausible: true, out int harvestBridges);
-            List<RouteProvenanceClampStop> clampStops = ClampStops(later, harvestBefore);
+                w.UndockUT, plausible: true, out int harvestBridges,
+                out List<Dictionary<string, double>> convertedBefore);
+            List<RouteProvenanceClampStop> clampStops = ClampStops(later, harvestBefore, convertedBefore);
             RouteProvenanceClampResult clamp =
                 RouteProvenanceClamp.Apply(origin.LoadResources, origin.LoadInventory, clampStops);
+            // The converters' input is drawn from the start depot's load first; what
+            // that load and the later loads and harvest did not cover is still the
+            // start depot's to pay (owner ruling 2026-12-19, "Charge the converted
+            // input"), unlike an uncovered delivery, which the clamp cuts.
+            Dictionary<string, double> convertedCharged = ChargeUncoveredConvertedToOrigin(clamp);
 
             var stops = new List<RouteAnalysisStop>(clampStops.Count);
             int droppedStops = 0;
@@ -352,6 +359,8 @@ namespace Parsek.Logistics
                 $"clampDropped={clamp.DroppedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"harvest=[{FormatAmounts(SumPools(harvestBefore))}] " +
                 $"harvestBridges={harvestBridges.ToString(CultureInfo.InvariantCulture)} " +
+                $"converted=[{FormatAmounts(SumPools(convertedBefore))}] " +
+                $"convertedUncovered=[{FormatAmounts(convertedCharged)}] " +
                 $"originDraw=[{FormatAmounts(clamp.OriginDraw)}] " +
                 $"originDrawParts={clamp.OriginInventoryDraw.Count.ToString(CultureInfo.InvariantCulture)}");
 
@@ -374,7 +383,8 @@ namespace Parsek.Logistics
                 EndWindowId = derivedEnd ?? (string.IsNullOrEmpty(trim.EndWindowId) ? null : trim.EndWindowId),
                 EndWindowDerived = derivedEnd != null,
                 OriginDrawManifest = clamp.OriginDraw,
-                OriginDrawInventory = clamp.OriginInventoryDraw
+                OriginDrawInventory = clamp.OriginInventoryDraw,
+                ConvertedInputManifest = SumPools(convertedBefore)
             };
         }
 

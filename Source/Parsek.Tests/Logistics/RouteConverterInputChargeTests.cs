@@ -1,0 +1,507 @@
+using System.Collections.Generic;
+using Parsek;
+using Parsek.Logistics;
+using Xunit;
+using F = Parsek.Tests.Logistics.RouteTrimTests;
+
+namespace Parsek.Tests.Logistics
+{
+    /// <summary>
+    /// A route whose transport carries a converter (an ISRU refinery turning Ore
+    /// into LiquidFuel on the way) pays for the INPUT the converter used (owner
+    /// ruling 2026-12-19, card "Charge the converted input"; plan
+    /// plan-routes-1-0-6.md T4.1a): the converter's output is credited as harvest,
+    /// so before this rule the input it was made from was charged to no one and
+    /// the converted cargo was delivered free every run. The input is charged to
+    /// the route's source the way every other route cargo is (a depot origin, the
+    /// start depot of a stop start); input mined on the same run pays for itself;
+    /// a route with no source to charge (a harvest origin, a mining-site start)
+    /// is refused when its converter used cargo that was not mined on the run.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RouteConverterInputChargeTests : System.IDisposable
+    {
+        private const uint TransportPart = 5001;
+        private const uint StationCPid = 9101;
+
+        private readonly List<string> logLines = new List<string>();
+
+        public RouteConverterInputChargeTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        // ---------------------------------------------------------------
+        // helpers
+        // ---------------------------------------------------------------
+
+        private static double Amount(Dictionary<string, double> manifest, string name)
+        {
+            return manifest != null && manifest.TryGetValue(name, out double v) ? v : 0.0;
+        }
+
+        private static Dictionary<string, ResourceAmount> Cargo(double ore, double fuel, double metal = 0.0)
+        {
+            return F.R(("Ore", ore), ("LiquidFuel", fuel), ("Metal", metal));
+        }
+
+        private static RouteHarvestWindow Converter(string id, double start, double end,
+            Dictionary<string, ResourceAmount> before, Dictionary<string, ResourceAmount> after,
+            Dictionary<string, double> rates)
+        {
+            return new RouteHarvestWindow
+            {
+                WindowId = id,
+                StartUT = start,
+                EndUT = end,
+                StartTransportResources = before,
+                EndTransportResources = after,
+                PlausibleRates = rates,
+                BodyName = "Mun",
+                Latitude = 4.0,
+                Longitude = 5.0,
+                Altitude = 6.0,
+                SituationAtOpen = 1
+            };
+        }
+
+        // An ISRU refinery: Ore 100 -> 0, LiquidFuel 0 -> 50, at up to 1 LiquidFuel/s.
+        private static RouteHarvestWindow Refinery(double start, double end,
+            double fuelBefore = 0.0, double metal = 0.0)
+        {
+            return Converter("isru", start, end,
+                Cargo(100.0, fuelBefore, metal), Cargo(0.0, fuelBefore + 50.0, metal),
+                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 });
+        }
+
+        private static RouteRunCargoManifest RunManifest(
+            Dictionary<string, ResourceAmount> start, Dictionary<string, ResourceAmount> end, params uint[] scope)
+        {
+            return new RouteRunCargoManifest
+            {
+                TransportPartPersistentIds = new List<uint>(scope),
+                StartTransportResources = start,
+                EndTransportResources = end,
+                EndCaptured = true
+            };
+        }
+
+        private static RouteConnectionWindow Window(string id, double dockUT, double undockUT,
+            uint pid, uint root, uint part,
+            Dictionary<string, ResourceAmount> transportAtDock, Dictionary<string, ResourceAmount> transportAtUndock,
+            Dictionary<string, ResourceAmount> endpointAtDock, Dictionary<string, ResourceAmount> endpointAtUndock)
+        {
+            return new RouteConnectionWindow
+            {
+                WindowId = id,
+                DockUT = dockUT,
+                UndockUT = undockUT,
+                TransferTargetVesselPid = pid,
+                TransferKind = RouteConnectionKind.DockingPort,
+                DockTransportResources = transportAtDock,
+                UndockTransportResources = transportAtUndock,
+                DockEndpointResources = endpointAtDock,
+                UndockEndpointResources = endpointAtUndock,
+                EndpointAtDock = F.Depot(pid),
+                TransferEndpointSituation = 4,
+                EndpointRootPartUId = root,
+                TransportPartPersistentIds = new List<uint> { TransportPart },
+                EndpointPartPersistentIds = new List<uint> { part }
+            };
+        }
+
+        private static void Dock(RecordingTree tree, string id, double ut, string child, params string[] parents)
+        {
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = id,
+                Type = BranchPointType.Dock,
+                UT = ut,
+                ParentRecordingIds = new List<string>(parents),
+                ChildRecordingIds = new List<string> { child }
+            });
+        }
+
+        private static void Undock(RecordingTree tree, string id, double ut, string parent, string transport, string depot)
+        {
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = id,
+                Type = BranchPointType.Undock,
+                UT = ut,
+                SplitCause = "UNDOCK",
+                ParentRecordingIds = new List<string> { parent },
+                ChildRecordingIds = new List<string> { transport, depot }
+            });
+        }
+
+        /// <summary>
+        /// One stop: the transport starts at <paramref name="root"/>'s origin with
+        /// <paramref name="startCargo"/>, its own converters run in
+        /// <paramref name="windows"/> on the way, and it gives station C
+        /// <paramref name="delivered"/> LiquidFuel (it arrives with
+        /// <paramref name="arrival"/>).
+        /// </summary>
+        private static RecordingTree BuildOneStopTree(
+            Dictionary<string, ResourceAmount> startCargo,
+            Dictionary<string, ResourceAmount> arrival,
+            Dictionary<string, ResourceAmount> afterDelivery,
+            Dictionary<string, ResourceAmount> stationGets,
+            bool startDockedDepot,
+            params RouteHarvestWindow[] windows)
+        {
+            var tree = new RecordingTree { Id = "tree-trim", RootRecordingId = "root" };
+            Recording root = F.Leg("root", 0, "C0", 0, 0.0, 400.0);
+            if (startDockedDepot)
+                root.RouteOriginProof = RouteBuilderTests.BoundDockedOriginProof(F.DepotBPid);
+            root.RouteRunManifest = RunManifest(startCargo, arrival, TransportPart);
+            root.RouteHarvestWindows = new List<RouteHarvestWindow>(windows);
+            tree.AddOrReplaceRecording(root);
+
+            Recording dockedC = F.Leg("dockedC", 1, "C0", 1, 400.0, 500.0);
+            dockedC.RouteRunManifest = RunManifest(arrival, afterDelivery, TransportPart, 9103);
+            var empty = new Dictionary<string, ResourceAmount>();
+            foreach (KeyValuePair<string, ResourceAmount> kvp in stationGets)
+                empty[kvp.Key] = new ResourceAmount { amount = 0.0, maxAmount = 1000.0 };
+            dockedC.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                Window("w-c", 400.0, 500.0, StationCPid, 9102, 9103, arrival, afterDelivery, empty, stationGets)
+            };
+            tree.AddOrReplaceRecording(dockedC);
+
+            Recording final = F.Leg("final", 2, "C0", 2, 500.0, 600.0);
+            final.RouteRunManifest = RunManifest(afterDelivery, afterDelivery, TransportPart);
+            tree.AddOrReplaceRecording(final);
+            tree.AddOrReplaceRecording(F.Leg("depotC", 3, "C3", 0, 500.0, 550.0));
+
+            Dock(tree, "dockC-bp", 400.0, "dockedC", "root");
+            Undock(tree, "undockC-bp", 500.0, "dockedC", "final", "depotC");
+            return tree;
+        }
+
+        private static Route Build(RecordingTree tree, RouteAnalysisResult analysis)
+        {
+            RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
+                analysis, tree, F.Inputs(5000.0), Game.Modes.SANDBOX);
+            Assert.True(outcome.Route != null, $"build rejected: {outcome.RejectReason}");
+            return outcome.Route;
+        }
+
+        // ---------------------------------------------------------------
+        // the depot origin, one stop (the D8 debit)
+        // ---------------------------------------------------------------
+
+        // catches (review of the trim build, T4.1a): the transport leaves depot B
+        // with Ore 100, its refinery turns it into LiquidFuel 50 on the way and
+        // station C gets the LiquidFuel. The refinery's output is credited as
+        // harvest, so the D8 debit (delivery less plausible harvest) was empty:
+        // depot B paid nothing and LiquidFuel 50 appeared every run. The depot
+        // pays the Ore the refinery used.
+        [Fact]
+        public void Default_StartDockedDepot_OneStop_RefineryOnTheWay_DepotPaysTheOre()
+        {
+            RecordingTree tree = BuildOneStopTree(
+                startCargo: Cargo(100.0, 0.0), arrival: Cargo(0.0, 50.0),
+                afterDelivery: Cargo(0.0, 0.0), stationGets: F.R(("LiquidFuel", 50.0)),
+                startDockedDepot: true, Refinery(100.0, 200.0));
+
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.False(analysis.IsHarvestOrigin);
+            Assert.Equal(50.0, Amount(analysis.ResourceDeliveryManifest, "LiquidFuel"), 6);
+            Assert.Equal(100.0, Amount(analysis.ConvertedInputManifest, "Ore"), 6);
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(50.0, Amount(Assert.Single(route.Stops).DeliveryManifest, "LiquidFuel"), 6);
+            Assert.Equal(100.0, Amount(route.CostManifest, "Ore"), 6);
+            Assert.Equal(0.0, Amount(route.CostManifest, "LiquidFuel"), 6);
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("costManifestChargedConvertedInput=[Ore:100]"));
+        }
+
+        // catches: the input charge reaching ore the same run mined. A drill
+        // fills the tanks with Ore 100, the refinery turns it into LiquidFuel 50,
+        // and the depot gave nothing: the route is paid for by its own mining.
+        [Fact]
+        public void Default_StartDockedDepot_OneStop_InputMinedOnTheRun_DepotPaysNothing()
+        {
+            RouteHarvestWindow drill = Converter("drill", 50.0, 100.0,
+                Cargo(0.0, 0.0), Cargo(100.0, 0.0), new Dictionary<string, double> { ["Ore"] = 3.0 });
+            RecordingTree tree = BuildOneStopTree(
+                startCargo: Cargo(0.0, 0.0), arrival: Cargo(0.0, 50.0),
+                afterDelivery: Cargo(0.0, 0.0), stationGets: F.R(("LiquidFuel", 50.0)),
+                startDockedDepot: true, drill, Refinery(150.0, 250.0));
+
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+
+            Route route = Build(tree, analysis);
+            Assert.Empty(route.CostManifest);
+        }
+
+        // catches: a converter that makes no route cargo (a fuel cell burning
+        // LiquidFuel for ElectricCharge) being charged as a conversion. Its fuel
+        // is the transport's own running cost, free like transit fuel: the depot
+        // pays the delivery only.
+        [Fact]
+        public void Default_StartDockedDepot_OneStop_FuelCell_DepotPaysTheDeliveryOnly()
+        {
+            RouteHarvestWindow fuelCell = Converter("cell", 100.0, 200.0,
+                F.R(("LiquidFuel", 100.0), ("ElectricCharge", 10.0)),
+                F.R(("LiquidFuel", 80.0), ("ElectricCharge", 50.0)),
+                new Dictionary<string, double>());
+            RecordingTree tree = BuildOneStopTree(
+                startCargo: F.R(("LiquidFuel", 100.0)), arrival: F.R(("LiquidFuel", 80.0)),
+                afterDelivery: F.R(("LiquidFuel", 0.0)), stationGets: F.R(("LiquidFuel", 80.0)),
+                startDockedDepot: true, fuelCell);
+
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.True(analysis.ConvertedInputManifest == null || analysis.ConvertedInputManifest.Count == 0);
+
+            Route route = Build(tree, analysis);
+            Assert.Single(route.CostManifest);
+            Assert.Equal(80.0, Amount(route.CostManifest, "LiquidFuel"), 6);
+        }
+
+        // ---------------------------------------------------------------
+        // the depot origin, two stops (the Default depot draw)
+        // ---------------------------------------------------------------
+
+        // The transport leaves depot B with Metal 50 and Ore 100, gives the Metal
+        // to station A (9001), refines the Ore into LiquidFuel 50 in UT 520-580
+        // and gives the LiquidFuel to station C (9101).
+        private static RecordingTree BuildTwoStopRefineryTree()
+        {
+            var tree = new RecordingTree { Id = "tree-trim", RootRecordingId = "root" };
+            int order = 0;
+            Recording Add(string id, string chain, int index, double start, double end)
+            {
+                Recording rec = F.Leg(id, order++, chain, index, start, end);
+                tree.AddOrReplaceRecording(rec);
+                return rec;
+            }
+
+            Recording root = Add("root", "C0", 0, 0.0, 400.0);
+            root.RouteOriginProof = RouteBuilderTests.BoundDockedOriginProof(F.DepotBPid);
+            root.RouteRunManifest = RunManifest(Cargo(100.0, 0.0, 50.0), Cargo(100.0, 0.0, 50.0), TransportPart);
+            Recording dockedA = Add("dockedA", "C0", 1, 400.0, 500.0);
+            dockedA.RouteRunManifest = RunManifest(Cargo(100.0, 0.0, 50.0), Cargo(100.0, 0.0, 0.0),
+                TransportPart, 9003);
+            dockedA.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                Window("w-a", 400.0, 500.0, F.DepotAPid, 9002, 9003,
+                    Cargo(100.0, 0.0, 50.0), Cargo(100.0, 0.0, 0.0), Cargo(0.0, 0.0, 0.0), Cargo(0.0, 0.0, 50.0))
+            };
+            Recording transit = Add("transit", "C0", 2, 500.0, 600.0);
+            transit.RouteRunManifest = RunManifest(Cargo(100.0, 0.0), Cargo(0.0, 50.0), TransportPart);
+            transit.RouteHarvestWindows = new List<RouteHarvestWindow> { Refinery(520.0, 580.0) };
+            Add("depotA", "C2", 0, 500.0, 550.0);
+            Recording dockedC = Add("dockedC", "C0", 3, 600.0, 700.0);
+            dockedC.RouteRunManifest = RunManifest(Cargo(0.0, 50.0), Cargo(0.0, 0.0), TransportPart, 9103);
+            dockedC.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                Window("w-c", 600.0, 700.0, StationCPid, 9102, 9103,
+                    Cargo(0.0, 50.0), Cargo(0.0, 0.0), Cargo(0.0, 0.0), Cargo(0.0, 50.0))
+            };
+            Recording final = Add("final", "C0", 4, 700.0, 800.0);
+            final.RouteRunManifest = RunManifest(Cargo(0.0, 0.0), Cargo(0.0, 0.0), TransportPart);
+            Add("depotC", "C3", 0, 700.0, 750.0);
+
+            Dock(tree, "dockA-bp", 400.0, "dockedA", "root");
+            Undock(tree, "undockA-bp", 500.0, "dockedA", "transit", "depotA");
+            Dock(tree, "dockC-bp", 600.0, "dockedC", "transit");
+            Undock(tree, "undockC-bp", 700.0, "dockedC", "final", "depotC");
+            return tree;
+        }
+
+        // catches: the same free delivery on a depot route with two stops. The
+        // depot pool is the cargo aboard at the first stop; the LiquidFuel made
+        // after it is harvest, so the draw was Metal 50 alone and the Ore the
+        // refinery used was never charged. The depot pays Metal 50 and Ore 100.
+        [Fact]
+        public void Default_StartDockedDepot_TwoStops_RefineryAfterFirstStop_DepotPaysTheOre()
+        {
+            RecordingTree tree = BuildTwoStopRefineryTree();
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.Equal(2, analysis.Stops.Count);
+            Assert.Equal(50.0, Amount(analysis.Stops[0].ResourceDeliveryManifest, "Metal"), 6);
+            Assert.Equal(50.0, Amount(analysis.Stops[1].ResourceDeliveryManifest, "LiquidFuel"), 6);
+            Assert.Equal(50.0, Amount(analysis.DefaultDepotDrawManifest, "Metal"), 6);
+            Assert.Equal(100.0, Amount(analysis.DefaultDepotDrawManifest, "Ore"), 6);
+            Assert.Equal(0.0, Amount(analysis.DefaultDepotDrawManifest, "LiquidFuel"), 6);
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(50.0, Amount(route.CostManifest, "Metal"), 6);
+            Assert.Equal(100.0, Amount(route.CostManifest, "Ore"), 6);
+            Assert.Equal(0.0, Amount(route.CostManifest, "LiquidFuel"), 6);
+        }
+
+        // ---------------------------------------------------------------
+        // a stop start (the start depot's draw)
+        // ---------------------------------------------------------------
+
+        // The KSC shuttle tree: the transport loads Ore 100 at depot B (w-b),
+        // refines it into LiquidFuel 50 on the way and gives station A the
+        // LiquidFuel (it keeps the Kerbin LiquidFuel 80 it launched with).
+        private static RecordingTree BuildStopStartRefineryTree()
+        {
+            var loadAtB = new RouteConnectionWindow
+            {
+                WindowId = "w-b",
+                DockUT = 1000.0,
+                UndockUT = F.StartUndockUT,
+                TransferTargetVesselPid = F.DepotBPid,
+                TransferKind = RouteConnectionKind.DockingPort,
+                DockTransportResources = F.R(("Ore", 0.0), ("LiquidFuel", 80.0)),
+                UndockTransportResources = F.R(("Ore", 100.0), ("LiquidFuel", 80.0)),
+                DockEndpointResources = F.R(("Ore", 100.0)),
+                UndockEndpointResources = F.R(("Ore", 0.0)),
+                EndpointAtDock = F.Depot(F.DepotBPid),
+                TransferEndpointSituation = 4
+            };
+            var deliverAtA = new RouteConnectionWindow
+            {
+                WindowId = "w-a",
+                DockUT = F.DeliveryDockUT,
+                UndockUT = 3000.0,
+                TransferTargetVesselPid = F.DepotAPid,
+                TransferKind = RouteConnectionKind.DockingPort,
+                DockTransportResources = F.R(("Ore", 0.0), ("LiquidFuel", 130.0)),
+                UndockTransportResources = F.R(("Ore", 0.0), ("LiquidFuel", 80.0)),
+                DockEndpointResources = F.R(("LiquidFuel", 0.0)),
+                UndockEndpointResources = F.R(("LiquidFuel", 50.0)),
+                EndpointAtDock = F.Depot(F.DepotAPid),
+                TransferEndpointSituation = 4
+            };
+            RecordingTree tree = F.BuildKscShuttleTree(
+                kscRoot: true, withStages: false, startWindow: loadAtB, deliveryWindow: deliverAtA);
+            tree.Recordings["transit"].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                Converter("isru", 1700.0, 1800.0,
+                    F.R(("Ore", 100.0), ("LiquidFuel", 80.0)), F.R(("Ore", 0.0), ("LiquidFuel", 130.0)),
+                    new Dictionary<string, double> { ["LiquidFuel"] = 1.0 })
+            };
+            return tree;
+        }
+
+        // catches: a stop start at the depot that loads Ore 100, whose refinery
+        // turns it into the LiquidFuel 50 the next stop gets. The clamp covered
+        // the LiquidFuel from the harvest and drew nothing from the start depot's
+        // load, so the depot gave its Ore for nothing on every run. The start
+        // depot pays the Ore the refinery used.
+        [Fact]
+        public void StopStart_RefineryOnTheWay_StartDepotPaysTheOre()
+        {
+            RecordingTree tree = BuildStopStartRefineryTree();
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, F.StopAt("w-b"));
+
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail} " +
+                $"trim={analysis.TrimRefusalReason}");
+            Assert.Equal(RouteStartKind.Stop, analysis.StartKind);
+            Assert.Equal(50.0, Amount(Assert.Single(analysis.Stops).ResourceDeliveryManifest, "LiquidFuel"), 6);
+            Assert.Equal(100.0, Amount(analysis.OriginDrawManifest, "Ore"), 6);
+            Assert.Equal(0.0, Amount(analysis.OriginDrawManifest, "LiquidFuel"), 6);
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(100.0, Amount(route.CostManifest, "Ore"), 6);
+        }
+
+        // ---------------------------------------------------------------
+        // no source to charge: a harvest origin and a mining-site start
+        // ---------------------------------------------------------------
+
+        // A rover already on the Mun (no launch, no depot) with Ore 100 aboard
+        // from an earlier flight refines it into LiquidFuel 50 and gives it to
+        // station C.
+        private static RecordingTree BuildRoverFromCargoAboardTree()
+        {
+            return BuildOneStopTree(
+                startCargo: Cargo(100.0, 0.0), arrival: Cargo(0.0, 50.0),
+                afterDelivery: Cargo(0.0, 0.0), stationGets: F.R(("LiquidFuel", 50.0)),
+                startDockedDepot: false, Refinery(100.0, 200.0));
+        }
+
+        // catches: the harvest origin delivering refined cargo made from Ore
+        // nobody mined: the LiquidFuel counted as harvest, so the rover's Ore,
+        // never replaced, became LiquidFuel 50 every run with no source paying.
+        // With no depot to charge the input, the flight is not a harvest route.
+        [Fact]
+        public void HarvestOrigin_RefineryFedFromCargoAboard_Refused()
+        {
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                BuildRoverFromCargoAboardTree(), RouteAnalysisLogMode.Diagnostic);
+
+            Assert.False(analysis.IsEligible);
+            Assert.Equal(RouteAnalysisStatus.UndockedStartOrigin, analysis.Status);
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("converted-input-not-harvested resource=Ore"));
+        }
+
+        // catches: the same rover's mining-site start (the loop starts when the
+        // refinery switches on): its Ore was aboard before the start, so the
+        // route would deliver LiquidFuel made from nothing every run.
+        [Fact]
+        public void MiningStart_RefineryFedFromCargoAboard_Refused()
+        {
+            RecordingTree tree = BuildRoverFromCargoAboardTree();
+            var trim = new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } };
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Diagnostic, trim);
+
+            Assert.False(analysis.IsEligible);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.ConvertedInputNotMined, analysis.TrimRefusalReason);
+            Assert.NotEqual(RouteTrimRefusals.UnknownSentence,
+                RouteTrimRefusals.Sentence(RouteAnalysisEngine.TrimRefusal.ConvertedInputNotMined));
+        }
+
+        // ---------------------------------------------------------------
+        // the per-window input (pure)
+        // ---------------------------------------------------------------
+
+        // catches: the input a converter used read wrong: it is what a window
+        // that made route cargo ended with less of (ElectricCharge never counts),
+        // scaled to the window's plausible share of its output (a catch-up burst
+        // whose output is not credited does not charge its input either).
+        [Fact]
+        public void ComputeWindowConvertedInputs_ReadsLossesOfAProducingWindow()
+        {
+            RouteHarvestWindow refinery = Converter("isru", 0.0, 100.0,
+                F.R(("Ore", 100.0), ("LiquidFuel", 0.0), ("ElectricCharge", 50.0)),
+                F.R(("Ore", 0.0), ("LiquidFuel", 50.0), ("ElectricCharge", 10.0)),
+                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 });
+            Dictionary<string, double> witnessed = RouteHarvestCapture.ComputeWindowConvertedInputs(refinery, plausible: false);
+            Assert.Single(witnessed);
+            Assert.Equal(100.0, witnessed["Ore"], 6);
+            Assert.Equal(100.0, RouteHarvestCapture.ComputeWindowConvertedInputs(refinery, plausible: true)["Ore"], 6);
+
+            // A burst: 10 s at 1 LiquidFuel/s is plausibly 15 of the 50 made.
+            RouteHarvestWindow burst = Converter("isru", 0.0, 10.0,
+                F.R(("Ore", 100.0), ("LiquidFuel", 0.0)), F.R(("Ore", 0.0), ("LiquidFuel", 50.0)),
+                new Dictionary<string, double> { ["LiquidFuel"] = 1.0 });
+            Assert.Equal(100.0, RouteHarvestCapture.ComputeWindowConvertedInputs(burst, plausible: false)["Ore"], 6);
+            Assert.Equal(30.0, RouteHarvestCapture.ComputeWindowConvertedInputs(burst, plausible: true)["Ore"], 6);
+
+            // A fuel cell makes only ElectricCharge: nothing is converted into cargo.
+            RouteHarvestWindow fuelCell = Converter("cell", 0.0, 100.0,
+                F.R(("LiquidFuel", 100.0), ("ElectricCharge", 10.0)),
+                F.R(("LiquidFuel", 80.0), ("ElectricCharge", 50.0)), null);
+            Assert.Empty(RouteHarvestCapture.ComputeWindowConvertedInputs(fuelCell, plausible: false));
+
+            // An open window has no end yet.
+            refinery.EndTransportResources = null;
+            Assert.Empty(RouteHarvestCapture.ComputeWindowConvertedInputs(refinery, plausible: false));
+        }
+    }
+}

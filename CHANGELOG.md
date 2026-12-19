@@ -88,6 +88,8 @@ Not released yet.
 - **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
   tick the legs up to a stop that receives cargo and the route ends there.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
+- **A route whose ship refines cargo on the way now takes the ore it used from its depot.** A route
+  made before 1.0.6 keeps its old charge: create it again.
 
 ### Performance
 

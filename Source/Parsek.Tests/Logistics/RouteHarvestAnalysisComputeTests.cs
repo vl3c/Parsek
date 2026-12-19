@@ -130,7 +130,7 @@ namespace Parsek.Tests.Logistics
         {
             return RouteHarvestAnalysis.ComputeHarvestedTotals(
                 lineage, anchorIdx, arrivalIdx, anchorStartUT, dockUT,
-                out first, out plausible, out slack, out _);
+                out first, out plausible, out slack, out _, out _, out _);
         }
 
         // ------------------------------------------------------------------
@@ -663,7 +663,7 @@ namespace Parsek.Tests.Logistics
             };
 
             var harvested = RouteHarvestAnalysis.ComputeHarvestedTotals(lineage, 0, 0, 0.0, 500.0,
-                out RouteHarvestWindow first, out var plausible, out var slack, out int skipped);
+                out RouteHarvestWindow first, out var plausible, out var slack, out int skipped, out _, out _);
 
             Assert.Equal(1, skipped);
             Assert.Same(honest, first);
@@ -687,7 +687,7 @@ namespace Parsek.Tests.Logistics
             var lineage = BridgeLineage(300.0, 310.0, 20.0, 50.0, w1, w2);
 
             var harvested = RouteHarvestAnalysis.ComputeHarvestedTotals(lineage, 0, 1, 0.0, 500.0,
-                out _, out _, out _, out int skipped);
+                out _, out _, out _, out int skipped, out _, out _);
 
             // The +30 boundary burst stays unaccounted; only an honest leg-1 window counts.
             Assert.Equal(2, skipped);

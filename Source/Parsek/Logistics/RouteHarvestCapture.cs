@@ -303,6 +303,88 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The input a converter window turned into route cargo (owner ruling
+        /// 2026-12-19, "Charge the converted input"): per routable resource, what the
+        /// transport ended the window with less of, when the window made route cargo
+        /// (<see cref="ComputeWindowHarvestedManifest"/> is not empty). A window that
+        /// made no route cargo (a fuel cell, whose output is ElectricCharge; a drill
+        /// that found nothing) consumed its inputs as the transport's own running cost,
+        /// like transit fuel, and converts nothing. ElectricCharge and IntakeAir are
+        /// never inputs (not routable). With <paramref name="plausible"/> the losses are
+        /// scaled by the window's plausible share of what it made
+        /// (<see cref="PlausibleShare"/>), so the input of a catch-up burst whose
+        /// output the route does not credit every run is not charged every run either.
+        /// Empty (never null) for an open window. Pure.
+        /// </summary>
+        internal static Dictionary<string, double> ComputeWindowConvertedInputs(
+            RouteHarvestWindow window, bool plausible)
+        {
+            if (window == null || window.EndTransportResources == null)
+                return new Dictionary<string, double>(System.StringComparer.Ordinal);
+            Dictionary<string, double> made = ComputeWindowHarvestedManifest(window);
+            double share = plausible ? PlausibleShare(made, ComputeWindowPlausibleHarvest(window)) : 1.0;
+            return ComputeConvertedInputs(
+                window.StartTransportResources, window.EndTransportResources, made, share);
+        }
+
+        /// <summary>
+        /// The share of <paramref name="made"/> the plausibility bound credits:
+        /// the plausible total over the witnessed total, summed over the routable
+        /// outputs, in [0, 1]; 0 when nothing was made. Pure.
+        /// </summary>
+        internal static double PlausibleShare(
+            Dictionary<string, double> made, Dictionary<string, double> plausible)
+        {
+            double witnessed = 0.0;
+            double credited = 0.0;
+            if (made != null)
+            {
+                foreach (KeyValuePair<string, double> kvp in made)
+                {
+                    if (!(kvp.Value > 0.0))
+                        continue;
+                    witnessed += kvp.Value;
+                    double p = 0.0;
+                    if (plausible != null && plausible.TryGetValue(kvp.Key, out double v) && v > 0.0)
+                        p = System.Math.Min(v, kvp.Value);
+                    credited += p;
+                }
+            }
+            if (!(witnessed > 0.0))
+                return 0.0;
+            return System.Math.Max(0.0, System.Math.Min(1.0, credited / witnessed));
+        }
+
+        /// <summary>
+        /// Per routable resource, <c>(start - end) x share</c> where the transport
+        /// lost it between <paramref name="start"/> and <paramref name="end"/>; empty
+        /// when <paramref name="made"/> holds no route cargo or the share is not
+        /// positive. Shared by a harvest window and a bridged boundary. Pure.
+        /// </summary>
+        internal static Dictionary<string, double> ComputeConvertedInputs(
+            Dictionary<string, ResourceAmount> start,
+            Dictionary<string, ResourceAmount> end,
+            Dictionary<string, double> made,
+            double share)
+        {
+            var inputs = new Dictionary<string, double>(System.StringComparer.Ordinal);
+            if (start == null || made == null || made.Count == 0 || !(share > 0.0))
+                return inputs;
+            foreach (KeyValuePair<string, ResourceAmount> kvp in start)
+            {
+                if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
+                    continue;
+                double endAmount = 0.0;
+                if (end != null && end.TryGetValue(kvp.Key, out ResourceAmount endRa))
+                    endAmount = endRa.amount;
+                double loss = (kvp.Value.amount - endAmount) * share;
+                if (loss > 1e-9)
+                    inputs[kvp.Key] = loss;
+            }
+            return inputs;
+        }
+
+        /// <summary>
         /// Margin over drill rate x duration (owner ruling 2026-10-06, "with a
         /// margin"): covers what the bound does not model - efficiency modifiers
         /// other mods add, a rover moving onto richer ground inside one window,
