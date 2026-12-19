@@ -490,21 +490,38 @@ namespace Parsek
 
             LogTerminalSpawnSafetyDecision(rec, index, body, currentUT, decision, pressure);
             TerminalOrbitSpawnSafety.MarkCannotSpawnSafely(rec, decision, currentUT, pressure);
-            ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
-                "Cannot spawn terminal orbit safely: rec={0} idx={1} vessel=\"{2}\" " +
-                "currentUT={3:F2} fallbackAlt={4:F1} safeAlt={5:F1} atmosphereDepth={6:F1} " +
-                "decision={7} reason={8} pressure={9}",
-                rec?.RecordingId ?? "(null)",
-                index,
-                rec?.VesselName ?? "(null)",
-                currentUT,
-                fallbackAltitude,
-                decision.SafeAltitude,
-                decision.AtmosphereDepth,
-                decision.Action,
-                decision.ReasonCode,
-                FormatOptionalDouble(pressure)));
+            // A standing, designed refusal (the carried path ends on a surface or in an
+            // atmosphere before the spawn UT, or the orbit cannot be built): every flight load
+            // re-derives it, so it prints at Info once per recording and reason per session.
+            ParsekLog.InfoRateLimited("Spawner",
+                UnresolvedTerminalOrbitRefusalLogKey(rec?.RecordingId, decision.ReasonCode),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Cannot spawn terminal orbit safely: rec={0} idx={1} vessel=\"{2}\" " +
+                    "currentUT={3:F2} fallbackAlt={4:F1} safeAlt={5:F1} atmosphereDepth={6:F1} " +
+                    "decision={7} reason={8} pressure={9}",
+                    rec?.RecordingId ?? "(null)",
+                    index,
+                    rec?.VesselName ?? "(null)",
+                    currentUT,
+                    fallbackAltitude,
+                    decision.SafeAltitude,
+                    decision.AtmosphereDepth,
+                    decision.Action,
+                    decision.ReasonCode,
+                    FormatOptionalDouble(pressure)),
+                UnresolvedTerminalOrbitRefusalLogIntervalSeconds);
         }
+
+        /// <summary>
+        /// The unresolved terminal orbit refusal line's interval: never repeated in one session
+        /// for the same recording and reason (the refusal itself is stamped on every attempt).
+        /// </summary>
+        internal const double UnresolvedTerminalOrbitRefusalLogIntervalSeconds = double.MaxValue;
+
+        /// <summary>The rate key of the unresolved terminal orbit refusal line: the recording
+        /// and the reason, so a changed reason prints at once. Pure.</summary>
+        internal static string UnresolvedTerminalOrbitRefusalLogKey(string recordingId, string reasonCode)
+            => "terminal-orbit-unresolved." + (recordingId ?? "(null)") + "." + (reasonCode ?? "(null)");
 
         private static void LogTerminalSpawnSafetyDecision(
             Recording rec,

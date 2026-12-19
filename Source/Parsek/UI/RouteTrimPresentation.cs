@@ -563,9 +563,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The trim an apply of <paramref name="selection"/> would store: the previewed
+        /// scratch route's own choice when the preview is eligible (an end the analysis
+        /// derived, <see cref="RouteAnalysisResult.EndWindowDerived"/>,
+        /// included), else the selection's. Null for the untrimmed route. Pure.
+        /// </summary>
+        internal static RouteTrimChoice SettledChoice(RouteTrimSelection selection, RouteTrimPreview preview)
+        {
+            Route scratch = preview != null && preview.Eligible ? preview.Scratch : null;
+            return scratch != null ? RouteTrimService.CurrentChoice(scratch) : selection.Choice;
+        }
+
+        /// <summary>
         /// Why Apply / Create Paused / Create and Activate is greyed, or null when it is live:
         /// no target, the selection's refusal, the preview's refusal, and for Apply a choice
-        /// equal to the route's current trim (an apply would only write a history row). Pure.
+        /// that settles to the route's current trim (<see cref="SettledChoice"/>: an apply
+        /// would rebuild the same route and only write a history row). Pure.
         /// </summary>
         internal static string ConfirmDisabledReason(RouteTrimWindowMode mode, RouteTrimSelection selection,
             RouteTrimPreview preview, RouteTrimChoice currentChoice)
@@ -578,7 +591,7 @@ namespace Parsek
                 return RouteTrimRefusals.UnknownSentence;
             if (!preview.Eligible)
                 return preview.Sentence ?? RouteTrimRefusals.UnknownSentence;
-            if (mode == RouteTrimWindowMode.Trim && SameChoice(selection.Choice, currentChoice))
+            if (mode == RouteTrimWindowMode.Trim && SameChoice(SettledChoice(selection, preview), currentChoice))
                 return SameAsNowReason;
             return null;
         }

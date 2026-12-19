@@ -336,6 +336,16 @@ namespace Parsek
         public bool IsBackgrounded => IsRecording && Patches.PhysicsFramePatch.ActiveRecorder != this;
 
         public Recording CaptureAtStop { get; private set; }
+
+        /// <summary>
+        /// The UT this recorder last stopped at (the clock read of the stop itself: every
+        /// stop through <c>FinalizeRecordingState</c> and the vessel-switch stop), NaN while
+        /// recording or never stopped. A Dock / Board merge branches at this instant
+        /// (<see cref="ParsekFlight.ResolveMergeBranchUT"/>): the last trajectory sample can be
+        /// seconds older (adaptive sampling skips a kerbal standing still), while the merge
+        /// partner's background recording ends at the live clock.
+        /// </summary>
+        public double LastStopUT { get; private set; } = double.NaN;
         public double PreLaunchFunds { get; private set; }
         public double PreLaunchScience { get; private set; }
         public float PreLaunchReputation { get; private set; }
@@ -1625,7 +1635,9 @@ namespace Parsek
 
             // The capture copies only CLOSED TrackSections while the flat Points carry the open
             // section's samples, so the open section is closed first, as every other stop does.
-            CloseOpenTrackSectionForVesselSwitchStop(Planetarium.GetUniversalTime());
+            double vesselSwitchStopUT = ReadStopUT();
+            LastStopUT = vesselSwitchStopUT;
+            CloseOpenTrackSectionForVesselSwitchStop(vesselSwitchStopUT);
 
             // A vessel-switch / pid-change stop is a CHAIN BOUNDARY too: the pair may be
             // separating right now (the dock/undock pid change), so it must not conclude

@@ -406,15 +406,21 @@ namespace Parsek.Tests.Logistics
                 Refusal(cut, 1150.0, 0, double.NegativeInfinity, 1300.0));
         }
 
-        // catches: a bisection on a descent-trigger unit, whose clock reads the cold arrival
-        // re-stitch cache for windows that were never drawn (todo
-        // REAIM-S4-DELIVERY-OFFSET-COLD-CACHE): refused until that entry is fixed.
+        // catches: the descent-trigger refusal left in place after its arrival re-stitch offset
+        // became exact cold (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE): the unit bisects to the
+        // instant the rendered ghost docks (live 350 in this fixture, RouteDescentDeliveryClockTests).
         [Fact]
-        public void DescentTriggerUnit_IsRefused_UntilTheColdCacheIsFixed()
+        public void DescentTriggerUnit_Bisects_ToTheRenderedDockInstant()
         {
             var unit = DescentUnit();
             Assert.True(unit.HasDescentTrigger);
-            Assert.Equal(DockInstantRefusal.DescentTriggerColdCache, Refusal(unit, 1250.0, 0, 0.0, 1000.0));
+            Assert.True(RouteLoopClock.TryGetDockInstant(
+                unit, 1250.0, 0, 0.0, 1000.0, out double ut, out DockInstantMethod method,
+                out DockInstantRefusal refusal));
+            Assert.Equal(DockInstantMethod.Bisection, method);
+            Assert.Equal(DockInstantRefusal.None, refusal);
+            Assert.InRange(ut, 350.0 - Tol - 1e-6, 350.0 + Tol + 1e-6);
+            Assert.True(RouteLoopClock.DockCycleIndexAt(unit, 1250.0, ut) >= 0);
         }
 
         // ==================================================================

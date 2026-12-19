@@ -493,6 +493,7 @@ namespace Parsek
         private void InitializeRecordingFlags(Vessel v)
         {
             IsRecording = true;
+            LastStopUT = double.NaN;
             isOnRails = false;
             snapshotBackupCosts.Reset();
             VesselDestroyedDuringRecording = false;
