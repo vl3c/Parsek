@@ -122,6 +122,10 @@ namespace Parsek
         internal bool LeakKept;
         internal int SteppedRows;
         internal double SteppedTotal;
+        /// <summary>The magnitudes of the steps (and take-backs) <see cref="SteppedTotal"/>
+        /// nets: how much row effect stock applied since the last patch, gains and losses
+        /// alike. Reputation's curve-rounding tolerance scales with it.</summary>
+        internal double SteppedAbsTotal;
         internal int RemovedRows;
         internal int ReversedRows;
         internal double ReversedTotal;
@@ -647,6 +651,7 @@ namespace Parsek
                     }
                     m.SteppedRows++;
                     m.SteppedTotal += step;
+                    m.SteppedAbsTotal += Math.Abs(step) + Math.Abs(takeBack);
                     m.NewStepped[row.ActionId] = (wasCounted ? counted.Stepped : 0.0) + step;
                 }
             }

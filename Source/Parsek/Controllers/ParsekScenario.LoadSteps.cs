@@ -243,6 +243,19 @@ namespace Parsek
                 ScenarioLog($"[Parsek Scenario] Failed to scan for stale rewind temp files: {ex.Message}");
             }
 
+            // Move the lost switch link repair backups an older build wrote beside the saves (they
+            // showed in stock's Load list) into Parsek/Backups/pre-switch-link-repair; by rename only.
+            try
+            {
+                string savesDir = System.IO.Path.Combine(
+                    KSPUtil.ApplicationRootPath ?? "", "saves", HighLogic.SaveFolder ?? "");
+                LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder(savesDir);
+            }
+            catch (Exception ex)
+            {
+                ScenarioLog($"[Parsek Scenario] Failed to move the old switch link repair backups: {ex.Message}");
+            }
+
             budgetDeductionApplied = false;
         }
 

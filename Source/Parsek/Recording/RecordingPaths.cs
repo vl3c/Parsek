@@ -181,6 +181,23 @@ namespace Parsek
         internal const string RewindPointsSubdir = "Parsek/RewindPoints";
 
         /// <summary>
+        /// Where the lost switch link repair keeps its copies of the save files
+        /// (<c>LostSwitchLinkRepair.BackUpSaveFolder</c>), relative to the save folder. Under
+        /// <c>Parsek/</c> so stock's Load list, which lists only the top-level saves, does not
+        /// show them; <see cref="ParsekFileCollector"/> still reads them as referrers.
+        /// </summary>
+        internal const string SwitchLinkRepairBackupsSubdir = "Parsek/Backups/pre-switch-link-repair";
+
+        /// <summary>Pure: the absolute backup folder of the lost switch link repair for
+        /// <paramref name="saveDir"/>; null for a null or empty save folder.</summary>
+        internal static string SwitchLinkRepairBackupDirectory(string saveDir)
+        {
+            if (string.IsNullOrEmpty(saveDir))
+                return null;
+            return Path.Combine(Path.Combine(Path.Combine(saveDir, "Parsek"), "Backups"), "pre-switch-link-repair");
+        }
+
+        /// <summary>
         /// The stored quicksave of a Re-Fly point (design-recorder-format-step.md 8.6.2): the
         /// record keeps the logical <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> name, and the
         /// file on disk is <c>&lt;rpId&gt;.sfs.gz</c> when it exists, else <c>&lt;rpId&gt;.sfs</c>

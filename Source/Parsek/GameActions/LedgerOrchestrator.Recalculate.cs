@@ -802,7 +802,8 @@ namespace Parsek
             // after derived fields (Transformed*Reward/EffectiveRep/
             // EffectiveScience) are populated and before the later KSP patch/defer
             // branch decides whether this walk mutates live game state.
-            ReconcilePostWalk(GameStateStore.Events, actions, utCutoff);
+            ReconcilePostWalk(GameStateStore.Events, actions, utCutoff,
+                ReadPendingScienceCreditForPostWalk);
             timing?.Mark(RecalculationPhase.Reconcile);
 
             // Cutoff walks intentionally keep resources/career state at the rewind

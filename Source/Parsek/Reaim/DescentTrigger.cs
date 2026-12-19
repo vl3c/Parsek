@@ -575,6 +575,111 @@ namespace Parsek.Reaim
                 engage, setEndUT, setMinStartUT, contiguous, startMatchesSeam, conicInRegion);
         }
 
+        /// <summary>The direct-path decision of the descent trigger (see <see cref="DecideDirectPathTrigger"/>).</summary>
+        internal enum DirectPathTriggerFence
+        {
+            /// <summary>A heliocentric parking departure: the resolver shifts the capture conics, so the
+            /// trigger keeps the geometric shift (unchanged behaviour).</summary>
+            ParkingPath,
+            /// <summary>A direct transfer whose trigger does not engage: nothing changes (the unit keeps
+            /// today's capture shift and stays without a trigger).</summary>
+            NotEngaged,
+            /// <summary>A direct transfer whose arrival hold aligns the arrival and fits the cadence: the
+            /// trigger is left off (applied shift 0) and the descent or docking approach plays after the
+            /// arrival on the held clock.</summary>
+            LeaveForHold,
+            /// <summary>A direct transfer with no hold that aligns this arrival (none, a joint or moon
+            /// configuration hold, an orbit-only arrival): the trigger stays engaged on the geometric
+            /// shift (today's early play, at the recorded site).</summary>
+            KeepNoHold,
+            /// <summary>A direct transfer whose hold could be clamped by the cadence: the trigger stays
+            /// engaged on the geometric shift (today's early play, at the recorded site).</summary>
+            KeepNoRoom,
+        }
+
+        /// <summary>True when the unit keeps today's capture shift (the geometric one): every fence
+        /// but <see cref="DirectPathTriggerFence.LeaveForHold"/>. A trigger that did not engage keeps
+        /// it too, so its unit, its log line and its render manifest stay as they were (re-deciding
+        /// it with shift 0 could engage a trigger today's unit never had).</summary>
+        internal static bool KeepsGeometricShift(DirectPathTriggerFence fence)
+            => fence != DirectPathTriggerFence.LeaveForHold;
+
+        /// <summary>The log name of an arrival hold's kind: none, rotation, station, joint or config.</summary>
+        internal static string DescribeArrivalHoldKind(in ArrivalHoldPlanner.ArrivalHoldResult hold)
+        {
+            if (!hold.Applied)
+                return "none";
+            if (hold.IsConfigHold)
+                return "config";
+            if (hold.IsJointHold)
+                return "joint";
+            return hold.IsStationHold ? "station" : "rotation";
+        }
+
+        /// <summary>
+        /// PURE direct-path fence of the descent trigger (W1 landings PR A; owner rulings for the plan:
+        /// a looped landing never touches down off its recorded spot, and the early trigger is dropped
+        /// only where the arrival hold exists and fits). The resolver applies no capture shift on the
+        /// direct path (<see cref="ReaimSegmentAssembler.DepartsFromLaunchBodyCenter"/>), so a trigger
+        /// engaged on the build-time geometric shift (Hohmann time minus the recorded time) times its
+        /// descent off a conic end that is not where the drawn parking conic ends: the descent or the
+        /// docking approach plays before the ship gets there. Leaving the trigger lets the unit's arrival
+        /// hold time the arrival instead, which lands a landing on its recorded site (rotation hold) and
+        /// a dock at the recorded station phase (station hold), but only when:
+        /// <list type="bullet">
+        /// <item>the hold is applied and is the single-period kind this arrival needs: a rotation hold
+        ///   for a landing (<paramref name="arrivalIsLanding"/>), a station hold for a station dock
+        ///   (<paramref name="arrivalIsStationDock"/>). A joint or moon configuration hold accepts a
+        ///   rotation error by design, and an orbit-only arrival has no hold, so those keep today
+        ///   (<see cref="DirectPathTriggerFence.KeepNoHold"/>). A dock whose destination parking run is
+        ///   2+ revolutions has its loiter cut, and the plain hold refuses a cut after the arrival
+        ///   (<see cref="ArrivalHoldPlanner.ComputeArrivalHold"/>), so it has no station hold and keeps
+        ///   today too;</item>
+        /// <item>the hold has room: <c>compressedSpan + T_align + T_launch &lt;= cadence</c>, the worst
+        ///   per-loop hold (just under one align period) plus the launch hold's borrow (just under one
+        ///   launch-body day, when engaged) inside the cadence, so the span clock never clamps the hold
+        ///   (<c>GhostPlaybackLogic.SpanClock</c>: <c>compressedSpan + hold &gt; cycleDuration</c>
+        ///   cuts it). Otherwise <see cref="DirectPathTriggerFence.KeepNoRoom"/>.</item>
+        /// </list>
+        /// A parking departure returns <see cref="DirectPathTriggerFence.ParkingPath"/> and a direct
+        /// unit whose trigger would not engage returns <see cref="DirectPathTriggerFence.NotEngaged"/>.
+        /// Pure; no Unity.
+        /// </summary>
+        internal static DirectPathTriggerFence DecideDirectPathTrigger(
+            bool departsFromLaunchBodyCenter,
+            bool engagesOnGeometricShift,
+            in ArrivalHoldPlanner.ArrivalHoldResult hold,
+            bool arrivalIsLanding,
+            bool arrivalIsStationDock,
+            double compressedSpanSeconds,
+            double launchHoldPeriodSeconds,
+            double cadenceSeconds)
+        {
+            if (!departsFromLaunchBodyCenter)
+                return DirectPathTriggerFence.ParkingPath;
+            if (!engagesOnGeometricShift)
+                return DirectPathTriggerFence.NotEngaged;
+
+            double tAlign = hold.AlignPeriodSeconds;
+            bool alignsThisArrival = hold.Applied && !hold.IsJointHold && !hold.IsConfigHold
+                && hold.HoldSeconds > 0.0 && !double.IsInfinity(hold.HoldSeconds)
+                && !double.IsNaN(tAlign) && !double.IsInfinity(tAlign) && tAlign > 0.0
+                && ((arrivalIsLanding && !hold.IsStationHold)
+                    || (arrivalIsStationDock && !arrivalIsLanding && hold.IsStationHold));
+            if (!alignsThisArrival)
+                return DirectPathTriggerFence.KeepNoHold;
+
+            double tLaunch = double.IsNaN(launchHoldPeriodSeconds) || double.IsInfinity(launchHoldPeriodSeconds)
+                || launchHoldPeriodSeconds <= 0.0
+                ? 0.0 : launchHoldPeriodSeconds;
+            if (double.IsNaN(compressedSpanSeconds) || double.IsNaN(cadenceSeconds)
+                || double.IsInfinity(cadenceSeconds) || cadenceSeconds <= 0.0
+                || compressedSpanSeconds + tAlign + tLaunch > cadenceSeconds)
+                return DirectPathTriggerFence.KeepNoRoom;
+
+            return DirectPathTriggerFence.LeaveForHold;
+        }
+
         /// <summary>
         /// PURE per-member resolution for a descent-set member under the multi-member shared trigger: computes
         /// the shared descent head via <see cref="ComputeDescentMemberHead"/> (member-agnostic) and dispatches

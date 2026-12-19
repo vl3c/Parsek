@@ -31,6 +31,8 @@ Not released yet.
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
+- **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
+  undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 
 ### Mission Rewatch
 
@@ -43,8 +45,8 @@ Not released yet.
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
-- **Games saved by 1.0.5** get back the link from a ship's old flight to the flight that flew it on,
-  where no kerbal is aboard; the save is backed up first. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
+- **Games saved by 1.0.5** get back a ship's link to the flight that flew it on where no kerbal
+  is aboard. The save is backed up first, off the Load list. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
 - **A quickload no longer drops a staging step from the Mission Log** when the staged parts were too
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
@@ -53,6 +55,8 @@ Not released yet.
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
+- **A looped landing on another planet no longer starts down before its ship arrives;** a docking
+  after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
 
 ### Installing Parsek into a running career
 
@@ -73,6 +77,8 @@ Not released yet.
 
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
+- **No more "Kept your earned reputation" message for a tiny rounding difference** when a
+  flight is merged. (REP-CURVE-ROUNDING-LEAK-TOAST)
 - **A kerbal who stood still before boarding no longer stays reserved after the ship is recovered,**
   and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 

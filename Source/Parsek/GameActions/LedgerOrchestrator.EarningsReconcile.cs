@@ -1160,9 +1160,22 @@ namespace Parsek
         internal static void ReconcilePostWalk(
             IReadOnlyList<GameStateEvent> events,
             IReadOnlyList<GameAction> actions,
-            double? utCutoff)
+            double? utCutoff,
+            Func<PostWalkActionReconciler.PendingScienceCredit> pendingScienceCredit = null)
         {
-            PostWalkActionReconciler.ReconcilePostWalk(events, actions, utCutoff);
+            PostWalkActionReconciler.ReconcilePostWalk(events, actions, utCutoff, pendingScienceCredit);
+        }
+
+        /// <summary>
+        /// The pending stock science credit <c>KspStatePatcher.PatchScience</c> holds forward
+        /// (<see cref="GetPendingRecentKscScienceCredit"/>) and the clock it is read at, for
+        /// the post-walk reconcile, which reads it only when a science comparison observed
+        /// more than the ledger holds.
+        /// </summary>
+        internal static PostWalkActionReconciler.PendingScienceCredit ReadPendingScienceCreditForPostWalk()
+        {
+            return new PostWalkActionReconciler.PendingScienceCredit(
+                GetPendingRecentKscScienceCredit(), GetRawClockUT());
         }
 
         // Mirrored in GameStateEventConverter.EventMatchesRecordingScope; keep the two in sync.

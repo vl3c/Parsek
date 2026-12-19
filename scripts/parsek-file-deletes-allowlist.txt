@@ -87,3 +87,7 @@ Source/Parsek/Controllers/RewatchReturnPoint.cs 5
 # (once when a stale one is resolved at step start, once after each case) and its own
 # isolate.txt there when the isolation list empties. Nothing under saves/.
 Source/Parsek/TestCommands/PartParitySweepRunner.cs 4
+# Lost switch link repair (plan-switch-link-old-saves.md 7.1): moves the backups an older build
+# wrote beside the saves into Parsek/Backups/pre-switch-link-repair (rename only, never over an
+# existing file). Nothing under Parsek/Recordings, Parsek/RewindPoints or Parsek/Saves.
+Source/Parsek/Rewind/LostSwitchLinkRepair.cs 1

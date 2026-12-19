@@ -87,7 +87,7 @@ resolve must be ignored, not reject the rendezvous.
 |---|---|---|---|
 | T2.0 | Plan rev 2 with the review's P1, P2 and step split; characterization cells (both LSD-5 shapes, destination docked earlier in the tree, a non-focus anchor that fails to resolve). Cloud work. | nothing | DONE on branch `claude/route-destination-lock-step0-r` (PR #3317) (plan rev 2, `RouteDestinationLockTests` 7 cells green), not merged |
 | T2.0c | Read the `_1815` `ExtractConstraints` reject reason in LSD-5's archived log (results archive on the owner's PC: a PC session, not a cloud agent). | a PC turn | not started |
-| T2.0b | A test-command seam that moves a non-active station, and LSD-5 re-aimed to use it (closes `LSD5-SEPRATRON-NO-PUSH`, unblocks B1 and B2). | nothing | not started |
+| T2.0b | A test-command seam that moves a non-active station, and LSD-5 re-aimed to use it (closes `LSD5-SEPRATRON-NO-PUSH`, unblocks B1 and B2). | nothing | done 2026-12-19: PR #3319, LSD-5 green `2026-12-19_1702` |
 | T2.1a | Route names its destination to the backing mission (runtime fields, nothing saved); the extraction and the lock consider only that station; lock by dock UT including an in-tree destination; the reading and the hold on a moved destination. Check that W1's station-visit exclusion keys on the dock the lock chose (lock plan section 8). Fly the hold half of a new lane LSD-6 only: the timing half waits for T2.2, which replaces the fixed-cadence path. | W1 orbit-arrival PR merged (both edit `MissionLoopUnitBuilder.cs`); owner answers to Q1, Q2, Q4 | not started |
 | T2.1b | The ` lock=` field of `FormatReading` in its own commit (six captures and committed LSD patterns change). | T2.1a | not started |
 | T2.2 | A lone locked station builds a station-locked schedule; the approach plan uses the destination's dock (carry the dock's branch point id on `StationLockResult`); launch commitment. Fly LSD-6 timing and B6 together. | T2.1a | not started |
@@ -162,7 +162,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.0c | fixture | Record a station stay of several orbits for T3.3 | a PC turn |
 | T5.0d | fixture | Record an interplanetary flight with a docked stop for T3.4 | a PC turn |
 | T5.0e | fixture | Record a pad-launched miner under Parsek for T5.11 | a PC turn |
-| T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold) | T2.0b |
+| T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold): DONE 2026-12-19 `2026-12-19_1702` | T2.0b |
 | T5.2 | B2 | A station route that holds when either station moves and resumes when it is back | T2.0b, T2.1a |
 | T5.3 | B3 | A route ended at an earlier stop (end-only trim) | nothing |
 | T5.4 | B4 | The Trim window's own Apply pressed by the seam (if it needs a new seam op, it touches `TestCommands/` and the hlib verb sets like T2.0b: merge one after the other) | nothing |
