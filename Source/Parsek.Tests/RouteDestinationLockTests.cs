@@ -796,6 +796,85 @@ namespace Parsek.Tests
             }
         }
 
+        // catches (lock plan R-4): a route A to B to C timed to its LAST station. The launch is
+        // timed by the first leg (the open Q1's recommended answer, each leg on its own), so the
+        // backing mission's destination is B (stop 0, its dock UT) and C is not focused. A moved
+        // B holds the route at stop 0 and B back releases it; a moved A holds it first through
+        // the origin reading; a not-matched reading that names C maps to C's stop 1. C itself
+        // has no reading of its own until lock plan step 6 (one reading per station), so this
+        // cell pins the stations that hold today.
+        [Fact]
+        public void RouteFocus_ThreeStations_TimedToTheFirstLegStation_StationsStillHold()
+        {
+            const uint StationCPid = 2710519999u;
+            StationLoopCancel.ResetForTesting();
+            try
+            {
+                Loaded f = Load();
+                var windows = LegWindow(f, TugToB);
+                Parsek.Logistics.Route route = TwoStationRoute();
+                route.Id = "route-abc";
+                route.Name = "A to B to C";
+                route.Stops = new List<Parsek.Logistics.RouteStop>
+                {
+                    new Parsek.Logistics.RouteStop
+                    {
+                        Endpoint = new RouteEndpoint { VesselPersistentId = StationBPid },
+                        RecordedDockUT = FirstBDockUT,
+                    },
+                    new Parsek.Logistics.RouteStop
+                    {
+                        Endpoint = new RouteEndpoint { VesselPersistentId = StationCPid },
+                        RecordedDockUT = 900.0,
+                    },
+                };
+
+                Assert.Equal(0, Parsek.Logistics.RouteBackingMission.ChooseDestinationStopIndex(route));
+                Mission mission = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
+                Assert.Equal(StationBPid, mission.RouteDestinationStationPid);
+                Assert.Equal(FirstBDockUT, mission.RouteDestinationDockUT);
+                StationLockFocus focus = StationPhaseLock.RouteFocusFor(mission);
+                Assert.True(focus.IsSet);
+                Assert.Equal(StationBPid, focus.StationPid);
+                string mid = mission.Id;
+
+                StationLockResult Read()
+                {
+                    ConstraintExtraction x = Extract(f, windows, focus);
+                    StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, focus);
+                    StationLoopCancel.Observe(mission, r, f.Committed);
+                    return r;
+                }
+
+                Assert.Equal(StationLockState.Locked, Read().State);
+                Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
+
+                MoveStation(f, StationBPid, 5000.0);
+                Assert.Equal(StationLockState.NotMatched, Read().State);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string detail, out int stop, out _));
+                Assert.Equal(0, stop);
+                Assert.StartsWith("stop-0-endpoint-station-off-orbit:Moved", detail);
+
+                MoveStation(f, StationBPid, -5000.0);
+                Assert.Equal(StationLockState.Locked, Read().State);
+                Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
+
+                MoveStation(f, StationAPid, 5000.0);
+                StationLockResult origin = StationOriginLock.Read(mission, f.Tree, f.Source);
+                StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
+                Assert.Equal(StationLockState.NotMatched, origin.State);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string originDetail, out int originStop, out _));
+                Assert.Equal(-1, originStop);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.IsOriginStationHold(originDetail));
+
+                Assert.Equal(1, Parsek.Logistics.RouteStationOrbitGate.FindHeldStop(route, StationCPid, null));
+            }
+            finally
+            {
+                StationLoopCancel.ResetForTesting();
+            }
+        }
+
         // ---- A cross-parent route keeps today's extraction and lock ------------------------
 
         private const uint KerbinStationPid = 5151u;

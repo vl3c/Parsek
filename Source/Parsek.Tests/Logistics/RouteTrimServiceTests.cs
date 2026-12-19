@@ -788,24 +788,23 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("w-a", current.EndWindowId);
         }
 
-        // catches (C3): the destination lock reading a trimmed route's dropped stops. The
-        // destination is the built route's last kept stop: the untrimmed three-stop route is timed
-        // to the third stop, the route trimmed to end at the delivery to A to A. (The fixture's
-        // depots sit on the Mun's surface; the cell reads them as orbital stations, since the
-        // point is which stops the trim keeps.)
+        // catches (C3, lock plan R-4): the destination lock reading a trimmed route's dropped
+        // stops. The destination is the built route's FIRST kept station stop that is not the
+        // start station: the untrimmed Space Center route (stops B, A, C) is timed to B, the
+        // route trimmed to start docked at B and end at A to A. (The fixture's depots
+        // sit on the Mun's surface; the cell reads them as orbital stations, since the point is
+        // which stops the trim keeps.)
         [Fact]
-        public void Apply_EndTrim_DestinationIsTheKeptLastStop()
+        public void Apply_Trim_DestinationIsTheFirstKeptStationStop()
         {
-            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true);
-            Route route = BuildDefaultPausedRoute(tree);
-            RouteBackingMission.RouteDestinationStation Resolve()
+            RouteBackingMission.RouteDestinationStation Resolve(Route r)
             {
                 var orbital = new Route
                 {
-                    Origin = route.Origin,
-                    IsKscOrigin = route.IsKscOrigin,
-                    RecordedDockUT = route.RecordedDockUT,
-                    Stops = route.Stops.Select(st =>
+                    Origin = r.Origin,
+                    IsKscOrigin = r.IsKscOrigin,
+                    RecordedDockUT = r.RecordedDockUT,
+                    Stops = r.Stops.Select(st =>
                     {
                         RouteEndpoint e = st.Endpoint;
                         e.IsSurface = false;
@@ -814,19 +813,21 @@ namespace Parsek.Tests.Logistics
                 };
                 return RouteBackingMission.ResolveDestinationStation(orbital);
             }
+
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true);
+            Route route = BuildDefaultPausedRoute(tree);
             Assert.False(RouteBackingMission.ResolveDestinationStation(route).Found, "a surface depot is no station");
-            RouteBackingMission.RouteDestinationStation before = Resolve();
+            RouteBackingMission.RouteDestinationStation before = Resolve(route);
             Assert.True(before.Found);
-            Assert.Equal(F.DepotCPid, before.StationPid);
-            Assert.Equal(F.ThirdDockUT, before.DockUT);
+            Assert.Equal(0, before.StopIndex);
+            Assert.Equal(F.DepotBPid, before.StationPid);
+            Assert.Equal(1000.0, before.DockUT);
 
-            RouteTrimApplyOutcome outcome = RouteTrimService.Apply(
+            RouteTrimApplyOutcome trim = RouteTrimService.Apply(
                 route, F.EndAt("w-a", "w-b"), Context(tree, new List<RouteEvent>()));
-            Assert.True(outcome.Applied, outcome.Refusal + " " + outcome.RefusalDetail);
-
-            RouteBackingMission.RouteDestinationStation after = Resolve();
+            Assert.True(trim.Applied, trim.Refusal + " " + trim.RefusalDetail);
+            RouteBackingMission.RouteDestinationStation after = Resolve(route);
             Assert.True(after.Found);
-            Assert.Equal(route.Stops.Count - 1, after.StopIndex);
             Assert.Equal(F.DepotAPid, after.StationPid);
             Assert.Equal(F.DeliveryDockUT, after.DockUT);
         }

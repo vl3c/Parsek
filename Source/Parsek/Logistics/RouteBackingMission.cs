@@ -1954,24 +1954,28 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The stop a supply route is timed to (todo ROUTES-FINISH-1-0-6 C3, plan section 3), or
-        /// -1. The ONE place the owner's open choice lives (decision cards Q1 and Q2, built on the
-        /// recommended answers): the LAST stop that is not the start station, so a run A-B-C is
-        /// timed to C and a round trip A-B-A to B (the start station only pauses the route). The
-        /// stops are the built route's, so a trimmed route's are its kept stops. Pure apart from
-        /// the link rows <see cref="VesselLaunchIdentity"/> reads.
+        /// The stop a supply route is timed to (todo ROUTES-FINISH-1-0-6 C3), or -1. The ONE place
+        /// the choice lives (lock plan section 3, R-4, on the open Q1's recommended answer: each
+        /// leg of a route with several stations is timed on its own, so the launch is timed by the
+        /// first leg): the FIRST orbital stop (a vessel, not on the surface, pid set) that is not
+        /// the start station, so a run A-B-C is timed to B and a round trip A-B-A to B. A surface
+        /// stop is skipped (a station after it is still the destination). The stops are the built
+        /// route's, so a trimmed route's are its kept stops. If Q1 is ruled otherwise, this one
+        /// function changes. Pure apart from the link rows <see cref="VesselLaunchIdentity"/> reads.
         /// </summary>
         internal static int ChooseDestinationStopIndex(Route route)
         {
             if (route?.Stops == null)
                 return -1;
-            for (int i = route.Stops.Count - 1; i >= 0; i--)
+            for (int i = 0; i < route.Stops.Count; i++)
             {
                 RouteStop stop = route.Stops[i];
                 if (stop == null)
                     continue;
+                if (stop.Endpoint.IsSurface || stop.Endpoint.VesselPersistentId == 0)
+                    continue; // not a station
                 if (IsStartStation(route, stop.Endpoint))
-                    continue; // Q2: a return to the start station is not the destination
+                    continue; // a return to the start station is not the destination
                 return i;
             }
             return -1;
@@ -1979,12 +1983,11 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The station a supply route is locked to: the stop
-        /// <see cref="ChooseDestinationStopIndex"/> names, when its endpoint is an orbital vessel
-        /// (not surface, pid set) and a finite recorded dock UT names the meeting (the stop's
-        /// <see cref="RouteStop.RecordedDockUT"/>, the visit's first dock, else
+        /// <see cref="ChooseDestinationStopIndex"/> names, when a finite recorded dock UT names the
+        /// meeting (the stop's <see cref="RouteStop.RecordedDockUT"/>, the visit's first dock, else
         /// <see cref="Route.RecordedDockUT"/> for a single-stop route). Not found (today's rule
-        /// for the backing mission) for a surface destination, a route with no stops or no dock
-        /// UT. Pure apart from the link rows <see cref="VesselLaunchIdentity"/> reads.
+        /// for the backing mission) for a route with no orbital stop other than the start station,
+        /// or whose chosen stop has no dock UT (the walk does not fall through to a later stop). Pure apart from the link rows <see cref="VesselLaunchIdentity"/> reads.
         /// </summary>
         internal static RouteDestinationStation ResolveDestinationStation(Route route)
         {

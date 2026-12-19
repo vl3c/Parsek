@@ -5,18 +5,17 @@ tier = "operator"
 # LSD-6 (HOLD HALF): A SUPPLY ROUTE BETWEEN TWO ORBITING STATIONS IS LOCKED TO ITS DESTINATION
 # STATION, PAUSES WHILE THAT STATION IS OFF ITS RECORDED ORBIT AND RESUMES WHEN IT IS BACK
 # (owner decision card 2026-12-16 "Lock to the destination", todo ROUTES-FINISH-1-0-6 C3 and
-# B2's destination half; docs/dev/plans/plan-route-destination-lock.md sections 6 and 7 step 1a,
+# B2's destination half; docs/dev/plans/plan-route-destination-lock.md step 1a,
 # plan-routes-1-0-6.md T2.1a).
 #
-# NEVER FLOWN. Authored 2026-12-19 on branch `claude/route-destination-lock-1a`. NEEDS PR #3319
-# (branch `claude/seam-move-station`, the seam verb `SetVesselOrbit`): until it merges the verb
-# is unknown to the seam and to hlib, and this spec reds the harness suite's verb cells. Every
-# pattern was dry-checked against a line built from its C# format string with the values derived
-# here (`re.search` on the sample), none measured yet.
+# NEVER FLOWN. Authored 2026-12-19 on branch `claude/route-destination-lock-1a`; its seam verb
+# `SetVesselOrbit` came with PR #3319 (merged, LSD-5 green on it). Every pattern was dry-checked
+# against a line built from its C# format string with the values derived here (`re.search` on
+# the sample), none measured yet.
 #
-# THE TIMING HALF (lock plan step 2: the lone-station schedule line, `station approach plan:
-# mode=TimingOnly station=2710513000`, a FIRED run on the schedule's window) and the ` lock=`
-# field of the reading line (step 1b) are NOT in this spec; they join it with their steps.
+# THE TIMING HALF (lock plan rev 4 step 3: `rung=1` on the ladder line, `station approach plan:
+# mode=TimingOnly station=2710513000`, a FIRED run on the window) and the ` lock=` field of the
+# reading line (step 1b) are NOT in this spec; they join it with their steps.
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (RDK-0's `2026-12-18_2039` PASS, the host of
 # RDK-1). Station A (pid 2710512000) 150 Ore, Station B (pid 2710513000) 45 Ore, the tug 30
@@ -27,7 +26,7 @@ tier = "operator"
 #
 # THE ROUTE (RDK-1's, measured there): a mid-tree docked origin at Station A, one stop at
 # Station B (the two B docks folded into one visit), net 45 Ore, the run ends at the FIRST B
-# dock (stop 0 `RecordedDockUT` = 633.95...). Its destination (the last stop that is not the
+# dock (stop 0 `RecordedDockUT` = 633.95...). Its destination (the first station stop that is not the
 # start station, `RouteBackingMission.ChooseDestinationStopIndex`) is stop 0, Station B, dock
 # UT 633.95; `xUnit RouteFocus_StartStationAnchorsOnly_LockedOnTheDestinationDock` reads the
 # same fixture headless: the extraction ignores the A anchors, the lock finds the B dock by
@@ -92,7 +91,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 2 to 3 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan step 1a), never flown, needs PR #3319 (SetVesselOrbit): on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 20 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes (the resumed message, a FIRED run, A + B = 195)."
+description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan step 1a), never flown: on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 20 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes (the resumed message, a FIRED run, A + B = 195)."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-hold", "destination-station", "dock", "LSD-6",
         "pending-flight"]
