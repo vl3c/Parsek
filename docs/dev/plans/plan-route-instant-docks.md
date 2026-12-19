@@ -1,5 +1,18 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
+Status 2026-12-19 (main 12cd82b): still PAUSED; nothing built since 2026-12-13. Owed before any
+step 2 work, in order (owner's handoff of 2026-12-16): (1) merge main into branch
+`claude/project-thread-y3qgsm` (77 commits behind main on 2026-12-19; a merge conflicts only in this
+file, add / add, keep main's copy, and in the todo, keep-both at entry level; `Logistics/RouteBuilder.cs`
+merges by itself, not compiled yet); (2) a Fable review of commit 3fdfcaa (step 1a), then one
+clean-context review, then the checks re-run after the merge (xUnit, the arch suite with IL, the
+harness lib); (3) open the PR from the PC with a clean body (the handoff's rule for this branch: no
+"Requested by" line, no generated-with footer; the cloud tooling re-adds the footer). Step 1a is a
+log and a reader only, so xUnit suffices for its merge once reviewed. Roles: section 1, "Process".
+Since 2026-12-18 two blockers below moved: step 3's wait on todo
+ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP is fixed (#3298), and the committed fixture
+`bdock-redock-transfer-recorded` (#3311) holds docked stays in orbit (section 9.1). How this plan
+meets the warp catch-up: section "A1 x A4" below.
 Status 2026-12-18: still PAUSED; nothing here is redesigned. Since rev 2, PR #3297 (todo
 ROUTES-FINISH-1-0-6 A7, design 5.5.1, `plan-route-repeated-docking.md`) made a stop a VISIT:
 consecutive docks at one vessel are one stop with the net cargo, fired at the visit's first dock, and
@@ -50,11 +63,17 @@ recorded that way is useless as logistics. Cargo already moves at the instant of
 - O4 (19:42Z). Open whether that belongs to mission looping or to routes. This plan: the mission
   loop engine owns it (clock, cuts, holds, schedules), a route supplies only where its docks are.
 
+Process (owner, 2026-12-13 19:43Z): Opus agents implement; a Fable session the owner opens plans,
+supervises and does the final extra review; flights go through a copy lease on the PC. "Load from
+base" is the launch leg (19:45Z; `plan-route-loop-start-choice.md` R15).
+
 Owner answers of 2026-12-16 (22:15Z to 22:28Z, decision cards, one gameplay situation each):
 
 - O5 (22:16Z). A ground stop: the ghost stays docked a short fixed pause of about 10 s, then
   leaves. Not zero. Every ground stop adds about 10 s to a run. The exact number, and whether it
-  is a constant, is decided when step 2 is written.
+  is a constant, is decided when step 2 is written. Asked as "leaves at once" (recommended) / "about
+  10 s" / "the recorded stay capped at one minute"; the owner chose about 10 s, against the
+  recommendation.
 - O6 (22:17Z). A station stop in orbit: the ghost waits docked for the station's lap (under one
   station orbit, the same every run), so it leaves from where the station really is. No jump. The
   10 s pause is not added on top in orbit.
@@ -138,6 +157,19 @@ presentation rule step 2 adds on top, so a reader line `kept=0` on a ground row 
 These are a reading of the playback code, not flown with a docked stop. Step 1
 measures them; this table is corrected there before step 2 builds on it.
 
+Caveats per row from step 1a's code reading (section 9.1), to fold into the table before step 2:
+- Row 1 (landed, stays on the ground): "on the ground" is read as body-fixed; an airless hop recorded
+  `ExoBallistic` (a lander between Mun bases) reads as reaching orbit and keeps up to a Mun day (fail
+  closed). The reader's `kept=0` is the geometry; the 10 s pause is added on top.
+- Row 2 (landed, flies to empty orbit): needs only the body's day.
+- Row 3 (landed, meets a station): cannot be computed from the recording; the station's live phase
+  decides it (step 3).
+- Row 4 (at a station in orbit, "anything"): does not hold when the run lands after the stop (the cut
+  must be whole station orbits and whole body days at once, reader reason `landing-after-orbit`);
+  needs the docked vessel on rails during the stay, else `no-orbit-data`; overlaps row 5 for a stay
+  before a transfer.
+- Row 5 (before a transfer): the reader also puts a station stay before a transfer here (step 4).
+
 ## 5. The wait slot (owner ruling O3)
 
 Each docked stay inside a run becomes a wait slot: the recorded stay, the shortest seamless stay
@@ -217,8 +249,9 @@ steps 1 to 3 have flown.
 - A stay the rules cannot handle is kept as recorded, reason logged and shown.
 - `station-pair-lko` holds a 6.5 s stay (under one orbit): it proves "nothing to skip" only. A
   fixture with a stay of several orbits is recorded for the real case.
-- Waits for todo `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (its lane needs two stations that stay
-  put).
+- Waited for todo `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (its lane needs two stations that stay
+  put): FIXED 2026-12-18 (#3298). A station-stay lane should still avoid the forward jump (FF, warp
+  to a time), todo FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS.
 
 ### Step 4: the flexible wait
 
@@ -321,6 +354,10 @@ What the committed fixtures hold. Read headless (the save's `RECORDING_TREE` plu
   `Parsek/` folder): their lanes record the flight. The 6.5 s station stay named in step 3 exists
   only in a lane's produced save, so step 1b's log line carries it; whether it has an orbit
   segment (a focused 6.5 s stay most likely does not) decides whether it reads a period.
+- Since 2026-12-18 (#3311) the committed fixture `bdock-redock-transfer-recorded` (ten recordings,
+  three docks in low Kerbin orbit, harvested from RDK-0) holds recorded docked stays in orbit: the
+  first committed host for the reader's orbit rows, readable headless like `rover-relay-c-recorded`.
+  Not read yet: whether its stays carry on-rails orbit data, which decides whether a period reads.
 - The xUnit oracle tree `Fixtures/RoverRelayC/rover-c-tree.cfg` is the save node without
   sidecars, so the same stay reads `rest-unread` there: the reader needs the trajectories.
 
@@ -361,7 +398,7 @@ the uncut span):
   member's parking loiters).
 - `Logistics/RouteLoadReconcile.cs:316` compares `TransitDuration` in the clock definition, and
   `Logistics/RouteCodec.cs:118` / `:354` persist it (`transitDuration`): step 2 decides whether the
-  stored number changes meaning or a new optional key carries the cut run (D1, section 8).
+  stored number changes meaning or a new optional key carries the cut run (O8, section 8).
 - The seam prints it (`TestCommands/ParsekTestCommandAddon.RouteCommand.cs:219`, `:234`, `:493`,
   `:504`, `:855`); lanes that pin `transit=` re-pin with step 2.
 - Not a change: `GhostPlaybackLogic.TryComputeSpanLoopUT` already honors `loiterCuts` on every
@@ -378,3 +415,41 @@ Where the code reading contradicts or cannot support section 4:
 - Row 3 cannot be computed from the recording: the station's live phase decides it (step 3).
 - Row 1's "stays on the ground" is read as body-fixed: an airless hop recorded `ExoBallistic`
   (a lander between Mun bases) reads as reaching orbit and keeps up to a Mun day (fail closed).
+
+Open from the handoff's review brief (2026-12-16), for the owed Fable review of 3fdfcaa:
+- the "rest of the run" set is the whole tree when there is no active leaf, so an unrelated stage in
+  orbit can make a landed stay read as "reaches orbit" (errs toward keeping more; noted above);
+- the callers of `RouteBuilder.BuildRoute` were not audited for how often they run (log frequency);
+- the live body lookup (`FlightGlobalsBodyInfo`) is covered only headless, with injected functions.
+
+## A1 x A4: the warp catch-up and instant docks touch the same code
+
+Proposed 2026-12-19 by the route docs audit, not an owner ruling. Both plans change how a run is
+counted (`plan-route-warp-catch-up.md` R4, todo ROUTES-FINISH-1-0-6 A1 and A4), and neither plan
+says what the other does to it:
+
+- The closed form. Warp catch-up 4.1 takes the closed form (`PhaseAnchorUT + k * cadence + dock
+  phase`) only for a flat unit with no loiter cuts, and bisects every other unit (up to 60 steps a
+  window), counting on such units being few and their runs far apart (4.1, "Cost"). Instant docks
+  step 2 puts cuts on exactly the flat ground routes (the first cuts on the FlatInterval basis), so
+  after it every ground route with a middle stop leaves the closed form; at 100000x a 50 s route
+  owes about 33 windows a frame (warp catch-up 4.4), each one a bisection.
+- Folding. Warp catch-up 4.7 never folds the runs of a non-flat unit into a run-length row, the
+  storage its risk 4 exists for; after instant docks step 2 those ground routes stop folding.
+  Instant docks section 2 rule 4 (the computed wait can differ from run to run) also breaks the row's
+  "first instant + period" encoding of run instants.
+- Cursor resets. Warp catch-up 4.2 files every cursor reset as either a move of the anchor to the
+  press or a `CursorSeedPending` reset. Instant docks step 2's O8 re-baseline (existing routes
+  shorten at once, loop cursors re-baselined with no fire) is a new reset that keeps the anchor and
+  changes the cadence; unless it sets `CursorSeedPending`, the warp queue reads the shorter cadence's
+  cycle indices as an owed backlog on the first tick after the load (warp catch-up section 9,
+  findings 2 and 3).
+- The countdown. `RouteLoopClock.TryComputeSecondsToNextDockCrossing`, whose arithmetic warp
+  catch-up 4.1 reuses for the closed form, is on instant docks' 9.1 list of readers that refuse a
+  unit with cuts.
+
+Rule: whichever of the two lands second owns (a) the closed form for a unit with cuts, (b) folding
+of run rows on a unit with cuts, and (c) the O8 re-baseline filed under `CursorSeedPending`.
+Proposed order (`docs/dev/supply-routes-index.md` section "Build order"): warp catch-up steps 1 and
+2 before instant docks step 2, so instant docks adds one reset kind to a list the warp build has
+already audited.

@@ -40,6 +40,12 @@ have only unit tests, and play testing of the late game. Owner rulings (V, 2026-
 graphic Mission Profile will not be built (Phase 17), and mod compatibility is ongoing work
 rather than a later phase (Phase 16).
 
+1.0.6 is finishing and proving supply routes as a complete game mechanic (owner, 2026-12-16):
+the route structure and trimming checked in practice, routes that launch in the right windows
+and intervals and can be watched, and cargo that arrives as the route ship is seen to dock. The
+work list is todo `ROUTES-FINISH-1-0-6`; every route document, plan and owner ruling is indexed
+in [`docs/dev/supply-routes-index.md`](dev/supply-routes-index.md).
+
 ---
 
 ## Completed
@@ -204,7 +210,7 @@ Recordings capture physical resource manifests at recording start and end.
 
 **Inventory manifests (implemented):** KSP 1.12 `ModuleInventoryPart` items (stored parts in cargo containers). `ExtractInventoryManifest` walks MODULE > STOREDPARTS > STOREDPART nodes. `InventoryItem { count, slotsTaken }` struct + vessel-level `totalInventorySlots`. Same capture sites as resources.
 
-**Crew manifests (implemented):** Crew composition by trait (Pilot/Scientist/Engineer/Tourist). Route delivery uses generic kerbals (separate from crew reservation system). Same capture pattern.
+**Crew manifests (implemented):** Crew composition by trait (Pilot/Scientist/Engineer/Tourist). Same capture pattern. Supply routes deliver no crew (owner ruling 2026-12-16, final for 1.0.6, todo ROUTES-FINISH-1-0-6 C4).
 
 #### Phase 11.5: Recording Optimization & Observability
 
@@ -523,9 +529,9 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 
 Stock-first automated cargo delivery from proven player-flown Supply Runs. Shipped in 0.10.0; summarized under Completed (v0.10) above. Full design: [`docs/parsek-logistics-supply-routes-design.md`](parsek-logistics-supply-routes-design.md). Fly a cargo run once, dock, transfer stock cargo, undock, commit, then create a recurring Supply Route from the eligible Candidate in the Logistics window.
 
-- **v0 route shape**: docking-only, delivery-only, single-stop Supply Routes created from complete dock/transfer/undock Supply Runs. Claw/grapple/crossfeed, pickup routes, crew delivery, multi-stop routes, and round-trip linking are deferred (future work).
+- **v0 route shape**: docking-only, delivery-only, single-stop Supply Routes created from complete dock/transfer/undock Supply Runs. Claw/grapple/crossfeed, pickup routes, crew delivery, multi-stop routes, and round-trip linking are deferred (future work). Since then the claw, pickup, multi-stop and round-trip linking shipped (design 19.4); crew delivery is ruled out for 1.0.6 (owner ruling 2026-12-16) and crossfeed stays out by doctrine.
 - **Stock proof-of-work** — route creation derives the delivery manifest from connection-scoped snapshots: cargo must leave the transport-side part set and appear on the endpoint-side part set during the docking window. Aggregate merged-vessel totals are not enough proof.
-- **Origin cost model** (owner ruling 2026-10-21: being removed; supply routes will carry no money and Space Center routes become free in every mode, because recorded route money and free interaction with route vessels cannot both hold; logistics design section 10.6.1): KSC-origin Career routes charge a stock-realistic funds cost for the source vessel parts plus used/delivered cargo, and credit the recovered transport cost back one cycle later. Only KSC-origin routes dispatch in v0. A non-KSC (vessel) origin route can be created (its start-docked origin proof is captured), but the per-cycle origin-cargo debit is intentionally stubbed, so the route holds in WaitingForResources and never dispatches; non-KSC origin support is post-v0.
+- **Origin cost model** (owner ruling 2026-10-21: removed in 0.10.6; supply routes carry no money and Space Center routes are free in every mode, because recorded route money and free interaction with route vessels cannot both hold; logistics design section 10.6.1): KSC-origin Career routes charge a stock-realistic funds cost for the source vessel parts plus used/delivered cargo, and credit the recovered transport cost back one cycle later. Only KSC-origin routes dispatch in v0. A non-KSC (vessel) origin route can be created (its start-docked origin proof is captured), but the per-cycle origin-cargo debit is intentionally stubbed, so the route holds in WaitingForResources and never dispatches; non-KSC origin support is post-v0.
 - **UT-driven scheduler** — route progress, delivery, pause behavior, save/load catch-up, and time-warp behavior are driven by universal time in `ParsekScenario`, with ghost playback treated as visual evidence rather than authoritative timing.
 - **Endpoint resolution** — orbital endpoints use recorded vessel PID only. Surface endpoints prefer the recorded PID and may fall back to one nearest compatible stock vessel near the recorded coordinates, never to an abstract area warehouse.
 - **Visual presence**: ghost supply vessels replay the recorded run as a looped mission segment, but route execution is pure math: deduct at origin, wait, add to destination. No physical vessel is spawned during transit.
