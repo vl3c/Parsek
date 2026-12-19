@@ -151,7 +151,7 @@ Open:
   re-stitch offset as 0, so cargo can arrive before the ghost lands (an A2 defect; a prerequisite
   of the warp catch-up's descent-trigger path).
 - `LSD5-SEPRATRON-NO-PUSH`: the push in lane LSD-5 (B1) moves nothing; the lane's blocker.
-- `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump may still turn loaded orbits in low orbit (the FF button's twin of the time jump fix).
+- `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump turned loaded orbits in low orbit (the FF button's twin of the time jump fix); built 2026-12-19 (T6.3), not yet seen in game.
 - `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.
 - `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`:
   looped-docking leftovers.

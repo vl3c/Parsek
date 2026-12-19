@@ -535,7 +535,11 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   and hold lines. A loaded station's token carries no bias, so that re-phase showed only at the
   next pack (the warp), not at the jump. Open: the timing change (a placed vessel unpacks about
   10 physics ticks after the jump instead of in its frame) is unit-tested by its step order
-  only; a low orbit in the rotating frame (under 100 km on Kerbin) keeps the old re-phase.
+  only. In a rotating frame (under 100 km on Kerbin), or for an active vessel whose periapsis
+  is under the threshold, a vessel whose orbit holds stays on rails under the same hold and
+  stock places it from its orbit at its first fixed update (`PlaceAtFirstFixedUpdate`), and so
+  does a vessel already on rails before the jump; taking it off rails in the jump frame turned
+  its orbit with the body (todo FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS).
 - **What it does not change.** Missions with no station, whose station does not match, or
   that meet two or more different vessels outside them, build exactly as before; the
   Missions window's display extraction (basis label, drift amber) has no live source and
