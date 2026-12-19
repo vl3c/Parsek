@@ -262,6 +262,108 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: did the recorded controllers leave this recording through recorded
+        /// separations (<see cref="BranchPointType.Undock"/> or
+        /// <see cref="BranchPointType.JointBreak"/> branches: a decouple, an undock, a pre-attached
+        /// docking port letting go, a part that broke off) into non-debris child recordings that
+        /// list them as their own controllers. Every recorded controller must have gone that way:
+        /// the controllable identity then lives on in those children, and the part left behind
+        /// under this recording is a surviving piece, not a wreck: it ends where KSP has it
+        /// (Landed, Orbiting, ...) and spawns like any surviving debris, instead of being sealed
+        /// Destroyed by the identity-loss check (a lander base that kept the vessel id when the
+        /// cabin came off at touchdown). A controller that did not leave in a separation (one
+        /// destroyed in a crash, or carried off in a crash <see cref="BranchPointType.Breakup"/>)
+        /// keeps today's crash verdict. A branch counts when its parents name this recording or
+        /// another piece of its chain. <paramref name="childRecordingId"/> /
+        /// <paramref name="branchPointId"/> name the last matching separation. Null-safe; false
+        /// without controllers.
+        /// </summary>
+        internal static bool ControllersHandedOffBySeparation(
+            Recording rec,
+            IList<BranchPoint> branchPoints,
+            IReadOnlyDictionary<string, Recording> recordings,
+            out string childRecordingId,
+            out string branchPointId)
+        {
+            childRecordingId = null;
+            branchPointId = null;
+            if (rec == null || branchPoints == null || recordings == null)
+                return false;
+            if (rec.Controllers == null || rec.Controllers.Count == 0)
+                return false;
+
+            var unmatched = new HashSet<uint>();
+            for (int i = 0; i < rec.Controllers.Count; i++)
+            {
+                uint pid = rec.Controllers[i].partPersistentId;
+                if (pid != 0) unmatched.Add(pid);
+            }
+            if (unmatched.Count == 0)
+                return false;
+
+            for (int b = 0; b < branchPoints.Count && unmatched.Count > 0; b++)
+            {
+                BranchPoint bp = branchPoints[b];
+                if (bp == null
+                    || (bp.Type != BranchPointType.Undock && bp.Type != BranchPointType.JointBreak))
+                    continue;
+                if (!BranchHasParentInChainOf(bp, rec, recordings))
+                    continue;
+                if (bp.ChildRecordingIds == null)
+                    continue;
+                for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                {
+                    string childId = bp.ChildRecordingIds[c];
+                    if (string.IsNullOrEmpty(childId)
+                        || string.Equals(childId, rec.RecordingId, StringComparison.Ordinal))
+                        continue;
+                    Recording child;
+                    if (!recordings.TryGetValue(childId, out child) || child == null
+                        || child.IsDebris || child.Controllers == null)
+                        continue;
+                    bool carried = false;
+                    for (int j = 0; j < child.Controllers.Count; j++)
+                    {
+                        if (unmatched.Remove(child.Controllers[j].partPersistentId))
+                            carried = true;
+                    }
+                    if (carried)
+                    {
+                        childRecordingId = childId;
+                        branchPointId = bp.Id;
+                    }
+                }
+            }
+            if (unmatched.Count == 0)
+                return true;
+            childRecordingId = null;
+            branchPointId = null;
+            return false;
+        }
+
+        private static bool BranchHasParentInChainOf(
+            BranchPoint bp, Recording rec, IReadOnlyDictionary<string, Recording> recordings)
+        {
+            if (bp.ParentRecordingIds == null)
+                return false;
+            for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+            {
+                string parentId = bp.ParentRecordingIds[p];
+                if (string.IsNullOrEmpty(parentId))
+                    continue;
+                if (string.Equals(parentId, rec.RecordingId, StringComparison.Ordinal))
+                    return true;
+                if (string.IsNullOrEmpty(rec.ChainId))
+                    continue;
+                Recording parent;
+                if (recordings.TryGetValue(parentId, out parent) && parent != null
+                    && string.Equals(parent.ChainId, rec.ChainId, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Live wrapper for the BG go-on-rails seam and the finalization identity check.
         /// Adapts the live KSP types to the pure predicate: a dead vessel as no survivor, a
         /// loaded vessel through its live parts and <see cref="ParsekFlight.IsTrackableVessel"/>,

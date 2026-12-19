@@ -135,6 +135,15 @@ namespace Parsek
             /// (<see cref="IsUnobservableWindowRepLeg"/>), and their summed amount.</summary>
             public int UnobservableRepLegsSkipped;
             public double UnobservableRepSkipped;
+            /// <summary>The causes (<c>Type|Key</c>, <see cref="ConversionCause.KeyOf"/>)
+            /// whose reputation leg was left off as unobservable. A strategy conversion leg
+            /// that names one of them as its cause took its share out of that same unrecorded
+            /// change, so its reputation leg is left off with it
+            /// (<see cref="IsConversionLegOfUnobservedCause"/>).</summary>
+            public HashSet<string> UnobservedRepCauses;
+            /// <summary>How many of <see cref="UnobservableRepLegsSkipped"/> were such
+            /// conversion legs.</summary>
+            public int UnobservedCauseConversionLegsSkipped;
         }
 
         private static EarningsWindowStoreDeltas ComputeEarningsWindowStoreDeltas(
@@ -361,12 +370,15 @@ namespace Parsek
             deltas.StrategyConversionRowsFolded = folded;
             IReadOnlyDictionary<string, double> repTakeBackDeltas = reputationModule?.GetTakeBackDeltas();
 
-            if (walk.Count > 0)
+            // A conversion leg is read after every other row, so the cause it names has
+            // already been judged when it is (see UnobservedRepCauses).
+            for (int pass = 0; pass < 2; pass++)
             {
                 for (int i = 0; i < walk.Count; i++)
                 {
                     var a = walk[i];
                     if (a == null) continue;
+                    if (ConversionLegBinding.IsCausedLeg(a) != (pass == 1)) continue;
                     AccumulateEmittedEarningsRow(
                         ref deltas, a, events, startUT, endUT, recordingId, repTakeBackDeltas);
                 }
@@ -550,9 +562,50 @@ namespace Parsek
             {
                 deltas.UnobservableRepLegsSkipped++;
                 deltas.UnobservableRepSkipped += repLeg;
+                string causeKey = ConversionCause.KeyOf(a);
+                if (!string.IsNullOrEmpty(causeKey))
+                {
+                    if (deltas.UnobservedRepCauses == null)
+                        deltas.UnobservedRepCauses = new HashSet<string>(StringComparer.Ordinal);
+                    deltas.UnobservedRepCauses.Add(a.Type.ToString() + "|" + causeKey);
+                }
+                return;
+            }
+            if (repLeg != 0.0 && IsConversionLegOfUnobservedCause(a, deltas.UnobservedRepCauses))
+            {
+                deltas.UnobservableRepLegsSkipped++;
+                deltas.UnobservableRepSkipped += repLeg;
+                deltas.UnobservedCauseConversionLegsSkipped++;
                 return;
             }
             deltas.EmittedRepDelta += repLeg;
+        }
+
+        /// <summary>
+        /// True when <paramref name="leg"/> is a strategy conversion leg
+        /// (<see cref="ConversionLegBinding.IsCausedLeg"/>) whose cause, an award paid in
+        /// reputation, is one of <paramref name="unobservedCauses"/>: an award whose reputation
+        /// leg was left off the emitted side because <see cref="GameStateRecorder"/> captured
+        /// no event for it. Stock's converter takes its share inside that same award, so the
+        /// recorder saw only the net change, and missed it whole when the net fell under its
+        /// threshold (a Fundraising Campaign taking a quarter of a 1.0 science milestone);
+        /// the leg must go with its award, or the emitted side carries a debit the store side
+        /// has no event for. Pure.
+        /// </summary>
+        internal static bool IsConversionLegOfUnobservedCause(
+            GameAction leg,
+            HashSet<string> unobservedCauses)
+        {
+            if (leg == null || unobservedCauses == null || unobservedCauses.Count == 0)
+                return false;
+            if (!ConversionLegBinding.IsCausedLeg(leg))
+                return false;
+            ConversionCause cause;
+            if (!ConversionCause.TryParse(leg.ConversionCause, out cause))
+                return false;
+            if (cause.SourcePool != StockPool.Reputation)
+                return false;
+            return unobservedCauses.Contains(cause.Type.ToString() + "|" + cause.Key);
         }
 
         /// <summary>
@@ -612,6 +665,7 @@ namespace Parsek
                 $"ReconcileEarningsWindow: left {emittedDeltas.UnobservableRepLegsSkipped.ToString(CultureInfo.InvariantCulture)} " +
                 $"reputation leg(s) totalling {PostWalkActionReconciler.FormatFixed1(emittedDeltas.UnobservableRepSkipped)} " +
                 $"off the emitted side: below the ReputationChanged capture threshold with no store event " +
+                $"(strategy conversion legs of such awards: {emittedDeltas.UnobservedCauseConversionLegsSkipped.ToString(CultureInfo.InvariantCulture)}) " +
                 $"(scope='{recordingId ?? "(none)"}', window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}])");
         }
 

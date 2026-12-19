@@ -349,7 +349,7 @@ namespace Parsek
                 ParsekFlight.ReadTakeoverCoastEvidence(vessel, ut),
                 clone => ParsekFlight.StampTerminalStateFromLiveVessel(
                     clone, vessel, isSceneExit: false,
-                    ParsekFlight.FinalizationLiveVesselAccess.Default),
+                    ParsekFlight.FinalizationLiveVesselAccess.Default, tree),
                 "PredictedCrashReconcile:" + SceneName);
             return result.Applied;
         }

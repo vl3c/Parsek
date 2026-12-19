@@ -761,7 +761,7 @@ namespace Parsek
             if (isLeaf && !rec.TerminalStateValue.HasValue)
             {
                 if (finalizeVesselFound)
-                    StampTerminalStateFromLiveVessel(rec, finalizeVessel, isSceneExit, vesselAccess);
+                    StampTerminalStateFromLiveVessel(rec, finalizeVessel, isSceneExit, vesselAccess, treeContext);
                 else if (!preserveRestoredSceneExitTerminalState
                     && HasFallbackCandidateCache(
                     finalizationCache,
@@ -1045,7 +1045,8 @@ namespace Parsek
             Recording rec,
             Vessel finalizeVessel,
             bool isSceneExit,
-            FinalizationLiveVesselAccess vesselAccess)
+            FinalizationLiveVesselAccess vesselAccess,
+            RecordingTree treeContext = null)
         {
             if (isSceneExit)
                 rec.SceneExitSituation = (int)finalizeVessel.situation;
@@ -1055,7 +1056,25 @@ namespace Parsek
             // seam has always classified it Destroyed; this is the same verdict for a remnant
             // still loaded at the commit or flown as the active vessel, so the ending no longer
             // depends on how far the wreck was from the focus.
-            if (vesselAccess.IsRecordedIdentityLost(rec, finalizeVessel))
+            // A remnant whose controllers left in a recorded separation (the cabin came off and
+            // flies on as its own recording) is a surviving piece, not a wreck: it ends by its
+            // situation like the background go-on-rails seam ends it.
+            bool identityLost = vesselAccess.IsRecordedIdentityLost(rec, finalizeVessel);
+            if (identityLost
+                && treeContext != null
+                && vesselAccess.RemnantSurvives(finalizeVessel)
+                && IdentityLossClassifier.ControllersHandedOffBySeparation(
+                    rec, treeContext.BranchPoints, treeContext.Recordings,
+                    out string handoffChildId, out string handoffBranchPointId))
+            {
+                identityLost = false;
+                ParsekLog.Info("Flight",
+                    $"FinalizeTreeRecordings: recorded controllers of '{rec.RecordingId ?? "(null)"}' " +
+                    $"left through a separation (child={handoffChildId} bp={handoffBranchPointId}) " +
+                    $"pid={rec.VesselPersistentId} sceneExit={isSceneExit} " +
+                    "- the remnant is a surviving piece, ending by its situation");
+            }
+            if (identityLost)
             {
                 double terminalUT = rec.EndUT;
                 bool remnantSurvives = vesselAccess.RemnantSurvives(finalizeVessel);
