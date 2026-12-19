@@ -315,6 +315,9 @@ namespace Parsek.Logistics
                 }
                 long prevAnchor = route.WindowAnchorCycleIndex;
                 route.WindowAnchorCycleIndex = -1;
+                // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the anchor is
+                // kept and the cursors re-baselined, so the time before owes no backlog.
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed");
 
                 ParsekLog.Info("Route",
                     $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
@@ -351,6 +354,12 @@ namespace Parsek.Logistics
             // M5 (D3): the modulo anchor resets alongside the cursor at every
             // rebase site (a no-op for the flat routes that dominate this path).
             route.WindowAnchorCycleIndex = -1;
+
+            // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the loop anchor is
+            // kept, so a cursor of -1 would read every cycle since it as owed. The seed asks
+            // for the newest crossing only (the -1 reset's first-observation result).
+            if (route.IsLoopRoute)
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change");
 
             ParsekLog.Info("Route",
                 $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +

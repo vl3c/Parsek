@@ -1167,14 +1167,35 @@ namespace Parsek.MapRender
             string key = recId + "|" + windowIndex.ToString(CultureInfo.InvariantCulture);
             if (reaimWindowSeen.ContainsKey(key))
                 return;
-            if (!Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowRetimedArrivalUT(
-                    recId, windowIndex, out double retimedArrivalUT, out double captureShiftSeconds))
+            if (!TryResolveReaimMemberKey(ownerIndex, recId, out Parsek.Reaim.ReaimMemberKey member)
+                || !Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowRetimedArrivalUT(
+                    member, windowIndex, out double retimedArrivalUT, out double captureShiftSeconds))
                 return;   // window not resolved yet - retried on a later frame, never recorded blank
             reaimWindowSeen[key] = true;
             manifest.AppendClockEventIfChanged(
                 RenderCompositionManifest.ClockReaimWindow,
                 ownerIndex, windowIndex, currentUT,
                 windowIndex, retimedArrivalUT, captureShiftSeconds, recId);
+        }
+
+        // The re-aim token the live unit holding committed member <paramref name="committedIndex"/>
+        // carries for <paramref name="recId"/> (the token every reader of that unit resolves the
+        // window with). False when no host's unit carries one: the window is then not recorded yet.
+        private static bool TryResolveReaimMemberKey(
+            int committedIndex, string recId, out Parsek.Reaim.ReaimMemberKey member)
+        {
+            member = default(Parsek.Reaim.ReaimMemberKey);
+            foreach (KeyValuePair<string, GhostPlaybackLogic.LoopUnitSet> hostEntry in unitsByHost)
+            {
+                GhostPlaybackLogic.LoopUnitSet units = hostEntry.Value;
+                if (units == null
+                    || !units.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                    || !unit.HasReaimMemberKey(recId))
+                    continue;
+                member = unit.ResolveReaimMemberKey(recId, null);
+                return true;
+            }
+            return false;
         }
 
         // =====================================================================================

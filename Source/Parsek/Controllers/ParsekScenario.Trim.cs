@@ -28,6 +28,7 @@ namespace Parsek
             mutated |= TrimTrackSectionsPastUT(rec.TrackSections, cutoffUT);
             mutated |= DeltaVSnapshotList.TrimPastUT(rec.DeltaVSnapshots, cutoffUT);
             mutated |= ScienceDataMoveList.TrimPastUT(rec.ScienceDataMoves, cutoffUT);
+            mutated |= TrimHarvestWindowsPastUT(rec, cutoffUT);
 
             if (!double.IsNaN(rec.ExplicitStartUT) && rec.ExplicitStartUT > cutoffUT)
             {
@@ -51,6 +52,49 @@ namespace Parsek
                 rec.MarkFilesDirty();
 
             return mutated;
+        }
+
+        /// <summary>
+        /// Drops the route harvest windows the cutoff makes future: one opened at or after
+        /// it, and one whose end was measured after it (still open, or closed past it),
+        /// since its end manifest is the abandoned future's and a window is never clipped
+        /// (<see cref="Recording.MoveRouteHarvestWindowsTo"/>). A window closed by the
+        /// cutoff is kept. A resumed recorder starts with no windows and its stop merges
+        /// into the row (<c>RouteProofMetadata.MergeHarvestWindows</c>), so a kept future
+        /// window would be credited next to what the resumed flight mines. Logs one line
+        /// when any is dropped. True when the list changed.
+        /// </summary>
+        internal static bool TrimHarvestWindowsPastUT(Recording rec, double cutoffUT)
+        {
+            List<RouteHarvestWindow> windows = rec?.RouteHarvestWindows;
+            if (windows == null || windows.Count == 0)
+                return false;
+            int dropped = 0, straddling = 0;
+            for (int i = windows.Count - 1; i >= 0; i--)
+            {
+                RouteHarvestWindow w = windows[i];
+                if (w == null || double.IsNaN(w.StartUT))
+                    continue;
+                bool future = w.StartUT >= cutoffUT;
+                bool endsPast = !future && (w.IsOpen || w.EndUT > cutoffUT);
+                if (!future && !endsPast)
+                    continue;
+                windows.RemoveAt(i);
+                dropped++;
+                if (endsPast)
+                    straddling++;
+            }
+            if (dropped == 0)
+                return false;
+            if (windows.Count == 0)
+                rec.RouteHarvestWindows = null;
+            ParsekLog.Verbose("Scenario",
+                $"Quickload trim: harvest windows trimmed rec={rec.RecordingId ?? "<none>"} " +
+                $"cutoffUT={cutoffUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                $"dropped={dropped.ToString(CultureInfo.InvariantCulture)} " +
+                $"straddling={straddling.ToString(CultureInfo.InvariantCulture)} " +
+                $"kept={windows.Count.ToString(CultureInfo.InvariantCulture)}");
+            return true;
         }
 
         /// <summary>

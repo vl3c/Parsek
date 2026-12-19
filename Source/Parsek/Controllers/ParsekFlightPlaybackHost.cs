@@ -2541,8 +2541,10 @@ namespace Parsek
                     if (inner == null)
                         continue;
 
+                    // The unit's own token for this member (computed once at the unit build).
                     IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolveForFrame(
-                        inner.RecordingId, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                        unit.ResolveReaimMemberKey(inner.RecordingId, inner.OrbitSegments),
+                        inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                         unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                         currentUT, out long windowIndex);
 
@@ -2630,9 +2632,10 @@ namespace Parsek
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
                     forceFaithful, DockEventGraphCache.GetOrBuild()).WithFallCopies();
                 lastLoopUnitSignature = signature;
-                // The committed set / missions changed: drop every cached per-window re-aim adapter so a
-                // stale window transfer can never survive a recording edit / re-classification.
-                Parsek.Reaim.ReaimPlaybackResolver.Shared.Clear();
+                // The committed set / missions changed. Re-aim window entries are keyed by a digest of
+                // the member's segments, plan and schedule, so an edited recording / re-classification
+                // gets new entries while an unchanged window keeps the answer it already gave.
+                Parsek.Reaim.ReaimPlaybackResolver.Shared.OnLoopUnitsRebuilt();
                 ParsekLog.Verbose("Mission",
                     $"Mission loop units rebuilt (signature changed): committed={committed?.Count ?? 0} " +
                     $"routeMissions={routeMissions.Count}");

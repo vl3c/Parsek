@@ -125,12 +125,6 @@ namespace Parsek.Logistics
         /// <summary>The cycle's dock is already reached at the bracket's low end, so the
         /// instant lies at or before it and the bracket cannot place it.</summary>
         ReachedAtOrBeforeLow = 6,
-
-        /// <summary>A descent-trigger unit: its delivery clock reads the arrival re-stitch
-        /// offset through a cache filled only when the window is drawn, and a window the
-        /// bisection evaluates was usually never drawn, so the offset would read 0 (todo
-        /// REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). Refused until that entry is fixed.</summary>
-        DescentTriggerColdCache = 7,
     }
 
     /// <summary>
@@ -809,10 +803,9 @@ namespace Parsek.Logistics
         ///
         /// <para>The bisection relies on the dock cycle index being non-decreasing in UT for
         /// the unit (pinned per unit kind by <c>RouteDockInstantTests</c>). A descent-trigger
-        /// unit is refused (<see cref="DockInstantRefusal.DescentTriggerColdCache"/>): its
-        /// clock reads a per-window cache the bisection would meet cold (todo
-        /// REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). Pure: no logging (the caller logs the
-        /// refusal).</para>
+        /// unit bisects too: its clock's arrival re-stitch offset is built on demand for a
+        /// window no scene drew, so the bisection reads the drawn ghost's clock. No logging of
+        /// its own (the caller logs a refusal).</para>
         /// </summary>
         internal static bool TryGetDockInstant(
             GhostPlaybackLogic.LoopUnit unit,
@@ -866,11 +859,6 @@ namespace Parsek.Logistics
                 return true;
             }
 
-            if (unit.HasDescentTrigger)
-            {
-                refusal = DockInstantRefusal.DescentTriggerColdCache;
-                return false;
-            }
             if (double.IsInfinity(loUT))
             {
                 refusal = DockInstantRefusal.BadBracket;
