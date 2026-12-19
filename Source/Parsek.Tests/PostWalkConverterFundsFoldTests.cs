@@ -243,7 +243,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ComputeConverterFundsFold_NonFundsLeg_IsEmpty()
+        public void ComputeConverterFold_FundsYieldOnAScienceLeg_IsEmpty()
         {
             var owner = Milestone(MilestoneUt, 12672f);
             var leg = new PostWalkActionReconciler.PostWalkLeg
@@ -253,7 +253,7 @@ namespace Parsek.Tests
                 ReasonKey = "Progression",
                 EventType = GameStateEventType.ScienceChanged
             };
-            var fold = PostWalkActionReconciler.ComputeConverterFundsFold(
+            var fold = PostWalkActionReconciler.ComputeConverterFold(
                 owner, leg, MilestoneUt - 0.1, MilestoneUt + 0.1,
                 new List<GameAction> { Yield(MilestoneUt, 266.3f) },
                 MilestoneWithYieldEvents(), null, double.NegativeInfinity, hiddenTimeline: false);

@@ -1886,66 +1886,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The query-family strategy legs a science comparison's observed side must be
-        /// grossed back up through. A <see cref="GameActionType.StrategyScienceDebit"/>
-        /// with <see cref="StrategyConversionSource.Converter"/> source is the take a
-        /// CurrencyConverter (Patents Licensing) diverted out of a science credit, so the
-        /// ScienceChanged KSP fired is that much SHORT of the gross figure every expected
-        /// science leg carries; a <see cref="GameActionType.StrategyScienceCredit"/> is a
-        /// converter YIELD that rode in on a credit under the transaction's own reason, so it
-        /// sits on the observed side with no expected counterpart. Exchanger-sourced debits
-        /// move science under their own StrategyInput key, never a reward key, and are left
-        /// out (the KSC door's rule). Returns an empty fold for any other leg; see
-        /// <see cref="ComputeConverterFold"/> for the attribution rule.
-        /// </summary>
-        internal static ConverterFold ComputeConverterScienceFold(
-            GameAction owner,
-            PostWalkLeg leg,
-            double windowStartUt,
-            double windowEndUt,
-            IReadOnlyList<GameAction> actions,
-            IReadOnlyList<GameStateEvent> events,
-            double? utCutoff,
-            double livePruneThreshold,
-            bool hiddenTimeline)
-        {
-            if (leg.EventType != GameStateEventType.ScienceChanged)
-                return new ConverterFold();
-            return ComputeConverterFold(owner, leg, windowStartUt, windowEndUt,
-                actions, events, utCutoff, livePruneThreshold, hiddenTimeline);
-        }
-
-        /// <summary>
-        /// The funds mirror of <see cref="ComputeConverterScienceFold"/>. A
-        /// <see cref="GameActionType.FundsEarning"/> with
-        /// <see cref="FundsEarningSource.Strategy"/> written by the query-family door is a
-        /// converter YIELD (Fundraising Campaign reputation -> funds, Leadership Initiative's
-        /// milestone uplift) that KSP pays under the transaction's own reason, so it lands in
-        /// a milestone's or contract's observed FundsChanged while the expected side is the
-        /// configured award; a <see cref="GameActionType.FundsSpending"/> with
-        /// <see cref="FundsSpendingSource.StrategyConverter"/> source is a TAKE diverted out
-        /// of such a credit. The exchanger's StrategyOutput credit is a FundsEarning of the
-        /// same source but rides its own StrategyOutput event, which no reward comparison
-        /// counts, so the attribution rule leaves it out.
-        /// </summary>
-        internal static ConverterFold ComputeConverterFundsFold(
-            GameAction owner,
-            PostWalkLeg leg,
-            double windowStartUt,
-            double windowEndUt,
-            IReadOnlyList<GameAction> actions,
-            IReadOnlyList<GameStateEvent> events,
-            double? utCutoff,
-            double livePruneThreshold,
-            bool hiddenTimeline)
-        {
-            if (leg.EventType != GameStateEventType.FundsChanged)
-                return new ConverterFold();
-            return ComputeConverterFold(owner, leg, windowStartUt, windowEndUt,
-                actions, events, utCutoff, livePruneThreshold, hiddenTimeline);
-        }
-
-        /// <summary>
         /// Pure: classifies a ledger row as a query-family strategy leg of the leg's
         /// resource. Science: a converter-sourced StrategyScienceDebit (take, its Cost) or a
         /// StrategyScienceCredit (yield). Funds: a StrategyConverter-sourced FundsSpending
