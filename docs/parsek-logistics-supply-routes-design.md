@@ -140,11 +140,11 @@ Before each cycle, the route evaluates whether dispatch is possible. It checks t
 | Destination tanks full | Dispatch waits on the same scheduled cycle. Origin NOT deducted, nothing delivered. The ghost still flies the route (the world looks busy) but transfers/charges nothing; the route status names the blocking reason. |
 | Origin runs out of resources | Dispatch delayed until resources available. Route resumes automatically. |
 | Destination destroyed (surface) | Nearest-compatible vessel fallback can reconnect to a rebuilt base at the same location. |
-| Destination destroyed (orbital) | Route halted (`EndpointLost`). Player must re-target to new station. |
+| Destination destroyed (orbital) | Route halted (`EndpointLost`). The player creates the route again with the new station (owner card 2026-12-19: no Re-target action). |
 | Source recording missing | Route halted (`MissingSourceRecording`). No cargo transfers without the proof recording. |
 | Source recording deleted during transit | Current cycle aborts before delivery and route becomes `MissingSourceRecording`. |
 | Route deleted mid-cycle (after a window took cargo, before it is delivered) | The taken cargo is lost: not delivered, not returned to its source, and the undelivered windows never fire (owner ruling 2026-11-20). The existing delete confirm says so with one added sentence while the open cycle has taken cargo (`RouteStore.HasUndeliveredCargoInOpenCycle`). |
-| Source recording rewritten/superseded | Route halted (`SourceChanged`). Player must recreate or explicitly reanalyze the route from the current proof data. |
+| Source recording rewritten/superseded | Route halted (`SourceChanged`). The player creates the route again from the current proof data (owner card 2026-12-19). |
 | Player reverts past a dispatch | Stock quicksave/load restores stock vessels and their cargo. Route cycles are real-time: every load back in time retires the later route events from the route event log; routes carry no money and write no ledger rows (owner rulings 2026-10-21, section 10.6). |
 | Two routes linked as round-trip | Linked from a route's detail panel: they alternate, Route A completes -> Route B dispatches -> B completes -> A dispatches. |
 
@@ -920,7 +920,7 @@ Routes with Status Paused, EndpointLost, MissingSourceRecording, or SourceChange
 
 For `WaitingForResources`, `WaitingForFunds`, and `DestinationFull`, skip evaluation until `NextEligibilityCheckUT == null || NextEligibilityCheckUT <= currentUT`. The skipped guard logs a `VerboseRateLimited` dispatch backoff line. When a wait condition is found, set `NextEligibilityCheckUT = currentUT + 60s` by default. Save/load preserves the value. Route UI actions, resource-store changes, funds ledger changes, endpoint capacity changes, and route revalidation may clear it to force an immediate retry.
 
-`MissingSourceRecording` and `SourceChanged` routes are not retried as normal dispatch candidates. They are revalidated on save load, when the recordings store changes, and from a route UI "Revalidate" action. If every source recording ID resolves and every source ref/fingerprint still matches, the route returns to `Active` and `NextDispatchUT` is recalculated from current UT. If the recordings exist but their route-relevant fingerprint changed, the route stays `SourceChanged` and must be recreated or explicitly reanalyzed from the current source data.
+`MissingSourceRecording` and `SourceChanged` routes are not retried as normal dispatch candidates. They are revalidated on save load and when the recordings store changes; there is no route UI "Revalidate" action (planned once, never built, dropped by the owner's card of 2026-12-19). If every source recording ID resolves and every source ref/fingerprint still matches, the route returns to `Active` and `NextDispatchUT` is recalculated from current UT. If the recordings exist but their route-relevant fingerprint changed, the route stays `SourceChanged` and must be created again from the current source data.
 
 **Step 1: Ignore reserved round-trip fields in v1.** `LinkedRouteId` is serialized for forward compatibility only. v1 dispatch does not check it.
 
@@ -983,7 +983,7 @@ Origin cost is paid at dispatch time after destination capacity has been checked
 
 Inventory follows the same independent rule at item granularity: deliver what fits, report what did not fit, never create extra slots or abstract storage.
 
-### 6.6 Pause, unpause, and re-target
+### 6.6 Pause, unpause, and endpoint recovery
 
 **Pause:** Player clicks Pause in route UI -> `Status = Paused` for future dispatches. If a dispatch is already `InTransit`, set `PauseAfterCurrentCycle = true` and keep `Status = InTransit` until the cycle finishes. Delivery still executes at the endpoint; after the final boundary is processed, the route transitions to `Paused` instead of `Active`. This matches stock expectations: the supply vessel has already launched / departed, so pausing the route should not freeze cargo in mid-flight.
 
@@ -999,7 +999,7 @@ Inventory follows the same independent rule at item granularity: deliver what fi
 
 **Re-scan (EndpointLost recovery for a surface endpoint, AS BUILT 2026-10-24):** a route stopped because its destination is gone offers Re-scan when every lost stop is a surface endpoint. When the scan finds every stop again the route restarts at once, to the state it had before it stopped (Paused when a rewind left it paused on the kept timeline, else Active): its loop clock restarts at the click like an activation, so the runs it missed while stopped are not delivered as a backlog, on a single-stop route the run it lost is counted as skipped so the next one delivers (a multi-stop route instead finishes its paid-for run at the stops still owed, never charging or delivering it twice), a Route History "Activated" row closes the stopped episode, and an armed Send Once stays armed. A scan that misses leaves the route stopped. Todo LOOP-ROUTE-RESCAN-DOES-NOTHING.
 
-**Re-target (EndpointLost recovery):** Player selects a new destination vessel in the route UI → endpoint coordinates and vesselPersistentId updated, `Status` transitions from `EndpointLost` to `Active`. Same mechanism for origin re-targeting on non-KSC routes. Re-targeting is an explicit player intent declaration, not automatic proof that the original Supply Run visited the new vessel. The route keeps its recorded delivery and cost manifests, logs the re-target, and the UI should warn that future cycles reuse the proven transport/cargo run against the newly selected endpoint or origin. Automated surface fallback remains deliberately tight; broad endpoint generalization requires this explicit player action.
+**Re-target: DROPPED (owner card 2026-12-19).** A planned action to point a route at a new destination or origin vessel was never built and will not be: a route whose orbital endpoint is gone, or whose surface endpoint Re-scan cannot find, is created again from a flight to the new vessel. The earlier design note, kept for history: the player would select a new vessel, the route would keep its recorded manifests against it and warn that future runs reuse the proven run against a vessel it never visited.
 
 ### 6.7 Hold history rows (RouteHeld)
 
@@ -1135,7 +1135,7 @@ As built (M4c):
 ### 10.1 Destination destroyed, surface base
 **Scenario:** Mun base destroyed. Player rebuilds at same spot.
 **Behavior:** PID match fails. Surface proximity fallback finds new vessel within `SurfaceFallbackRadiusMeters`. Route auto-reconnects. (As built the constant is `RouteOrchestrator.SurfaceProximityRadiusMeters`, 100 m since 2026-12-13: a missing depot is replaced only by a vessel within 100 m of where it was.)
-**v1 limitation:** If rebuilt outside `SurfaceFallbackRadiusMeters`, player must explicitly re-target or create a new route.
+**Limitation:** If rebuilt outside `SurfaceFallbackRadiusMeters`, the player creates a new route (no Re-target action, owner card 2026-12-19).
 
 **AS BUILT 2026-09-04 (operator ruling): the proximity resolution is a TRANSFER, not a silent substitution.** Until then the resolver delivered into the nearby craft while the persisted `RouteStop.Endpoint` still named the vanished one, so every cycle re-resolved by position, the produced save read the dead pid, and the Logistics window never named the craft that actually received the cargo (measured by harness lane `RVR-18` on `rover-route-recorded`, run `2026-09-03_2011`; todo entry `ROUTE-DELIVERY-PROXIMITY-RETARGETS-ANY-NEARBY-VESSEL`). Now, when `RouteEndpointResolver` resolves an endpoint to a vessel OTHER than the recorded one, the persisted endpoint is REBOUND to it:
 
@@ -1151,7 +1151,7 @@ Decision surface: `RouteEndpointTransfer.Evaluate` (transfer or keep), `IsRouteT
 
 ### 10.2 Destination destroyed, orbital station
 **Scenario:** Kerbin station destroyed. Player rebuilds.
-**Behavior:** PID match fails. No proximity fallback. `Status = EndpointLost`. Player must re-target.
+**Behavior:** PID match fails. No proximity fallback. `Status = EndpointLost`. The player creates the route again (no Re-target action, owner card 2026-12-19).
 **Station moved instead of destroyed (AS BUILT 2026-12-12):** a station that still exists but left the orbit a loop route's flight recorded holds the route's runs (kind `EndpointLost`, no status change, ghost hidden) until it is back, then the route resumes by itself; see 7.2.
 
 ### 10.3 Origin destroyed or recovered (non-KSC)
@@ -1263,7 +1263,7 @@ Owner ruling 2026-12-16 (todo ROUTES-FINISH-1-0-6 A1) replaces this collapse: a 
 
 ### 10.16 Source recording changed or superseded
 **Scenario:** Source recording IDs still exist, but re-fly supersede, sidecar epoch change, or route-proof metadata rewrite changes route timing or proof data after route creation.
-**Behavior:** `Status = SourceChanged`. Route cannot dispatch and in-transit delivery aborts before moving cargo. UI explains that the proof Supply Run changed and the route must be recreated or explicitly reanalyzed. Stored `TransitDuration` and `DeliveryOffsetSeconds` remain unchanged for diagnosis, but they are not used to keep moving cargo against changed proof data.
+**Behavior:** `Status = SourceChanged`. Route cannot dispatch and in-transit delivery aborts before moving cargo. UI explains that the proof Supply Run changed and the route must be created again (no Revalidate or re-analyse action, owner card 2026-12-19). Stored `TransitDuration` and `DeliveryOffsetSeconds` remain unchanged for diagnosis, but they are not used to keep moving cargo against changed proof data.
 
 The optimizer never merges, splits or trims a source recording: `CommittedListOptimizer.RunOptimizationPass` collects every recording a committed or dormant route names in `SourceRefs` (`RouteStore.CollectSourceRecordingIds`) and does not merge, split or tail-trim those recordings, so the source refs stay immutable (section 4.7). Unnamed recordings are optimized as before. The split finder's checkpoint normalization cannot advance a source's epoch after the route is built (it dirties only on a mutation, it is idempotent, and every source passed it at its own commit); a re-commit of the source's tree (a resumed committed vessel merged back, a Re-Fly union) does not re-merge or rewrite a route source it carries unchanged (`TreeCommitService.CollectUnchangedRouteSourceIds`: clean, same epoch and content hashes, same span), and the .sfs-only marks on a committed recording (terminal-spawn supersede, auto-group repair) do not mark its sidecars dirty, so none of them advances a source's epoch (todo ROUTE-SOURCE-EPOCH-ON-METADATA-REWRITE). A real change of a source's sidecar content still advances the epoch and reads as SourceChanged. A Re-Fly of a slot of a source's flight is refused for the same reason (owner ruling Q17, `RewindInvoker.SlotFlightIsRouteSource`): its merge would cut and supersede source recordings; the Fly button reads "A supply route is built from this flight - delete the route to re-fly it". While a committed vessel of a source's tree is flown again, the optimizer holds that whole tree too (owner RULE 3, `TreeCommitService.LiveFlownCopy.cs`).
 
