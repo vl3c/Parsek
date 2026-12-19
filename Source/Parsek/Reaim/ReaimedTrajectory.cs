@@ -39,6 +39,8 @@ namespace Parsek.Reaim
         private readonly IPlaybackTrajectory inner;
         private readonly List<OrbitSegment> segments;
         private readonly List<PartEvent> partEventsOverride; // re-timed in-capture events (FIX #2), or null => delegate
+        private readonly double arrivalTurnDeg;         // orbit-arrival turn (0 => terminal LAN delegated)
+        private readonly string arrivalTurnTargetBody;
         private readonly double spanStartUT;
         private readonly double spanEndUT;
         private static readonly List<TrajectoryPoint> EmptyPoints = new List<TrajectoryPoint>();
@@ -67,7 +69,23 @@ namespace Parsek.Reaim
         /// </summary>
         internal ReaimedTrajectory(
             IPlaybackTrajectory inner, List<OrbitSegment> assembledSegments, List<PartEvent> retimedPartEvents)
+            : this(inner, assembledSegments, retimedPartEvents, 0.0, null)
         {
+        }
+
+        /// <summary>
+        /// Overload for the orbit-arrival turn (<see cref="OrbitArrivalTurn"/>): on a turned window the
+        /// recorded arrival chain was turned by <paramref name="arrivalTurnDeg"/> about
+        /// <paramref name="arrivalTurnTargetBody"/>'s spin axis, and an orbit arrival ENDS on that
+        /// orbit, so the terminal orbit LAN is handed out turned by the same angle (only when the
+        /// terminal orbit is about that body). 0 / null keeps the delegated LAN.
+        /// </summary>
+        internal ReaimedTrajectory(
+            IPlaybackTrajectory inner, List<OrbitSegment> assembledSegments, List<PartEvent> retimedPartEvents,
+            double arrivalTurnDeg, string arrivalTurnTargetBody)
+        {
+            this.arrivalTurnDeg = arrivalTurnDeg;
+            this.arrivalTurnTargetBody = arrivalTurnTargetBody;
             this.inner = inner;
             this.segments = assembledSegments ?? new List<OrbitSegment>();
             this.partEventsOverride = retimedPartEvents;
@@ -123,7 +141,10 @@ namespace Parsek.Reaim
         public double TerminalOrbitSemiMajorAxis => inner.TerminalOrbitSemiMajorAxis;
         public double TerminalOrbitEccentricity => inner.TerminalOrbitEccentricity;
         public double TerminalOrbitInclination => inner.TerminalOrbitInclination;
-        public double TerminalOrbitLAN => inner.TerminalOrbitLAN;
+        public double TerminalOrbitLAN => arrivalTurnDeg == 0.0
+            ? inner.TerminalOrbitLAN
+            : OrbitArrivalTurn.TurnTerminalLan(
+                inner.TerminalOrbitLAN, inner.TerminalOrbitBody, arrivalTurnTargetBody, arrivalTurnDeg);
         public double TerminalOrbitArgumentOfPeriapsis => inner.TerminalOrbitArgumentOfPeriapsis;
         public double TerminalOrbitMeanAnomalyAtEpoch => inner.TerminalOrbitMeanAnomalyAtEpoch;
         public double TerminalOrbitEpoch => inner.TerminalOrbitEpoch;

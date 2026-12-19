@@ -100,6 +100,14 @@ namespace Parsek.MapRender
         private static readonly Dictionary<uint, StockConicSeed> seedByPid =
             new Dictionary<uint, StockConicSeed>();
 
+        // The loop unit each StockConic seed was sampled under, written and removed with seedByPid
+        // and read only behind its frame-freshness check, so a reader can ask the ghost's own loop
+        // clock when it reaches a recorded instant (the seam-endpoint census, MapRenderProbe). No
+        // entry off the loop path and on the test seam. Kept out of StockConicSeed so the seed
+        // struct names no loop type.
+        private static readonly Dictionary<uint, GhostPlaybackLogic.LoopUnit> seedLoopUnitByPid =
+            new Dictionary<uint, GhostPlaybackLogic.LoopUnit>();
+
         // Per-pid frame stamp (THE single TracedPath signal since the Phase-5b delete of the legacy
         // side-channel): the frame the spine's GhostRenderIntent for this ghost was a visible TracedPath
         // (a non-orbital leg - ascent / burn / descent - the polyline owns). The icon-drive + line
@@ -116,6 +124,7 @@ namespace Parsek.MapRender
             priorIntentByPid.Clear();
             chainByPid.Clear();
             seedByPid.Clear();
+            seedLoopUnitByPid.Clear();
             tracedPathIntentByPid.Clear();
             spineFallbackWarnedPids.Clear();
             LocateIntentKeys.Clear();
@@ -221,6 +230,7 @@ namespace Parsek.MapRender
             uint pid, int frame, OrbitSegment seg, string bodyName)
         {
             seedByPid[pid] = new StockConicSeed { Frame = frame, Seg = seg, BodyName = bodyName };
+            seedLoopUnitByPid.Remove(pid);
         }
 
         /// <summary>
@@ -261,6 +271,20 @@ namespace Parsek.MapRender
             seg = default(OrbitSegment);
             bodyName = null;
             return false;
+        }
+
+        /// <summary>
+        /// The loop unit the ghost's fresh StockConic seed was sampled under (the scene's loop unit
+        /// for the seed's committed index), or false off the loop path, with no fresh seed, or when the
+        /// index belongs to no unit. Same freshness rule as <see cref="TryGetFreshStockConicSeed"/>.
+        /// </summary>
+        internal static bool TryGetFreshStockConicSeedLoopUnit(
+            uint pid, int currentFrame, out GhostPlaybackLogic.LoopUnit unit)
+        {
+            unit = default(GhostPlaybackLogic.LoopUnit);
+            return seedByPid.TryGetValue(pid, out StockConicSeed s)
+                && System.Math.Abs(currentFrame - s.Frame) <= SeedFreshnessFrames
+                && seedLoopUnitByPid.TryGetValue(pid, out unit);
         }
 
         /// <summary>
@@ -500,12 +524,18 @@ namespace Parsek.MapRender
                     // re-assert this inertial conic (one-source icon+line). Frame-stamped for same-frame
                     // freshness at the patch site.
                     if (intent.Visible && intent.Treatment == Treatment.StockConic && intent.Payload.HasConic)
+                    {
                         seedByPid[pid] = new StockConicSeed
                         {
                             Frame = UnityFrame(),
                             Seg = intent.Payload.Conic,
                             BodyName = intent.FrameBodyName
                         };
+                        if (units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit seedUnit))
+                            seedLoopUnitByPid[pid] = seedUnit;
+                        else
+                            seedLoopUnitByPid.Remove(pid);
+                    }
                     // A visible TracedPath leg (ascent / burn / descent): stamp the single intent-sourced
                     // signal so the icon-drive + line patches suppress the stock proto icon + line (the
                     // polyline owns it) and the owned-draw routing engages. Mutually exclusive with the
@@ -946,6 +976,7 @@ namespace Parsek.MapRender
                 priorIntentByPid.Remove(stalePidScratch[i]);
                 chainByPid.Remove(stalePidScratch[i]);
                 seedByPid.Remove(stalePidScratch[i]);
+                seedLoopUnitByPid.Remove(stalePidScratch[i]);
                 tracedPathIntentByPid.Remove(stalePidScratch[i]);
                 spineFallbackWarnedPids.Remove(stalePidScratch[i]);
                 LocateIntentKeys.Forget(stalePidScratch[i]);

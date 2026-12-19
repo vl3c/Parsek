@@ -2241,14 +2241,20 @@ namespace Parsek
             internal string ToleranceSource { get; }
             /// <summary>The destination's phase residual at the loop shift (seconds); NaN when not computed.</summary>
             internal double PhaseResidualSeconds { get; }
+            /// <summary>The LIVE instant the ghost's loop clock reaches the seam, where the destination
+            /// is read (see <see cref="ResolveDestinationSeamUT"/>). Equals <see cref="SeamUT"/> unless
+            /// a loop hold lies between the probe frame and the seam.</summary>
+            internal double DestinationSeamUT { get; }
 
             internal SeamEndpointSample(
                 bool sampled, string skipReason,
                 Parsek.MapRender.SeamEndpointOracle.SeamEndpointResult result,
                 string fromBody, string toBody, double recordedSeamUT, double seamUT,
                 string clockConvention, string seedKind,
-                string toleranceSource = null, double phaseResidualSeconds = double.NaN)
+                string toleranceSource = null, double phaseResidualSeconds = double.NaN,
+                double destinationSeamUT = double.NaN)
             {
+                DestinationSeamUT = double.IsNaN(destinationSeamUT) ? seamUT : destinationSeamUT;
                 Sampled = sampled;
                 SkipReason = skipReason;
                 Result = result;
@@ -2339,7 +2345,8 @@ namespace Parsek
         internal static SeamEndpointSample ComputeSeamEndpointGeometry(
             Orbit renderedOrbit, CelestialBody renderedBody,
             double loopShift, double currentUT, string recId,
-            OrbitSegment? intendedSeed = null)
+            OrbitSegment? intendedSeed = null,
+            GhostPlaybackLogic.LoopUnit? loopUnit = null)
         {
             if (renderedOrbit == null || renderedBody == null)
                 return SeamEndpointSample.Skip("no-rendered-orbit");
@@ -2403,11 +2410,32 @@ namespace Parsek
                 && !IsRecordedSeamInstantUsable(seedKind, intendedSeed.Value.endUT, recordedSeamUT))
                 return SeamEndpointSample.Skip("reaimed-seam-instant-unknown");
 
+            // WHEN THE GHOST GETS THERE. seamUT is the seam on the rendered conic's OWN clock (its
+            // epoch baked with THIS frame's loop shift), so the conic read there is the arc's end. The
+            // destination must be read at the live instant the ghost's loop clock actually reaches the
+            // seam, which is seamUT only while the clock runs 1:1 from here to the seam. A hold in
+            // between (the launch hold's SOI-exit repay) stops the clock while live time runs, so the
+            // conic is re-baked later with a larger shift and the ghost arrives later by what is left
+            // of the hold; reading the destination at seamUT would place it that much earlier along its
+            // orbit, enough to push an arc that ends well inside the SOI over the tolerance. Live-clock
+            // conventions only; the raw convention reads the recorded clock, where no hold exists.
+            double destinationSeamUT = seamUT;
+            if (loopUnit.HasValue
+                && !string.Equals(clockConvention, SeamClockRaw, System.StringComparison.Ordinal))
+                destinationSeamUT = ResolveDestinationSeamUT(
+                    loopUnit.Value, currentUT, shift, recordedSeamUT, seamUT);
+
             double endpointDist;
             try
             {
-                Vector3d renderedAtSeam = renderedOrbit.getTruePositionAtUT(seamUT);
-                Vector3d bodyAtSeam = toBody.getTruePositionAtUT(seamUT);
+                // The arc's end relative to its frame body, placed where that body is when the ghost
+                // gets there (the same getTruePositionAtUT decomposition, split across the two
+                // instants). Unchanged call when the two instants agree.
+                Vector3d renderedAtSeam = destinationSeamUT == seamUT
+                    ? renderedOrbit.getTruePositionAtUT(seamUT)
+                    : renderedOrbit.getRelativePositionAtUT(seamUT).xzy
+                        + renderedBody.getTruePositionAtUT(destinationSeamUT);
+                Vector3d bodyAtSeam = toBody.getTruePositionAtUT(destinationSeamUT);
                 endpointDist = (renderedAtSeam - bodyAtSeam).magnitude;
             }
             catch (System.Exception)
@@ -2422,7 +2450,7 @@ namespace Parsek
                 ResolveSeamRatioTolerance(
                     string.Equals(seedKind, SeamSeedKindFaithful, System.StringComparison.Ordinal),
                     string.Equals(clockConvention, SeamClockBaked, System.StringComparison.Ordinal),
-                    seamUT - recordedSeamUT, next.bodyName, Parsek.FlightGlobalsBodyInfo.Instance);
+                    destinationSeamUT - recordedSeamUT, next.bodyName, Parsek.FlightGlobalsBodyInfo.Instance);
 
             Parsek.MapRender.SeamEndpointOracle.SeamEndpointResult result =
                 Parsek.MapRender.SeamEndpointOracle.Evaluate(
@@ -2431,7 +2459,28 @@ namespace Parsek
             return new SeamEndpointSample(
                 true, null, result, covering.bodyName, next.bodyName,
                 recordedSeamUT, seamUT, clockConvention, seedKind,
-                tolerance.Source, tolerance.PhaseResidualSeconds);
+                tolerance.Source, tolerance.PhaseResidualSeconds, destinationSeamUT);
+        }
+
+        /// <summary>
+        /// Pure: the live instant at which the ghost reaches the recorded seam, read from its loop
+        /// unit's span clock (<see cref="GhostPlaybackLogic.TryResolveLiveUTAtLoopUT"/>), so a hold
+        /// between <paramref name="currentUT"/> and the seam is counted. Falls back to
+        /// <paramref name="seamUT"/> (the 1:1 mapping, <c>recordedSeamUT + loopShift</c>) when the
+        /// unit's clock does not reproduce the ghost's drawn <paramref name="loopShift"/> at this
+        /// frame within 1 s (an overlap instance, a non-member, a transition frame) or cannot reach
+        /// the seam this cycle. internal for xUnit.
+        /// </summary>
+        internal static double ResolveDestinationSeamUT(
+            in GhostPlaybackLogic.LoopUnit unit, double currentUT, double loopShift,
+            double recordedSeamUT, double seamUT)
+        {
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, currentUT, out double loopNow, out _)
+                || System.Math.Abs((currentUT - loopNow) - loopShift) > 1.0)
+                return seamUT;
+            if (!GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, currentUT, recordedSeamUT, out double live))
+                return seamUT;
+            return live < seamUT ? seamUT : live;
         }
 
         /// <summary>
@@ -2467,6 +2516,10 @@ namespace Parsek
         /// <summary>The rendered conic's epoch is the recorded one moved by the loop shift (the
         /// production director bake), so the seam instant is <c>recordedSeamUT + loopShift</c>.</summary>
         internal const string SeamClockBaked = "baked";
+
+        /// <summary>The rendered conic is read on the recorded clock (the legacy path), so the seam
+        /// instant is <c>recordedSeamUT</c> itself.</summary>
+        internal const string SeamClockRaw = "raw";
 
         /// <summary>No Director seed was fresh at this probe frame, so the arc's provenance is unknown.</summary>
         internal const string SeamSeedKindNone = "no-seed";
@@ -2555,7 +2608,7 @@ namespace Parsek
             }
             if (isRawConvention)
             {
-                clockConvention = "raw";
+                clockConvention = SeamClockRaw;
                 return recordedSeamUT;
             }
             clockConvention = "assumed-live";
@@ -2624,8 +2677,13 @@ namespace Parsek
                     pid, Time.frameCount, out OrbitSegment freshSeed, out string _))
                 intendedSeed = freshSeed;
 
+            GhostPlaybackLogic.LoopUnit? seedUnit = null;
+            if (Parsek.MapRender.ShadowRenderDriver.TryGetFreshStockConicSeedLoopUnit(
+                    pid, Time.frameCount, out GhostPlaybackLogic.LoopUnit freshUnit))
+                seedUnit = freshUnit;
+
             SeamEndpointSample sample = ComputeSeamEndpointGeometry(
-                renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed);
+                renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed, seedUnit);
 
             // M-A7 render-composition SEAM-ENDPOINT capture: recorded BEFORE the skip / no-measurement
             // returns below, so the manifest carries the SKIPS too (a skip is the defined-unevaluable
@@ -2707,7 +2765,7 @@ namespace Parsek
                     "fromBody={0} toBody={1} seamUT={2} endpointDist={3}m soi={4}m ratio={5} "
                     + "tol={6} recordedSeamUT={7} clock={8} seed={9} loopShift={10} "
                     + "rendOrbit=[sma={11} ecc={12} body={13}] lineActive={14} "
-                    + "tolSource={15} phaseResidual={16}s",
+                    + "tolSource={15} phaseResidual={16}s destSeamUT={17}",
                     sample.FromBody ?? "(null)", sample.ToBody ?? "(null)",
                     MapRenderTrace.FormatDouble(sample.SeamUT, "F1"),
                     MapRenderTrace.FormatDouble(result.EndpointDistanceMeters, "F0"),
@@ -2722,7 +2780,8 @@ namespace Parsek
                     renderedBody != null ? renderedBody.bodyName : "(null)",
                     lineActive,
                     sample.ToleranceSource ?? "(null)",
-                    MapRenderTrace.FormatDouble(sample.PhaseResidualSeconds, "F1")),
+                    MapRenderTrace.FormatDouble(sample.PhaseResidualSeconds, "F1"),
+                    MapRenderTrace.FormatDouble(sample.DestinationSeamUT, "F1")),
                 recId);
         }
 

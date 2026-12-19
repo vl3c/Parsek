@@ -521,7 +521,12 @@ required  = [
   # seams measure 7-10 km on S1.8), so this token FLIPS when the teleport is
   # fixed - invert it to jump=[0-9]{1,6}m at that time. It is also the
   # negative-control token (see header).
-  "\\[ReaimSeam\\] SEAM member=0 seg#3->4 body=Duna loopUT [0-9]+->[0-9]+ jump=[1-9][0-9]{6,}m",
+  # INVERTED 2026-12-19, NOT YET FLOWN (todo REAIM-SOI-EDGE-ARRIVAL-JUMP): the injected Duna
+  # loop's arrival stays in orbit, so the orbit-arrival turn re-solves each window's leg to
+  # Duna's SOI shell and turns the recorded arrival to meet it; the seg#3->4 seam now pins
+  # the HEALTHY class (under 1,000 km, frame motion only) as this comment asked. The
+  # departure seam (Kerbin->Sun) keeps its jump, so loop-seam-teleport stays tolerated.
+  "\\[ReaimSeam\\] SEAM member=0 seg#3->4 body=Duna loopUT [0-9]+->[0-9]+ jump=[0-9]{1,6}m",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

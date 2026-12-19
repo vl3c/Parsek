@@ -353,16 +353,17 @@ namespace Parsek.Tests
             Assert.NotNull(capture);
 
             System.Collections.Generic.List<string> literals = LoadedStringLiterals(capture);
-            // The method also inlines its three seam-seed KIND constants and the baked clock name
-            // (the faithful-seed tolerance gate), which are emit-line vocabulary rather than skip
-            // reasons; they are excluded BY THE PRODUCTION CONSTANT, so a renamed constant does not
-            // quietly turn into a phantom reason.
+            // The method also inlines its three seam-seed KIND constants, the baked clock name (the
+            // faithful-seed tolerance gate) and the raw clock name (the destination-instant gate),
+            // which are emit-line vocabulary rather than skip reasons; they are excluded BY THE
+            // PRODUCTION CONSTANT, so a renamed constant does not quietly turn into a phantom reason.
             var seedKinds = new System.Collections.Generic.List<string>
             {
                 MapRenderProbe.SeamSeedKindNone,
                 MapRenderProbe.SeamSeedKindFaithful,
                 MapRenderProbe.SeamSeedKindReaimed,
                 MapRenderProbe.SeamClockBaked,
+                MapRenderProbe.SeamClockRaw,
             };
             var reasons = new System.Collections.Generic.List<string>();
             foreach (string literal in literals)
