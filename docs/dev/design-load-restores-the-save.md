@@ -138,7 +138,7 @@ UT 1000). They launch "Mun Lander", land it, return, and the flight auto-commits
 |---|---|
 | Save-file load | A load KSP performs from a `.sfs` file through stock's player-facing load paths: F9 (`QuickSaveLoad.quickLoad`), the Space Center or flight pause-menu Load (`KSCPauseMenu`, `QuickSaveLoad`'s load dialog), the main-menu Load and Resume (`MainMenu`). Stock fires `GameEvents.onGameStatePostLoad` on every one of them and on no other load except a revert. |
 | Scene-change load | An `OnLoad` that reads the node the immediately preceding `OnSave` wrote (Space Center to VAB, flight to Space Center, a vessel-switch reload, Tracking Station Fly). Memory and the save agree. |
-| Referrer | A save file whose contents keep files alive: every `*.sfs` directly in `saves/<folder>/` (including Parsek's transient save-root copies, which only errs toward keeping) and in `saves/<folder>/Backup/`. Parsek's own `Parsek/RewindPoints/*.sfs` and `Parsek/Saves/*.sfs` are not referrers (section 4.5). |
+| Referrer | A save file whose contents keep files alive: every `*.sfs` directly in `saves/<folder>/` (including Parsek's transient save-root copies, which only errs toward keeping), in `saves/<folder>/Backup/` and in `saves/<folder>/Parsek/Backups/pre-switch-link-repair/` (the lost switch link repair's copies, `plan-switch-link-old-saves.md` 7.1). Parsek's own `Parsek/RewindPoints/*.sfs` and `Parsek/Saves/*.sfs` are not referrers (section 4.5). |
 | Content hash | A hash of a sidecar file's bytes, written into the save next to the recording that uses it. |
 | Head | `Parsek/Recordings/<id><suffix>` (suffix `.prec`, `_vessel.craft`, `_ghost.craft`, ...): the file the current code reads and writes, unchanged from today. |
 | Retained version | A replaced head kept as `Parsek/Recordings/_versions/<id>.<hash><suffix>`. |
@@ -569,7 +569,8 @@ directories outside an allowlist naming the collector, the commit batch and the 
 `Parsek/RewindPoints/*.sfs` and `Parsek/Saves/*.sfs` are not referrers: rewinds and Re-Fly loads
 read recordings from memory, never through the rewind file's own node (VERIFY V5 in the plan).
 `Backup/*.sfs` are referrers so a player who restores one of KSP's backup quicksaves finds its
-files. A `.sfs` with no `ParsekScenario` node is a valid referrer that names nothing.
+files; so are `Parsek/Backups/pre-switch-link-repair/*.sfs`, the lost switch link repair's copies of
+the saves, for the same reason. A `.sfs` with no `ParsekScenario` node is a valid referrer that names nothing.
 
 **Nothing names any recording.** When the reference set holds no recording id at all (no referrer
 and no memory recording) while heads exist on disk, the run touches nothing and Warns

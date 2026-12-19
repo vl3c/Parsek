@@ -10,8 +10,10 @@ namespace Parsek
     /// <summary>
     /// The one place that deletes Parsek's own files under <c>Parsek/Recordings</c>,
     /// <c>Parsek/RewindPoints</c> and <c>Parsek/Saves</c> (design-load-restores-the-save.md 4.5).
-    /// A file is kept while any save file in the save folder (its <c>*.sfs</c> and
-    /// <c>Backup/*.sfs</c>, the referrers) or the in-memory state names it; everything else is
+    /// A file is kept while any save file in the save folder (its <c>*.sfs</c>,
+    /// <c>Backup/*.sfs</c> and the lost switch link repair's copies in
+    /// <c>Parsek/Backups/pre-switch-link-repair/*.sfs</c>, the referrers) or the in-memory state
+    /// names it; everything else is
     /// collected. A referrer that cannot be read stops the whole run (fail closed).
     ///
     /// <para>Decision table: a retained version <c>_versions/&lt;id&gt;.&lt;hash&gt;&lt;suffix&gt;</c>
@@ -297,6 +299,9 @@ namespace Parsek
             var paths = new List<string>();
             AddSfsFiles(saveDir, paths);
             AddSfsFiles(Path.Combine(saveDir, BackupDirName), paths);
+            // The lost switch link repair's copies of the saves: still referrers, so a copy put back
+            // into the save folder loads whole (plan-switch-link-old-saves.md 7.1).
+            AddSfsFiles(RecordingPaths.SwitchLinkRepairBackupDirectory(saveDir), paths);
             paths.Sort(StringComparer.Ordinal);
             return paths;
         }

@@ -43,8 +43,8 @@ Not released yet.
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
-- **Games saved by 1.0.5** get back the link from a ship's old flight to the flight that flew it on,
-  where no kerbal is aboard; the save is backed up first. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
+- **Games saved by 1.0.5** get back a ship's link to the flight that flew it on where no kerbal
+  is aboard. The save is backed up first, off the Load list. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
