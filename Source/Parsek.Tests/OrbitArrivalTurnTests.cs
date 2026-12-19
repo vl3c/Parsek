@@ -63,6 +63,7 @@ namespace Parsek.Tests
             return new OrbitArrivalTurn.EligibilityInputs
             {
                 TargetBody = "Duna",
+                CommonAncestor = "Sun",
                 RecordedArrivalUT = 1000.0,
                 TransferMember = tm,
                 Members = members,
@@ -90,6 +91,11 @@ namespace Parsek.Tests
             var i = Inputs(TransferMember());
             i.TransferMember = null;
             Assert.Equal(OrbitArrivalTurn.ReasonNoTransferMember, OrbitArrivalTurn.DecideEligibility(i));
+
+            i = Inputs(TransferMember());
+            i.CommonAncestor = "Kerbin";
+            i.DepartedFromHeliocentricPark = true; // a later reason must not win
+            Assert.Equal(OrbitArrivalTurn.ReasonNotHeliocentric, OrbitArrivalTurn.DecideEligibility(i));
 
             i = Inputs(TransferMember());
             i.DepartedFromHeliocentricPark = true;
@@ -204,6 +210,107 @@ namespace Parsek.Tests
             Recording before = new Recording { RecordingId = "before" };
             before.OrbitSegments.Add(Seg("Duna", 500, 900));
             Assert.Null(OrbitArrivalTurn.DecideEligibility(Inputs(TransferMember(), before)));
+        }
+
+        // A moon-to-moon re-aim under a planet (owner ruling: never per-leg Lambert inside moon
+        // systems) keeps today's look; so does a plan with no common ancestor.
+        [Fact]
+        public void Eligibility_TransferNotAboutTheSun_NotHeliocentric()
+        {
+            Func<string, string> parent = b =>
+            {
+                switch (b)
+                {
+                    case "Laythe": case "Tylo": return "Jool";
+                    case "Jool": return "Sun";
+                    default: return null;
+                }
+            };
+            Recording tm = new Recording { RecordingId = "tm" };
+            tm.OrbitSegments.Add(Seg("Laythe", 0, 100));
+            tm.OrbitSegments.Add(Seg("Jool", 100, 1000));
+            tm.OrbitSegments.Add(Seg("Tylo", 1000, 2000));
+            tm.TerminalStateValue = TerminalState.Orbiting;
+            tm.TerminalOrbitBody = "Tylo";
+            var i = new OrbitArrivalTurn.EligibilityInputs
+            {
+                TargetBody = "Tylo", CommonAncestor = "Jool", RecordedArrivalUT = 1000.0,
+                TransferMember = tm, Members = new List<Recording> { tm }, ReferenceBodyOf = parent,
+            };
+            Assert.Equal(OrbitArrivalTurn.ReasonNotHeliocentric, OrbitArrivalTurn.DecideEligibility(i));
+
+            i.CommonAncestor = null;
+            Assert.Equal(OrbitArrivalTurn.ReasonNotHeliocentric, OrbitArrivalTurn.DecideEligibility(i));
+
+            // The same unit with the Sun as its common ancestor passes this gate.
+            Assert.Null(OrbitArrivalTurn.DecideEligibility(Inputs(TransferMember())));
+        }
+
+        [Fact]
+        public void IsSystemRoot_NoParentOrSelfParent()
+        {
+            Assert.True(OrbitArrivalTurn.IsSystemRoot("Sun", Parent));
+            Assert.True(OrbitArrivalTurn.IsSystemRoot("Sun", b => b == "Sun" ? "Sun" : null));
+            Assert.False(OrbitArrivalTurn.IsSystemRoot("Kerbin", Parent));
+            Assert.False(OrbitArrivalTurn.IsSystemRoot("Duna", Parent));
+            Assert.False(OrbitArrivalTurn.IsSystemRoot("", Parent));
+            Assert.False(OrbitArrivalTurn.IsSystemRoot(null, Parent));
+            Assert.False(OrbitArrivalTurn.IsSystemRoot("Sun", null));
+        }
+
+        // A stage or debris dropped at the target rides its parent's loop clock unturned: the
+        // window keeps today's look (owner ruling 2026-12-19). Debris elsewhere, or whose target
+        // data ended before the arrival, does not count.
+        [Fact]
+        public void Eligibility_LoopRiderAtTarget_DebrisAtTarget()
+        {
+            Recording stage = new Recording { RecordingId = "stage", IsDebris = true };
+            stage.OrbitSegments.Add(Seg("Duna", 1050, 1800));
+            var i = Inputs(TransferMember());
+            i.LoopRiders = new List<Recording> { stage };
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisAtTarget, OrbitArrivalTurn.DecideEligibility(i));
+
+            Recording atIke = new Recording { RecordingId = "ike-debris", IsDebris = true };
+            atIke.Points.Add(new TrajectoryPoint { ut = 1600, bodyName = "Ike" });
+            i.LoopRiders = new List<Recording> { atIke };
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisAtTarget, OrbitArrivalTurn.DecideEligibility(i));
+
+            Recording terminal = new Recording { RecordingId = "terminal", IsDebris = true,
+                TerminalStateValue = TerminalState.Orbiting, TerminalOrbitBody = "Duna" };
+            terminal.OrbitSegments.Add(Seg("Sun", 500, 1200));
+            i.LoopRiders = new List<Recording> { terminal };
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisAtTarget, OrbitArrivalTurn.DecideEligibility(i));
+
+            Recording booster = new Recording { RecordingId = "booster", IsDebris = true };
+            booster.OrbitSegments.Add(Seg("Kerbin", 10, 400));
+            Recording before = new Recording { RecordingId = "before", IsDebris = true };
+            before.OrbitSegments.Add(Seg("Duna", 500, 900));
+            i.LoopRiders = new List<Recording> { booster, before };
+            Assert.Null(OrbitArrivalTurn.DecideEligibility(i));
+
+            // A member at the target is named before a rider.
+            Recording probe = new Recording { RecordingId = "probe" };
+            probe.OrbitSegments.Add(Seg("Duna", 1100, 1500));
+            i = Inputs(TransferMember(), probe);
+            i.LoopRiders = new List<Recording> { stage };
+            Assert.Equal(OrbitArrivalTurn.ReasonMemberAtTarget, OrbitArrivalTurn.DecideEligibility(i));
+        }
+
+        // The builder's rider set: debris linked to a member's clock, and the tree's own debris
+        // even before the optimizer linked it; never a member, never another tree's recording.
+        [Fact]
+        public void CollectLoopRiders_LinkedOrTreeDebris_NotMembers()
+        {
+            var member = new Recording { RecordingId = "m", TreeId = "t1" };
+            var linked = new Recording { RecordingId = "linked", TreeId = "t2", LoopSyncParentIdx = 0 };
+            var treeDebris = new Recording { RecordingId = "debris", TreeId = "t1", IsDebris = true };
+            var otherDebris = new Recording { RecordingId = "other", TreeId = "t9", IsDebris = true };
+            var memberDebris = new Recording { RecordingId = "md", TreeId = "t1", IsDebris = true };
+            var unrelated = new Recording { RecordingId = "u", TreeId = "t1", LoopSyncParentIdx = 3 };
+            var committed = new List<Recording> { member, linked, treeDebris, otherDebris, memberDebris, unrelated };
+            List<Recording> riders = MissionLoopUnitBuilder.CollectLoopRiders(
+                committed, new List<int> { 0, 4 }, "t1");
+            Assert.Equal(new[] { "linked", "debris" }, riders.ConvertAll(r => r.RecordingId).ToArray());
         }
 
         // ------------------------------------------------------------ pure helpers

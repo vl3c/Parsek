@@ -1587,10 +1587,12 @@ namespace Parsek
                             if (tidx >= 0 && tidx < committed.Count && committed[tidx] != null)
                                 turnMembers.Add(committed[tidx]);
                         }
+                        List<Recording> turnRiders = CollectLoopRiders(committed, memberIndices, mission.TreeId);
                         IBodyInfo turnBodies = bodyInfo;
                         var turnInputs = new Parsek.Reaim.OrbitArrivalTurn.EligibilityInputs
                         {
                             TargetBody = plan.TargetBody,
+                            CommonAncestor = plan.CommonAncestor,
                             RecordedArrivalUT = plan.RecordedArrivalUT,
                             DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
                             LandingEngaged = descentEngage || plan.ArrivalRestitchEligible,
@@ -1602,6 +1604,7 @@ namespace Parsek
                                 ? committed[transferMemberIndex]
                                 : null,
                             Members = turnMembers,
+                            LoopRiders = turnRiders,
                             ReferenceBodyOf = b => turnBodies.ReferenceBodyName(b),
                         };
                         string turnDecline = Parsek.Reaim.OrbitArrivalTurn.DecideEligibility(turnInputs);
@@ -2616,6 +2619,39 @@ namespace Parsek
                     return m.Name;
             }
             return null;
+        }
+
+        /// <summary>
+        /// The recordings drawn on a loop unit's clock without being its members: every committed
+        /// recording whose <see cref="Recording.LoopSyncParentIdx"/> names a member (the engine
+        /// replays it on that member's clock), and every debris recording of the mission's tree
+        /// (a stage dropped anywhere in the flight; a debris recording the optimizer has not linked
+        /// yet still counts, so the set fails toward keeping today's look). None of them is ever
+        /// re-aimed, so the orbit-arrival turn reads them (OrbitArrivalTurn reason
+        /// <c>debris-at-target</c>). Pure.
+        /// </summary>
+        internal static List<Recording> CollectLoopRiders(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, string treeId)
+        {
+            var riders = new List<Recording>();
+            if (committed == null)
+                return riders;
+            var members = new HashSet<int>();
+            if (memberIndices != null)
+                for (int m = 0; m < memberIndices.Count; m++)
+                    members.Add(memberIndices[m]);
+            for (int ci = 0; ci < committed.Count; ci++)
+            {
+                Recording cr = committed[ci];
+                if (cr == null || members.Contains(ci))
+                    continue;
+                bool linked = cr.LoopSyncParentIdx >= 0 && members.Contains(cr.LoopSyncParentIdx);
+                bool treeDebris = cr.IsDebris && !string.IsNullOrEmpty(treeId)
+                    && string.Equals(cr.TreeId, treeId, StringComparison.Ordinal);
+                if (linked || treeDebris)
+                    riders.Add(cr);
+            }
+            return riders;
         }
 
         private static RecordingTree FindTree(IReadOnlyList<RecordingTree> trees, string treeId)

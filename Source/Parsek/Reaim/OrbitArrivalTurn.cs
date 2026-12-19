@@ -60,6 +60,7 @@ namespace Parsek.Reaim
 
         // ---- eligibility reasons (DecideEligibility, fixed order) ----
         internal const string ReasonNoTransferMember = "no-transfer-member";
+        internal const string ReasonNotHeliocentric = "not-heliocentric";
         internal const string ReasonSolarPark = "solar-park";
         internal const string ReasonLanding = "landing";
         internal const string ReasonStation = "station";
@@ -71,6 +72,7 @@ namespace Parsek.Reaim
         internal const string ReasonAtmosphereOrSurface = "atmosphere-or-surface";
         internal const string ReasonRelativeSection = "relative-section";
         internal const string ReasonMemberAtTarget = "member-at-target";
+        internal const string ReasonDebrisAtTarget = "debris-at-target";
 
         // ---- per-window reasons (resolver + SolveShell, fixed order) ----
         internal const string ReasonParkingDeparture = "parking-departure";
@@ -100,6 +102,9 @@ namespace Parsek.Reaim
         internal struct EligibilityInputs
         {
             public string TargetBody;
+            /// <summary>The transfer's common ancestor (the body the heliocentric leg orbits).
+            /// Only a leg about the system root (the Sun) is turned.</summary>
+            public string CommonAncestor;
             public double RecordedArrivalUT;
             public bool DepartedFromHeliocentricPark;
             /// <summary>The descent trigger engaged or the S4 landing restitch was stamped.</summary>
@@ -114,13 +119,18 @@ namespace Parsek.Reaim
             /// <summary>Every member of the unit, the transfer member included (it is skipped by
             /// reference in the other-member scan).</summary>
             public IReadOnlyList<Recording> Members;
+            /// <summary>Recordings drawn on this unit's loop clock without being members (the
+            /// tree's debris, which rides its parent member's clock and is never re-aimed).</summary>
+            public IReadOnlyList<Recording> LoopRiders;
             /// <summary>Parent body name of a body (null for the Sun / unknown).</summary>
             public Func<string, string> ReferenceBodyOf;
         }
 
         /// <summary>
         /// Null when the unit may be turned, else the FIRST failing reason in this fixed order:
-        /// no transfer member; solar-parking departure; landing (descent engaged, a landing
+        /// no transfer member; a transfer whose common ancestor is not the system root (a
+        /// moon-to-moon transfer under a planet keeps today's look); solar-parking departure;
+        /// landing (descent engaged, a landing
         /// rotation, or a Landed / Splashed transfer ending); destination station; constrained
         /// moon; alignment mode Drop; a loop anchor on any member; a transfer ending other than in
         /// orbit (an unterminated chain piece passes, the member scan judges what follows); any
@@ -128,13 +138,17 @@ namespace Parsek.Reaim
         /// included, points, the terminal orbit body); an atmosphere / surface / approach
         /// section after the arrival; a Relative section after the arrival; any OTHER member
         /// holding data on the target or one of its moons after the arrival (only the transfer
-        /// member is turned, so anything else there would replay unturned). Pure.
+        /// member is turned, so anything else there would replay unturned); the same for any
+        /// loop rider (a stage or debris dropped at the target replays on its parent's clock,
+        /// unturned, so the window keeps today's look). Pure.
         /// </summary>
         internal static string DecideEligibility(in EligibilityInputs i)
         {
             Recording tm = i.TransferMember;
             if (tm == null || string.IsNullOrEmpty(i.TargetBody))
                 return ReasonNoTransferMember;
+            if (!IsSystemRoot(i.CommonAncestor, i.ReferenceBodyOf))
+                return ReasonNotHeliocentric;
             if (i.DepartedFromHeliocentricPark)
                 return ReasonSolarPark;
             if (i.LandingEngaged || i.HasLandingRotation
@@ -203,18 +217,38 @@ namespace Parsek.Reaim
                         return ReasonRelativeSection;
                 }
             }
-            if (i.Members != null)
-            {
-                for (int m = 0; m < i.Members.Count; m++)
-                {
-                    Recording other = i.Members[m];
-                    if (other == null || ReferenceEquals(other, tm))
-                        continue;
-                    if (HoldsDestinationDataAfter(other, target, arr, i.ReferenceBodyOf))
-                        return ReasonMemberAtTarget;
-                }
-            }
+            if (AnyOtherAtDestination(i.Members, tm, target, arr, i.ReferenceBodyOf))
+                return ReasonMemberAtTarget;
+            if (AnyOtherAtDestination(i.LoopRiders, tm, target, arr, i.ReferenceBodyOf))
+                return ReasonDebrisAtTarget;
             return null;
+        }
+
+        private static bool AnyOtherAtDestination(IReadOnlyList<Recording> recs, Recording transferMember,
+            string target, double arrivalUT, Func<string, string> referenceBodyOf)
+        {
+            if (recs == null)
+                return false;
+            for (int m = 0; m < recs.Count; m++)
+            {
+                Recording other = recs[m];
+                if (other == null || ReferenceEquals(other, transferMember))
+                    continue;
+                if (HoldsDestinationDataAfter(other, target, arrivalUT, referenceBodyOf))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>True when <paramref name="body"/> is the root of the body graph (no parent,
+        /// or its own parent, as stock reports the Sun). An empty name is not a root.
+        /// Pure.</summary>
+        internal static bool IsSystemRoot(string body, Func<string, string> referenceBodyOf)
+        {
+            if (string.IsNullOrEmpty(body) || referenceBodyOf == null)
+                return false;
+            string parent = referenceBodyOf(body);
+            return string.IsNullOrEmpty(parent) || string.Equals(parent, body, StringComparison.Ordinal);
         }
 
         private static bool InDestinationSystem(string body, string target, Func<string, string> referenceBodyOf)

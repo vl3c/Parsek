@@ -132,16 +132,21 @@ namespace Parsek.Tests
         {
             internal ReaimMissionPlan Plan;
             internal ReaimWindowPlanner.ReaimWindowSchedule Schedule;
+            internal int TransferMemberIndex;
+            internal List<Recording> Committed;
         }
 
-        /// <summary>Loads a committed fixture and builds its loop unit through the real builder.</summary>
-        internal static LoadedUnit BuildUnit(string fixture)
+        /// <summary>Loads a committed fixture and builds its loop unit through the real builder.
+        /// <paramref name="mutate"/>, when given, edits the committed list the builder reads
+        /// before the build.</summary>
+        internal static LoadedUnit BuildUnit(string fixture, Action<List<Recording>> mutate = null)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
             Assert.NotEmpty(trees);
             var committed = RecordingStore.CommittedRecordings.ToList();
+            mutate?.Invoke(committed);
             foreach (RecordingTree tree in trees)
             {
                 var mission = new Mission("m-" + tree.Id, tree.Id, fixture)
@@ -155,7 +160,13 @@ namespace Parsek.Tests
                         TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit))
                     continue;
                 if (unit.IsReaim)
-                    return new LoadedUnit { Plan = unit.ReaimPlan.Value, Schedule = unit.ReaimSchedule.Value };
+                    return new LoadedUnit
+                    {
+                        Plan = unit.ReaimPlan.Value,
+                        Schedule = unit.ReaimSchedule.Value,
+                        TransferMemberIndex = unit.TransferMemberIndex,
+                        Committed = committed,
+                    };
             }
             throw new Xunit.Sdk.XunitException(fixture + ": no tree built an engaged re-aim unit");
         }
@@ -286,6 +297,64 @@ namespace Parsek.Tests
                     + " repin=" + o.Shell.RepinPlaneAngleDeg.ToString("F3", IC) + " " + o.Shell.Detail);
             output.WriteLine(sb.ToString());
             return list;
+        }
+
+        // A stage dropped at the target (owner ruling 2026-12-19: keep today's look): an IsDebris
+        // recording parented to the transfer member, holding a Duna orbit after the arrival, is
+        // not a member (MissionStructure leaves debris out) but replays on the member's loop
+        // clock unturned, so the builder must decline the turn for it.
+        [Fact]
+        public void DebrisDroppedAtTarget_DeclinesTheTurn()
+        {
+            LoadedUnit baseline = BuildUnit("duna-direct-recorded");
+            Assert.True(baseline.Plan.OrbitArrivalTurnEligible, "baseline decline=" + baseline.Plan.OrbitArrivalTurnDecline);
+            Recording tm = baseline.Committed[baseline.TransferMemberIndex];
+            int tmIndex = baseline.TransferMemberIndex;
+            double arr = baseline.Plan.RecordedArrivalUT;
+
+            LoadedUnit withDebris = BuildUnit("duna-direct-recorded", committed =>
+            {
+                Recording parent = committed[tmIndex];
+                var stage = new Recording
+                {
+                    RecordingId = "stage-at-duna",
+                    VesselName = parent.VesselName + " Debris",
+                    TreeId = parent.TreeId,
+                    IsDebris = true,
+                    ParentAnchorRecordingId = parent.RecordingId,
+                    LoopSyncParentIdx = tmIndex,
+                    TerminalStateValue = TerminalState.Orbiting,
+                    TerminalOrbitBody = "Duna",
+                };
+                stage.OrbitSegments.Add(new OrbitSegment
+                {
+                    bodyName = "Duna", startUT = arr + 60.0, endUT = arr + 3600.0, epoch = arr + 60.0,
+                    semiMajorAxis = 1.0e6, eccentricity = 0.1, inclination = 5.0,
+                    longitudeOfAscendingNode = 30.0, argumentOfPeriapsis = 45.0, meanAnomalyAtEpoch = 0.5,
+                });
+                committed.Add(stage);
+            });
+            Assert.Equal(tm.RecordingId, withDebris.Committed[withDebris.TransferMemberIndex].RecordingId);
+            Assert.False(withDebris.Plan.OrbitArrivalTurnEligible);
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisAtTarget, withDebris.Plan.OrbitArrivalTurnDecline);
+
+            // The same stage dropped before the arrival (all its data ends earlier) does not count.
+            LoadedUnit early = BuildUnit("duna-direct-recorded", committed =>
+            {
+                Recording parent = committed[tmIndex];
+                var stage = new Recording
+                {
+                    RecordingId = "stage-early", TreeId = parent.TreeId, IsDebris = true,
+                    ParentAnchorRecordingId = parent.RecordingId, LoopSyncParentIdx = tmIndex,
+                };
+                stage.OrbitSegments.Add(new OrbitSegment
+                {
+                    bodyName = "Sun", startUT = arr - 7200.0, endUT = arr - 3600.0, epoch = arr - 7200.0,
+                    semiMajorAxis = 2.0e10, eccentricity = 0.1, inclination = 1.0,
+                });
+                committed.Add(stage);
+            });
+            Assert.True(early.Plan.OrbitArrivalTurnEligible, "early decline=" + early.Plan.OrbitArrivalTurnDecline);
         }
 
         // Measured fallbacks per fixture over windows 1..20 (see the todo entry for the reasons).
