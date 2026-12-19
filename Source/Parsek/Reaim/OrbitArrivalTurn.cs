@@ -53,6 +53,11 @@ namespace Parsek.Reaim
         /// at map scale).</summary>
         internal const double EndpointToleranceSoiFraction = 1e-3;
 
+        /// <summary>The tilt rule's keep band (degrees): on a window whose centre transfer the
+        /// tilt guard re-pinned, the shell conic is kept when its plane lies within this angle of
+        /// the re-pinned plane (owner card open, the default proposed 2026-12-19).</summary>
+        internal const double TiltRepinKeepDeg = 1.0;
+
         // ---- eligibility reasons (DecideEligibility, fixed order) ----
         internal const string ReasonNoTransferMember = "no-transfer-member";
         internal const string ReasonSolarPark = "solar-park";
@@ -456,7 +461,9 @@ namespace Parsek.Reaim
         /// <c>TargetPos + RotateAboutPole(EntryPos, psi)</c> and taking the next psi from its own
         /// arrival v-infinity; then the gates on the LAST pass: solver or sanity failure (any
         /// pass), not inbound at r2, the arc inside the recorded entry radius before the seam,
-        /// and the tilt rule (a window the centre synthesis drew re-pinned keeps today's look). Deterministic: a pure function of its inputs. Pure.
+        /// and the tilt rule (a window the centre synthesis drew re-pinned keeps today's look unless
+        /// the shell conic's plane lies within <see cref="TiltRepinKeepDeg"/> of the re-pinned
+        /// plane). Deterministic: a pure function of its inputs. Pure.
         /// </summary>
         internal static ShellResult SolveShell(in ShellInputs i)
         {
@@ -549,11 +556,13 @@ namespace Parsek.Reaim
 
             // 5. The tilt rule. Today's drawn conic on a window whose centre synthesis RE-PINNED the
             // plane (tilt disposition Fire and the re-pinned conic met the target) is flat; the shell
-            // conic is the solver's own and so carries the tilt the guard removed. Such a window keeps
-            // today's look (owner card open, todo REAIM-SOI-EDGE-ARRIVAL-JUMP). Every other window
-            // already draws the solver's conic today (Noop, Retain, or a re-pin that missed and was
-            // retained), so its shell twin is the same kind of conic and turns. Diagnostics only
-            // below: the shell conic's own disposition and its angle to the re-pin plane.
+            // conic is the solver's own and so carries the tilt the guard removed. Such a window
+            // keeps the shell conic only when its plane lies within TiltRepinKeepDeg of the plane
+            // the guard re-pins to (the target's orbit plane through r1), else today's look (owner
+            // card open, todo REAIM-SOI-EDGE-ARRIVAL-JUMP). Every other window already draws the
+            // solver's conic today (Noop, Retain, or a re-pin that missed and was retained), so its
+            // shell twin is the same kind of conic and turns. The shell conic's own disposition is
+            // diagnostic only.
             double bound = ReaimTransferSynthesizer.InclinationBoundDegrees(i.LaunchIncDeg, i.TargetIncDeg);
             bool safe = false;
             Vector3d nTarget = ReaimTransferSynthesizer.ComputeIntendedPlaneNormal(i.TargetPos, i.TargetVel);
@@ -567,12 +576,13 @@ namespace Parsek.Reaim
             if (nTarget != Vector3d.zero
                 && ReaimTransferSynthesizer.ConstrainTransferPlane(i.R1, v1, nTarget, out Vector3d v1Repinned))
                 r.RepinPlaneAngleDeg = AngleDeg(Vector3d.Cross(i.R1, v1), Vector3d.Cross(i.R1, v1Repinned));
-            if (i.CentreTiltRepinned)
+            if (i.CentreTiltRepinned && !(r.RepinPlaneAngleDeg <= TiltRepinKeepDeg))
             {
                 return Decline(r, ReasonTiltRepin,
                     "inc=" + r.IncDeg.ToString("F2", CultureInfo.InvariantCulture)
                     + " bound=" + bound.ToString("F2", CultureInfo.InvariantCulture)
-                    + " repinAngle=" + r.RepinPlaneAngleDeg.ToString("F3", CultureInfo.InvariantCulture));
+                    + " repinAngle=" + r.RepinPlaneAngleDeg.ToString("F3", CultureInfo.InvariantCulture)
+                    + " keep=" + TiltRepinKeepDeg.ToString("F1", CultureInfo.InvariantCulture));
             }
 
             r.Turned = true;

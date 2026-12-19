@@ -435,13 +435,40 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SolveShell_CentreRepinnedWindow_KeepsTodaysLook()
+        public void SolveShell_CentreRepinnedWindow_KeepsTheShellConicWithinOneDegree()
         {
+            // Coplanar: the shell conic lies in the re-pin plane, so the tilt rule keeps it.
             OrbitArrivalTurn.ShellInputs i = CoplanarWindow(new CountingSolver());
             i.CentreTiltRepinned = true;
             OrbitArrivalTurn.ShellResult r = OrbitArrivalTurn.SolveShell(i);
-            Assert.False(r.Turned);
-            Assert.Equal(OrbitArrivalTurn.ReasonTiltRepin, r.Reason);
+            Assert.True(r.Turned, r.Reason + " " + r.Detail);
+            Assert.True(r.RepinPlaneAngleDeg <= OrbitArrivalTurn.TiltRepinKeepDeg);
+        }
+
+        [Fact]
+        public void SolveShell_CentreRepinnedWindow_OffPlaneShellConic_KeepsTodaysLook()
+        {
+            // The target's orbit inclined 6 degrees about the line through 90 deg: the re-pin plane
+            // (the target's plane through r1) sits several degrees off the shell conic's plane.
+            OrbitArrivalTurn.ShellInputs i = CoplanarWindow(new CountingSolver());
+            Vector3d Tilt(Vector3d v)
+            {
+                double a = 6.0 * Math.PI / 180.0;
+                // Rotate about the node line (z axis of the .xzy frame): x stays in plane, y gains.
+                return new Vector3d(v.x * Math.Cos(a), v.x * Math.Sin(a), v.z);
+            }
+            i.TargetPos = Tilt(i.TargetPos);
+            i.TargetVel = Tilt(i.TargetVel);
+            i.TargetIncDeg = 6.0;
+            i.CentreTiltRepinned = true;
+            OrbitArrivalTurn.ShellResult kept = OrbitArrivalTurn.SolveShell(i);
+            Assert.False(kept.Turned);
+            Assert.Equal(OrbitArrivalTurn.ReasonTiltRepin, kept.Reason);
+            Assert.True(kept.RepinPlaneAngleDeg > OrbitArrivalTurn.TiltRepinKeepDeg, "angle " + kept.RepinPlaneAngleDeg);
+
+            // The same window not re-pinned by the centre synthesis turns.
+            i.CentreTiltRepinned = false;
+            Assert.True(OrbitArrivalTurn.SolveShell(i).Turned);
         }
 
         // ------------------------------------------------------------ assembler + adapter
