@@ -1362,8 +1362,16 @@ namespace Parsek
                         ReaimClassifier.HeliocentricSemiMajorAxis(plan.LaunchBody, plan.CommonAncestor, bodyInfo),
                         ReaimClassifier.HeliocentricSemiMajorAxis(plan.TargetBody, plan.CommonAncestor, bodyInfo),
                         bodyInfo.GravParameter(plan.CommonAncestor));
-                    double descCaptureShift = double.IsNaN(descGeomTof)
+                    // The geometric shift is what the resolver applies to the capture conics on the
+                    // heliocentric PARKING path only; a direct transfer departs from the launch body's
+                    // centre and its conics are drawn at their recorded times (shift 0). The trigger
+                    // keeps the geometric shift on the direct path only where the fence below keeps
+                    // today's trigger (no hold that aligns this arrival, or no room for it).
+                    double descGeomShift = double.IsNaN(descGeomTof)
                         ? double.NaN : descGeomTof - plan.RecordedTransferTofSeconds;
+                    bool descDirectPath = ReaimSegmentAssembler.DepartsFromLaunchBodyCenter(
+                        plan.DepartedFromHeliocentricPark);
+                    double descCaptureShift = descGeomShift;
 
                     // SEAM = the transfer member's last (max-endUT) non-predicted target-body OrbitSegment
                     // end. This is where the in-orbit capture/parking/deorbit-transition conics end and the
@@ -1426,6 +1434,70 @@ namespace Parsek
                         Parsek.Reaim.DescentTrigger.EvaluateEngage(
                             foundDescentRun, descentWindows, descentSet.Length, seamUT,
                             descCaptureShift, descTrot, plan.RecordedSoiExitUT, descentSeamEpsSeconds);
+
+                    // DIRECT-PATH FENCE (W1 landings PR A, todo REAIM-DIRECT-DESCENT-TRIGGER-EARLY): on
+                    // the direct path the geometric shift times the trigger off a conic end the drawn
+                    // conics never reach, so the descent or docking approach plays before the ship
+                    // arrives. The trigger is left off only where the unit's arrival hold aligns this
+                    // arrival and fits the cadence (DescentTrigger.DecideDirectPathTrigger); everywhere
+                    // else it stays engaged on the geometric shift, today's early play at the recorded
+                    // site, with one line naming why.
+                    Parsek.Reaim.DescentTrigger.DirectPathTriggerFence descFence =
+                        Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.ParkingPath;
+                    string descFenceShape = null;
+                    double descFenceCompressedSpan = double.NaN;
+                    double descFenceLaunchPeriod = launchHoldEngaged ? launchHoldRotationPeriod : double.NaN;
+                    if (descDirectPath)
+                    {
+                        bool fenceLanding = false;
+                        bool fenceStationDock = false;
+                        if (descentDecision.Engage)
+                        {
+                            DestinationConstraintExtractor.DestinationConstraintSet fenceDestSet =
+                                DestinationConstraintExtractor.ExtractDestinationConstraints(
+                                    extraction.Constraints, plan.TargetBody, bodyInfo);
+                            fenceLanding = fenceDestSet.HasLandingRotation;
+                            fenceStationDock = fenceDestSet.HasStation && !fenceDestSet.HasLandingRotation;
+                            descFenceShape = fenceLanding
+                                ? (fenceDestSet.HasStation ? "landing+station" : "landing")
+                                : (fenceStationDock ? "dock" : "orbit");
+                            double fenceTotalCut = GhostPlaybackLogic.TotalCutLength(loiterCuts);
+                            descFenceCompressedSpan = (fenceTotalCut > 0.0 && fenceTotalCut < span)
+                                ? span - fenceTotalCut : span;
+                        }
+                        descFence = Parsek.Reaim.DescentTrigger.DecideDirectPathTrigger(
+                            true, descentDecision.Engage, arrivalHold, fenceLanding, fenceStationDock,
+                            descFenceCompressedSpan, descFenceLaunchPeriod, effectiveCadence);
+                        if (!Parsek.Reaim.DescentTrigger.KeepsGeometricShift(descFence))
+                        {
+                            descCaptureShift = 0.0;
+                            descentDecision = Parsek.Reaim.DescentTrigger.EvaluateEngage(
+                                foundDescentRun, descentWindows, descentSet.Length, seamUT,
+                                descCaptureShift, descTrot, plan.RecordedSoiExitUT, descentSeamEpsSeconds);
+                        }
+                        if (descFence != Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.NotEngaged
+                            && !SuppressLogging)
+                        {
+                            var fic = CultureInfo.InvariantCulture;
+                            bool kept = Parsek.Reaim.DescentTrigger.KeepsGeometricShift(descFence);
+                            string reason = descFence == Parsek.Reaim.DescentTrigger.DirectPathTriggerFence.KeepNoRoom
+                                ? "no-room" : "no-hold";
+                            ParsekLog.Info("ReaimDescent",
+                                $"MissionLoopUnit: mission='{mission.Name}' descent trigger " +
+                                (kept ? $"kept path=direct reason={reason} " : "left path=direct reason=hold ") +
+                                $"dest={plan.TargetBody} shape={descFenceShape} " +
+                                $"hold={Parsek.Reaim.DescentTrigger.DescribeArrivalHoldKind(arrivalHold)} " +
+                                $"Talign={arrivalHold.AlignPeriodSeconds.ToString("R", fic)}s " +
+                                $"compressedSpan={descFenceCompressedSpan.ToString("R", fic)} " +
+                                $"launchHold={descFenceLaunchPeriod.ToString("R", fic)}s " +
+                                $"cadence={effectiveCadence.ToString("R", fic)} " +
+                                $"geomShift={descGeomShift.ToString("R", fic)}s " +
+                                $"appliedShift={descCaptureShift.ToString("R", fic)}s " +
+                                (kept
+                                    ? "(today's early play at the recorded site)"
+                                    : "(the arrival hold times the descent after the arrival)"));
+                        }
+                    }
                     double descentSetEndUT = descentDecision.SetEndUT;
                     double descentSetMinStartUT = descentDecision.SetMinStartUT;
                     double conicEndRecorded = seamUT + descCaptureShift; // for the engage log line below
@@ -1619,7 +1691,8 @@ namespace Parsek
                             $"Trot={descTrot.ToString("R", dic)} seam={seamUT.ToString("R", dic)} " +
                             $"descentSet=[{string.Join(",", descentSet)}] setEnd={descentSetEndUT.ToString("R", dic)} " +
                             $"contiguous={descentDecision.Contiguous} startMatchesSeam={descentDecision.StartMatchesSeam} " +
-                            $"conicInRegion={descentDecision.ConicInRegion} setMinStart={descentSetMinStartUT.ToString("R", dic)})");
+                            $"conicInRegion={descentDecision.ConicInRegion} setMinStart={descentSetMinStartUT.ToString("R", dic)}) " +
+                            $"geomShift={descGeomShift.ToString("R", dic)} appliedShift={descCaptureShift.ToString("R", dic)}");
                     }
 
                     // ORBIT-ARRIVAL TURN eligibility (todo REAIM-SOI-EDGE-ARRIVAL-JUMP, owner rulings
