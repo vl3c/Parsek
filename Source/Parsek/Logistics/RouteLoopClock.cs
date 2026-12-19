@@ -83,6 +83,57 @@ namespace Parsek.Logistics
     }
 
     /// <summary>
+    /// How <see cref="RouteLoopClock.TryGetDockInstant"/> resolved a window's instant
+    /// (docs/dev/plans/plan-route-warp-catch-up.md 4.1).
+    /// </summary>
+    internal enum DockInstantMethod
+    {
+        /// <summary>Not resolved (the refusal says why).</summary>
+        None = 0,
+
+        /// <summary>The uniform arithmetic of a flat unit with no cut, hold, schedule or
+        /// descent trigger: <c>PhaseAnchorUT + k * clampedCadence + (dock - SpanStartUT)</c>.</summary>
+        ClosedForm = 1,
+
+        /// <summary>Bisection on <see cref="RouteLoopClock.TryGetRouteLoopState"/>, the
+        /// clock the ghost is drawn on, for every other unit.</summary>
+        Bisection = 2,
+    }
+
+    /// <summary>
+    /// Why <see cref="RouteLoopClock.TryGetDockInstant"/> resolved no instant.
+    /// </summary>
+    internal enum DockInstantRefusal
+    {
+        None = 0,
+
+        /// <summary>The recorded dock lies outside the unit's span: that window never fires.</summary>
+        DockOutOfSpan = 1,
+
+        /// <summary>A cycle below 0 has no dock.</summary>
+        NegativeCycle = 2,
+
+        /// <summary>The span is empty or inverted: the clock never resolves.</summary>
+        DegenerateSpan = 3,
+
+        /// <summary>The bracket is NaN, inverted, or (for a bisection) not finite.</summary>
+        BadBracket = 4,
+
+        /// <summary>The cycle's dock is not reached by the bracket's high end.</summary>
+        NotReachedByHigh = 5,
+
+        /// <summary>The cycle's dock is already reached at the bracket's low end, so the
+        /// instant lies at or before it and the bracket cannot place it.</summary>
+        ReachedAtOrBeforeLow = 6,
+
+        /// <summary>A descent-trigger unit: its delivery clock reads the arrival re-stitch
+        /// offset through a cache filled only when the window is drawn, and a window the
+        /// bisection evaluates was usually never drawn, so the offset would read 0 (todo
+        /// REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). Refused until that entry is fixed.</summary>
+        DescentTriggerColdCache = 7,
+    }
+
+    /// <summary>
     /// (M5 D6) Basis-flip transition decision for one tick, produced by the pure
     /// <see cref="RouteLoopClock.EvaluateWindowBasisTransition"/> from the
     /// persisted flip-detector marker + the tick's derived basis. The
@@ -683,6 +734,195 @@ namespace Parsek.Logistics
                 nextDockUT += cadence;
 
             seconds = nextDockUT - nowUT;
+            return true;
+        }
+
+        // ==================================================================
+        // Warp catch-up: a window's instant (the clock, inverted)
+        // ==================================================================
+
+        /// <summary>Bisection stops once the bracket is this narrow (1 ms).</summary>
+        internal const double DockInstantToleranceSeconds = 1e-3;
+
+        /// <summary>Bisection stops after this many halvings whatever the width.</summary>
+        internal const int DockInstantMaxBisectionSteps = 60;
+
+        /// <summary>
+        /// The dock cycle index at <paramref name="ut"/>: the cycle whose dock at
+        /// <paramref name="recordedDockUT"/> has most recently been reached
+        /// (<see cref="ComputeDockCycleIndex"/> over <see cref="TryGetRouteLoopState"/>),
+        /// or -1 where the clock does not resolve (before the first launch). The warp
+        /// catch-up reads every instant off this function, so it is the same clock the
+        /// ghost is drawn on and the same index the crossing detector compares with a
+        /// cursor. Pure: no logging.
+        /// </summary>
+        internal static long DockCycleIndexAt(
+            GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, double ut)
+        {
+            if (!TryGetRouteLoopState(unit, ut, out double loopUT, out long cycleIndex, out _))
+                return -1;
+            return ComputeDockCycleIndex(loopUT, cycleIndex, recordedDockUT);
+        }
+
+        /// <summary>
+        /// True when a window's instant follows the uniform arithmetic exactly: no relaunch
+        /// schedule, no loiter cut, no hold or launch-alignment argument
+        /// (<see cref="CarriesHoldArgs"/>) and no descent trigger. Every v0 same-body route
+        /// and every rover route qualifies. Pure.
+        /// </summary>
+        internal static bool IsClosedFormDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
+        {
+            return unit.RelaunchSchedule == null
+                && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
+                && !unit.HasDescentTrigger
+                && !CarriesHoldArgs(unit);
+        }
+
+        /// <summary>
+        /// The closed-form instant of cycle <paramref name="cycle"/>'s dock on a flat unit:
+        /// <c>PhaseAnchorUT + cycle * clampedCadence + (recordedDockUT - SpanStartUT)</c>, the
+        /// arithmetic <see cref="TryComputeSecondsToNextDockCrossing"/> uses, with the cadence
+        /// clamped exactly as the span clock clamps it. Valid only where
+        /// <see cref="IsClosedFormDockInstantUnit"/> holds; the caller checks. Pure.
+        /// </summary>
+        internal static double ComputeClosedFormDockInstant(
+            GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long cycle)
+        {
+            double cadence = Math.Max(unit.CadenceSeconds, LoopTiming.MinCycleDuration);
+            return unit.PhaseAnchorUT + cycle * cadence + (recordedDockUT - unit.SpanStartUT);
+        }
+
+        /// <summary>
+        /// The INSTANT of a window: the game UT at which the loop clock, as drawn, reaches
+        /// the dock phase <paramref name="recordedDockUT"/> in cycle <paramref name="cycle"/>
+        /// (docs/dev/plans/plan-route-warp-catch-up.md 4.1). That is the first UT whose
+        /// <see cref="DockCycleIndexAt"/> is at least <paramref name="cycle"/>, which the
+        /// crossing detector reads as the moment the ghost docks there (DEL-2).
+        ///
+        /// <para>The instant must lie in <c>(loUT, hiUT]</c>. A flat unit
+        /// (<see cref="IsClosedFormDockInstantUnit"/>) takes the closed form and needs no
+        /// bracket: <paramref name="loUT"/> may be <c>double.NegativeInfinity</c> there.
+        /// Every other unit bisects on <see cref="DockCycleIndexAt"/> over the bracket, to
+        /// <see cref="DockInstantToleranceSeconds"/> or
+        /// <see cref="DockInstantMaxBisectionSteps"/> halvings, and returns the bracket's
+        /// reached end, so the returned UT is never before the clock reaches the dock.</para>
+        ///
+        /// <para>The bisection relies on the dock cycle index being non-decreasing in UT for
+        /// the unit (pinned per unit kind by <c>RouteDockInstantTests</c>). A descent-trigger
+        /// unit is refused (<see cref="DockInstantRefusal.DescentTriggerColdCache"/>): its
+        /// clock reads a per-window cache the bisection would meet cold (todo
+        /// REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). Pure: no logging (the caller logs the
+        /// refusal).</para>
+        /// </summary>
+        internal static bool TryGetDockInstant(
+            GhostPlaybackLogic.LoopUnit unit,
+            double recordedDockUT,
+            long cycle,
+            double loUT,
+            double hiUT,
+            out double ut,
+            out DockInstantMethod method,
+            out DockInstantRefusal refusal)
+        {
+            ut = double.NaN;
+            method = DockInstantMethod.None;
+            if (unit.SpanEndUT - unit.SpanStartUT <= 0.0)
+            {
+                refusal = DockInstantRefusal.DegenerateSpan;
+                return false;
+            }
+            if (!IsDockUTInSpan(unit, recordedDockUT))
+            {
+                refusal = DockInstantRefusal.DockOutOfSpan;
+                return false;
+            }
+            if (cycle < 0)
+            {
+                refusal = DockInstantRefusal.NegativeCycle;
+                return false;
+            }
+            if (double.IsNaN(loUT) || double.IsNaN(hiUT) || double.IsInfinity(hiUT) || loUT >= hiUT)
+            {
+                refusal = DockInstantRefusal.BadBracket;
+                return false;
+            }
+
+            if (IsClosedFormDockInstantUnit(unit))
+            {
+                double instant = ComputeClosedFormDockInstant(unit, recordedDockUT, cycle);
+                if (instant > hiUT)
+                {
+                    refusal = DockInstantRefusal.NotReachedByHigh;
+                    return false;
+                }
+                if (instant <= loUT)
+                {
+                    refusal = DockInstantRefusal.ReachedAtOrBeforeLow;
+                    return false;
+                }
+                ut = instant;
+                method = DockInstantMethod.ClosedForm;
+                refusal = DockInstantRefusal.None;
+                return true;
+            }
+
+            if (unit.HasDescentTrigger)
+            {
+                refusal = DockInstantRefusal.DescentTriggerColdCache;
+                return false;
+            }
+            if (double.IsInfinity(loUT))
+            {
+                refusal = DockInstantRefusal.BadBracket;
+                return false;
+            }
+            if (!TryBisectDockInstant(unit, recordedDockUT, cycle, loUT, hiUT, out ut, out refusal))
+                return false;
+            method = DockInstantMethod.Bisection;
+            return true;
+        }
+
+        /// <summary>
+        /// The bisection half of <see cref="TryGetDockInstant"/>, on any unit and with no
+        /// span or kind gate (the tests compare it with the closed form on flat units).
+        /// Requires a finite bracket whose low end has not reached the dock and whose high
+        /// end has; returns the high end of the final bracket. Pure.
+        /// </summary>
+        internal static bool TryBisectDockInstant(
+            GhostPlaybackLogic.LoopUnit unit,
+            double recordedDockUT,
+            long cycle,
+            double loUT,
+            double hiUT,
+            out double ut,
+            out DockInstantRefusal refusal)
+        {
+            ut = double.NaN;
+            if (DockCycleIndexAt(unit, recordedDockUT, hiUT) < cycle)
+            {
+                refusal = DockInstantRefusal.NotReachedByHigh;
+                return false;
+            }
+            if (DockCycleIndexAt(unit, recordedDockUT, loUT) >= cycle)
+            {
+                refusal = DockInstantRefusal.ReachedAtOrBeforeLow;
+                return false;
+            }
+
+            double lo = loUT;
+            double hi = hiUT;
+            for (int step = 0; step < DockInstantMaxBisectionSteps && hi - lo > DockInstantToleranceSeconds; step++)
+            {
+                double mid = lo + (hi - lo) * 0.5;
+                if (mid <= lo || mid >= hi)
+                    break; // the doubles between lo and hi are exhausted
+                if (DockCycleIndexAt(unit, recordedDockUT, mid) >= cycle)
+                    hi = mid;
+                else
+                    lo = mid;
+            }
+            ut = hi;
+            refusal = DockInstantRefusal.None;
             return true;
         }
 

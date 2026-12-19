@@ -606,6 +606,19 @@ namespace Parsek.Logistics
         public bool ReaimWindowBasisEngaged;
 
         /// <summary>
+        /// The warp catch-up's seed request (docs/dev/plans/plan-route-warp-catch-up.md 4.2):
+        /// true after a cursor reset that KEEPS the loop anchor (a cadence change, a rewind
+        /// whose save cursors are not restored, the tick that finds no loop unit). The first
+        /// tick with a unit raises every loop cursor to the newest passed dock cycle minus one
+        /// (<c>RouteOrchestrator.SeedPendingCursors</c>) and clears it, so the time before the
+        /// reset owes no backlog. A reset that MOVES the anchor to the press (Activate, Send
+        /// once, endpoint rescan) clears it instead: every cycle of the new anchor is owed.
+        /// Persisted because a save can fall between the reset and that tick. Sparse in the
+        /// codec (omitted when false), so a route node without it stays byte-identical.
+        /// </summary>
+        public bool CursorSeedPending;
+
+        /// <summary>
         /// The player's re-captured endpoint part sets (owner ruling 2026-10-07): one entry per
         /// endpoint (origin or stop) whose current parts were adopted by
         /// <see cref="RouteEndpointPartAdoption.AdoptCurrentParts(Route)"/>, keyed to that
