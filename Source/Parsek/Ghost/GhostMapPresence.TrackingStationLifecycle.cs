@@ -512,6 +512,15 @@ namespace Parsek
             // orbit-source read below; identical to rec.OrbitSegments for every non-re-aim member.
             List<OrbitSegment> effectiveSegments =
                 ResolveEffectiveMapOrbitSegments(idx, rec, currentUT, loopUnits);
+            // Not re-aimed and segment-driven: the recorded segments plus any unrecorded coast
+            // bridge (todo REWATCH-COAST-THROUGH-BODY), as the flight map's orbit pass reads them.
+            // A recording with no recorded segment stays on the state-vector refresh, which
+            // reads the bridge itself.
+            if (rec != null && rec.HasOrbitSegments && ReferenceEquals(effectiveSegments, rec.OrbitSegments))
+            {
+                effectiveSegments = CoastBridgePlayback.PlaybackOrbitSegments(rec);
+                CoastBridgePlayback.NoteMapUseIfBridged(rec, effectiveSegments, CoastBridgePlayback.SiteTrackingStation);
+            }
 
             bool isSuppressed = rec != null
                 && !string.IsNullOrEmpty(rec.RecordingId)
@@ -926,6 +935,18 @@ namespace Parsek
             double tsLoopEpochShift,
             ref int cachedStateVectorIndex)
         {
+            // An unrecorded coast hole: the map orbit comes from the bridge conic, as in the
+            // flight map's state-vector pass (the bracket point is the hole's first edge).
+            if (CoastBridgePlayback.TryGetBridgeAtUT(rec, effUT, out OrbitSegment bridgeSegment, out _))
+            {
+                UpdateGhostOrbitForRecording(
+                    idx, bridgeSegment,
+                    loopEpochShiftSeconds: tsLoopEpochShift,
+                    effectiveOrbitSegments: CoastBridgePlayback.PlaybackOrbitSegments(rec));
+                CoastBridgePlayback.NoteMapUse(rec.RecordingId, CoastBridgePlayback.SiteTrackingStation);
+                return null;
+            }
+
             TrajectoryPoint? pt = TrajectoryMath.BracketPointAtUT(
                 rec.Points,
                 effUT,

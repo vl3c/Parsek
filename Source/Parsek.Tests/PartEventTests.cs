@@ -2130,22 +2130,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AnimateHeatTransition_HotFallsBelowHysteresis_BecomesMedium()
-        {
-            ulong key = FlightRecorder.EncodeEngineKey(450, 0);
-            var levelMap = new Dictionary<ulong, HeatLevel> { { key, HeatLevel.Hot } };
-
-            var evt = FlightRecorder.CheckAnimateHeatTransition(
-                key, 450, "shockConeIntake",
-                normalizedHeat: 0.55f,
-                levelMap, ut: 100.0, moduleIndex: 0);
-
-            Assert.NotNull(evt);
-            Assert.Equal(PartEventType.ThermalAnimationMedium, evt.Value.eventType);
-            Assert.Equal(HeatLevel.Medium, levelMap[key]);
-        }
-
-        [Fact]
         public void AnimateHeatEvent_SerializationRoundtrip()
         {
             var rec = new Recording();

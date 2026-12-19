@@ -128,6 +128,11 @@ namespace Parsek
         [NonSerialized] internal bool LoadedTrajectorySchemaCompatible;
         [NonSerialized] internal string LoadedTrajectorySchemaFailureReason;
 
+        // Playback-only conics over the recording's unrecorded coast holes (UnrecordedCoastBridge,
+        // todo REWATCH-COAST-THROUGH-BODY). Never written: a bridge put in OrbitSegments or
+        // TrackSections would be promoted into a sidecar section on the next write.
+        [NonSerialized] internal UnrecordedCoastBridgeCache CoastBridgeCache;
+
         [NonSerialized] internal bool SegmentBodyDisplayLabelCacheValid;
         [NonSerialized] internal string SegmentBodyDisplayLabelCache;
         [NonSerialized] internal int SegmentBodyDisplayLabelCachePointCount;

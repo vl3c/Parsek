@@ -171,6 +171,85 @@ namespace Parsek
             };
         }
 
+        private List<LayoutWindow> layoutWindows;
+
+        /// <summary>
+        /// Every sub-window the window layout memory remembers and reopens
+        /// (<see cref="ParsekWindowLayout"/>), named as in the Esc table, in its order: how
+        /// each reads and writes its rect and opens again. The Trim / Create Route form and
+        /// the link picker are left out on purpose: a hide cancels them for good.
+        /// </summary>
+        IList<LayoutWindow> IParsekUIWindows.LayoutWindows
+        {
+            get
+            {
+                if (layoutWindows == null)
+                    layoutWindows = BuildLayoutWindows();
+                return layoutWindows;
+            }
+        }
+
+        private List<LayoutWindow> BuildLayoutWindows()
+        {
+            // The rect accessors are the ones the seam's op=rect drives.
+            return new List<LayoutWindow>
+            {
+                new LayoutWindow("recordings",
+                    () => recordingsTableUI.IsOpen,
+                    () => recordingsTableUI.WindowRectForTesting,
+                    r => recordingsTableUI.WindowRectForTesting = r,
+                    () => { recordingsTableUI.IsOpen = true; return null; }),
+                new LayoutWindow("timeline",
+                    () => timelineUI.IsOpen,
+                    () => timelineUI.WindowRectForTesting,
+                    r => timelineUI.WindowRectForTesting = r,
+                    () => { timelineUI.IsOpen = true; return null; }),
+                new LayoutWindow("kerbals",
+                    () => kerbalsUI.IsOpen,
+                    () => kerbalsUI.WindowRectForTesting,
+                    r => kerbalsUI.WindowRectForTesting = r,
+                    () => { kerbalsUI.IsOpen = true; return null; }),
+                new LayoutWindow("logistics",
+                    () => logisticsUI.IsOpen,
+                    () => logisticsUI.WindowRectForTesting,
+                    r => logisticsUI.WindowRectForTesting = r,
+                    () => { logisticsUI.IsOpen = true; return null; }),
+                new LayoutWindow("mission-log",
+                    () => structureListUI.IsOpen,
+                    () => structureListUI.WindowRectForTesting,
+                    r => structureListUI.WindowRectForTesting = r,
+                    structureListUI.CaptureLayoutTarget,
+                    structureListUI.ReopenFromLayout),
+                new LayoutWindow("route-history",
+                    () => routeHistoryUI.IsOpen,
+                    () => routeHistoryUI.WindowRectForTesting,
+                    r => routeHistoryUI.WindowRectForTesting = r,
+                    routeHistoryUI.CaptureLayoutTarget,
+                    routeHistoryUI.ReopenFromLayout),
+                new LayoutWindow("profile",
+                    () => missionProfileUI.IsOpen,
+                    () => missionProfileUI.WindowRectForTesting,
+                    r => missionProfileUI.WindowRectForTesting = r,
+                    missionProfileUI.CaptureLayoutTarget,
+                    missionProfileUI.ReopenFromLayout),
+                new LayoutWindow("settings",
+                    () => settingsUI.IsOpen,
+                    () => settingsUI.WindowRectForTesting,
+                    r => settingsUI.WindowRectForTesting = r,
+                    () => { settingsUI.IsOpen = true; return null; }),
+                new LayoutWindow("spawn-control",
+                    () => spawnControlUI.IsOpen,
+                    () => spawnControlUI.WindowRectForTesting,
+                    r => spawnControlUI.WindowRectForTesting = r,
+                    () => { spawnControlUI.IsOpen = true; return null; }),
+                new LayoutWindow("test-runner",
+                    () => testRunnerUI.IsOpen,
+                    () => testRunnerUI.WindowRectForTesting,
+                    r => testRunnerUI.WindowRectForTesting = r,
+                    () => { testRunnerUI.IsOpen = true; return null; }),
+            };
+        }
+
         IRecordingsTableWindow IParsekUIWindows.RecordingsTable => recordingsTableUI;
         ISpawnControlWindow IParsekUIWindows.SpawnControl => spawnControlUI;
         ITimelineWindow IParsekUIWindows.Timeline => timelineUI;

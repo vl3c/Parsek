@@ -66,6 +66,7 @@ namespace Parsek.Tests
         [InlineData("PlaceBeside")]
         [InlineData("CleanVessel")]
         [InlineData("CheatTeleport")]
+        [InlineData("MenusKey")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -259,7 +260,9 @@ namespace Parsek.Tests
             // cost check (frame time and three timed Parsek passes).
             // CheatTeleport is ADDITIVE (73 -> 74; reserved unchanged at 4): a player Set Orbit
             // teleport through the teleport test mode's dialog (design-teleport-test-mode.md).
-            Assert.Equal(74, TestCommandVerbs.ImplementedVerbNames.Count);
+            // MenusKey is ADDITIVE (74 -> 75; reserved unchanged at 4): the Parsek menus key
+            // pressed as a real key, rebound and read (todo PARSEK-MENUS-KEY).
+            Assert.Equal(75, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

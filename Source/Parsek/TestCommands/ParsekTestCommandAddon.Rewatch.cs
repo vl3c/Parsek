@@ -530,6 +530,21 @@ namespace Parsek.TestCommands
                     payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
                     break;
                 }
+                case RewatchProbeCheck.VKey:
+                {
+                    // The V key's own body (ParsekFlight's input poll calls it while a ghost is watched).
+                    string modeBefore = flight.WatchCameraModeNameForFarWatch;
+                    if (modeBefore == "none")
+                    {
+                        RejectRewatch(TestCommandRewatch.NoFlightReason, "watching=false");
+                        return;
+                    }
+                    flight.PressWatchCameraModeKeyForSeam();
+                    payload.Add(new KeyValuePair<string, string>("modeBefore", modeBefore));
+                    payload.Add(new KeyValuePair<string, string>("modeAfter", flight.WatchCameraModeNameForFarWatch));
+                    payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
                 case RewatchProbeCheck.PauseExit:
                 {
                     // Stock's pause menu, its Space Center button's own (wrapped) click: in the
@@ -590,6 +605,19 @@ namespace Parsek.TestCommands
                         upac.Deselect(false);
                     TestCommandRewatch.AddPartMenuPayload(payload, owner.persistentId, part.persistentId,
                         part.partInfo != null ? part.partInfo.name : null, lockOn, listedBefore, listedAfter);
+                    break;
+                }
+                case RewatchProbeCheck.ModNotice:
+                {
+                    // Stock's own public post with BetterTimeWarp's text: every overload ends in
+                    // the private PostMessage the hiding patch prefixes. A message that does show
+                    // is removed again at once.
+                    string text = RewatchModNotices.BetterTimeWarpDisablingEc;
+                    bool rewatching = RewatchHooks.CallIsRunning();
+                    ScreenMessage shown = ScreenMessages.PostScreenMessage(text, 0.5f, ScreenMessageStyle.UPPER_CENTER);
+                    if (shown != null)
+                        ScreenMessages.RemoveMessage(shown);
+                    TestCommandRewatch.AddModNoticePayload(payload, text, rewatching, shown != null);
                     break;
                 }
                 case RewatchProbeCheck.Gates:

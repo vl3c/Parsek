@@ -12,7 +12,10 @@ namespace Parsek
         Valid,
         NonFinite,
         BelowBody,
+        /// <summary>Energy within rounding of zero: stock's elements lose the position.</summary>
         Parabolic,
+        /// <summary>Too little sideways speed: the eccentricity rounds to 1 and the orbit can read NaN.</summary>
+        Radial,
     }
 
     /// <summary>
@@ -34,7 +37,24 @@ namespace Parsek
         internal const double FloorBaseMeters = FarWatchWarpLimits.CameraDroneFloorBaseMeters;
         internal const double OriginShiftMeters = 500.0;
         internal const double BelowRadiusToleranceMeters = 1000.0;
-        internal const double ParabolicEccentricityBand = 1e-6;
+        /// <summary>
+        /// An orbit is parabolic to stock when its energy, as <c>v^2 r / mu - 2</c>, is this close
+        /// to zero: the semi-major axis then keeps too few digits (about 1 km off at 1e-7).
+        /// </summary>
+        internal const double ParabolicEnergyBand = 2e-6;
+        /// <summary>
+        /// The least <c>|1 - e^2|</c> a written bound orbit may have. Stock's element round trip
+        /// places a vessel to about <c>1e-15 r / |1 - e^2|</c>, so this keeps it within
+        /// centimetres; at 0 (no sideways speed at all) the semi-major axis or the anomaly is NaN.
+        /// </summary>
+        internal const double MinBoundEccentricityGap = 1e-8;
+        /// <summary>
+        /// The same for an open orbit, whose hyperbolic Kepler solve in stock overflows to NaN when
+        /// e is too near 1 for where the vessel is on it, at the write or ticks later. Measured on
+        /// stock's <c>Orbit</c> from Gilly to the Sun over ticks of 0.02 s to 20,000 s, it fails
+        /// up to 4.8e-7, whatever the body and the tick.
+        /// </summary>
+        internal const double MinOpenEccentricityGap = 1e-6;
 
         /// <summary>
         /// The stock part modules the strutCube carries (KOSNameTag is a mod's module and is
@@ -300,12 +320,29 @@ namespace Parsek
             return clamped ? min : targetAltitude;
         }
 
+        /// <summary>
+        /// The altitude an unwritten follow tick holds the drone at: where it stands, but never
+        /// under the ground plus the drone's terrain floor (<see cref="TerrainFloorMeters"/>
+        /// for a drone standing still, as a landed ghost's follow writes). Stock has already moved
+        /// the drone along its arc this tick, kilometres into the ground at a high warp.
+        /// </summary>
+        internal static double UnwrittenHoldAltitude(double altitudeM, double terrainM, bool overOcean,
+            double gravity, double tickGameSeconds)
+        {
+            bool raised;
+            return ClampAltitudeToFloor(altitudeM, terrainM, overOcean,
+                TerrainFloorMeters(0.0, tickGameSeconds, gravity), out raised);
+        }
+
         // ------------------------------------------------------------------ validation (pure)
 
         /// <summary>
         /// Section 6.3 step 4: a state is written only when position and velocity are finite,
-        /// the radius is above the body radius less 1 km, and the orbit is not within 1e-6 of
-        /// parabolic (a NaN orbit makes <c>OrbitDriver</c> destroy the active vessel).
+        /// the radius is above the body radius less 1 km, and stock's <c>Orbit</c> can hold the
+        /// orbit (a NaN orbit makes <c>OrbitDriver</c> destroy the active vessel): its energy is
+        /// not zero, and it has enough sideways speed, which <see cref="MakeHoldable"/> gives it.
+        /// An eccentricity near 1 is not the test: a vessel standing near a pole of a slowly
+        /// turning body has one, and stock holds it to under a millimetre.
         /// </summary>
         internal static CameraDroneStateCheck ValidateState(
             Vector3d relPos, Vector3d relVel, double bodyRadius, double gravParameter)
@@ -313,17 +350,78 @@ namespace Parsek
             if (!IsFinite(relPos) || !IsFinite(relVel) || double.IsNaN(bodyRadius) || double.IsNaN(gravParameter))
                 return CameraDroneStateCheck.NonFinite;
             double r = Length(relPos);
-            if (r <= bodyRadius - BelowRadiusToleranceMeters)
+            if (!(r > 0.0) || r <= bodyRadius - BelowRadiusToleranceMeters)
                 return CameraDroneStateCheck.BelowBody;
-            if (gravParameter > 0.0 && r > 0.0)
+            if (gravParameter > 0.0)
             {
                 double ecc = Eccentricity(relPos, relVel, gravParameter);
                 if (double.IsNaN(ecc) || double.IsInfinity(ecc))
                     return CameraDroneStateCheck.NonFinite;
-                if (Math.Abs(ecc - 1.0) < ParabolicEccentricityBand)
+                double energy = EnergyFromEscape(relPos, relVel, gravParameter);
+                if (Math.Abs(energy) < ParabolicEnergyBand)
                     return CameraDroneStateCheck.Parabolic;
+                if (Math.Abs(energy) * SidewaysShare(relPos, relVel, gravParameter) < RequiredEccentricityGap(energy))
+                    return CameraDroneStateCheck.Radial;
             }
             return CameraDroneStateCheck.Valid;
+        }
+
+        /// <summary>
+        /// Gives a state too little sideways speed to be held (<see cref="CameraDroneStateCheck.Radial"/>)
+        /// the least that stock holds, along the sideways direction it has or any when it has
+        /// none, at the same total speed where there is one (the energy is kept). Under 0.2 m/s
+        /// for a ghost at rest at a pole, or one whose own motion cancels the body's turning; the
+        /// next write replaces it. True when <paramref name="relVel"/>
+        /// changed.
+        /// </summary>
+        internal static bool MakeHoldable(Vector3d relPos, ref Vector3d relVel, double gravParameter)
+        {
+            if (!IsFinite(relPos) || !IsFinite(relVel) || !(gravParameter > 0.0))
+                return false;
+            double r = Length(relPos);
+            if (!(r > 0.0))
+                return false;
+            double energy = EnergyFromEscape(relPos, relVel, gravParameter);
+            double size = Math.Abs(energy);
+            double gap = RequiredEccentricityGap(energy);
+            if (double.IsNaN(energy) || double.IsInfinity(energy) || size < ParabolicEnergyBand
+                || size * SidewaysShare(relPos, relVel, gravParameter) >= gap)
+                return false;
+            Vector3d up = Scale(relPos, 1.0 / r);
+            double vUp = relVel.x * up.x + relVel.y * up.y + relVel.z * up.z;
+            var side = new Vector3d(relVel.x - up.x * vUp, relVel.y - up.y * vUp, relVel.z - up.z * vUp);
+            double sideSpeed = Length(side);
+            double v2 = relVel.x * relVel.x + relVel.y * relVel.y + relVel.z * relVel.z;
+            // Under a billionth of the speed the remainder is rounding and not sideways at all.
+            if (!(sideSpeed > 1e-9 * Math.Sqrt(v2)))
+            {
+                side = Cross(up, Math.Abs(up.z) < 0.9 ? new Vector3d(0, 0, 1) : new Vector3d(1, 0, 0));
+                sideSpeed = Length(side);
+            }
+            double wanted = Math.Sqrt(1.05 * gap / size * gravParameter / r);
+            double newUp = Math.Sqrt(Math.Max(0.0, v2 - wanted * wanted)) * (vUp < 0.0 ? -1.0 : 1.0);
+            side = Scale(side, wanted / sideSpeed);
+            relVel = new Vector3d(side.x + up.x * newUp, side.y + up.y * newUp, side.z + up.z * newUp);
+            return true;
+        }
+
+        /// <summary><c>v^2 r / mu - 2</c>: under 0 bound, 0 at escape speed, over 0 open.</summary>
+        private static double EnergyFromEscape(Vector3d r, Vector3d v, double mu)
+        {
+            return (v.x * v.x + v.y * v.y + v.z * v.z) * Length(r) / mu - 2.0;
+        }
+
+        /// <summary>The sideways speed squared over the circular speed squared, <c>|r x v|^2 / (r mu)</c>.</summary>
+        private static double SidewaysShare(Vector3d r, Vector3d v, double mu)
+        {
+            double h = Length(Cross(r, v));
+            return h * h / (Length(r) * mu);
+        }
+
+        /// <summary>The least <c>|1 - e^2|</c> (which is <c>|energy| * sideways share</c>) stock holds at this energy.</summary>
+        internal static double RequiredEccentricityGap(double energyFromEscape)
+        {
+            return energyFromEscape > 0.0 ? MinOpenEccentricityGap : MinBoundEccentricityGap;
         }
 
         internal static double Eccentricity(Vector3d r, Vector3d v, double mu)
@@ -367,6 +465,7 @@ namespace Parsek
                     return null;
                 }
                 double ut = Planetarium.GetUniversalTime();
+                MakeHoldableForWrite(worldPos - body.position, ref worldObtVel, body, "build");
                 var orbit = new Orbit();
                 orbit.UpdateFromStateVectors((worldPos - body.position).xzy, worldObtVel.xzy, body, ut);
                 string part;
@@ -465,35 +564,20 @@ namespace Parsek
             return vn;
         }
 
-        /// <summary>Colliders and renderers off, parts hardened (the inert twin of the ghost marker's).</summary>
+        /// <summary>
+        /// Colliders and renderers off, parts hardened (the inert twin of the ghost marker's). A
+        /// rewatch adopts a drone that already carries the flight camera, whose rig is left alone.
+        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void MakeInert(Vessel v, string context)
         {
             if (v == null || v.parts == null) return;
-            int colliders = 0, renderers = 0;
-            for (int i = 0; i < v.parts.Count; i++)
-            {
-                Part p = v.parts[i];
-                if (p == null) continue;
-                Collider[] cs = p.GetComponentsInChildren<Collider>(true);
-                for (int c = 0; c < cs.Length; c++)
-                {
-                    if (cs[c] == null || !cs[c].enabled) continue;
-                    cs[c].enabled = false;
-                    colliders++;
-                }
-                Renderer[] rs = p.GetComponentsInChildren<Renderer>(true);
-                for (int r = 0; r < rs.Length; r++)
-                {
-                    if (rs[r] == null || !rs[r].enabled) continue;
-                    rs[r].enabled = false;
-                    renderers++;
-                }
-            }
+            int colliders, renderers, cameraKept;
+            GhostMapPresence.DisableOwnCollidersAndRenderers(v, out colliders, out renderers, out cameraKept);
             int parts = GhostMapPresence.HardenGhostVesselPartPhysics(v, "CameraDrone." + context);
             ParsekLog.Info(Tag, string.Format(ic,
-                "drone made inert pid={0} context={1} parts={2} collidersDisabled={3} renderersDisabled={4}",
-                v.persistentId, context ?? "(none)", parts, colliders, renderers));
+                "drone made inert pid={0} context={1} parts={2} collidersDisabled={3} renderersDisabled={4} cameraKept={5}",
+                v.persistentId, context ?? "(none)", parts, colliders, renderers, cameraKept));
         }
 
         /// <summary>The module names on the live drone, for the build contract check.</summary>
@@ -579,7 +663,9 @@ namespace Parsek
         /// <see cref="PlanCrossBodyFrameClears"/>) and logs both bodies' flags and
         /// <c>RefFrameIsRotating</c> before and after. <paramref name="recordingBody"/> is the
         /// watched recording's own body at this UT for the SOI line (null for a hold or hand-back
-        /// write).
+        /// write). Every writer (follow, hold point, hand-back) goes through here, so here a state
+        /// with too little sideways speed is made holdable, and a non-finite one is refused
+        /// (false, nothing written).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool WriteState(Vessel drone, CelestialBody body, Vector3d worldPos, Vector3d worldObtVel,
@@ -587,6 +673,14 @@ namespace Parsek
         {
             if (drone == null || drone.orbitDriver == null || drone.orbit == null || body == null)
                 return false;
+            Vector3d rel = worldPos - body.position;
+            if (!IsFinite(rel) || !IsFinite(worldObtVel))
+            {
+                ParsekLog.WarnRateLimited(Tag, "write-refused-non-finite", "state write refused: non-finite position or velocity body="
+                    + body.bodyName + " pid=" + drone.persistentId.ToString(ic), 5.0);
+                return false;
+            }
+            MakeHoldableForWrite(rel, ref worldObtVel, body, "write");
             // 6.3 step 5: the attitude goes first, because the orbit driver places the vessel by
             // its rotated local CoM (precedent TimeJumpManager.Placement). The navball reads the
             // active vessel's ReferenceTransform, which is the drone's one part.
@@ -598,7 +692,7 @@ namespace Parsek
             bool active = drone == FlightGlobals.ActiveVessel;
             if (active && crossBody)
                 ClearStaleRotatingFrames(before, body);
-            drone.orbit.UpdateFromStateVectors((worldPos - body.position).xzy, worldObtVel.xzy, body, ut);
+            drone.orbit.UpdateFromStateVectors(rel.xzy, worldObtVel.xzy, body, ut);
             drone.orbitDriver.updateFromParameters();
             bool far = active && drone.transform.position.magnitude > OriginShiftMeters;
             if (far)
@@ -613,6 +707,17 @@ namespace Parsek
                     ParsekLog.Info(Tag, "cross-body frame after: " + DescribeFrame(before, body));
             }
             return true;
+        }
+
+        /// <summary><see cref="MakeHoldable"/> on a state about to be written, with its log line.</summary>
+        private static void MakeHoldableForWrite(Vector3d relPos, ref Vector3d velocity, CelestialBody body, string context)
+        {
+            Vector3d asked = velocity;
+            if (!MakeHoldable(relPos, ref velocity, body.gravParameter))
+                return;
+            ParsekLog.InfoRateLimited(Tag, "made-holdable-" + context, string.Format(ic,
+                "state given sideways speed so stock can hold it context={0} body={1} askedSpeed={2:F4} addedSpeed={3:F4} radiusM={4:F0}",
+                context, body.bodyName, Length(asked), Length(velocity - asked), Length(relPos)), 30.0);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

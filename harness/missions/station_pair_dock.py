@@ -10,6 +10,11 @@ undock leaves the station active), backs off and coasts, and docks with the seco
 station. The spec's own seam steps take over from there (the transfer into the second
 station, its undock, the commit and the route).
 
+The re-dock lanes (RDK-0 / RDK-2) also turn on `redockSecondTarget` (a third dock with
+the second station) and `stabilizeAfterUndock`: after each undock the station is held
+under SAS until its spin dies, and the tug is steadied under SAS before it backs off
+and again before it targets, each hold bounded (the section comment in mlib says why).
+
 A THIN shell: every decision is the pure ``mlib.spair_decide`` (which delegates both
 DOCK legs to ``mlib.bdock_decide``) and ``mlib.evaluate_spair_assertions``; the connect
 / flight / seam bridge / result write are the shared ``mission_runner`` runtime.

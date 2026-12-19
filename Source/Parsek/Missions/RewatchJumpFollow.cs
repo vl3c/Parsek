@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -38,6 +39,8 @@ namespace Parsek
         internal bool InGap;
         /// <summary>The next line on the path after <see cref="LineId"/>, its first recording (built at any warp ahead of its split), or null.</summary>
         internal string UpcomingRecordingId;
+        /// <summary>The watch rides the watched vessel to its dock or board into the path (<c>ride-to-join</c>).</summary>
+        internal bool Riding;
     }
 
     /// <summary>What one Update of the jump's follow does.</summary>
@@ -81,6 +84,11 @@ namespace Parsek
         /// <summary>Real seconds a taken hand-over may wait for the far watch to follow it.</summary>
         internal const double RekeyTimeoutRealSeconds = 3.0;
         /// <summary>
+        /// Real seconds the watch may stay on an ended recording of the right line before the follow
+        /// moves it: the watch's own auto-follow takes a seam within a few frames when it can.
+        /// </summary>
+        internal const double EndedPieceRealSeconds = 1.0;
+        /// <summary>
         /// Real seconds at 1x on the new vessel before the warp starts, when a fresh jump first moves
         /// the watch to another branch (owner, 2026-12-11: "switch and settle for 2.. 3.. 5 second
         /// before starting the warp so the scene and vessel have time to load").
@@ -92,6 +100,9 @@ namespace Parsek
         internal const string WhyNoTargetLine = "no-target-line";
         internal const string WhyTargetNotMember = "target-not-a-member";
         internal const string WhyNoPiece = "no-piece";
+        internal const string WhyRide = "ride-to-join";
+        /// <summary>A join counts as before the row's moment up to this much after it.</summary>
+        internal const double RideJoinEpsilonSeconds = 0.05;
 
         /// <summary>
         /// The separation lineage of <paramref name="targetLineId"/>: the root line first, the row's
@@ -175,6 +186,13 @@ namespace Parsek
             return pick >= 0 ? line.Pieces[pick].RecordingId : null;
         }
 
+        /// <summary>The piece of <paramref name="line"/> whose own span holds the clock, or null.</summary>
+        internal static string CoveringPieceAt(RewatchMemberLine line, double nowUT)
+        {
+            string piece = PieceAt(line, nowUT);
+            return piece != null && PieceCovers(line, piece, nowUT) ? piece : null;
+        }
+
         // The piece's own span holds the clock (an open span holds it).
         private static bool PieceCovers(RewatchMemberLine line, string recordingId, double nowUT)
         {
@@ -191,11 +209,130 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The joins the vessel of <paramref name="fromLineId"/> makes into the path to
+        /// <paramref name="targetLineId"/> (owner, 2026-12-14: "docking is a natural place where the
+        /// camera can transition to the other vessel - we should use it"): the line itself, then each
+        /// line its vessel docks with or its kerbal boards (<see cref="RewatchMemberLine.MergesIntoLineId"/>),
+        /// up to the first line on the path. Empty when the line is on the path, is no member, never
+        /// reaches the path, or reaches it after <paramref name="rowUT"/> (the row's moment; NaN = no
+        /// bound). The UT list holds each join's UT (one fewer than the lines).
+        /// </summary>
+        /// <summary>Every member line's join, <c>line>into@ut</c> joined by commas, or <c>none</c>.</summary>
+        internal static string FormatJoins(IList<RewatchMemberLine> lines)
+        {
+            var parts = new List<string>();
+            for (int i = 0; lines != null && i < lines.Count; i++)
+                if (lines[i] != null && !string.IsNullOrEmpty(lines[i].MergesIntoLineId))
+                    parts.Add(lines[i].LineId + ">" + lines[i].MergesIntoLineId + "@"
+                        + lines[i].MergeUT.ToString("F1", CultureInfo.InvariantCulture));
+            return parts.Count == 0 ? "none" : string.Join(",", parts.ToArray());
+        }
+
+        internal static List<RewatchMemberLine> RideChain(IList<RewatchMemberLine> lines, string targetLineId,
+            string fromLineId, double rowUT, out List<double> joinUTs)
+        {
+            joinUTs = new List<double>();
+            var chain = new List<RewatchMemberLine>();
+            if (string.IsNullOrEmpty(fromLineId))
+                return chain;
+            List<RewatchMemberLine> path = PathTo(lines, targetLineId);
+            if (path.Count == 0)
+                return chain;
+            var onPath = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < path.Count; i++)
+                onPath.Add(path[i].LineId);
+            if (onPath.Contains(fromLineId))
+                return chain;
+            var byId = new Dictionary<string, RewatchMemberLine>(StringComparer.Ordinal);
+            for (int i = 0; i < lines.Count; i++)
+                if (lines[i] != null && !string.IsNullOrEmpty(lines[i].LineId) && !byId.ContainsKey(lines[i].LineId))
+                    byId[lines[i].LineId] = lines[i];
+            RewatchMemberLine at;
+            if (!byId.TryGetValue(fromLineId, out at))
+                return chain;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            while (at != null && seen.Add(at.LineId))
+            {
+                chain.Add(at);
+                if (onPath.Contains(at.LineId))
+                {
+                    double lastJoin = joinUTs.Count > 0 ? joinUTs[joinUTs.Count - 1] : double.NaN;
+                    if (!double.IsNaN(rowUT) && !double.IsNaN(lastJoin) && lastJoin > rowUT + RideJoinEpsilonSeconds)
+                        break;
+                    return chain;
+                }
+                RewatchMemberLine next;
+                if (string.IsNullOrEmpty(at.MergesIntoLineId) || !IsFinite(at.MergeUT)
+                    || !byId.TryGetValue(at.MergesIntoLineId, out next))
+                    break;
+                joinUTs.Add(at.MergeUT);
+                at = next;
+            }
+            joinUTs.Clear();
+            chain.Clear();
+            return chain;
+        }
+
+        /// <summary>
         /// The watch's line now for a jump to a row on <paramref name="targetLineId"/>: the deepest
         /// line of the path that has started at <paramref name="nowUT"/> (the path's root when none
         /// has), and its piece flying then.
         /// </summary>
         internal static RewatchFollowPick Resolve(IList<RewatchMemberLine> lines, string targetLineId, double nowUT)
+        {
+            return Resolve(lines, targetLineId, nowUT, null, double.NaN);
+        }
+
+        /// <summary>
+        /// As <see cref="Resolve(IList{RewatchMemberLine}, string, double)"/>, but a jump started on a
+        /// vessel off the path that joins it by a dock or a board before the row's moment
+        /// (<see cref="RideChain"/> from <paramref name="rideFromLineId"/>) keeps the watch on that
+        /// vessel until the join, line by line (<c>ride-to-join</c>); from the last join on the path
+        /// rule picks.
+        /// </summary>
+        internal static RewatchFollowPick Resolve(IList<RewatchMemberLine> lines, string targetLineId, double nowUT,
+            string rideFromLineId, double rowUT)
+        {
+            List<double> joins;
+            List<RewatchMemberLine> chain = RideChain(lines, targetLineId, rideFromLineId, rowUT, out joins);
+            if (chain.Count > 1 && !double.IsNaN(nowUT) && nowUT < joins[joins.Count - 1])
+            {
+                int i = 0;
+                while (i < joins.Count && nowUT >= joins[i])
+                    i++;
+                List<RewatchMemberLine> ridePath = PathTo(lines, targetLineId);
+                var ride = new RewatchFollowPick
+                {
+                    Known = true,
+                    Riding = true,
+                    PathLength = ridePath.Count,
+                    PathIndex = 0,
+                    TargetStartUT = LineStartUT(ridePath[ridePath.Count - 1]),
+                    LineId = chain[i].LineId,
+                    OnTargetLine = false,
+                    RecordingId = PieceAt(chain[i], nowUT),
+                };
+                ride.InGap = ride.RecordingId != null && !PieceCovers(chain[i], ride.RecordingId, nowUT);
+                ride.Why = ride.RecordingId == null ? WhyNoPiece : WhyRide;
+                ride.UpcomingRecordingId = PieceAt(chain[i + 1], joins[i]);
+                return ride;
+            }
+            return ResolvePath(lines, targetLineId, nowUT);
+        }
+
+        /// <summary>The ride for the log: <c>a&gt;b@ut&gt;c@ut</c>, or <c>none</c>.</summary>
+        internal static string FormatRide(IList<RewatchMemberLine> chain, IList<double> joinUTs)
+        {
+            if (chain == null || chain.Count < 2)
+                return "none";
+            var sb = new System.Text.StringBuilder(chain[0].LineId);
+            for (int i = 1; i < chain.Count; i++)
+                sb.Append('>').Append(chain[i].LineId).Append('@')
+                    .Append(joinUTs[i - 1].ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+            return sb.ToString();
+        }
+
+        private static RewatchFollowPick ResolvePath(IList<RewatchMemberLine> lines, string targetLineId, double nowUT)
         {
             var pick = new RewatchFollowPick { TargetStartUT = double.NaN };
             if (string.IsNullOrEmpty(targetLineId))
@@ -232,6 +369,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The watch is on the pick's line but on a recording of it that has ended while another one
+        /// flies now: at high warp the clock can cross the recording the watch's own auto-follow
+        /// waits for, and the camera stays on the ended ghost (todo REWATCH-STUCK-ON-SKIPPED-PIECE).
+        /// </summary>
+        internal static bool WatchedPieceEnded(IList<RewatchMemberLine> lines, RewatchFollowPick pick,
+            string watchedRecordingId, string watchedLineId, double nowUT)
+        {
+            if (!pick.Known || pick.InGap || lines == null || double.IsNaN(nowUT)
+                || string.IsNullOrEmpty(pick.RecordingId) || string.IsNullOrEmpty(watchedRecordingId)
+                || string.Equals(pick.RecordingId, watchedRecordingId, StringComparison.Ordinal)
+                || !string.Equals(watchedLineId, pick.LineId, StringComparison.Ordinal))
+                return false;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (lines[i] == null || !string.Equals(lines[i].LineId, pick.LineId, StringComparison.Ordinal))
+                    continue;
+                for (int k = 0; k < lines[i].Pieces.Count; k++)
+                    if (string.Equals(lines[i].Pieces[k].RecordingId, watchedRecordingId, StringComparison.Ordinal))
+                        return IsFinite(lines[i].Pieces[k].EndUT) && nowUT > lines[i].Pieces[k].EndUT;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// One Update of the follow. A watch already on the pick's line keeps it, and once the jump
         /// arrived on the row's own line the follow is done. A hand-over waiting for the far watch
         /// waits. Otherwise the watch goes to the pick's piece: every Update while the jump runs (the
@@ -241,16 +402,22 @@ namespace Parsek
         /// with the watch still elsewhere, the follow gives up and the watch stays where it is.
         /// The arrival UT (NaN while the jump runs or when unknown) sets that grace: the follow
         /// waits <see cref="ArrivedGraceSeconds"/> past the later of the arrival and the target
-        /// line's start, never less.
+        /// line's start, never less. A watch on an ended recording of the pick's line
+        /// (<paramref name="endedPieceRealS"/>, the real seconds of <see cref="WatchedPieceEnded"/>,
+        /// NaN = not so) is not done: after <see cref="EndedPieceRealSeconds"/> it is handed over
+        /// like one on another line.
         /// </summary>
         internal static RewatchFollowStep DecideTick(RewatchFollowPick pick, string watchedLineId, bool jumpRunning,
-            double nowUT, double arrivedUT, bool awaitingRekey, double realSinceLastAttempt, int failedTransfers)
+            double nowUT, double arrivedUT, bool awaitingRekey, double realSinceLastAttempt, int failedTransfers,
+            double endedPieceRealS = double.NaN)
         {
             if (!pick.Known || string.IsNullOrEmpty(pick.RecordingId))
                 return RewatchFollowStep.GiveUp;
             bool onLine = string.Equals(watchedLineId, pick.LineId, StringComparison.Ordinal);
-            if (onLine)
+            if (onLine && double.IsNaN(endedPieceRealS))
                 return !jumpRunning && pick.OnTargetLine ? RewatchFollowStep.Done : RewatchFollowStep.Keep;
+            if (onLine && endedPieceRealS < EndedPieceRealSeconds)
+                return RewatchFollowStep.Keep;
             if (awaitingRekey)
                 return RewatchFollowStep.Wait;
             if (!jumpRunning)

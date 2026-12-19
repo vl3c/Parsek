@@ -524,6 +524,115 @@ namespace Parsek
 
 
         /// <summary>
+        /// Display text of a seed row on a career Parsek joined mid-way, shown at the install
+        /// moment: <c>When Parsek started: 1.52m funds</c> (science, reputation alike), the
+        /// amount in the Timeline's compact number form. Empty for a non-seed row.
+        /// </summary>
+        internal static string GetParsekStartText(GameAction seed)
+        {
+            if (seed == null)
+                return "";
+            switch (seed.Type)
+            {
+                case GameActionType.FundsInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialFunds) + " funds";
+                case GameActionType.ScienceInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialScience) + " science";
+                case GameActionType.ReputationInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialReputation) + " reputation";
+                default:
+                    return "";
+            }
+        }
+
+        /// <summary>
+        /// Pure: the one Timeline row of an uninstall gap takeover, from the rows carrying its
+        /// id (design-uninstall-gap-takeover.md section 3): "Parsek resumed: +48.2k funds,
+        /// +120 science, -3 reputation; took over 3 contracts, 2 tech, 1 upgrade". The pools'
+        /// change is the adjustment rows plus the subject science rows; a zero amount and an
+        /// empty count are left out. Null when nothing changed (no row).
+        /// </summary>
+        internal static string GetGapTakeoverText(IReadOnlyList<GameAction> takeoverRows)
+        {
+            if (takeoverRows == null || takeoverRows.Count == 0)
+                return null;
+            double funds = 0, science = 0, rep = 0;
+            int contracts = 0, tech = 0, upgrades = 0, milestones = 0, strategies = 0, kerbals = 0;
+            for (int i = 0; i < takeoverRows.Count; i++)
+            {
+                GameAction a = takeoverRows[i];
+                if (a == null)
+                    continue;
+                switch (a.Type)
+                {
+                    case GameActionType.StockPoolAdjustment:
+                        if (a.AdjustmentPool == StockPool.Funds) funds += a.AdjustmentAmount;
+                        else if (a.AdjustmentPool == StockPool.Science) science += a.AdjustmentAmount;
+                        else rep += a.AdjustmentAmount;
+                        break;
+                    case GameActionType.ScienceEarning: science += a.ScienceAwarded; break;
+                    case GameActionType.ContractAccept:
+                    case GameActionType.ContractComplete:
+                    case GameActionType.ContractFail:
+                    case GameActionType.ContractCancel: contracts++; break;
+                    case GameActionType.ScienceSpending: tech++; break;
+                    case GameActionType.FacilityUpgrade: upgrades++; break;
+                    case GameActionType.MilestoneAchievement: milestones++; break;
+                    case GameActionType.StrategyActivate:
+                    case GameActionType.StrategyDeactivate: strategies++; break;
+                    case GameActionType.KerbalHire: kerbals++; break;
+                }
+            }
+            var amounts = new List<string>();
+            AddGapAmount(amounts, funds, "funds");
+            AddGapAmount(amounts, science, "science");
+            AddGapAmount(amounts, rep, "reputation");
+            var counts = new List<string>();
+            AddGapCount(counts, contracts, "contract", "contracts");
+            AddGapCount(counts, tech, "tech", "tech");
+            AddGapCount(counts, upgrades, "upgrade", "upgrades");
+            AddGapCount(counts, milestones, "milestone", "milestones");
+            AddGapCount(counts, strategies, "strategy", "strategies");
+            AddGapCount(counts, kerbals, "kerbal", "kerbals");
+            if (amounts.Count == 0 && counts.Count == 0)
+                return null;
+            string text = "Parsek resumed: " + string.Join(", ", amounts.ToArray());
+            if (counts.Count > 0)
+                text += (amounts.Count > 0 ? "; " : "") + "took over " + string.Join(", ", counts.ToArray());
+            return text;
+        }
+
+        private static void AddGapAmount(List<string> parts, double value, string unit)
+        {
+            string formatted = FormatParsekStartAmount(value);
+            if (formatted == "0")
+                return;
+            parts.Add((value > 0 ? "+" : "") + formatted + " " + unit);
+        }
+
+        private static void AddGapCount(List<string> parts, int count, string one, string many)
+        {
+            if (count <= 0)
+                return;
+            parts.Add(count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many));
+        }
+
+        /// <summary>
+        /// The compact Timeline number (<see cref="TimelineResourceColumns.FormatCompact"/>)
+        /// with its sign: a career can hold negative funds or reputation at install, which the
+        /// column form (floored at 0) would hide.
+        /// </summary>
+        internal static string FormatParsekStartAmount(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                return "0";
+            if (value >= 0)
+                return TimelineResourceColumns.FormatCompact(value);
+            string magnitude = TimelineResourceColumns.FormatCompact(-value);
+            return magnitude == "0" ? "0" : "-" + magnitude;
+        }
+
+        /// <summary>
         /// Display text for a game action timeline entry.
         /// Custom handling for science subjects (humanized), kerbal assignments (with vessel),
         /// ScienceInitial, and ReputationInitial. All others delegate to GameActionDisplay.

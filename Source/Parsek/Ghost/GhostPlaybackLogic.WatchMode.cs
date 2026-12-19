@@ -324,6 +324,15 @@ namespace Parsek
                         int resolvedIdx = ResolveSupersedeIndex(j, committed, supersedes);
                         if (resolvedIdx >= 0 && isGhostActive(resolvedIdx))
                             return resolvedIdx;
+                        // Warp crossed the next row before its ghost was built: the vessel flies
+                        // on in a later one (a row that has not started has no live successor).
+                        if (resolvedIdx >= 0 && resolvedIdx < committed.Count)
+                        {
+                            int deeper = FindNextWatchTarget(committed[resolvedIdx], committed, trees,
+                                isGhostActive, supersedes, watchedIdentityGuid, depth + 1);
+                            if (deeper >= 0)
+                                return deeper;
+                        }
                     }
                 }
             }
@@ -354,6 +363,7 @@ namespace Parsek
                     int identityIdx = FindWatchedIdentityChild(
                         "FindNextWatchTarget", currentRec, bp, committed, supersedes, watchedIdentityGuid);
                     int fallbackIdx = -1;
+                    int skippedMergeIdx = -1;
                     bool pidMatchFound = false;
                     bool allowDifferentPidFallback = bp.Type != BranchPointType.Breakup;
                     bool blockedDifferentPidActiveChildFound = false;
@@ -382,7 +392,7 @@ namespace Parsek
                             // does, is the preferred continuation instead of the same-PID child.
                             bool isPidMatch = identityIdx >= 0
                                 ? resolvedIdx == identityIdx
-                                : resolved.VesselPersistentId == currentRec.VesselPersistentId;
+                                : RecordingTree.ChildFliesVesselOn(bp, currentRec, resolved);
 
                             if (isGhostActive(resolvedIdx))
                             {
@@ -416,6 +426,11 @@ namespace Parsek
                                 if (deeper >= 0)
                                     return deeper;
                             }
+                            else if ((bp.Type == BranchPointType.Dock || bp.Type == BranchPointType.Board)
+                                && !resolved.IsDebris && skippedMergeIdx < 0)
+                            {
+                                skippedMergeIdx = resolvedIdx;
+                            }
                         }
                     }
                     // #158: If we found the PID-matched continuation but it (and its
@@ -439,6 +454,12 @@ namespace Parsek
                         }
                         return fallbackIdx;
                     }
+                    // The vessel merged into another one whose first recording warp crossed before
+                    // its ghost was built: follow the merged vessel to its live recording.
+                    if (skippedMergeIdx >= 0
+                        && !WatchRefusesDifferentVesselPastBranch("FindNextWatchTarget", currentRec, bp))
+                        return FindNextWatchTarget(committed[skippedMergeIdx], committed, trees,
+                            isGhostActive, supersedes, watchedIdentityGuid, depth + 1);
                 }
             }
 
@@ -750,7 +771,7 @@ namespace Parsek
 
                             bool isPidMatch = identityIdx >= 0
                                 ? resolvedIdx == identityIdx
-                                : candidate.VesselPersistentId == currentRec.VesselPersistentId;
+                                : RecordingTree.ChildFliesVesselOn(bp, currentRec, candidate);
                             bool isAllowedFallback = allowDifferentPidFallback && !candidate.IsDebris;
                             if (!isPidMatch && !isAllowedFallback)
                                 continue;

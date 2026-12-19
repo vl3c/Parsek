@@ -972,9 +972,27 @@ namespace Parsek
             // to the eventual commit/latest-remnant UT — which downstream
             // GhostPlaybackLogic uses to time the non-debris destroyed explosion.
             Recording onRailsRec;
-            if (tree.Recordings.TryGetValue(recordingId, out onRailsRec)
+            bool identityLost = tree.Recordings.TryGetValue(recordingId, out onRailsRec)
                 && !onRailsRec.VesselDestroyed
-                && IdentityLossClassifier.IsRecordedIdentityLost(onRailsRec, v))
+                && IdentityLossClassifier.IsRecordedIdentityLost(onRailsRec, v);
+            string handoffChildId;
+            string handoffBranchPointId;
+            if (identityLost
+                && IdentityLossClassifier.RemnantSurvives(v)
+                && IdentityLossClassifier.ControllersHandedOffBySeparation(
+                    onRailsRec, tree.BranchPoints, tree.Recordings,
+                    out handoffChildId, out handoffBranchPointId))
+            {
+                // The controllers left in a recorded separation and live on in that child:
+                // the remnant is a surviving piece and ends where KSP has it.
+                identityLost = false;
+                ParsekLog.Info("BgRecorder",
+                    $"Recorded controllers left through a separation on go-on-rails: pid={pid} " +
+                    $"rec={recordingId} child={handoffChildId} bp={handoffBranchPointId} " +
+                    $"sit={v.situation} survivingParts={v.parts?.Count ?? 0} " +
+                    "- the remnant is a surviving piece, ending by its situation");
+            }
+            if (identityLost)
             {
                 int recordedControllerCount = onRailsRec.Controllers?.Count ?? 0;
                 int survivingPartCount = v.parts?.Count ?? 0;

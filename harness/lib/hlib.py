@@ -1116,6 +1116,17 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     vessel on the timeline and the recorder sees it; single-phase OK `op= body= sma=
     #     vessel= from= to= ut=`; confirm=1 refused.
     "CheatTeleport",
+    # ADDITIVE (74 -> 75 implemented, reserved unchanged at 4), todo PARSEK-MENUS-KEY:
+    #   MenusKey op=press key=<KeyCode: A-Z, Alpha0-Alpha9, F1-F12> | op=bind
+    #     primary=<KeyCode> [secondary=<KeyCode|None>] | op=status, any scene with a loaded
+    #     game (press / status refuse outside FLIGHT and the Space Center,
+    #     menuskey-wrong-scene). press is TWO-PHASE, 60 s, Windows only: WM_KEYDOWN /
+    #     WM_KEYUP posted to KSP's own window, OK `op=press key= vk= seen=true frames=
+    #     releaseFrames= menus=open|closed binding= scene=` once Unity read the key down and
+    #     up, ERROR menuskey-key-not-seen when it never did. bind sets the binding and calls
+    #     stock's GameSettings.SaveSettings (OK `op=bind key= stored=`); status reads (OK
+    #     `op=status key= menus= scene= stored=`). World-mutating.
+    "MenusKey",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1312,7 +1323,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # key struct of todo MAP-ICON-FRAME-COST landed above it.
     # It moved 757 -> 793 on 2026-12-10: the RunFrame pid copy (CopyFramePids) of the
     # same todo landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:793"),
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:808"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2703"),
 )
 
@@ -1803,6 +1814,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # CheatTeleport writes the return save, reloads the flight off the timeline and moves the
     # active vessel into a new orbit.
     "CheatTeleport": TAIL_ROLE_WORLD_MUTATING,
+    # MenusKey stores a setting (op=bind) and posts a key stock also reads (op=press: P
+    # deploys an EVA kerbal's parachute).
+    "MenusKey": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2070,6 +2084,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # CheatTeleport is `recording`: its OK is "the teleport test mode replayed the teleport
     # off the timeline", a Parsek claim, never a mission outcome.
     "CheatTeleport": POST_MISSION_ROLE_RECORDING,
+    # MenusKey is `recording`: its OK is "Unity read the key, and the Parsek menus are open /
+    # closed after it", a Parsek claim, never a mission outcome.
+    "MenusKey": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -4555,6 +4572,7 @@ PARTACTION_REC_KEY = "rec"
 PARTACTION_TOLERANCE_KEY = "tolerance"
 PARTACTION_PART_PID_KEY = "partPid"
 PARTACTION_RESOURCE_KEY = "resource"
+PARTACTION_AMOUNT_KEY = "amount"
 PARTACTION_BUTTONS_ACCEPTING_RESOURCE: Tuple[str, ...] = ("transfer",)
 PARTACTION_EXPECT_SNAPSHOT_VALUES: Tuple[str, ...] = ("true", "false")
 PARTACTION_BUTTONS_ACCEPTING_SNAPSHOT: Tuple[str, ...] = ("inspect",)
@@ -4580,6 +4598,7 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-all-arg-invalid", "partaction-all-arg-unexpected",
     "partaction-pid-arg-invalid", "partaction-part-pid-arg-invalid",
     "partaction-resource-arg-missing", "partaction-resource-arg-unexpected",
+    "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid",
@@ -4678,6 +4697,21 @@ def validate_part_action_step(index: int, step_args: Dict) -> List[str]:
                 "seam answers REJECTED partaction-resource-arg-unexpected"
                 % (index, PARTACTION_RESOURCE_KEY,
                    " / ".join(PARTACTION_BUTTONS_ACCEPTING_RESOURCE), act))
+    raw_amount = step_args.get(PARTACTION_AMOUNT_KEY)
+    if raw_amount is not None and str(raw_amount) != "" and "${" not in str(raw_amount):
+        if (act is not None and "${" not in str(act) and str(act) in PARTACTION_BUTTON_VALUES
+                and str(act) not in PARTACTION_BUTTONS_ACCEPTING_RESOURCE):
+            errors.append(
+                "driver.steps[%d].args.%s: only %s reads it, but this step is button=%s; the "
+                "seam answers REJECTED partaction-amount-arg-unexpected"
+                % (index, PARTACTION_AMOUNT_KEY,
+                   " / ".join(PARTACTION_BUTTONS_ACCEPTING_RESOURCE), act))
+        elif not (re.fullmatch(r"[0-9]*\.?[0-9]+|[0-9]+\.", str(raw_amount))
+                  and float(str(raw_amount)) > 0.0):
+            errors.append(
+                "driver.steps[%d].args.%s: %r is not a positive plain decimal; the seam "
+                "answers REJECTED partaction-amount-arg-invalid"
+                % (index, PARTACTION_AMOUNT_KEY, raw_amount))
     errors.extend(_validate_part_action_snapshot_args(index, step_args, act))
     return errors
 
@@ -5552,7 +5586,7 @@ REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
-                                          "leaveconfirm", "part-menu-blocked")
+                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice")
 REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"
@@ -5768,6 +5802,14 @@ RELAUNCH_KILL_SCOPE = "relaunch-exit"
 # The two per-boot logs KSP / Unity rewrite at every boot (Player.log is the instance's
 # own, slotrun.ksp_launch_args' -logFile).
 RELAUNCH_BOOT_LOGS: Tuple[str, ...] = ("KSP.log", "Player.log")
+# Step-level companion of `relaunchAfter` (lane MRW-4): a file run.py writes into the run
+# save between the two boots, as a path relative to the save folder, with a last write time
+# RELAUNCH_OLD_FILE_AGE_SECONDS in the past: a file the game's previous boot did not write,
+# or one it moved there (a move keeps the old time). An existing file is never touched.
+RELAUNCH_OLD_FILE_KEY = "relaunchOldFile"
+RELAUNCH_OLD_FILE_AGE_SECONDS = 30 * 86400.0
+RELAUNCH_OLD_FILE_TEXT = "written by run.py between two boots (relaunchOldFile)\n"
+_RELAUNCH_OLD_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
 # One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
 # so the C# log validator never parses it as a Parsek line; a logContract may pin it to
 # order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
@@ -5874,6 +5916,16 @@ def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
     steps = [s for s in (steps or []) if isinstance(s, dict)]
     any_relaunch = False
     for i, step in enumerate(steps):
+        if RELAUNCH_OLD_FILE_KEY in step:
+            rel = step.get(RELAUNCH_OLD_FILE_KEY)
+            if not isinstance(rel, str) or not _RELAUNCH_OLD_FILE_RE.match(rel):
+                errors.append("driver.steps[%d].%s: %r must be a plain relative path inside the "
+                              "save folder ('/' separators, no '..')"
+                              % (i, RELAUNCH_OLD_FILE_KEY, rel))
+            if RELAUNCH_AFTER_KEY not in step:
+                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots "
+                              "to write the file in"
+                              % (i, RELAUNCH_OLD_FILE_KEY, RELAUNCH_AFTER_KEY))
         if RELAUNCH_AFTER_KEY not in step:
             continue
         where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
@@ -6259,6 +6311,90 @@ CHEATTELEPORT_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-entry-failed", "cheatteleport-replay-failed",
     "cheatteleport-returned-to-menu", "cheatteleport-timeout",
 )
+
+
+# MenusKey: mirrored from TestCommands/TestCommandMenusKey.cs (MenusKeySourceSyncTests).
+# `op=press key=` | `op=bind primary= [secondary=]` | `op=status`; a key is a KeyCode member
+# NAME (case-sensitive), press takes only A-Z, Alpha0-Alpha9 and F1-F12.
+MENUSKEY_VERB = "MenusKey"
+MENUSKEY_OP_KEY = "op"
+MENUSKEY_KEY_KEY = "key"
+MENUSKEY_PRIMARY_KEY = "primary"
+MENUSKEY_SECONDARY_KEY = "secondary"
+MENUSKEY_OPS: Tuple[str, ...] = ("press", "bind", "status")
+MENUSKEY_ARG_KEYS: Tuple[str, ...] = ("op", "key", "primary", "secondary")
+MENUSKEY_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
+    "press": ("op", "key"),
+    "bind": ("op", "primary", "secondary"),
+    "status": ("op",),
+}
+MENUSKEY_PRESS_KEYS: Tuple[str, ...] = (
+    tuple(chr(c) for c in range(ord("A"), ord("Z") + 1))
+    + tuple("Alpha%d" % d for d in range(10))
+    + tuple("F%d" % f for f in range(1, 13)))
+MENUSKEY_REASONS: Tuple[str, ...] = (
+    "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
+    "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
+    "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",
+    "menuskey-secondary-arg-invalid", "menuskey-wrong-scene",
+    "menuskey-not-windows", "menuskey-window-not-found",
+    "menuskey-post-failed",
+)
+MENUSKEY_ERROR_REASONS: Tuple[str, ...] = (
+    "menuskey-key-not-seen", "menuskey-key-not-released",
+)
+
+
+def _menus_key_name_shape_ok(raw: str) -> bool:
+    """A KeyCode member name can only be letters and digits starting with a letter; the C#
+    side checks membership (``Enum.IsDefined``), which the harness cannot."""
+    return bool(raw) and raw[0].isalpha() and raw.isalnum() and raw.isascii()
+
+
+def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``MenusKey`` step: ``op=press|bind|status`` REQUIRED;
+    press REQUIRES ``key=`` from ``MENUSKEY_PRESS_KEYS``; bind REQUIRES ``primary=`` (a key name,
+    not ``None``) and takes an optional ``secondary=``; no key another op reads."""
+    errors: List[str] = []
+    op = step_args.get(MENUSKEY_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "menuskey-op-arg-missing" % (index, MENUSKEY_OP_KEY, MENUSKEY_VERB))
+        return errors
+    op = str(op)
+    if op not in MENUSKEY_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "menuskey-op-arg-invalid" % (index, MENUSKEY_OP_KEY, op, ", ".join(MENUSKEY_OPS)))
+        return errors
+    if op == "press":
+        key = step_args.get(MENUSKEY_KEY_KEY)
+        if key is None or str(key) == "":
+            errors.append("driver.steps[%d].args.%s: op=press REQUIRES it; the seam answers "
+                          "REJECTED menuskey-key-arg-missing" % (index, MENUSKEY_KEY_KEY))
+        elif str(key) not in MENUSKEY_PRESS_KEYS:
+            errors.append("driver.steps[%d].args.%s: %r is not a key op=press can post (A-Z, "
+                          "Alpha0-Alpha9, F1-F12); the seam answers REJECTED menuskey-key-arg-invalid"
+                          % (index, MENUSKEY_KEY_KEY, key))
+    elif op == "bind":
+        primary = step_args.get(MENUSKEY_PRIMARY_KEY)
+        if primary is None or str(primary) == "":
+            errors.append("driver.steps[%d].args.%s: op=bind REQUIRES it; the seam answers "
+                          "REJECTED menuskey-primary-arg-missing" % (index, MENUSKEY_PRIMARY_KEY))
+        elif str(primary) == "None" or not _menus_key_name_shape_ok(str(primary)):
+            errors.append("driver.steps[%d].args.%s: %r is not a key name other than None; the "
+                          "seam answers REJECTED menuskey-primary-arg-invalid"
+                          % (index, MENUSKEY_PRIMARY_KEY, primary))
+        secondary = step_args.get(MENUSKEY_SECONDARY_KEY)
+        if secondary is not None and not _menus_key_name_shape_ok(str(secondary)):
+            errors.append("driver.steps[%d].args.%s: %r is not a key name (None included); the "
+                          "seam answers REJECTED menuskey-secondary-arg-invalid"
+                          % (index, MENUSKEY_SECONDARY_KEY, secondary))
+    known = MENUSKEY_ARG_KEYS_BY_OP[op]
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
+                      "ignored" % (index, MENUSKEY_VERB, op, ", ".join(known), ", ".join(extra)))
+    return errors
 
 
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
@@ -10231,6 +10367,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
             if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
                 continue
+            # MenusKey reads its own `op=` (press|bind|status); validate_menus_key_step checks it.
+            if cmd == MENUSKEY_VERB and arg_key in MENUSKEY_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -10308,6 +10447,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_clean_vessel_step(i, step_args))
         elif cmd == CHEATTELEPORT_VERB:
             errors.extend(validate_cheat_teleport_step(i, step_args))
+        elif cmd == MENUSKEY_VERB:
+            errors.extend(validate_menus_key_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -10660,6 +10801,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # rejection, never an item that evaluates as a silent no-op after the flight.
     if FORWARDED_SEEDS_KEY in log_contracts:
         errors.extend(validate_forwarded_seeds_spec(log_contracts.get(FORWARDED_SEEDS_KEY)))
+    if ghostbow.KEY in log_contracts:
+        errors.extend(ghostbow.validate(log_contracts.get(ghostbow.KEY)))
 
     # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
     errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
@@ -11178,6 +11321,7 @@ import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectati
 import soakcheck  # noqa: E402  (the leak-soak pure sibling; the [expectations.soak] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
 import samplingq  # noqa: E402  (the recording-sampling pure sibling; same reason - the [expectations.recordings.sampling] surface is validated by the module that evaluates it)
+import ghostbow  # noqa: E402  (the per-pair ghost bow pure sibling; the logContracts.ghostPairBow surface is validated by the module that evaluates it)
 import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectations.recordings.endings] surface is validated by the module that evaluates it)
 
 
@@ -12192,7 +12336,8 @@ def evaluate_expectations(
     ``logContracts.required`` / ``logContracts.forbidden`` (LITERAL KSP.log line
     regex patterns applied with ``re.search`` over the log body) and
     ``logContracts.forwardedSeeds`` (the optimizer's forwarded seed lists, judged
-    entry by entry by ``evaluate_forwarded_seeds``). A mismatch ->
+    entry by entry by ``evaluate_forwarded_seeds``) and ``logContracts.ghostPairBow``
+    (how far a ghost bows between its samples, ``ghostbow.evaluate``). A mismatch ->
     FAIL (the caller reds PARSEK-FAIL expectation). The route/loop blocks are
     RESERVED: parsed + recorded SKIPPED until their verifiers land, so a scenario
     written now needs no format break then. ``world`` is NO LONGER reserved here
@@ -12239,6 +12384,7 @@ def evaluate_expectations(
         except re.error:
             mismatches.append("%s%s" % (EXPECTATION_FORBIDDEN_INVALID_PREFIX, pat))
     mismatches.extend(evaluate_forwarded_seeds(log_contracts.get(FORWARDED_SEEDS_KEY), text))
+    mismatches.extend(ghostbow.evaluate(log_contracts.get(ghostbow.KEY), text))
 
     reserved = tuple(b for b in RESERVED_EXPECTATION_BLOCKS if b in expectations)
     status = "PASS" if not mismatches else "FAIL"
@@ -15040,6 +15186,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "partaction-part-pid-arg-invalid": "driver-arg",
     "partaction-resource-arg-missing": "driver-arg",
     "partaction-resource-arg-unexpected": "driver-arg",
+    # amount= (the transfer cap) malformed, or given on another button.
+    "partaction-amount-arg-invalid": "driver-arg",
+    "partaction-amount-arg-unexpected": "driver-arg",
     # The inspect-only snapshot args: malformed, on another button, or incomplete.
     "partaction-expect-snapshot-arg-invalid": "driver-arg",
     "partaction-snapshot-arg-unexpected": "driver-arg",
@@ -15195,6 +15344,20 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cheatteleport-sma-below-surface": "driver-gate",
     "cheatteleport-refused": "driver-gate",
     "cheatteleport-not-intercepted": "driver-gate",
+    # MenusKey: a malformed arg is the SPEC's fault; the wrong scene, a non-Windows host, no
+    # game window or a refused post is a live state the press would not act in
+    # (MenusKeySourceSyncTests).
+    "menuskey-op-arg-missing": "driver-arg",
+    "menuskey-op-arg-invalid": "driver-arg",
+    "menuskey-key-arg-missing": "driver-arg",
+    "menuskey-key-arg-invalid": "driver-arg",
+    "menuskey-primary-arg-missing": "driver-arg",
+    "menuskey-primary-arg-invalid": "driver-arg",
+    "menuskey-secondary-arg-invalid": "driver-arg",
+    "menuskey-wrong-scene": "driver-gate",
+    "menuskey-not-windows": "driver-gate",
+    "menuskey-window-not-found": "driver-gate",
+    "menuskey-post-failed": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -16100,6 +16263,10 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
+    "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
+    "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",
+    "menuskey-secondary-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",
@@ -16131,6 +16298,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-part-arg-missing", "partaction-pid-arg-invalid",
     "partaction-part-pid-arg-invalid", "partaction-resource-arg-missing",
     "partaction-resource-arg-unexpected",
+    "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",

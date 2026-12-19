@@ -821,6 +821,7 @@ namespace Parsek
                         out string mapObjectName,
                         out _))
                 {
+                    AutomaticMapFocusMoves++;
                     ParsekLog.Info(Tag, string.Format(ic,
                         "Hidden ghost handoff: map focus pid={0} -> carrier pid={1} mapObject='{2}' reason={3}",
                         hiddenPid, carrierPid, mapObjectName ?? "(null)", safeReason));

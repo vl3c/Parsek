@@ -298,6 +298,8 @@ namespace Parsek
                 if (filterActiveInHierarchy && !mf.gameObject.activeInHierarchy) continue;
                 // A lamp's Waterfall flare and beam are light, not hull: no sheath over them.
                 if (IsUnderWaterfallFx(mf.transform, null)) continue;
+                // A watched ghost carries the flight camera, and mods hang helper quads on it.
+                if (GhostMapPresence.IsUnderFlightCamera(mf.transform)) continue;
                 MeshRenderer mr = mf.GetComponent<MeshRenderer>();
                 if (mr == null) continue;
                 shellMeshes.Add(new FireShellMesh { mesh = mf.sharedMesh, transform = mf.transform, renderer = mr });
@@ -436,7 +438,7 @@ namespace Parsek
                     }
 
                     // Clone only materials that will be tracked
-                    Material materialClone = new Material(source);
+                    Material materialClone = GhostAssetOwner.CopyMaterial(source, renderer);
                     cloned[m] = materialClone;
                     clonedMaterials++;
                     hasTrackedMaterial = true;
@@ -535,7 +537,7 @@ namespace Parsek
                 if (!material.HasProperty(s.property)) continue;
                 if (!perGhost.Contains(material))
                 {
-                    material = new Material(material);
+                    material = GhostAssetOwner.CopyMaterial(material, ghostRenderer);
                     slots[s.slot] = material;
                     ghostRenderer.sharedMaterials = slots;
                     perGhost.Add(material);
@@ -575,7 +577,7 @@ namespace Parsek
             // --- Layer A: Collect glow materials ---
             var renderers = ghostRoot.GetComponentsInChildren<Renderer>(true);
             skippedHeatCount = CollectReentryGlowMaterials(
-                ghostRoot, heatInfos, renderers, info.glowMaterials, info.allClonedMaterials,
+                ghostRoot, heatInfos, renderers, info.glowMaterials,
                 ghostOwnedMaterials);
 
             // --- Measure vessel bounds for streak sizing ---
@@ -616,7 +618,7 @@ namespace Parsek
         /// <summary>
         /// Walks all renderers on the ghost root, skips parts managed by HeatGhostInfo,
         /// clones materials, and builds HeatMaterialState entries for reentry glow.
-        /// Populates the provided glowMaterials and allClonedMaterials lists in place.
+        /// Populates the provided glowMaterials list in place; the clones belong to the ghost's asset owner.
         /// Returns the count of renderers skipped due to HeatGhostInfo management.
         /// </summary>
         /// <summary>
@@ -639,7 +641,6 @@ namespace Parsek
             Dictionary<uint, HeatGhostInfo> heatInfos,
             Renderer[] renderers,
             List<HeatMaterialState> glowMaterials,
-            List<Material> allClonedMaterials,
             Dictionary<Material, string> ghostOwnedMaterials)
         {
             int skippedHeatCount = 0;
@@ -653,6 +654,7 @@ namespace Parsek
 
             if (renderers == null)
                 return skippedHeatCount;
+            GhostAssetOwner assetOwner = GhostAssetOwner.Resolve(ghostRoot.transform);
 
             for (int r = 0; r < renderers.Length; r++)
             {
@@ -721,8 +723,7 @@ namespace Parsek
                     Material materialClone;
                     if (plan.cloneMaterial)
                     {
-                        materialClone = new Material(source);
-                        allClonedMaterials.Add(materialClone);
+                        materialClone = assetOwner.Copy(source);
                     }
                     else
                     {

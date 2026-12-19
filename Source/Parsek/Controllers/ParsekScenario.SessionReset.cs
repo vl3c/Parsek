@@ -283,18 +283,95 @@ namespace Parsek
             return root;
         }
 
+        /// <summary>Where the cold branch reads the game state from (<see cref="DecideColdGameStateSource"/>).</summary>
+        internal enum ColdGameStateSource
+        {
+            /// <summary>The save's own <c>GAME_STATE</c> node (every save a current build wrote).</summary>
+            SaveNode,
+            /// <summary>
+            /// The folder's <c>Parsek/GameState</c> files: a save Parsek wrote (its node carries
+            /// Parsek data) before the save carried <c>GAME_STATE</c>, an older build.
+            /// </summary>
+            ExternalFiles,
+            /// <summary>
+            /// Nothing: the save holds no Parsek data (its Parsek node is missing or is the empty
+            /// one KSP injects), so Parsek starts as on a first install from that save, whatever
+            /// the folder's <c>Parsek/</c> files hold (a save made before Parsek was installed,
+            /// loaded in a folder a later Parsek career already uses).
+            /// </summary>
+            FreshStart,
+        }
+
         /// <summary>
-        /// The cold branch's game-state read: each store from the save's <c>GAME_STATE</c>
-        /// node when present, else from its external file (today's behavior, a save written
-        /// by an older build). Order as the file path: events, baselines, milestones, then the
-        /// ledger, whose legacy repairs read the events. The ledger is skipped while a rewind
-        /// is in progress, as before. Holds the save's <c>ATTEMPT_EVENTS</c> for
+        /// Pure: the cold branch's game-state source. The save's own Parsek footprint decides
+        /// (<see cref="PreParsekBackup.IsPopulatedParsekScenarioNode"/>), not the folder: the
+        /// files describe the latest save written in the folder, which a save with no Parsek
+        /// data in it never was (owner ruling 2026-12-18, a load restores Parsek exactly as
+        /// saved).
+        /// </summary>
+        internal static ColdGameStateSource DecideColdGameStateSource(ConfigNode scenarioNode)
+        {
+            if (scenarioNode?.GetNode(GameStateNodeName) != null)
+                return ColdGameStateSource.SaveNode;
+            return PreParsekBackup.IsPopulatedParsekScenarioNode(scenarioNode)
+                ? ColdGameStateSource.ExternalFiles
+                : ColdGameStateSource.FreshStart;
+        }
+
+        /// <summary>Pure: the one Info line a fresh-start cold load writes (<see cref="LoadReconcilePolicy.LogTag"/>).</summary>
+        internal static string FormatColdFreshStartLogLine(string parsekFolderState)
+        {
+            return "Cold load starts Parsek fresh: reason=save-has-no-parsek-data (its ParsekScenario node is "
+                + "missing or empty) parsekFolder=" + (string.IsNullOrEmpty(parsekFolderState) ? "unknown" : parsekFolderState)
+                + " - the folder's Parsek/GameState files are not read: empty ledger (seeded from this save's "
+                + "own funds, science and reputation), no game-state events, milestones or baselines, and "
+                + "the save names no recordings; the folder's files stay on disk for the saves that name them";
+        }
+
+        /// <summary>
+        /// Whether the save folder holds a <c>Parsek/</c> folder, for the fresh-start line only:
+        /// present, absent or unknown (no save context).
+        /// </summary>
+        private static string DescribeParsekFolderForFreshStart()
+        {
+            try
+            {
+                string dir = RecordingPaths.ResolveSaveScopedPath("Parsek");
+                if (string.IsNullOrEmpty(dir))
+                    return "unknown";
+                return System.IO.Directory.Exists(dir) ? "present" : "absent";
+            }
+            catch (Exception)
+            {
+                return "unknown";
+            }
+        }
+
+        /// <summary>
+        /// The cold branch's game-state read (<see cref="DecideColdGameStateSource"/>): each store
+        /// from the save's <c>GAME_STATE</c> node when present; else, for a save whose Parsek
+        /// node carries data (an older build), from its external file; else nothing, every store
+        /// empty as on a first install. Order as the file path: events, baselines, milestones,
+        /// then the ledger, whose legacy repairs read the events. The ledger is skipped while a
+        /// rewind is in progress, as before. Holds the save's <c>ATTEMPT_EVENTS</c> for
         /// <see cref="ApplySaveAttemptEventsAfterActiveTreeRestore"/>.
         /// </summary>
         internal static void LoadGameStateFromNodeOrFiles(ConfigNode scenarioNode)
         {
             pendingSaveAttemptEvents = null;
             bool loadLedger = !RewindContext.IsRewinding;
+            ColdGameStateSource source = DecideColdGameStateSource(scenarioNode);
+            if (source == ColdGameStateSource.FreshStart)
+            {
+                ParsekLog.Info(LoadReconcilePolicy.LogTag,
+                    FormatColdFreshStartLogLine(DescribeParsekFolderForFreshStart()));
+                GameStateStore.StartEmptyForSaveWithoutParsekData();
+                MilestoneStore.StartEmptyForSaveWithoutParsekData();
+                GameStateRecorder.PendingScienceSubjects.Clear();
+                if (loadLedger)
+                    LedgerOrchestrator.OnLoad(null, saveHasNoParsekData: true);
+                return;
+            }
             ConfigNode gameState = scenarioNode?.GetNode(GameStateNodeName);
             if (gameState == null)
             {

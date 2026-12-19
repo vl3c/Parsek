@@ -152,7 +152,7 @@ namespace Parsek
             foreach (RoboticGhostInfo servo in servoByPid.Values)
                 servo.followerReposeLogged = false;
 
-            ParsekLog.VerboseRateLimited("GhostVisual", $"servo_followers_{state.ghost.name}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"servo_followers_bound_{state.ghost.name}",
                 $"Servo followers bound: followers={bound} servos={servoByPid.Count} " +
                 $"carryingServos={carryingServos} nestedServos={nested} geometryPosed={geometryPosed} " +
                 $"missingServo={missingServo} missingPart={missingPart} " +

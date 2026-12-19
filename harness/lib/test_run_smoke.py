@@ -9160,6 +9160,30 @@ class TwoBootSmokeTests(unittest.TestCase):
         self._assert_two_boot_pass(result, rt, "exit")
         self.assertEqual(0, result["kspExit"]["relaunches"][0]["exitCode"])
 
+    def test_the_old_file_is_planted_once_between_the_boots(self):
+        spec = self._two_boot_spec("exit")
+        spec["driver"]["steps"][2]["relaunchOldFile"] = "notes/mrw4-old.txt"
+        rt = FakeRuntime("pass")
+        result = self._run(spec, rt)
+        self._assert_two_boot_pass(result, rt, "exit")
+        path = os.path.join(self.instance, "saves", "fresh-career", "notes", "mrw4-old.txt")
+        self.assertTrue(os.path.isfile(path))
+        self.assertGreater(time.time() - os.path.getmtime(path),
+                           hlib.RELAUNCH_OLD_FILE_AGE_SECONDS - 60)
+        self.assertEqual(1, self._harness_log().count("planted an old file between the boots"))
+
+    def test_an_existing_file_is_never_overwritten(self):
+        save = os.path.join(self.tmp, "a-save")
+        os.makedirs(save)
+        path = os.path.join(save, "mine.txt")
+        with open(path, "w") as fh:
+            fh.write("mine")
+        self.assertFalse(run.plant_old_file(save, "mine.txt", self.logger))
+        with open(path) as fh:
+            self.assertEqual("mine", fh.read())
+        self.assertFalse(run.plant_old_file(os.path.join(self.tmp, "none"), "x", self.logger))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "none")))
+
     def test_a_kill_relaunch_crashes_the_first_boot_and_recovers_in_the_second(self):
         rt = FakeRuntime("pass")
         result = self._run(self._two_boot_spec("kill"), rt)

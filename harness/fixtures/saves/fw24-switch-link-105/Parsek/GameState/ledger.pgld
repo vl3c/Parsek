@@ -1,0 +1,102 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+timelineBreak = 5 423.81341644277961 PlainRewind
+allowNegativeLocked = 0
+GAME_ACTION
+{
+	ut = 423.81341644277961
+	type = 11
+	actionId = act_9601e4a371f54cba9c5400eecd7744c5
+	recordingId = 0e4b065b576947f0925ddeb79f447bd7
+	seq = 1
+	cseq = 1
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 423.813416
+	endUT = 469.8934
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 423.81341644277961
+	type = 11
+	actionId = act_f76ba8e5c10d4b44aeb18ab06dd69afa
+	recordingId = 0e4b065b576947f0925ddeb79f447bd7
+	seq = 2
+	cseq = 2
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 423.813416
+	endUT = 469.8934
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 1190.1551150511361
+	type = 11
+	actionId = act_787cace7fb314d49ac7467d8071e0bf0
+	recordingId = 5e01fa79-3ba5-46b4-9535-4a47359e479c
+	seq = 1
+	cseq = 3
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 1190.15515
+	endUT = 1219.83508
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 1190.1551150511361
+	type = 11
+	actionId = act_a8e7f04bf2db479d8eda89202c978c37
+	recordingId = 5e01fa79-3ba5-46b4-9535-4a47359e479c
+	seq = 2
+	cseq = 4
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 1190.15515
+	endUT = 1219.83508
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 1219.8751150511091
+	type = 4
+	actionId = act_0e10b05e06dc4776ad2b012ec5b975ed
+	seq = 1
+	cseq = 5
+	milestoneId = FirstCrewToSurvive
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = neither
+	milestoneCrew = Valentina Kerman, Bob Kerman
+}
+PROGRESS_SEED
+{
+	captured = True
+	node = FirstLaunch
+	node = Kerbin/Landing
+	node = Kerbin/Orbit
+	node = ReachedSpace
+	RECORD
+	{
+		id = RecordsAltitude
+		paidCount = 5
+	}
+	RECORD
+	{
+		id = RecordsDistance
+		paidCount = 5
+	}
+	RECORD
+	{
+		id = RecordsSpeed
+		paidCount = 4
+	}
+}

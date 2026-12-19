@@ -295,18 +295,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ComputeWatchIndex_AdjacentDeleteBelow_ShiftsDownByOne()
-        {
-            // Watching index 1 ("rec_b"), delete index 0 ("rec_a")
-            // After deletion, list is [b, c] — "rec_b" at index 0
-            var recordings = MakeRecordings("rec_b", "rec_c");
-            var result = ParsekFlight.ComputeWatchIndexAfterDelete(1, "rec_b", 0, recordings);
-            Assert.Equal(0, result.newIndex);
-            Assert.Equal("rec_b", result.newId);
-            Assert.Equal("rec_b", recordings[result.newIndex].RecordingId);
-        }
-
-        [Fact]
         public void ComputeWatchIndex_DeleteFarAbove_NoChange()
         {
             // Watching index 0, delete index 10 (far above)

@@ -41,6 +41,13 @@ id = "FW-5-far-watch-mun-from-the-map"
 #      recordingBody=Mun match=True` (the hop lines themselves may sample the recording's
 #      body a tick either side of its own SOI change, so they are not pinned on it).
 #
+#   6. A far watch started with the map open (todo WATCH-STARTED-IN-MAP-HAS-NO-ZOOM, finding C2h,
+#      added 2026-12-16): the ship's camera is saved with its zoom from before the map, not the
+#      150000 m stock parks the flight camera at; the first map close shows the ghost at the zoom
+#      the takeover carried (the ship view's, as for a far start from the flight view) at once; and
+#      the watch, ended in the flight view, leaves the ship's camera at its own zoom. FLOWN GREEN
+#      2026-12-16, `2026-12-15_2324` (30.0 saved, shown and restored).
+#
 # NOT COVERED (owed elsewhere): the ghost leaving the Mun again (the loop's cycle 1 ends
 # in Mun orbit); the hand-back at the Mun (the ghost parks far from the ship's orbit
 # phase, so it is not expected; a `ghost came near the ship` line would not red the lane).
@@ -82,10 +89,20 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", tree = "d18969d6121444c1a30e4a55ae87a442", via = "map" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  # `FarWatch op=start` answers at Following, some frames before the watch itself is entered; the
+  # map closed in that gap is no watched map close (todo FW5-MAP-CLOSED-BEFORE-WATCH-ENTRY).
+  { cmd = "WarpToUT", args = { ut = "296373", maxRate = "1" },               expect = "OK", budget = 60 },
+  # The first map close of a far watch started with the map open (item 6).
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "296378", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "fw5-first-map-close" },     expect = "OK" },
+  { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
   # Across the seam to TP-1's arrival epoch, ~142 s inside the Mun SOI.
   { cmd = "WarpToUT", args = { ut = "296690" },                              expect = "OK", budget = 540 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "fw5-ship-after-watch" },    expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -106,6 +123,10 @@ required = [
   "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
   "farwatch start complete ",
+  # 6. The ship's zoom from before the map is the one saved; the first map close has a real zoom.
+  "(?s)Ship camera zoom read with the map open: context=far-watch distance=([0-9]{1,3}\\.[0-9]) liveDistance=150000\\.0 from=before-map.*?far-watch saved the ship's camera source=LiveCamera dist=\\1(?![0-9])",
+  "(?s)Watch camera map exit: rec=#[0-9]+ farWatch=True [^\\n]*lastFlightViewDistance=none.*?Watch camera view after the map: rec=#[0-9]+ [^\\n]*distance=([0-9]{1,3}\\.[0-9])>\\1 turnDeg=\\S+ cameraAt=[0-9]{1,3}\\.[0-9] changed=(?:none|frame)",
+  "far-watch hand-back camera restored onto the ship saved=True ",
   "\\[CameraDrone\\] drone body Mun -> Kerbin recordingBody=\\S+ match=\\S+ pid=[0-9]+",
   "\\[FarWatch\\] ghost crossed into another SOI from=Kerbin to=Mun rec=#[0-9]+ recordingBody=\\S+ shipBody=Mun",
   "\\[CameraDrone\\] cross-body frame cleared=\\S+ target=Mun",
@@ -143,6 +164,7 @@ required = [
   "reopened at ([0-9.]+)[\\s\\S]*?\\[Recorder\\] Orbit segment added to TrackSection checkpoints: body=\\S+ UT=\\1-[0-9.]+",
 ]
 forbidden = [
+  "far-watch saved the ship's camera source=\\S+ dist=150000\\.0",
   # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
   "rails=restore-refused",
   "rails warp mode restore threw",

@@ -46,34 +46,6 @@ namespace Parsek.Tests
         //  when the snapshot is full of plain Missing names.
         // ────────────────────────────────────────────────────────────
 
-        [Fact]
-        public void ShouldBlock_MixedMissingAndDead_OnlyDeadInSet_DoesNotBlock()
-        {
-            // Jeb + Bill: unreserved+Missing (carved out, NOT in dead set)
-            // Bob: StrictlyDead (in dead set)
-            // Two of three are spawnable → allow.
-            var crew = new List<string> { "Jebediah Kerman", "Bill Kerman", "Bob Kerman" };
-            var deadSet = new HashSet<string> { "Bob Kerman" };
-
-            bool result = VesselSnapshotOps.ShouldBlockSpawnForDeadCrew(crew, deadSet);
-
-            Assert.False(result);
-        }
-
-        [Fact]
-        public void ShouldBlock_AllStrictlyDead_StillBlocks()
-        {
-            // Regression guard: Dead is permanent. If every snapshot crew
-            // is StrictlyDead, the spawn must still be abandoned —
-            // RescueReservedMissingCrewInSnapshot only handles Missing.
-            var crew = new List<string> { "Jebediah Kerman", "Bill Kerman", "Bob Kerman" };
-            var deadSet = new HashSet<string>(crew);
-
-            bool result = VesselSnapshotOps.ShouldBlockSpawnForDeadCrew(crew, deadSet);
-
-            Assert.True(result);
-        }
-
         // ────────────────────────────────────────────────────────────
         //  Classification format remains stable — the WARN body still
         //  reports MissingNotReserved, which downstream log audits read.

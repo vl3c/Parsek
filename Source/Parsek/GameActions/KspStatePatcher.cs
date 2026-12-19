@@ -73,7 +73,8 @@ namespace Parsek
             double? walkUtCutoff = null,
             IReadOnlyCollection<string> committedTechUnlockIds = null,
             double? committedTechUnlockLiveUt = null,
-            double? deadlineClockUT = null)
+            double? deadlineClockUT = null,
+            ICollection<string> ledgerNamedTechIds = null)
         {
             using (SuppressionGuard.ResourcesAndReplay())
             {
@@ -113,7 +114,7 @@ namespace Parsek
                         PatchPools(science, funds, reputation, suppressSuspiciousDrawdownWarnings,
                             authoritativeReduction, targetTechIds, techUtCutoff, techBaselineUt,
                             unaffordableTechDrops, partPurchaseActions, walkUtCutoff,
-                            committedTechUnlockIds, committedTechUnlockLiveUt);
+                            committedTechUnlockIds, committedTechUnlockLiveUt, ledgerNamedTechIds);
                     }
                     finally
                     {
@@ -121,9 +122,16 @@ namespace Parsek
                         stockReferenceNowUT = previousNow;
                     }
                 });
-                RunPatchStep(Tag, "facilities", failedSteps, () => PatchFacilities(facilities));
-                RunPatchStep(Tag, "milestones", failedSteps,
-                    () => PatchMilestones(milestones, authoritativeRepeatableRecordState, walkUtCutoff));
+                RunPatchStep(Tag, "facilities", failedSteps, () =>
+                {
+                    if (!UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Facilities, "PatchFacilities"))
+                        PatchFacilities(facilities);
+                });
+                RunPatchStep(Tag, "milestones", failedSteps, () =>
+                {
+                    if (!UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Milestones, "PatchMilestones"))
+                        PatchMilestones(milestones, authoritativeRepeatableRecordState, walkUtCutoff);
+                });
                 // One clock rule for both committed-row filters: NaN for a cutoff walk (its
                 // state is already the state at the cutoff) and while OnLoad runs (the live
                 // clock is still the pre-load one there).
@@ -145,8 +153,11 @@ namespace Parsek
                 if (strategies != null)
                 {
                     if (committedRowClockResolved)
-                        RunPatchStep(Tag, "strategies", failedSteps,
-                            () => PatchStrategies(strategies, committedRowClockUT));
+                        RunPatchStep(Tag, "strategies", failedSteps, () =>
+                        {
+                            if (!UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Strategies, "PatchStrategies"))
+                                PatchStrategies(strategies, committedRowClockUT);
+                        });
                     else
                         ParsekLog.Warn(Tag,
                             "PatchAll: strategies patch skipped: the committed-row clock did not resolve (contracts step threw)");
@@ -196,10 +207,12 @@ namespace Parsek
             double? techUtCutoff, double? techBaselineUt,
             IDictionary<string, UnaffordableUnlockDrop> unaffordableTechDrops,
             IReadOnlyList<GameAction> partPurchaseActions, double? walkUtCutoff,
-            IReadOnlyCollection<string> committedTechUnlockIds, double? committedTechUnlockLiveUt)
+            IReadOnlyCollection<string> committedTechUnlockIds, double? committedTechUnlockLiveUt,
+            ICollection<string> ledgerNamedTechIds)
         {
             PatchScience(science, suppressSuspiciousDrawdownWarnings, authoritativeReduction);
-            PatchTechTree(targetTechIds, techUtCutoff, techBaselineUt, unaffordableTechDrops);
+            PatchTechTree(targetTechIds, techUtCutoff, techBaselineUt, unaffordableTechDrops,
+                ledgerNamedTechIds);
             // Add-only; the caller supplies a set only when it supplied no tech cutoff,
             // so at most one of the two tech passes does anything.
             PatchCommittedTechUnlocks(committedTechUnlockIds, committedTechUnlockLiveUt);
@@ -379,6 +392,7 @@ namespace Parsek
             ResourceScanLiveUtProviderForTesting = null;
             UpgradeUnlockLiveUtProviderForTesting = null;
             AllowNegativeCurrencyProviderForTesting = null;
+            LivePoolsMovedProviderForTesting = null;
             protoTechNodesReflectionWarnEmitted = false;
             scienceSubjectsReflectionWarnEmitted = false;
             contractParameterStateReflectionWarnEmitted = false;

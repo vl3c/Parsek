@@ -229,8 +229,8 @@ namespace Parsek.Tests
             IPlaybackTrajectory b = TrajWith(idB, segB, ptsB);
             bool stringsEqual = ShadowRenderDriver.BuildChainSignature(a, startA, endA, winA)
                 == ShadowRenderDriver.BuildChainSignature(b, startB, endB, winB);
-            bool keysMatch = ShadowRenderDriver.ChainSignatureKey.Of(a, startA, endA, winA)
-                .Matches(ShadowRenderDriver.ChainSignatureKey.Of(b, startB, endB, winB));
+            bool keysMatch = ShadowRenderDriver.ChainSignatureKey.Of(a, startA, endA, winA, 0)
+                .Matches(ShadowRenderDriver.ChainSignatureKey.Of(b, startB, endB, winB, 0));
             Assert.Equal(stringsEqual, keysMatch);
         }
 
@@ -238,8 +238,8 @@ namespace Parsek.Tests
         public void ChainSignatureKey_NegativeZero_RebuildsRatherThanReuses()
         {
             IPlaybackTrajectory t = TrajWith("rec", 0, 0);
-            Assert.False(ShadowRenderDriver.ChainSignatureKey.Of(t, 0.0, 1.0, 0)
-                .Matches(ShadowRenderDriver.ChainSignatureKey.Of(t, -0.0, 1.0, 0)));
+            Assert.False(ShadowRenderDriver.ChainSignatureKey.Of(t, 0.0, 1.0, 0, 0)
+                .Matches(ShadowRenderDriver.ChainSignatureKey.Of(t, -0.0, 1.0, 0, 0)));
         }
 
         // ---------- GhostOrbitLinePatch orbit line decision -----------------------

@@ -166,7 +166,7 @@ namespace Parsek.Tests
             }
 
             foreach (string line in logLines)
-                sb.Append("log ").Append(line).Append('\n');
+                sb.Append("log ").Append(RecalculationTimingText.Strip(line)).Append('\n');
         }
 
         private void Reset()
@@ -324,6 +324,8 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][LedgerOrchestrator] SeedInitialFunds: deferring - Funding.Instance null",
             "log [Parsek][VERBOSE][LedgerOrchestrator] EnsureInitialReputationSeed: deferring the reputation seed - Reputation.Instance null",
             "log [Parsek][VERBOSE][LedgerOrchestrator] PreLedgerProgressSeed: deferring capture - ProgressTracking.Instance is null (milestone patch skipped until captured)",
+            "log [Parsek][VERBOSE][ContractAdoption] Contract adoption: deferring - ContractSystem.Instance is null (the contract patch removes no Active contract until it runs)",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] PreLedgerSubjectSeed: deferring capture - ResearchAndDevelopment.Instance is null (per-subject science patch skipped until captured)",
             "log [Parsek][VERBOSE][KerbalsModule] PopulateCrewEndStates: recording='CTR Lander' (id=rec-tip) has no start crew source -- leaving unresolved",
             "log [Parsek][VERBOSE][ELS] Rebuilt: 1 entries from 1 actions (skippedTombstoned=0 tombstonesTotal=0)",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: actionsTotal=1, actionsAfterCutoff=1, cutoffUT=null",
@@ -336,7 +338,7 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][Facilities] Reset: cleared 0 tracked facilities",
             "log [Parsek][VERBOSE][Contracts] PrePass: no expired deadline contracts found (tracked=0, nowUT=400, source=lastActionUT)",
             "log [Parsek][VERBOSE][ScienceModule] ComputeTotalSpendings: spendingCount=0, strategySetupCount=0, strategyExchangeCount=0, totalCommittedSpendings=0",
-            "log [Parsek][VERBOSE][KerbalsModule] PrePass summary: examined=1 cached=1 nullRecordings=0 missingIds=0 rawCrewRecordings=0 rawCrewMembers=0 loopingChains=0 walkClockUT=unknown",
+            "log [Parsek][VERBOSE][KerbalsModule] PrePass summary: examined=1 cached=1 nullRecordings=0 missingIds=0 rawCrewRecordings=0 rawCrewMembers=0 loopingChains=0 walkClockUT=unknown crewNamesReused=0 crewNamesRead=1",
             "log [Parsek][VERBOSE][KerbalsModule] PrePass: 0 crewed recording(s) of a vessel that joined its tree can end another tree's open-ended hold on that vessel (uncrewed skipped=1)",
             "log [Parsek][VERBOSE][Funds] ComputeTotalSpendings: spendings=0, penalties=0, facilityCosts=0, hireCosts=0, setupCosts=0, totalCommittedSpendings=0",
             "log [Parsek][VERBOSE][RecalcEngine] PrePass stable action list; skipped second sort",
@@ -402,6 +404,8 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][LedgerOrchestrator] SeedInitialFunds: deferring - Funding.Instance null",
             "log [Parsek][VERBOSE][LedgerOrchestrator] EnsureInitialReputationSeed: deferring the reputation seed - Reputation.Instance null",
             "log [Parsek][VERBOSE][LedgerOrchestrator] PreLedgerProgressSeed: deferring capture - ProgressTracking.Instance is null (milestone patch skipped until captured)",
+            "log [Parsek][VERBOSE][ContractAdoption] Contract adoption: deferring - ContractSystem.Instance is null (the contract patch removes no Active contract until it runs)",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] PreLedgerSubjectSeed: deferring capture - ResearchAndDevelopment.Instance is null (per-subject science patch skipped until captured)",
             "log [Parsek][VERBOSE][KerbalsModule] PopulateCrewEndStates: recording='CTR Lander' (id=rec-landed) has no start crew source -- leaving unresolved",
             "log [Parsek][VERBOSE][ELS] Rebuilt: 1 entries from 1 actions (skippedTombstoned=0 tombstonesTotal=0)",
             "log [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: actionsTotal=1, actionsAfterCutoff=1, cutoffUT=null",
@@ -414,7 +418,7 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][Facilities] Reset: cleared 0 tracked facilities",
             "log [Parsek][VERBOSE][Contracts] PrePass: no expired deadline contracts found (tracked=0, nowUT=412.4, source=lastActionUT)",
             "log [Parsek][VERBOSE][ScienceModule] ComputeTotalSpendings: spendingCount=0, strategySetupCount=0, strategyExchangeCount=0, totalCommittedSpendings=0",
-            "log [Parsek][VERBOSE][KerbalsModule] PrePass summary: examined=1 cached=1 nullRecordings=0 missingIds=0 rawCrewRecordings=0 rawCrewMembers=0 loopingChains=0 walkClockUT=unknown",
+            "log [Parsek][VERBOSE][KerbalsModule] PrePass summary: examined=1 cached=1 nullRecordings=0 missingIds=0 rawCrewRecordings=0 rawCrewMembers=0 loopingChains=0 walkClockUT=unknown crewNamesReused=0 crewNamesRead=1",
             "log [Parsek][VERBOSE][KerbalsModule] PrePass: 0 crewed recording(s) of a vessel that joined its tree can end another tree's open-ended hold on that vessel (uncrewed skipped=1)",
             "log [Parsek][VERBOSE][Funds] ComputeTotalSpendings: spendings=0, penalties=0, facilityCosts=0, hireCosts=0, setupCosts=0, totalCommittedSpendings=0",
             "log [Parsek][VERBOSE][RecalcEngine] PrePass stable action list; skipped second sort",
@@ -495,6 +499,8 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][LedgerOrchestrator] SeedInitialFunds: deferring - Funding.Instance null",
             "log [Parsek][VERBOSE][LedgerOrchestrator] EnsureInitialReputationSeed: deferring the reputation seed - Reputation.Instance null",
             "log [Parsek][VERBOSE][LedgerOrchestrator] PreLedgerProgressSeed: deferring capture - ProgressTracking.Instance is null (milestone patch skipped until captured)",
+            "log [Parsek][VERBOSE][ContractAdoption] Contract adoption: deferring - ContractSystem.Instance is null (the contract patch removes no Active contract until it runs)",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] PreLedgerSubjectSeed: deferring capture - ResearchAndDevelopment.Instance is null (per-subject science patch skipped until captured)",
             "log [Parsek][VERBOSE][KerbalsModule] PopulateCrewEndStates: recording='CTR Lander' (id=rec-first) has no start crew source -- leaving unresolved",
             "log [Parsek][VERBOSE][KerbalsModule] PopulateCrewEndStates: recording='CTR Lander' (id=rec-second) has no start crew source -- leaving unresolved",
             "log [Parsek][VERBOSE][ELS] Rebuilt: 2 entries from 2 actions (skippedTombstoned=0 tombstonesTotal=0)",
@@ -508,7 +514,7 @@ namespace Parsek.Tests
             "log [Parsek][VERBOSE][Facilities] Reset: cleared 0 tracked facilities",
             "log [Parsek][VERBOSE][Contracts] PrePass: no expired deadline contracts found (tracked=0, nowUT=400, source=lastActionUT)",
             "log [Parsek][VERBOSE][ScienceModule] ComputeTotalSpendings: spendingCount=0, strategySetupCount=0, strategyExchangeCount=0, totalCommittedSpendings=0",
-            "log [Parsek][VERBOSE][KerbalsModule] PrePass summary: examined=2 cached=2 nullRecordings=0 missingIds=0 rawCrewRecordings=0 rawCrewMembers=0 loopingChains=0 walkClockUT=unknown",
+            "log [Parsek][VERBOSE][KerbalsModule] PrePass summary: examined=2 cached=2 nullRecordings=0 missingIds=0 rawCrewRecordings=0 rawCrewMembers=0 loopingChains=0 walkClockUT=unknown crewNamesReused=0 crewNamesRead=2",
             "log [Parsek][VERBOSE][Funds] ComputeTotalSpendings: spendings=0, penalties=0, facilityCosts=0, hireCosts=0, setupCosts=0, totalCommittedSpendings=0",
             "log [Parsek][VERBOSE][RecalcEngine] PrePass stable action list; skipped second sort",
             "log [Parsek][INFO][KerbalsModule] PostWalk summary: reservations=0 permanent=0 temporary=0 slots=0 retired=0 slotsCreated=0 released=0 respawnPending=0 walkClockUT=unknown nextReleaseUT=INDEFINITE",

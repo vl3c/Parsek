@@ -52,6 +52,25 @@ namespace Parsek
             return !float.IsNaN(pitchRad) && !float.IsNaN(hdgRad);
         }
 
+        /// <summary>The world direction from the pivot to the camera at stock's angles (radians) in <paramref name="frame"/>.</summary>
+        internal static Vector3 ComposeDirection(Quaternion frame, float pitchRad, float hdgRad)
+        {
+            double cp = Math.Cos(pitchRad);
+            return Rotate(frame, new Vector3((float)(-cp * Math.Sin(hdgRad)), (float)Math.Sin(pitchRad),
+                (float)(-cp * Math.Cos(hdgRad))));
+        }
+
+        /// <summary>Stock's angles in <paramref name="to"/> of the view they give in <paramref name="from"/>.</summary>
+        internal static bool TryReframeAngles(Quaternion from, Quaternion to, ref float pitchRad, ref float hdgRad)
+        {
+            float p, h, dist;
+            if (!TryDecomposeOffset(to, ComposeDirection(from, pitchRad, hdgRad), out p, out h, out dist))
+                return false;
+            pitchRad = p;
+            hdgRad = h;
+            return true;
+        }
+
         /// <summary>
         /// The frame stock reads next for camera mode <paramref name="mode"/> on an active vessel
         /// whose AUTO mode is <paramref name="autoModeForActive"/> (decompiled 1.12.5
@@ -117,6 +136,21 @@ namespace Parsek
             if (radarAltitudeM > FreeNearGroundLeaveM)
                 return false;
             return wasNearGround;
+        }
+
+        /// <summary>
+        /// The height above the ground <see cref="IsNearGroundForFree"/> reads in a far watch.
+        /// Stock's radar altitude of the drone is the live reading near the ground, but under very
+        /// high warp the drone and the body are a tick apart and it swings by hundreds of km (V's
+        /// Steam rewatch 2026-12-15, leaving Kerbin for Eve at 20,000x and up: -245 km, +120 km,
+        /// -280 km on successive frames), so Free flipped frames every frame and the view with it.
+        /// A ghost whose own recorded altitude clears the body's highest terrain by the leave
+        /// height is not near the ground whatever the radar says.
+        /// </summary>
+        internal static double HeightForFree(double radarAltitudeM, double ghostAltitudeM, double maxTerrainM)
+        {
+            double clear = ghostAltitudeM - (maxTerrainM > 0.0 ? maxTerrainM : 0.0);
+            return clear > FreeNearGroundLeaveM && !double.IsInfinity(clear) ? clear : radarAltitudeM;
         }
 
         /// <summary>
@@ -198,33 +232,57 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The bearing (degrees from north toward east) of <paramref name="horizonDir"/>, a
-        /// direction in the horizon basis of <see cref="ToHorizon"/>; false when it has no
-        /// horizontal part.
+        /// Degrees the held camera may turn from its last set point before the still check logs
+        /// it (7.7): stock's own frame-to-frame float noise stays far under it.
         /// </summary>
-        internal static bool TryHorizonBearingDeg(Vector3 horizonDir, out float bearingDeg)
+        internal const float StillDriftDeg = 1f;
+
+        /// <summary>
+        /// The still check's test: a heading turn of more than <see cref="StillDriftDeg"/>, or the
+        /// pitch lowered by more than that. A raised pitch alone is not drift: stock's
+        /// <c>FlightCamera.UpdateCameraTransform</c> raises <c>camPitch</c> by itself to keep the
+        /// camera above the terrain or the sea.
+        /// </summary>
+        internal static bool IsStillDrift(float dPitchDeg, float dHdgDeg)
         {
-            bearingDeg = 0f;
-            double hl = Math.Sqrt((double)horizonDir.x * horizonDir.x + (double)horizonDir.z * horizonDir.z);
-            if (!(hl > 1e-6) || double.IsInfinity(hl))
+            if (float.IsNaN(dPitchDeg) || float.IsNaN(dHdgDeg))
                 return false;
-            bearingDeg = (float)(Math.Atan2(horizonDir.x, horizonDir.z) * 180.0 / Math.PI);
-            return true;
+            return dPitchDeg < -StillDriftDeg || Math.Abs(dHdgDeg) > StillDriftDeg;
         }
 
         /// <summary>
-        /// HorizonLocked in a far watch (7.7, owner 2026-12-13): the camera turns with the ghost's
-        /// direction of travel. Stock's camHdg in the held surface-north frame is a bearing from
-        /// north toward east, so the travel bearing's turn since the last frame (wrapped to
-        /// +-180 degrees) is added to it; the player's own turn stays in it.
+        /// The still check's set point (7.7): no reference yet, the SOI turn, the hold's start
+        /// carry, a mode ease under way (each of its frames writes the angles on purpose), the
+        /// player's camera input this frame or the last (stock's camera applies a frame's mouse
+        /// after this check reads it), a write Parsek made this frame or the last, or a new target or
+        /// mode. Once an ease ends nothing of it is left: the next move with none of these is drift.
         /// </summary>
-        internal static float FollowTravelHeadingRad(float camHdgRad, float lastBearingDeg, float bearingDeg)
+        internal static bool IsStillCheckSetPoint(bool refValid, bool soiTurn, bool holdStartCarry,
+            bool modeEaseActive, bool playerInput, int frame, int setPointFrame, bool targetOrModeChanged)
         {
-            double d = bearingDeg - lastBearingDeg;
-            d -= 360.0 * Math.Round(d / 360.0);
-            if (double.IsNaN(d) || double.IsInfinity(d))
-                return camHdgRad;
-            return (float)(camHdgRad + d * Math.PI / 180.0);
+            return !refValid || soiTurn || holdStartCarry || modeEaseActive || playerInput
+                || frame - setPointFrame <= 1
+                || targetOrModeChanged;
+        }
+
+        /// <summary>A set point frame no frame is within one frame of: no grace left.</summary>
+        internal const int NoSetPointFrame = -10;
+
+        /// <summary>
+        /// The set point frame after a mode ease stops. A stop for a turn something else wrote
+        /// (<c>moved</c>) is not a set point: the ease marked the frame before as one, and the
+        /// still check runs in the same frame right after the stop, so without this it would take
+        /// the moved view as its new reference within the one-frame grace and never log the move.
+        /// The grace is cleared, so the still check measures from the ease's last write (its
+        /// reference from that frame) and logs the turn. A set point marked this very frame by
+        /// another write stays one; every other stop keeps the grace (its cause is its own set
+        /// point or ends the check).
+        /// </summary>
+        internal static int SetPointFrameAfterModeEaseStop(bool movedByOther, int setPointFrame, int frame)
+        {
+            if (movedByOther && setPointFrame < frame)
+                return NoSetPointFrame;
+            return setPointFrame;
         }
 
         /// <summary>Elevation above the ghost's horizon the camera turns to when the ghost enters a new SOI.</summary>

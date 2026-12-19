@@ -29,6 +29,7 @@ namespace Parsek.Rendering
         private readonly Func<string, CelestialBody> bodyLookup;
         private readonly Func<TrajectoryPoint, Vector3d> absoluteWorldPosition;
         private readonly Func<TrajectoryPoint, Quaternion> bodyWorldRotation;
+        private readonly CoastArcBodyLookup coastArcBodies;
 
         public ProductionAnchorWorldFrameResolver()
             : this(ResolveBody, null, null)
@@ -43,6 +44,7 @@ namespace Parsek.Rendering
             this.bodyLookup = bodyLookup ?? ResolveBody;
             this.absoluteWorldPosition = absoluteWorldPosition ?? ResolveAbsoluteWorldPositionFrom(this.bodyLookup);
             this.bodyWorldRotation = bodyWorldRotation ?? ResolveBodyWorldRotationFrom(this.bodyLookup);
+            coastArcBodies = TryReadCoastArcBody;
         }
 
         public bool TryResolveRelativeBoundaryWorldPos(
@@ -376,12 +378,27 @@ namespace Parsek.Rendering
             if (string.IsNullOrEmpty(bodyName)) return null;
             try
             {
-                return FlightGlobals.Bodies?.Find(b => b != null && b.bodyName == bodyName);
+                // Runs several times per anchor resolve, every frame: a plain loop, no predicate closure.
+                List<CelestialBody> bodies = FlightGlobals.Bodies;
+                for (int i = 0; bodies != null && i < bodies.Count; i++)
+                {
+                    CelestialBody candidate = bodies[i];
+                    if (candidate != null && candidate.bodyName == bodyName)
+                        return candidate;
+                }
+                return null;
             }
             catch
             {
                 return null;
             }
+        }
+
+        private bool TryReadCoastArcBody(string bodyName, out CoastArcBody coastBody)
+        {
+            CelestialBody body = bodyLookup(bodyName);
+            coastBody = body == null ? default(CoastArcBody) : ParsekFlight.ReadCoastArcBody(body);
+            return body != null;
         }
 
         private bool TryBuildRelativeAnchorResolverContext(
@@ -404,7 +421,8 @@ namespace Parsek.Rendering
                 absoluteWorldPositionResolver: absoluteWorldPosition,
                 bodyWorldRotationResolver: bodyWorldRotation,
                 orbitalCheckpointPoseResolver: TryResolveOrbitalAnchorPoseAtBoundaryInstant,
-                tryResolveLiveAnchorTransform: ParsekFlight.TryGetLiveAnchorTransformDelegate());
+                tryResolveLiveAnchorTransform: ParsekFlight.TryGetLiveAnchorTransformDelegate(),
+                coastArcBodies: coastArcBodies);
             return true;
         }
 

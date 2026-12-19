@@ -41,7 +41,24 @@ namespace Parsek.Tests
             return Regex.Replace(src, @"//[^\n]*", " ");
         }
 
+        private static readonly object sourcesLock = new object();
+        private static Dictionary<string, string> sourcesCache;
+
+        /// <summary>
+        /// The normalized mod source, read and normalized once per test process (the tree
+        /// does not change under a test run); each caller gets its own dictionary.
+        /// </summary>
         private static Dictionary<string, string> AllSources()
+        {
+            lock (sourcesLock)
+            {
+                if (sourcesCache == null)
+                    sourcesCache = ReadAllSources();
+                return new Dictionary<string, string>(sourcesCache, StringComparer.Ordinal);
+            }
+        }
+
+        private static Dictionary<string, string> ReadAllSources()
         {
             var root = SourceRoot();
             var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -50,7 +67,7 @@ namespace Parsek.Tests
                 string rel = f.Substring(root.Length + 1).Replace('\\', '/');
                 if (rel.StartsWith("bin/", StringComparison.Ordinal) || rel.StartsWith("obj/", StringComparison.Ordinal))
                     continue;
-                result[rel] = Normalize(File.ReadAllText(f));
+                result[rel] = Normalize(SourceTextCache.ReadAllText(f));
             }
             Assert.True(result.Count > 100, "source walk found only " + result.Count + " files");
             return result;

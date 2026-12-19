@@ -248,6 +248,45 @@ namespace Parsek
                 $"title='{BuildWindowTitle(title)}'");
         }
 
+        // ------------------------- the window layout memory -------------------------
+
+        /// <summary>What this window shows, for the layout a hide remembers.</summary>
+        internal WindowLayoutTarget CaptureLayoutTarget()
+        {
+            return new WindowLayoutTarget
+            {
+                Kind = mode == TargetMode.None ? null : mode.ToString(),
+                TargetId = targetId,
+                MissionId = missionId,
+                Title = title,
+            };
+        }
+
+        /// <summary>
+        /// Opens the window again on a remembered target (a show after a hide): raised as it is
+        /// when it still shows that target, opened on it again when it does not (a new
+        /// scene's window), left closed when the mission or route is gone. Null when it
+        /// opened, else the reason.
+        /// </summary>
+        internal string ReopenFromLayout(WindowLayoutTarget remembered)
+        {
+            bool exists = false;
+            if (remembered.Kind == TargetMode.Route.ToString())
+                exists = !string.IsNullOrEmpty(remembered.TargetId)
+                    && Logistics.RouteStore.TryGetRoute(remembered.TargetId, out Logistics.Route live) && live != null;
+            else if (remembered.Kind == TargetMode.Mission.ToString())
+                exists = FindTree(remembered.TargetId) != null;
+            return ParsekWindowLayout.ApplyReopen(remembered, CaptureLayoutTarget(), exists,
+                () => isOpen = true,
+                () =>
+                {
+                    if (remembered.Kind == TargetMode.Route.ToString())
+                        OpenForRoute(remembered.TargetId, remembered.Title);
+                    else
+                        OpenForMission(remembered.TargetId, remembered.MissionId, remembered.Title);
+                });
+        }
+
         // ------------------------- the GUI state gallery seam -------------------------
         //
         // A mocked step list carries no target (targetId null), and the only invalidation

@@ -328,13 +328,18 @@ namespace Parsek.Tests
             string save = MakeFolder("e8", 6, 128, old);
             string root = Path.Combine(tempDir, "Rewatch");
             string point = Path.Combine(root, "e8");
-            Assert.Null(RewatchReturnPoint.Prepare(save, point, NewMarker("e8", "crashed", DateTime.UtcNow.AddMinutes(-1)), null));
+            RewatchMarker entry = NewMarker("e8", "crashed", DateTime.UtcNow.AddMinutes(-1));
+            Assert.Null(RewatchReturnPoint.Prepare(save, point, entry, null));
             File.Delete(Copy(point, 1));
             Rewrite(Rec(save, 1));
             Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
-            Assert.True(File.Exists(Path.Combine(point, RewatchReturnPoint.MarkerFileName)));
+            // Final like every skip (6.4).
+            string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("e8", entry.StartedUtcTicks));
+            Assert.Equal(RewatchMarkerPhase.Skipped, RewatchReturnPoint.ReadMarker(kept).Phase);
+            Assert.True(File.Exists(Copy(kept, 2)));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("recovery: folder=e8 compare failed")
                 && l.Contains("the copy is kept and nothing is restored"));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=e8 reason=copy-damaged recorded=marker"));
         }
 
         // ------------------------------------------------------------------ the preparing message (5.2)
@@ -389,6 +394,64 @@ namespace Parsek.Tests
             Assert.Empty(screenMessages);
             Assert.Equal(attempts + 1, RewatchSession.StartAttempts);
             Assert.Contains(logLines, l => l.Contains("start from the Missions window refused reason=no-launch-save"));
+        }
+
+        // catches: the Parsek windows standing frozen on screen through the rewatch's save and
+        // load (owner 2026-12-14): the press hides them, remembering the layout, on the tick
+        // that puts up the preparing message, before the start.
+        [Fact]
+        public void Press_HidesTheParsekWindowsWithTheMessage_AndARefusedStartShowsThemAgain()
+        {
+            var calls = new List<string>();
+            var host = new object();
+            ParsekWindowsHost.Register(host, v => { calls.Add("hide-" + v); return true; },
+                v => { calls.Add("show-" + v); return true; });
+            try
+            {
+                var started = new List<string>();
+                RewatchSession.EntryVerdictForTesting = t => default(RewatchEntryVerdict);
+                RewatchSession.StartForTesting = t => { started.Add(t); calls.Add("start"); return false; };
+                RewatchSession.RequestStart("t3");
+                RewatchSession.Tick();
+                Assert.Equal(new[] { "hide-rewatch" }, calls.ToArray());
+                RewatchSession.Tick();
+                RewatchSession.Tick();
+                // The start never left the Space Center: the windows come back.
+                Assert.Equal(new[] { "hide-rewatch", "start", "show-rewatch-refused" }, calls.ToArray());
+
+                calls.Clear();
+                RewatchSession.StartForTesting = t => { calls.Add("start"); return true; };
+                RewatchSession.RequestStart("t4");
+                for (int i = 0; i < 4; i++)
+                    RewatchSession.Tick();
+                Assert.Equal(new[] { "hide-rewatch", "start" }, calls.ToArray());
+            }
+            finally
+            {
+                ParsekWindowsHost.Unregister(host);
+            }
+        }
+
+        [Fact]
+        public void Press_WithTheWindowsAlreadyHidden_ShowsNothingAfterARefusedStart()
+        {
+            var calls = new List<string>();
+            var host = new object();
+            ParsekWindowsHost.Register(host, v => { calls.Add("hide-" + v); return false; },
+                v => { calls.Add("show-" + v); return true; });
+            try
+            {
+                RewatchSession.EntryVerdictForTesting = t => default(RewatchEntryVerdict);
+                RewatchSession.StartForTesting = t => false;
+                RewatchSession.RequestStart("t5");
+                for (int i = 0; i < 4; i++)
+                    RewatchSession.Tick();
+                Assert.Equal(new[] { "hide-rewatch" }, calls.ToArray());
+            }
+            finally
+            {
+                ParsekWindowsHost.Unregister(host);
+            }
         }
 
         // ------------------------------------------------------------------ measurement

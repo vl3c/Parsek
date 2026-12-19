@@ -4784,6 +4784,134 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation"));
         }
 
+        // ---------- Strategy conversion legs of an unobserved award (REP-WINDOW-CONVERTER-LEG-OF-UNOBSERVED-MILESTONE) ----------
+        // Fundraising Campaign takes a share of every reputation award inside the award, so
+        // the recorder sees only the net change. When that net falls under the capture
+        // threshold the award's leg is left off the emitted side; its conversion debit must
+        // go with it (the 2026-12-18 Steam Jool 1 commit: store 5.6 vs emitted 5.0).
+
+        private static GameAction MakeNamedMilestoneRow(double ut, string id, float rep, string recordingId)
+        {
+            var row = MakeMilestoneRow(ut, rep, recordingId);
+            row.MilestoneId = id;
+            return row;
+        }
+
+        private static GameAction MakeConverterRepDebit(double ut, string milestoneId, float amount, string recordingId)
+        {
+            return new GameAction
+            {
+                UT = ut,
+                Type = GameActionType.ReputationPenalty,
+                RepPenaltySource = ReputationPenaltySource.StrategyConverter,
+                NominalPenalty = amount,
+                EffectiveRep = -amount,
+                RecordingId = recordingId,
+                ConversionCause = new ConversionCause
+                {
+                    Type = GameActionType.MilestoneAchievement,
+                    SourcePool = StockPool.Reputation,
+                    Key = milestoneId
+                }.Format()
+            };
+        }
+
+        [Fact]
+        public void Reconcile_ConverterDebitOfUnobservedMilestone_IsLeftOffWithIt_NoWarn()
+        {
+            Ledger.ResetForTesting();
+            try
+            {
+                // Flyby: 1.9 awarded, 0.5 converted, net +1.4 captured. Two science
+                // milestones: 0.95 awarded, 0.25 converted each, net 0.7 never captured.
+                Ledger.AddActions(new List<GameAction>
+                {
+                    MakeConverterRepDebit(150, "Jool/Flyby", 0.5f, "rec-j"),
+                    MakeConverterRepDebit(160, "Jool/Science", 0.25f, "rec-j"),
+                    MakeConverterRepDebit(170, "Tylo/Science", 0.25f, "rec-j"),
+                });
+                var events = new List<GameStateEvent>
+                {
+                    MakeRepChanged(150, 100, 101.4, "Progression", "rec-j")
+                };
+                var newActions = new List<GameAction>
+                {
+                    MakeNamedMilestoneRow(150, "Jool/Flyby", 1.9f, "rec-j"),
+                    MakeNamedMilestoneRow(160, "Jool/Science", 0.95f, "rec-j"),
+                    MakeNamedMilestoneRow(170, "Tylo/Science", 0.95f, "rec-j"),
+                };
+
+                LedgerOrchestrator.ReconcileEarningsWindow(events, newActions,
+                    startUT: 100, endUT: 200, recordingId: "rec-j");
+
+                Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (rep)"));
+                Assert.Contains(logLines, l =>
+                    l.Contains("ReconcileEarningsWindow: left 4 reputation leg(s)")
+                    && l.Contains("(strategy conversion legs of such awards: 2)"));
+            }
+            finally
+            {
+                Ledger.ResetForTesting();
+            }
+        }
+
+        [Fact]
+        public void Reconcile_ConverterDebitOfObservedMilestone_StaysCounted()
+        {
+            Ledger.ResetForTesting();
+            try
+            {
+                // The award was captured (net +1.4), so its debit pairs and stays; a missing
+                // store event for it still warns.
+                Ledger.AddAction(MakeConverterRepDebit(150, "Jool/Flyby", 0.5f, "rec-k"));
+                var newActions = new List<GameAction>
+                {
+                    MakeNamedMilestoneRow(150, "Jool/Flyby", 1.9f, "rec-k")
+                };
+
+                LedgerOrchestrator.ReconcileEarningsWindow(new List<GameStateEvent>(), newActions,
+                    startUT: 100, endUT: 200, recordingId: "rec-k");
+
+                Assert.Contains(logLines, l =>
+                    l.Contains("Earnings reconciliation (rep)")
+                    && l.Contains("ledger emitted delta=1.4"));
+            }
+            finally
+            {
+                Ledger.ResetForTesting();
+            }
+        }
+
+        [Fact]
+        public void IsConversionLegOfUnobservedCause_MatchesOnlyAReputationLegOfAListedCause()
+        {
+            var causes = new HashSet<string>(System.StringComparer.Ordinal)
+            {
+                "MilestoneAchievement|Jool/Science"
+            };
+            Assert.True(LedgerOrchestrator.IsConversionLegOfUnobservedCause(
+                MakeConverterRepDebit(160, "Jool/Science", 0.25f, "r"), causes));
+            Assert.False(LedgerOrchestrator.IsConversionLegOfUnobservedCause(
+                MakeConverterRepDebit(160, "Jool/Flyby", 0.25f, "r"), causes));
+            Assert.False(LedgerOrchestrator.IsConversionLegOfUnobservedCause(
+                MakeConverterRepDebit(160, "Jool/Science", 0.25f, "r"), null));
+
+            // A leg whose award paid in funds is not the unobserved reputation change.
+            var fundsSourced = MakeConverterRepDebit(160, "Jool/Science", 0.25f, "r");
+            fundsSourced.ConversionCause = new ConversionCause
+            {
+                Type = GameActionType.MilestoneAchievement,
+                SourcePool = StockPool.Funds,
+                Key = "Jool/Science"
+            }.Format();
+            Assert.False(LedgerOrchestrator.IsConversionLegOfUnobservedCause(fundsSourced, causes));
+
+            // A row with no cause is not a caused leg.
+            var plain = MakeConverterRepDebit(160, "Jool/Science", 0.25f, "r");
+            plain.ConversionCause = null;
+            Assert.False(LedgerOrchestrator.IsConversionLegOfUnobservedCause(plain, causes));
+        }
+
         [Fact]
         public void Reconcile_AboveThresholdMilestoneRep_NoStoreEvent_StillWarns()
         {

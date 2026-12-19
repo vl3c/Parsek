@@ -373,6 +373,192 @@ namespace Parsek.Tests
             Assert.False(UvLambert.Solve(double.NaN, r1, r2, 3600.0, true, out _, out _));  // NaN mu
         }
 
+        // ----- The bracketed fallback (docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md, step 1). -----
+        //
+        // SplitRuleV4.LambertCopy is the frozen 2026-12-05 copy of this solver, code-identical to the
+        // Newton-only solve the fallback was added behind, so it is the "before" these cells compare to.
+
+        private const double MuSunKsp = 1.1723328e18; // Kerbol, m^3/s^2
+
+        [Fact]
+        public void Solve_CurtisExample5_2_IsBitIdenticalToThePreFallbackSolve_AndTakesNewton()
+        {
+            var r1 = new Vector3d(5000.0, 10000.0, 2100.0);
+            var r2 = new Vector3d(-14600.0, 2500.0, 7000.0);
+            Assert.True(SplitRuleV4.LambertCopy.Solve(MuEarthKm, r1, r2, 3600.0, true, Vector3d.zero,
+                out Vector3d before1, out Vector3d before2));
+            Assert.True(UvLambert.Solve(MuEarthKm, r1, r2, 3600.0, true, Vector3d.zero,
+                out Vector3d v1, out Vector3d v2, out UvLambert.SolveRoute route));
+            Assert.Equal(UvLambert.SolveRoute.Newton, route);
+            AssertBitEqual(before1, v1);
+            AssertBitEqual(before2, v2);
+        }
+
+        [Fact]
+        public void Solve_WhereNewtonConverged_IsBitIdenticalToThePreFallbackSolve()
+        {
+            // Every solve the Newton-only solver finished on the single-revolution branch returns before
+            // the fallback runs, unchanged to the bit: short and long arcs, both handedness branches, with
+            // and without a plane normal. Otherwise the fallback only turns a former false into a true.
+            const double muSun = 1.327e20;
+            var r1 = new Vector3d(1.496e11, 0.0, 0.0);
+            int compared = 0, rescued = 0, offBranch = 0;
+            for (int aDeg = 10; aDeg < 360; aDeg += 20)
+            {
+                double a = aDeg * System.Math.PI / 180.0;
+                var r2 = new Vector3d(2.279e11 * System.Math.Cos(a), 2.279e11 * System.Math.Sin(a), 3.0e9);
+                foreach (double days in new[] { 60.0, 150.0, 260.0, 400.0, 700.0 })
+                {
+                    double tof = days * 86400.0;
+                    foreach (bool prograde in new[] { true, false })
+                    {
+                        foreach (Vector3d n in new[] { Vector3d.zero, new Vector3d(0.0, 0.0, 1.0) })
+                        {
+                            bool before = SplitRuleV4.LambertCopy.Solve(muSun, r1, r2, tof, prograde, n,
+                                out Vector3d b1, out Vector3d b2);
+                            bool now = UvLambert.Solve(muSun, r1, r2, tof, prograde, n,
+                                out Vector3d v1, out Vector3d v2, out UvLambert.SolveRoute route);
+                            if (before)
+                            {
+                                Assert.True(now, $"angle={aDeg} tof={days}d prograde={prograde}: was solved, now refused");
+                                if (route != UvLambert.SolveRoute.Newton)
+                                {
+                                    // The one deliberate difference: the Newton-only solve finished on a
+                                    // root past z = (2 pi)^2, a conic that goes once round its focus before
+                                    // reaching r2 (its period is shorter than the flight). That is off the
+                                    // single-revolution branch this solver promises, so it now counts as a
+                                    // Newton failure and the fallback returns the single-revolution conic.
+                                    Assert.Equal(UvLambert.SolveRoute.Bracketed, route);
+                                    double aBefore = 1.0 / (2.0 / r1.magnitude - b1.sqrMagnitude / muSun);
+                                    double periodBefore = 2.0 * System.Math.PI * System.Math.Sqrt(aBefore * aBefore * aBefore / muSun);
+                                    Assert.True(aBefore > 0.0 && periodBefore < tof,
+                                        $"angle={aDeg} tof={days}d prograde={prograde}: a Newton answer left for the fallback must be multi-revolution");
+                                    Assert.True((PropagateTwoBody(r1, v1, muSun, tof) - r2).magnitude < 1e-3 * r2.magnitude);
+                                    offBranch++;
+                                    continue;
+                                }
+                                Assert.Equal(UvLambert.SolveRoute.Newton, route);
+                                AssertBitEqual(b1, v1);
+                                AssertBitEqual(b2, v2);
+                                compared++;
+                            }
+                            else if (now)
+                            {
+                                Assert.Equal(UvLambert.SolveRoute.Bracketed, route);
+                                rescued++;
+                            }
+                        }
+                    }
+                }
+            }
+            Assert.True(compared >= 100, "compared " + compared.ToString(CultureInfo.InvariantCulture));
+            // Measured under mono: 12 of the sweep's Newton answers were multi-revolution, all at 700 days.
+            Assert.True(offBranch <= 16, "off-branch Newton answers " + offBranch.ToString(CultureInfo.InvariantCulture));
+            Assert.True(rescued >= 1, "the sweep must include arcs the fallback rescues; rescued " + rescued.ToString(CultureInfo.InvariantCulture));
+        }
+
+        [Fact]
+        public void Solve_LongWayArcs190To350Degrees_SolveAndRoundTripByPropagation()
+        {
+            // The arcs Newton from z = 0 can lose: swept angles over 180 degrees (A<0). Each has a
+            // single-revolution solution for any time above its minimum, and every one must now solve and
+            // reach r2 when propagated, whichever route produced it.
+            const double muSun = 1.327e20;
+            var r1 = new Vector3d(1.496e11, 0.0, 0.0);
+            int solved = 0, bracketed = 0;
+            for (int aDeg = 190; aDeg <= 350; aDeg += 20)
+            {
+                double a = aDeg * System.Math.PI / 180.0;
+                var r2 = new Vector3d(2.279e11 * System.Math.Cos(a), 2.279e11 * System.Math.Sin(a), 2.0e9);
+                foreach (double days in new[] { 300.0, 450.0, 600.0, 800.0 })
+                {
+                    double tof = days * 86400.0;
+                    Assert.True(UvLambert.Solve(muSun, r1, r2, tof, true, new Vector3d(0.0, 0.0, 1.0),
+                            out Vector3d v1, out _, out UvLambert.SolveRoute route),
+                        $"angle={aDeg}deg tof={days}d: a single-revolution solution exists and must be found");
+                    double miss = (PropagateTwoBody(r1, v1, muSun, tof) - r2).magnitude;
+                    Assert.True(miss < 1e-3 * r2.magnitude,
+                        $"angle={aDeg}deg tof={days}d route={route}: miss={E3(miss)} of {E3(r2.magnitude)}");
+                    solved++;
+                    if (route == UvLambert.SolveRoute.Bracketed) bracketed++;
+                }
+            }
+            Assert.Equal(36, solved);
+            Assert.True(bracketed >= 1, "no long-way arc needed the fallback; the cell no longer exercises it");
+        }
+
+        // Lane V12A's Eeloo window (departure 54007648.196326263, recorded tof 41843983.835473977), the
+        // Sun-relative endpoints in the synthesizer's working frame (pole on +Y) from the stock elements,
+        // as ReaimEccentricWindowMeasurementTests builds them. The arc sweeps 242 degrees.
+        private static readonly Vector3d EelooLaneR1 = new Vector3d(-9176990411.1322937, 0.0, 10036857176.561996);
+        private static readonly Vector3d EelooLaneR2 = new Vector3d(72984459610.217621, -4731674163.5913849, 18663487307.12151);
+        private static readonly Vector3d EelooLaneNormal = new Vector3d(0.0, -126267726703497.72, 0.0);
+        private const double EelooLaneTof = 41843983.835473977;
+
+        [Fact]
+        public void Solve_EelooLaneWindow_NewtonAloneMostlyFails_TheSolveAlwaysReturnsTheGamesConic()
+        {
+            // On this window Newton's first step leaves the single-revolution range and whether it ever
+            // comes back depends on the last bits of the inputs (the game converged, the headless model
+            // does not). Measured on a family of the window's own inputs, nudged by parts in 1e12 of the
+            // tof: Newton finishes a small minority (8 of 101 under mono); the solve with its fallback
+            // finishes all of them, on the conic V12A's tilt and geometry lines printed (sma
+            // 47537901349.02877, ecc 0.7529, inc 4.0725).
+            int total = 0, newton = 0;
+            for (int i = -50; i <= 50; i++)
+            {
+                double tof = EelooLaneTof * (1.0 + i * 1e-12);
+                Assert.True(UvLambert.Solve(MuSunKsp, EelooLaneR1, EelooLaneR2, tof, true, EelooLaneNormal,
+                        out Vector3d v1, out _, out UvLambert.SolveRoute route),
+                    "nudge " + i.ToString(CultureInfo.InvariantCulture) + ": the solve must not fail");
+                total++;
+                if (route == UvLambert.SolveRoute.Newton) newton++;
+
+                Elements(EelooLaneR1, v1, MuSunKsp, out double sma, out double ecc, out double incDeg);
+                Assert.InRange(sma / 47537901349.02877, 0.99999, 1.00001);
+                Assert.InRange(ecc, 0.75285, 0.75295);
+                Assert.InRange(incDeg, 4.0724, 4.0726);
+            }
+            Assert.True(newton * 2 < total,
+                $"Newton alone finished {newton} of {total}: the window no longer exercises the fallback");
+        }
+
+        [Fact]
+        public void Solve_CollinearAndBadInput_StillFailClosedWithNoRoute()
+        {
+            var r1 = new Vector3d(7000.0, 0.0, 0.0);
+            var normal = new Vector3d(0.0, 0.0, 1.0);
+            Assert.False(UvLambert.Solve(MuEarthKm, r1, new Vector3d(-8000.0, 0.0, 0.0), 3600.0, true, normal,
+                out _, out _, out UvLambert.SolveRoute r180));
+            Assert.Equal(UvLambert.SolveRoute.None, r180);
+            Assert.False(UvLambert.Solve(MuEarthKm, r1, new Vector3d(8000.0, 0.0, 0.0), 3600.0, true, normal,
+                out _, out _, out UvLambert.SolveRoute r0));
+            Assert.Equal(UvLambert.SolveRoute.None, r0);
+            var r2 = new Vector3d(0.0, 8000.0, 0.0);
+            Assert.False(UvLambert.Solve(MuEarthKm, r1, r2, -1.0, true, normal, out _, out _, out _));
+            Assert.False(UvLambert.Solve(MuEarthKm, r1, r2, double.NaN, true, normal, out _, out _, out _));
+            Assert.False(UvLambert.Solve(-1.0, r1, r2, 3600.0, true, normal, out _, out _, out _));
+            Assert.False(UvLambert.Solve(MuEarthKm, Vector3d.zero, r2, 3600.0, true, normal, out _, out _, out _));
+        }
+
+        private static void AssertBitEqual(Vector3d expected, Vector3d actual)
+        {
+            Assert.Equal(System.BitConverter.DoubleToInt64Bits(expected.x), System.BitConverter.DoubleToInt64Bits(actual.x));
+            Assert.Equal(System.BitConverter.DoubleToInt64Bits(expected.y), System.BitConverter.DoubleToInt64Bits(actual.y));
+            Assert.Equal(System.BitConverter.DoubleToInt64Bits(expected.z), System.BitConverter.DoubleToInt64Bits(actual.z));
+        }
+
+        // Two-body elements from a state, pole on +Y (the synthesizer's working frame).
+        private static void Elements(Vector3d r, Vector3d v, double mu, out double sma, out double ecc, out double incDeg)
+        {
+            double rm = r.magnitude, v2 = v.sqrMagnitude;
+            sma = 1.0 / (2.0 / rm - v2 / mu);
+            Vector3d e = ((v2 - mu / rm) * r - Vector3d.Dot(r, v) * v) / mu;
+            ecc = e.magnitude;
+            Vector3d h = Vector3d.Cross(r, v);
+            incDeg = System.Math.Acos(System.Math.Abs(h.y) / h.magnitude) * 180.0 / System.Math.PI;
+        }
+
         [Theory]
         [InlineData(0.0, 0.5)]
         [InlineData(1.5, 0.44054)]  // C(1.5) = (1-cos(sqrt 1.5))/1.5

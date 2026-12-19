@@ -274,6 +274,16 @@ load never holds: memory's stores were never reset. The committed-tree guard
 (`PreserveRecordingStateIfLoadFault`) is not reached while held and stays as the fallback when
 no hold can arm (no save folder).
 
+The same hold has a third kind, `BackupFolder` (owner ruling 2026-12-18): a load that starts a
+save session in a folder holding the pre-Parsek backup sentinel `parsek_backup_source.txt`, of a
+save whose own `ParsekScenario` node holds no Parsek data (`PreParsekBackup.IsPopulatedParsekScenarioNode`,
+`ParsekScenario.DecideBackupFolderHold`), holds it before the game-mode gate
+(`ParsekScenario.TryEnterBackupFolderHold`), so no store loads, the node is written back as loaded
+and one settled-scene message says the backup stays as it was. A save in such a folder that already
+holds Parsek data is no longer the backup as taken: it loads normally, with one Info line
+(`Backup folder loads normally: ...`). A load from the main menu clears the hold and checks again
+(`docs/parsek-game-actions-and-resources-recorder-design.md` 4.6).
+
 A pure inventory gate (xUnit) lists every `static` field in `RecordingStore`, `GameStateStore`,
 `MilestoneStore`, `GameStateRecorder`, `LedgerOrchestrator`, `KspStatePatcher`,
 `ParsekScenario`, `InertRecordingTrees`, `RewindContext`, `RewindInvokeContext` and `RouteRunPrompt` by reflection and requires each to be either reset by the helper (proved by a
@@ -380,8 +390,22 @@ which read committed trees only, still hold back the vessels the session claims 
   `LoadExternalFiles`' reads: `GameStateStore.LoadEventFile`, `LoadBaselines`,
   `MilestoneStore.LoadMilestoneFile`, `LedgerOrchestrator.OnLoad` -> `Ledger.LoadFromFile`), with
   the same version and schema-generation gates the file readers apply. A save without the node
-  (written by an older build, or a fixture built by a tool) falls back to the files, which is
-  today's behavior.
+  falls back to the files only when its own Parsek node carries data (written by an older build,
+  or a fixture built by a tool), which is today's behavior there.
+- **A save with no Parsek data starts fresh** (owner ruling 2026-12-18). A save whose Parsek
+  node is missing or is the empty one KSP injects (name and scene only, the predicate
+  `PreParsekBackup.IsPopulatedParsekScenarioNode` the backup and the settings layer read) was
+  written before Parsek ran in it: an F5 or named save from before the install, or KSP's own
+  backup of one. Its cold load reads nothing from the folder's `Parsek/GameState` files, which
+  describe the latest save Parsek wrote in the folder, never this one: the ledger starts empty
+  (seeded from the save's own pools at the first recalculation, progress seed included), with no
+  events, milestones, baselines or pending science, as on a first install from that save
+  (`ParsekScenario.DecideColdGameStateSource` -> `FreshStart`; one
+  `[LoadPolicy] Cold load starts Parsek fresh: reason=save-has-no-parsek-data` Info line naming
+  whether the folder holds a `Parsek/` folder). Committed recordings, rewind points and every
+  other store already come from the save's node, so they are empty too. The pre-Parsek backup
+  does not run (the folder's `Parsek/` folder is a footprint, reason `already-parsek-footprint`
+  or `marker-present`). What this leaves on disk is in section 6, item 16.
 - **The files stay.** `Parsek/GameState/*` are still written at every `OnSave` as a mirror of the
   latest save, for the offline analyzer, the harness parsers and the fixture builders that read
   them. Nothing in the mod reads them when the node exists.
@@ -672,7 +696,7 @@ Every row reads the save; the right column names the reader.
 | Committed trees, recordings, metadata | save `RECORDING_TREE` nodes, `LoadRecordingTrees` |
 | Recording bulk data | the hashed versions the save names (4.4) |
 | Active and pending tree (resumed flight) | save, `TryRestoreActiveTreeNode(Cold)` / `TryRestorePendingTreeNode`; its sidecars are the F5 versions, so the resume trim has nothing after the save to cut |
-| Ledger rows, progress seed, retired route cargo | `GAME_STATE/LEDGER` |
+| Ledger rows, progress seed, retired route cargo | `GAME_STATE/LEDGER`; for a save with no Parsek data none (empty, seeded from the save's pools; 4.3) |
 | Game-state events, contract snapshots, science subjects | `GAME_STATE/PARSEK_GAME_STATE` |
 | Milestones and their replay indices | `GAME_STATE/PARSEK_MILESTONES` + `MILESTONE_STATE` |
 | Baselines | `GAME_STATE/BASELINES` |
@@ -764,9 +788,10 @@ today. The auto-commit of the stashed flight runs as today.
    design (#866 filter); memory's attempt is dropped by the reset. When the save itself was
    written inside an attempt, the cold restore re-arms that attempt and brings back its
    held-back events (4.3, V8 outcome).
-7. **A save written by an older build.** No `GAME_STATE` node: files fallback. No hashes: epoch
-   rule. No `saveStamp`: the canary stays silent. Behavior equals today's cold load, except that
-   the collection now keeps files other saves reference.
+7. **A save written by an older build.** No `GAME_STATE` node in a Parsek node that carries
+   data: files fallback. No hashes: epoch rule. No `saveStamp`: the canary stays silent.
+   Behavior equals today's cold load, except that the collection now keeps files other saves
+   reference. A save with no Parsek data at all is not this case: it starts fresh (4.3, item 16).
 8. **A save loaded by an older build after this one wrote it.** Unknown keys and the
    `GAME_STATE` node are ignored; heads are current. Old behavior.
 9. **External deletion** of a retained version or a head the save names: the recording fails to
@@ -797,6 +822,34 @@ today. The auto-commit of the stashed flight runs as today.
     between): only the head that a save might reference needs retaining, but the design retains
     every replaced head; collection removes the unreferenced ones.
 14. **Same bytes rewritten** (a byte-identical sidecar write): hash equal, nothing retained.
+15. **A save loaded after Parsek was uninstalled for a while.** Tech researched in the gap has
+    no `ScienceSpending` row and is in no baseline captured before the gap, so the cold load's
+    current-UT walk (tech cutoff at the load clock) leaves it out of the tech target set. The
+    loaded save is the authority for it: `PatchTechTree` keeps a node that is researched in the
+    loaded save (a real proto node) and that no ledger row of any state names
+    (`KspStatePatcher.ResolveTechRelockOutcome`, outcome `KeptUnclaimed`), with its purchased
+    parts. A node any row names keeps its old decision, so a rewind past the row still re-locks
+    it. Per-experiment science and facility levels bought before the install are kept by the
+    subject seed and the install-level default (game actions design 4.5, 10.5).
+16. **A save with no Parsek data in a folder that has Parsek data** (an F5 or named save from
+    before the install, KSP's `Backup/` copy of one). The cold load starts Parsek fresh (4.3).
+    The folder's files are left alone by this load, measured against every deleter on the cold
+    path: the file collector keeps anything any `*.sfs` or `Backup/*.sfs` in the folder names, so
+    the recordings and rewind point files the later saves name stay; with no save and no memory
+    naming any recording it refuses to run at all (`zero-known-ids`); a file it does judge
+    unnamed waits 14 days in `_quarantine` and comes back when a save names it again. The rewind
+    point reaper works on the loaded save's own list (empty here) and never deletes a file. The
+    quit-without-saving reap deletes only the files of a flight this same folder's stash dropped.
+    None of these depend on the fresh start: the same save loaded before it read the files into
+    the ledger, never recordings into memory. What the fresh game's first `OnSave` writes is the
+    same as for any save: the save gets its own `GAME_STATE`, and the `Parsek/GameState` mirror
+    files are rewritten as the mirror of that latest save, as every `OnSave` does. Nothing later
+    needs the old mirror: every save a current build writes (persistent, F5, rewind points,
+    rewind saves, the career start snapshot) carries its own `GAME_STATE` and never reads the
+    files; only a save an older build wrote reads them, and those files were already the latest
+    save's, never per save, before this design. Accepted cost, unchanged by this rule: when the
+    player keeps playing the fresh game and overwrites the only saves that named the later
+    career's recordings, those files are collected like any unnamed file.
 
 ---
 

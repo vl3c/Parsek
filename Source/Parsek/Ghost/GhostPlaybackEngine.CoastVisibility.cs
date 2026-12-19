@@ -28,6 +28,7 @@ namespace Parsek
         /// <paramref name="playbackUT"/>? The engine's own rule: ghosts are suppressed in this
         /// view at this rate (<see cref="GhostPlaybackLogic.ShouldSuppressGhostsInView"/>), no
         /// watch exempts the index (<see cref="GhostPlaybackLogic.ClassifyWarpHideWatchExemption"/>),
+        /// it is not one of the few near ghosts kept up to 100x (<see cref="UpdateNearWarpKeep"/>),
         /// and the trajectory is not surface-stationary there
         /// (<see cref="GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp"/>).
         /// </summary>
@@ -37,6 +38,8 @@ namespace Parsek
                 return false;
             if (ClassifyWarpHideWatchExemptionFor(i, lastFrameProtectedIndex)
                 != GhostPlaybackLogic.WarpHideWatchExemption.None)
+                return false;
+            if (IsNearWarpKeptPastEnd(i))
                 return false;
             return GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(lastFrameWarpRate, traj, playbackUT);
         }

@@ -2,13 +2,19 @@ schema = 1
 id = "MRW-13-rewatch-warp-cap"
 # =====================================================================================
 # MISSION REWATCH, THE WATCH WARP CAP: WHILE THE WATCHED GHOST IS COMING OUT OF ITS ASCENT
-# A MANUAL WARP STOPS AT 1000x WITH STOCK'S KIND OF MESSAGE, THE SAME WARP RUNS FREE ONCE
+# A MANUAL WARP STOPS AT 100x (1000x UNTIL 2026-12-15) WITH STOCK'S KIND OF MESSAGE, THE SAME WARP RUNS FREE ONCE
 # THE GHOST IS IN ORBIT, AND A PROFILE JUMP INTO THE MINMUS LANDING PLANS ITS SLOWDOWN AROUND
 # THE CAP AND ARRIVES ON TIME.
 #
 # LIVE-PROVEN 2026-12-13: `2026-12-13_2053` PASS attempt 1 (235 s wall, c1-career copy lease, DLL e641f22a
 # from branch claude/project-thread-il5qn6 at ea3fe7402). RE-FLOWN GREEN `2026-12-13_2113` at 8abd777a2
 # (the next-piece look-ahead; DLL 99846feb).
+# CAP LOWERED TO 100x 2026-12-15 (owner, 17:24Z: 1000x is too fast for these cinematic stretches);
+# the pins read the granted rung as digits, so they hold at either cap. This copy (c1-career) runs
+# BetterTimeWarp's five-step ladder (1, 5, 25, 125, ...), which has no 100x step: at the strict
+# "at or under 100x" rule the cap granted 25x (`2026-12-15_1738` PASS, and the touchdown jump was
+# held by it, capHeld=3); the cap is the rung nearest 100x since, 125x here: `2026-12-15_1835` PASS
+# (265 s, DLL c407be85 at 0951893; granted=125x, the touchdown jump held, capHeld=2).
 # AUTHORED 2026-12-13 (todo WATCH-WARP-CAP, docs/dev/design-far-watch.md 8.6; owner requests
 # 2026-12-13 19:03Z - 19:12Z: cap watch / rewatch warp at 1000x while the ghost flies in an
 # atmosphere, is suborbital, drives or walks, and around docking, undocking, EVA exits and
@@ -24,17 +30,18 @@ id = "MRW-13-rewatch-warp-cap"
 # WHAT IT PROVES (design-far-watch.md 8.6):
 #   1. The cap's stretches are built from the watched recording (`stretches built`).
 #   2. Manual warp (the WarpToUT verb presses TimeWarp.SetRate the way the warp keys do, at up
-#      to 100000x, from 10 s before the circularization burn): the first request above 1000x
-#      is refused while the ghost is on its suborbital path (`refused a request ... granted=1000x`)
-#      and the message posts (`message posted text="Cannot warp faster than 1000x ..."`).
+#      to 100000x, from 10 s before the circularization burn): the first request above the cap
+#      (100x, the nearest rung: 125x on this copy's ladder) is refused while the ghost is on its
+#      suborbital path (`refused a request ... granted=125x`) and the message posts
+#      (`message posted text="Cannot warp faster than 125x ..."`).
 #   3. Once the burn has lifted the orbit out of the atmosphere the same warp runs at 10000x or
 #      more (`warptout progress ... rate=10000`; the `warptout rate` line prints the live rate
 #      before stock's ease, so it never shows the new rung): an orbit is never capped.
 #   4. A jump across the 5.9 day Minmus coast into the landing sees the descent ahead
 #      (`Jump ladder ... capInS=<seconds>`) and arrives under 1 s from its target, never
-#      cancelled by the cap. Its own slowdown toward the touchdown is already at or under the
-#      cap when the descent starts (first flight 2026-12-13_2022: 1000x at capInS=409.7,
-#      125x at capInS=0.0), so this jump is never HELD: the descent is too short for it.
+#      cancelled by the cap. At the 1000x cap its own slowdown toward the touchdown was already
+#      at or under the cap when the descent started (first flight 2026-12-13_2022: 1000x at
+#      capInS=409.7, 125x at capInS=0.0); at 100x the cap may hold a rung of it (`capHeld=`).
 #   5. `Rewatch op=stop` restores the folder; careerCompare clean.
 #
 # NOT PROVEN HERE: a jump HELD by the cap (`Jump held by the watch warp cap`, `capHeld=` above
@@ -60,7 +67,7 @@ id = "MRW-13-rewatch-warp-cap"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch watch warp cap on the owner's Minmus III lander (operator-local fixture minmus3-c1, c1-career): a manual warp started on the suborbital coast before the circularization burn is refused above 1000x with the stock-style message, then runs at 10000x or more in orbit; a Profile jump into the landing plans its slowdown around the descent and arrives under 1 s from target; op=stop restores the folder and careerCompare is clean."
+description = "Mission Rewatch watch warp cap on the owner's Minmus III lander (operator-local fixture minmus3-c1, c1-career): a manual warp started on the suborbital coast before the circularization burn is refused above 100x with the stock-style message, then runs at 10000x or more in orbit; a Profile jump into the landing plans its slowdown around the descent and arrives under 1 s from target; op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-13", "rewatch", "far-watch", "watch-mode", "minmus", "career", "save-compare",
         "warp-rails", "operator-local-fixture", "mission-profile", "flown"]
@@ -88,7 +95,7 @@ steps = [
   # A manual warp at up to 100000x toward the Minmus SOI entry: capped until the burn lifts
   # the orbit, then free.
   { cmd = "WarpToUT",   args = { ut = "655700", maxRate = "100000" },                label = "w1",  expect = "OK", budget = 300 },
-  # Into the landing: the jump slows to 1000x for the descent.
+  # Into the landing: the jump slows to the cap (100x) for the descent.
   { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374.12" }, label = "j2", expect = "OK", budget = 240 },
   { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${j2.ut+5}", maxRate = "1" },                                 expect = "OK", budget = 60 },
@@ -118,7 +125,7 @@ required = [
   # The cap's stretches, built from the watched recording.
   "\\[WatchWarpCap\\] watch warp cap stretches built rec=[0-9a-f]+ vessel=\"[^\"\\n]*\" stretches=[1-9][0-9]* ",
   "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762\\.44 [^\\n]*errS=-?0\\.[0-9]+ ",
-  # The manual warp on the suborbital coast: refused above the cap rung (1000x on the stock ladder), with the message.
+  # The manual warp on the suborbital coast: refused above the cap rung (100x on the stock ladder, 125x on this copy's), with the message.
   "\\[WatchWarpCap\\] watch warp cap refused a request requested=[0-9]{5,}x granted=[0-9]{1,4}x message=True rec=[0-9a-f]+ now=Suborbital ",
   "\\[WatchWarpCap\\] watch warp cap message posted text=\"Cannot warp faster than [0-9]{1,4}x while [^\"\\n]+ is on a suborbital path\" ",
   "\\[TestCommands\\] warptout rate requested=[0-9]+ applied=[0-9]+ rate=[0-9]{1,4}(\\.[0-9]+)? [^\\n]*clamped=true",

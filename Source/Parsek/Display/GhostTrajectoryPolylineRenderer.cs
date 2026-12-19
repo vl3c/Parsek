@@ -883,7 +883,11 @@ namespace Parsek.Display
             string id = rec.RecordingId;
             if (string.IsNullOrEmpty(id)) return;
 
-            long hash = ComputeContentHash(rec);
+            // A coast bridge that appears after the first build (its body resolved later)
+            // changes the legs, so its count joins the hash.
+            List<OrbitSegment> coastBridges = CoastBridgePlayback.Bridges(rec);
+            long hash = ComputeContentHash(rec)
+                ^ ((long)(coastBridges != null ? coastBridges.Count : 0) << 48);
             if (polylineCache.TryGetValue(id, out var existing)
                 && existing.contentHash == hash)
             {
@@ -2251,11 +2255,11 @@ namespace Parsek.Display
                                     recordingIndex, currentUT, secondaryHeadUT, committed, loopUnits),
                             });
                             ParsekLog.VerboseRateLimited(DriverTag,
-                                "polyline-boundary-secondary." + rec.RecordingId,
-                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "Polyline boundary-overlap second head: rec={0} secondaryHeadUT={1:F1} secondaryCycle={2} " +
-                                    "drewLeg={3} primaryLeg={4} secondaryPid={5}",
-                                    rec.RecordingId, secondaryHeadUT, secondaryHeadCycle, li, primaryDrawnLegIndex, secondaryGhostPid),
+                                $"polyline-boundary-secondary.{rec.RecordingId}",
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                $"Polyline boundary-overlap second head: rec={rec.RecordingId} secondaryHeadUT={secondaryHeadUT:F1} " +
+                                $"secondaryCycle={secondaryHeadCycle} drewLeg={li} primaryLeg={primaryDrawnLegIndex} " +
+                                $"secondaryPid={secondaryGhostPid}",
                                 2.0);
 
                             // SEAM-RENDER OBSERVABILITY 3 (docs/dev/design-reaim-launch-hold-seam.md): the
@@ -2300,58 +2304,32 @@ namespace Parsek.Display
                         // (e.g. the escape-burn leg, ~100s span) the icon dwells on, drawn far from the
                         // inertial loiter/hyperbolic orbits, is the body-fixed-vs-inertial loop-shift
                         // rotation: compare lon0/lonN here to the probe's lonOrbit* for the same ghost.
-                        // Built lazily: the two LegPointBodyRelLonDeg (=GetWorldSurfacePosition) calls run
-                        // only when one of the two logs below actually emits (rate-limit elapsed / change),
-                        // not every frame for a multi-leg recording.
-                        int activeLegCaptured = activeLeg;
-                        var setCaptured = set;
-                        GameScenes sceneCaptured = scene;
-                        Func<string> activeLegInfoFactory = () =>
-                        {
-                            if (activeLegCaptured < 0) return "activeLeg=none";
-                            var al = setCaptured.legs[activeLegCaptured];
-                            int mAl = al.PointCount;
-                            CelestialBody alBody = ResolveBodyByName(sceneCaptured, al.bodyName);
-                            if (alBody != null && mAl >= 1)
-                                return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "DRAWN-leg{0}=[{1:F1},{2:F1}] span={3:F0}s body={4} pts={5} lon0={6:F1} lonN={7:F1} alt0={8:F0} altN={9:F0}",
-                                    activeLegCaptured, al.startUT, al.endUT, al.endUT - al.startUT, al.bodyName ?? "(null)", mAl,
-                                    LegPointBodyRelLonDeg(alBody, al.lats[0], al.lons[0], al.alts[0]),
-                                    LegPointBodyRelLonDeg(alBody, al.lats[mAl - 1], al.lons[mAl - 1], al.alts[mAl - 1]),
-                                    al.alts[0], al.alts[mAl - 1]);
-                            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "DRAWN-leg{0}=[{1:F1},{2:F1}] span={3:F0}s body={4} pts={5} (no body/pts)",
-                                activeLegCaptured, al.startUT, al.endUT, al.endUT - al.startUT, al.bodyName ?? "(null)", mAl);
-                        };
-
-                        bool anyDrawnCaptured = anyDrawn;
-                        double headUtCaptured = headUT;
-                        ParsekLog.VerboseRateLimited(DriverTag, "polyline.head." + rec.RecordingId,
-                            () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Polyline head: rec={0} legs={1} headUT={2:F1} activeLeg={3} drawn={4} {5} " +
-                                "firstLeg=[{6:F1},{7:F1}] lastLeg=[{8:F1},{9:F1}] body0={10} bodyN={11}",
-                                rec.RecordingId, setCaptured.legs.Length, headUtCaptured, activeLegCaptured, anyDrawnCaptured, activeLegInfoFactory(),
-                                setCaptured.legs[0].startUT, setCaptured.legs[0].endUT,
-                                setCaptured.legs[setCaptured.legs.Length - 1].startUT, setCaptured.legs[setCaptured.legs.Length - 1].endUT,
-                                setCaptured.legs[0].bodyName ?? "(null)", setCaptured.legs[setCaptured.legs.Length - 1].bodyName ?? "(null)"),
+                        // DescribeActiveLeg sits in a message hole: its two LegPointBodyRelLonDeg
+                        // (=GetWorldSurfacePosition) calls run only when one of the two logs below
+                        // actually emits (rate-limit elapsed / change), not every frame for a
+                        // multi-leg recording.
+                        ParsekLog.VerboseRateLimited(DriverTag, $"polyline.head.{rec.RecordingId}",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            $"Polyline head: rec={rec.RecordingId} legs={set.legs.Length} headUT={headUT:F1} " +
+                            $"activeLeg={activeLeg} drawn={anyDrawn} {DescribeActiveLeg(scene, set.legs, activeLeg)} " +
+                            $"firstLeg=[{set.legs[0].startUT:F1},{set.legs[0].endUT:F1}] " +
+                            $"lastLeg=[{set.legs[set.legs.Length - 1].startUT:F1},{set.legs[set.legs.Length - 1].endUT:F1}] " +
+                            $"body0={set.legs[0].bodyName ?? "(null)"} bodyN={set.legs[set.legs.Length - 1].bodyName ?? "(null)"}",
                             2.0);
 
                         // CHANGE-based companion to the rate-limited head log: a discrete event whenever the
                         // active leg, its body, or the drawn state flips. The polyline's part of the SOI-exit
                         // blink (active leg jumps a Kerbin escape leg -> the Sun transfer leg, or drawn toggles
                         // on/off in a head-in-gap frame) shows as alternating MapTraj-style lines instead of
-                        // being hidden in the 2s rate-limited samples. The cheap state key is built eagerly;
-                        // the GetWorldSurfacePosition-heavy detail is deferred to the change emit.
+                        // being hidden in the 2s rate-limited samples.
                         string activeLegBody = activeLeg >= 0
                             ? (set.legs[activeLeg].bodyName ?? "(null)") : "none";
-                        ParsekLog.VerboseOnChange(DriverTag, "polyline-active." + rec.RecordingId,
-                            string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "{0}|{1}|{2}", activeLeg, activeLegBody, anyDrawn),
-                            () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Polyline active-leg CHANGED: rec={0} headUT={1:F1} activeLeg={2} body={3} " +
-                                "drawn={4} legs={5} {6}",
-                                rec.RecordingId, headUtCaptured, activeLegCaptured, activeLegBody, anyDrawnCaptured, setCaptured.legs.Length,
-                                activeLegInfoFactory()));
+                        ParsekLog.VerboseOnChange(DriverTag, $"polyline-active.{rec.RecordingId}",
+                            $"{activeLeg}|{activeLegBody}|{anyDrawn}",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            $"Polyline active-leg CHANGED: rec={rec.RecordingId} headUT={headUT:F1} " +
+                            $"activeLeg={activeLeg} body={activeLegBody} drawn={anyDrawn} " +
+                            $"legs={set.legs.Length} {DescribeActiveLeg(scene, set.legs, activeLeg)}");
                     }
 
                     // SINGLE-LEG draw-state companion (logging gap fill): the multi-leg head/active-leg
@@ -2367,16 +2345,12 @@ namespace Parsek.Display
                     if (set.legs.Length == 1)
                     {
                         var oneLeg = set.legs[0];
-                        bool anyDrawnOne = anyDrawn;
-                        double headUtOne = headUT;
-                        string recIdOne = rec.RecordingId;
-                        ParsekLog.VerboseOnChange(DriverTag, "polyline-singleleg." + rec.RecordingId,
-                            anyDrawnOne ? "drawn" : "gated",
-                            () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Polyline single-leg draw CHANGED: rec={0} drawn={1} headUT={2:F1} " +
-                                "leg=[{3:F1},{4:F1}] span={5:F0}s body={6} pts={7}",
-                                recIdOne, anyDrawnOne, headUtOne, oneLeg.startUT, oneLeg.endUT,
-                                oneLeg.endUT - oneLeg.startUT, oneLeg.bodyName ?? "(null)", oneLeg.PointCount));
+                        ParsekLog.VerboseOnChange(DriverTag, $"polyline-singleleg.{rec.RecordingId}",
+                            anyDrawn ? "drawn" : "gated",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            $"Polyline single-leg draw CHANGED: rec={rec.RecordingId} drawn={anyDrawn} headUT={headUT:F1} " +
+                            $"leg=[{oneLeg.startUT:F1},{oneLeg.endUT:F1}] span={oneLeg.endUT - oneLeg.startUT:F0}s " +
+                            $"body={oneLeg.bodyName ?? "(null)"} pts={oneLeg.PointCount}");
                     }
 
                     if (anyDrawn)
@@ -2508,21 +2482,12 @@ namespace Parsek.Display
                 // active-leg CHANGED" lines carry each leg's span, so this + those pin which two legs overlap.
                 if (frameDrawn >= 1)
                 {
-                    // Key on the cheap drawn-COUNT (the Bug-3 signal is 1<->2); build the rec list lazily so
-                    // the steady state (drawn unchanged) pays no per-frame List/Join/Format allocation.
-                    int drawnCount = frameDrawn;
-                    var legRecs = drewNonOrbitalLegRecordings;
-                    var sceneForLog = scene;
-                    ParsekLog.VerboseOnChange(DriverTag, "polyline.drawset",
-                        drawnCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        () =>
-                        {
-                            var drawnIds = new List<string>(legRecs);
-                            drawnIds.Sort(StringComparer.Ordinal);
-                            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Polyline draw-set CHANGED: scene={0} drawn={1} warp={2:F0}x recs=[{3}]",
-                                sceneForLog, drawnCount, TimeWarp.CurrentRate, string.Join(",", drawnIds.ToArray()));
-                        });
+                    // Key on the cheap drawn-COUNT (the Bug-3 signal is 1<->2); the rec list sits in a
+                    // message hole, so the steady state (drawn unchanged) pays no per-frame List/Join.
+                    ParsekLog.VerboseOnChange(DriverTag, "polyline.drawset", $"{frameDrawn}",
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"Polyline draw-set CHANGED: scene={scene} drawn={frameDrawn} warp={TimeWarp.CurrentRate:F0}x " +
+                        $"recs=[{JoinDrawnRecordings()}]");
                 }
 
                 // Render-EVENT diff (map-render-event-logging): emit one PolylineLegChange appear/disappear
@@ -3353,6 +3318,26 @@ namespace Parsek.Display
                 if (string.IsNullOrEmpty(name)) return null;
                 EnsureBodyMap(scene);
                 return bodyByName.TryGetValue(name, out var body) ? body : null;
+            }
+
+            /// <summary>The active leg's span, body and drawn end longitudes for the head log lines.
+            /// Places two surface points, so call it only for a line that prints.</summary>
+            private string DescribeActiveLeg(GameScenes scene, LegPolyline[] legs, int activeLeg)
+            {
+                if (activeLeg < 0) return "activeLeg=none";
+                var al = legs[activeLeg];
+                int mAl = al.PointCount;
+                CelestialBody alBody = ResolveBodyByName(scene, al.bodyName);
+                if (alBody != null && mAl >= 1)
+                    return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "DRAWN-leg{0}=[{1:F1},{2:F1}] span={3:F0}s body={4} pts={5} lon0={6:F1} lonN={7:F1} alt0={8:F0} altN={9:F0}",
+                        activeLeg, al.startUT, al.endUT, al.endUT - al.startUT, al.bodyName ?? "(null)", mAl,
+                        LegPointBodyRelLonDeg(alBody, al.lats[0], al.lons[0], al.alts[0]),
+                        LegPointBodyRelLonDeg(alBody, al.lats[mAl - 1], al.lons[mAl - 1], al.alts[mAl - 1]),
+                        al.alts[0], al.alts[mAl - 1]);
+                return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "DRAWN-leg{0}=[{1:F1},{2:F1}] span={3:F0}s body={4} pts={5} (no body/pts)",
+                    activeLeg, al.startUT, al.endUT, al.endUT - al.startUT, al.bodyName ?? "(null)", mAl);
             }
 
             /// <summary>

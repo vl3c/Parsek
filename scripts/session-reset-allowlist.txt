@@ -48,8 +48,17 @@ LedgerOrchestrator.NowUtProviderForTesting test seam
 LedgerOrchestrator.OnRecordingCommittedFaultInjector test seam
 LedgerOrchestrator.OnRecordingCommittedPostSciencePersistFaultInjector test seam
 LedgerOrchestrator.ProgressSeedProbeForTesting test seam
+LedgerOrchestrator.ContractAdoptionProbeForTesting test seam
+LedgerOrchestrator.SubjectSeedProbeForTesting test seam
 LedgerOrchestrator.LoadedFlightStateUTForTesting test seam
 LedgerOrchestrator.UncommittedRecordingIdsForTesting test seam
+LedgerOrchestrator.GapFinishedContractsForTesting test seam
+LedgerOrchestrator.GapContractTypeRegisteredForTesting test seam
+LedgerOrchestrator.GapResearchedTechForTesting test seam
+LedgerOrchestrator.GapFacilityLevelsForTesting test seam
+LedgerOrchestrator.GapStrategiesForTesting test seam
+LedgerOrchestrator.GapRosterForTesting test seam
+LedgerOrchestrator.GapLiveReputationForTesting test seam
 KspStatePatcher.ActiveClockCrossing scoped: set around one clock-advance patch (try/finally), null otherwise
 KspStatePatcher.AllowNegativeCurrencyProviderForTesting test seam
 KspStatePatcher.contractParameterStateField process-lifetime reflection cache of a stock field
@@ -59,6 +68,7 @@ KspStatePatcher.contractStateField process-lifetime reflection cache of a stock 
 KspStatePatcher.contractStateReflectionWarnEmitted once-per-process latch of a reflection-failure Warn
 KspStatePatcher.ContractReEvaluationDeferForTesting test seam
 KspStatePatcher.IC constant culture
+KspStatePatcher.LivePoolsMovedProviderForTesting test seam
 KspStatePatcher.stockContractsLoadedHandler process-lifetime GameEvents subscription; the deferred patch state it reads is reset
 KspStatePatcher.rescueDeferralDrainHandler process-lifetime GameEvents subscription; the RescueAcceptDeferrals list it drains is reset by the Cold load step
 KspStatePatcher.DeferredContractPatchState readonly holder; ResetForSaveLoad cancels its pending patch (ContractPatchDeferralTests)

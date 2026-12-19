@@ -71,10 +71,7 @@ namespace Parsek.Tests
             var notCurrentReasons = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
             {
-                ConfigNode root = ConfigNode.Load(Path.Combine(saveDir, "persistent.sfs"));
-                ConfigNode game = root?.GetNode("GAME") ?? root;
-                ConfigNode scenario = game?.GetNodes("SCENARIO")
-                    .FirstOrDefault(n => n.GetValue("name") == "ParsekScenario");
+                ConfigNode scenario = FixtureCorpus.ScenarioNode(saveDir);
                 if (scenario == null)
                     continue;
                 ConfigNode[] treeNodes = scenario.GetNodes("RECORDING_TREE");
@@ -138,7 +135,10 @@ namespace Parsek.Tests
         // recordings are new-layout rows, checked at format 2 by the same byte check.
         private static readonly HashSet<string> HarvestedAtFormatTwo = new HashSet<string>(StringComparer.Ordinal)
         {
+            "bdock-redock-transfer-recorded",
             "bdock-relative-recorded",
+            "fw24",
+            "fw24-switch-link-105",
         };
 
         // One committed recording: loads at its stored format, hydrates at it, the save gate

@@ -204,7 +204,12 @@ namespace Parsek.Display
             var legs = new List<LegPolyline>();
             if (rec == null) return legs;
 
-            var orbitalIntervals = ComputeOrbitalCoverIntervals(rec.OrbitSegments, surface);
+            // The recorded segments plus any unrecorded coast bridge: a hole between two
+            // recorded space sections is orbit-owned, so no leg chords across it through the
+            // body (todo REWATCH-COAST-THROUGH-BODY). The recorded list itself when no bridge.
+            List<OrbitSegment> playbackSegments = CoastBridgePlayback.PlaybackOrbitSegments(rec);
+            CoastBridgePlayback.NoteMapUseIfBridged(rec, playbackSegments, CoastBridgePlayback.SitePolyline);
+            var orbitalIntervals = ComputeOrbitalCoverIntervals(playbackSegments, surface);
 
             // FIX #27: count + report the degenerate below-SURFACE segments
             // the cover now excludes (one-shot, build-time). When any are

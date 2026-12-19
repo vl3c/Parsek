@@ -87,6 +87,14 @@ namespace Parsek
                 return false;
             }
 
+            // Owner ruling 7 (2026-12-18): a rewind point dated before the latest reinstall
+            // is never re-flown, like a point from before a first install.
+            if (RewindLauncher.IsBeforeLatestReinstall(rp.UT, "re-fly rp=" + (rp.RewindPointId ?? "(none)")))
+            {
+                reason = UninstallGapTakeover.BeforeReinstallReason;
+                return false;
+            }
+
             if (string.IsNullOrEmpty(rp.QuicksaveFilename))
             {
                 reason = "Rewind point has no quicksave file";

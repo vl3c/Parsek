@@ -208,7 +208,7 @@ namespace Parsek
         private static double lastTriggeredReservationReleaseUT = double.NaN;
 
         /// <summary><see cref="KerbalsModule.PostWalkCount"/> right after the recalculation
-        /// the last trigger ran.</summary>
+        /// the last trigger ran, one that threw included.</summary>
         private static int postWalkCountAfterReservationReleaseTrigger = -1;
 
         // Committed-future rows at the last applied patch (ActionIds of rows past that
@@ -221,11 +221,19 @@ namespace Parsek
         // A commit walk inside OnLoad left its KSP patch to the load's own walk; see
         // RecalculateAndPatchAfterCommit and PayOwedLoadCommitPatch.
         private static bool loadCommitPatchOwed;
+        // The last recalculation left the game unpatched (a flight tree was open); see
+        // ClockPassesCrewRowsOnly.
+        private static bool lastPatchDeferred;
+        // A recalculation is running, or the last one threw partway; see ClockPassesCrewRowsOnly.
+        private static bool lastRecalculationUnfinished;
 
         private const double InitialResourceBaselineMaxUtSeconds = 1.0;
 
         /// <summary>Test seam replacing <see cref="ReadProgressSeedProbe"/>. Cleared by ResetForTesting.</summary>
         internal static Func<ProgressSeedProbe> ProgressSeedProbeForTesting;
+
+        /// <summary>Test seam replacing <see cref="ReadSubjectSeedProbe"/>. Cleared by ResetForTesting.</summary>
+        internal static Func<SubjectSeedProbe> SubjectSeedProbeForTesting;
 
         /// <summary>Test seam replacing <see cref="ReadCurrencyPoolProbe"/>. Cleared by ResetForTesting.</summary>
         internal static Func<CurrencyPoolProbe> CurrencyPoolProbeForTesting;
@@ -389,17 +397,24 @@ namespace Parsek
             committedFutureActionIdsAtLastPatch.Clear();
             committedFutureSnapshotValid = false;
             loadCommitPatchOwed = false;
+            lastPatchDeferred = false;
+            lastRecalculationUnfinished = false;
+            lastFacilityInstallLevelsSummary = "";
         }
 
         /// <summary>Reset all state for testing.</summary>
         internal static void ResetForTesting()
         {
             initialized = false;
+            lastFacilityInstallLevelsSummary = "";
             CurrencyPoolProbeForTesting = null;
             UncommittedRecordingIdsForTesting = null;
             LoadedFlightStateUTForTesting = null;
             ExpectedCurrencySingletonsForTesting = null;
             ProgressSeedProbeForTesting = null;
+            ContractAdoptionProbeForTesting = null;
+            ResetUninstallGapSeamsForTesting();
+            SubjectSeedProbeForTesting = null;
             fundsSeedDone = false;
             scienceSeedDone = false;
             repSeedDone = false;
@@ -431,6 +446,8 @@ namespace Parsek
             committedFutureSnapshotValid = false;
             clockAdvanceRecalcInProgress = false;
             loadCommitPatchOwed = false;
+            lastPatchDeferred = false;
+            lastRecalculationUnfinished = false;
             ParsekLog.Verbose(Tag, "ResetForTesting: all state cleared");
         }
 
@@ -474,7 +491,71 @@ namespace Parsek
             if (facilitiesModule.TryGetFacilityState(displayFacilityId, out state))
                 return state.Level;
 
+            int installLevel;
+            if (facilitiesModule.TryGetInstallLevel(kspFacilityId, out installLevel))
+                return installLevel;
+
             return 1;
+        }
+
+        /// <summary>
+        /// The facility install levels the last walk used (<see cref="ApplyFacilityInstallLevels"/>),
+        /// keyed by the stock facility id; empty before the first walk. The Space Center slot
+        /// forecast (<see cref="CareerSlotSummary"/>) reads the same default the walk does.
+        /// </summary>
+        internal static IReadOnlyDictionary<string, int> FacilityInstallLevels
+        {
+            get
+            {
+                if (facilitiesModule == null)
+                    return new Dictionary<string, int>();
+                return facilitiesModule.GetInstallLevels();
+            }
+        }
+
+        // The last install-level set logged; empty (no baseline names a facility) is the
+        // starting state, so a save without facility readings logs nothing.
+        private static string lastFacilityInstallLevelsSummary = "";
+
+        /// <summary>
+        /// Hands the facilities module the install levels read off the earliest baseline
+        /// (<see cref="FacilitiesModule.ResolveInstallLevels"/>). Logged when the set changes.
+        /// </summary>
+        internal static void ApplyFacilityInstallLevels()
+        {
+            if (facilitiesModule == null)
+                return;
+            // [ERS-exempt] every FacilityUpgrade row, any state: a row at or before the install
+            // baseline means that baseline's level includes a ledger-paid upgrade.
+            int ledgerPaidFallbacks;
+            var levels = FacilitiesModule.ResolveInstallLevels(
+                GameStateStore.Baselines, Ledger.Actions, out ledgerPaidFallbacks);
+            facilitiesModule.SetInstallLevels(levels);
+
+            var keys = new List<string>(levels.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            var parts = new List<string>(keys.Count);
+            int aboveOne = 0;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                int level = levels[keys[i]];
+                if (level > 1) aboveOne++;
+                parts.Add(keys[i] + ":" + level.ToString(CultureInfo.InvariantCulture));
+            }
+            string summary = string.Join(",", parts.ToArray())
+                + (ledgerPaidFallbacks > 0
+                    ? " ledgerPaidFallbacks=" + ledgerPaidFallbacks.ToString(CultureInfo.InvariantCulture)
+                    : "");
+            if (string.Equals(summary, lastFacilityInstallLevelsSummary, StringComparison.Ordinal))
+                return;
+            lastFacilityInstallLevelsSummary = summary;
+            ParsekLog.Verbose(Tag,
+                "FacilityInstallLevels: " + levels.Count.ToString(CultureInfo.InvariantCulture) +
+                " facility level(s) from the earliest baseline, " +
+                aboveOne.ToString(CultureInfo.InvariantCulture) + " above level 1 [" + summary + "]" +
+                (ledgerPaidFallbacks > 0
+                    ? " (a facility with an upgrade row at or before that baseline starts at level 1)"
+                    : ""));
         }
 
         /// <summary>

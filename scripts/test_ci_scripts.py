@@ -1,5 +1,6 @@
 """Unit tests for the CI helper scripts: scripts/ci_pick_runner.py (where the C#
-jobs run) and scripts/ci_unittest_shard.py (how the harness suite splits).
+jobs run), scripts/ci_unittest_shard.py (how the harness suite splits) and the
+temp folder of scripts/cloud-test.sh.
 
 Run by the `arch` job of .github/workflows/tests.yml:
     python3 -m unittest discover -s scripts -p 'test_ci_*.py' -q
@@ -7,6 +8,7 @@ Run by the `arch` job of .github/workflows/tests.yml:
 
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -141,6 +143,145 @@ class ShardTests(unittest.TestCase):
             code, _out, err = self._run(["-s", tmp, "-t", tmp, "--shard", "9/9", "-q"])
         self.assertEqual(code, 2)
         self.assertIn("selected no tests", err)
+
+
+@unittest.skipIf(os.name == "nt", "runs the bash script with stub dotnet / mono programs")
+class CloudTestTempFolderTests(unittest.TestCase):
+    """xunit leaves a shadow copy of the test output in the temp folder on every
+    run; on the PC's CI runners /tmp is memory (todo CI-RUNNER-TMP-FILLS-MEMORY)."""
+
+    def _run(self, root, mono_exit):
+        def put(rel, text="", mode=0o644):
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+            os.chmod(path, mode)
+
+        here = os.path.dirname(os.path.abspath(__file__))
+        os.makedirs(os.path.join(root, "repo", "scripts"))
+        shutil.copy(os.path.join(here, "cloud-test.sh"), os.path.join(root, "repo", "scripts"))
+        os.makedirs(os.path.join(root, "repo", "Source", "Parsek.Tests", "bin", "Debug", "net472"))
+        put("ksp/KSP_x64_Data/Managed/Assembly-CSharp.dll")
+        put("home/.nuget/packages/xunit.runner.console/2.4.2/tools/net472/xunit.console.exe")
+        put("bin/dotnet", "#!/bin/sh\nexit 0\n", 0o755)
+        put("bin/mono", "#!/bin/sh\nmkdir \"$TMPDIR/shadow\" && echo \"$TMPDIR\" > \"%s/tmpdir.txt\"\nexit %d\n"
+            % (root, mono_exit), 0o755)
+        job_temp = os.path.join(root, "job-temp")
+        os.makedirs(job_temp)
+        env = dict(os.environ, KSPDIR=os.path.join(root, "ksp"), HOME=os.path.join(root, "home"),
+                   RUNNER_TEMP=job_temp, PATH=os.path.join(root, "bin") + os.pathsep + os.environ["PATH"])
+        env.pop("CLOUD_TEST_BUILD_ONLY", None)
+        env.pop("CLOUD_TEST_SHARDS", None)
+        done = subprocess.run(["bash", os.path.join(root, "repo", "scripts", "cloud-test.sh")],
+                              env=env, capture_output=True, text=True)
+        with open(os.path.join(root, "tmpdir.txt"), encoding="utf-8") as fh:
+            return done.returncode, fh.read().strip(), job_temp
+
+    def test_the_run_gets_its_own_temp_folder_and_leaves_nothing(self):
+        for mono_exit in (0, 3):
+            with self.subTest(mono_exit=mono_exit), tempfile.TemporaryDirectory() as root:
+                code, used, job_temp = self._run(root, mono_exit)
+                self.assertEqual(code, mono_exit)
+                self.assertEqual(os.path.dirname(used), job_temp)
+                self.assertEqual(os.listdir(job_temp), [])
+
+
+# A stand-in for `mono xunit.console.exe`: one result and one discovery report
+# per shard, as Source/Parsek.Tests/TestShardFramework.cs writes them. The
+# assembly has two cases unless STUB_DISCOVERED says otherwise; shard i runs
+# class C<i>, and exits with STUB_EXIT_<i> (default 0).
+STUB_MONO = """#!/bin/bash
+xml=""
+while [ $# -gt 0 ]; do [ "$1" = "-xml" ] && xml="$2"; shift; done
+i="${PARSEK_TEST_SHARD%%/*}"
+mkdir "$TMPDIR/shadow" && echo "$TMPDIR" >> "%(root)s/tmpdirs.txt"
+echo "$PARSEK_TEST_SHARD_WEIGHTS" > "%(root)s/weights.txt"
+printf 'shard=%%s\\ndiscovered=%%s\\nselected=1\\nclasses=1\\nclass\\tC%%s\\t1\\n' \\
+  "$PARSEK_TEST_SHARD" "${STUB_DISCOVERED:-2}" "$i" > "$PARSEK_TEST_SHARD_REPORT"
+echo "<assemblies><assembly total='1' failed='0' skipped='0' time='1.5'><collection>" \\
+  "<test name='C$i.M' type='C$i' method='M' time='0.5' result='Pass' /></collection></assembly></assemblies>" > "$xml"
+echo "ran shard $PARSEK_TEST_SHARD"
+code_var="STUB_EXIT_$i"
+exit "${!code_var:-0}"
+"""
+
+
+@unittest.skipIf(os.name == "nt", "runs the bash script with stub dotnet / mono programs")
+class CloudTestShardTests(unittest.TestCase):
+    """CLOUD_TEST_SHARDS=N: N processes, each with its own temp folder, a
+    coverage check over their reports and one merged results file."""
+
+    def _run(self, root, shards, extra_env=None, args=None):
+        def put(rel, text="", mode=0o644):
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+            os.chmod(path, mode)
+
+        here = os.path.dirname(os.path.abspath(__file__))
+        os.makedirs(os.path.join(root, "repo", "scripts"))
+        for name in ("cloud-test.sh", "ci_test_shards.py"):
+            shutil.copy(os.path.join(here, name), os.path.join(root, "repo", "scripts"))
+        os.makedirs(os.path.join(root, "repo", "Source", "Parsek.Tests", "bin", "Debug", "net472"))
+        put("ksp/KSP_x64_Data/Managed/Assembly-CSharp.dll")
+        put("home/.nuget/packages/xunit.runner.console/2.4.2/tools/net472/xunit.console.exe")
+        put("bin/dotnet", "#!/bin/sh\nexit 0\n", 0o755)
+        put("bin/mono", STUB_MONO % {"root": root}, 0o755)
+        job_temp = os.path.join(root, "job-temp")
+        os.makedirs(job_temp)
+        env = dict(os.environ, KSPDIR=os.path.join(root, "ksp"), HOME=os.path.join(root, "home"),
+                   RUNNER_TEMP=job_temp, PATH=os.path.join(root, "bin") + os.pathsep + os.environ["PATH"],
+                   CLOUD_TEST_SHARDS=shards)
+        env.pop("CLOUD_TEST_BUILD_ONLY", None)
+        env.update(extra_env or {})
+        done = subprocess.run(["bash", os.path.join(root, "repo", "scripts", "cloud-test.sh")] + (args or []),
+                              env=env, capture_output=True, text=True)
+        return done, job_temp
+
+    def test_every_shard_runs_in_its_own_temp_folder_and_the_results_merge(self):
+        with tempfile.TemporaryDirectory() as root:
+            out = os.path.join(root, "results.xml")
+            done, job_temp = self._run(root, "2", args=["-xml", out])
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("[shard 1/2] ran shard 1/2", done.stdout)
+            self.assertIn("[shard 2/2] ran shard 2/2", done.stdout)
+            self.assertIn("every discovered case was in exactly one shard", done.stdout)
+            with open(os.path.join(root, "tmpdirs.txt"), encoding="utf-8") as fh:
+                used = fh.read().split()
+            self.assertEqual(len(set(used)), 2)
+            self.assertEqual(os.listdir(job_temp), [])
+            with open(os.path.join(root, "weights.txt"), encoding="utf-8") as fh:
+                self.assertTrue(fh.read().strip().endswith("scripts/test-shard-weights.txt"))
+            with open(out, encoding="utf-8") as fh:
+                merged = fh.read()
+            self.assertIn("C1.M", merged)
+            self.assertIn("C2.M", merged)
+            self.assertTrue(os.path.isfile(out + ".shard1.xml"))
+            self.assertTrue(os.path.isfile(out + ".shard2.xml"))
+
+    def test_a_failed_shard_fails_the_run(self):
+        with tempfile.TemporaryDirectory() as root:
+            done, _ = self._run(root, "2", {"STUB_EXIT_2": "3"})
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn("shard 2/2: exit 3", done.stdout)
+
+    def test_a_case_no_shard_ran_fails_the_run(self):
+        with tempfile.TemporaryDirectory() as root:
+            done, _ = self._run(root, "2", {"STUB_DISCOVERED": "3"})
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn("COVERAGE", done.stdout)
+
+    def test_a_bad_shard_count_or_result_format_is_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            done, _ = self._run(root, "two")
+            self.assertEqual(done.returncode, 2)
+            self.assertIn("CLOUD_TEST_SHARDS must be a whole number", done.stderr)
+        with tempfile.TemporaryDirectory() as root:
+            done, _ = self._run(root, "2", args=["-html", os.path.join(root, "r.html")])
+            self.assertEqual(done.returncode, 2)
+            self.assertIn("-html is not supported", done.stderr)
 
 
 if __name__ == "__main__":

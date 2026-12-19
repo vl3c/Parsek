@@ -17,6 +17,11 @@ from committed fixtures). Inputs: `docs/dev/research/mission-profile-foundation-
 `MissionStructureListBuilder`), a web survey of real mission profiles (section 13), and two design
 reviews (Opus and Fable, 2026-11-22, section 15).
 
+Owner ruling (Vlad, 2026-12-16): the graphic profile (P4) will not be built; the text profile is
+useful enough. P4 is dropped. P2 and P3 are closed as done by other work (the measured tier of
+10.4, split rule version 4, `docs/dev/design-split-rule-v4.md`); nothing further is scheduled
+(roadmap Phase 17).
+
 ## 0. Owner request and the UI-surface exception
 
 Owner request (Vlad, 2026-11-22): "it will be in the Missions window, a button to the left of Log
@@ -1358,6 +1363,15 @@ that builder uses:
   events inside it and clips the phases that overlap it (the clipped phase's hover says so); a phase
   entirely inside excluded intervals is dropped; a line with nothing left is dropped. A child line is
   not dropped because its parent's interval is.
+- A line's recordings are the legs its row's composition run walked (`MissionCompositionNode.RunLegIds`)
+  that the row's own intervals overlap. A Dock / Board merged piece belongs to the run that reached it
+  first, so the other parent's line ends at the merge (a kerbal's line with a `Boarded` anchor, a
+  docked-in ship's line at its dock) even though its last recording runs on a little past the branch
+  point (the boarding animation; lanes MRW-7 / MRW-12, todo PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL).
+  The line that reached it first continues through the merge, as its Missions row does: usually the
+  boarded or docked-to vessel's, and the kerbal's own when his run is walked before that vessel's (one
+  `Profile line stops at a merge:` Verbose line per piece left, and `mergedPiecesLeft=` on the build
+  summary).
 - Debris lines are dropped (they appear as Stage separation counts). Cross-tree partners (the tab's
   `Docked partner` rows) are named, never expanded: their own mission has its own Profile.
 
@@ -1531,7 +1545,9 @@ section 10): every flight flown after it ships carries real figures.
   rebuilt on change (rows before -> after), closed, closed for a deleted tree.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
   inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
-  4.8.6 the maneuver and measured-orbit counts (10.3, 10.4).
+  4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), and `mergedPiecesLeft=N` (section 5).
+- `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
+  `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
   first and last UT, phase kinds in order with the rule that named each, gaps by reason.
 - `[Profile]` InfoRateLimited when a line has an `In space` phase, keyed by line id and reason.

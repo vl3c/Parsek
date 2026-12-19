@@ -299,6 +299,21 @@ namespace Parsek
             bool clockCrossingApplies = ResolveClockCrossingAuthorization(
                 resource, live, state.Initialized ? state.LastWritten : double.NaN, false, epsilon);
             bool authoritative = authoritativeReduction || clockCrossingApplies;
+            // Uninstall gap (design-uninstall-gap-takeover.md, risk R2): the first measured patch
+            // of a pool after the gap files the gap's change and never writes the pool down, even
+            // when the load is otherwise authoritative (a Re-Fly marker, merge journal or zombie
+            // attempt the save carried).
+            GapTakeoverRecord gap = Ledger.OpenGapTakeover;
+            string gapCategory = UninstallGapTakeover.PoolCategory(pool);
+            bool gapPoolPending = gap != null && gapCategory != null && !gap.IsCategoryCaptured(gapCategory);
+            if (gapPoolPending && authoritative)
+            {
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    $"Patch{resource}: measured, not authoritative, for takeover {gap.Id} " +
+                    $"(authoritativeReduction={authoritativeReduction} clockCrossing={clockCrossingApplies}): " +
+                    "a gap load never writes a pool down");
+                authoritative = false;
+            }
 
             // A counted row missing from the effective rows is stepped back only when it is gone
             // from the ledger itself; one that is only outside the effective ledger
@@ -311,8 +326,19 @@ namespace Parsek
             StockPoolMeasurement m = StockPoolReference.Measure(
                 state, rows, nowUT, live, pendingAdjustNow,
                 authoritative, epsilon, freshBaselineTarget, idsInLedger, clampAtZero);
+            if (gap != null)
+                m.GapTakeoverId = gap.Id;
             if (m.Adjustment != 0.0)
                 m.AdjustmentRow = FileStockPoolAdjustment(pool, resource, m, nowUT);
+            if (gapPoolPending)
+            {
+                gap.MarkCaptured(gapCategory, m.AdjustmentRow != null ? 1 : 0);
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    $"Patch{resource}: takeover {gap.Id} captured the {gapCategory} pool: " +
+                    $"adjustment={m.Adjustment.ToString("R", IC)} row={m.AdjustmentRow?.ActionId ?? "(none)"} " +
+                    $"live={live.ToString("R", IC)} open=[{gap.DescribeOpenCategories()}]");
+                UninstallGapTakeover.LogCompleteIfDone(gap);
+            }
             ApplyCarryDedupe(resource, m);
             EmitTakeBacks(pool, m, actions);
 
@@ -444,6 +470,9 @@ namespace Parsek
             string reason = m.GapAdopted ? "adopted-gap" : m.LeakKept ? "leak" : "carried-removed";
             GameAction row = StockPoolReference.BuildAdjustmentRow(pool, m.Adjustment, nowUT,
                 m.CarriedRemoved != 0.0 ? m.CarriedSources : null);
+            // Every adjustment filed while a takeover is open carries its id, so the gap's whole
+            // pool change (and a later self-correction) folds into its Timeline row.
+            row.TakeoverId = m.GapTakeoverId;
             var sink = StockPoolAdjustmentSinkForTesting;
             if (sink != null)
                 sink(row);
@@ -452,6 +481,7 @@ namespace Parsek
             ParsekLog.Info(StockPoolReference.Tag,
                 $"Patch{resource}: filed StockPoolAdjustment amount={m.Adjustment.ToString("R", IC)} " +
                 $"reason={reason} ut={nowUT.ToString("R", IC)} id={row.ActionId}" +
+                (row.TakeoverId != null ? " takeover=" + row.TakeoverId : "") +
                 (row.AdjustmentCarriedFrom != null
                     ? " carriedFrom=[" + string.Join(",", row.AdjustmentCarriedFrom.ToArray()) + "]"
                     : "") +
@@ -526,6 +556,15 @@ namespace Parsek
         {
             if (m == null || !m.LeakKept)
                 return;
+            if (m.GapTakeoverId != null)
+            {
+                // The leak is what the player did while Parsek was uninstalled: taken over,
+                // not a stock change to warn about (no toast).
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    $"Patch{resource}: kept the pool change {m.Leak.ToString("R", IC)} as takeover {m.GapTakeoverId} " +
+                    $"(running={runningBalance.ToString("R", IC)} live={m.Live.ToString("R", IC)})");
+                return;
+            }
             ClampDirection direction = m.Leak > 0.0 ? ClampDirection.Up : ClampDirection.Down;
             ref bool latch = ref DrawdownGuardSessionToastLatch(resource, direction);
             EmitDrawdownGuardClamp(
@@ -552,6 +591,43 @@ namespace Parsek
             if (double.IsNaN(lastPatchedLive) || double.IsInfinity(lastPatchedLive)) return false;
             if (double.IsNaN(currentLive) || double.IsInfinity(currentLive)) return false;
             return Math.Abs(currentLive - lastPatchedLive) <= epsilon;
+        }
+
+        /// <summary>
+        /// Whether any live pool holds something other than what the last patch left there, so a
+        /// patch now would file a stock pool adjustment at this clock (or no patch has measured
+        /// the pool yet). A pool the game mode does not have, or one still loading, has not moved.
+        /// </summary>
+        internal static bool LivePoolsMovedSinceLastPatch()
+        {
+            var provider = LivePoolsMovedProviderForTesting;
+            if (provider != null)
+                return provider();
+            return !SuppressUnityCallsForTesting && ReadLivePoolsMoved();
+        }
+
+        internal static Func<bool> LivePoolsMovedProviderForTesting;
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ReadLivePoolsMoved()
+        {
+            return (Funding.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(Funding.Instance)
+                    && PoolMoved(StockPoolReference.Funds, Funding.Instance.Funds, 0.01))
+                || (ResearchAndDevelopment.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(ResearchAndDevelopment.Instance)
+                    && PoolMoved(StockPoolReference.Science, ResearchAndDevelopment.Instance.Science, 0.001))
+                || (Reputation.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(Reputation.Instance)
+                    && PoolMoved(StockPoolReference.Reputation, Reputation.Instance.reputation, 0.01));
+        }
+
+        /// <summary>Pure: <see cref="IsLiveUnchangedSinceLastPatch"/>, negated, over one pool's reference.</summary>
+        internal static bool PoolMoved(StockPoolReferenceState reference, double live, double epsilon)
+        {
+            return !IsLiveUnchangedSinceLastPatch(
+                live, reference.Initialized ? reference.LastWritten : double.NaN, false, epsilon);
         }
 
         private static bool ResolveClockCrossingAuthorization(

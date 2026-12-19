@@ -164,6 +164,31 @@ namespace Parsek
                 $"title='{BuildWindowTitle(title)}'");
         }
 
+        /// <summary>What this window shows, for the layout a hide remembers.</summary>
+        internal WindowLayoutTarget CaptureLayoutTarget()
+        {
+            return new WindowLayoutTarget
+            {
+                Kind = string.IsNullOrEmpty(treeId) ? null : "Mission",
+                TargetId = treeId,
+                MissionId = missionId,
+                Title = title,
+            };
+        }
+
+        /// <summary>
+        /// Opens the Profile again on a remembered mission (a show after a hide): raised as it
+        /// is when it still shows that mission, opened on it again when it does not, left
+        /// closed when the mission's tree is gone. Null when it opened, else the reason.
+        /// </summary>
+        internal string ReopenFromLayout(WindowLayoutTarget remembered)
+        {
+            bool exists = remembered.Kind == "Mission" && FindTree(remembered.TargetId) != null;
+            return ParsekWindowLayout.ApplyReopen(remembered, CaptureLayoutTarget(), exists,
+                () => isOpen = true,
+                () => OpenForMission(remembered.TargetId, remembered.MissionId, remembered.Title));
+        }
+
         private void Rebuild()
         {
             Mission mission = FindMission(missionId);

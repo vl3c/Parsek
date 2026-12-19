@@ -1286,7 +1286,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 73 / 4 after FrameProbe, an ADDITION by one: the map icons step 12 cost check.
         # 74 / 4 after CheatTeleport, an ADDITION by one: a player's Set Orbit teleport
         # through the teleport test mode's confirm dialog (CHEAT-2).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 74)
+        # 75 / 4 after MenusKey, an ADDITION by one: the Parsek menus key pressed as a real
+        # key, rebound and read (KEY-1 / KEY-2).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 75)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -4319,7 +4321,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # then PASS 7/7 after both fixes), so its tally is now pinned WHOLE and it
         # has left INTERIM_PIN_IDS - see that set's comment for the measurement.
         # 2026-11-29: an eighth cell (RCS power below the recorder deadband draws no puffs).
-        "H36-playback-fidelity":     ("PlaybackFidelity", 8, "FLIGHT"),
+        "H36-playback-fidelity":     ("PlaybackFidelity", 11, "FLIGHT"),
         # P8's live half. LIVE-PROVEN 2026-08-12 on the re-fly (`total=5 passed=5 failed=0
         # skipped=0`) after a first flight that red 3/5 on one product defect and one
         # fixture bug; the pin is whole and the id has left INTERIM_PIN_IDS.
@@ -5176,6 +5178,14 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # and the seismometer's ghosts). Not H-series ids; CommittedBatchTallySourceSyncTests
     # gates their `total=`. Each leaves on its first green flight: GGH-2 LEFT on
     # 2026-12-13 `_1202` 1 / 0 and GGH-1 on `_1235` 1 / 0 (the Mun host), both pinned whole.
+    # SGH-1-seam-ghost-handover and SGH-2-seam-ghost-handover-career ENTERED on 2026-12-16
+    # (todo SEAM-GHOST-HANDOVER: the new GhostSeamHandover category, `total=4` literal with
+    # the split regexed, 4 / 0 predicted on both hosts). Not H-series ids;
+    # CommittedBatchTallySourceSyncTests gates their `total=`. Both LEFT on 2026-12-17
+    # (`_0128` and `_0134`, 4 / 0 each), pinned whole.
+    # GFR-1-ghost-fire-reach-frame-time ENTERED on 2026-12-16 (todo REENTRY-FIRE-300M-REACH: the
+    # new GhostFireReach category, `total=1` literal with the split regexed) and LEFT on
+    # 2026-12-17 (`_1943`, 1 / 0), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
@@ -10995,6 +11005,24 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "attempt 1, todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). "
                                        "Debt left: the operator -> daily promotion call "
                                        "(the PPB-3 precedent).",
+        "MCI-1-midcareer-install.toml":
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1802 (PASS, todo MID-CAREER-INSTALL). "
+                                       "Debt left: the operator -> daily promotion call.",
+        "MCI-2-preinstall-save-fresh-start.toml":
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1804 (PASS, todo MID-CAREER-INSTALL). "
+                                       "Debt left: the operator -> daily promotion call.",
+        "MCI-3-reinstall-gap-takeover.toml":
+                                       "tier=operator, flown once 2026-12-18: PARSEK-FAIL "
+                                       "(todo GAP-TAKEOVER-FACILITIES-NEVER-CAPTURED, fixed). "
+                                       "Debt: the re-flight, then the operator -> daily promotion call.",
+        "MCI-4-parsek-career-upgrade.toml":
+                                       "tier=operator, FLOWN GREEN 2026-12-18_1806 (PASS, the mid-career install control). "
+                                       "Debt left: the operator -> daily promotion call.",
+        "PPB-4-backup-folder-hold.toml":
+                                       "tier=operator, flown once 2026-12-18: INVALID(seam-timeout), "
+                                       "reshaped to a relaunch (the backup-folder hold, owner ruling "
+                                       "2026-12-18). Debt: the re-flight, then the operator -> daily "
+                                       "promotion call (the PPB-3 precedent).",
         "PPB-3-backup-failure-hold.toml":
                                        "tier=operator, FLOWN GREEN 2026-11-06_1331 (PASS "
                                        "attempt 1, after a seam fix for flight-ready in an "
@@ -11259,6 +11287,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "CT-1-contracts-discard-economy.toml": "tier=operator by the calibration discipline, NOT debt: the first lane to run the in-game `Contracts` category (two DiscardEconomyPreservation cells on L2's career pad host). Written 2026-10-26; owed: the reading run, then the ordinary promotion call",
         "SCI-1-science-reearned-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: science re-earned after a Rewind-to-Launch in the stock Science game cs-science-new (CS-1's VAB hop with one pad Goo committed, rewound, a fresh CS Flea's three Goo units re-read unrecorded on the pad, then the LedgerGroundTruth batch); authored 2026-10-25 on career-science-pad, whose first flight was INVALID (ProbesBeforeCrew locked the Flea's parts in the VAB), re-cut 2026-10-26; its reading run red the pre-ruling pins as predicted, and it was RE-PINNED 2026-10-27 to the owner ruling (earliest recovery wins: the re-run paid in full, the committed flight capped, nothing taken back; todo SCIENCE-REEARN-AFTER-REWIND-TAKES-FULL-CREDIT closed by design). LIVE-PROVEN 2026-10-27 (`2026-10-27_1710`) after one premise-pin re-cut; owed: the ordinary promotion call (stock-tree is not in the nightly set)",
         "CTW-1-contract-goal-twin-withdrawn.toml": "tier=operator by MECHANISM, NOT debt: its host `career-new-goal-twin` derives from `cs-career-new`, which needs the stock-tree instance (not in the nightly instance set). Seam-only: a committed pad launch, the original 'reach space' offer accepted at the Space Center, Rewind-to-Launch, the Offered copy withdrawn by its goal key and its Accept refused (todo CONTRACT-TWIN-GUID-SEEDED-TYPES). AUTHORED 2026-11-06, NEVER FLOWN; owed: its first flight",
+        "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
         "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
         "PVS-1-poodle-bells-after-staging.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded watched at 15 m through EnterWatchMode's framing args, proving PR #2876 in game (the Poodle's TwoBell resolves to DoubleBell, the Shroud1 skirt leaves with the decoupled stage) with pictures before and after staging. AUTHORED 2026-11-29, LIVE-PROVEN on its first flight `2026-11-29_1129` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
         "LDL-1-looped-debris-no-rewind.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's no-rewind loop setup on refly-a-recorded, two loop launches at 1x with the ghost tracer on, requiring the six booster debris ghosts on each launch (todo MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL). AUTHORED 2026-11-27 with the fix, LIVE-PROVEN on its first flight `2026-11-27_1708`; owed: arming its ghostLifecycle windows and the ordinary tier call",
@@ -11340,6 +11369,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SRV-1-hinge-followers-ghost.toml": "tier=operator by the calibration discipline, NOT debt: todo GHOST-SERVO-CHILDREN-STATIC's flight lane on the derived fixture `srv-hinge-rover` (stock-tree by owner approval 2026-11-20, not in the nightly instance set): a G-11 Hinge carrying a Z-200 on its moving node, on a landed rover's front 820 m from the runway, swung +90 / -90 by PartAction servomax / servomin while recording, committed, Rewound-to-Launch and replayed from a watcher 120 m away, the recorder's live hinge angle, the ghost's follower plan / bind / first playback re-pose pinned, then the ServoFollowers cell. First flight 2026-11-20 red on the old pad host (lane design and todo RECORDER-SERVO-ANGLE-PAW-ONLY), REDESIGNED 2026-11-21, never flown since; owed: its re-flight; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1151`, runner run b3-flights-4); owed: the ordinary promotion call",
         "SRV-2-rotor-spin-ghost.toml": "tier=operator by the calibration discipline, NOT debt: todo RECORDER-ROTOR-RPM-PAW-ONLY's flight lane on the derived fixture `srv-rotor-rover` (stock-tree, SRV-1's install, not in the nightly instance set): an EM-16 rotor carrying a Z-200 on its moving node, on a landed rover's front 820 m from the runway, engaged by PartAction rotoron, held at 30 RPM and disengaged by rotoroff while recording, committed, Rewound-to-Launch and replayed from a watcher 120 m away; the recorder's live RPM read and steady-spin moving signal, the ghost's follower plan / bind, first rotor spin and first re-pose pinned. AUTHORED 2026-11-21, NEVER FLOWN; owed: its first flight; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1227`, its third: a seam fix and a lane fix, runner run b3-flights-6); owed: the ordinary promotion call",
         "SRV-3-mirrored-hinge-pair-ghost.toml": "tier=operator by the calibration discipline, NOT debt: todo GHOST-HINGE-POSE-MODEL-INITIAL-ANGLE's flight lane on the derived fixture `srv-mirror-hinge-rover` (stock-tree, SRV-1's install, not in the nightly instance set): a symmetry pair of G-11 hinges (the left half mirrorRotation = True) posed to targetAngle 60 before recording plus a locked offset Alligator hinge, each carrying a Z-200, on a landed rover's front 820 m from the runway, swung by PartAction servomin / servomax all=true while recording, committed, Rewound-to-Launch and replayed from a watcher 120 m away; the mirrored snapshot baseline, the Alligator's pose offset, the follower plan / bind and both halves' playback re-poses pinned, then the new ServoMirroredPose cell. AUTHORED 2026-11-21, never flown; owed: its first flight; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1154`, runner run b3-flights-4); owed: the ordinary promotion call",
+        "SGH-1-seam-ghost-handover.toml": "tier=operator by the calibration discipline (live-proven 2026-12-17 `_0128`, 95 s wall, tag `flown`), NOT debt; todo SEAM-GHOST-HANDOVER on mun-landing-recorded-v4: the GhostSeamHandover category compares a ghost handed over at a piece change with a fresh build, for a made-up ship and the host's seven seams; owed: the ordinary promotion call",
+        "SGH-2-seam-ghost-handover-career.toml": "tier=operator by MECHANISM, NOT debt (live-proven 2026-12-17 `_0134`, todo SEAM-GHOST-HANDOVER, tag `flown`): its host is the operator-local fixture `mun9-c1` (V's career, staged from a copy, never committed), the one save with the eight piece changes his log measured at 16 to 45 ms, so a cadence tier would red everywhere as INVALID(staging). SGH-1's category over every qualifying seam of the save",
         "FGV-1-fairing-ghost-visual.toml": "tier=operator by PURPOSE, NOT debt: a visual-confirmation lane whose product is a set of PNGs for the owner's eyes (four stock procedural fairings, an engine plate and an engine shroud beside their Parsek ghosts in LKO on `eva2-lko-crewed`, intact / jettisoned / separated) and whose gates are that the cells passed, every image was written and the ghost shows the same truss, shroud and mount meshes as the real part. Flown green 2026-11-07 (one-cell shape twice; two-cell shape `2026-11-07_2342`)",
         "FFC-1-time-jump-across-committed-ksc-rows.toml": "tier=operator by the calibration discipline, NOT debt: QL-14's route on `career-pad-craft` (stock-minimal) with the crossing of the committed Space Center rows made one in-flight `TimeJump` (the jump's own ledger recalculation, the hire promotion and the rewind-aware oracle). AUTHORED 2026-11-20 (test-gaps Batch 3, branch `test-gaps-b3-career-jumps`), never flown; owed: the first flight, then the ordinary promotion call",
         "PADX-1-pad-destroyed-by-flight-rewind.toml": "tier=operator by the calibration discipline, NOT debt: a recorded pad flight on `career-pad-craft` (stock-minimal) collapses the level-0 pad flag in FLIGHT (`KscAction demolish-building`), then a Rewind-to-Launch: the pad stands, and a Space Center warp across the crash brings it down once. AUTHORED 2026-11-20 (test-gaps Batch 3, branch `test-gaps-b3-career-jumps`), never flown; owed: the first flight, then the ordinary promotion call",
@@ -11533,10 +11564,19 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-5-rewatch-jump.toml": "tier=operator by the calibration discipline (authored 2026-12-02 on branch rewatch-jump, tag flown), NOT debt; design-mission-rewatch.md 13, the jump to a mission moment on B4's host b2-lko-craft: B4's flight, a Mission Rewatch, Rewatch op=jump to=next and to=last across the chain seams, op=stop; owed: the ordinary promotion call after its first flights",
         "MRW-6-rewatch-jump-minmus.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `minmus3-c1` (V's Minmus III lander from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). Mission Rewatch jumps by Profile row to non-consecutive moments, a stop on the row's x, a passed row refused; careerCompare",
         "MRW-13-rewatch-warp-cap.toml": "tier=operator by MECHANISM, NOT debt (LIVE-PROVEN 2026-12-13_2053, tag `flown`): MRW-6's host, the operator-local fixture `minmus3-c1` (V's Minmus III lander, never committed), so a cadence tier would red everywhere as INVALID(staging). The watch warp cap in a Mission Rewatch: a manual warp refused above 1000x on the suborbital coast with the message, free in orbit, a Profile jump planned around the descent; careerCompare (todo WATCH-WARP-CAP)",
+        "MRW-14-rewatch-camera-mun-return.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14 on branch watch-camera-zone-first, tag `flown`): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch jump from Jebediah on the Mun to the ship's parachutes rides his board and the lander's dock, and the watch camera's Horizon / Free switches on the way; careerCompare",
+        "MRW-15-rewatch-coast-bridge-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14, todo REWATCH-COAST-THROUGH-BODY): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), the one recording known to carry an unrecorded on-rails hole (7675375c), so a cadenced tier cannot fly it",
+        "MRW-16-rewatch-skipped-piece-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-15, todo REWATCH-STUCK-ON-SKIPPED-PIECE): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch warped at the cap over the lander's dock and undock, where the clock crosses recordings shorter than a ghost build, then a Profile jump to the ship's parachutes; careerCompare",
+        "MRW-17-rewatch-undock-no-bob-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-16, todo GHOST-COAST-CHORD-BOB): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch over the lander's undock writes the ship ghost's offset from the real lander every frame. FIRST GREEN 2026-12-16_2002",
         "LSD-0-station-meeting-reading.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch claude/project-thread-9scy1x, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 1 on bdock-recorded: loop tree 2 through MissionConfig and read the report-only StationMeeting line (meeting point, live pass, miss, move limit, class, bias, residuals); owed: the first flight",
         "LSD-1-looped-dock-live-station.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, re-pinned the same day against the committed bdock-relative-recorded, flown green 2026-12-11_2228 before its seam gate and LIVE-PROVEN 2026-12-11_2348 with it, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-relative-recorded: loop tree 55111233 and fly one cycle through the dock with the live station approach (lead skew, hand-over onto the live station, final on the port), gating the plan, the three stretches, dock-under-100-m and after-dock hide lines; the lock may read the undock-re-keyed station Gone (header); the dock line gates maxSeamJump under 5000 m",
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
+        "KEY-1-menus-key-flight-ksc.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1800, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY on b1-pad-craft: the Parsek menus key pressed as a real key (MenusKey op=press, a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input) opening and closing the windows in flight, map view and at the Space Center, another key opening nothing, and a rebind through stock's settings save moving the key; owed: the ordinary promotion call",
+        "KEY-2-menus-key-eva-parachute.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1801, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY (owner ruling 2026-12-14) on EVA-4's flight: the menus key bound to P and pressed while the EVA kerbal falls, stock deploying the chute and Parsek skipping the press (SkipEvaParachute); owed: the ordinary promotion call",
         "LSD-5-route-start-station-moved.toml": "tier=operator by the calibration discipline (authored 2026-12-13 on branch claude/route-trim-lanes-2, never flown, tag `pending-flight`), NOT debt; owner ruling R14, todo LOOPED-DOCK-LIVE-STATION plan step 7 (the origin half) on the new host station-pair-lko: a mid-tree docked origin route at Station A, one sent run, then the route activated and Station A pushed off its orbit by its own Sepratron (seam PartAction activate), gating the origin reading Moved, the paused message and the blocked crossing with its RouteHeld row; owed: the first flight",
+        "RDK-0-redock-transfer-record.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2039` PASS on its fifth flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5) on station-pair-lko: the fixture producer for bdock-redock-transfer-recorded, a tug that loads 75 Ore at Station A, delivers 75 to Station B, re-docks with B and takes 30 back (seam PartAction transfer amount=30); harvested into bdock-redock-transfer-recorded",
+        "RDK-1-redock-route-net-delivery.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2053` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 1) on bdock-redock-transfer-recorded: one stop at Station B over both dock windows with netDelivery=[Ore:45], the run ending at the first dock, one FIRED send-once cycle",
+        "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",
         "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
         "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
         "MRW-10-rewatch-jump-follows-row-vessel.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch claude/project-thread-5dn1qz, flown 2026-12-11_1442 PASS, re-pinned, LIVE-PROVEN 2026-12-11_1632, tag `flown`), NOT debt; design-mission-rewatch.md 13.9 (a Profile jump follows the row's ship) on MRW-9's host gs1-two-stage-pad and flight: a Mission Rewatch watching the upper stage presses the booster line's last row, the follow stays on the upper stage until the separation, hands the watch to the booster with the warp running, the jump arrives on the booster and its Landed end ends the visit; owed: the ordinary promotion call",
@@ -11544,6 +11584,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-12-rewatch-board-follows-at-once.toml": "tier=operator by the calibration discipline (authored 2026-12-12, LIVE-PROVEN 2026-12-12_2355 on branch rewatch-board-line-end, tag `flown`), NOT debt; design-mission-rewatch.md 14.1 rule 6: a watched kerbal's board hands the watch to the boarded vessel at once with no Next: countdown (todo WATCH-BOARD-FOLLOWS-AT-ONCE); owed: the ordinary promotion call",
         "MRW-9-rewatch-crash-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11, tag `flown`), NOT debt; design-mission-rewatch.md 14 (S2, a crash plays first) on CA-1's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose watched upper stage crashes while the booster still flies, the explosion and the 5 s wreck hold first, then the far watch's end picks the booster, counts 5 to 1 and jumps, and the booster's Landed end with no ship left starts the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0031`, second flight, 449 s; `2026-12-10_2349` PARSEK-FAIL on the lane's own pins); owed: the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
+        "SWL-1-dropped-probe-flown-on-closes-refly.toml": "tier=operator by the calibration discipline (authored 2026-12-17, LIVE-PROVEN on its second flight 2026-12-17_2051, 193 s wall), NOT debt; todo SWITCH-LINK-LOST-AT-COMMIT on LAB-13b's host `lab-lko-tender-rcs`: the lab and the probe tender it dropped are each flown on from the Tracking Station, the tender docks back, and its Re-Fly offer is gone; owed: the first flight, then the ordinary promotion call",
+        "SWL-2-saved-by-105-crewed-ship-link-left.toml": "tier=operator by the calibration discipline (authored 2026-12-18, LIVE-PROVEN on its first flight 2026-12-18_1944, 72 s wall), NOT debt; todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES: one cold load of the committed 1.0.5 host `fw24-switch-link-105` pins the load repair leaving a crewed ship's lost switch link; expected about 60 s, re-tier after its first flights",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
         "FW-35-far-watch-ship-removed-as-ksc-debris.toml": "tier=operator by the calibration discipline (authored 2026-12-08, LIVE-PROVEN 2026-12-08 `2026-12-08_1945` on its first flight), NOT debt; todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS (design-far-watch.md 7.6) on FW-27's host `refly-a-recorded`: the seam's op=cleanship removes the packed Jumping Flea through stock's Vessel.Clean (the KSC debris cleanup's removal, no onVesselWillDestroy), the far watch's liveness check aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
@@ -11993,6 +12035,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # outstanding beyond flying it, which is what `--tier operator` is for.
         "GPOS-1-kerbalx-ascent-ghost-position.toml": "tier=operator by the calibration discipline (authored 2026-11-20, LIVE-PROVEN on its first flight 2026-11-20_2302 at 269 s, batch split pinned whole), NOT debt; test-gap Batch 3, todo FLIGHT-GHOST-POSITION-LANES-2026-11-20: GS-4's Kerbal X ascent in RF-9's coast-exit profile, committed in flight, rewound to launch, the Mallard on the Runway and a warp into the replay, then the FlightGhostPosition batch reads the live ghosts by position; owed: the ordinary promotion call",
         "GPOS-2-eva-chute-relative-ghost-position.toml": "tier=operator by the calibration discipline (authored 2026-11-21; first flight 2026-11-22_1123 PASS attempt 1 pinned the batch split), NOT debt; todo FLIGHT-GHOST-POSITION-LANES-2026-11-20: EVA-4's atmospheric EVA flown verbatim, committed in flight, rewound to launch, the Mallard on the Runway and a warp into the kerbal's anchor-local Relative section, then the FlightGhostPosition batch reads the pod ghost and the anchor-placed kerbal ghost by position; owed: the ordinary promotion call",
+        "DBR-1-float-drop-recorded.toml": "tier=operator by the calibration discipline (authored 2026-12-17, live-proven on its first flight 2026-12-17 `_1727`, 71 s wall, tag `flown`), NOT debt; todo DEBRIS-ON-PURPOSE on psub-splashed: one Decouple press drops one PSUB-1 float (2 parts, 0.463 t measured, no command part) and the lane gates the on-purpose ShouldRecordDebris line, the debris child recording and keptOnPurpose=1; owed: the ordinary promotion call",
         "EVA-17-orbit-jetpack-hop-rewind.toml": "tier=operator by the calibration discipline (authored 2026-11-23, never flown, tag `pending-flight`), NOT debt; todo EVA-JETPACK-LIVE-LANES-2026-11-23: on eva2-lko-crewed Valentina steps out of Kerbal X in orbit, four 0.5 s jetpack bursts through the EvaMove seam verb, boards back, commit, Rewind-to-Launch, reload beside the formation, a 1x warp to the first burst and the FlightGhostPosition batch; gates the recorder's live jetpack events and the ghost's plume; owed: the first flight",
         "SEAT-4-seat-replay-kerbal-visibility.toml": "tier=operator by the calibration discipline (authored 2026-11-23, never flown, tag `pending-flight`), NOT debt; todo SEAT-REPLAY-KERBAL-VISIBILITY-2026-11-23: SEAT-1's seat board and dismount on seat-pad, committed, Rewound-to-Launch, the Mallard on the Runway as the viewer, then the SeatGhostKerbal category across the replayed dismount (Jeb drawn on exactly one ghost); owed: the first flight",
         "SWC-1-map-switch-own-committed-case-c.toml": "tier=operator by the calibration discipline (authored 2026-11-23, never flown, tag `pending-flight`), NOT debt; todo PRESWITCH-CASE-C-LANES-2026-11-23: on eva2-lko-crewed Kerbal X recorded and committed, the probe recording, then a stock Map Switch-To back to Kerbal X auto-resolves pre-switch Case C (case=C-loaded-separate-committed) and restores through the committed-clone route; owed: the first flight",
@@ -15219,6 +15262,14 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-12-rewatch-board-follows-at-once",
         # The watch warp cap in a rewatch (manual warp and a jump): the save comes back as it was.
         "MRW-13-rewatch-warp-cap",
+        # The jump's ride to a dock and the watch camera's mode switches: the save comes back as it was.
+        "MRW-14-rewatch-camera-mun-return",
+        # The coast bridge over a recording's orbit hole, in a rewatch: the save comes back as it was.
+        "MRW-15-rewatch-coast-bridge-mun",
+        # A recording crossed unbuilt under warp, then a jump, in a rewatch: the save comes back as it was.
+        "MRW-16-rewatch-skipped-piece-mun",
+        # A ghost beside a real vessel after an undock, in a rewatch: the save comes back as it was.
+        "MRW-17-rewatch-undock-no-bob-mun",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
@@ -16222,8 +16273,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1559",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
-        # in PatchFacilities. The raise site itself is unchanged.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:177",
+        # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
+        # The raise site itself is unchanged.
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:184",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.
@@ -16263,7 +16315,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:561"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:793"),
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:808"),
              ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2703")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
@@ -18872,6 +18924,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("internal static bool IsTransferKind(PartActionKind kind)\n"
                       "            => kind == PartActionKind.Transfer;", text)
         self.assertEqual(("transfer",), hlib.PARTACTION_BUTTONS_ACCEPTING_RESOURCE)
+        # The transfer-only amount= cap: a positive decimal, refused on other buttons.
+        self.assertIn('internal const string AmountKey = "%s";' % hlib.PARTACTION_AMOUNT_KEY, text)
+        self.assertIn("if (!IsTransferKind(kind)) return AmountArgUnexpectedReason;", text)
+        self.assertIn("NumberStyles.AllowDecimalPoint", text)
         self.assertEqual(list(hlib.PARTACTION_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
         for reason in hlib.PARTACTION_REASONS:
@@ -19019,6 +19075,9 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, ok))
         self.assertEqual([], v(0, dict(ok, partPid="1158021052")))
         self.assertEqual([], v(0, dict(ok, partPid="${dep.tank}")))
+        self.assertEqual([], v(0, dict(ok, amount="30")))
+        self.assertEqual([], v(0, dict(ok, amount="12.5")))
+        self.assertEqual([], v(0, dict(ok, amount="${tr.moved}")))
         self.assertEqual([], v(0, {"button": "inspect", "part": "RadialOreTank",
                                    "partPid": "1158021052"}))
         cases = (
@@ -19030,6 +19089,12 @@ class PartActionSourceSyncTests(unittest.TestCase):
             (dict(ok, partPid="0"), "partaction-part-pid-arg-invalid"),
             (dict(ok, partPid="12x"), "partaction-part-pid-arg-invalid"),
             (dict(ok, partPid="4294967296"), "partaction-part-pid-arg-invalid"),
+            (dict(ok, amount="0"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="-5"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="1e3"), "partaction-amount-arg-invalid"),
+            (dict(ok, amount="abc"), "partaction-amount-arg-invalid"),
+            ({"button": "inspect", "part": "RadialOreTank", "amount": "30"},
+             "partaction-amount-arg-unexpected"),
         )
         for args, reason in cases:
             with self.subTest(args=args):
@@ -19785,6 +19850,112 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn("cheatteleport-confirm-arg-invalid",
                       v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "1"})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+
+
+class MenusKeySourceSyncTests(unittest.TestCase):
+    """`MenusKey`. Reads OUTSIDE harness/: the verb, the arg keys, the ops and the refusal and
+    error reasons (IN ORDER) of the comment-stripped TestCommands/TestCommandMenusKey.cs, the
+    press key ranges of its virtual-key map, and the applier's real key path (a posted key
+    message read back through Unity's input, a bind through stock's own settings save), so the
+    pre-launch validator cannot drift from what the seam answers."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# MenusKey tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandMenusKey.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.MENUSKEY_VERB, text)
+        self.assertIn('internal const string OpKey = "%s";' % hlib.MENUSKEY_OP_KEY, text)
+        self.assertIn('internal const string KeyKey = "%s";' % hlib.MENUSKEY_KEY_KEY, text)
+        self.assertIn('internal const string PrimaryKey = "%s";' % hlib.MENUSKEY_PRIMARY_KEY, text)
+        self.assertIn('internal const string SecondaryKey = "%s";' % hlib.MENUSKEY_SECONDARY_KEY, text)
+        self.assertEqual(("press", "bind", "status"), hlib.MENUSKEY_OPS)
+        self.assertIn('internal const string PressOp = "press";', text)
+        self.assertIn('internal const string BindOp = "bind";', text)
+        self.assertIn('internal const string StatusOp = "status";', text)
+        self.assertEqual((hlib.MENUSKEY_OP_KEY, hlib.MENUSKEY_KEY_KEY, hlib.MENUSKEY_PRIMARY_KEY,
+                          hlib.MENUSKEY_SECONDARY_KEY), hlib.MENUSKEY_ARG_KEYS)
+        self.assertEqual(list(hlib.MENUSKEY_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.MENUSKEY_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.MENUSKEY_REASONS:
+            if "-arg-" in reason:
+                self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+            else:
+                self.assertEqual("driver-gate", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        for reason in hlib.MENUSKEY_ERROR_REASONS:
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_press_keys_are_the_c_sharp_virtual_key_ranges(self):
+        text = self._source("TestCommands", "TestCommandMenusKey.cs")
+        # The three ranges TryMapVirtualKey maps, and nothing else.
+        self.assertIn("c >= (int)KeyCode.A && c <= (int)KeyCode.Z", text)
+        self.assertIn("c >= (int)KeyCode.Alpha0 && c <= (int)KeyCode.Alpha9", text)
+        self.assertIn("c >= (int)KeyCode.F1 && c <= (int)KeyCode.F12", text)
+        self.assertEqual(26 + 10 + 12, len(hlib.MENUSKEY_PRESS_KEYS))
+        for key in ("A", "Z", "Alpha0", "Alpha9", "F1", "F12", "Y", "P", "K"):
+            self.assertIn(key, hlib.MENUSKEY_PRESS_KEYS)
+        for key in ("F13", "Space", "y", "None", "Keypad1"):
+            self.assertNotIn(key, hlib.MENUSKEY_PRESS_KEYS)
+
+    def test_the_applier_presses_a_real_key_and_binds_through_stock(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.MenusKey.cs")
+        native = self._source("TestCommands", "MenusKeyNative.cs")
+        self.assertIn("OwnProcessWindowFinder.FindOwnWindow(", applier)
+        self.assertIn("MenusKeyNative.PostKey(hwnd, vk, scan, keyUp: false)", applier)
+        self.assertIn("keyUp: true", applier)
+        self.assertIn("Input.GetKeyDown(code) || Input.GetKey(code)", applier)
+        self.assertIn("ParsekKeyBindings.TOGGLE_MENUS = binding;", applier)
+        self.assertIn("GameSettings.SaveSettings();", applier)
+        self.assertIn("PostMessage(", native)
+        self.assertIn("internal const uint WmKeyDown = 0x0100;", native)
+        self.assertIn("internal const uint WmKeyUp = 0x0101;", native)
+        # A key posted down never outlives its command.
+        addon = self._source("TestCommands", "ParsekTestCommandAddon.cs")
+        clear = addon[addon.index("private void ClearTwoPhase()"):]
+        self.assertIn("ResetMenusKeyState();", clear[:clear.index("\n        }\n")])
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.MENUSKEY_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_menus_key_step
+        self.assertEqual([], v(0, {"op": "status"}))
+        self.assertEqual([], v(0, {"op": "press", "key": "Y"}))
+        self.assertEqual([], v(0, {"op": "press", "key": "F12"}))
+        self.assertEqual([], v(0, {"op": "bind", "primary": "K"}))
+        self.assertEqual([], v(0, {"op": "bind", "primary": "Y", "secondary": "None"}))
+        self.assertIn("menuskey-op-arg-missing", v(0, {"key": "Y"})[0])
+        self.assertIn("menuskey-op-arg-invalid", v(0, {"op": "toggle"})[0])
+        self.assertIn("menuskey-key-arg-missing", v(0, {"op": "press"})[0])
+        for bad in ("y", "Space", "None", "89", "F13"):
+            with self.subTest(key=bad):
+                self.assertIn("menuskey-key-arg-invalid", v(0, {"op": "press", "key": bad})[0])
+        self.assertIn("menuskey-primary-arg-missing", v(0, {"op": "bind"})[0])
+        self.assertIn("menuskey-primary-arg-invalid", v(0, {"op": "bind", "primary": "None"})[0])
+        self.assertIn("menuskey-primary-arg-invalid", v(0, {"op": "bind", "primary": "K,L"})[0])
+        self.assertIn("menuskey-secondary-arg-invalid",
+                      v(0, {"op": "bind", "primary": "K", "secondary": ""})[0])
+        errs = v(0, {"op": "status", "key": "Y"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+        errs = v(0, {"op": "press", "key": "Y", "primary": "K"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
 
@@ -20626,7 +20797,7 @@ class RewatchSourceSyncTests(unittest.TestCase):
                  "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
                  "ghostmenu": "GhostMenu",
                  "nextkey": "NextKey", "prevkey": "PrevKey", "pauseexit": "PauseExit", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm",
-                 "part-menu-blocked": "PartMenuBlocked"}
+                 "part-menu-blocked": "PartMenuBlocked", "vkey": "VKey", "mod-notice": "ModNotice"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
                              "RewatchProbeCheck.%s" % member in needs, check)
@@ -25011,6 +25182,21 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # MRW-13, 2026-12-13. MRW-6's host (`minmus3-c1`), the same findings it neither causes
         # nor observes; its subject is the watch warp cap and careerCompare.
         "MRW-13-rewatch-warp-cap.toml",
+        # MRW-14, 2026-12-14. V's Mun 9 flight staged from his career (`mun9-c1`); its subject
+        # is the rewatch jump's ride to a dock, the watch camera's mode and careerCompare.
+        "MRW-14-rewatch-camera-mun-return.toml",
+        # MRW-15, 2026-12-14. V's Mun 9 flight (`mun9-c1`), staged from his career; its subject
+        # is the coast bridge over 7675375c's orbit hole and careerCompare.
+        "MRW-15-rewatch-coast-bridge-mun.toml",
+        # MRW-16, 2026-12-15. The same local fixture; its subject is the watch over recordings
+        # crossed under warp, the jump after them and careerCompare.
+        "MRW-16-rewatch-skipped-piece-mun.toml",
+        # MRW-17, 2026-12-16. The same local fixture; its subject is the ship ghost's offset from
+        # the real lander and careerCompare.
+        "MRW-17-rewatch-undock-no-bob-mun.toml",
+        # SGH-2, 2026-12-16. The same local fixture; its subject is the ghost handed over at a
+        # piece change, compared in game with a fresh build.
+        "SGH-2-seam-ghost-handover-career.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):
@@ -27369,6 +27555,12 @@ S17_EXPECTED_HANDOFF_CONIC_LINE = (
 S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE = (
     "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=terminal-early pid=2380182240"
     " mode=Placed lineActive=False drawMode=OFF drawIcons=OBJ marker=False orbitFinite=True")
+# Todo GHOST-ORBIT-NODE-MARKERS: past the end the terminal-visible conic shows the vessel
+# icon alone (it read ALL, with Ap / Pe / AN / DN, before).
+S17_EXPECTED_HANDOFF_TERMINAL_PAST_END_LINE = (
+    "[Parsek][INFO][TestRunner] IconPlacementHandoff: step=terminal-past-end pid=2380182240"
+    " mode=Conic lineActive=True drawMode=REDRAW_AND_RECALCULATE drawIcons=OBJ marker=False"
+    " orbitFinite=True")
 S17_EXPECTED_HANDOFF_TERMINAL_LINE = (
     "[Parsek][INFO][TestRunner] IconPlacementHandoff: terminal pid=2380182240"
     " branch=terminal-visible pose=Recorded staleMeters=920600 placedMeters=0.000")
@@ -27430,6 +27622,7 @@ class MapRenderParityScenarioTests(unittest.TestCase):
                          S17_EXPECTED_HANDOFF_PLACED_LINE,
                          S17_EXPECTED_HANDOFF_CONIC_LINE,
                          S17_EXPECTED_HANDOFF_TERMINAL_STEP_LINE,
+                         S17_EXPECTED_HANDOFF_TERMINAL_PAST_END_LINE,
                          S17_EXPECTED_HANDOFF_TERMINAL_LINE,
                          S17_EXPECTED_UNDERGROUND_CLIPPED_LINE,
                          S17_EXPECTED_UNDERGROUND_HELD_LINE,
@@ -29291,6 +29484,13 @@ class SharedShipsManifestTests(unittest.TestCase):
     # hand-over in LSD-1's header.
     # RETIRED 2026-12-11: `bdock-relative-recorded` is committed and LSD-1 is
     # re-pinned against it (tier operator, never flown).
+    #
+    # RE-ARMED 2026-12-18 by the repeated-dock route (todo ROUTES-FINISH-1-0-6 A7,
+    # plan-route-repeated-docking PR 5): RDK-1 names `bdock-redock-transfer-recorded`,
+    # the harvest of a green RDK-0 flight, tier "pending-fixture", the hand-over in
+    # RDK-0's header.
+    # RETIRED 2026-12-18: `bdock-redock-transfer-recorded` is committed (harvested
+    # from RDK-0's `2026-12-18_2039` PASS) and RDK-1 is tier operator.
     PENDING_FIXTURE_LANES: dict = {}
 
     def test_the_pending_fixture_exemption_retires_itself(self):
@@ -32039,6 +32239,16 @@ class RelaunchStepTests(unittest.TestCase):
         literal = {"cmd": "LoadGame", "args": {"save": "b1-pad-craft", "name": "persistent"},
                    "expect": "OK"}
         self.assertEqual([], self._errors([self.LOAD, self._abandon(), literal, self.QUIT]))
+
+    def test_the_old_file_key_is_a_plain_relative_path_on_a_relaunch_step(self):
+        ok = self._abandon(relaunchOldFile="Parsek/Recordings/old.prec")
+        self.assertEqual([], self._errors([self.LOAD, ok, self.LOAD, self.QUIT]))
+        for bad in ("", "/abs", "../up", "a/../b", "a\\b", "C:/x", "a//b", "a/", 3, None):
+            errs = self._errors([self.LOAD, self._abandon(relaunchOldFile=bad), self.LOAD,
+                                 self.QUIT])
+            self.assertTrue(any("plain relative path" in e for e in errs), (bad, errs))
+        errs = self._errors([dict(self.LOAD, relaunchOldFile="x.txt"), self.QUIT])
+        self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
 
     def test_mission_steps_and_autorun_are_refused(self):
         mission = {"phase": "mission", "expect": "MISSION-OK", "relaunchAfter": "kill"}

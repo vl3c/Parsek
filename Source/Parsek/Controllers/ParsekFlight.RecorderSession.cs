@@ -1002,6 +1002,29 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Ends a crew hold whose time the flight clock has reached, as the Space Center and
+        /// Tracking Station clocks do: no ledger row lies at that instant, and the cursor passes
+        /// crew rows without a recalculation. Two comparisons per frame; true when it
+        /// recalculated. A failure is logged and never breaks the flight Update.
+        /// </summary>
+        internal static bool ReleaseKerbalHoldsAtFlightClock(double currentUT)
+        {
+            try
+            {
+                return LedgerOrchestrator.RecalculateIfKerbalReservationReleaseDue(
+                    currentUT, "flight-reservation-release");
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("LedgerOrchestrator",
+                    "Flight clock crew hold release failed: ut="
+                    + currentUT.ToString("R", CultureInfo.InvariantCulture)
+                    + " error=" + ex.GetType().Name + ": " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
         /// The flight ledger clock cursor's after-recalculate hook: the crossed building rows
         /// while a flight tree defers the ordinary patch
         /// (<see cref="FacilityStatePatcher.PatchCrossedBuildingRowsWhileTreeLives"/>).

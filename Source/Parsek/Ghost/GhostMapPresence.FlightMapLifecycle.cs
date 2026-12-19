@@ -157,7 +157,8 @@ namespace Parsek
         /// 3. Updates existing ProtoVessel orbits (segment-based and state-vector-based)
         /// </summary>
         internal static void UpdateFlightMapGhostLifecycle(
-            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits)
+            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            WatchedEndOrbitMapHold watchedEndOrbitHold = null)
         {
             // Mission-loop span clock: the same per-frame LoopUnitSet the flight engine drives the
             // ghost MESHES with (engine.CurrentLoopUnits). The Tracking Station and KSC map drivers
@@ -168,6 +169,7 @@ namespace Parsek
             // the unchanged live UT with shift 0, so non-looping behavior is byte-identical.
 
             RefreshGhostProtoNamesIfDisplayNamesMoved("flight");
+            ServeWatchedEndOrbitHold(watchedEndOrbitHold, currentUT);       // before any pass can remove it
             RunFlightMapDeferredCreatePass(currentUT, loopUnits);            // Pass 1 (always runs)
             RunFlightMapPlacedModePass(currentUT, loopUnits);                // Placed mode (always runs)
             RunFlightLoopKeptMapVesselSweep(loopUnits);                     // kept loop vessels (always runs)
@@ -247,6 +249,11 @@ namespace Parsek
         // state-vector threshold. Body relocated verbatim from the former inline pass.
         private static void RunFlightMapDeferredCreatePass(
             double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits)
+            => CreatePendingFlightMapVessels(currentUT, loopUnits, onlyIndex: -1);
+
+        // onlyIndex >= 0 works on that pending entry alone.
+        private static void CreatePendingFlightMapVessels(
+            double currentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, int onlyIndex)
         {
             // 1. Create deferred ProtoVessels for ghosts that just entered an orbital segment
             //    OR for physics-only recordings that crossed the state-vector threshold.
@@ -258,6 +265,8 @@ namespace Parsek
                 foreach (var kvp in flightPendingMapVessels)
                 {
                     int idx = kvp.Key;
+                    if (onlyIndex >= 0 && idx != onlyIndex)
+                        continue;
                     PendingMapVessel pending = kvp.Value;
                     IPlaybackTrajectory traj = pending.Trajectory;
 
@@ -545,6 +554,14 @@ namespace Parsek
                 // below; reference-identical to rec.OrbitSegments for every non-re-aim member.
                 List<OrbitSegment> effectiveSegments = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                     idx, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits);
+                // Not re-aimed: the recorded segments plus any unrecorded coast bridge, so a hole
+                // between two recorded space sections is drawn on its conic (todo
+                // REWATCH-COAST-THROUGH-BODY). The same list reference when there is no bridge.
+                if (ReferenceEquals(effectiveSegments, rec.OrbitSegments))
+                {
+                    effectiveSegments = CoastBridgePlayback.PlaybackOrbitSegments(rec);
+                    CoastBridgePlayback.NoteMapUseIfBridged(rec, effectiveSegments, CoastBridgePlayback.SiteLifecycle);
+                }
 
                 // LOITER-GAP map-presence clamp (re-aim looped LANDING destination loiter): the descent-trigger
                 // TRANSFER member's recorded loop clock (effUT) sweeps the parking conic up to its end
@@ -1111,6 +1128,20 @@ namespace Parsek
                         }
                     }
 
+                    // An unrecorded coast hole: the bracket point is the hole's first edge, so a
+                    // state-vector reseed would hold the icon there (or draw it off the conic the
+                    // ghost flies). Drive the map orbit from the bridge conic; the ghost stays
+                    // state-vector tracked and the next recorded sample takes it back.
+                    if (CoastBridgePlayback.TryGetBridgeAtUT(traj, effUT, out OrbitSegment bridgeSegment, out _))
+                    {
+                        GhostMapPresence.UpdateGhostOrbitForRecording(
+                            idx, bridgeSegment,
+                            loopEpochShiftSeconds: loopEpochShiftSeconds,
+                            effectiveOrbitSegments: CoastBridgePlayback.PlaybackOrbitSegments(traj));
+                        CoastBridgePlayback.NoteMapUse(traj.RecordingId, CoastBridgePlayback.SiteLifecycle);
+                        continue;
+                    }
+
                     TrajectoryPoint? pt = TrajectoryMath.BracketPointAtUT(traj.Points, effUT, ref cached);
                     flightStateVectorCachedIndices[idx] = cached;
 
@@ -1593,7 +1624,56 @@ namespace Parsek
             if (loopHide != LoopGhostHide.None && rec != null
                 && TryKeepLoopMemberMapVesselOnGhostDestroyed(index, rec, loopHide, loopUnits))
                 return;
+            if (loopHide == LoopGhostHide.None)
+                HandMapVesselToPendingChainSuccessor(index, committed, loopUnits);
             HandleFlightGhostDestroyedMapPresenceCore(index, vesselPid, "ghost-destroyed");
+        }
+
+        /// <summary>
+        /// A chain piece's ghost goes in the frame its next piece's ghost appears, before the
+        /// per-frame pass runs. A next piece that had no map source at its start waits in the
+        /// pending queue for that pass, so its turn is taken now, while the chain's map vessel is
+        /// still there to be re-pointed (icon, target and focus survive). With still no source the
+        /// vessel goes with the ended piece.
+        /// </summary>
+        private static void HandMapVesselToPendingChainSuccessor(
+            int index, IReadOnlyList<Recording> committed, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (flightPendingMapVessels.Count == 0
+                || !vesselsByRecordingIndex.TryGetValue(index, out Vessel vessel) || vessel == null)
+                return;
+            int successor = FindPendingChainSuccessor(index, flightPendingMapVessels.Keys, committed);
+            if (successor < 0)
+                return;
+            uint pid = vessel.persistentId;
+            CreatePendingFlightMapVessels(CurrentUTNow(), loopUnits, onlyIndex: successor);
+            bool moved = !vesselsByRecordingIndex.ContainsKey(index);
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Chain map vessel at the end of piece #{0}: pid={1} next piece #{2} pending, {3}",
+                index, pid, successor, moved ? "handed over" : "no map source yet, the vessel goes"));
+        }
+
+        /// <summary>PURE: the nearest later piece of the ended piece's chain that waits for a map
+        /// vessel, or -1.</summary>
+        internal static int FindPendingChainSuccessor(
+            int endedIndex, IEnumerable<int> pendingIndices, IReadOnlyList<Recording> committed)
+        {
+            if (pendingIndices == null || committed == null || endedIndex < 0 || endedIndex >= committed.Count)
+                return -1;
+            Recording ended = committed[endedIndex];
+            if (ended == null || string.IsNullOrEmpty(ended.ChainId))
+                return -1;
+            int best = -1;
+            foreach (int idx in pendingIndices)
+            {
+                Recording rec = idx >= 0 && idx < committed.Count ? committed[idx] : null;
+                if (rec == null || rec.ChainId != ended.ChainId || rec.ChainBranch != ended.ChainBranch
+                    || rec.ChainIndex <= ended.ChainIndex)
+                    continue;
+                if (best < 0 || rec.ChainIndex < committed[best].ChainIndex)
+                    best = idx;
+            }
+            return best;
         }
 
         /// <summary>

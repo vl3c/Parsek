@@ -282,6 +282,110 @@ namespace Parsek.Tests
             Assert.Equal("rf", m.Single(l => l.LineId == "L-fork").Pieces[0].RecordingId);
         }
 
+        // The owner's Mun flight (2026-12-14): the ship M, its lander L (undocks at 2000, docks back
+        // at 3000) and the kerbal J (leaves L at 2100, boards it again at 2400).
+        private static List<RewatchMemberLine> MunLines()
+        {
+            var m = Line("L-M", null, 1000.0, 9000.0, Piece("rec-m1", 1000.0, 3000.0), Piece("rec-m2", 3000.0, 9000.0));
+            var l = Line("L-L", "L-M", 2000.0, 3000.0, Piece("rec-l1", 2000.0, 2500.0), Piece("rec-l2", 2500.0, 3000.0));
+            l.MergesIntoLineId = "L-M";
+            l.MergeUT = 3000.0;
+            var j = Line("L-J", "L-L", 2100.0, 2400.0, Piece("rec-j", 2100.0, 2400.0));
+            j.MergesIntoLineId = "L-L";
+            j.MergeUT = 2400.0;
+            var c = Line("L-C2", "L-M", 2050.0, 2600.0, Piece("rec-c2", 2050.0, 2600.0));
+            return new List<RewatchMemberLine> { m, l, j, c };
+        }
+
+        // catches: a jump from the kerbal on the surface switching at once to the ship in orbit
+        // (owner, 2026-12-14: "expected was to follow the lander ... docking is a natural place where
+        // the camera can transition"), or a ride kept past the dock, or one taken when the dock comes
+        // after the row's moment or never.
+        [Fact]
+        public void Resolve_RidesTheBoardAndTheDock_ThenThePath()
+        {
+            List<RewatchMemberLine> mun = MunLines();
+            List<double> joins;
+            List<RewatchMemberLine> chain = RewatchJumpFollow.RideChain(mun, "L-M", "L-J", 8000.0, out joins);
+            Assert.Equal("L-J>L-L@2400.0>L-M@3000.0", RewatchJumpFollow.FormatRide(chain, joins));
+
+            RewatchFollowPick p = RewatchJumpFollow.Resolve(mun, "L-M", 2200.0, "L-J", 8000.0);
+            Assert.True(p.Known && p.Riding);
+            Assert.Equal("L-J", p.LineId);
+            Assert.Equal("rec-j", p.RecordingId);
+            Assert.Equal(RewatchJumpFollow.WhyRide, p.Why);
+            Assert.Equal("rec-l1", p.UpcomingRecordingId);
+            Assert.False(p.OnTargetLine);
+
+            p = RewatchJumpFollow.Resolve(mun, "L-M", 2450.0, "L-J", 8000.0);
+            Assert.Equal("L-L", p.LineId);
+            Assert.Equal("rec-l1", p.RecordingId);
+            Assert.Equal("rec-m2", p.UpcomingRecordingId);
+            p = RewatchJumpFollow.Resolve(mun, "L-M", 2700.0, "L-J", 8000.0);
+            Assert.Equal("rec-l2", p.RecordingId);
+
+            p = RewatchJumpFollow.Resolve(mun, "L-M", 3000.0, "L-J", 8000.0);
+            Assert.False(p.Riding);
+            Assert.True(p.OnTargetLine);
+            Assert.Equal("rec-m2", p.RecordingId);
+
+            // The dock after the row's moment, a vessel that never joins, a watch already on the path.
+            Assert.Equal("L-M", RewatchJumpFollow.Resolve(mun, "L-M", 2200.0, "L-J", 2900.0).LineId);
+            Assert.Empty(RewatchJumpFollow.RideChain(mun, "L-M", "L-J", 2900.0, out joins));
+            Assert.Equal("L-M", RewatchJumpFollow.Resolve(mun, "L-M", 2200.0, "L-C2", 8000.0).LineId);
+            Assert.Empty(RewatchJumpFollow.RideChain(mun, "L-M", "L-M", 8000.0, out joins));
+            Assert.Equal("L-M", RewatchJumpFollow.Resolve(mun, "L-M", 2200.0, null, 8000.0).LineId);
+            // A row on the lander from the kerbal rides only to the board.
+            p = RewatchJumpFollow.Resolve(mun, "L-L", 2200.0, "L-J", 2800.0);
+            Assert.True(p.Riding);
+            Assert.Equal("L-J", p.LineId);
+            Assert.True(RewatchJumpFollow.Resolve(mun, "L-L", 2450.0, "L-J", 2800.0).OnTargetLine);
+        }
+
+        // catches: a join read off the dock's other parent (the ship's own piece ends Docked too),
+        // a board missed, a join named for a line that does not continue the vessel, or a dock
+        // missed because the merged vessel's piece also sits on the docking line.
+        [Fact]
+        public void CollectMemberLines_DockAndBoard_NameTheLineJoined()
+        {
+            var profile = new MissionProfile();
+            var m = new MissionProfileLine { LineId = "L-M", StartUT = 1000.0, EndUT = 9000.0 };
+            m.Pieces.Add(new Recording { RecordingId = "m1", VesselPersistentId = 101u, ExplicitStartUT = 1000.0, ExplicitEndUT = 3000.0,
+                TerminalStateValue = TerminalState.Docked, ChildBranchPointId = "bp-dock" });
+            m.Pieces.Add(new Recording { RecordingId = "m2", VesselPersistentId = 101u, ExplicitStartUT = 3000.0, ExplicitEndUT = 9000.0,
+                ParentBranchPointId = "bp-dock" });
+            var l = new MissionProfileLine { LineId = "L-L", ParentLineId = "L-M", StartUT = 2000.0, EndUT = 3000.0 };
+            l.Pieces.Add(new Recording { RecordingId = "l1", VesselPersistentId = 202u, ExplicitStartUT = 2000.0, ExplicitEndUT = 2400.0,
+                ChildBranchPointId = "bp-eva" });
+            l.Pieces.Add(new Recording { RecordingId = "l2", VesselPersistentId = 202u, ExplicitStartUT = 2400.0, ExplicitEndUT = 3000.0,
+                ParentBranchPointId = "bp-board", TerminalStateValue = TerminalState.Docked, ChildBranchPointId = "bp-dock" });
+            // The merged vessel's piece sits on the lander's line too, after its dock, as the profile
+            // builds the owner's Mun 9 lander line: the dock still joins the ship's line.
+            l.Pieces.Add(new Recording { RecordingId = "m2", VesselPersistentId = 101u, ExplicitStartUT = 3000.0, ExplicitEndUT = 9000.0,
+                ParentBranchPointId = "bp-dock" });
+            var j = new MissionProfileLine { LineId = "L-J", ParentLineId = "L-L", StartUT = 2100.0, EndUT = 2390.0 };
+            j.Pieces.Add(new Recording { RecordingId = "j", VesselPersistentId = 303u, ExplicitStartUT = 2100.0, ExplicitEndUT = 2390.0,
+                ParentBranchPointId = "bp-eva", TerminalStateValue = TerminalState.Boarded, ChildBranchPointId = "bp-board" });
+            var d = new MissionProfileLine { LineId = "L-D", ParentLineId = "L-M", StartUT = 1500.0, EndUT = 1600.0 };
+            d.Pieces.Add(new Recording { RecordingId = "d", ExplicitStartUT = 1500.0, ExplicitEndUT = 1600.0,
+                TerminalStateValue = TerminalState.Destroyed });
+            l.Children.Add(j);
+            m.Children.Add(l);
+            m.Children.Add(d);
+            profile.Lines.Add(m);
+
+            List<RewatchMemberLine> lines = RewatchJumpRows.CollectMemberLines(profile);
+            RewatchMemberLine mm = lines.Single(x => x.LineId == "L-M");
+            RewatchMemberLine ll = lines.Single(x => x.LineId == "L-L");
+            RewatchMemberLine jj = lines.Single(x => x.LineId == "L-J");
+            Assert.Null(mm.MergesIntoLineId);
+            Assert.Equal("L-M", ll.MergesIntoLineId);
+            Assert.Equal(3000.0, ll.MergeUT);
+            Assert.Equal("L-L", jj.MergesIntoLineId);
+            Assert.Equal(2390.0, jj.MergeUT);
+            Assert.Null(lines.Single(x => x.LineId == "L-D").MergesIntoLineId);
+        }
+
         // catches: another mission's row carrying a line the follow would chase.
         [Fact]
         public void BuildRequest_CarriesTheRowLine_NotAnotherMissions()
@@ -379,6 +483,38 @@ namespace Parsek.Tests
             Assert.True(Logged("Jump follow settle start watched=rec-b line=L-B"));
             Assert.True(Logged("Jump follow settled watched=rec-b"));
             Assert.Equal(RewatchJumpOutcome.Running, RewatchSession.LastJumpOutcome);
+        }
+
+        // catches: the owner's jump from the kerbal on the Mun to the ship's parachutes switching
+        // at once to the ship in orbit (2026-12-14) instead of riding the board and the dock.
+        [Fact]
+        public void Jump_FromTheKerbal_RidesTheBoardAndTheDock_UnderWarp()
+        {
+            lines.Clear();
+            lines.AddRange(MunLines());
+            Watching();
+            ut = 2200.0;
+            watched = "rec-j";
+            var row = new RewatchJumpRequest
+            {
+                RowKey = "chutes", Label = "Parachutes deployed", RowUT = 8000.0, TargetUT = 7990.0, LeadSeconds = 10.0,
+                Source = "profile", LineId = "L-M",
+            };
+            Assert.Null(RewatchSession.RequestJump(row));
+            for (int f = 0; f < 400000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+                Frame();
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            string start = logLines.FirstOrDefault(l => l.Contains("Jump follow start")) ?? "(none)";
+            Assert.True(start.Contains("why=ride-to-join ride=L-J>L-L@2400.0>L-M@3000.0 rideFrom=L-J joins=L-L>L-M@3000.0,L-J>L-L@2400.0 settle=none"), string.Join("\n", logLines.Where(l => l.Contains("Jump"))));
+            Assert.Equal(2, transfers.Count);
+            Assert.Equal("rec-l1", transfers[0].Item1);
+            Assert.True(transfers[0].Item2 >= 2400.0 && transfers[0].Item2 < 2500.0, "board at " + transfers[0].Item2);
+            Assert.Equal("rec-m2", transfers[1].Item1);
+            Assert.True(transfers[1].Item2 >= 3000.0 && transfers[1].Item2 < 3200.0, "dock at " + transfers[1].Item2);
+            Assert.True(Logged("Jump follow switch to=rec-l1 line=L-L from=rec-j fromLine=L-J why=ride-to-join"));
+            Assert.True(Logged("Jump follow switch to=rec-m2 line=L-M from=rec-l1 fromLine=L-L why=target-line"));
+            Frame();
+            Assert.True(Logged("Jump follow done row=chutes line=L-M watched=rec-m2"));
         }
 
         // catches: a pause eating the settle, or a warp key during the settle silently adopted.
@@ -532,6 +668,78 @@ namespace Parsek.Tests
             Frame();
             Assert.True(Logged("End request reason=MissionEnded released"));
             Assert.NotEqual(RewatchState.Watching, RewatchSession.State);
+        }
+
+        // catches: V's Steam rewatch 2026-12-15: the watch sat on an ended recording of the row's
+        // own line, the follow read it as arrived (or never moved it), and the visit ended mid-jump.
+        [Fact]
+        public void DecideTick_WatchOnAnEndedPieceOfTheLine_HandsOverAfterOneSecond()
+        {
+            RewatchFollowPick pick = RewatchJumpFollow.Resolve(lines, "L-R", 1500.0);
+            Assert.True(RewatchJumpFollow.WatchedPieceEnded(lines, pick, "rec-r1", "L-R", 1500.0));
+            Assert.False(RewatchJumpFollow.WatchedPieceEnded(lines, pick, "rec-r2", "L-R", 1500.0));
+            Assert.False(RewatchJumpFollow.WatchedPieceEnded(lines, pick, "rec-b", "L-B", 1500.0));
+            Assert.False(RewatchJumpFollow.WatchedPieceEnded(lines, pick, null, "L-R", 1500.0));
+            Assert.False(RewatchJumpFollow.WatchedPieceEnded(lines,
+                RewatchJumpFollow.Resolve(lines, "L-R", 1060.0), "rec-r1", "L-R", 1060.0));
+
+            Assert.Equal(RewatchFollowStep.Keep,
+                RewatchJumpFollow.DecideTick(pick, "L-R", true, 1500.0, double.NaN, false, double.NaN, 0, 0.5));
+            Assert.Equal(RewatchFollowStep.Transfer,
+                RewatchJumpFollow.DecideTick(pick, "L-R", true, 1500.0, double.NaN, false, double.NaN, 0, 1.0));
+            Assert.Equal(RewatchFollowStep.Wait,
+                RewatchJumpFollow.DecideTick(pick, "L-R", true, 1500.0, double.NaN, true, double.NaN, 0, 1.0));
+            // After the arrival: not done while ended, then handed over, then given up.
+            Assert.Equal(RewatchFollowStep.Keep,
+                RewatchJumpFollow.DecideTick(pick, "L-R", false, 1500.0, 1500.0, false, double.NaN, 0, 0.5));
+            Assert.Equal(RewatchFollowStep.Transfer,
+                RewatchJumpFollow.DecideTick(pick, "L-R", false, 1501.0, 1500.0, false, double.NaN, 0, 1.5));
+            Assert.Equal(RewatchFollowStep.GiveUp,
+                RewatchJumpFollow.DecideTick(pick, "L-R", false, 1511.0, 1500.0, false, double.NaN, 0, 11.0));
+        }
+
+        [Fact]
+        public void Jump_WatchStuckOnAnEndedPieceOfTheRowLine_MovesOn_AndHoldsTheMissionEnd()
+        {
+            Watching();
+            ut = 1200.0;
+            watched = "rec-r1";
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest
+            {
+                RowKey = "late-r", Label = "Late", RowUT = 1990.0, TargetUT = 1980.0, LeadSeconds = 10.0,
+                Source = "profile", LineId = "L-R",
+            }));
+            Frame();
+            RewatchSession.RequestEnd(RewatchLeaveReason.MissionEnded);
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.True(Logged("End request reason=MissionEnded held"));
+            for (int f = 0; f < 200000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+                Frame();
+            for (int f = 0; f < 100; f++)
+                Frame();
+            Assert.Equal("rec-r2", transfers.Single().Item1);
+            Assert.Equal("rec-r2", watched);
+            Assert.True(Logged("the watch is on an ended recording of its line watched=rec-r1 pick=rec-r2"));
+            Assert.True(Logged("Jump follow done row=late-r line=L-R watched=rec-r2"));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.False(Logged("End request reason=MissionEnded released"));
+        }
+
+        // catches: an end on the row's line with nothing further flying held for good.
+        [Fact]
+        public void MissionEnd_OnTheRowLineWithNoOtherPieceFlying_IsNotHeld()
+        {
+            Watching();
+            ut = 1500.0;
+            watched = "rec-r2";
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest
+            {
+                RowKey = "late-r", Label = "Late", RowUT = 1990.0, TargetUT = 1980.0, LeadSeconds = 10.0,
+                Source = "profile", LineId = "L-R",
+            }));
+            Frame();
+            RewatchSession.RequestEnd(RewatchLeaveReason.MissionEnded);
+            Assert.False(Logged("End request reason=MissionEnded held"));
         }
 
         // ------------------------------------------------------------------ the seam's vessel=

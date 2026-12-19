@@ -63,11 +63,7 @@ namespace Parsek
                 if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
                     return;
 
-                if (PlaybackOrbitDiagnostics.TryBuildPlaybackPredictedTailLog(
-                    index, traj, seg, ut, out string logKey, out string logMessage))
-                {
-                    ParsekLog.VerboseRateLimited("Playback", logKey, logMessage, 1.0);
-                }
+                PlaybackOrbitDiagnostics.NotePlaybackPredictedTail(index, traj, seg, ut);
 
                 long orbitTailCacheKey = index * 10000 + Math.Max(0, segmentIndex);
                 // A loop cycle replays a ground-ending predicted tail turned with the planet
@@ -267,7 +263,8 @@ namespace Parsek
             string recordingId = null, int sectionIndex = -1,
             string pointFrameSource = "input",
             List<TrackSection> flatPointSections = null,
-            IPlaybackTrajectory coastTrajectory = null)
+            IPlaybackTrajectory coastTrajectory = null,
+            CoastArcScope coastScope = default(CoastArcScope))
         {
             // Check orbit segments first (unless suppressed for surface vehicles)
             if (!skipOrbitSegments && segments != null && segments.Count > 0)
@@ -318,7 +315,7 @@ namespace Parsek
 
             // Fall through to point-based interpolation
             InterpolateAndPosition(ghost, points, ref cachedIndex, targetUT, allowActivation, out interpResult,
-                recordingId, sectionIndex, pointFrameSource, flatPointSections);
+                recordingId, sectionIndex, pointFrameSource, flatPointSections, coastScope);
         }
 
         internal void ClearOrbitPlaybackCaches()
@@ -859,6 +856,17 @@ namespace Parsek
             }
             // UT falls in a gap between orbit segments — hide ghost
             ghost.SetActive(false);
+        }
+
+        /// <summary>World place on <paramref name="segment"/>'s orbit at <paramref name="ut"/>, through
+        /// the cached orbit <see cref="TryPositionContinuationCoast"/> draws with. Places nothing.</summary>
+        internal bool TryResolveOrbitPlace(OrbitSegment segment, long cacheKey, double ut, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out _))
+                return false;
+            place = orbit.getPositionAtUT(ut);
+            return ParsekFlight.IsFiniteVector3d(place);
         }
 
         private bool TryGetOrbitForSegment(

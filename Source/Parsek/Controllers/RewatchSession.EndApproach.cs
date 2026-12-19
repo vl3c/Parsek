@@ -83,6 +83,9 @@ namespace Parsek
             // A Profile jump's follow moving the watch to the row's line owns the camera (13.9).
             if (JumpFollowOwnsEndApproach())
                 return;
+            // A lost watch finding its ship again owns it too (design 14.1 rule 8).
+            if (TickLostWatch())
+                return;
             RewatchLineEnd end = ReadWatchedLineEnd(ReadWatchedRecordingId());
             // A line ending in an explosion: the approach brings the clock to the explosion at
             // 1x, and the far watch's end after the wreck hold decides (owner item 1, D6).

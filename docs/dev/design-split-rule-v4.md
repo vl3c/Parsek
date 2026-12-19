@@ -1349,6 +1349,22 @@ For an organized version-4 row (R-LATER, "Never"):
   stay byte-equal, and the new tip carries its own terminal fields from its own finalization.
   ("We just extend and add links to the chain.") Revision 3 had the old tip give up its terminal fields as a split's head does
   (RecordingOptimizer.cs:2131-2190); then B' could not read what A read (3.2).
+- Flying on with a ship from a saved mission adds a new piece after the saved one and links the
+  saved one to it; nothing else of the saved piece changes. When the new flight is a recording of
+  its own (a Tracking Station Fly, a switch continuation branch point) the saved row has no later
+  data to cut, and the link is its `ChildBranchPointId`: the commit keeps the committed row and
+  takes the value its live copy holds (`TreeCommitService.KeepLiveChildLinks`, todo
+  SWITCH-LINK-LOST-AT-COMMIT), unless a supersede row names the row as replaced. A link to a staging
+  inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
+  pid, so a reader of the link never asks for a child with the same pid
+  (`RecordingTree.ChildFliesVesselOn`). A save 1.0.5 wrote gets the link it dropped back on load
+  (`LostSwitchLinkRepair`, owner card 2026-12-18 "Build the safe repair"; todo
+  SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES) where the answer is the one a 1.0.6 commit of the same
+  flight stores and no kerbal, Re-Fly offer or past event changes: exactly one later flight, no
+  supersede row, no kerbal aboard either flight, no Re-Fly offer opens (the classifier's offers
+  with the link set are among those without it) and an offer closes only where 1.0.6 closes it. A
+  crewed ship keeps the lost link. This is the one write into an old committed row's link that
+  the parsek-flight-recorder-design.md 14.1 rule allows.
 - THE OLD TIP'S TERMINAL FIELDS ARE COMMIT EVIDENCE, NOT AN ENDING (revision 5, review answer 2a).
   Version 4's tier 2 reads them at that commit end; nothing that acts on an ending may. On a
   version-4 recording that has a chain successor (a later piece of its `ChainId`;

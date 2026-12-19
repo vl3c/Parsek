@@ -12,7 +12,7 @@ namespace Parsek
     {
         private GhostVisualLoadStatus BuildGhostVisualsWithMetrics(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            bool resetCompletedEventDedup, bool forceImmediateBuild,
+            bool resetCompletedEventDedup, bool forceImmediateBuild, double playbackUT,
             out HeaviestSpawnBuildType buildType)
         {
             GhostVisualLoadStatus status = GhostVisualLoadStatus.Failed;
@@ -28,7 +28,8 @@ namespace Parsek
 
             try
             {
-                status = TryPopulateGhostVisuals(index, traj, state, forceImmediateBuild, out buildType);
+                status = TryPopulateGhostVisuals(
+                    index, traj, state, forceImmediateBuild, playbackUT, out buildType);
                 return status;
             }
             finally
@@ -58,14 +59,15 @@ namespace Parsek
                     frameHeaviestSpawnOtherTicks = otherTicks < 0 ? 0 : otherTicks;
                     frameHeaviestSpawnBuildType = buildType;
                 }
-                if (status == GhostVisualLoadStatus.CompletedThisCall)
+                if (status == GhostVisualLoadStatus.CompletedThisCall
+                    && buildType != HeaviestSpawnBuildType.SeamHandover)
                     DiagnosticsState.health.ghostBuildsThisSession++;
             }
         }
 
         private GhostVisualLoadStatus TryPopulateGhostVisuals(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            bool forceImmediateBuild, out HeaviestSpawnBuildType buildType)
+            bool forceImmediateBuild, double playbackUT, out HeaviestSpawnBuildType buildType)
         {
             buildType = HeaviestSpawnBuildType.None;
             // Bug #450: reset per-call sub-phase deltas so a prior (shorter-lived) spawn's
@@ -80,6 +82,14 @@ namespace Parsek
             if (state == null)
                 return GhostVisualLoadStatus.Failed;
             state.audioPaused = ghostAudioPaused;
+
+            // A chain seam: the ended piece's ghost is the same ship, already built.
+            if (forceImmediateBuild && state.spawnedAtChainSeam && state.pendingVisualBuild == null
+                && TryHandOverSeamGhost(index, traj, state, playbackUT))
+            {
+                buildType = HeaviestSpawnBuildType.SeamHandover;
+                return GhostVisualLoadStatus.CompletedThisCall;
+            }
 
             Color ghostColor = new Color(0.2f, 1f, 0.4f, 0.8f); // bright green-cyan
             GhostBuildResult buildResult = null;
@@ -100,7 +110,8 @@ namespace Parsek
                 buildSnapshotResolveStopwatch.Start();
                 snapshot = GhostVisualBuilder.GetGhostSnapshot(traj);
                 buildSnapshotResolveStopwatch.Stop();
-                lastSpawnSnapshotResolveTicks = buildSnapshotResolveStopwatch.ElapsedTicks - snapshotResolvePre;
+                // Added, not set: a refused seam hand-over spent its decision here.
+                lastSpawnSnapshotResolveTicks += buildSnapshotResolveStopwatch.ElapsedTicks - snapshotResolvePre;
             }
 
             // Bug #450 sub-phase 2: timeline build (the dominant suspect). Covers both the
@@ -193,20 +204,10 @@ namespace Parsek
             state.SetDecoupleSnapshot(snapshot);
             state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
 
-            if (builtFromSnapshot)
-            {
-                state.materials = new List<Material>();
-            }
-            else
-            {
-                var m = ghost.GetComponent<Renderer>()?.material;
-                state.materials = m != null ? new List<Material> { m } : new List<Material>();
-            }
-
             InitializeBuiltGhostVisuals(state, buildResult, traj);
             GhostVisualBuilder.AttachGhostAudioToWatchPivot(buildResult, state.cameraPivot);
             buildDictionariesStopwatch.Stop();
-            lastSpawnDictionariesTicks = buildDictionariesStopwatch.ElapsedTicks - dictionariesPre;
+            lastSpawnDictionariesTicks += buildDictionariesStopwatch.ElapsedTicks - dictionariesPre;
 
             // Bug #450 sub-phase 4: reentry FX. Bracket the ENTIRE reentry decision
             // (classification + build or skip) in a single window so the O(n)
@@ -308,7 +309,29 @@ namespace Parsek
                 }
             }
 
-            if (HasLoadedGhostVisuals(state))
+            bool hasLoadedVisuals = HasLoadedGhostVisuals(state);
+            if (hasLoadedVisuals && !overlapGhost && !float.IsNaN(state.warpZoneExemptLastRealtime))
+            {
+                float nowRealtime = ReadRealtimeSinceStartup();
+                bool keep = GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded(
+                    overlapGhost, hasLoadedVisuals, state.warpZoneExemptLastRealtime, nowRealtime);
+                string keepLine = GhostPlaybackLogic.FormatWarpExemptKeepLoadedLine(
+                    index, state.vesselName, keep, state.warpZoneExemptLastRealtime, nowRealtime,
+                    ghostDistance);
+                if (keep)
+                {
+                    if (IsGhostMeshActive(state))
+                        DeactivateGhostMesh(state);
+                    ResetGhostAppearanceTracking(state);
+                    ParsekLog.VerboseRateLimited("Engine",
+                        "warp-exempt-keep-" + index.ToString(CultureInfo.InvariantCulture), keepLine, 30.0);
+                    return false;
+                }
+                ParsekLog.Verbose("Engine", keepLine);
+                state.warpZoneExemptLastRealtime = float.NaN;
+            }
+
+            if (hasLoadedVisuals)
             {
                 // Diagnostic (anchor-distance tracer): the ghost mesh is about to be torn down.
                 // Log the ghost-to-anchor-vehicle distance (state.lastDistance), the render
@@ -348,8 +371,10 @@ namespace Parsek
             if (traj.IsDebris && GhostVisualBuilder.GetGhostSnapshot(traj) == null)
                 return GhostVisualLoadStatus.Failed;
 
+            seamSpawnNote = default(SeamSpawnNote);
+            seamSpawnStopwatch.Restart();
             GhostVisualLoadStatus status = BuildGhostVisualsWithMetrics(
-                index, traj, state, resetCompletedEventDedup, forceImmediateBuild,
+                index, traj, state, resetCompletedEventDedup, forceImmediateBuild, playbackUT,
                 out HeaviestSpawnBuildType buildType);
             if (status == GhostVisualLoadStatus.Pending)
             {
@@ -368,7 +393,10 @@ namespace Parsek
             if (status != GhostVisualLoadStatus.CompletedThisCall)
                 return status;
 
-            PrimeLoadedGhostForPlaybackUT(index, traj, state, playbackUT);
+            // A handed-over ghost is already at this UT, and stays shown.
+            if (buildType != HeaviestSpawnBuildType.SeamHandover)
+                PrimeLoadedGhostForPlaybackUT(index, traj, state, playbackUT);
+            LogSeamSpawn(index, traj, state);
             if (state.pendingSpawnLifecycle != PendingSpawnLifecycle.None)
                 FinalizePendingSpawnLifecycle(index, traj, state, playbackUT, buildType);
             else
@@ -579,7 +607,7 @@ namespace Parsek
         /// calls it so its ghost cannot drift from what playback shows.
         ///
         /// <para>Preconditions, as the load path sets them: <c>state.ghost</c>,
-        /// <c>state.partTree</c>, <c>state.logicalPartIds</c> and <c>state.materials</c>
+        /// <c>state.partTree</c> and <c>state.logicalPartIds</c>
         /// filled; <c>state.cameraPivot</c> optional (the pivot recompute no-ops without it).
         /// Activation is not part of it: the load path keeps the ghost hidden until playback
         /// positions it and then runs <see cref="ActivateGhostVisualsIfNeeded"/>.</para>
@@ -600,8 +628,8 @@ namespace Parsek
 
             bool restoredDeferredState = state.deferVisibilityUntilPlaybackSync;
 
-            if (!state.ghost.activeSelf)
-                state.ghost.SetActive(true);
+            if (!IsGhostMeshActive(state))
+                ActivateGhostMesh(state);
 
             state.deferVisibilityUntilPlaybackSync = false;
             return restoredDeferredState;

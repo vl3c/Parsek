@@ -78,6 +78,14 @@ namespace Parsek.TestCommands
         /// a loaded real vessel, then whether stock's part menu list holds that part.
         /// </summary>
         PartMenuBlocked,
+        /// <summary>The V key's body on the watched ghost (WatchModeController.ToggleCameraMode): Free / Horizon.</summary>
+        VKey,
+        /// <summary>
+        /// The mod notice hiding (design 16): stock's own <c>ScreenMessages.PostScreenMessage</c>
+        /// with BetterTimeWarp's "Disabling EC Usage" text, then whether stock handed back a
+        /// message (shown) or null (hidden by <c>RewatchModNoticePatch</c>).
+        /// </summary>
+        ModNotice,
     }
 
     /// <summary>What a pending Rewatch step does on this poll.</summary>
@@ -190,7 +198,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -693,6 +701,18 @@ namespace Parsek.TestCommands
             payload.Add(new KeyValuePair<string, string>("blocked", !listedBefore && !listedAfter ? "true" : "false"));
         }
 
+        /// <summary>
+        /// Pure: the mod-notice probe's payload. <c>hidden</c> is true when stock handed back no
+        /// message for the posted text.
+        /// </summary>
+        internal static void AddModNoticePayload(List<KeyValuePair<string, string>> payload, string text,
+            bool rewatchRunning, bool shown)
+        {
+            payload.Add(new KeyValuePair<string, string>("text", (text ?? "").Replace(' ', '_')));
+            payload.Add(new KeyValuePair<string, string>("rewatch", rewatchRunning ? "true" : "false"));
+            payload.Add(new KeyValuePair<string, string>("hidden", shown ? "false" : "true"));
+        }
+
         private static string TryParseProbe(string tree, string check, string target, out Args args)
         {
             args = default(Args);
@@ -714,6 +734,8 @@ namespace Parsek.TestCommands
                 case "leavecancel": args.Check = RewatchProbeCheck.LeaveCancel; break;
                 case "leaveconfirm": args.Check = RewatchProbeCheck.LeaveConfirm; break;
                 case "part-menu-blocked": args.Check = RewatchProbeCheck.PartMenuBlocked; break;
+                case "vkey": args.Check = RewatchProbeCheck.VKey; break;
+                case "mod-notice": args.Check = RewatchProbeCheck.ModNotice; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;
                 case "exitwatch": args.Check = RewatchProbeCheck.ExitWatch; break;
                 case "gates": args.Check = RewatchProbeCheck.Gates; break;

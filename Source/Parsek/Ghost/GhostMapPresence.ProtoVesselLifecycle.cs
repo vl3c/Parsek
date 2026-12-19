@@ -326,14 +326,24 @@ namespace Parsek
             /// The vessel goes with its scene.
             /// </summary>
             SkipFlightGlobalsGone,
+
+            /// <summary>
+            /// The application quit is latched (<see cref="ParsekProcess.IsApplicationQuitting"/>):
+            /// Unity is already destroying the scene's vessels, so <c>Vessel.Die</c> races stock's
+            /// own teardown and can throw. The vessel goes with the process.
+            /// </summary>
+            SkipApplicationQuitting,
         }
 
         /// <summary>PURE: the per-vessel decision of <see cref="RemoveAllGhostVessels"/>' Die loop.</summary>
-        internal static GhostDieAtRemoval DecideGhostDieAtRemoval(bool vesselPresent, bool flightGlobalsAlive)
+        internal static GhostDieAtRemoval DecideGhostDieAtRemoval(
+            bool vesselPresent, bool flightGlobalsAlive, bool applicationQuitting)
         {
             if (!vesselPresent)
                 return GhostDieAtRemoval.SkipNoVessel;
-            return flightGlobalsAlive ? GhostDieAtRemoval.CallDie : GhostDieAtRemoval.SkipFlightGlobalsGone;
+            if (!flightGlobalsAlive)
+                return GhostDieAtRemoval.SkipFlightGlobalsGone;
+            return applicationQuitting ? GhostDieAtRemoval.SkipApplicationQuitting : GhostDieAtRemoval.CallDie;
         }
 
         /// <summary>
@@ -362,19 +372,24 @@ namespace Parsek
         private static void DieGhostVesselsForRemoveAll(List<Vessel> vessels, string reason)
         {
             bool flightGlobalsAlive = TryReadFlightGlobalsAlive();
+            bool quitting = ParsekProcess.IsApplicationQuitting;
             int died = 0;
             int skippedNoVessel = 0;
             int skippedFlightGlobalsGone = 0;
+            int skippedQuitting = 0;
             for (int i = 0; i < vessels.Count; i++)
             {
                 Vessel vessel = vessels[i];
-                switch (DecideGhostDieAtRemoval(vessel != null, flightGlobalsAlive))
+                switch (DecideGhostDieAtRemoval(vessel != null, flightGlobalsAlive, quitting))
                 {
                     case GhostDieAtRemoval.SkipNoVessel:
                         skippedNoVessel++;
                         continue;
                     case GhostDieAtRemoval.SkipFlightGlobalsGone:
                         skippedFlightGlobalsGone++;
+                        continue;
+                    case GhostDieAtRemoval.SkipApplicationQuitting:
+                        skippedQuitting++;
                         continue;
                 }
                 try
@@ -391,14 +406,15 @@ namespace Parsek
                 }
             }
 
-            if (skippedFlightGlobalsGone > 0 || skippedNoVessel > 0)
+            if (skippedFlightGlobalsGone > 0 || skippedNoVessel > 0 || skippedQuitting > 0)
             {
                 ParsekLog.Info(Tag,
                     string.Format(ic,
                         "RemoveAllGhostVessels: Die() skipped (reason={0} quitting={1}): "
-                        + "flightGlobalsGone={2} noVessel={3} died={4}; a skipped vessel goes with its scene",
-                        reason ?? "(none)", ParsekProcess.IsApplicationQuitting,
-                        skippedFlightGlobalsGone, skippedNoVessel, died));
+                        + "flightGlobalsGone={2} noVessel={3} applicationQuitting={5} died={4}; "
+                        + "a skipped vessel goes with its scene",
+                        reason ?? "(none)", quitting,
+                        skippedFlightGlobalsGone, skippedNoVessel, died, skippedQuitting));
             }
         }
 
@@ -1237,11 +1253,7 @@ namespace Parsek
                 return;
             ApplyOrbitToVessel(vessel, terminalSegment,
                 string.Format(ic, "recording #{0} continuation park", recordingIndex), 0.0);
-            ghostOrbitBounds.Remove(pid);
-            ghostBodyFrameOrbitBounds.Remove(pid);
-            ghostOrbitLoopShiftedPids.Remove(pid);
-            ghostOrbitEpochShift.Remove(pid);
-            ghostIconDrivePropagation.Remove(pid);
+            DropStoredOrbitWindow(pid);
             ParsekLog.Info(Tag, string.Format(ic,
                 "Map vessel parked on its terminal orbit {11}: rec={0} idx={1} pid={2} " +
                 "body={3} sma={4:F0} ecc={5:F4} effUT={6:F2} endUT={7:F2} takeoverUT={8:F2} takeover={9} orbit={10}",
@@ -2128,7 +2140,7 @@ namespace Parsek
                 if (v.orbitRenderer != null)
                 {
                     v.orbitRenderer.drawMode = OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE;
-                    v.orbitRenderer.drawIcons = OrbitRendererBase.DrawIcons.ALL;
+                    v.orbitRenderer.drawIcons = GhostConicDrawIcons;
                     if (!v.orbitRenderer.enabled)
                     {
                         rendererForceEnabled = true;
@@ -2311,31 +2323,57 @@ namespace Parsek
         {
             if (v == null) return;
             int parts = HardenGhostVesselPartPhysics(v, logContext);
-            int colliders = 0;
-            int renderers = 0;
-            if (v.parts != null)
+            int colliders, renderers, cameraKept;
+            DisableOwnCollidersAndRenderers(v, out colliders, out renderers, out cameraKept);
+            LogGhostVesselMadeInert(v.persistentId, v.vesselName, parts, colliders, renderers, logContext);
+        }
+
+        /// <summary>
+        /// Disables every enabled collider and renderer under the vessel's parts, except what hangs
+        /// under the flight camera: stock parents the camera to the vessel (or ghost) it looks at,
+        /// and mods parent helper renderers to the camera (Deferred's forward quad, without which
+        /// Scatterer paints the ocean over the whole screen; todo REWATCH-CLOSE-ZOOM-SCREEN-BREAKS).
+        /// <paramref name="cameraKept"/> counts the enabled ones left alone.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void DisableOwnCollidersAndRenderers(
+            Vessel v, out int colliders, out int renderers, out int cameraKept)
+        {
+            colliders = 0;
+            renderers = 0;
+            cameraKept = 0;
+            if (v == null || v.parts == null) return;
+            for (int i = 0; i < v.parts.Count; i++)
             {
-                for (int i = 0; i < v.parts.Count; i++)
+                Part p = v.parts[i];
+                if (p == null) continue;
+                Collider[] cs = p.GetComponentsInChildren<Collider>(true);
+                for (int c = 0; c < cs.Length; c++)
                 {
-                    Part p = v.parts[i];
-                    if (p == null) continue;
-                    Collider[] cs = p.GetComponentsInChildren<Collider>(true);
-                    for (int c = 0; c < cs.Length; c++)
-                    {
-                        if (cs[c] == null || !cs[c].enabled) continue;
-                        cs[c].enabled = false;
-                        colliders++;
-                    }
-                    Renderer[] rs = p.GetComponentsInChildren<Renderer>(true);
-                    for (int r = 0; r < rs.Length; r++)
-                    {
-                        if (rs[r] == null || !rs[r].enabled) continue;
-                        rs[r].enabled = false;
-                        renderers++;
-                    }
+                    if (cs[c] == null || !cs[c].enabled) continue;
+                    if (IsUnderFlightCamera(cs[c].transform)) { cameraKept++; continue; }
+                    cs[c].enabled = false;
+                    colliders++;
+                }
+                Renderer[] rs = p.GetComponentsInChildren<Renderer>(true);
+                for (int r = 0; r < rs.Length; r++)
+                {
+                    if (rs[r] == null || !rs[r].enabled) continue;
+                    if (IsUnderFlightCamera(rs[r].transform)) { cameraKept++; continue; }
+                    rs[r].enabled = false;
+                    renderers++;
                 }
             }
-            LogGhostVesselMadeInert(v.persistentId, v.vesselName, parts, colliders, renderers, logContext);
+        }
+
+        /// <summary>True for an object on the flight camera's own rig (its pivot and below).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool IsUnderFlightCamera(Transform t)
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            if (t == null || cam == null) return false;
+            Transform pivot = cam.GetPivot();
+            return t.IsChildOf(pivot != null ? pivot : cam.transform);
         }
 
         internal static void LogGhostVesselMadeInert(

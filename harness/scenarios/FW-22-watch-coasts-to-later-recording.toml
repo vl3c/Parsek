@@ -112,6 +112,25 @@ id = "FW-22-watch-coasts-to-later-recording"
 # TrimBoringTail cut A to 432.9 (the rails tail is boring), so the far start at 440 found no
 # ghost. The segment path of the map hold is proven by xUnit (`FarWatchMunFixTests`) only.
 #
+# 2026-12-16 (branch `watch-review-watch-state`, todo WATCH-MAP-FOCUS-PULLED-BACK; flown
+# green `2026-12-15_2244`): whose the map focus is across a hand-over, in the two acts that cross B's
+# start watched.
+#   Act 1, THE PLAYER'S FOCUS STAYS: the leg to 1215 is cut at 1150; there the map opens (the
+#   watch focuses A's ghost), then `MapCamera focus=Mun` presses stock's own
+#   `PlanetariumCamera.SetTarget(MapObject)`, the call a double click on a body ends in, in a
+#   later frame than the map open. Nothing in Parsek is told it came from the seam, so the watch
+#   must read it as the player's (`Map focus is the player's now: move=Player focus='Mun'`),
+#   keep it at the hand-over (`Map focus stays the player's across the hand-over`) and drop the
+#   restore onto B's ghost. READ-BACKS after the hand-over: stock prints `[PlanetariumCamera]:
+#   Focus: <name>` on every SetTarget, so no such line may follow the `Focus: Mun` one up to the
+#   dump; the dump's `camera.target` names the body (`fw22-near-map-focus.map.json` in the
+#   harvested shots, read by eye); and the next LoadGame's own read of the live target says
+#   `target='(not a vessel)'`. Before the fix the hand-over printed `Focus: Ghost: Kerbal X`.
+#   Act 2, THE PLAIN CASE: nobody touches the map, so the watch focuses A's ghost and takes the
+#   map along to B's (`Restored map focus to watched ghost` for both, read on the archived
+#   flights `2026-12-07_2314`, `2026-12-08_0323`, `2026-12-08_0751`), and no move in it may read
+#   as the player's. Adds about 10 s of wall time to act 1.
+#
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: SPW-4's host and its record / commit / rewind / reload road, SWC-1's probe
 #     focus, FW-15's far start by id; no existing flight builds this shape. 2 waits:
@@ -123,7 +142,7 @@ id = "FW-22-watch-coasts-to-later-recording"
 #     flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-11-30 (2026-11-30_1109, todo WATCH-END-CONTINUATION-COAST). On eva2-lko-crewed Kerbal X is recorded (A, 424-470) and committed, then recorded again after a gap (B, 1200-1230) into a second tree, so B's commit supersedes A's end spawn; Rewind-to-Launch on A's tree, then four reloads of the rewound save: a near watch of A from the probe beside it, a far watch of A from the pad, nobody watching from the probe, and a far watch left mid-gap followed by a 100x leg from the pad. A's ghost must coast past its end on its orbit, the watch must be handed to B at B's start with no exit in between, the unwatched ghost must stay drawn and be handed over, and the warp-hidden ghost must come back below 50x."
+description = "LIVE-PROVEN 2026-11-30 (2026-11-30_1109, todo WATCH-END-CONTINUATION-COAST); map focus extension of 2026-12-16 (todo WATCH-MAP-FOCUS-PULLED-BACK: the near watch's map focused on the Mun stays there across the hand-over, the far watch's moves to the next ghost) flown green 2026-12-15_2244. On eva2-lko-crewed Kerbal X is recorded (A, 424-470) and committed, then recorded again after a gap (B, 1200-1230) into a second tree, so B's commit supersedes A's end spawn; Rewind-to-Launch on A's tree, then four reloads of the rewound save: a near watch of A from the probe beside it, a far watch of A from the pad, nobody watching from the probe, and a far watch left mid-gap followed by a 100x leg from the pad. A's ghost must coast past its end on its orbit, the watch must be handed to B at B's start with no exit in between, the unwatched ghost must stay drawn and be handed over, and the warp-hidden ghost must come back below 50x."
 instanceProfile = "stock-minimal"
 tags = ["FW-22", "far-watch", "watch-mode", "continuation", "terminal-spawn-superseded",
         "rewind-to-launch", "warp-ghost-hide", "kerbin", "sandbox", "flown"]
@@ -185,8 +204,17 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw22-near-start" },               expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1150", maxRate = "50" },                expect = "OK", budget = 300 },
+  # The map opens on A's ghost, then the player focuses the Mun and B takes over (header, 2026-12-16).
+  { cmd = "MissionMark", args = { label = "fw22-near-map" },                 expect = "OK" },
+  { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
+  # A step between the two, so the watch has looked at the freshly opened map before the pick.
+  { cmd = "MissionMark", args = { label = "fw22-near-map-open" },            expect = "OK" },
+  { cmd = "MapCamera",  args = { focus = "Mun" },                            expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "1215", maxRate = "50" },                expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "fw22-near-done" },                expect = "OK" },
+  { cmd = "DumpMapGeometry", args = { label = "fw22-near-map-focus" },       expect = "OK" },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
   # ---- ACT 2: far watch from the pad ----
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw22-rewound", focusPid = "1365670035" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                   expect = "OK" },
@@ -277,6 +305,12 @@ required = [
   "MISSIONMARK label=fw22-near-reloaded-count-2-a-[0-9a-f]+-false-0-b-[0-9a-f]+-false-0-end ",
   "MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-[\\s\\S]*?enterwatchmode complete: index=[0-9]+ recId=\\1",
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-([0-9a-f]{32})-end .*?MISSIONMARK label=fw22-near-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw22-near-done ",
+  # Act 1, the player's map focus across the hand-over (header, 2026-12-16): the watch reads the
+  # seam's SetTarget as the player's, keeps it, and drops the restore onto B's ghost.
+  "(?s)MISSIONMARK label=fw22-near-map .*?Restored map focus to watched ghost 'Ghost: Kerbal X' \\(recIndex=[0-9]+\\).*?mapcamera applied focus=Mun .*?Map focus is the player's now: move=Player focus='Mun' .*?Auto-following: #[0-9]+ \"Kerbal X\" -> #([0-9]+) \"Kerbal X\".*?Map focus stays the player's across the hand-over to recIndex=\\1\\D.*?Map focus restore to watched ghost 'Ghost: Kerbal X' dropped: the player focused something else \\(recIndex=\\1\\).*?MISSIONMARK label=fw22-near-done ",
+  # The read-backs: no stock focus change after the Mun up to the dump, and the next load's read
+  # of the live target is no vessel.
+  "(?s)MISSIONMARK label=fw22-near-map .*?\\[PlanetariumCamera\\]: Focus: Mun(?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?Continuation coast HandOver: (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?MISSIONMARK label=fw22-near-done (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?dumpmapgeometry ok label=fw22-near-map-focus (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?Planetarium camera retarget not needed before rewind: camera=True target='\\(not a vessel\\)'",
   # ---- act 2: far watch ----
   "loadgame focus pid=1365670035 idx=[0-9]+ name='Kerbal X Debris' ",
   "MISSIONMARK label=fw22-far-reloaded-count-2-a-[0-9a-f]+-false-0-b-[0-9a-f]+-false-0-end ",
@@ -296,6 +330,8 @@ required = [
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=fw22-far-start .*?\\[FarWatch\\] past-end hold ended reason=released rec=#[0-9]+ id=\\1 hold=Inertial ticks=[1-9][0-9]* droneMinAltM=(?:[89][0-9]{4}|1[0-4][0-9]{4}) .*?MISSIONMARK label=fw22-far-done ",
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=fw22-far-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 .*?Orbit line decision: pid=[0-9]+ reason=terminal-visible lineActive=True.*?Continuation coast HandOver: .*?MISSIONMARK label=fw22-far-done ",
   "(?s)MISSIONMARK label=fw22-far-map .*?Watch camera map entry: rec=#[0-9]+ farWatch=True .*?Watch camera state read from the last flight view \\(map view on\\): rec=#[0-9]+ .*?Continuation coast HandOver: .*?Watch camera map exit: rec=#[0-9]+ farWatch=True .*?MISSIONMARK label=fw22-far-done ",
+  # Act 2, the plain map focus: A's ghost at the map open, B's at the hand-over.
+  "(?s)MISSIONMARK label=fw22-far-map .*?Restored map focus to watched ghost 'Ghost: Kerbal X' \\(recIndex=[0-9]+\\).*?Auto-following: #[0-9]+ \"Kerbal X\" -> #([0-9]+) \"Kerbal X\".*?Restored map focus to watched ghost 'Ghost: Kerbal X' \\(recIndex=\\1\\).*?MISSIONMARK label=fw22-far-done ",
   # ---- act 3: nobody watching; the ghost coasts beside the probe and is handed over ----
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-([0-9a-f]{32})-end .*?MISSIONMARK label=fw22-un-start .*?Ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=False.*?MISSIONMARK label=fw22-un-done ",
   # ---- act 4: the watch left mid-gap, then the ghost hidden above 50x comes back ----
@@ -328,8 +364,11 @@ forbidden = [
   "[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\)",
   # The map vessel of A stays through the gap (the Mun watch lost it at its last orbit segment).
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?destroy: rec=\\1 [^\\r\\n]*reason=left-orbit-segments",
-  # The far watch keeps the player's view: no altitude mode switch, no map-view distance.
-  "(?s)MISSIONMARK label=fw22-far-start (?:(?!MISSIONMARK label=fw22-far-done )[\\s\\S])*?Watch camera auto-switched to",
+  # The far watch keeps the player's view: the camera never turns between set points
+  # (design-far-watch.md 7.7, owner 2026-12-14), no map-view distance.
+  "(?s)MISSIONMARK label=fw22-far-start (?:(?!MISSIONMARK label=fw22-far-done )[\\s\\S])*?far watch camera moved with no set point",
+  # Act 2's map focus is never read as the player's: only Parsek and the game move it there.
+  "(?s)MISSIONMARK label=fw22-far-map (?:(?!MISSIONMARK label=fw22-far-done ).)*?(?:Map focus is the player's now|Map focus stays the player's|dropped: the player focused something else)",
   "segment-apply\\)[^\\r\\n]*distance=150000",
   "drone keeps its last follow orbit",
   "end orbit state failed",

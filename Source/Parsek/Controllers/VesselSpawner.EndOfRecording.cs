@@ -239,6 +239,19 @@ namespace Parsek
             return 0;
         }
 
+        internal const double TerminalCannotSpawnSafelyLogIntervalSeconds = 60.0;
+
+        /// <summary>
+        /// Rate key for the standing "terminal orbit cannot spawn safely" refusal: per
+        /// recording and reason, so a changed reason or another recording logs at once.
+        /// </summary>
+        internal static string TerminalCannotSpawnSafelyRateKey(Recording rec)
+        {
+            return "terminal-cannot-spawn-safely|"
+                + (rec?.RecordingId ?? "(none)") + "|"
+                + (rec?.TerminalSpawnSafetyReasonCode ?? "(none)");
+        }
+
         public static void SpawnOrRecoverIfTooClose(Recording rec, int index)
         {
             SpawnOrRecoverIfTooClose(rec, index, preserveIdentity: false);
@@ -283,7 +296,11 @@ namespace Parsek
 
             if (rec.TerminalSpawnCannotSpawnSafely)
             {
-                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+                // A standing refusal: the spawn path re-checks it every few frames until
+                // the flag clears, so one line per recording and reason per minute.
+                ParsekLog.WarnRateLimited("Spawner",
+                    TerminalCannotSpawnSafelyRateKey(rec),
+                    string.Format(CultureInfo.InvariantCulture,
                     "Spawn skipped for #{0} ({1}): terminal orbit cannot spawn safely " +
                     "reason={2} currentUT={3:R} propagatedAlt={4:R} safeAlt={5:R} periapsis={6:R}",
                     index,
@@ -292,7 +309,8 @@ namespace Parsek
                     rec.TerminalSpawnSafetyDecisionUT,
                     rec.TerminalSpawnSafetyAltitude,
                     rec.TerminalSpawnSafetySafeAltitude,
-                    rec.TerminalSpawnSafetyPeriapsisAltitude));
+                    rec.TerminalSpawnSafetyPeriapsisAltitude),
+                    TerminalCannotSpawnSafelyLogIntervalSeconds);
                 return;
             }
 
@@ -1376,14 +1394,25 @@ namespace Parsek
         /// The end-of-recording dead-crew guard (#170): when every kerbal in the recording's
         /// snapshot is dead, the spawn is settled as abandoned (VesselSpawned + SpawnAbandoned,
         /// abandon reason no-living-crew) instead of creating an empty crewed pod. An EVA
-        /// recording is exempt. Runs on the resolved-position path and on both snapshot
+        /// recording is exempt unless its kerbal died in an uninstall gap (owner ruling 8),
+        /// and any snapshot kerbal who did refuses the whole spawn. Runs on the resolved-position path and on both snapshot
         /// respawn fallbacks (no trajectory, unresolved endpoint body). Returns true when the
         /// spawn was abandoned.
         /// </summary>
         internal static bool TryAbandonEndOfRecordingSpawnForDeadCrew(Recording rec, int index)
         {
-            if (rec == null || rec.VesselSnapshot == null || !string.IsNullOrEmpty(rec.EvaCrewName))
+            if (rec == null || rec.VesselSnapshot == null)
                 return false;
+            if (!string.IsNullOrEmpty(rec.EvaCrewName))
+            {
+                // An EVA kerbal who died in an uninstall gap stays dead too (owner ruling 8).
+                if (!IsSpawnRefusedForGapDeadCrew(new[] { rec.EvaCrewName }, "eva #" + index))
+                    return false;
+                rec.VesselSpawned = true;
+                rec.SpawnAbandoned = true;
+                SpawnWarpOutcomeWatch.NoteAbandonReason(rec, SpawnWarpOutcomeWatch.ReasonNoLivingCrew);
+                return true;
+            }
             if (!ShouldBlockSpawnForDeadCrewInSnapshot(rec.VesselSnapshot, out List<string> snapshotCrew))
                 return false;
             rec.VesselSpawned = true;

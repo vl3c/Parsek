@@ -447,7 +447,7 @@ namespace Parsek.Tests
         {
             string body = RewindPointSurvivesRewindTests.MethodBody(
                 RewindPointSurvivesRewindTests.ReadSource("Rewind/RewindLauncher.cs"),
-                "internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced)");
+                "internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced, bool allowBeforeReinstall)");
             int journal = body.IndexOf("IsMergeJournalUnfinished(scenarioForJournalCheck?.ActiveMergeJournal)", StringComparison.Ordinal);
             int end = body.IndexOf("MergeDialog.TryDiscardLiveReFlySessionForRewind(", StringComparison.Ordinal);
             int begin = body.IndexOf("BeginRewindForOwner(owner);", StringComparison.Ordinal);

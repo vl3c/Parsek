@@ -421,6 +421,21 @@ namespace Parsek.Tests
                     tip.Length, budget, tip));
         }
 
+        // catches: the before-the-reinstall refusal (owner ruling 7) growing past the
+        // single-line Timeline strip, where the greyed Rewind, Fly and Warp to time buttons
+        // show it. A runtime reason, so the source scan above cannot see it.
+        [Fact]
+        public void BeforeReinstallReason_FitsTheTimelineStrip()
+        {
+            int budget = BudgetChars(820f, TooltipEchoBox.SingleLine);
+            string tip = UninstallGapTakeover.BeforeReinstallReason;
+            Assert.DoesNotContain("\n", tip);
+            Assert.True(tip.Length <= budget,
+                string.Format("UninstallGapTakeover.BeforeReinstallReason is {0} chars, over the {1}-char "
+                    + "single-line Timeline help-strip budget: \"{2}\"",
+                    tip.Length, budget, tip));
+        }
+
         // catches: the Timeline's Contracts / Strategies category hover growing past the
         // SINGLE-line Timeline strip once the Career-mode slot counts are appended. The
         // hover is composed at runtime from a const base plus

@@ -879,6 +879,14 @@ namespace Parsek
                 return 0;
             }
 
+            // An open uninstall gap takeover reads stock's progress and subject science to
+            // tell what the gap earned from what the timeline credits (owner ruling 8): a mark
+            // made before it captures would read as a gap result and its reward be removed.
+            GapTakeoverRecord gapOpen = Ledger.OpenGapTakeover;
+            if (UninstallGapTakeover.SkipPatchWhilePending(gapOpen, GapTakeoverRecord.Milestones, "CommittedMilestoneReach.Apply")
+                || UninstallGapTakeover.SkipPatchWhilePending(gapOpen, GapTakeoverRecord.Subjects, "CommittedMilestoneReach.Apply(subjects)"))
+                return 0;
+
             ICollection<string> suppressed = ResolveSuppressedRecordingIds();
             // Materialized once: every collection below walks it.
             List<GameAction> rows = actions as List<GameAction>

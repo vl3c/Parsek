@@ -109,6 +109,9 @@ namespace Parsek
     internal sealed class StockPoolMeasurement
     {
         internal StockPool Pool;
+        /// <summary>The open uninstall gap takeover this measurement files for, or null: its
+        /// leak is the gap's net change and is kept, not toasted (design-uninstall-gap-takeover.md).</summary>
+        internal string GapTakeoverId;
         internal bool FreshBaseline;
         internal bool Authoritative;
         internal double LastWritten;

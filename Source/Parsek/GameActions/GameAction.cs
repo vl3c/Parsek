@@ -675,6 +675,20 @@ namespace Parsek
         /// <summary>True for a live-only row, gain or loss (<see cref="IncomeReason"/> set).</summary>
         internal bool IsLiveOnlyIncome => !string.IsNullOrEmpty(IncomeReason);
 
+        /// <summary>
+        /// The id of the uninstall gap takeover that filed this row (the ledger's
+        /// <c>GAP_TAKEOVER</c> record id): a row dated at the reinstall moment for what
+        /// the player did while Parsek was uninstalled. Null on every other row. Persisted
+        /// under <see cref="TakeoverIdKey"/>, written only when set; no schema bump.
+        /// </summary>
+        public string TakeoverId;
+
+        /// <summary>ConfigNode key for <see cref="TakeoverId"/>; absent reads null.</summary>
+        internal const string TakeoverIdKey = "takeover";
+
+        /// <summary>True for a row the uninstall gap takeover filed.</summary>
+        internal bool IsGapTakeoverRow => !string.IsNullOrEmpty(TakeoverId);
+
         // ---- Derived fields (recalculated, NOT serialized) ----
 
         /// <summary>
@@ -1330,7 +1344,7 @@ namespace Parsek
         // ---- Initial seed fields ----
 
         /// <summary>Career starting funds, extracted from save file.</summary>
-        public float InitialFunds;
+        public double InitialFunds;
 
         /// <summary>
         /// True on a <see cref="GameActionType.FundsInitial"/> seed whose ZERO was read off a
@@ -1343,10 +1357,10 @@ namespace Parsek
         public bool InitialFundsConfirmedZero;
 
         /// <summary>Existing science balance when Parsek is first installed mid-career.</summary>
-        public float InitialScience;
+        public double InitialScience;
 
         /// <summary>Existing reputation when Parsek is first installed mid-career.</summary>
-        public float InitialReputation;
+        public double InitialReputation;
 
         /// <summary>
         /// On a <see cref="GameActionType.ReputationInitial"/> seed read off the LIVE pool:
@@ -1372,6 +1386,22 @@ namespace Parsek
 
         /// <summary>Sparse ReputationInitial key for <see cref="SeedCaptureUT"/>.</summary>
         internal const string SeedCaptureUTKey = "seedCaptureUT";
+
+        /// <summary>
+        /// On a seed row (<see cref="GameActionType.FundsInitial"/>,
+        /// <see cref="GameActionType.ScienceInitial"/>, <see cref="GameActionType.ReputationInitial"/>):
+        /// the game UT at which Parsek created it, i.e. when Parsek first ran on this save. The
+        /// row's own <see cref="UT"/> stays 0, so every walk applies the seed first; this value
+        /// is display only (the Timeline shows a mid-career start at it, see
+        /// <see cref="ParsekStartMoment"/>) and dates the contracts adopted at install
+        /// (<see cref="PreLedgerContractAdoption"/>). NaN when not recorded: a seed written
+        /// before this key existed, or a refusal-fallback seed that stands for career start.
+        /// Sparse on disk.
+        /// </summary>
+        public double ParsekStartUT = double.NaN;
+
+        /// <summary>Sparse seed-row key for <see cref="ParsekStartUT"/>.</summary>
+        internal const string ParsekStartUTKey = "parsekStartUT";
 
         // ================================================================
         // Derived fields — set during recalculation walk, NOT serialized
@@ -1485,6 +1515,8 @@ namespace Parsek
                 node.AddValue(ConversionCauseKey, ConversionCause);
             if (!string.IsNullOrEmpty(IncomeReason))
                 node.AddValue(IncomeReasonKey, IncomeReason);
+            if (!string.IsNullOrEmpty(TakeoverId))
+                node.AddValue(TakeoverIdKey, TakeoverId);
 
             switch (Type)
             {
@@ -1679,6 +1711,8 @@ namespace Parsek
             a.ConversionCause = string.IsNullOrEmpty(causeStr) ? null : causeStr;
             string incomeStr = node.GetValue(IncomeReasonKey);
             a.IncomeReason = string.IsNullOrEmpty(incomeStr) ? null : incomeStr;
+            string takeoverStr = node.GetValue(TakeoverIdKey);
+            a.TakeoverId = string.IsNullOrEmpty(takeoverStr) ? null : takeoverStr;
 
             switch (a.Type)
             {
@@ -2453,14 +2487,22 @@ namespace Parsek
             n.AddValue("initialFunds", InitialFunds.ToString("R", IC));
             if (InitialFundsConfirmedZero)
                 n.AddValue(InitialFundsConfirmedZeroKey, InitialFundsConfirmedZero.ToString());
+            SerializeParsekStartUT(n);
         }
 
         private static void DeserializeFundsInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialFunds", out a.InitialFunds);
+            TryParseDouble(n, "initialFunds", out a.InitialFunds);
             string confirmedZero = n.GetValue(InitialFundsConfirmedZeroKey);
             if (confirmedZero != null)
                 bool.TryParse(confirmedZero, out a.InitialFundsConfirmedZero);
+            a.ParsekStartUT = ParseOptionalUT(n, ParsekStartUTKey);
+        }
+
+        private void SerializeParsekStartUT(ConfigNode n)
+        {
+            if (!double.IsNaN(ParsekStartUT) && !double.IsInfinity(ParsekStartUT))
+                n.AddValue(ParsekStartUTKey, ParsekStartUT.ToString("R", IC));
         }
 
         /// <summary>Sparse FundsInitial key for <see cref="InitialFundsConfirmedZero"/>.</summary>
@@ -2469,16 +2511,19 @@ namespace Parsek
         private void SerializeScienceInitial(ConfigNode n)
         {
             n.AddValue("initialScience", InitialScience.ToString("R", IC));
+            SerializeParsekStartUT(n);
         }
 
         private static void DeserializeScienceInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialScience", out a.InitialScience);
+            TryParseDouble(n, "initialScience", out a.InitialScience);
+            a.ParsekStartUT = ParseOptionalUT(n, ParsekStartUTKey);
         }
 
         private void SerializeReputationInitial(ConfigNode n)
         {
             n.AddValue("initialReputation", InitialReputation.ToString("R", IC));
+            SerializeParsekStartUT(n);
             if (SeedPendingRecordingIds == null || SeedPendingRecordingIds.Count == 0
                 || double.IsNaN(SeedCaptureUT))
                 return;
@@ -2492,7 +2537,8 @@ namespace Parsek
 
         private static void DeserializeReputationInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialReputation", out a.InitialReputation);
+            TryParseDouble(n, "initialReputation", out a.InitialReputation);
+            a.ParsekStartUT = ParseOptionalUT(n, ParsekStartUTKey);
             string captureUT = n.GetValue(SeedCaptureUTKey);
             string[] pending = n.GetValues(SeedPendingRecordingKey);
             double ut;
@@ -2515,6 +2561,18 @@ namespace Parsek
                 return value;
             }
             return double.NaN;
+        }
+
+        // The seed amounts are stored as doubles (a funds pool is a double, and a float seed
+        // rounded a large pool by up to its last float step). Same keys: a value an older
+        // build wrote as a float string parses to the decimal it wrote, within half a step
+        // of its ninth significant digit of the float that build held.
+        private static bool TryParseDouble(ConfigNode n, string key, out double result)
+        {
+            result = 0.0;
+            string val = n.GetValue(key);
+            if (val == null) return false;
+            return double.TryParse(val, NS, IC, out result);
         }
 
         private static bool TryParseFloat(ConfigNode n, string key, out float result)

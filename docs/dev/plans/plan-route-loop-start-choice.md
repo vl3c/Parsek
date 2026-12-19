@@ -1,7 +1,18 @@
 # Plan: trimming a supply route's loop (depot start, mining-site start, Trim window)
 
 Status: PLAN rev 3, 2026-12-12, on main d7d79fd. Owner rulings of 2026-12-12 are binding (section 1).
-Progress (2026-12-13): Steps A to D BUILT and merged (#3179, #3184, #3193, #3204), the start-station pause (R14) merged (#3202), the dropped-stop render follow-up open (#3211); Step E (lanes) OPEN; Step F (docs) BUILT on branch `claude/route-trim-docs`, the PDF rebuild and the final review still owed (section 4).
+Progress: DONE 2026-12-17. Steps A to D merged (#3179, #3184, #3193, #3204), the start-station pause (R14) #3202, the dropped-stop render #3211, the depot-start fix #3222, Step E lanes #3233 (RVR-24, RVR-25, MINE-16 green; LSD-5 not green: its blocker ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP was fixed by #3298 on 2026-12-18, and its re-flights `2026-12-18_1815` / `_1933` are red on the lane's own push, todo LSD5-SEPRATRON-NO-PUSH), Step F docs #3212 and PDFs #3223 / #3237, the window as legs (R15) #3236. Owed lanes moved to todo ROUTES-FINISH-1-0-6 (B1, B4, B11); the follow-up is `plan-route-instant-docks.md`. Index: `docs/dev/supply-routes-index.md`.
+Status 2026-12-18: still DONE; two later merges change what parts of it read, and nothing here is
+redesigned. (1) PR #3297 (todo ROUTES-FINISH-1-0-6 A7, design 5.5.1): a trim start or end, a
+harvest start and a Trim window row name a whole STOP, which is a visit (consecutive docks at one
+vessel); a stop start takes the start stop's net load and the loop begins at its LAST undock, an end
+keeps every dock of its stop, and the window draws one docked row per stop (R15's "docked row at each
+stop a leg leaves again" is per visit). A stored trim still names one window id, and any dock of a
+stop names the whole stop. (2) PR #3296 (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY, design 6.5): the
+provenance clamp of section 2.3 also pays a DEFAULT-start route's docked depot origin over every stop,
+with two differences: its origin pool is the cargo aboard at the first stop's first dock less the
+plausible harvest before it, and each delivery draws on pickups and harvest before that pool (origin
+last); the stop start keeps the origin-first order of R2.
 Analysis for the owner: https://claude.ai/artifact/HHP4D7sHptsDWPVVtrzr9M
 
 ## 0. Problem
@@ -85,7 +96,7 @@ What exists (verified in code):
   each run. This change is the window only: the stored `RouteTrimChoice`, `Preview` / `Apply`, the
   analysis, the route clock and the save format are unchanged, so the time docked at a middle stop
   is still replayed inside a run until the separate "instant docks" engine change (todo
-  ROUTE-DOCKED-TIME-IN-RUN).
+  ROUTE-DOCKED-TIME-IN-RUN). The owner, 2026-12-13 19:45Z: "Load from base" is the launch leg.
 - R8. Opus agents implement, a clean-context Opus agent reviews every PR, Fable supervises and
   reviews the finished work.
 - Standing: logistics has no money; committed recordings are immutable; no time paradoxes; the Trim
@@ -412,7 +423,19 @@ Lifecycle
   window opens (and on the seam call); a preview runs once per checkbox change, in Quiet log mode.
 - L9 Logging: one Diag line per option verdict; build logs the start kind and span start.
 
-Later: waiting cuts; a candidate that is eligible only when trimmed. (Trimming at creation was built in Step D, R10 / R12.)
+Later, now in 1.0.6 (owner 2026-12-16, todo ROUTES-FINISH-1-0-6 C5, not built, no plan yet): waiting
+cuts; a candidate that is eligible only when trimmed. (Trimming at creation was built in Step D, R10 /
+R12.) "Waiting cuts" is option D of the owner's 2026-12-12 trim analysis (decision 6, then "later"):
+docked and landed waits inside a loop collapse automatically, orbit waits are cut in whole station
+orbits, and it could later shrink a mining wait to its real drill time. That is largely the instant
+docks work (todo ROUTE-DOCKED-TIME-IN-RUN, `plan-route-instant-docks.md`, todo item A4) by another
+name, so the two should be planned together (proposed 2026-12-19, not an owner ruling).
+
+Open points (from the 2026-12-12 trim build, not owner rulings, nothing decided):
+
+- `PadAlignLaunch` snaps the launch to the launch body's day even when no ascent is left in the
+  trimmed span.
+- A Default-start END at a pickup-only stop is accepted.
 
 ## 4. Build steps
 
@@ -445,8 +468,9 @@ todo and design docs move with each commit (`.claude/CLAUDE.md`).
   refinery rule R13), 19.2.1 / 19.2.2 / 19.2.4 (trimmed starts in the provenance model, clamp not
   reject), 19.3 row 9, 19.4 (M2 non-goal reaffirmed, the post-M6 loop trim entry); missions 6.1
   (route-owned runtime fields, the span floor), 7.3 (member clip, signature), edge case 17, status
-  row; user guide (mining start, cargo rule, start-station pause, refinery rule). Owed: the PDF
-  rebuild on the PC (`scripts/build-design-pdfs.py parsek-logistics-supply-routes-design parsek-missions-design`) and the final review.
+  row; user guide (mining start, cargo rule, start-station pause, refinery rule). Owed: ~~the PDF
+  rebuild on the PC~~ (done, #3223 / #3237) and the final review (still owed 2026-12-19: todo
+  ROUTES-FINISH-1-0-6 D1, before the C5 work builds on the trim).
 
 ## 5. Test plan (xUnit, by step)
 

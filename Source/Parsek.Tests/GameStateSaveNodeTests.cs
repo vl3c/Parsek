@@ -170,8 +170,9 @@ namespace Parsek.Tests
             Assert.Empty(Directory.GetFiles(emptyRoot, "*", SearchOption.AllDirectories));
         }
 
-        // catches: a save written by an older build (no GAME_STATE node) no longer reading the
-        // external files, which is today's behavior and its only source.
+        // catches: a save written by an older build (its Parsek node carries data, no GAME_STATE
+        // node) no longer reading the external files, its only source. A save with no Parsek
+        // data at all starts fresh instead (ColdLoadFreshStartTests).
         [Fact]
         public void NoNode_ReadsTheFiles()
         {
@@ -182,6 +183,8 @@ namespace Parsek.Tests
             ResetStores();
             logLines.Clear();
             var scenario = new ConfigNode("SCENARIO");
+            scenario.AddValue("name", "ParsekScenario");
+            scenario.AddNode("RECORDING_TREE");
             ParsekScenario.LoadGameStateFromNodeOrFiles(scenario);
 
             Assert.Equal(fromFiles, Snapshot());

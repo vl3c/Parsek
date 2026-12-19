@@ -179,6 +179,80 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(r.OriginDraw);
         }
 
+        // The clamp reports what it cut (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY,
+        // the catch-up burst review): per resource and per part kind, summed over
+        // the stops, so a Default depot can pay for it.
+        [Fact]
+        public void Uncovered_SumsWhatNeitherPoolCovered()
+        {
+            RouteProvenanceClampResult r = RouteProvenanceClamp.Apply(
+                D(("Metal", 50.0)), null,
+                new[]
+                {
+                    new RouteProvenanceClampStop { Delivery = D(("Metal", 50.0)) },
+                    new RouteProvenanceClampStop
+                    {
+                        HarvestBefore = D(("Ore", 9.0)),
+                        Delivery = D(("Ore", 50.0)),
+                        InventoryDelivery = new List<InventoryPayloadItem> { Part("jetpack", 2, 2) }
+                    }
+                },
+                RouteProvenanceDrawOrder.OriginLast);
+
+            Assert.Equal(D(("Metal", 50.0)), r.OriginDraw);
+            Assert.Equal(D(("Ore", 9.0)), r.Deliveries[1]);
+            Assert.Single(r.Uncovered);
+            Assert.Equal(41.0, r.Uncovered["Ore"], 6);
+            InventoryPayloadItem missing = Assert.Single(r.UncoveredInventory);
+            Assert.Equal("jetpack", missing.IdentityHash);
+            Assert.Equal(2, missing.Quantity);
+        }
+
+        // Every delivered unit is paid once: the Default depot draw is the pool
+        // draw plus what nothing covered, parts merged by kind.
+        [Fact]
+        public void ChargeUncoveredToDepot_AddsTheRemainderToTheDraw()
+        {
+            RouteProvenanceClampResult r = RouteProvenanceClamp.Apply(
+                D(("Metal", 50.0)), new List<InventoryPayloadItem> { Part("jetpack", 1, 1) },
+                new[]
+                {
+                    new RouteProvenanceClampStop
+                    {
+                        Delivery = D(("Metal", 50.0)),
+                        InventoryDelivery = new List<InventoryPayloadItem> { Part("jetpack", 1, 1) }
+                    },
+                    new RouteProvenanceClampStop
+                    {
+                        HarvestBefore = D(("Ore", 9.0)),
+                        Delivery = D(("Ore", 50.0), ("Metal", 5.0)),
+                        InventoryDelivery = new List<InventoryPayloadItem> { Part("jetpack", 2, 2) }
+                    }
+                },
+                RouteProvenanceDrawOrder.OriginLast);
+
+            RouteAnalysisEngine.ChargeUncoveredToDepot(r);
+
+            Assert.Equal(2, r.OriginDraw.Count);
+            Assert.Equal(55.0, r.OriginDraw["Metal"], 6);
+            Assert.Equal(41.0, r.OriginDraw["Ore"], 6);
+            InventoryPayloadItem paid = Assert.Single(r.OriginInventoryDraw);
+            Assert.Equal("jetpack", paid.IdentityHash);
+            Assert.Equal(3, paid.Quantity);
+            Assert.Equal(3, paid.SlotsTaken);
+            Assert.Equal("3", paid.StoredPartSnapshot.GetValue("quantity"));
+        }
+
+        [Fact]
+        public void WithAnyQuantity_ScalesSlotsUpAndDown()
+        {
+            InventoryPayloadItem item = Part("jetpack", 2, 1);
+            Assert.Equal(2, RouteProvenanceClamp.WithAnyQuantity(item, 4).SlotsTaken);
+            Assert.Equal(4, RouteProvenanceClamp.WithAnyQuantity(item, 4).Quantity);
+            Assert.Equal(1, RouteProvenanceClamp.WithAnyQuantity(item, 1).SlotsTaken);
+            Assert.Equal(2, item.Quantity);
+        }
+
         // Nothing aboard after the start: nothing delivered, no draw.
         [Fact]
         public void NoLoad_DeliversNothing()
@@ -190,6 +264,76 @@ namespace Parsek.Tests.Logistics
             Assert.Null(r.Deliveries[0]);
             Assert.Empty(r.OriginDraw);
             Assert.Empty(r.OriginInventoryDraw);
+        }
+
+        // The refinery relay on a Default depot origin (todo
+        // ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY review): the pool is everything
+        // aboard (Ore 40 from the depot, LiquidFuel 500 the transport's own);
+        // stop 1 delivers the Ore and loads LiquidFuel 200 from a refinery,
+        // stop 2 delivers that LiquidFuel 200. Drawn last, the pool pays only
+        // the Ore: the LiquidFuel was paid for where it came aboard.
+        [Fact]
+        public void OriginLast_LaterDeliveryOfAPickup_IsNotChargedToTheDepot()
+        {
+            var stops = new[]
+            {
+                Deliver(D(("Ore", 40.0)), D(("LiquidFuel", 200.0))),
+                Deliver(D(("LiquidFuel", 200.0)))
+            };
+
+            RouteProvenanceClampResult last = RouteProvenanceClamp.Apply(
+                D(("Ore", 40.0), ("LiquidFuel", 500.0)), null, stops, RouteProvenanceDrawOrder.OriginLast);
+
+            Assert.Equal(D(("Ore", 40.0)), last.OriginDraw);
+            Assert.Equal(D(("Ore", 40.0)), last.Deliveries[0]);
+            Assert.Equal(D(("LiquidFuel", 200.0)), last.Deliveries[1]);
+            Assert.Equal(0, last.DroppedEntries + last.ReducedEntries);
+
+            // The stop start keeps its origin-first order (owner ruling R2):
+            // there the pool is only the start depot's own witnessed load.
+            RouteProvenanceClampResult first = RouteProvenanceClamp.Apply(
+                D(("Ore", 40.0), ("LiquidFuel", 500.0)), null, stops);
+            Assert.Equal(D(("LiquidFuel", 200.0), ("Ore", 40.0)), first.OriginDraw);
+        }
+
+        // Drawn last, the pool still covers what the pickups cannot: a delivery
+        // before the pickup, and the part of a delivery above it.
+        [Fact]
+        public void OriginLast_PoolPaysTheShortfallOnly()
+        {
+            var stops = new[]
+            {
+                Deliver(D(("Ore", 30.0))),
+                Deliver(null, D(("Ore", 20.0))),
+                Deliver(D(("Ore", 50.0)))
+            };
+
+            RouteProvenanceClampResult r = RouteProvenanceClamp.Apply(
+                D(("Ore", 100.0)), null, stops, RouteProvenanceDrawOrder.OriginLast);
+
+            Assert.Equal(D(("Ore", 60.0)), r.OriginDraw);
+            Assert.Equal(D(("Ore", 30.0)), r.Deliveries[0]);
+            Assert.Null(r.Deliveries[1]);
+            Assert.Equal(D(("Ore", 50.0)), r.Deliveries[2]);
+        }
+
+        // Stored parts follow the same order by kind.
+        [Fact]
+        public void OriginLast_StoredParts_PickupFirst()
+        {
+            var stops = new[]
+            {
+                new RouteProvenanceClampStop { InventoryLoad = new List<InventoryPayloadItem> { Part("jetpack", 1, 1) } },
+                new RouteProvenanceClampStop { InventoryDelivery = new List<InventoryPayloadItem> { Part("jetpack", 2, 2) } }
+            };
+
+            RouteProvenanceClampResult r = RouteProvenanceClamp.Apply(
+                null, new List<InventoryPayloadItem> { Part("jetpack", 3, 3) }, stops,
+                RouteProvenanceDrawOrder.OriginLast);
+
+            InventoryPayloadItem drawn = Assert.Single(r.OriginInventoryDraw);
+            Assert.Equal(1, drawn.Quantity);
+            Assert.Equal(2, Assert.Single(r.InventoryDeliveries[1]).Quantity);
         }
 
         [Theory]

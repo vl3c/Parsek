@@ -6,8 +6,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The watch warp cap (design-far-watch.md 8.6, owner rulings 2026-12-13): which stretches of
-    /// a watched recording are held at 1000x, the stepped slowdown before one, the message, and
+    /// The watch warp cap (design-far-watch.md 8.6, owner rulings 2026-12-13, 100x since 2026-12-15):
+    /// which stretches of a watched recording are held at 100x, the stepped slowdown before one, the message, and
     /// the Profile jump under the cap.
     /// </summary>
     [Collection("Sequential")]
@@ -169,11 +169,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CapIndex_IsTheHighestRungAtOrUnder1000x()
+        public void CapIndex_IsTheRungNearest100x()
         {
-            Assert.Equal(5, WatchWarpCap.CapIndex(StockRates));
-            Assert.Equal(5, WatchWarpCap.CapIndex(new[] { 1f, 5f, 10f, 50f, 100f, 1000f, 10000f, 100000f, 1000000f }));
+            Assert.Equal(100.0, WatchWarpCap.CapRate);
+            Assert.Equal(4, WatchWarpCap.CapIndex(StockRates));
+            Assert.Equal(4, WatchWarpCap.CapIndex(new[] { 1f, 5f, 10f, 50f, 100f, 1000f, 10000f, 100000f, 1000000f }));
             Assert.Equal(2, WatchWarpCap.CapIndex(new[] { 1f, 10f, 100f, 10000f }));
+            // BetterTimeWarp's five-step ladder has no 100x: 125x, not a 25x crawl.
+            Assert.Equal(3, WatchWarpCap.CapIndex(new[] { 1f, 5f, 25f, 125f, 625f, 3125f, 15625f, 78125f }));
+            // A tie by ratio takes the lower rung.
+            Assert.Equal(1, WatchWarpCap.CapIndex(new[] { 1f, 10f, 1000f, 10000f }));
+            Assert.Equal(1, WatchWarpCap.CapIndex(new[] { 1f, 2f }));
+            Assert.Equal(0, WatchWarpCap.CapIndex(new[] { 1f }));
             Assert.Equal(0, WatchWarpCap.CapIndex(null));
         }
 
@@ -188,25 +195,30 @@ namespace Parsek.Tests
         public void AllowedRateIndex_InsideAStretch_IsTheCap()
         {
             var w = new WatchWarpCapWindow { Now = WatchWarpCapReason.InAtmosphere, SecondsToCap = 0.0 };
-            Assert.Equal(5, WatchWarpCap.AllowedRateIndex(w, StockRates, 0.02));
+            Assert.Equal(4, WatchWarpCap.AllowedRateIndex(w, StockRates, 0.02));
         }
 
         [Fact]
         public void AllowedRateIndex_BeforeAStretch_StepsDownOneRungAtATime()
         {
-            // Far ahead: any rate. Then 10000x for about a second (10000 game s), then the cap.
+            // Far ahead: any rate. Then 10000x for about a second (10000 game s), 1000x for about
+            // a second (1000 game s), then the cap (100x).
             Assert.Equal(7, Allowed(1.0e6));
             Assert.Equal(6, Allowed(5000.0));
-            // The last 10000x frame (200 game s at a 0.02 s tick) never crosses the start.
-            Assert.Equal(6, Allowed(500.0));
+            // The last 10000x frame (200 game s at a 0.02 s tick) leaves the 1000x second.
+            Assert.Equal(6, Allowed(1200.0));
+            Assert.Equal(5, Allowed(1100.0));
             Assert.Equal(5, Allowed(150.0));
-            Assert.Equal(5, Allowed(0.5));
+            // The last 1000x frame (20 game s at a 0.02 s tick) never crosses the start.
+            Assert.Equal(5, Allowed(20.0));
+            Assert.Equal(4, Allowed(19.0));
+            Assert.Equal(4, Allowed(0.5));
             int last = 7;
             for (double s = 1.0e6; s > 1.0; s *= 0.9)
             {
                 int now = Allowed(s);
                 Assert.True(now <= last, "the allowed rung only falls as the stretch nears");
-                Assert.True(now >= 5, "never below the cap");
+                Assert.True(now >= 4, "never below the cap");
                 last = now;
             }
         }
@@ -425,13 +437,12 @@ namespace Parsek.Tests
             Assert.Empty(WatchWarpCap.BuildIntervals(new List<TrackSection> { s }, null, null, BodyOf));
         }
 
-        [Fact]
-        public void SampledCoast_SuborbitalArcOverAnAirlessWorld_IsCapped()
+        /// <summary>Mun samples in its turning surface frame, 0.25 s apart for 200 s, from 8 km up.</summary>
+        private static List<TrajectoryPoint> MunArc(double upSpeed, double acrossSpeed)
         {
-            // A hop over the Mun: up from 8 km at 300 m/s up and 250 m/s across, falling back.
             var frames = new List<TrajectoryPoint>();
             var r0 = new Vector3d(Mun.Radius + 8000.0, 0.0, 0.0);
-            var v0 = new Vector3d(300.0, 0.0, 250.0);
+            var v0 = new Vector3d(upSpeed, 0.0, acrossSpeed);
             BallisticExtrapolator.TwoBodyOrbit orbit;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(r0, v0, Mun.GravParameter, 0.0, out orbit));
             for (double t = 0.0; t <= 200.0; t += 0.25)
@@ -447,6 +458,14 @@ namespace Parsek.Tests
                     ut = t, latitude = lat, longitude = inertialLon - turn, altitude = rm - Mun.Radius, bodyName = "Mun",
                 });
             }
+            return frames;
+        }
+
+        [Fact]
+        public void SampledCoast_SuborbitalArcOverAnAirlessWorld_IsCapped()
+        {
+            // A hop over the Mun: up from 8 km at 300 m/s up and 250 m/s across, falling back.
+            List<TrajectoryPoint> frames = MunArc(300.0, 250.0);
             var s = new TrackSection
             {
                 environment = SegmentEnvironment.ExoBallistic,
@@ -459,6 +478,70 @@ namespace Parsek.Tests
             Assert.Single(iv);
             Assert.Equal(WatchWarpCapReason.Suborbital, iv[0].Reason);
             Assert.True(iv[0].EndUT - iv[0].StartUT > 150.0);
+        }
+
+        /// <summary>
+        /// A Relative section: anchor-local offsets in metres (never latitudes) in
+        /// <c>frames</c>, the vessel's own path in <c>bodyFixedFrames</c>.
+        /// </summary>
+        private static TrackSection RelativeSection(SegmentEnvironment env, List<TrajectoryPoint> shadow)
+        {
+            var offsets = new List<TrajectoryPoint>();
+            for (double t = 0.0; t <= 200.0; t += 0.25)
+                offsets.Add(new TrajectoryPoint { ut = t, latitude = 140.0 + t, longitude = -300.0, altitude = 12.0, bodyName = "Mun" });
+            return new TrackSection
+            {
+                environment = env,
+                referenceFrame = ReferenceFrame.Relative,
+                startUT = 0.0,
+                endUT = 200.0,
+                frames = offsets,
+                bodyFixedFrames = shadow,
+            };
+        }
+
+        // catches: a descent started beside another vessel (a lander leaving its orbiter) read as
+        // free because its section is Relative (WATCH-WARP-CAP-RELATIVE-HOP).
+        [Theory]
+        [InlineData(SegmentEnvironment.ExoBallistic)]
+        [InlineData(SegmentEnvironment.ExoPropulsive)]
+        public void RelativeHop_IsCappedByItsBodyFixedPath(SegmentEnvironment env)
+        {
+            List<WatchWarpCapInterval> iv = WatchWarpCap.BuildIntervals(
+                new List<TrackSection> { RelativeSection(env, MunArc(300.0, 250.0)) }, null, null, BodyOf);
+            Assert.Single(iv);
+            Assert.Equal(WatchWarpCapReason.Suborbital, iv[0].Reason);
+            Assert.Equal("Mun", iv[0].BodyName);
+            Assert.True(iv[0].EndUT - iv[0].StartUT > 150.0);
+        }
+
+        [Fact]
+        public void FirstStretchUT_IsTheEarliestStart()
+        {
+            Assert.True(double.IsNaN(WatchWarpCap.FirstStretchUT(null)));
+            Assert.True(double.IsNaN(WatchWarpCap.FirstStretchUT(new List<WatchWarpCapInterval>())));
+            Assert.Equal(3.0, WatchWarpCap.FirstStretchUT(new List<WatchWarpCapInterval>
+            {
+                new WatchWarpCapInterval { StartUT = 7.0 }, new WatchWarpCapInterval { StartUT = 3.0 },
+                new WatchWarpCapInterval { StartUT = 5.0 },
+            }));
+        }
+
+        [Fact]
+        public void RelativeOrbitBesideAStation_IsFree()
+        {
+            double circular = Math.Sqrt(Mun.GravParameter / (Mun.Radius + 8000.0));
+            Assert.Empty(WatchWarpCap.BuildIntervals(
+                new List<TrackSection> { RelativeSection(SegmentEnvironment.ExoBallistic, MunArc(0.0, circular)) }, null, null, BodyOf));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void RelativeStretch_WithNoUsableBodyFixedPath_NeverReadsItsOffsets(int samples)
+        {
+            TrackSection s = RelativeSection(SegmentEnvironment.ExoBallistic, MunArc(300.0, 250.0).GetRange(0, samples));
+            Assert.Empty(WatchWarpCap.BuildIntervals(new List<TrackSection> { s }, null, null, BodyOf));
         }
 
         [Fact]
@@ -488,19 +571,19 @@ namespace Parsek.Tests
         public void Message_ReadsLikeStocks()
         {
             var inAir = new WatchWarpCapWindow { Now = WatchWarpCapReason.InAtmosphere, SecondsToCap = 0.0 };
-            Assert.Equal("Cannot warp faster than 1000x while Kerbal X is flying in the atmosphere",
-                WatchWarpCap.FormatMessage(1000f, "Kerbal X", inAir));
+            Assert.Equal("Cannot warp faster than 100x while Kerbal X is flying in the atmosphere",
+                WatchWarpCap.FormatMessage(100f, "Kerbal X", inAir));
             var low = new WatchWarpCapWindow { Now = WatchWarpCapReason.LowFlight, NowBody = "Mun", SecondsToCap = 0.0 };
-            Assert.Equal("Cannot warp faster than 1000x while Lander is flying low over Mun",
-                WatchWarpCap.FormatMessage(1000f, "Lander", low));
+            Assert.Equal("Cannot warp faster than 100x while Lander is flying low over Mun",
+                WatchWarpCap.FormatMessage(100f, "Lander", low));
             var ahead = new WatchWarpCapWindow { Next = WatchWarpCapReason.InAtmosphere, SecondsToCap = 5000.0 };
             Assert.Equal("Cannot warp faster than 10000x: Kerbal X enters the atmosphere soon",
                 WatchWarpCap.FormatMessage(10000f, "Kerbal X", ahead));
             var board = new WatchWarpCapWindow { Now = WatchWarpCapReason.Boarding, SecondsToCap = 0.0 };
-            Assert.Equal("Cannot warp faster than 1000x while a kerbal is boarding",
-                WatchWarpCap.FormatMessage(1000f, "Jeb", board));
-            Assert.Equal("Cannot warp faster than 1000x while the watched vessel is moving on the surface",
-                WatchWarpCap.FormatMessage(1000f, null,
+            Assert.Equal("Cannot warp faster than 100x while a kerbal is boarding",
+                WatchWarpCap.FormatMessage(100f, "Jeb", board));
+            Assert.Equal("Cannot warp faster than 100x while the watched vessel is moving on the surface",
+                WatchWarpCap.FormatMessage(100f, null,
                     new WatchWarpCapWindow { Now = WatchWarpCapReason.MovingOnSurface, SecondsToCap = 0.0 }));
         }
 
@@ -523,7 +606,7 @@ namespace Parsek.Tests
             int free = RewatchJumpDrive.SelectRateIndex(now, target, double.NaN, double.NaN, StockRates, 7, 0.02);
             int capped = RewatchJumpDrive.SelectRateIndex(now, target, double.NaN, 0.0, StockRates, 7, 0.02);
             Assert.Equal(7, free);
-            Assert.Equal(5, capped);
+            Assert.Equal(4, capped);
             Assert.Equal(free, RewatchJumpDrive.SelectRateIndex(now, target, double.NaN, StockRates, 7, 0.02));
         }
 
@@ -539,7 +622,7 @@ namespace Parsek.Tests
                 rung = RewatchJumpDrive.SelectRateIndex(now, target, double.NaN, capStart - now, StockRates, 7, dt);
                 now += StockRates[rung] * dt;
             }
-            Assert.True(rung <= 5, "the cap holds when the stretch starts, rung=" + rung);
+            Assert.True(rung <= 4, "the cap holds when the stretch starts, rung=" + rung);
         }
 
         [Fact]
@@ -564,7 +647,7 @@ namespace Parsek.Tests
             };
             RewatchJumpTickResult r = RewatchJumpDrive.DecideTick(i);
             Assert.Equal(RewatchJumpStep.SetRate, r.Step);
-            Assert.Equal(5, r.RateIndex);
+            Assert.Equal(4, r.RateIndex);
             Assert.True(r.Instant);
 
             // The default inputs (no cap ahead) leave the jump at its rung.

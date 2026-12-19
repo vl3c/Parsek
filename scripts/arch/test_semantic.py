@@ -535,7 +535,7 @@ jobs:
 # pointed every caller at the service.
 STORE_FORWARDERS = {
     ("CanRewind", 3): "RewindLauncher",
-    ("CanRewindWithResolvedSaveState", 4): "RewindLauncher",
+    ("CanRewindWithResolvedSaveState", 5): "RewindLauncher",
     ("CanFastForward", 3): "RewindLauncher",
     ("CanFastForwardAtUT", 4): "RewindLauncher",
     ("InitiateRewind", 1): "RewindLauncher",

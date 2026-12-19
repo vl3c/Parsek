@@ -7,8 +7,9 @@ namespace Parsek
     /// <summary>
     /// One finished pass of the flight playback flags computation
     /// (<c>ParsekFlightPlaybackHost.ComputePlaybackFlags</c>): the whole pass, the setup before
-    /// the per-recording loop, the slowest single iteration split into its four parts, and the
-    /// garbage collections that ran during the pass. A value type kept by
+    /// the per-recording loop, the slowest single iteration split into its parts with the garbage
+    /// collections that ran inside it, and the garbage collections that ran during the pass. A
+    /// value type kept by
     /// <see cref="PlaybackFlagsPassTimer"/>; <see cref="Valid"/> is false until a pass ends.
     /// </summary>
     internal struct PlaybackFlagsPassSample
@@ -22,12 +23,22 @@ namespace Parsek
         internal int SlowestIndex;
         internal string SlowestRecordingId;
         // The slowest iteration's parts: the suppression, scope and skip-reason decisions (pre),
-        // the end-spawn and chain-suppression decisions (spawn), the Re-Fly settle, chain end and
-        // ghost CommNet inputs with the continuation hold (commnet), and the flags record (flags).
+        // the end-spawn and chain-suppression decisions (spawn, the sum of endSpawn and chain), the
+        // Re-Fly settle, chain end and ghost CommNet inputs with the continuation hold (commnet),
+        // and the flags record (flags).
         internal double SlowestPreMs;
         internal double SlowestSpawnMs;
+        // The two halves of spawn: the end-spawn decision with its rewind-suppression presence read
+        // and its one-shot vessel snapshot read from disk (endSpawn), and the ghost-chain
+        // suppression with its rate-limited "Intermediate spawn suppressed" line (chain).
+        internal double SlowestEndSpawnMs;
+        internal double SlowestChainMs;
         internal double SlowestCommNetMs;
         internal double SlowestFlagsMs;
+        // Garbage collections that ran inside the slowest iteration (GC.CollectionCount(0), which
+        // counts every collection: Unity's Boehm collector reports one count for all generations).
+        // A slow iteration with +1 here was a collection, not the iteration's own work.
+        internal int SlowestGcDelta;
         internal int Gc0Delta;
         internal int Gc1Delta;
         internal int Gc2Delta;
@@ -37,20 +48,25 @@ namespace Parsek
     /// Times the flight playback flags pass, which runs every frame over every committed
     /// recording before the engine's own frame budget stopwatch starts (todo
     /// PLAYBACK-FLAGS-STALL-UNTIMED). The per-iteration cost is a few
-    /// <see cref="Stopwatch.GetTimestamp"/> reads and long subtractions: no allocation, no
-    /// string, no log. The slowest iteration is kept as values (index, recording id reference,
+    /// <see cref="Stopwatch.GetTimestamp"/> reads, one <see cref="GC.CollectionCount"/> read and
+    /// long subtractions: no allocation, no string, no log. The slowest iteration is kept as values (index, recording id reference,
     /// part times); a string is built only when <see cref="EndPass"/> logs a pass slower than
-    /// <see cref="SlowPassThresholdMs"/>.
+    /// <see cref="SlowPassThresholdMs"/>, after the rate limiter admitted the line.
     ///
-    /// <para>The <c>...At</c> cores take the timestamp so tests can drive them with synthetic
-    /// ticks; the plain methods read <see cref="Stopwatch.GetTimestamp"/>. An exception inside
+    /// <para>The <c>...At</c> cores take the timestamp (and, where a collection count is read, the
+    /// count) so tests can drive them with synthetic values; the plain methods read
+    /// <see cref="Stopwatch.GetTimestamp"/> and <see cref="GC.CollectionCount"/>. An iteration
+    /// that never marks its end-spawn half counts its whole spawn part as chain. An exception inside
     /// the pass skips <see cref="EndPass"/>; the next <see cref="BeginPass"/> starts clean.</para>
     /// </summary>
     internal sealed class PlaybackFlagsPassTimer
     {
         internal const double SlowPassThresholdMs = 250.0;
         internal const double SlowPassWarnIntervalSeconds = 5.0;
-        internal const string SlowPassRateLimitKey = "playback-flags-pass";
+        // The rate-limit slot, composed once: the slot is claimed before the Warn text is built,
+        // so a slow pass inside the interval (every frame of a long stall) allocates nothing.
+        // TryClaimRateLimitSlot keys carry their own prefix, outside ParsekLog's W| / I| spaces.
+        internal const string SlowPassRateLimitKey = "Diagnostics|playback-flags-pass";
 
         private readonly double ticksPerMs;
 
@@ -58,19 +74,24 @@ namespace Parsek
         private long loopStart;
         private long iterStart;
         private long markPre;
+        private long markEndSpawn;
         private long markSpawn;
         private long markCommNet;
         private int gc0AtStart;
         private int gc1AtStart;
         private int gc2AtStart;
+        private int iterGcBaseline;
         private int recordingCount;
         private long slowestTicks;
         private int slowestIndex;
         private string slowestRecordingId;
         private long slowestPreTicks;
         private long slowestSpawnTicks;
+        private long slowestEndSpawnTicks;
+        private long slowestChainTicks;
         private long slowestCommNetTicks;
         private long slowestFlagsTicks;
+        private int slowestGcDelta;
 
         /// <summary>The last pass that reached <see cref="EndPass"/>.</summary>
         internal PlaybackFlagsPassSample LastPass;
@@ -86,14 +107,15 @@ namespace Parsek
         }
 
         internal void BeginPass(int count) => BeginPassAt(Stopwatch.GetTimestamp(), count);
-        internal void MarkLoopStart() => MarkLoopStartAt(Stopwatch.GetTimestamp());
+        internal void MarkLoopStart() => MarkLoopStartAt(Stopwatch.GetTimestamp(), GC.CollectionCount(0));
         internal void BeginIteration() => BeginIterationAt(Stopwatch.GetTimestamp());
         internal void MarkPre() => MarkPreAt(Stopwatch.GetTimestamp());
+        internal void MarkEndSpawn() => MarkEndSpawnAt(Stopwatch.GetTimestamp());
         internal void MarkSpawn() => MarkSpawnAt(Stopwatch.GetTimestamp());
         internal void MarkCommNet() => MarkCommNetAt(Stopwatch.GetTimestamp());
 
         internal void EndIteration(int index, string recordingId) =>
-            EndIterationAt(Stopwatch.GetTimestamp(), index, recordingId);
+            EndIterationAt(Stopwatch.GetTimestamp(), index, recordingId, GC.CollectionCount(0));
 
         internal void EndPass(int frame) => EndPassAt(Stopwatch.GetTimestamp(), frame);
 
@@ -103,6 +125,7 @@ namespace Parsek
             loopStart = now;
             iterStart = now;
             markPre = now;
+            markEndSpawn = now;
             markSpawn = now;
             markCommNet = now;
             recordingCount = count;
@@ -111,21 +134,44 @@ namespace Parsek
             slowestRecordingId = null;
             slowestPreTicks = 0;
             slowestSpawnTicks = 0;
+            slowestEndSpawnTicks = 0;
+            slowestChainTicks = 0;
             slowestCommNetTicks = 0;
             slowestFlagsTicks = 0;
+            slowestGcDelta = 0;
             gc0AtStart = GC.CollectionCount(0);
+            iterGcBaseline = gc0AtStart;
             gc1AtStart = GC.CollectionCount(1);
             gc2AtStart = GC.CollectionCount(2);
         }
 
-        internal void MarkLoopStartAt(long now) => loopStart = now;
+        internal void MarkLoopStartAt(long now, int gcCount)
+        {
+            loopStart = now;
+            iterGcBaseline = gcCount;
+        }
+
         internal void BeginIterationAt(long now) => iterStart = now;
-        internal void MarkPreAt(long now) => markPre = now;
+
+        internal void MarkPreAt(long now)
+        {
+            markPre = now;
+            markEndSpawn = now;
+        }
+
+        internal void MarkEndSpawnAt(long now) => markEndSpawn = now;
         internal void MarkSpawnAt(long now) => markSpawn = now;
         internal void MarkCommNetAt(long now) => markCommNet = now;
 
-        internal void EndIterationAt(long now, int index, string recordingId)
+        /// <summary>
+        /// Ends one iteration. <paramref name="gcCount"/> is the collection count now; the
+        /// collections since the previous iteration ended (or the loop started) belong to this
+        /// iteration, since nothing runs between two iterations but the loop's own increment.
+        /// </summary>
+        internal void EndIterationAt(long now, int index, string recordingId, int gcCount)
         {
+            int gcDelta = gcCount - iterGcBaseline;
+            iterGcBaseline = gcCount;
             long elapsed = now - iterStart;
             if (elapsed <= slowestTicks)
                 return;
@@ -134,8 +180,11 @@ namespace Parsek
             slowestRecordingId = recordingId;
             slowestPreTicks = markPre - iterStart;
             slowestSpawnTicks = markSpawn - markPre;
+            slowestEndSpawnTicks = markEndSpawn - markPre;
+            slowestChainTicks = markSpawn - markEndSpawn;
             slowestCommNetTicks = markCommNet - markSpawn;
             slowestFlagsTicks = now - markCommNet;
+            slowestGcDelta = gcDelta;
         }
 
         internal void EndPassAt(long now, int frame)
@@ -152,16 +201,21 @@ namespace Parsek
                 SlowestRecordingId = slowestRecordingId,
                 SlowestPreMs = ToMs(slowestPreTicks),
                 SlowestSpawnMs = ToMs(slowestSpawnTicks),
+                SlowestEndSpawnMs = ToMs(slowestEndSpawnTicks),
+                SlowestChainMs = ToMs(slowestChainTicks),
                 SlowestCommNetMs = ToMs(slowestCommNetTicks),
                 SlowestFlagsMs = ToMs(slowestFlagsTicks),
+                SlowestGcDelta = slowestGcDelta,
                 Gc0Delta = GC.CollectionCount(0) - gc0AtStart,
                 Gc1Delta = GC.CollectionCount(1) - gc1AtStart,
                 Gc2Delta = GC.CollectionCount(2) - gc2AtStart,
             };
-            if (IsSlowPass(LastPass.TotalMs))
+            if (IsSlowPass(LastPass.TotalMs)
+                && ParsekLog.TryClaimRateLimitSlot(SlowPassRateLimitKey, SlowPassWarnIntervalSeconds, out int suppressed))
             {
-                ParsekLog.WarnRateLimited("Diagnostics", SlowPassRateLimitKey,
-                    FormatSlowPass(LastPass), SlowPassWarnIntervalSeconds);
+                ParsekLog.Warn("Diagnostics", suppressed > 0
+                    ? FormatSlowPass(LastPass) + " | suppressed=" + suppressed.ToString(CultureInfo.InvariantCulture)
+                    : FormatSlowPass(LastPass));
             }
         }
 
@@ -176,12 +230,26 @@ namespace Parsek
         {
             return string.Format(CultureInfo.InvariantCulture,
                 "Playback flags pass slow: total={0:F1}ms setup={1:F1}ms recordings={2} " +
-                "slowest={3:F1}ms index={4} rec={5} (pre={6:F1}ms spawn={7:F1}ms commnet={8:F1}ms flags={9:F1}ms) " +
-                "gc0=+{10} gc1=+{11} gc2=+{12} frame={13}",
+                "slowest={3:F1}ms index={4} rec={5} ({6}) " +
+                "gc0=+{7} gc1=+{8} gc2=+{9} frame={10}",
                 s.TotalMs, s.SetupMs, s.RecordingCount,
                 s.SlowestMs, s.SlowestIndex, s.SlowestRecordingId ?? "(none)",
-                s.SlowestPreMs, s.SlowestSpawnMs, s.SlowestCommNetMs, s.SlowestFlagsMs,
+                FormatSlowestParts(s),
                 s.Gc0Delta, s.Gc1Delta, s.Gc2Delta, s.Frame);
+        }
+
+        /// <summary>
+        /// The slowest iteration's parts as one text, shared by the slow-pass and frame-gap lines:
+        /// <c>pre spawn (endSpawn + chain) commnet flags</c> and the collections inside it. Pure;
+        /// invariant culture.
+        /// </summary>
+        internal static string FormatSlowestParts(PlaybackFlagsPassSample s)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "pre={0:F1}ms spawn={1:F1}ms endSpawn={2:F1}ms chain={3:F1}ms commnet={4:F1}ms " +
+                "flags={5:F1}ms gc=+{6}",
+                s.SlowestPreMs, s.SlowestSpawnMs, s.SlowestEndSpawnMs, s.SlowestChainMs,
+                s.SlowestCommNetMs, s.SlowestFlagsMs, s.SlowestGcDelta);
         }
     }
 
@@ -277,10 +345,9 @@ namespace Parsek
                 return head + "; playbackFlagsPass=none-in-gap";
             return head + string.Format(CultureInfo.InvariantCulture,
                 "; playbackFlagsPass total={0:F1}ms slowest={1:F1}ms index={2} rec={3} " +
-                "(pre={4:F1}ms spawn={5:F1}ms commnet={6:F1}ms flags={7:F1}ms) recordings={8} " +
-                "passGc0=+{9} passGc1=+{10} passGc2=+{11}",
+                "({4}) recordings={5} passGc0=+{6} passGc1=+{7} passGc2=+{8}",
                 pass.TotalMs, pass.SlowestMs, pass.SlowestIndex, pass.SlowestRecordingId ?? "(none)",
-                pass.SlowestPreMs, pass.SlowestSpawnMs, pass.SlowestCommNetMs, pass.SlowestFlagsMs,
+                PlaybackFlagsPassTimer.FormatSlowestParts(pass),
                 pass.RecordingCount, pass.Gc0Delta, pass.Gc1Delta, pass.Gc2Delta);
         }
     }

@@ -295,7 +295,22 @@ def derive_sfs(source_bytes: bytes, leaf: str) -> bytes:
         vessel = derive_suborbital_vessel(vessel)
     text = text[:start] + vessel + text[end:]
     text = _set(text, "UT", _fmt(SAVE_UT), 2)
+    text = restamp_saved_at_ut(text, _fmt(SAVE_UT))
     return text.encode("utf-8")
+
+
+SAVED_AT_UT_KEY = "savedAtUT"
+
+
+def restamp_saved_at_ut(text: str, ut: str) -> str:
+    """Move the ParsekScenario node's `savedAtUT` (GAME > SCENARIO, depth 2) to
+    the raised clock when the key exists. A stamp left behind the save's UT
+    reads on load as time the game ran without Parsek (the uninstall-gap
+    takeover); a save Parsek never stamped keeps no stamp."""
+    pattern = r"\n\t\t" + re.escape(SAVED_AT_UT_KEY) + r" = [^\n]*\n"
+    if re.search(pattern, text) is None:
+        return text
+    return _set(text, SAVED_AT_UT_KEY, ut, 2)
 
 
 def derive_loadmeta(source_bytes: bytes) -> bytes:

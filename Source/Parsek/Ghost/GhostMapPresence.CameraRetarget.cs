@@ -20,6 +20,12 @@ namespace Parsek
 
     internal static partial class GhostMapPresence
     {
+        /// <summary>
+        /// How many times Parsek itself moved the map focus off a ghost whose icon went away. A
+        /// watch compares it between looks, so such a move is not read as the player's pick.
+        /// </summary>
+        internal static int AutomaticMapFocusMoves { get; private set; }
+
         // GHOST-MAP-TEARDOWN-NRE-WHEN-CAMERA-TARGETED. Stock PlanetariumCamera.OnVesselDestroy
         // (and RemoveTarget) retarget to FindNearestTarget() - the nearest celestial body - when
         // the destroyed vessel is the camera target, and SetTarget fires onPlanetariumTargetChange
@@ -218,6 +224,7 @@ namespace Parsek
                 }
 
                 camera.SetTarget(newTarget);
+                AutomaticMapFocusMoves++;
                 ParsekLog.Info(Tag, FormatCameraRetargetLine(
                     choice, dyingTarget.vesselName, dyingTarget.persistentId,
                     newTargetName, reason, sceneTeardown));

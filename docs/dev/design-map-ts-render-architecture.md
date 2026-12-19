@@ -993,7 +993,7 @@ or `TracedPathTreatment`.
   disjunct is the KEPT PERMANENT no-conic / suppressed-icon fallback (see the polyline entry).
 - A flight map vessel the no-segment arm keeps past its recorded segments is parked on its
   end orbit (`ParkRetainedGhostOnTerminalOrbit`: the end spawn's orbit applied, every segment
-  bound dropped, so the line takes the `terminal-visible` branch with the full icon set) in two
+  bound dropped, so the line takes the `terminal-visible` branch with the vessel icon) in two
   cases: through a continuation gap until the later recording takes over
   (`ShouldRetainMapPresenceForContinuationHold`), and past the recording's end while its own
   terminal real spawn waits, a warp-deferred or blocked spawn
@@ -1255,7 +1255,10 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   is tracked under the new index and chain owner, the new member's source is applied as a mode
   switch (Placed, conic or state vector), `RefreshGhostProtoNamesAndTypes("chain-repoint")` runs
   once, and one Info `Chain map vessel re-pointed:` line is written. A loop replay, or a source a
-  create would refuse, keeps the remove and create (`RemoveAndCreate`). Tracking Station: the live
+  create would refuse, keeps the remove and create (`RemoveAndCreate`). A new member with no source
+  at its start waits in `flightPendingMapVessels`; when the earlier member's ghost is destroyed, the
+  waiting one's create is tried first, while the vessel is still there to move
+  (`HandMapVesselToPendingChainSuccessor`). Tracking Station: the live
   resolves (lifecycle create, startup create, Placed refresh) pass `oneOwnerPerChain`, so a chain
   member past its own end whose later member took the vessel over
   (`TryDecideSuccessorTookOverPastEnd`) resolves `None` with `chain-continued` instead of borrowing
@@ -1385,7 +1388,11 @@ every real vessel run stock unchanged), each skip behind one pure decision (`Gho
   driver) runs stock.
 - Orbit nodes (`GhostOrbitNodeSkipPatch`): `DrawNodes` always updates the vessel icon node and
   leaves out an AN / DN / Ap / Pe `NodeUpdate` only when stock would answer hidden and the node
-  already is hidden, inactive, not hovered and not pinned.
+  already is hidden, inactive, not hovered and not pinned. Every ghost renderer shows the vessel
+  icon alone (`GhostMapPresence.GhostConicDrawIcons` = `OBJ`, what stock gives a vessel nobody
+  selected; owner request 2026-12-17, todo GHOST-ORBIT-NODE-MARKERS), so a ghost's Ap / Pe and
+  AN / DN nodes are always hidden and always skipped; `GhostConicDrawIconsTests` reds on a
+  production write of `ALL` or `OBJ_PE_AP`.
 - One rate-limited `GhostStockSkip` summary line of cumulative counts; measured by the FrameProbe's
   stock timers (`design-autotest-command-seam.md`).
 

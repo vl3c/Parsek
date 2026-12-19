@@ -319,6 +319,64 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: V's Steam rewatch 2026-12-15 (logs/2026-12-15_2151_mun-landing-rewatch-break):
+        // the hold's next ghost went away unbuilt and the camera stayed frozen for the rest of the
+        // 30 s deferred wait; or a hold that never waited for a ghost cut too.
+        [Fact]
+        public void ProcessWatchEndHoldTimer_AwaitedGhostGone_CutsTheHoldToThreeSeconds()
+        {
+            RecordingStore.ResetForTesting();
+            var lines = new List<string>();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            var previousRealtimeNow = WatchModeController.RealtimeNow;
+            WatchModeController.RealtimeNow = () => 10f;
+            try
+            {
+                var bp = new BranchPoint
+                {
+                    Id = "bp1", Type = BranchPointType.EVA, ChildRecordingIds = new List<string> { "next" }
+                };
+                var tree = new RecordingTree { Id = "tree1", TreeName = "T", BranchPoints = new List<BranchPoint> { bp } };
+                var root = MakeRecording("root", 100, treeId: tree.Id, childBranchPointId: bp.Id);
+                var next = MakeRecording("next", 100, treeId: tree.Id);
+                tree.Recordings[root.RecordingId] = root;
+                tree.Recordings[next.RecordingId] = next;
+                RecordingStore.AddCommittedTreeForTesting(tree);
+                RecordingStore.AddCommittedInternal(root);
+                RecordingStore.AddCommittedInternal(next);
+
+                var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+                var engine = new GhostPlaybackEngine(null);
+                engine.ghostStates[0] = new GhostPlaybackState();
+                const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+                typeof(ParsekFlight).GetField("engine", Private).SetValue(host, engine);
+                var controller = new WatchModeController(host);
+                typeof(WatchModeController).GetField("watchedRecordingIndex", Private).SetValue(controller, 0);
+                typeof(WatchModeController).GetField("watchedRecordingId", Private).SetValue(controller, root.RecordingId);
+                FieldInfo until = typeof(WatchModeController).GetField("watchEndHoldUntilRealTime", Private);
+                MethodInfo tick = typeof(WatchModeController).GetMethod("ProcessWatchEndHoldTimer", Private);
+
+                // The failed hand-over sets the flag (TransferWatchToNextSegment is not enterable here).
+                FieldInfo waits = typeof(WatchModeController).GetField("watchEndHoldWaitsForTarget", Private);
+                controller.StartWatchHold(40f);
+                waits.SetValue(controller, true);
+                tick.Invoke(controller, null);
+                Assert.Equal(10f + WatchModeController.LostTargetHoldSeconds, (float)until.GetValue(controller));
+                Assert.Contains(lines, l => l.Contains("[CameraFollow]") && l.Contains("Watch hold cut for #0"));
+
+                controller.StartWatchHold(40f);
+                tick.Invoke(controller, null);
+                Assert.Equal(40f, (float)until.GetValue(controller));
+            }
+            finally
+            {
+                WatchModeController.RealtimeNow = previousRealtimeNow;
+                RecordingStore.ResetForTesting();
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
         // The debris exclusion on its own, on the branch type that DOES allow a
         // different-PID fallback (a breakup branch is blocked one rule earlier, so it
         // cannot witness this term). Control arm: the same child, not flagged debris,
@@ -422,15 +480,19 @@ namespace Parsek.Tests
             }
         }
 
-        [Fact]
-        public void ProcessWatchEndHoldTimer_PendingActivationUTReached_AddsPostActivationGrace()
+        // The second row: a wait past the hold's 45 s cap (the pause menu) keeps the 2 s margin.
+        [Theory]
+        [InlineData(5f, 10f, 7f)]
+        [InlineData(60f, 45f, 62f)]
+        public void ProcessWatchEndHoldTimer_PendingActivationUTReached_AddsPostActivationGrace(
+            float now, float holdMax, float expectedUntil)
         {
             RecordingStore.ResetForTesting();
             ParsekLog.SuppressLogging = true;
             var previousRealtimeNow = WatchModeController.RealtimeNow;
             var previousCurrentUTNow = WatchModeController.CurrentUTNow;
             var previousCurrentWarpRateNow = WatchModeController.CurrentWarpRateNow;
-            WatchModeController.RealtimeNow = () => 5f;
+            WatchModeController.RealtimeNow = () => now;
             WatchModeController.CurrentUTNow = () => 150.0;
             WatchModeController.CurrentWarpRateNow = () => 1f;
 
@@ -463,7 +525,7 @@ namespace Parsek.Tests
 
                 var holdMaxField = typeof(WatchModeController).GetField("watchEndHoldMaxRealTime",
                     BindingFlags.Instance | BindingFlags.NonPublic);
-                holdMaxField.SetValue(controller, 10f);
+                holdMaxField.SetValue(controller, holdMax);
 
                 var pendingActivationField = typeof(WatchModeController).GetField("watchEndHoldPendingActivationUT",
                     BindingFlags.Instance | BindingFlags.NonPublic);
@@ -474,7 +536,7 @@ namespace Parsek.Tests
                 bool handled = (bool)processMethod.Invoke(controller, null);
 
                 Assert.True(handled);
-                Assert.Equal(7f, (float)holdUntilField.GetValue(controller));
+                Assert.Equal(expectedUntil, (float)holdUntilField.GetValue(controller));
                 Assert.True(double.IsNaN((double)pendingActivationField.GetValue(controller)));
                 Assert.Equal(0, watchedRecordingIndexField.GetValue(controller));
                 Assert.True(engine.ghostStates.ContainsKey(0));
@@ -562,22 +624,18 @@ namespace Parsek.Tests
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 289);
+                WatchOrbitClass.Surface);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, result);
         }
 
         [Fact]
-        public void ResolveSwitchCameraMode_AutoMode_ChoosesFreeAboveAtmosphere()
+        public void ResolveSwitchCameraMode_AutoMode_ChoosesFreeOnAnOrbit()
         {
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 71000);
+                WatchOrbitClass.Orbital);
 
             Assert.Equal(WatchCameraMode.Free, result);
         }
@@ -588,29 +646,23 @@ namespace Parsek.Tests
             WatchCameraMode result = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: true,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 150);
+                WatchOrbitClass.Surface);
 
             Assert.Equal(WatchCameraMode.Free, result);
         }
 
         [Fact]
-        public void ResolveSwitchCameraMode_PreserveMode_KeepsCurrentAcrossAtmosphereBoundary()
+        public void ResolveSwitchCameraMode_PreserveMode_KeepsCurrentAcrossAClassChange()
         {
             WatchCameraMode aboveAtmosphere = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 71000,
+                WatchOrbitClass.Orbital,
                 preserveMode: true);
             WatchCameraMode belowAtmosphere = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.Free,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 250,
+                WatchOrbitClass.Surface,
                 preserveMode: true);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, aboveAtmosphere);
@@ -619,25 +671,18 @@ namespace Parsek.Tests
             WatchCameraMode normalAutoMode = WatchModeController.ResolveSwitchCameraMode(
                 WatchCameraMode.HorizonLocked,
                 userModeOverride: false,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 71000,
+                WatchOrbitClass.Orbital,
                 preserveMode: false);
             Assert.Equal(WatchCameraMode.Free, normalAutoMode);
         }
 
         [Fact]
-        public void ShouldRunAutomaticWatchCameraModeSelection_SuppressedAfterChainTransfer()
+        public void ResolveSwitchCameraMode_UnreadClass_KeepsTheMode_AFreshWatchStartsFree()
         {
-            Assert.True(WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(
-                userModeOverride: false,
-                suppressAutoModeAfterChainTransfer: false));
-            Assert.False(WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(
-                userModeOverride: true,
-                suppressAutoModeAfterChainTransfer: false));
-            Assert.False(WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(
-                userModeOverride: false,
-                suppressAutoModeAfterChainTransfer: true));
+            Assert.Equal(WatchCameraMode.HorizonLocked, WatchModeController.ResolveSwitchCameraMode(
+                WatchCameraMode.HorizonLocked, userModeOverride: false, WatchOrbitClass.Unknown));
+            Assert.Equal(WatchCameraMode.Free, WatchModeController.PrepareFreshWatchCameraState(
+                default(WatchCameraTransitionState), WatchOrbitClass.Unknown).Mode);
         }
 
         [Fact]
@@ -658,9 +703,7 @@ namespace Parsek.Tests
 
             WatchCameraTransitionState result = WatchModeController.PrepareFreshWatchCameraState(
                 currentState,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 289);
+                WatchOrbitClass.Surface);
 
             Assert.Equal(WatchCameraMode.HorizonLocked, result.Mode);
             Assert.Equal(WatchMode.EntryDistance, result.Distance);
@@ -685,9 +728,7 @@ namespace Parsek.Tests
 
             WatchCameraTransitionState result = WatchModeController.PrepareFreshWatchCameraState(
                 currentState,
-                hasAtmosphere: true,
-                atmosphereDepth: 70000,
-                altitude: 71000);
+                WatchOrbitClass.Orbital);
 
             Assert.Equal(WatchCameraMode.Free, result.Mode);
             Assert.Equal(WatchMode.EntryDistance, result.Distance);
@@ -885,60 +926,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CompensateTransferredWatchAngles_ChainTransferBoundary_PreservesCapturedLocalAngles()
-        {
-            // Regression guard for the chain-transfer apply path
-            // (TransferWatchToNextSegment): the captured WorldOrbitDirection
-            // is computed from KSP's flightCamera.pivotRotation, which is the
-            // body-relative-upright frame, NOT the horizon proxy the camera is
-            // composing camPitch/camHdg against. Passing that direction through
-            // produces visually surprising local angles even on a same-frame
-            // handoff. TransferWatchToNextSegment now strips the world-direction
-            // and applies the captured (pitch, hdg) directly relative to the
-            // next ghost's horizon proxy.
-            //
-            // Bug snapshot from logs/2026-05-01_1712_camera-mode-still-broken/:
-            // user clicked rec #7 with the camera at (pitch=19.8, hdg=-8.0)
-            // on a horizon proxy with basis fwd=(-0.5,0,-0.9) up=(-0.9,0,0.5)
-            // right=(0,-1,0); seven seconds later the chain auto-followed to
-            // rec #10 with a near-identical horizon proxy basis, but the camera
-            // jumped to (pitch=-4.6, hdg=-105.1) because the captured
-            // WorldOrbitDirection of (0.2,1.0,0.2) (≈ world up, derived from
-            // KSP's pivot frame) decomposed onto the destination basis to
-            // (-1.0,-0.1,-0.3) — a left-and-back near-horizontal angle.
-            // Use raw Quaternion components rather than Quaternion.LookRotation
-            // because the test runner is xUnit-on-net472 (no Unity engine ECalls).
-            // Two arbitrary distinct rotations stand in for the source horizon
-            // proxy and the next ghost's horizon proxy — the contract being
-            // tested is "captured (pitch, hdg) returned verbatim regardless of
-            // destination basis", which holds for any rotation pair.
-            var captured = new WatchCameraTransitionState
-            {
-                Distance = 36.6f,
-                Pitch = 19.8f,
-                Heading = -8.0f,
-                Mode = WatchCameraMode.HorizonLocked,
-                HasTargetRotation = true,
-                TargetRotation = new Quaternion(0.1f, 0.7f, 0.2f, 0.7f),
-                HasWorldOrbitDirection = true,
-                WorldOrbitDirection = new Vector3(0.2f, 1.0f, 0.2f).normalized
-            };
-
-            WatchCameraTransitionState targetRelative =
-                WatchModeController.MakeWatchCameraStateTargetRelative(captured);
-
-            Quaternion newGhostHorizonProxyRotation =
-                new Quaternion(0.11f, 0.69f, 0.21f, 0.69f);
-            var (newPitch, newHeading) = WatchModeController.CompensateTransferredWatchAngles(
-                targetRelative,
-                newGhostHorizonProxyRotation);
-
-            Assert.Equal(19.8f, newPitch);
-            Assert.Equal(-8.0f, newHeading);
-        }
-
-        [Fact]
-        public void TryResolveRetargetedWatchAngles_WithCapturedState_ReappliesCompensatedAngles()
+        public void TryResolveRetargetedWatchAngles_WithCapturedState_KeepsTheAngles()
         {
             Quaternion newTargetRotation = new Quaternion(0f, 0.7071068f, 0f, 0.7071068f);
             Vector3 worldOrbitDirection = new Vector3(0.31f, 0.22f, 0.92f).normalized;
@@ -961,13 +949,10 @@ namespace Parsek.Tests
 
             Assert.True(result);
 
-            Vector3 resolvedWorldDirection = WatchModeController.RotateVectorByQuaternion(
-                newTargetRotation,
-                OrbitDirectionFromAngles(appliedPitch, appliedHeading));
-
-            Assert.True(
-                Vector3.Dot(worldOrbitDirection, resolvedWorldDirection) > 0.999f,
-                $"Expected preserved orbit direction, got {resolvedWorldDirection} from ({appliedPitch}, {appliedHeading})");
+            // Stock composes the angles in the frame of reference, never in the target's rotation
+            // (WatchCameraHandoverAngleTests has the composition).
+            Assert.Equal(-11f, appliedPitch);
+            Assert.Equal(147f, appliedHeading);
         }
 
         [Fact]

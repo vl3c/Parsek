@@ -67,10 +67,17 @@ namespace Parsek
                     $"PatchFacilities: forcing default targets for {facilityIdsToDefault.Count.ToString(IC)} tombstoned facility id(s)");
             }
 
+            int installDefaultCount;
             var allFacilities = BuildFacilityPatchTargets(
                 facilities.GetAllFacilities(),
                 lastPatchedFacilityIds,
-                facilityIdsToDefault);
+                facilityIdsToDefault,
+                facilities.GetInstallLevels(),
+                out installDefaultCount);
+            if (installDefaultCount > 0)
+                ParsekLog.Verbose(Tag,
+                    $"PatchFacilities: {installDefaultCount.ToString(IC)} facility id(s) with no row in " +
+                    "this walk default to their install level from the earliest baseline (not level 1)");
             int patchedCount = 0;
             int skippedCount = 0;
             int notFoundCount = 0;
@@ -746,35 +753,76 @@ namespace Parsek
             IReadOnlyDictionary<string, FacilitiesModule.FacilityState> currentFacilities,
             IEnumerable<string> previouslyPatchedFacilityIds)
         {
+            int installDefaults;
             return BuildFacilityPatchTargets(
-                currentFacilities,
-                previouslyPatchedFacilityIds,
-                knownFacilityIdsToDefault: null);
+                currentFacilities, previouslyPatchedFacilityIds, knownFacilityIdsToDefault: null,
+                installLevels: null, installDefaultCount: out installDefaults);
         }
 
+        /// <summary>
+        /// Pure: the level targets of one facility patch. Every facility the walk holds
+        /// targets the walk's state. A facility the walk no longer holds but that an earlier
+        /// patch set (<paramref name="previouslyPatchedFacilityIds"/>: its rows left the walk
+        /// at a rewind or a cutoff) or whose rows a Re-Fly tombstoned
+        /// (<paramref name="knownFacilityIdsToDefault"/>) goes back to its default: its level
+        /// at the install (<paramref name="installLevels"/>, the earliest baseline's reading),
+        /// or level 1 when the install reading does not name it. A building upgraded before
+        /// Parsek was installed therefore never drops below the level the player bought
+        /// outside the ledger. <paramref name="installDefaultCount"/> counts the defaults the
+        /// install reading set.
+        /// </summary>
         internal static Dictionary<string, FacilitiesModule.FacilityState> BuildFacilityPatchTargets(
             IReadOnlyDictionary<string, FacilitiesModule.FacilityState> currentFacilities,
             IEnumerable<string> previouslyPatchedFacilityIds,
-            IEnumerable<string> knownFacilityIdsToDefault)
+            IEnumerable<string> knownFacilityIdsToDefault,
+            IReadOnlyDictionary<string, int> installLevels,
+            out int installDefaultCount)
         {
             var targets = new Dictionary<string, FacilitiesModule.FacilityState>(
                 System.StringComparer.Ordinal);
-            AddDefaultFacilityTargets(targets, knownFacilityIdsToDefault);
-            AddDefaultFacilityTargets(targets, previouslyPatchedFacilityIds);
+            var installDefaulted = new HashSet<string>(System.StringComparer.Ordinal);
+            AddDefaultFacilityTargets(targets, knownFacilityIdsToDefault, installLevels, installDefaulted);
+            AddDefaultFacilityTargets(targets, previouslyPatchedFacilityIds, installLevels, installDefaulted);
             if (currentFacilities != null)
             {
                 foreach (var kvp in currentFacilities)
                 {
                     if (!string.IsNullOrEmpty(kvp.Key))
+                    {
                         targets[kvp.Key] = kvp.Value;
+                        installDefaulted.Remove(kvp.Key);
+                    }
                 }
             }
+            installDefaultCount = installDefaulted.Count;
             return targets;
+        }
+
+        /// <summary>
+        /// Pure: the default level of a facility with no row in the walk: its install level
+        /// when <paramref name="installLevels"/> names it (clamped to 1..3), else 1.
+        /// </summary>
+        internal static int ResolveDefaultFacilityLevel(
+            string facilityId, IReadOnlyDictionary<string, int> installLevels, out bool fromInstall)
+        {
+            fromInstall = false;
+            int level;
+            if (facilityId != null && installLevels != null
+                && installLevels.TryGetValue(facilityId, out level))
+            {
+                fromInstall = true;
+                if (level < 1) return 1;
+                if (level > 3) return 3;
+                return level;
+            }
+            return 1;
         }
 
         private static void AddDefaultFacilityTargets(
             Dictionary<string, FacilitiesModule.FacilityState> targets,
-            IEnumerable<string> facilityIds)
+            IEnumerable<string> facilityIds,
+            IReadOnlyDictionary<string, int> installLevels,
+            HashSet<string> installDefaulted)
         {
             if (targets == null || facilityIds == null)
                 return;
@@ -783,11 +831,15 @@ namespace Parsek
             {
                 if (string.IsNullOrEmpty(facilityId))
                     continue;
+                bool fromInstall;
+                int level = ResolveDefaultFacilityLevel(facilityId, installLevels, out fromInstall);
                 targets[facilityId] = new FacilitiesModule.FacilityState
                 {
-                    Level = 1,
+                    Level = level,
                     Destroyed = false
                 };
+                if (fromInstall)
+                    installDefaulted.Add(facilityId);
             }
         }
 

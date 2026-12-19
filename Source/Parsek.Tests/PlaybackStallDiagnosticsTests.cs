@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Reflection;
 using System.Threading;
 using Xunit;
 
@@ -33,16 +35,38 @@ namespace Parsek.Tests
 
         private static PlaybackFlagsPassTimer MsTimer() => new PlaybackFlagsPassTimer(1000);
 
-        // One iteration whose parts take pre / spawn / commnet / flags ms, starting at t.
+        // The runtime's per-thread allocation counter: mono (CI) has it, the Windows .NET
+        // Framework test host does not (null there, and the allocation check is skipped).
+        private static readonly MethodInfo AllocatedBytesMethod = typeof(GC).GetMethod(
+            "GetAllocatedBytesForCurrentThread",
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly Func<long> AllocatedBytes = AllocatedBytesMethod == null
+            ? null
+            : (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), AllocatedBytesMethod);
+
+        // One pass of one iteration whose spawn part takes spawnMs, starting at t (1 tick = 1 ms).
+        private static long RunPass(PlaybackFlagsPassTimer timer, long t, long spawnMs, int frame)
+        {
+            timer.BeginPassAt(t, 1);
+            timer.MarkLoopStartAt(t, 0);
+            long end = RunIteration(timer, t, 0, "rec-slow", 0, spawnMs, 0, 0);
+            timer.EndPassAt(end, frame);
+            return end;
+        }
+
+        // One iteration whose parts take pre / spawn / commnet / flags ms, starting at t; the
+        // end-spawn half of spawn takes endSpawn ms (the rest is chain), and the collection count
+        // at its end is gcAtEnd.
         private static long RunIteration(PlaybackFlagsPassTimer timer, long t, int index, string id,
-            long pre, long spawn, long commNet, long flags)
+            long pre, long spawn, long commNet, long flags, long endSpawn = 0, int gcAtEnd = 0)
         {
             timer.BeginIterationAt(t);
             timer.MarkPreAt(t + pre);
+            timer.MarkEndSpawnAt(t + pre + endSpawn);
             timer.MarkSpawnAt(t + pre + spawn);
             timer.MarkCommNetAt(t + pre + spawn + commNet);
             long end = t + pre + spawn + commNet + flags;
-            timer.EndIterationAt(end, index, id);
+            timer.EndIterationAt(end, index, id, gcAtEnd);
             return end;
         }
 
@@ -73,9 +97,9 @@ namespace Parsek.Tests
         {
             var timer = MsTimer();
             timer.BeginPassAt(1000, 3);
-            timer.MarkLoopStartAt(1004);
+            timer.MarkLoopStartAt(1004, 0);
             long t = RunIteration(timer, 1004, 0, "rec-a", 1, 1, 1, 1);
-            t = RunIteration(timer, t, 1, "rec-slow", 2, 300, 5, 3);
+            t = RunIteration(timer, t, 1, "rec-slow", 2, 300, 5, 3, endSpawn: 120);
             t = RunIteration(timer, t, 2, "rec-c", 1, 2, 1, 1);
             timer.EndPassAt(t + 6, 77);
 
@@ -90,6 +114,8 @@ namespace Parsek.Tests
             Assert.Equal("rec-slow", s.SlowestRecordingId);
             Assert.Equal(2.0, s.SlowestPreMs, 6);
             Assert.Equal(300.0, s.SlowestSpawnMs, 6);
+            Assert.Equal(120.0, s.SlowestEndSpawnMs, 6);
+            Assert.Equal(180.0, s.SlowestChainMs, 6);
             Assert.Equal(5.0, s.SlowestCommNetMs, 6);
             Assert.Equal(3.0, s.SlowestFlagsMs, 6);
         }
@@ -99,17 +125,84 @@ namespace Parsek.Tests
         {
             var timer = MsTimer();
             timer.BeginPassAt(0, 2);
-            timer.MarkLoopStartAt(1);
+            timer.MarkLoopStartAt(1, 0);
             long t = RunIteration(timer, 1, 0, "rec-a", 1, 1, 1, 1);
-            t = RunIteration(timer, t, 1, "7675375cb66d", 0, 23700, 0, 0);
+            t = RunIteration(timer, t, 1, "7675375cb66d", 0, 23700, 0, 0, endSpawn: 0, gcAtEnd: 1);
             timer.EndPassAt(t + 1, 12345);
 
             Assert.Contains(logLines, l => l.Contains("[WARN][Diagnostics]")
                 && l.Contains("Playback flags pass slow: total=23706.0ms setup=1.0ms recordings=2 ")
                 && l.Contains("slowest=23700.0ms index=1 rec=7675375cb66d ")
-                && l.Contains("(pre=0.0ms spawn=23700.0ms commnet=0.0ms flags=0.0ms)")
+                && l.Contains("(pre=0.0ms spawn=23700.0ms endSpawn=0.0ms chain=23700.0ms commnet=0.0ms flags=0.0ms gc=+1)")
                 && l.Contains(" gc0=+") && l.Contains(" gc2=+")
                 && l.Contains("frame=12345"));
+        }
+
+        [Fact]
+        public void SlowestIteration_KeepsOnlyTheCollectionsThatRanInsideIt()
+        {
+            var timer = MsTimer();
+            timer.BeginPassAt(0, 3);
+            timer.MarkLoopStartAt(0, 10);
+            // A collection inside the fast first iteration, none inside the slow second one.
+            long t = RunIteration(timer, 0, 0, "rec-gc", 1, 1, 1, 1, gcAtEnd: 11);
+            t = RunIteration(timer, t, 1, "rec-slow", 0, 0, 900, 0, gcAtEnd: 11);
+            t = RunIteration(timer, t, 2, "rec-c", 1, 1, 1, 1, gcAtEnd: 11);
+            timer.EndPassAt(t, 4);
+            Assert.Equal("rec-slow", timer.LastPass.SlowestRecordingId);
+            Assert.Equal(0, timer.LastPass.SlowestGcDelta);
+
+            // Two collections inside the slow iteration.
+            timer.BeginPassAt(5000, 2);
+            timer.MarkLoopStartAt(5000, 20);
+            t = RunIteration(timer, 5000, 0, "rec-a", 1, 1, 1, 1, gcAtEnd: 20);
+            t = RunIteration(timer, t, 1, "rec-gc-slow", 0, 23000, 0, 0, endSpawn: 23000, gcAtEnd: 22);
+            timer.EndPassAt(t, 5);
+            Assert.Equal("rec-gc-slow", timer.LastPass.SlowestRecordingId);
+            Assert.Equal(2, timer.LastPass.SlowestGcDelta);
+            Assert.Equal(23000.0, timer.LastPass.SlowestEndSpawnMs, 6);
+            Assert.Equal(0.0, timer.LastPass.SlowestChainMs, 6);
+        }
+
+        [Fact]
+        public void IterationThatNeverMarksEndSpawn_CountsItsSpawnPartAsChain()
+        {
+            var timer = MsTimer();
+            timer.BeginPassAt(0, 1);
+            timer.MarkLoopStartAt(0, 0);
+            timer.BeginIterationAt(0);
+            timer.MarkPreAt(5);
+            timer.MarkSpawnAt(25);
+            timer.MarkCommNetAt(26);
+            timer.EndIterationAt(27, 0, "rec", 0);
+            timer.EndPassAt(27, 1);
+            Assert.Equal(20.0, timer.LastPass.SlowestSpawnMs, 6);
+            Assert.Equal(0.0, timer.LastPass.SlowestEndSpawnMs, 6);
+            Assert.Equal(20.0, timer.LastPass.SlowestChainMs, 6);
+        }
+
+        [Theory]
+        [InlineData(0.002, false)]
+        [InlineData(1.0, false)]
+        [InlineData(1.01, true)]
+        [InlineData(23.67, true)]
+        [InlineData(double.NaN, false)]
+        public void IsLogWriteStall_ThresholdIsOneSecondExclusive(double seconds, bool expected)
+        {
+            Assert.Equal(expected, ParsekLog.IsLogWriteStall(seconds));
+        }
+
+        [Fact]
+        public void FormatLogWriteStall_IsTheWholeWarnLine_CultureInvariant()
+        {
+            Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+            Assert.Equal(
+                "[Parsek][WARN][Diagnostics] Log write stalled: 23.67s writing the line above "
+                + "([VERBOSE][ChainWalker]) gc=+1 - the game was blocked inside that write "
+                + "(gc=+0: the log file or a log handler; gc=+1 or more: a garbage collection ran in it), "
+                + "not in the code that logged it",
+                ParsekLog.FormatLogWriteStall(23.671, 1, "VERBOSE", "ChainWalker"));
+            Assert.Contains("([?][?]) gc=+0", ParsekLog.FormatLogWriteStall(1.5, 0, null, null));
         }
 
         [Fact]
@@ -117,7 +210,7 @@ namespace Parsek.Tests
         {
             var timer = MsTimer();
             timer.BeginPassAt(0, 1);
-            timer.MarkLoopStartAt(0);
+            timer.MarkLoopStartAt(0, 0);
             long t = RunIteration(timer, 0, 0, "rec-a", 10, 10, 10, 10);
             timer.EndPassAt(t, 5);
 
@@ -125,12 +218,45 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Playback flags pass slow"));
         }
 
+        /// <summary>
+        /// A long stall makes every frame's pass slow. Inside the rate-limit interval such a pass
+        /// writes nothing and allocates nothing (the slot is claimed before the text is built), and
+        /// the next line that falls due counts the passes it held back.
+        /// </summary>
+        [Fact]
+        public void SlowPassInsideTheInterval_AllocatesNothing_AndTheNextLineCountsIt()
+        {
+            double clock = 100.0;
+            ParsekLog.ClockOverrideForTesting = () => clock;
+            var timer = MsTimer();
+            long t = RunPass(timer, 0, 400, 1);
+            Assert.Single(logLines, l => l.Contains("Playback flags pass slow:"));
+            Assert.DoesNotContain("suppressed=", logLines.Single());
+
+            // Warm the suppressed path once, then measure it.
+            t = RunPass(timer, t, 400, 2);
+            long before = AllocatedBytes == null ? 0 : AllocatedBytes();
+            for (int f = 3; f < 23; f++)
+                t = RunPass(timer, t, 400, f);
+            long bytes = AllocatedBytes == null ? 0 : AllocatedBytes() - before;
+            Assert.Single(logLines);
+            if (AllocatedBytes != null)
+                Assert.True(bytes == 0, string.Format(CultureInfo.InvariantCulture,
+                    "20 slow passes inside the rate-limit interval allocated {0} bytes", bytes));
+
+            clock += PlaybackFlagsPassTimer.SlowPassWarnIntervalSeconds + 0.5;
+            RunPass(timer, t, 400, 23);
+            Assert.Equal(2, logLines.Count);
+            Assert.Contains("[WARN][Diagnostics] Playback flags pass slow:", logLines[1]);
+            Assert.EndsWith(" frame=23 | suppressed=21", logLines[1]);
+        }
+
         [Fact]
         public void EmptyPass_ReportsNoSlowestIteration()
         {
             var timer = MsTimer();
             timer.BeginPassAt(0, 0);
-            timer.MarkLoopStartAt(0);
+            timer.MarkLoopStartAt(0, 0);
             timer.EndPassAt(300, 9);
 
             Assert.Equal(-1, timer.LastPass.SlowestIndex);
@@ -144,11 +270,11 @@ namespace Parsek.Tests
         {
             var timer = MsTimer();
             timer.BeginPassAt(0, 1);
-            timer.MarkLoopStartAt(0);
+            timer.MarkLoopStartAt(0, 0);
             RunIteration(timer, 0, 0, "old-slow", 0, 500, 0, 0);
             // No EndPass (an exception mid-pass): the next pass must not inherit "old-slow".
             timer.BeginPassAt(1000, 1);
-            timer.MarkLoopStartAt(1000);
+            timer.MarkLoopStartAt(1000, 0);
             long t = RunIteration(timer, 1000, 0, "new", 1, 1, 1, 1);
             timer.EndPassAt(t, 2);
 
@@ -164,11 +290,13 @@ namespace Parsek.Tests
             {
                 Valid = true, TotalMs = 1234.56, SetupMs = 0.26, RecordingCount = 400,
                 SlowestMs = 1200.04, SlowestIndex = 57, SlowestRecordingId = "abc",
-                SlowestSpawnMs = 1199.9, Gc2Delta = 1, Frame = 3,
+                SlowestSpawnMs = 1199.9, SlowestEndSpawnMs = 1199.86, SlowestChainMs = 0.04,
+                SlowestGcDelta = 1, Gc2Delta = 1, Frame = 3,
             });
             Assert.Equal(
                 "Playback flags pass slow: total=1234.6ms setup=0.3ms recordings=400 slowest=1200.0ms "
-                + "index=57 rec=abc (pre=0.0ms spawn=1199.9ms commnet=0.0ms flags=0.0ms) "
+                + "index=57 rec=abc (pre=0.0ms spawn=1199.9ms endSpawn=1199.9ms chain=0.0ms "
+                + "commnet=0.0ms flags=0.0ms gc=+1) "
                 + "gc0=+0 gc1=+0 gc2=+1 frame=3",
                 text);
         }
@@ -198,15 +326,16 @@ namespace Parsek.Tests
             var pass = new PlaybackFlagsPassSample
             {
                 Valid = true, Frame = 100, TotalMs = 23673.0, SlowestMs = 23670.5, SlowestIndex = 57,
-                SlowestRecordingId = "7675375c", SlowestSpawnMs = 23670.0, RecordingCount = 412,
-                Gc2Delta = 1,
+                SlowestRecordingId = "7675375c", SlowestSpawnMs = 23670.0, SlowestChainMs = 23670.0,
+                SlowestGcDelta = 1, RecordingCount = 412, Gc2Delta = 1,
             };
             Assert.True(dog.TickAt(33673, 101, 52, 10, 4, pass));
 
             Assert.Contains(logLines, l => l.Contains("[INFO][Diagnostics]")
                 && l.Contains("Frame gap: 23.67s between flight Updates (frame 100 -> 101) gc0=+2 gc1=+0 gc2=+1 managedHeap=")
                 && l.Contains("; playbackFlagsPass total=23673.0ms slowest=23670.5ms index=57 rec=7675375c ")
-                && l.Contains("spawn=23670.0ms")
+                && l.Contains("spawn=23670.0ms endSpawn=0.0ms chain=23670.0ms")
+                && l.Contains("flags=0.0ms gc=+1) recordings=412")
                 && l.Contains("recordings=412 passGc0=+0 passGc1=+0 passGc2=+1"));
         }
 

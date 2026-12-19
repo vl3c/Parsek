@@ -1,0 +1,110 @@
+schema = 1
+id = "PPB-4-backup-folder-hold"
+# TIER = operator. AUTHORED 2026-12-18; first flight INVALID(seam-timeout) 2026-12-18
+# (ExitToMainMenu is a FLIGHT-only verb, `not-in-flight` at the Space Center), so the
+# main-menu round trip is now a relaunch. Two boots: a cold load, a 1x wait, an in-session
+# reload, a 1x wait, the quit; then a fresh process loads the save from the main menu and
+# waits again (the startup notice posts a few seconds after the Space Center settles,
+# StartupNotices.SceneSettleSeconds).
+tier = "operator"
+#
+# WHAT THIS SPEC IS FOR (todo MID-CAREER-INSTALL, owner ruling 2026-12-18, the
+# backup-folder hold). The first-contact backup publishes a `(pre-Parsek <date>)` sibling
+# folder holding the save as it was before Parsek, with a `parsek_backup_source.txt`
+# sentinel. A player who loads that folder must find it unchanged: Parsek stays off in it
+# (no recording, no career changes, no Parsek/ folder), every save writes its Parsek node
+# back as loaded, and one screen message says why. An in-session reload stays held with
+# no second message; a fresh load from the main menu finds the sentinel again and holds
+# again with its own message.
+#
+# THE ROUTE TO THE MAIN MENU. No seam verb leaves the Space Center for the main menu
+# (`ExitToMainMenu` is the flight pause menu's Quit and RequiresFlight), so boot 2 is the
+# fresh main-menu load: `FlushAndQuit` with `relaunchAfter = "exit"` saves (the held node
+# written back) and quits, and the next process loads the save from its main menu. A new
+# process has no hold to clear, so the in-process "hold cleared" step (a main-menu round
+# trip inside one session) is not flown here; it is pinned by PreParsekBackupFolderHoldTests.
+#
+# THE FIXTURE `preparsek-backup-folder` is MCI-1's save text (own Title) plus the sentinel
+# the backup writes, naming `preparsek-midcareer` as its source
+# (tools/build_preparsek_midcareer.py). The hold keys on the sentinel, never the folder
+# name, so the leaf keeps the corpus's plain naming.
+#
+# THE WAITS. `WarpToUT` at maxRate 1 is a plain real-time wait in the Space Center. The
+# save's UT is 185734; the first wait ends at 185745, the reload puts the clock back at
+# or before it, the second wait (to 185755) gives the reload at least 10 s for a notice
+# that must not come, and the quit saves near 185755, so boot 2's wait targets 185770.
+description = "Load a pre-Parsek backup folder: Parsek stays off with one message per fresh load, writes the save's Parsek node back unchanged, stays held silently through an in-session reload, and holds again on a fresh main-menu load."
+instanceProfile = "stock-minimal"
+tags = ["backup", "career", "PPB", "PPB-4", "pending-operator"]
+
+[fixture]
+saveTemplate = "fixtures/saves/preparsek-backup-folder"
+# Nothing may be injected: a held backup folder never gets a Parsek/ folder.
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "185745", maxRate = "1" },                                     expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "185755", maxRate = "1" },                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                                expect = "OK", relaunchAfter = "exit" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "185770", maxRate = "1" },                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                                expect = "OK" },
+]
+
+[dimensionsCovered]
+D16 = ["pre-parsek-backup", "mid-career-install"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# EXACT ZERO: a held save records nothing, and nothing was injected.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+# 1. Boot 1's first load holds the folder (Info: a designed state), the gate reports it,
+#    the node is stashed, the one notice names the source save.
+# 2. Boot 1's in-session reload stashes the node again with no new arm, clear or notice
+#    (the forbidden list holds the "no new" half).
+# 3. Boot 2 (after the relaunch marker), a fresh load from the main menu, holds again with
+#    its own notice.
+# 4. Every save writes the loaded node back with 0 entries; boot 1's quit is one.
+required = [
+  "\\[Backup\\] Backup-folder hold armed: save='preparsek-backup-folder' reason=pre-parsek-backup-folder - this folder is a pre-Parsek backup \\(parsek_backup_source\\.txt\\)",
+  "\\[GameModeGate\\] Parsek inert: save 'preparsek-backup-folder' is a pre-Parsek backup \\(parsek_backup_source\\.txt\\) scene=SPACECENTER",
+  "(?s)Backup-folder hold armed: save='preparsek-backup-folder'(?:(?!---- relaunch: boot 2 ).)*?OnLoad: pre-Parsek backup folder - Parsek node kept verbatim(?:(?!---- relaunch: boot 2 ).)*?\\[Init\\] Startup notice posted in SPACECENTER after [0-9]+ dropped attempt\\(s\\): This is the pre-Parsek backup of preparsek-midcareer\\. Parsek stays off in it so it stays as it was\\.(?:(?!---- relaunch: boot 2 ).)*?OnLoad: pre-Parsek backup folder - Parsek node kept verbatim(?:(?!---- relaunch: boot 2 ).)*?OnSave: pre-Parsek backup folder - wrote the loaded Parsek node back verbatim \\(0 entries\\)(?:(?!---- relaunch: boot 2 ).)*?\\[harness\\] ---- relaunch: boot 2 ",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[Backup\\] Backup-folder hold armed: save='preparsek-backup-folder' reason=pre-parsek-backup-folder.*?OnLoad: pre-Parsek backup folder - Parsek node kept verbatim.*?\\[Init\\] Startup notice posted in SPACECENTER after [0-9]+ dropped attempt\\(s\\): This is the pre-Parsek backup of preparsek-midcareer\\.",
+  "OnSave: pre-Parsek backup folder - wrote the loaded Parsek node back verbatim \\(0 entries\\); no Parsek state saved",
+]
+forbidden = [
+  # Nothing of Parsek's runs in the folder: no backup of a backup, no fresh start, no save.
+  "First-contact backup: save='preparsek-backup-folder'",
+  "Captured pre-Parsek backup",
+  "Cold load starts Parsek fresh: ",
+  "Contract adoption: took over ",
+  "OnSave: saving [0-9]+ committed",
+  "Backup folder loads normally",
+  "OnSave: pre-Parsek backup folder - wrote the loaded Parsek node back verbatim \\((?!0 entries\\))",
+  # One arm and one notice per boot (the in-session reload adds neither), and no clear:
+  # the reload keeps the hold, and a new process has none to clear.
+  "(?s)Backup-folder hold armed: (?:(?!---- relaunch: boot 2 ).)*Backup-folder hold armed: ",
+  "(?s)Startup notice posted [^\\n]*This is the pre-Parsek backup(?:(?!---- relaunch: boot 2 ).)*Startup notice posted [^\\n]*This is the pre-Parsek backup",
+  "Backup-folder hold cleared: ",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# Three loads at 300, three waits under 30 s each, two quits and the relaunch.
+budgetSeconds = 1300
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

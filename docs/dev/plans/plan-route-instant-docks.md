@@ -1,8 +1,43 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
-Status: PLAN rev 1, 2026-12-13, on main 5bbe8f6. Todo `ROUTE-DOCKED-TIME-IN-RUN`. Owner rulings of
-2026-12-13 are binding (section 1). Step 1a BUILT 2026-12-13 (the reader and its log line, no
-behaviour change; findings in section 9); step 1b OPEN.
+Status 2026-12-19 (main 12cd82b): still PAUSED; nothing built since 2026-12-13. Owed before any
+step 2 work, in order (owner's handoff of 2026-12-16): (1) merge main into branch
+`claude/project-thread-y3qgsm` (77 commits behind main on 2026-12-19; a merge conflicts only in this
+file, add / add, keep main's copy, and in the todo, keep-both at entry level; `Logistics/RouteBuilder.cs`
+merges by itself, not compiled yet); (2) a Fable review of commit 3fdfcaa (step 1a), then one
+clean-context review, then the checks re-run after the merge (xUnit, the arch suite with IL, the
+harness lib); (3) open the PR from the PC with a clean body (the handoff's rule for this branch: no
+"Requested by" line, no generated-with footer; the cloud tooling re-adds the footer). Step 1a is a
+log and a reader only, so xUnit suffices for its merge once reviewed. Roles: section 1, "Process".
+Since 2026-12-18 two blockers below moved: step 3's wait on todo
+ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP is fixed (#3298), and the committed fixture
+`bdock-redock-transfer-recorded` (#3311) holds docked stays in orbit (section 9.1). How this plan
+meets the warp catch-up: section "A1 x A4" below.
+Status 2026-12-18: still PAUSED; nothing here is redesigned. Since rev 2, PR #3297 (todo
+ROUTES-FINISH-1-0-6 A7, design 5.5.1, `plan-route-repeated-docking.md`) made a stop a VISIT:
+consecutive docks at one vessel are one stop with the net cargo, fired at the visit's first dock, and
+an empty visit at another vessel is not a stop (owner decision 3 of 2026-12-17; the ship still docks
+there as flown). What that changes here, when the work resumes:
+- The step 1a reader (unmerged branch) lists "every stop's window"; a stop's window is now only the
+  visit's FIRST dock, so the later docks of a middle visit (`RouteAnalysisStop.MemberWindows`) and the
+  ignored empty dock must still be listed (the reader's other source,
+  the source path's complete windows, may already cover them; pin it with a test). Each of them is a docked stay inside the run and, by O7, is
+  skipped like any other; the flight between a visit's undock and its re-dock is flight time and is
+  kept. The 9.1 note that "a Default analysis keeps an empty docking-port window as a stop" is the
+  pre-#3297 reading.
+- A last stop of several docks ends the run at its FIRST dock, so its later docks are outside the
+  run and hold no stay.
+- Depot debit: PR #3296 (todo ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY) charges a Default depot origin for
+  every stop's delivery; instant docks change no amount, so nothing here depends on it.
+Status as first written: PLAN rev 2, 2026-12-17 (rev 1 2026-12-13 on main 5bbe8f6). PAUSED until the owner says go
+(2026-12-16 22:15Z); built from the owner's other account (todo `ROUTES-FINISH-1-0-6` A4). Todo
+`ROUTE-DOCKED-TIME-IN-RUN`. Owner rulings of 2026-12-13 and 2026-12-16 are binding (section 1).
+Step 1a BUILT 2026-12-13 but NOT MERGED: it lives only on branch `claude/project-thread-y3qgsm`
+(commit 3fdfcaa, unreviewed, no PR; findings in section 9). Step 1b OPEN. Rev 2 folds in the owner's
+seven interview answers of 2026-12-16 (O5 to O11) and nothing else.
+Resuming: the branch also adds this file (rev 1). Merge main into the branch and keep main's copy,
+or the rev 1 text wins and drops O5 to O11. Index of all route material:
+`docs/dev/supply-routes-index.md`.
 Plan for the owner: https://claude.ai/artifact/2Lbo2gX2DgdNa2zi5xFEGa
 Predecessor: `plan-route-loop-start-choice.md` ruling R15 (the Trim window as journey legs, #3236).
 
@@ -16,7 +51,7 @@ cadence. A ship may have stayed docked for years while the player did something 
 recorded that way is useless as logistics. Cargo already moves at the instant of the dock
 (`RouteLoopClock.IsDockCrossing`).
 
-## 1. Owner rulings (2026-12-13)
+## 1. Owner rulings (2026-12-13 and 2026-12-16)
 
 - O1 (19:30Z). Docked time must not count in a route's length; loading and unloading are
   instantaneous events.
@@ -28,17 +63,48 @@ recorded that way is useless as logistics. Cargo already moves at the instant of
 - O4 (19:42Z). Open whether that belongs to mission looping or to routes. This plan: the mission
   loop engine owns it (clock, cuts, holds, schedules), a route supplies only where its docks are.
 
-Defaults this plan builds on until the owner changes one (asked in the owner doc, "Decisions"):
+Process (owner, 2026-12-13 19:43Z): Opus agents implement; a Fable session the owner opens plans,
+supervises and does the final extra review; flights go through a copy lease on the PC. "Load from
+base" is the launch leg (19:45Z; `plan-route-loop-start-choice.md` R15).
 
-- D1. Every existing route gets the shorter run at once (no old / new split).
-- D2. A dock where no cargo moved is skipped like any other and shown as a grey line.
-- D3. A stop at a station in orbit keeps up to one orbit of that station.
-- D4. Supply routes only; other looped missions that dock are unchanged.
+Owner answers of 2026-12-16 (22:15Z to 22:28Z, decision cards, one gameplay situation each):
+
+- O5 (22:16Z). A ground stop: the ghost stays docked a short fixed pause of about 10 s, then
+  leaves. Not zero. Every ground stop adds about 10 s to a run. The exact number, and whether it
+  is a constant, is decided when step 2 is written. Asked as "leaves at once" (recommended) / "about
+  10 s" / "the recorded stay capped at one minute"; the owner chose about 10 s, against the
+  recommendation.
+- O6 (22:17Z). A station stop in orbit: the ghost waits docked for the station's lap (under one
+  station orbit, the same every run), so it leaves from where the station really is. No jump. The
+  10 s pause is not added on top in orbit.
+- O7 (22:19Z). A dock where no cargo moved is treated like any other stop (the stay is skipped:
+  about 10 s on the ground, the station's lap in orbit).
+- O8 (22:20Z). Every existing route shortens at once: the next run drops the docked time, the
+  repeat interval shrinks with it, and the change itself delivers nothing.
+- O9 (22:22Z). A stay that cannot be skipped safely is replayed as recorded, and the Trim window
+  says so (the line is marked as kept, with an amber warning). No jump, no refusal.
+- O10 (22:27Z, in words). Transfer windows: launch late. "every sync window can use the best
+  buffer location for it; for example, if we're waiting for the Duna transfer window, ideally we
+  launch at the right calculated time (later), but if we have to wait for the correct position of
+  a moon or for the planet to be correctly rotated to align with the trajectory (and many other
+  situations), then maybe waiting for a short time at the SOI entry point is best (like we already
+  do); the point is that its a complex deterministic system which should be calculated from the
+  start, to pick the most natural and optimal wait times and locations". So the schedule is solved
+  once, up front, deterministically, over ALL wait places (launch time, parking orbits, docked
+  stays, SOI-boundary waits), each constraint served by its most natural place. This is the brief
+  for step 4's design pass.
+- O11 (22:28Z). Routes first, looped missions later: looped missions that are not routes get the
+  same rule in a later step (step 5), once the route change has flown well.
+
+Rev 1 defaults, now settled: D1 (every existing route shortens at once) is O8; D2 (a dock with no
+cargo is skipped like any other) is O7; D3 (a station stop keeps up to one station orbit) is O6;
+D4 (routes only) is replaced by O11.
 
 ## 2. The player rule
 
 1. A run is flight time. Docking, loading and unloading happen in an instant.
-2. Recorded docked time is not replayed, however long it was.
+2. Recorded docked time is not replayed, however long it was. On the ground the ghost stays
+   docked a fixed pause of about 10 s (O5); in orbit it waits for the station's lap (O6).
 3. A stop may still hold the ship for a reason: leaving a station at the right point of its orbit,
    meeting another station, landing on a chosen spot, catching a transfer window. The route waits
    docked for as long as that takes and no longer.
@@ -46,7 +112,7 @@ Defaults this plan builds on until the owner changes one (asked in the owner doc
    differ from run to run.
 5. The Trim window's grey docked line says what the route keeps of the recorded stay.
 6. When no safe skip exists, nothing is skipped: the stay is replayed as recorded and the window
-   says so.
+   marks the line as kept, with an amber warning (O9).
 
 Cargo rules do not change.
 
@@ -77,17 +143,32 @@ lines up. A skip moves everything after the stop earlier in live time.
 
 | The stop is | The rest of the run | Kept from the recorded stay |
 | --- | --- | --- |
-| landed | stays on the ground | nothing |
+| landed | stays on the ground | nothing the orbit math needs; the run keeps a fixed pause of about 10 s (O5) |
 | landed | flies to empty orbit | under one rotation of the body |
 | landed | meets a station | the shortest wait that lines the station up |
-| at a station in orbit | anything | under one orbit of the station, plus whole orbits a later leg needs |
+| at a station in orbit | anything | under one orbit of the station (the station's lap, O6; no 10 s pause on top), plus whole orbits a later leg needs |
 | before a transfer to another body | the transfer | what the window needs (step 4) |
 
 Reasons: a landed ghost is body-fixed; an orbit is inertial, so the climb from the ground joins its
 recorded orbit only at the recorded rotation phase (whole body days); a ghost leaving a station
 starts where the station was at the recorded undock, and the live station is there only after whole
-station orbits. These are a reading of the playback code, not flown with a docked stop. Step 1
+station orbits. The "kept" column is what the geometry needs; the 10 s ground pause of O5 is a
+presentation rule step 2 adds on top, so a reader line `kept=0` on a ground row is not the rule.
+These are a reading of the playback code, not flown with a docked stop. Step 1
 measures them; this table is corrected there before step 2 builds on it.
+
+Caveats per row from step 1a's code reading (section 9.1), to fold into the table before step 2:
+- Row 1 (landed, stays on the ground): "on the ground" is read as body-fixed; an airless hop recorded
+  `ExoBallistic` (a lander between Mun bases) reads as reaching orbit and keeps up to a Mun day (fail
+  closed). The reader's `kept=0` is the geometry; the 10 s pause is added on top.
+- Row 2 (landed, flies to empty orbit): needs only the body's day.
+- Row 3 (landed, meets a station): cannot be computed from the recording; the station's live phase
+  decides it (step 3).
+- Row 4 (at a station in orbit, "anything"): does not hold when the run lands after the stop (the cut
+  must be whole station orbits and whole body days at once, reader reason `landing-after-orbit`);
+  needs the docked vessel on rails during the stay, else `no-orbit-data`; overlaps row 5 for a stay
+  before a transfer.
+- Row 5 (before a transfer): the reader also puts a station stay before a transfer here (step 4).
 
 ## 5. The wait slot (owner ruling O3)
 
@@ -101,22 +182,23 @@ steps 1 to 3 have flown.
 
 ## 6. Scenarios
 
-1. Ground relay, 35 s docked at the middle depot (the owner's screenshot route): run 4m 39s -> 4m 4s;
-   the ghost reaches the depot, the load fires, it drives on.
+1. Ground relay, 35 s docked at the middle depot (the owner's screenshot route): run 4m 39s -> about
+   4m 14s (35 s replaced by the 10 s pause); the ghost reaches the depot, the load fires, it waits
+   about 10 s and drives on.
 2. Ground relay recorded over three years with the rover docked at the middle base: a run takes the
-   minutes of driving.
+   minutes of driving plus about 10 s.
 3. Depot start: the stay at the start depot is already outside the run. No change.
 4. Two stations in low orbit, two days docked at the first: step 3 keeps under one orbit of the
    first station; step 4 adds the whole orbits that bring the second into place.
 5. Ground depot, then a station: step 3 keeps the shortest whole-day wait that puts the station where
    the recorded climb meets it; none inside the search limit -> the recorded stay is kept.
-6. Launch, dock at a station, 200 days docked, transfer: step 4 makes the stay the wait for the
-   window.
-7. A dock where nothing was loaded: skipped like any other (D2).
+6. Launch, dock at a station, 200 days docked, transfer: the launch is late, timed so the stay is
+   only what the up-front schedule gives it (O10, step 4).
+7. A dock where nothing was loaded: a stop like any other (O7).
 8. A route already running when the change loads: its next run is shorter, its repeat interval is the
-   same multiple of the shorter run counted from now, and the change itself fires no delivery (D1).
+   same multiple of the shorter run counted from now, and the change itself fires no delivery (O8).
 9. No safe skip (no orbit data for the station, a stay recorded in pieces that disagree): nothing is
-   skipped, the line reads "kept as recorded".
+   skipped, the line reads "kept as recorded" with an amber warning (O9).
 
 ## 7. Steps (one PR each, flown before the next)
 
@@ -140,39 +222,48 @@ steps 1 to 3 have flown.
 - A test-command-seam probe applies a hand-made cut list to one route's loop unit (automation only,
   inert in a player build).
 - Two flights read the ghost across the cut from the map dump and the render trace: a ground stop
-  with the whole stay cut, and a stop at a station with a whole-orbit cut (and, as the control, a cut
+  with the stay cut to about 10 s, and a stop at a station with a whole-orbit cut (and, as the control, a cut
   that is NOT whole orbits, expected to jump).
 - Result: section 4 confirmed or corrected.
 
-### Step 2: ground docks are instant
+### Step 2: ground docks shrink to a short pause
 
-- The loop builder adds a cut per landed stay whose remaining run stays on the ground (first use of
-  cuts on the FlatInterval basis).
+- The loop builder adds a cut per landed stay whose remaining run stays on the ground, leaving the
+  fixed pause of about 10 s (O5) (first use of cuts on the FlatInterval basis).
 - Run length, repeat interval, the next-delivery countdown and Route History times read the
   shortened run; the countdown counts across cuts.
-- The Trim window drops "N of it docked" for a skipped stay; the grey line says what happens to it.
+- The Trim window drops "N of it docked" for a skipped stay; the grey line says what happens to it;
+  a stay that cannot be skipped keeps its line, marked as kept, with an amber warning (O9).
 - The middle-stop station ghost has nothing to draw for a skipped stay: lane RVR-22 is re-pinned.
 - New lane on `rover-relay-c-recorded`: a two-stop route sent once; the second delivery lands at the
-  launch plus the two flights (the 57 s stay at the middle stop gone), cargo amounts unchanged.
+  launch plus the two flights and the pause (the 57 s stay at the middle stop replaced by about
+  10 s), cargo amounts unchanged.
   RVR-7 / RVR-24 / RVR-25 re-fly as regression.
-- Existing routes (D1): the shorter run applies on load; loop cursors re-baselined with no fire.
+- Existing routes (O8): the shorter run applies on load; loop cursors re-baselined with no fire.
 - Rides along: a depot with no name of its own reads "Kerbin (surface)"; name it by its vessel.
 
 ### Step 3: orbit docks skip whole orbits
 
-- Whole-station-orbit cuts for stays at a station; whole-body-day cuts for landed stays before a
+- Whole-station-orbit cuts for stays at a station (the ghost waits for the station's lap, O6); whole-body-day cuts for landed stays before a
   flight to orbit; on a scheduled route the schedule counts the cut as a shift of every later leg.
 - A stay the rules cannot handle is kept as recorded, reason logged and shown.
 - `station-pair-lko` holds a 6.5 s stay (under one orbit): it proves "nothing to skip" only. A
   fixture with a stay of several orbits is recorded for the real case.
-- Waits for todo `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (its lane needs two stations that stay
-  put).
+- Waited for todo `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (its lane needs two stations that stay
+  put): FIXED 2026-12-18 (#3298). A station-stay lane should still avoid the forward jump (FF, warp
+  to a time), todo FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS.
 
 ### Step 4: the flexible wait
 
-- Design pass first. The scheduler may add whole steps to a stay within a limit; a re-aimed route
-  treats a stay before its transfer as the wait for the window. Needs a recorded interplanetary
-  fixture with a docked stop (none committed).
+- Design pass first, with scenarios, starting from O10: one deterministic schedule solved up front
+  over every wait place (launch time, parking orbits, docked stays, SOI-boundary waits), each
+  constraint served by its most natural place, the launch late rather than a long docked wait. Not
+  a docked-stay knob added to the re-aim path. Needs a recorded interplanetary fixture with a
+  docked stop (none committed).
+
+### Step 5: looped missions that are not routes (O11)
+
+- The same rule for every looped mission that docks, after steps 2 and 3 have flown well on routes.
 
 ## 8. What does not change
 
@@ -180,7 +271,7 @@ steps 1 to 3 have flown.
 - The save shape: no stored key renamed or removed; a stored number, if one is needed, is a new
   optional key.
 - Cargo, the trim choice stored on a route, logistics never touching money.
-- Looped missions that are not routes (D4).
+- Looped missions that are not routes, until step 5 (O11).
 
 ## 9. Findings
 
@@ -210,8 +301,8 @@ Which stays are listed. The analysis' own windows (the source path recordings' c
 plus every stop's window, deduplicated by window id) whose dock is at or after the run's start and
 whose undock is before the run's end (1 ms slack). The last stop (its dock IS the run's end) and a
 start depot or mid-tree origin (its undock IS the run's start) are outside. A dock where the route
-moves no cargo is listed: a Default analysis keeps an empty docking-port window as a stop
-(`StopIndex` set, `cargo=no`), a Stop start drops it and the analysis drops an empty claw window
+moves no cargo is listed: a Default analysis kept an empty docking-port window as a stop
+(`StopIndex` set, `cargo=no`; before #3297, see the status at the top), a Stop start drops it and the analysis drops an empty claw window
 (`StopIndex=-1`). A window reaching across one end of the run is listed as `straddles-run-start` /
 `straddles-run-end`.
 
@@ -263,6 +354,10 @@ What the committed fixtures hold. Read headless (the save's `RECORDING_TREE` plu
   `Parsek/` folder): their lanes record the flight. The 6.5 s station stay named in step 3 exists
   only in a lane's produced save, so step 1b's log line carries it; whether it has an orbit
   segment (a focused 6.5 s stay most likely does not) decides whether it reads a period.
+- Since 2026-12-18 (#3311) the committed fixture `bdock-redock-transfer-recorded` (ten recordings,
+  three docks in low Kerbin orbit, harvested from RDK-0) holds recorded docked stays in orbit: the
+  first committed host for the reader's orbit rows, readable headless like `rover-relay-c-recorded`.
+  Not read yet: whether its stays carry on-rails orbit data, which decides whether a period reads.
 - The xUnit oracle tree `Fixtures/RoverRelayC/rover-c-tree.cfg` is the save node without
   sidecars, so the same stay reads `rest-unread` there: the reader needs the trajectories.
 
@@ -303,7 +398,7 @@ the uncut span):
   member's parking loiters).
 - `Logistics/RouteLoadReconcile.cs:316` compares `TransitDuration` in the clock definition, and
   `Logistics/RouteCodec.cs:118` / `:354` persist it (`transitDuration`): step 2 decides whether the
-  stored number changes meaning or a new optional key carries the cut run (D1, section 8).
+  stored number changes meaning or a new optional key carries the cut run (O8, section 8).
 - The seam prints it (`TestCommands/ParsekTestCommandAddon.RouteCommand.cs:219`, `:234`, `:493`,
   `:504`, `:855`); lanes that pin `transit=` re-pin with step 2.
 - Not a change: `GhostPlaybackLogic.TryComputeSpanLoopUT` already honors `loiterCuts` on every
@@ -320,3 +415,41 @@ Where the code reading contradicts or cannot support section 4:
 - Row 3 cannot be computed from the recording: the station's live phase decides it (step 3).
 - Row 1's "stays on the ground" is read as body-fixed: an airless hop recorded `ExoBallistic`
   (a lander between Mun bases) reads as reaching orbit and keeps up to a Mun day (fail closed).
+
+Open from the handoff's review brief (2026-12-16), for the owed Fable review of 3fdfcaa:
+- the "rest of the run" set is the whole tree when there is no active leaf, so an unrelated stage in
+  orbit can make a landed stay read as "reaches orbit" (errs toward keeping more; noted above);
+- the callers of `RouteBuilder.BuildRoute` were not audited for how often they run (log frequency);
+- the live body lookup (`FlightGlobalsBodyInfo`) is covered only headless, with injected functions.
+
+## A1 x A4: the warp catch-up and instant docks touch the same code
+
+Proposed 2026-12-19 by the route docs audit, not an owner ruling. Both plans change how a run is
+counted (`plan-route-warp-catch-up.md` R4, todo ROUTES-FINISH-1-0-6 A1 and A4), and neither plan
+says what the other does to it:
+
+- The closed form. Warp catch-up 4.1 takes the closed form (`PhaseAnchorUT + k * cadence + dock
+  phase`) only for a flat unit with no loiter cuts, and bisects every other unit (up to 60 steps a
+  window), counting on such units being few and their runs far apart (4.1, "Cost"). Instant docks
+  step 2 puts cuts on exactly the flat ground routes (the first cuts on the FlatInterval basis), so
+  after it every ground route with a middle stop leaves the closed form; at 100000x a 50 s route
+  owes about 33 windows a frame (warp catch-up 4.4), each one a bisection.
+- Folding. Warp catch-up 4.7 never folds the runs of a non-flat unit into a run-length row, the
+  storage its risk 4 exists for; after instant docks step 2 those ground routes stop folding.
+  Instant docks section 2 rule 4 (the computed wait can differ from run to run) also breaks the row's
+  "first instant + period" encoding of run instants.
+- Cursor resets. Warp catch-up 4.2 files every cursor reset as either a move of the anchor to the
+  press or a `CursorSeedPending` reset. Instant docks step 2's O8 re-baseline (existing routes
+  shorten at once, loop cursors re-baselined with no fire) is a new reset that keeps the anchor and
+  changes the cadence; unless it sets `CursorSeedPending`, the warp queue reads the shorter cadence's
+  cycle indices as an owed backlog on the first tick after the load (warp catch-up section 9,
+  findings 2 and 3).
+- The countdown. `RouteLoopClock.TryComputeSecondsToNextDockCrossing`, whose arithmetic warp
+  catch-up 4.1 reuses for the closed form, is on instant docks' 9.1 list of readers that refuse a
+  unit with cuts.
+
+Rule: whichever of the two lands second owns (a) the closed form for a unit with cuts, (b) folding
+of run rows on a unit with cuts, and (c) the O8 re-baseline filed under `CursorSeedPending`.
+Proposed order (`docs/dev/supply-routes-index.md` section "Build order"): warp catch-up steps 1 and
+2 before instant docks step 2, so instant docks adds one reset kind to a list the warp build has
+already audited.

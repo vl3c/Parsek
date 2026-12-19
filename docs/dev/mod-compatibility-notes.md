@@ -53,6 +53,13 @@ audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11
   `vessel.situation` still sees the ghost as FLYING / SUB_ORBITAL / ORBITING / ESCAPING (never
   LANDED, SPLASHED or PRELAUNCH), so a poll that counts Owned vessels can still include it (T3).
 
+## Part mods to support next, and KIS
+The owner's ranked list of popular part mods to support next (paused 2026-12-16) and the per-mod
+gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
+
+**KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
+we will not support"). Stock inventories and EVA construction cover what KIS did.
+
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
 A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded

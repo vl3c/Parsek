@@ -7,7 +7,7 @@ namespace Parsek
     /// <summary>
     /// Shared logging utilities for the Parsek mod.
     /// </summary>
-    public static class ParsekLog
+    public static partial class ParsekLog
     {
         // When true, suppresses Debug.Log calls (unit tests, and SuppressScope around walks
         // whose lines a visible walk prints). Every keyed helper below (rate-limited,
@@ -17,24 +17,35 @@ namespace Parsek
         [ThreadStatic]
         internal static bool SuppressLogging;
 
-        private struct RateLimitState
+        private sealed class RateLimitState
         {
-            public double lastEmitSeconds;
-            public int suppressedCount;
+            public double LastEmitSeconds;
+            public int SuppressedCount;
+
+            // The shortest interval the key was ever used with. An interpolated message is
+            // dropped unbuilt only when it is too early even for this one (RateLimitedMessage).
+            public double ShortestIntervalSeconds;
+
+            public void NoteInterval(double minIntervalSeconds)
+            {
+                if (minIntervalSeconds < ShortestIntervalSeconds)
+                    ShortestIntervalSeconds = minIntervalSeconds;
+            }
         }
 
-        private struct OnChangeState
+        private sealed class OnChangeState
         {
-            public string lastKey;
-            public int suppressedCount;
+            public string LastKey;
+            public int SuppressedCount;
         }
 
         // ThreadStatic so each xUnit thread gets its own rate-limit state.
         // Backing field is null on non-initial threads; property lazy-creates.
         [ThreadStatic]
-        private static Dictionary<string, RateLimitState> t_rateLimitStateByKey;
-        private static Dictionary<string, RateLimitState> rateLimitStateByKey =>
-            t_rateLimitStateByKey ?? (t_rateLimitStateByKey = new Dictionary<string, RateLimitState>());
+        private static Dictionary<StateKey, RateLimitState> t_rateLimitStateByKey;
+        private static Dictionary<StateKey, RateLimitState> rateLimitStateByKey =>
+            t_rateLimitStateByKey
+            ?? (t_rateLimitStateByKey = new Dictionary<StateKey, RateLimitState>(StateKeyComparer.Instance));
 
         // Tracks last-emitted key per stable identity for VerboseOnChange. The
         // dictionary is keyed by a caller-chosen "identity" (e.g., "GhostMap|<recId>")
@@ -42,9 +53,10 @@ namespace Parsek
         // emission fires only when the decision key flips; otherwise the suppressed
         // counter is bumped and surfaced via "| suppressed=N" on the next change.
         [ThreadStatic]
-        private static Dictionary<string, OnChangeState> t_onChangeStateByIdentity;
-        private static Dictionary<string, OnChangeState> onChangeStateByIdentity =>
-            t_onChangeStateByIdentity ?? (t_onChangeStateByIdentity = new Dictionary<string, OnChangeState>());
+        private static Dictionary<StateKey, OnChangeState> t_onChangeStateByIdentity;
+        private static Dictionary<StateKey, OnChangeState> onChangeStateByIdentity =>
+            t_onChangeStateByIdentity
+            ?? (t_onChangeStateByIdentity = new Dictionary<StateKey, OnChangeState>(StateKeyComparer.Instance));
 
         /// <summary>Keys the calling thread's rate limiter holds (read-only; the automation
         /// MemoryProbe verb logs it, because a key composed from a changing value is never
@@ -104,6 +116,13 @@ namespace Parsek
 
         public static bool IsVerboseEnabled =>
             VerboseOverrideForTesting ?? (VerboseProvider?.Invoke() ?? true);
+
+        /// <summary>
+        /// True when a <see cref="Verbose"/> line would be written now: verbose is on and no
+        /// suppress scope is open. A per-row site of a ledger walk checks it before building a
+        /// line that a hidden walk (the projection, a probe) or verbose off would drop.
+        /// </summary>
+        public static bool WritesVerbose => !SuppressLogging && IsVerboseEnabled;
 
         // Test-reset callbacks published by satellite log helpers (RecorderStateLog)
         // whose own sequence/transition state must clear with this class's overrides.
@@ -203,34 +222,63 @@ namespace Parsek
                 return;
             }
 
-            string compositeKey = $"{subsystem}|{key}";
-            double now = GetLogClockSeconds();
-            if (!rateLimitStateByKey.TryGetValue(compositeKey, out var state))
+            VerboseRateLimitedBuilt(
+                subsystem, new StateKey(subsystem, key), message, GetLogClockSeconds(), minIntervalSeconds);
+        }
+
+        private static void VerboseRateLimitedBuilt(
+            string subsystem,
+            StateKey key,
+            string message,
+            double now,
+            double minIntervalSeconds)
+        {
+            if (TryClaimSlot(key, now, minIntervalSeconds, out bool firstEmit, out int suppressed))
+                Verbose(subsystem, firstEmit ? message : WithSuppressedSuffix(message, suppressed));
+        }
+
+        // The one throttle decision of the rate-limited helpers: true when the line prints now
+        // (the slot is taken and the count handed out), false when it was counted instead.
+        // Stores the whole-text form of the key, so a key read from a borrowed buffer stays
+        // valid in the table.
+        private static bool TryClaimSlot(
+            StateKey key,
+            double now,
+            double minIntervalSeconds,
+            out bool firstEmit,
+            out int suppressedCount)
+        {
+            suppressedCount = 0;
+            firstEmit = !rateLimitStateByKey.TryGetValue(key, out RateLimitState state);
+            if (firstEmit)
             {
-                rateLimitStateByKey[compositeKey] = new RateLimitState
+                rateLimitStateByKey[key.IsWhole ? key : new StateKey(key.ToString())] = new RateLimitState
                 {
-                    lastEmitSeconds = now,
-                    suppressedCount = 0
+                    LastEmitSeconds = now,
+                    ShortestIntervalSeconds = minIntervalSeconds
                 };
-                Verbose(subsystem, message);
-                return;
+                return true;
             }
 
-            if ((now - state.lastEmitSeconds) >= minIntervalSeconds)
+            state.NoteInterval(minIntervalSeconds);
+            if ((now - state.LastEmitSeconds) >= minIntervalSeconds)
             {
-                string suffix = state.suppressedCount > 0
-                    ? $" | suppressed={state.suppressedCount}"
-                    : string.Empty;
-                Verbose(subsystem, $"{message}{suffix}");
-                state.lastEmitSeconds = now;
-                state.suppressedCount = 0;
-            }
-            else
-            {
-                state.suppressedCount++;
+                suppressedCount = state.SuppressedCount;
+                state.LastEmitSeconds = now;
+                state.SuppressedCount = 0;
+                return true;
             }
 
-            rateLimitStateByKey[compositeKey] = state;
+            state.SuppressedCount++;
+            return false;
+        }
+
+        private static string WithSuppressedSuffix(string message, int suppressedCount)
+        {
+            string suffix = suppressedCount > 0
+                ? $" | suppressed={suppressedCount}"
+                : string.Empty;
+            return $"{message}{suffix}";
         }
 
         public static void VerboseRateLimited(
@@ -367,33 +415,26 @@ namespace Parsek
             double minIntervalSeconds)
         {
             double now = GetLogClockSeconds();
-            if (!rateLimitStateByKey.TryGetValue(compositeKey, out var state))
+            var key = new StateKey(compositeKey);
+            if (!rateLimitStateByKey.TryGetValue(key, out RateLimitState state))
             {
-                rateLimitStateByKey[compositeKey] = new RateLimitState
-                {
-                    lastEmitSeconds = now,
-                    suppressedCount = 0
-                };
+                TryClaimSlot(key, now, minIntervalSeconds, out _, out _);
                 Verbose(subsystem, messageFactory(messageState));
                 return;
             }
 
-            if ((now - state.lastEmitSeconds) >= minIntervalSeconds)
+            if ((now - state.LastEmitSeconds) >= minIntervalSeconds)
             {
+                // Built before the slot is taken: a factory that throws leaves it free.
                 string message = messageFactory(messageState);
-                string suffix = state.suppressedCount > 0
-                    ? $" | suppressed={state.suppressedCount}"
-                    : string.Empty;
-                Verbose(subsystem, $"{message}{suffix}");
-                state.lastEmitSeconds = now;
-                state.suppressedCount = 0;
+                TryClaimSlot(key, now, minIntervalSeconds, out _, out int suppressed);
+                Verbose(subsystem, WithSuppressedSuffix(message, suppressed));
             }
             else
             {
-                state.suppressedCount++;
+                state.NoteInterval(minIntervalSeconds);
+                state.SuppressedCount++;
             }
-
-            rateLimitStateByKey[compositeKey] = state;
         }
 
         /// <summary>
@@ -430,34 +471,39 @@ namespace Parsek
                 return;
             }
 
-            string compositeIdentity = $"{subsystem}|{identity}";
-            string normalizedKey = stateKey ?? string.Empty;
-            if (!onChangeStateByIdentity.TryGetValue(compositeIdentity, out var state))
-            {
-                onChangeStateByIdentity[compositeIdentity] = new OnChangeState
-                {
-                    lastKey = normalizedKey,
-                    suppressedCount = 0
-                };
-                Verbose(subsystem, message);
-                return;
-            }
+            VerboseOnChangeBuilt(subsystem, new StateKey(subsystem, identity), stateKey, message);
+        }
 
-            if (state.lastKey != normalizedKey)
+        private static void VerboseOnChangeBuilt(
+            string subsystem,
+            StateKey identity,
+            string stateKey,
+            string message)
+        {
+            string normalizedKey = stateKey ?? string.Empty;
+            if (!onChangeStateByIdentity.TryGetValue(identity, out OnChangeState state))
             {
-                string suffix = state.suppressedCount > 0
-                    ? $" | suppressed={state.suppressedCount}"
-                    : string.Empty;
-                Verbose(subsystem, $"{message}{suffix}");
-                state.lastKey = normalizedKey;
-                state.suppressedCount = 0;
+                StoreFirstChange(identity, normalizedKey);
+                Verbose(subsystem, message);
+            }
+            else if (state.LastKey != normalizedKey)
+            {
+                int suppressed = state.SuppressedCount;
+                state.LastKey = normalizedKey;
+                state.SuppressedCount = 0;
+                Verbose(subsystem, WithSuppressedSuffix(message, suppressed));
             }
             else
             {
-                state.suppressedCount++;
+                state.SuppressedCount++;
             }
+        }
 
-            onChangeStateByIdentity[compositeIdentity] = state;
+        // Stores the whole-text form of the identity (see TryClaimSlot).
+        private static void StoreFirstChange(StateKey identity, string stateKey)
+        {
+            onChangeStateByIdentity[identity.IsWhole ? identity : new StateKey(identity.ToString())] =
+                new OnChangeState { LastKey = stateKey };
         }
 
         /// <summary>
@@ -530,32 +576,22 @@ namespace Parsek
             Func<TState, string> messageFactory)
         {
             string normalizedKey = stateKey ?? string.Empty;
-            if (!onChangeStateByIdentity.TryGetValue(compositeIdentity, out var state))
+            var identity = new StateKey(compositeIdentity);
+            if (!onChangeStateByIdentity.TryGetValue(identity, out OnChangeState state))
             {
-                onChangeStateByIdentity[compositeIdentity] = new OnChangeState
-                {
-                    lastKey = normalizedKey,
-                    suppressedCount = 0
-                };
+                StoreFirstChange(identity, normalizedKey);
                 Verbose(subsystem, messageFactory(messageState));
-                return;
             }
-
-            if (state.lastKey != normalizedKey)
+            else if (state.LastKey != normalizedKey)
             {
-                string suffix = state.suppressedCount > 0
-                    ? $" | suppressed={state.suppressedCount}"
-                    : string.Empty;
-                Verbose(subsystem, $"{messageFactory(messageState)}{suffix}");
-                state.lastKey = normalizedKey;
-                state.suppressedCount = 0;
+                // Built before the state moves: a factory that throws leaves it as it was.
+                string message = messageFactory(messageState);
+                VerboseOnChangeBuilt(subsystem, identity, normalizedKey, message);
             }
             else
             {
-                state.suppressedCount++;
+                state.SuppressedCount++;
             }
-
-            onChangeStateByIdentity[compositeIdentity] = state;
         }
 
         /// <summary>
@@ -584,15 +620,15 @@ namespace Parsek
         }
 
         private static int RemoveKeysNamingTokens<TValue>(
-            Dictionary<string, TValue> table, HashSet<string> tokens)
+            Dictionary<StateKey, TValue> table, HashSet<string> tokens)
         {
-            List<string> keysToRemove = null;
-            foreach (string key in table.Keys)
+            List<StateKey> keysToRemove = null;
+            foreach (StateKey key in table.Keys)
             {
-                if (!KeyNamesAnyToken(key, tokens))
+                if (!KeyNamesAnyToken(key.ToString(), tokens))
                     continue;
                 if (keysToRemove == null)
-                    keysToRemove = new List<string>();
+                    keysToRemove = new List<StateKey>();
                 keysToRemove.Add(key);
             }
 
@@ -633,13 +669,13 @@ namespace Parsek
                 return 0;
 
             string compositePrefix = $"{subsystem}|{identityPrefix}";
-            List<string> keysToRemove = null;
-            foreach (string key in onChangeStateByIdentity.Keys)
+            List<StateKey> keysToRemove = null;
+            foreach (StateKey key in onChangeStateByIdentity.Keys)
             {
-                if (key.StartsWith(compositePrefix, StringComparison.Ordinal))
+                if (key.ToString().StartsWith(compositePrefix, StringComparison.Ordinal))
                 {
                     if (keysToRemove == null)
-                        keysToRemove = new List<string>();
+                        keysToRemove = new List<StateKey>();
                     keysToRemove.Add(key);
                 }
             }
@@ -673,34 +709,9 @@ namespace Parsek
                 return;
             }
 
-            string compositeKey = $"W|{subsystem}|{key}";
-            double now = GetLogClockSeconds();
-            if (!rateLimitStateByKey.TryGetValue(compositeKey, out var state))
-            {
-                rateLimitStateByKey[compositeKey] = new RateLimitState
-                {
-                    lastEmitSeconds = now,
-                    suppressedCount = 0
-                };
-                Warn(subsystem, message);
-                return;
-            }
-
-            if ((now - state.lastEmitSeconds) >= minIntervalSeconds)
-            {
-                string suffix = state.suppressedCount > 0
-                    ? $" | suppressed={state.suppressedCount}"
-                    : string.Empty;
-                Warn(subsystem, $"{message}{suffix}");
-                state.lastEmitSeconds = now;
-                state.suppressedCount = 0;
-            }
-            else
-            {
-                state.suppressedCount++;
-            }
-
-            rateLimitStateByKey[compositeKey] = state;
+            var slot = new StateKey($"W|{subsystem}|{key}");
+            if (TryClaimSlot(slot, GetLogClockSeconds(), minIntervalSeconds, out bool firstEmit, out int suppressed))
+                Warn(subsystem, firstEmit ? message : WithSuppressedSuffix(message, suppressed));
         }
 
         /// <summary>
@@ -727,34 +738,9 @@ namespace Parsek
                 return;
             }
 
-            string compositeKey = $"I|{subsystem}|{key}";
-            double now = GetLogClockSeconds();
-            if (!rateLimitStateByKey.TryGetValue(compositeKey, out var state))
-            {
-                rateLimitStateByKey[compositeKey] = new RateLimitState
-                {
-                    lastEmitSeconds = now,
-                    suppressedCount = 0
-                };
-                Info(subsystem, message);
-                return;
-            }
-
-            if ((now - state.lastEmitSeconds) >= minIntervalSeconds)
-            {
-                string suffix = state.suppressedCount > 0
-                    ? $" | suppressed={state.suppressedCount}"
-                    : string.Empty;
-                Info(subsystem, $"{message}{suffix}");
-                state.lastEmitSeconds = now;
-                state.suppressedCount = 0;
-            }
-            else
-            {
-                state.suppressedCount++;
-            }
-
-            rateLimitStateByKey[compositeKey] = state;
+            var slot = new StateKey($"I|{subsystem}|{key}");
+            if (TryClaimSlot(slot, GetLogClockSeconds(), minIntervalSeconds, out bool firstEmit, out int suppressed))
+                Info(subsystem, firstEmit ? message : WithSuppressedSuffix(message, suppressed));
         }
 
         /// <summary>
@@ -781,31 +767,8 @@ namespace Parsek
             if (SuppressLogging)
                 return false;
 
-            double now = GetLogClockSeconds();
-            if (!rateLimitStateByKey.TryGetValue(compositeKey, out var state))
-            {
-                rateLimitStateByKey[compositeKey] = new RateLimitState
-                {
-                    lastEmitSeconds = now,
-                    suppressedCount = 0
-                };
-                return true;
-            }
-
-            bool emit = (now - state.lastEmitSeconds) >= minIntervalSeconds;
-            if (emit)
-            {
-                suppressedCount = state.suppressedCount;
-                state.lastEmitSeconds = now;
-                state.suppressedCount = 0;
-            }
-            else
-            {
-                state.suppressedCount++;
-            }
-
-            rateLimitStateByKey[compositeKey] = state;
-            return emit;
+            return TryClaimSlot(
+                new StateKey(compositeKey), GetLogClockSeconds(), minIntervalSeconds, out _, out suppressedCount);
         }
 
         /// <summary>The clock the rate limiters read, for a caller keeping its own log floor.</summary>
@@ -840,7 +803,10 @@ namespace Parsek
 
             try
             {
+                long writeStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                int gcBeforeWrite = GC.CollectionCount(0);
                 Debug.Log(line);
+                NoteUnityLogWrite(writeStart, gcBeforeWrite, level, safeSubsystem);
             }
             catch (System.Security.SecurityException)
             {
@@ -855,6 +821,39 @@ namespace Parsek
                 // Mono (Linux test runs) surfaces Unity's unresolvable Internal_Log
                 // native call as MissingMethodException instead of the above two.
             }
+        }
+
+        /// <summary>A single Unity log write longer than this is reported (todo PLAYBACK-FLAGS-STALL-UNTIMED).</summary>
+        internal const double LogWriteStallThresholdSeconds = 1.0;
+
+        // KSP.log stamps a line when its handler receives it, inside Debug.Log; a write that then
+        // blocks (the file write, a log handler, a garbage collection one of them triggers) puts
+        // the whole stall after that stamp and before the next line, where it reads like a stall
+        // in the code that logged. One extra line, written right after, names it.
+        private static void NoteUnityLogWrite(long writeStart, int gcBeforeWrite, string level, string subsystem)
+        {
+            double seconds = (System.Diagnostics.Stopwatch.GetTimestamp() - writeStart)
+                / (double)System.Diagnostics.Stopwatch.Frequency;
+            if (!IsLogWriteStall(seconds))
+                return;
+            Debug.Log(FormatLogWriteStall(seconds, GC.CollectionCount(0) - gcBeforeWrite, level, subsystem));
+        }
+
+        /// <summary>Whether one Unity log write took long enough to report. Pure.</summary>
+        internal static bool IsLogWriteStall(double seconds) =>
+            !double.IsNaN(seconds) && seconds > LogWriteStallThresholdSeconds;
+
+        /// <summary>
+        /// The whole Warn line for a stalled log write (written straight to Unity, not through
+        /// <see cref="Write"/>, so it never times itself). Pure; invariant culture.
+        /// </summary>
+        internal static string FormatLogWriteStall(double seconds, int gcDelta, string level, string subsystem)
+        {
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[Parsek][WARN][Diagnostics] Log write stalled: {0:F2}s writing the line above ([{1}][{2}]) " +
+                "gc=+{3} - the game was blocked inside that write (gc=+0: the log file or a log handler; " +
+                "gc=+1 or more: a garbage collection ran in it), not in the code that logged it",
+                seconds, level ?? "?", subsystem ?? "?", gcDelta);
         }
 
         public static void ScreenMessage(string message, float duration)

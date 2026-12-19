@@ -569,6 +569,137 @@ namespace Parsek.Tests
             Assert.Equal("line-ends-boarded", why);
         }
 
+        // The live shape of a board (lanes MRW-7 / MRW-12): the Board branch point sits at the
+        // kerbal's last sample and both parents' recordings run on a little past it (the
+        // boarding animation; MRW-12 kerbal 184.94 vs Board 183.06, MRW-7 pod 185.07 vs 184.55),
+        // so the boarded vessel's after-board piece starts inside the kerbal's last interval.
+        private static RecordingTree LiveBoardShape()
+        {
+            Recording ship = Leg(Orbiting("ship", 0, 100), 0, 100, 1);
+            Recording during = Leg(Orbiting("during", 100, 400.5), 100, 400.5, 1);
+            Recording kerbal = Leg(new ProfilePiece("jeb", "Jebediah Kerman").Eva("Jebediah Kerman")
+                .Sec(SegmentEnvironment.SurfaceMobile, 100, 401.88), 100, 401.88, 9, TerminalState.Boarded);
+            kerbal.EvaCrewName = "Jebediah Kerman";
+            Recording after = Leg(Orbiting("after", 400, 900), 400, 900, 1, TerminalState.Landed);
+            foreach (Recording r in new[] { ship, during, after }) r.VesselName = "Ship";
+            kerbal.VesselName = "Jebediah Kerman";
+            RecordingTree t = Tree("ship", new[] { ship, during, kerbal, after }, new[]
+            {
+                BP("eva", BranchPointType.EVA, 100, new[] { "ship" }, new[] { "during", "jeb" }),
+                BP("board", BranchPointType.Board, 400, new[] { "jeb", "during" }, new[] { "after" }),
+            });
+            kerbal.ChildBranchPointId = "board";
+            during.ChildBranchPointId = "board";
+            return t;
+        }
+
+        // catches: a kerbal's line reading past his board into the boarded vessel's after-board
+        // piece when his recording ends a little after the Board branch point (todo
+        // PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL / REWATCH-KERBAL-LINE-READS-THROUGH-BOARD):
+        // the line ended Landed at the capsule's end instead of at the board.
+        [Fact]
+        public void KerbalRecordingPastTheBoard_LineEndsAtTheBoard_NotWithTheBoardedVessel()
+        {
+            RecordingTree t = LiveBoardShape();
+            MissionProfile p = Build(t);
+
+            MissionProfileLine kerbalLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.IsPerson);
+            Assert.Equal(new[] { "jeb" }, kerbalLine.Pieces.Select(r => r.RecordingId).ToArray());
+            Assert.Equal(ProfileEventKind.Board, kerbalLine.Anchors.OrderBy(a => a.UT).Last().Kind);
+            Assert.DoesNotContain(kerbalLine.Anchors, a => a.Kind == ProfileEventKind.End);
+            Assert.Equal("Ship", kerbalLine.Anchors.Single(a => a.Kind == ProfileEventKind.Board).RefName);
+
+            MissionProfileLine shipLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "ship");
+            Assert.Equal(new[] { "ship", "during", "after" }, shipLine.Pieces.Select(r => r.RecordingId).ToArray());
+            Assert.Equal("Jebediah Kerman", shipLine.Anchors.Single(a => a.Kind == ProfileEventKind.Board).RefName);
+
+            // The Missions row is untouched: it already ended at the kerbal's own end.
+            Assert.Equal(401.88, kerbalLine.Row.EndUT, 6);
+            Assert.Equal("Boarded", kerbalLine.Row.EndEvent);
+
+            double end = RewatchLineEndReads.WatchedLineEndUT(p, "jeb", out string lineId, out string why);
+            Assert.True(double.IsNaN(end), "the kerbal's line must end at his board: end=" + end + " why=" + why);
+            Assert.Equal("line-ends-boarded", why);
+
+            Assert.Contains(logLines, l => l.Contains("[Profile]")
+                && l.Contains("Profile line stops at a merge: line=jeb owner=jeb piece=after origin=Board")
+                && l.Contains("pieceStart=400.00 rowEnd=401.88"));
+            Assert.Contains(logLines, l => l.Contains("[Profile]") && l.Contains("Profile build:")
+                && l.Contains("mergedPiecesLeft=1"));
+        }
+
+        // catches: the merged-piece rule cutting a vessel line that continues through its own
+        // dock (the run that reached the docked piece first keeps it), or the docked-in vessel's
+        // line taking the merged piece because its recording ends a little past the dock.
+        [Fact]
+        public void DockWithBothRecordingsPastTheDock_ShipContinues_ProbeEndsAtTheDock()
+        {
+            Recording ship = Leg(Orbiting("ship", 0, 100), 0, 100, 1);
+            Recording shipB = Leg(Orbiting("shipB", 100, 500.6), 100, 500.6, 1);
+            Recording probe = Leg(Orbiting("probe", 100, 500.4), 100, 500.4, 2, TerminalState.Docked);
+            Recording combined = Leg(Orbiting("combined", 500, 900), 500, 900, 1, TerminalState.Orbiting);
+            foreach (Recording r in new[] { ship, shipB, combined }) r.VesselName = "Ship";
+            probe.VesselName = "Probe";
+            RecordingTree t = Tree("ship", new[] { ship, shipB, probe, combined }, new[]
+            {
+                BP("dec", BranchPointType.JointBreak, 100, new[] { "ship" }, new[] { "shipB", "probe" }, "DECOUPLE"),
+                BP("dock", BranchPointType.Dock, 500, new[] { "shipB", "probe" }, new[] { "combined" }),
+            });
+            shipB.ChildBranchPointId = "dock";
+            probe.ChildBranchPointId = "dock";
+
+            MissionProfile p = Build(t);
+            MissionProfileLine shipLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "ship");
+            MissionProfileLine probeLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "probe");
+            Assert.Equal(new[] { "ship", "shipB", "combined" }, shipLine.Pieces.Select(r => r.RecordingId).ToArray());
+            Assert.Equal(new[] { "probe" }, probeLine.Pieces.Select(r => r.RecordingId).ToArray());
+            Assert.Contains(shipLine.Anchors, a => a.Kind == ProfileEventKind.Docking);
+            Assert.Contains(shipLine.Anchors, a => a.Kind == ProfileEventKind.End && a.Terminal == TerminalState.Orbiting);
+            Assert.Contains(probeLine.Anchors, a => a.Kind == ProfileEventKind.Docking);
+            Assert.DoesNotContain(probeLine.Anchors, a => a.Kind == ProfileEventKind.End);
+        }
+
+        // catches: the Profile and the Missions tab disagreeing on who holds a boarded vessel's
+        // after-board piece. The composition gives a Dock / Board merged piece to the run that
+        // reaches it first; when the kerbal's run is walked before the boarded vessel's (he left
+        // a lander that separated before the probe he boards), his row holds the probe's
+        // after-board flight, and so does his Profile line, whatever the recordings' overrun.
+        [Fact]
+        public void KerbalRunReachesTheBoardedPieceFirst_LineFollowsTheMissionsRow()
+        {
+            Recording ship = Leg(Orbiting("ship", 0, 10), 0, 10, 1);
+            Recording ship2 = Leg(Orbiting("ship2", 10, 20), 10, 20, 1);
+            Recording ship3 = Leg(Orbiting("ship3", 20, 900), 20, 900, 1, TerminalState.Orbiting);
+            Recording lander = Leg(Orbiting("lander", 10, 50), 10, 50, 3);
+            Recording landerB = Leg(Orbiting("landerB", 50, 900), 50, 900, 3, TerminalState.Landed);
+            Recording probe = Leg(Orbiting("probe", 20, 300.3), 20, 300.3, 4);
+            Recording kerbal = Leg(new ProfilePiece("jeb", "Jebediah Kerman").Eva("Jebediah Kerman")
+                .Sec(SegmentEnvironment.SurfaceMobile, 50, 300.5), 50, 300.5, 9, TerminalState.Boarded);
+            kerbal.EvaCrewName = "Jebediah Kerman";
+            Recording probeAfter = Leg(Orbiting("probeAfter", 300, 900), 300, 900, 4, TerminalState.Landed);
+            foreach (Recording r in new[] { ship, ship2, ship3 }) r.VesselName = "Ship";
+            lander.VesselName = landerB.VesselName = "Lander";
+            probe.VesselName = probeAfter.VesselName = "Probe";
+            kerbal.VesselName = "Jebediah Kerman";
+            RecordingTree t = Tree("ship", new[] { ship, ship2, ship3, lander, landerB, probe, kerbal, probeAfter }, new[]
+            {
+                BP("d1", BranchPointType.JointBreak, 10, new[] { "ship" }, new[] { "ship2", "lander" }, "DECOUPLE"),
+                BP("d2", BranchPointType.JointBreak, 20, new[] { "ship2" }, new[] { "ship3", "probe" }, "DECOUPLE"),
+                BP("eva", BranchPointType.EVA, 50, new[] { "lander" }, new[] { "landerB", "jeb" }),
+                BP("board", BranchPointType.Board, 300, new[] { "jeb", "probe" }, new[] { "probeAfter" }),
+            });
+            kerbal.ChildBranchPointId = "board";
+            probe.ChildBranchPointId = "board";
+
+            MissionProfile p = Build(t);
+            MissionProfileLine kerbalLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.IsPerson);
+            MissionProfileLine probeLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "probe");
+            Assert.Equal(900, kerbalLine.Row.EndUT, 6);
+            Assert.Equal(new[] { "jeb", "probeAfter" }, kerbalLine.Pieces.Select(r => r.RecordingId).ToArray());
+            Assert.Equal(300.3, probeLine.Row.EndUT, 6);
+            Assert.Equal(new[] { "probe" }, probeLine.Pieces.Select(r => r.RecordingId).ToArray());
+        }
+
         // catches: the empty state missing (a tree with no recorded flight shows the Log's
         // one muted row) and a null tree throwing.
         [Fact]

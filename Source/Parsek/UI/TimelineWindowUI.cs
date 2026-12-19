@@ -990,7 +990,8 @@ namespace Parsek
             }
             double currentUT = ReadCurrentUTForWarpRow();
             plan = WarpToTimeMath.DecideWarpPlan(
-                targetUT, currentUT, inFlight, warpCachedHasRewindTarget, warpCachedLandsAtStart);
+                targetUT, currentUT, inFlight, warpCachedHasRewindTarget, warpCachedLandsAtStart,
+                Ledger.LatestReinstallUT);
 
             bool actionable = plan.Kind == WarpToTimeMath.WarpPlanKind.ForwardOnly
                 || plan.Kind == WarpToTimeMath.WarpPlanKind.RewindThenForward;
@@ -1493,7 +1494,8 @@ namespace Parsek
                 EffectiveState.ComputeELS(),
                 liveUT,
                 CommittedFutureIndexCache.IsAutoAcceptContractSnapshot,
-                ContractSlotReservation.ForecastNow());
+                ContractSlotReservation.ForecastNow(),
+                LedgerOrchestrator.FacilityInstallLevels);
             careerSlotSnapshotUT = liveUT;
             careerSlotSnapshotDirty = false;
             ComposeCareerSlotTooltips(gameMode, careerSlotSnapshot,
@@ -3608,8 +3610,12 @@ namespace Parsek
             bool isRecording = parentUI.InFlightMode && parentUI.Flight != null && parentUI.Flight.IsRecording;
             string resolvedSave = RecordingStore.GetRewindSaveFileName(rec);
             bool saveExists = DoesRewindSaveExist(rec, resolvedSave);
+            // A launch save dated before the latest reinstall is refused (owner ruling 7).
+            bool beforeReinstall = !string.IsNullOrEmpty(resolvedSave)
+                && RewindLauncher.IsLaunchRewindBeforeReinstall(rec);
             return RewindLauncher.CanRewindWithResolvedSaveState(
-                resolvedSave, saveExists, out reason, isRecording: isRecording);
+                resolvedSave, saveExists, out reason, isRecording: isRecording,
+                beforeReinstall: beforeReinstall);
         }
 
         private bool DoesRewindSaveExist(Recording rec, string resolvedSave)

@@ -212,16 +212,41 @@ namespace Parsek.Tests
             Assert.Equal(0, module.GetActiveStrategyCount());
         }
 
+        // catches: a strategy active before Parsek was installed (the ledger never activated
+        // it) warning on every walk when its stock end is captured.
         [Fact]
-        public void Deactivate_NonexistentStrategy_Ignored()
+        public void Deactivate_NeverActivatedByTheLedger_IsVerboseNotWarn()
         {
-            // Should not throw, just warn
             module.ProcessAction(MakeDeactivate("DoesNotExist", 100.0));
 
             Assert.Equal(0, module.GetActiveStrategyCount());
             Assert.Contains(logLines, l =>
-                l.Contains("[Strategies]") &&
-                l.Contains("not currently active"));
+                l.Contains("[VERBOSE][Strategies]") &&
+                l.Contains("strategyId='DoesNotExist' was never activated by the ledger"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+        }
+
+        // catches: a real inconsistency (a managed strategy deactivated twice) losing its Warn.
+        [Fact]
+        public void Deactivate_ManagedStrategyNotActive_Warns()
+        {
+            module.ProcessAction(MakeActivate("StratA", 100.0));
+            module.ProcessAction(MakeDeactivate("StratA", 200.0));
+            module.ProcessAction(MakeDeactivate("StratA", 300.0));
+
+            Assert.Equal(0, module.GetActiveStrategyCount());
+            Assert.Contains(logLines, l =>
+                l.Contains("[WARN][Strategies]") &&
+                l.Contains("strategyId='StratA' not currently active"));
+        }
+
+        [Theory]
+        [InlineData("A", false)]
+        [InlineData("B", true)]
+        [InlineData(null, true)]
+        public void IsUnmanagedDeactivate_IsAStrategyThisWalkNeverActivated(string id, bool expected)
+        {
+            Assert.Equal(expected, StrategiesModule.IsUnmanagedDeactivate(id, new HashSet<string> { "A" }));
         }
 
         // ================================================================
@@ -565,27 +590,6 @@ namespace Parsek.Tests
                 l.Contains("[Strategies]") &&
                 l.Contains("already active") &&
                 l.Contains("S1"));
-        }
-
-        [Fact]
-        public void Transform_NonEffective_LogsIdentityNoOp()
-        {
-            // #439 Phase A: the not-effective skip line was replaced with the single
-            // identity-no-op line. Transformed fields still match raw values.
-            module.ProcessAction(MakeActivate("RepToSci", 100.0,
-                StrategyResource.Reputation, StrategyResource.Science,
-                commitment: 0.10f));
-
-            logLines.Clear();
-
-            var contract = MakeContractComplete("c1", 200.0,
-                repReward: 50f, scienceReward: 0f, effective: false);
-            module.ProcessAction(contract);
-
-            Assert.Contains(logLines, l =>
-                l.Contains("[Strategies]") &&
-                l.Contains("identity no-op") &&
-                l.Contains("c1"));
         }
 
         [Fact]

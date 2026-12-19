@@ -569,6 +569,8 @@ namespace Parsek
             runningBalance += amount;
             totalEarnings += amount;
 
+            if (!ParsekLog.WritesVerbose)
+                return;
             ParsekLog.Verbose(Tag,
                 $"FundsEarning: +{amount.ToString("R", IC)}, " +
                 $"source={action.FundsSource}, " +
@@ -619,7 +621,7 @@ namespace Parsek
 
             if (affordable)
             {
-                if (cost == 0.0)
+                if (cost == 0.0 || !ParsekLog.WritesVerbose)
                     return;
 
                 ParsekLog.Verbose(Tag,
@@ -944,13 +946,25 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Processes StrategyActivate: deducts SetupCost from running balance.
+        /// Processes StrategyActivate: deducts SetupCost from running balance. An activation
+        /// that repeats one an uninstall gap takeover kept (owner ruling 9, marked not counted
+        /// by <see cref="StrategiesModule.MarkTakeoverRepeats"/>) charges nothing.
         /// </summary>
         private void ProcessStrategySetupCost(GameAction action)
         {
             double cost = (double)action.SetupCost;
             if (cost <= 0.0)
                 return;
+            if (!action.Effective)
+            {
+                action.Affordable = true;
+                UncountPrePassSpending(cost);
+                ParsekLog.Verbose(Tag,
+                    $"StrategyActivate not charged: strategyId={action.StrategyId ?? "(none)"} " +
+                    $"ut={action.UT.ToString("R", IC)} cost={cost.ToString("R", IC)} " +
+                    $"({action.NotCountedReason}), runningBalance={runningBalance.ToString("R", IC)}");
+                return;
+            }
 
             bool affordable = runningBalance >= cost;
             action.Affordable = affordable;
@@ -1135,6 +1149,8 @@ namespace Parsek
                     delta = -(double)action.HireCost;
                     return true;
                 case GameActionType.StrategyActivate:
+                    // A repeat of an activation an uninstall gap takeover kept charges nothing.
+                    if (!action.Effective) return false;
                     delta = -(double)action.SetupCost;
                     return true;
                 case GameActionType.StockPoolAdjustment:

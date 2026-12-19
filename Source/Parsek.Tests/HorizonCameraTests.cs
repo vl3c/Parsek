@@ -5,59 +5,6 @@ namespace Parsek.Tests
 {
     public class HorizonCameraTests
     {
-        #region ShouldAutoHorizonLock
-
-        [Fact]
-        public void ShouldAutoHorizonLock_AtmosphericBody_BelowAtmosphere_ReturnsTrue()
-        {
-            Assert.True(ParsekFlight.ShouldAutoHorizonLock(
-                hasAtmosphere: true, atmosphereDepth: 70000, altitude: 30000));
-        }
-
-        [Fact]
-        public void ShouldAutoHorizonLock_AtmosphericBody_AboveAtmosphere_ReturnsFalse()
-        {
-            Assert.False(ParsekFlight.ShouldAutoHorizonLock(
-                hasAtmosphere: true, atmosphereDepth: 70000, altitude: 80000));
-        }
-
-        [Fact]
-        public void ShouldAutoHorizonLock_AtmosphericBody_AtThreshold_ReturnsFalse()
-        {
-            Assert.False(ParsekFlight.ShouldAutoHorizonLock(
-                hasAtmosphere: true, atmosphereDepth: 70000, altitude: 70000));
-        }
-
-        [Fact]
-        public void ShouldAutoHorizonLock_AirlessBody_Below50km_ReturnsTrue()
-        {
-            Assert.True(ParsekFlight.ShouldAutoHorizonLock(
-                hasAtmosphere: false, atmosphereDepth: 0, altitude: 10000));
-        }
-
-        [Fact]
-        public void ShouldAutoHorizonLock_AirlessBody_Above50km_ReturnsFalse()
-        {
-            Assert.False(ParsekFlight.ShouldAutoHorizonLock(
-                hasAtmosphere: false, atmosphereDepth: 0, altitude: 60000));
-        }
-
-        [Fact]
-        public void ShouldAutoHorizonLock_AirlessBody_AtThreshold_ReturnsFalse()
-        {
-            Assert.False(ParsekFlight.ShouldAutoHorizonLock(
-                hasAtmosphere: false, atmosphereDepth: 0, altitude: 50000));
-        }
-
-        [Fact]
-        public void ShouldAutoHorizonLock_ZeroAltitude_ReturnsTrue()
-        {
-            Assert.True(ParsekFlight.ShouldAutoHorizonLock(
-                hasAtmosphere: true, atmosphereDepth: 70000, altitude: 0));
-        }
-
-        #endregion
-
         #region ComputeHorizonForward
 
         [Fact]

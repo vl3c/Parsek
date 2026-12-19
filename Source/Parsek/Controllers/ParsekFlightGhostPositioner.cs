@@ -278,9 +278,32 @@ namespace Parsek
                     skipOrbitSegments: true,
                     recordingId: traj.RecordingId,
                     sectionIndex: splineSectionIdx,
-                    pointFrameSource: pointFrameSource);
+                    pointFrameSource: pointFrameSource,
+                    coastScope: CoastArcScope.ForSection(traj.TrackSections[splineSectionIdx]));
                 state.SetInterpolated(interpResult);
                 state.playbackIndex = absolutePlaybackIdx;
+                return;
+            }
+
+            // An unrecorded coast hole between two space sections (todo REWATCH-COAST-THROUGH-BODY):
+            // the flat points would draw the straight chord between the hole's ends, through the
+            // body. Place the ghost on the playback-only bridge conic instead, from the bridge list
+            // alone with its own cache slots so no recorded segment's cached Orbit is reused.
+            if (splineSectionIdx < 0
+                && CoastBridgePlayback.TryGetBridgeAtUT(traj, ut, out OrbitSegment _, out int _))
+            {
+                int bridgePlaybackIdx = playbackIdx;
+                InterpolateAndPosition(state.ghost, traj.Points, CoastBridgePlayback.Bridges(traj),
+                    ref bridgePlaybackIdx, ut, index * 10000 + CoastBridgePlayback.FlightOrbitCacheOffset,
+                    out interpResult,
+                    allowActivation: ParsekFlight.ShouldAutoActivateGhost(state), skipOrbitSegments: false,
+                    recordingId: traj.RecordingId, sectionIndex: -1,
+                    pointFrameSource: "coast-bridge",
+                    flatPointSections: traj.TrackSections,
+                    coastTrajectory: traj);
+                CoastBridgePlayback.NoteFlightGhostOnBridge(traj.RecordingId, ut, interpResult.altitude);
+                state.SetInterpolated(interpResult);
+                state.playbackIndex = bridgePlaybackIdx;
                 return;
             }
 

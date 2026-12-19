@@ -47,6 +47,7 @@ namespace Parsek.Tests
             "ParsekScenario.TestBatchReconcile.cs",
             "ParsekScenario.TreeLoad.cs",
             "ParsekScenario.TreeRestore.cs",
+            "ParsekScenario.UninstallGap.cs",
             "ParsekScenario.VesselLifecycle.cs",
             "ParsekScenario.VesselStrip.cs",
         };
@@ -83,7 +84,7 @@ namespace Parsek.Tests
 
         internal static string ReadAll(string parsekSourceDir)
         {
-            return string.Join("\n", Paths(parsekSourceDir).Select(File.ReadAllText));
+            return SourceTextCache.ReadJoined(Paths(parsekSourceDir), "\n");
         }
 
         /// <summary>
@@ -118,6 +119,16 @@ namespace Parsek.Tests
         /// before the split. Works on raw and on comment-stripped / literal-masked text.
         /// </summary>
         internal static string InlineOnLoadFlow(string text)
+            => Inlined.GetValue(text, t => new InlinedText { Text = InlineOnLoadFlowCore(t) }).Text;
+
+        // Pure over its input; ReadText hands it the same joined instance every time
+        // (SourceTextCache.ReadJoined), so the regex walk runs once per text.
+        private sealed class InlinedText { internal string Text; }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, InlinedText> Inlined =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string, InlinedText>();
+
+        private static string InlineOnLoadFlowCore(string text)
         {
             string masked = ParsekScenarioOnLoadCharacterizationTests.Mask(text);
             var bodies = new Dictionary<string, Tuple<int, int>>(StringComparer.Ordinal);

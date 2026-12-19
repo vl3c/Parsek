@@ -339,7 +339,7 @@ namespace Parsek.Tests
                 mapObjectMissing = 1,
                 orbitRendererMissing = 2,
                 orbitRendererDisabled = 3,
-                drawIconsNotAll = 4,
+                drawIconsNone = 4,
                 iconSuppressed = 5
             };
 
@@ -364,7 +364,7 @@ namespace Parsek.Tests
             Assert.Contains("mapObjMissing=1", line);
             Assert.Contains("orbitRendererMissing=2", line);
             Assert.Contains("orbitRendererDisabled=3", line);
-            Assert.Contains("drawIconsNotAll=4", line);
+            Assert.Contains("drawIconsNone=4", line);
             Assert.Contains("iconSuppressed=5", line);
         }
 

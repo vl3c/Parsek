@@ -1,0 +1,176 @@
+# Plan: launch sites, bases and colonies mods to support (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+
+Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Nothing built.
+The gaps are read from Parsek's code on main a101804 and from the mods' public pages and source
+where it was readable; nothing is flown. Working copy of the same list:
+https://claude.ai/artifact/UvpiDA1bUaLGDj7rZ81aG9
+
+## 1. Owner rulings (2026-12-16)
+
+- A launch site on another world (a Kerbal Konstructs site on the Mun) is a free cargo source for
+  supply routes, like the KSC.
+- A ship built at a base (Extraplanetary Launchpads, Simple Construction) is recorded as its own
+  new flight, and the base joins that flight as a claimed member, so a rewind holds the base until
+  the ship's flight ends and the rocket parts cannot be spent twice. This is the version a Fable
+  second opinion proposed in place of a decoupler-style separation (section 4, rank 3).
+- Kerbal Konstructs hangars: supported only if players explicitly ask for it; until then a README
+  line says storing ships in a hangar is not supported.
+- VesselMover: not supported ("it breaks Parsek and also multiplayer probably"). Later, maybe
+  detect it and turn it off or show a message.
+- Multiplayer (Space Race): moving the KSC is not allowed; extending the KSC or replacing it with
+  something nicer is fine if it is done for all players.
+
+## 2. What Parsek does with launch sites and bases today
+
+**Stock and Making History sites work.** A recording keeps the name of the site it launched from
+(the Launch Pad, the Runway and the four Making History sites), the Recordings table and Timeline
+show it, and a ship that ends its flight parked on any of the six sites is put away instead of
+coming back as a real vessel that blocks the pad (owner ruling 2026-09-27). The Making History
+positions are read from the game at run time, with a fallback table; lanes MC-4, PADG-1, LF-1 and
+LF-2 cover them.
+
+**Bases anywhere in stock work.** A base is an ordinary landed vessel: EVA construction, ground
+science, flags and inventory moves are recorded, and a supply route can deliver to any vessel a
+recorded run docked with, on any body.
+
+**Where mod sites fall through.** Four places know only the stock sites:
+
+- Parking on a site: the end-of-flight put-away and the rule that hides the replay of a ship that
+  never left the pad read stock sites on the home world only (`Controllers/LaunchSiteExclusionZones.cs`
+  filters `PSystemSetup.LaunchSites` to `IsStockLaunchSite`; `Ghost/LaunchSiteOnlyGhost.cs`). A ship
+  parked on a mod pad comes back as a real vessel on that pad when its replay ends.
+- The KSC's own pad and runway are fixed coordinates (`Ghost/SpawnCollisionDetector.cs`,
+  `KscPadLatitude` / `KscPadLongitude`). If a mod moves the KSC, the put-away circle stays at the
+  old spot.
+- A ship standing on a site after a reload is recognised by the six stock names only
+  (`FlightRecorder.ResolveLandedAtLaunchSite`, `Recording/FlightRecorder.StartRecording.cs`). A
+  launch straight from a mod site still keeps its name, because the name comes from
+  `FlightDriver.LaunchSiteName`, which a Kerbal Konstructs site sets through the stock editor.
+- Supply routes: any named launch site on the home world counts as the KSC, a free source of cargo
+  (`RouteAnalysisEngine.IsKscOriginRecording`, mirrored in `RouteBuilder`). A run launched from a
+  site on another world, or a ship built at a base, has no proven cargo source and is refused
+  unless it started docked to a depot (`RouteAnalysisEngine.IsUndockedStartOrigin`).
+
+**Money and time travel.** Income a mod pays under its own reason is booked once on the timeline
+(`GameActions/LiveOnlyIncome.cs`). A mod's spending is not booked: it shows up only as a
+correction of the funds total. Anything a mod keeps in its own save data (open sites, stored
+ships, colony stock) goes back to the rewind point on a rewind, the same limit as for other mods
+(`docs/dev/mod-compatibility-notes.md`, "Any mod with its own saved state").
+
+## 3. The ranked list
+
+Small and medium work on popular mods first, as on the part mod list. Downloads are CKAN lifetime
+totals (section 6).
+
+| Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
+| --- | --- | --- | --- | --- |
+| 1 | Kerbal Konstructs launch sites, with site packs (KerbinSide Remastered, KSC Extended, KSC++, Water Launch Sites) | 0.68M; packs 0.04M to 0.20M | Never flown. Expected: the site name is kept; a ship parked on a mod pad comes back as a real vessel on it; site purchases are not booked on the timeline | Small to medium |
+| 2 | KSC Switcher (moves the KSC; mostly used with Real Solar System) | 0.56M | Never flown. Expected: ships parked on the moved pad come back as real vessels, and the put-away circle sits on empty ground where the KSC used to be | Small |
+| 3 | Extraplanetary Launchpads and Simple Construction (one shared builder) | 0.12M + 0.16M (+0.04M Not So Simple Construction) | Never flown. A ship built at a base is not linked to the base, so a rewind to before the build may let the same parts be built twice; an orbital build couples the new ship to the station | Medium |
+| 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | Never flown. MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Konstruction welds two ships into one through docking ports; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
+| 5 | Kerbal Konstructs facilities: hangars, barracks, fuel tanks, merchants, research and business buildings | in the 0.68M | A hangar takes a ship out of the world without destroying it and brings it back later, so a rewind could leave the ship both stored and replayed; merchant purchases are not booked | Medium to large |
+| 6 | Ground Construction (kits assembled by kerbals at a base) | 0.33M | Never flown; listed as outdated for 1.12.4 and later | Medium; only if it is maintained |
+| 7 | 3D printing: Sandcastle, OSE Workshop | 0.06M / 0.02M + 0.02M | Probably fine: printed parts land in stock inventories, which Parsek records | Small, measure only |
+
+## 4. What each one needs
+
+1. Kerbal Konstructs launch sites. Kerbal Konstructs adds its sites to the game's own site list
+   (`PSystemSetup`, `EditorLogic.launchSiteName`), so launches from them go through the same
+   launch, cost and pad-clear checks Parsek already handles (`Patches/LaunchReservationPatches.cs`,
+   `Patches/ClaimedVesselLaunchSitePatches.cs`). Work: read every site from the game's list for the
+   put-away and pad rules instead of the stock six, on every body a site sits on; recognise a ship
+   standing on a mod site; let the route origin rule accept a named site on any body (ruling,
+   section 1); one test install with Kerbal Konstructs and KerbinSide Remastered, with lanes for a
+   launch from a mod pad, a ship parked back on it, and a route launched from a mod site. Opening a
+   site costs funds (`OpenCost`, saved per career) under a reason Parsek does not book, so a rewind
+   to before a purchase can give the money back while Kerbal Konstructs' own record of the open
+   site also rolls back; check how it charges, then book it like a building upgrade or state the
+   limit.
+2. KSC Switcher. Read the KSC pad and runway positions from the game's live spawn points instead of
+   fixed numbers, so the put-away circle follows the moved KSC. Test together with the planet pack
+   list's Real Solar System row (`docs/dev/plans/planet-mod-support-priority.md`). The multiplayer
+   design already studied how KSC Switcher moves the KSC (`docs/dev/design-competitive-multiplayer.md`
+   section 12, `docs/dev/plans/multiplayer/r2-sites.md` 3.3) and refuses a race on such an install;
+   nothing here changes that.
+3. Extraplanetary Launchpads and Simple Construction. The builder (EL `Source/BuildControl.cs`,
+   which Simple Construction ships as its `Launchpad.dll`) assembles the ship with
+   `ShipConstruction.AssembleForLaunch`, makes it the active vessel with
+   `FlightGlobals.ForceSetActiveVessel` and sets it LANDED; Parsek probably starts a new flight when
+   it first moves (`ParsekFlightPostSwitchAutoRecord.EvaluateAutoRecordLaunchDecision`), with no
+   launch site and no link to the base. The owner's ruling (section 1): the built ship is its own
+   new flight and the base joins it as a claimed member, following the existing claimed-member
+   branch kinds (`GroundPartPlaced`, `InventoryTransfer` in `Core/BranchPoint.cs`;
+   `docs/parsek-flight-recorder-design.md`). A decoupler-style split was rejected because a base
+   usually has no live recording at the build and the brancher aborts without one
+   (`Controllers/ParsekFlightSplitBrancher.cs`). An orbital build couples the new ship to the yard
+   (`craftRoot.Couple`) and undocks it on release (`craftRoot.Undock`): if the yard is being
+   recorded, that already reads as a dock and an undock. Rocket parts are an ordinary resource, so
+   routes can already carry them to a base. Open facts for the first test flight: how Parsek
+   detects the build moment without an EL hook; whether a capture-mode ship, briefly active before
+   it couples, starts a recording that carries a stale `FlightDriver.LaunchSiteName` (which would
+   pass the route origin check wrongly); the built ship's recording carries no launch site.
+4. Colony mods. Pin MKS and Pathfinder on a test install and fly a base-building run with a route
+   delivering to it. Expected limits: MKS production, its planetary logistics and its route system
+   (WOLF) live in its own save data and catch up when a base loads, so they roll back on a rewind
+   like other mod data (a user guide line); Konstruction welding needs one flight to see how the
+   replay draws the merged ship. Kerbal Colonies colonies are Kerbal Konstructs scenery, not
+   vessels: a route delivers only to a vessel, so they stay outside routes unless the owner wants
+   otherwise. Kerbal Planetary Base Systems (part mod list, rank 7) pairs with this install.
+5. Kerbal Konstructs facilities. The hangar stores a ship by taking it out of the game
+   (`FlightGlobals.RemoveVessel`, no `Die`) and saving it inside Kerbal Konstructs, then rolls it
+   out as the same ship (`Hangar.StoreVessel` / `RollOutVessel`). Parsek sees a ship vanish without
+   being destroyed. Not supported unless players ask (section 1). Research and business buildings
+   pay under the mod's own reason, which Parsek already books once; merchant buying and selling is
+   spending Parsek does not book.
+6. Ground Construction. Same questions as rank 3, through its own kit containers. Only if a 1.12.5
+   build exists.
+7. 3D printing. Pin one on the test install of rank 4 and check printed parts in inventories and
+   EVA construction with them.
+
+## 5. Already supported or left out
+
+| Mod or feature | CKAN downloads | Decision |
+| --- | --- | --- |
+| Making History launch sites | DLC, not on CKAN | Supported: site names, parked-ship put-away, lanes MC-4, PADG-1, LF-1, LF-2. |
+| Stock base building (EVA construction, inventories, Breaking Ground deployables) | stock | Supported: recorded on flights; any base vessel can be a route stop. |
+| VesselMover (move or spawn a ship anywhere) | 0.25M + 0.04M (Continued + original) | Not supported (owner, 2026-12-16): its moves and free spawns break Parsek's timeline, and probably multiplayer too. Later: detect it and turn it off, or show a message. A README line until then. |
+| HyperEdit | almost none on CKAN | A cheat; same answer as VesselMover. |
+| Kerbal Planetary Base Systems | 0.95M | On the part mod list (rank 7), with the depot work. |
+| Modular Launch Pads | 0.48M | Part mod (launch towers and clamps); belongs on the part mod list, expected to work. |
+| Kerbal Construction Time | 0.23M (+0.58M with RP-1) | Note only: a career mod that changes when ships launch and keeps its build queue in its own save data; goes with the career mod tests (todo T43). With RP-1 it is out, as on the part mod list. |
+| Real Launch Sites, Launch Sites Appended | 0.03M / 0.02M | Site packs for Kerbal Konstructs or KSC Switcher; covered by ranks 1 and 2. |
+
+## 6. Overlap with the other lists
+
+- Planet pack list (`docs/dev/plans/planet-mod-support-priority.md`), Real Solar System with KSC
+  Switcher: the KSC position fix of rank 2 here is the launch-site half of that row; test them on
+  one install. That list left Kerbal Konstructs to this one.
+- Part mod list (`docs/dev/plans/part-mod-support-priority.md`), rank 7 Kerbal Planetary Base
+  Systems: base modules for depots; it pairs with rank 4 here on one colony test install.
+- Multiplayer (Space Race): its four KSC sites are Parsek's own, and a race refuses installs where
+  a mod moved the KSC (owner ruling in section 1). Reading site positions from the game (ranks 1
+  and 2) helps both.
+
+## 7. Suggested first step when this resumes
+
+The two small fixes (every registered site for the put-away and pad rules, the KSC position from
+the game) plus one test install with Kerbal Konstructs, KerbinSide Remastered and Simple
+Construction, flying three lanes: a launch from a mod pad parked back on it, a route from a mod
+site, and a build at a base followed by a rewind. One small code PR and one PC turn. Each mod then
+lands as: the fixes, the mod pinned on a test install (`harness/provision/pins.toml`), and a row in
+the README's Supported Mods table.
+
+## 8. How popularity was measured
+
+CKAN's own download totals for 3,902 mods, read 2026-12-16 from
+https://github.com/KSP-CKAN/CKAN-meta/blob/master/download_counts.json . They are lifetime totals,
+so older mods rank higher than their current use. KSC Switcher, Konstruction and the USI core count
+every install of the packs that need them (Real Solar System, MKS), and installs from SpaceDock,
+CurseForge or GitHub are not counted.
+
+Sources for the mod facts: Kerbal Konstructs source (https://github.com/GER-Space/Kerbal-Konstructs:
+`src/Core/LaunchSites/LaunchSite.cs`, `LaunchSiteManager.cs`, `src/Facilities/Hangar/Hangar.cs`),
+Extraplanetary Launchpads source (https://github.com/taniwha/Extraplanetary-Launchpads,
+`Source/BuildControl.cs`), Simple Construction (https://spacedock.info/mod/59), Kerbal Colonies
+(https://spacedock.info/mod/3896), Ground Construction (https://spacedock.info/mod/1123), KSC
+Switcher (https://github.com/KSP-RO/KSCSwitcher), and the Kerbal Konstructs and MKS forum threads.

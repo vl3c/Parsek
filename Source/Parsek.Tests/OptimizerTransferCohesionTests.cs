@@ -72,7 +72,7 @@ namespace Parsek.Tests
             string path = PrecPath(fixture, recordingId);
             Assert.True(File.Exists(path), $"committed fixture sidecar must exist at {path}");
 
-            ConfigNode node = ConfigNode.Load(path);
+            ConfigNode node = FixtureCorpus.LoadTextNode(path);
             Assert.NotNull(node);
 
             var rec = new Recording { RecordingId = recordingId };
@@ -90,7 +90,7 @@ namespace Parsek.Tests
             var recs = new List<Recording>();
             foreach (string f in Directory.GetFiles(dir, "*.prec.txt").OrderBy(x => x, StringComparer.Ordinal))
             {
-                ConfigNode node = ConfigNode.Load(f);
+                ConfigNode node = FixtureCorpus.LoadTextNode(f);
                 if (node == null) continue;
                 var rec = new Recording
                 {
@@ -530,7 +530,7 @@ namespace Parsek.Tests
             foreach (string precTxt in Directory.GetFiles(savesRoot, "*.prec.txt", SearchOption.AllDirectories))
             {
                 ConfigNode node;
-                try { node = ConfigNode.Load(precTxt); }
+                try { node = FixtureCorpus.LoadTextNode(precTxt); }
                 catch { continue; }
                 if (node == null) continue;
 

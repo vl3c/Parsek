@@ -9,7 +9,10 @@ namespace Parsek
     /// Implements the relative-state time jump: a discrete UT skip that preserves
     /// the spatial configuration of all vessels in the physics bubble.
     /// Nothing moves. Orbital epochs are adjusted so Keplerian propagation at the
-    /// new UT produces the same position.
+    /// new UT produces the same position. In a rotating reference frame "same" is the
+    /// frame the whole bubble lives in (<see cref="DecideBubbleKeepsOrbits"/>): a bubble of
+    /// vessels on orbits clear of their body keeps its orbits and the body turns under it; a
+    /// bubble holding anything tied to the ground keeps its place over the ground.
     /// </summary>
     internal static partial class TimeJumpManager
     {
@@ -249,7 +252,8 @@ namespace Parsek
         /// <see cref="GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(Recording, bool, RecordingTree, bool)"/>
         /// gate as any other completion.
         /// </summary>
-        internal static void ExecuteJump(double targetUT)
+        internal static void ExecuteJump(
+            double targetUT, FlightRecorder recorder = null, BackgroundRecorder background = null)
         {
             // Stop time warp before jumping — SetUniversalTime during warp can cause desync
             if (TimeWarp.CurrentRateIndex > 0)
@@ -274,10 +278,12 @@ namespace Parsek
                 ? FlightGlobals.VesselsLoaded.Count
                 : 0;
 
+            CelestialBody rotatingBody = ReadRotatingFrameBody();
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Time jump initiated: T0={0:F1} target={1:F1} delta={2:F1}s objects={3}",
-                    t0, targetUT, jumpDelta, objectCount));
+                    "Time jump initiated: T0={0:F1} target={1:F1} delta={2:F1}s objects={3} {4}",
+                    t0, targetUT, jumpDelta, objectCount,
+                    FormatRotatingFrameFields(rotatingBody, jumpDelta)));
 
             isTimeJumpLaunchAutoRecordInProgress = true;
             try
@@ -290,8 +296,22 @@ namespace Parsek
 
                 // Step 1: Capture state vectors for all loaded vessels BEFORE changing UT.
                 // If UT is set first, KSP's orbit propagation runs at the new UT with old epochs,
-                // moving vessels before we can freeze them.
-                var capturedStates = CaptureOrbitalStates();
+                // moving vessels before we can freeze them. In a rotating frame a bubble whose
+                // every vessel is on an orbit clear of its body is packed first
+                // (DecideBubbleKeepsOrbits): a world state in physics is fixed to the turning
+                // ground, so physics would rebuild each orbit turned by the body's rotation over
+                // the jump. A bubble holding anything tied to the ground keeps its place there.
+                var capturedStates = CaptureOrbitalStates(rotatingBody, out EpochShiftFrameOutcome frame);
+                bool unpackHeld = ShouldHoldUnpackAfterEpochShift(frame.BubbleKeepsOrbits, frame.PackedCaptured);
+                if (unpackHeld)
+                {
+                    OrbitPhysicsManager.HoldVesselUnpack(EpochShiftRotatingFrameUnpackHoldFixedUpdates);
+                    ParsekLog.Info(Tag,
+                        string.Format(ic,
+                            "Epoch shift: bubble kept on its orbits in the rotating frame of {0}: {1} vessel(s) packed for it, {2} on rails in all; unpack held {3} fixed updates",
+                            rotatingBody.bodyName, frame.PackedForFrame, frame.PackedCaptured,
+                            EpochShiftRotatingFrameUnpackHoldFixedUpdates));
+                }
 
                 // Step 2: Set game clock to target UT
                 Planetarium.SetUniversalTime(targetUT);
@@ -309,6 +329,10 @@ namespace Parsek
                 // Step 3: Epoch-shift all captured vessel orbits.
                 // Recompute orbital elements at the new epoch from the pre-jump state vectors.
                 ApplyEpochShifts(capturedStates, targetUT);
+
+                // Step 3b: under the hold, stock places the packed vessels from their shifted
+                // orbits; the recorders' open orbit segments still carry the pre-shift orbits.
+                RecaptureRecordersAfterEpochShift(capturedStates, unpackHeld, recorder, background, targetUT);
 
                 // Step 4: Game actions recalculation. After UT has changed, replay the
                 // committed ledger through the target UT and patch KSP state so
@@ -485,23 +509,43 @@ namespace Parsek
         /// <summary>
         /// Captures orbital state vectors (position, velocity, body, meanAnomaly) for all
         /// loaded vessels that are in orbital flight. Surface vessels are skipped (surface-fixed
-        /// coords are UT-independent). Atmospheric vessels emit a warning.
+        /// coords are UT-independent). Atmospheric vessels emit a warning. In a rotating frame
+        /// the bubble rule (<see cref="DecideBubbleKeepsOrbits"/>) runs first over every loaded
+        /// vessel; when the bubble keeps its orbits, each vessel in physics is packed before its
+        /// state is read.
         /// </summary>
-        private static List<(Vessel v, Vector3d pos, Vector3d vel, CelestialBody body, double oldMeanAnomaly)> CaptureOrbitalStates()
+        private static List<(Vessel v, Vector3d pos, Vector3d vel, CelestialBody body, double oldMeanAnomaly)> CaptureOrbitalStates(
+            CelestialBody rotatingBody, out EpochShiftFrameOutcome outcome)
         {
+            outcome = default(EpochShiftFrameOutcome);
             var capturedStates = new List<(Vessel v, Vector3d pos, Vector3d vel, CelestialBody body, double oldMeanAnomaly)>();
             if (FlightGlobals.VesselsLoaded == null) return capturedStates;
 
-            foreach (Vessel v in FlightGlobals.VesselsLoaded)
+            // Copy first: GoOnRails callbacks could mutate VesselsLoaded.
+            var loaded = new List<Vessel>();
+            var facts = new List<EpochShiftVesselFacts>();
+            foreach (Vessel v in new List<Vessel>(FlightGlobals.VesselsLoaded))
             {
                 if (v == null || v.orbit == null) continue;
                 if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                loaded.Add(v);
+                facts.Add(ReadEpochShiftFacts(v));
+            }
 
-                // Surface vessels: no epoch shift needed (surface-fixed coords are UT-independent)
-                if (v.situation == Vessel.Situations.LANDED ||
-                    v.situation == Vessel.Situations.SPLASHED ||
-                    v.situation == Vessel.Situations.PRELAUNCH)
+            bool rotatingFrameActive = rotatingBody != null;
+            outcome.BubbleKeepsOrbits = DecideBubbleKeepsOrbits(rotatingFrameActive, facts, out outcome.GroundTied);
+            if (rotatingFrameActive)
+            {
+                ParsekLog.Info(Tag, FormatEpochShiftFrameDecision(
+                    rotatingBody.bodyName, loaded.Count, outcome.GroundTied, outcome.BubbleKeepsOrbits));
+            }
+
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                Vessel v = loaded[i];
+                if (facts[i].OnSurface)
                 {
+                    // Surface vessels: no epoch shift needed (surface-fixed coords are UT-independent)
                     ParsekLog.Verbose(Tag,
                         string.Format(ic,
                             "Epoch shift skipped (surface): pid={0} name={1} situation={2}",
@@ -519,13 +563,60 @@ namespace Parsek
                             Recording.ResolveLocalizedName(v.vesselName)));
                 }
 
+                EpochShiftFrameVerdict frameVerdict = DecideEpochShiftFrame(
+                    rotatingFrameActive, outcome.BubbleKeepsOrbits, facts[i]);
+                if (frameVerdict == EpochShiftFrameVerdict.PackForRotatingFrame)
+                    PackForRotatingFrame(v, ref outcome);
+
                 capturedStates.Add((v, v.orbit.pos, v.orbit.vel, v.orbit.referenceBody, v.orbit.meanAnomalyAtEpoch));
+                if (v.packed)
+                    outcome.PackedCaptured++;
+                ParsekLog.Verbose(Tag,
+                    string.Format(ic,
+                        "Epoch shift capture: pid={0} packed={1} frame={2} pe={3:F0} inc={4:F4} lan={5:F4} argPe={6:F4} ecc={7:F5} sma={8:F1}",
+                        v.persistentId, v.packed, frameVerdict, facts[i].PeriapsisAltitude, v.orbit.inclination,
+                        v.orbit.LAN, v.orbit.argumentOfPeriapsis, v.orbit.eccentricity, v.orbit.semiMajorAxis));
             }
 
             ParsekLog.Verbose(Tag,
-                string.Format(ic, "CaptureOrbitalStates: captured {0} orbital vessel state(s)",
-                    capturedStates.Count));
+                string.Format(ic, "CaptureOrbitalStates: captured {0} orbital vessel state(s), {1} on rails",
+                    capturedStates.Count, outcome.PackedCaptured));
             return capturedStates;
+        }
+
+        /// <summary>Puts one vessel on rails for the rotating frame (<see cref="EpochShiftFrameVerdict.PackForRotatingFrame"/>).</summary>
+        private static void PackForRotatingFrame(Vessel v, ref EpochShiftFrameOutcome outcome)
+        {
+            try
+            {
+                v.GoOnRails();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "Epoch shift: GoOnRails failed pid={0} name={1} error={2}",
+                        v.persistentId, Recording.ResolveLocalizedName(v.vesselName), ex.Message));
+            }
+            if (v.packed)
+            {
+                outcome.PackedForFrame++;
+                v.IgnoreGForces(ForwardJumpIgnoreGForceFrames);
+                v.IgnoreSpeed(ForwardJumpIgnoreGForceFrames);
+            }
+            else
+            {
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "Epoch shift: pid={0} name={1} stayed in physics; its orbit turns with the body",
+                        v.persistentId, Recording.ResolveLocalizedName(v.vesselName)));
+            }
+            ParsekLog.Info(Tag,
+                string.Format(ic,
+                    "Epoch shift: rotating frame, pid={0} name={1} situation={2} alt={3:F0}m packed={4} " +
+                    "(kept on its orbit, not on the ground)",
+                    v.persistentId, Recording.ResolveLocalizedName(v.vesselName), v.situation,
+                    v.altitude, v.packed));
         }
 
         /// <summary>

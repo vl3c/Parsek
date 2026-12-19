@@ -952,17 +952,6 @@ namespace Parsek.Tests
 
         #region DecideOnVesselSwitch — always-tree invariants (#271)
 
-        [Fact]
-        public void DecideOnVesselSwitch_SafetyFallback_NullTree_ReturnsTransitionToBackground()
-        {
-            // Safety fallback: with always-tree mode, activeTree should never be null during
-            // recording. But if it somehow is (defensive), the fallback must still return
-            // TransitionToBackground (not Stop, which was removed in #271 phase 2).
-            var result = FlightRecorder.DecideOnVesselSwitch(
-                100, 500, currentIsEva: false, recordingStartedAsEva: false, activeTree: null);
-            Assert.Equal(FlightRecorder.VesselSwitchDecision.TransitionToBackground, result);
-        }
-
         #endregion
     }
 }

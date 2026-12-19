@@ -73,6 +73,19 @@ namespace Parsek
             internal const double FullFidelityRangeMeters = 10000.0;
 
             internal const double LoopFullFidelityMeters = FullFidelityRangeMeters;
+
+            /// <summary>
+            /// How far out a ghost counts as "around us" (owner words 2026-12-16; G.7 "Near
+            /// ghosts keep their fire" in docs/dev/design-part-ghost-parity.md): the reach of the
+            /// full reentry fire from the flight camera, and the range inside which a few ghosts
+            /// stay drawn between <see cref="WarpThresholds.GhostHide"/> and
+            /// <see cref="WarpThresholds.NearGhostHide"/>. The physics bubble, proposed and not
+            /// yet measured: lane GFR-1 times the fire with trial reaches from 350 m to this one
+            /// (<see cref="GhostAeroFxRenderer.FullFireReachOverrideForTesting"/>), and the
+            /// largest affordable one goes here. Nothing else states the number.
+            /// </summary>
+            internal const double NearGhostRangeMeters = PhysicsBubbleMeters;
+
             internal const double LoopSimplifiedMeters = 50000.0;
 
             /// <summary>
@@ -87,22 +100,12 @@ namespace Parsek
             // Keep the watch camera available through typical ascent/coast ghosts
             // without letting it stay latched to whole-orbit distant playback.
             internal const float DefaultWatchCameraCutoffKm = 300f;
-            internal const double AirlessWatchHorizonLockAltitudeMeters = 50000.0;
 
             internal static float GetWatchCameraCutoffKm()
                 => DefaultWatchCameraCutoffKm;
 
             internal static double GetWatchCameraCutoffMeters()
                 => GetWatchCameraCutoffKm() * 1000.0;
-
-            internal static bool ShouldAutoHorizonLock(
-                bool hasAtmosphere, double atmosphereDepth, double altitudeMeters)
-            {
-                double threshold = hasAtmosphere
-                    ? atmosphereDepth
-                    : AirlessWatchHorizonLockAltitudeMeters;
-                return altitudeMeters < threshold;
-            }
 
             /// <summary>
             /// The ghost terrain floor inside the physics bubble: a ghost origin is kept at
@@ -301,6 +304,16 @@ namespace Parsek
         internal const double HiddenGhostEventPrewarmLookaheadSeconds = 2.0;
 
         /// <summary>
+        /// Real seconds a ghost whose model the warp exemption kept loaded past the visual
+        /// range (<see cref="GhostPlaybackLogic.ShouldExemptFromZoneHide"/>) stays loaded,
+        /// hidden, once the exemption stops applying (warp back at 1x), instead of being
+        /// unloaded at once and rebuilt at the next warp. The held model is no more than
+        /// the warp itself kept loaded, so it raises no peak; a stretch at 1x longer than
+        /// this unloads it as before.
+        /// </summary>
+        internal const double WarpExemptGhostKeepLoadedSeconds = 300.0;
+
+        /// <summary>
         /// Initial post-activation window during which ghost visible frames
         /// may be clamped to avoid spawn-time pop. Keep this tight: wider
         /// clamping can fight chain rendering at optimizer splits.
@@ -419,8 +432,8 @@ namespace Parsek
         /// Warp level above which a ghost's steady effects stop: engine flames and smoke, RCS
         /// jets, the reentry fire and glow, engine sound. Infinite: they show at every warp
         /// the ghost is drawn at (owner ruling 2026-12-02). An effect costs the same per real
-        /// frame at any warp, and above <see cref="GhostHide"/> only a watched or parked ghost
-        /// is drawn at all.
+        /// frame at any warp, and above <see cref="GhostHide"/> only a watched ghost, a parked
+        /// one and, up to <see cref="NearGhostHide"/>, a few near ones are drawn at all.
         /// </summary>
         internal const float SteadyFxSuppress = float.PositiveInfinity;
 
@@ -429,6 +442,17 @@ namespace Parsek
         /// last level where ghost meshes update often enough to be useful).
         /// </summary>
         internal const float GhostHide = 50f;
+
+        /// <summary>
+        /// Warp level up to which the moving ghosts within
+        /// <see cref="DistanceThresholds.GhostFlight.NearGhostRangeMeters"/> stay drawn past
+        /// <see cref="GhostHide"/> when they are at most <see cref="NearGhostKeepLimit"/>
+        /// (owner words 2026-12-16: "up to 100x if there are up to 3").
+        /// </summary>
+        internal const float NearGhostHide = 100f;
+
+        /// <summary>The most near ghosts that stay drawn above <see cref="GhostHide"/>.</summary>
+        internal const int NearGhostKeepLimit = 3;
     }
 
     /// <summary>

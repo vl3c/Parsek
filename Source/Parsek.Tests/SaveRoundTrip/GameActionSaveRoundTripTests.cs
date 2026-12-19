@@ -32,7 +32,7 @@ namespace Parsek.Tests.SaveRoundTrip
         private static readonly string[] Header =
         {
             "ActionId", "UT", "Type", "RecordingId", "Sequence", "CaptureSequence", "CapturedUT",
-            "ConversionCause", "IncomeReason", "InsideReputationSeed", "ParsekAuthored",
+            "ConversionCause", "IncomeReason", "InsideReputationSeed", "ParsekAuthored", "TakeoverId",
         };
 
         /// <summary>Recalculation-walk outputs and in-memory dedup flags; never written by design.</summary>
@@ -111,9 +111,9 @@ namespace Parsek.Tests.SaveRoundTrip
                 "SetupCost", "SetupScienceCost", "SetupReputationCost",
             },
             [GameActionType.StrategyDeactivate] = new[] { "StrategyId" },
-            [GameActionType.FundsInitial] = new[] { "InitialFunds", "InitialFundsConfirmedZero" },
-            [GameActionType.ScienceInitial] = new[] { "InitialScience" },
-            [GameActionType.ReputationInitial] = new[] { "InitialReputation", "SeedPendingRecordingIds", "SeedCaptureUT" },
+            [GameActionType.FundsInitial] = new[] { "InitialFunds", "InitialFundsConfirmedZero", "ParsekStartUT" },
+            [GameActionType.ScienceInitial] = new[] { "InitialScience", "ParsekStartUT" },
+            [GameActionType.ReputationInitial] = new[] { "InitialReputation", "SeedPendingRecordingIds", "SeedCaptureUT", "ParsekStartUT" },
         };
 
         public static IEnumerable<object[]> RowTypes() =>

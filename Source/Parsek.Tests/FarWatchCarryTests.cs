@@ -508,10 +508,91 @@ namespace Parsek.Tests
             Assert.Contains("droneFrameHoldStartFrame = stockMode;", hook);
             Assert.Contains("holdStartCarryPending = stockMode != startHeld;", hook);
             Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(running, watching, isDrone, watchMode, freeNearGround, out held)", hook);
-            Assert.Contains("FarWatchCameraCarry.IsNearGroundForFree(v.radarAltitude, freeNearGround)", hook);
+            Assert.Contains("FarWatchCameraCarry.IsNearGroundForFree(heightM, freeNearGround)", hook);
+            Assert.DoesNotContain("radarAltitude", hook);
+            Assert.Contains("FarWatchCameraCarry.HeightForFree(drone.radarAltitude, ghost.lastInterpolatedAltitude, maxTerrain)",
+                FarWatchSource.Body(ctl, "private double ReadHeightForFree("));
             Assert.Contains("holdStartCarryPending = true;", hook);
             Assert.Contains("if (!isDrone)\n                return stockMode;", hook.Replace("\r\n", "\n"));
             Assert.Contains("return stockMode;", hook);
+        }
+
+        // catches: the star-fixed frame dropped and taken again every frame on the way out of
+        // Kerbin's SOI (V's Steam rewatch 2026-12-15: the drone's radar altitude read -244564,
+        // 119770, -19994, ... m at 20,000x and up, and the view jumped with each flip).
+        [Theory]
+        [InlineData(-244564.0, 80000000.0, 6768.0, false)]
+        [InlineData(119770.0, 80000000.0, 6768.0, false)]
+        [InlineData(1500.0, 1500.0, 6768.0, true)]
+        [InlineData(1500.0, 7500.0, 6768.0, true)]
+        [InlineData(1500.0, 9300.0, 6768.0, false)]
+        [InlineData(1500.0, 0.0, 0.0, true)]
+        [InlineData(1500.0, double.NaN, 6768.0, true)]
+        public void FreeNearGround_AHighGhostIsNeverNearTheGround_WhateverTheRadarReads(
+            double radar, double ghostAlt, double maxTerrain, bool near)
+        {
+            double h = FarWatchCameraCarry.HeightForFree(radar, ghostAlt, maxTerrain);
+            Assert.Equal(near, FarWatchCameraCarry.IsNearGroundForFree(h, false));
+            Assert.Equal(near, FarWatchCameraCarry.IsNearGroundForFree(h, true));
+        }
+
+        // catches: a mode ease cut short part way, so the camera stayed between two views (V's
+        // Steam rewatch 2026-12-15: at a segment handoff the Horizon view stopped at -17 deg, and
+        // a click on the F jump's window ended an ease). The next segment goes on with the ease;
+        // only a turn of the camera ends it.
+        [Fact]
+        public void ModeEase_GoesOnOverASegmentHandoff_AndOnlyAPlayersTurnEndsIt()
+        {
+            foreach (string[] site in new[]
+            {
+                new[] { "FarWatchController.CameraCarry.cs", "private void TickModeEase()", "modeEaseTarget" },
+                new[] { "WatchModeController.CameraFrame.cs", "private void TickNearModeEase()", "nearModeEaseTarget" },
+            })
+            {
+                string tick = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", site[0])), site[1]);
+                Assert.Contains("stop = cam.Target != " + site[2] + " ? \"retarget\" : \"moved\";", tick);
+                Assert.Contains(site[2] + " = cam.Target;", tick);
+                Assert.Contains("WatchCameraInput.IsPlayerTurning()", tick);
+                Assert.DoesNotContain("IsPlayerTurningOrZooming", tick);
+            }
+            // The transfer's exit and re-target both end a near ease, so it is taken out before the
+            // exit and put back after the re-target, before the mode's view is remembered.
+            string transfer = FarWatchSource.Body(
+                FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")),
+                "internal bool TransferWatchToNextSegment(");
+            int last = -1;
+            foreach (string step in new[]
+            {
+                "= TakeModeEaseForTransfer();", "ExitWatchMode(skipCameraRestore: true);",
+                "TryApplySwitchedWatchCameraState(", "ResumeModeEaseAfterTransfer(easeCarry);",
+                "RememberCurrentWatchCameraState();",
+            })
+            {
+                int at = transfer.IndexOf(step, System.StringComparison.Ordinal);
+                Assert.True(at > last, step);
+                last = at;
+            }
+            string input = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchCameraInput.cs"));
+            string turning = FarWatchSource.Body(input, "internal static bool IsPlayerTurning()");
+            Assert.DoesNotContain("GetMouseButton(0)", turning);
+            Assert.DoesNotContain("ScrollWheel", turning);
+            Assert.Contains("CameraMouseLook.MouseLocked", turning);
+        }
+
+        // catches: the zoom lost at a map exit (stock sets its 30 m start distance).
+        [Theory]
+        [InlineData(30.0, 47.6f, true)]
+        [InlineData(30.0, 30.0f, false)]
+        [InlineData(double.NaN, 47.6f, true)]
+        [InlineData(30.0, 0f, false)]
+        [InlineData(30.0, float.NaN, false)]
+        public void MapExit_RestoresTheZoomFromBeforeTheMap(double stock, float before, bool expected)
+        {
+            Assert.Equal(expected, WatchModeController.ShouldRestoreZoomAfterMap(stock, before));
+            string track = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")),
+                "private void TrackWatchMapViewCamera()");
+            Assert.True(track.IndexOf("RestoreZoomAfterMap(cam, live,", System.StringComparison.Ordinal)
+                < track.IndexOf("lastFlightViewCameraState = state;", System.StringComparison.Ordinal));
         }
 
         // catches: the near watch showing one frame for both modes (V 2026-12-13: "all this
@@ -544,62 +625,51 @@ namespace Parsek.Tests
             Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, currentCameraMode, nearFreeNearGround, out held);", frame);
 
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
-            Assert.Contains("PlaceNearWatchViewAfterModeChange(toggleRemembered, hasViewOffset, viewOffset, \"toggle\");", watch);
-            Assert.Contains("PlaceNearWatchViewAfterModeChange(autoRemembered, autoHasViewOffset, autoViewOffset, \"auto-mode\");", watch);
-            Assert.Contains("UpdateHorizonProxy(state);\n            TickNearWatchFrameCarry();", watch.Replace("\r\n", "\n"));
+            Assert.Contains("PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? \"toggle\" : \"orbit\");", watch);
+            Assert.Contains("UpdateHorizonProxy(state);\n            TickNearWatchFrameCarry();\n            TickNearModeEase();", watch.Replace("\r\n", "\n"));
         }
 
-        // catches: HorizonLocked in a far watch facing a fixed bearing while the ghost turns (V,
-        // 2026-12-13: "free and horizon are the same orientation type now"). A turn of the travel
-        // bearing by d must turn the camera's view by d about the local up, in the same sense:
-        // checked against stock's own heading through TryDecomposeOffset in the surface-north
-        // frame (identity here: north +z, up +y, east +x).
-        [Theory]
-        [InlineData(10f, 30f, 0.3f)]
-        [InlineData(-40f, 170f, -0.2f)]
-        [InlineData(175f, -175f, 0.6f)]
-        public void TravelHeading_TurnsTheViewWithTheDirectionOfTravel(float bearingBefore, float bearingAfter, float pitch)
-        {
-            Assert.True(FarWatchCameraCarry.TryHorizonBearingDeg(YawDir(bearingBefore), out float b0));
-            Assert.True(FarWatchCameraCarry.TryHorizonBearingDeg(YawDir(bearingAfter), out float b1));
-            Close(bearingBefore, b0, 3);
-            // A camera behind-left of the ship, looked through stock's heading.
-            Vector3 offset = new Vector3(-0.6f, (float)System.Math.Sin(pitch), -0.5f);
-            Assert.True(FarWatchCameraCarry.TryDecomposeOffset(Quaternion.identity, offset, out _, out float hdg, out _));
-            float hdgAfter = FarWatchCameraCarry.FollowTravelHeadingRad(hdg, b0, b1);
-            // The same camera offset turned with the travel direction.
-            float turn = (bearingAfter - bearingBefore) * (float)System.Math.PI / 180f;
-            Quaternion yaw = new Quaternion(0f, (float)System.Math.Sin(turn / 2f), 0f, (float)System.Math.Cos(turn / 2f));
-            Assert.True(FarWatchCameraCarry.TryDecomposeOffset(Quaternion.identity, yaw * offset, out _, out float want, out _));
-            Close(0f, (float)System.Math.IEEERemainder(hdgAfter - want, 2.0 * System.Math.PI), 4);
-            Assert.False(FarWatchCameraCarry.TryHorizonBearingDeg(new Vector3(0f, 1f, 0f), out _));
-        }
-
-        private static Vector3 YawDir(float bearingDeg)
-        {
-            double a = bearingDeg * System.Math.PI / 180.0;
-            return new Vector3((float)System.Math.Sin(a), 0.2f, (float)System.Math.Cos(a));
-        }
-
+        // catches: the held far watch's camera turning by itself between set points (V's Steam
+        // rewatch 2026-12-14: the HorizonLocked heading followed the ghost's direction of travel
+        // and stepped about once a second during the ascent). Nothing in the camera tick writes
+        // the heading; the still check runs after the view sample and every Parsek write is a
+        // set point.
         [Fact]
-        public void TravelHeading_RunsOnlyInHorizonLocked_AndVKeepsItRelativeToTravel()
+        public void HeldCamera_HasNoHeadingFollow_AndEveryWriteIsASetPoint()
         {
             string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
-            string tick = FarWatchSource.Body(ctl, "private void TickTravelHeading()");
-            Assert.Contains("host.WatchCameraModeForFarWatch != WatchCameraMode.HorizonLocked", tick);
-            Assert.Contains("cam.Target == travelBearingTarget", tick);
-            // Fable review: the SOI turn writes the heading, and a bearing delta across two
-            // bodies' horizons would flick it.
-            Assert.Contains("|| soiSwingActive", tick);
-            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(before, travelBearingDeg, bearing)", tick);
-            string read = FarWatchSource.Body(ctl, "private bool TryReadTravelBearing(");
-            Assert.Contains("target.name != \"horizonProxy\"", read);
+            Assert.DoesNotContain("TickTravelHeading", ctl);
+            Assert.DoesNotContain("travelBearing", ctl);
             string sample = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
-            Assert.True(sample.IndexOf("TickTravelHeading();", System.StringComparison.Ordinal)
-                < sample.IndexOf("SampleCameraView();", System.StringComparison.Ordinal));
+            Assert.True(sample.IndexOf("SampleCameraView();", System.StringComparison.Ordinal)
+                < sample.IndexOf("TickStillCheck();", System.StringComparison.Ordinal));
             string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
-            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(fromHdg, travelBearingDeg, 0f)", apply);
-            Assert.Contains("FarWatchCameraCarry.FollowTravelHeadingRad(toHdg, 0f, bearingNow)", apply);
+            Assert.Contains("toggleViewLockedHdg = fromHdg;", apply);
+            // The toggle's write, eased or not, is a set point; so is every frame of its ease.
+            Assert.Contains("cam.camHdg = toHdg;\n            }\n            MarkCameraSetPoint();", apply.Replace("\r\n", "\n"));
+            string ease = FarWatchSource.Body(ctl, "private void TickModeEase()");
+            Assert.Contains("cam.camHdg = h;\n            MarkCameraSetPoint();", ease.Replace("\r\n", "\n"));
+            string write = FarWatchSource.Body(ctl, "private bool TryWriteCarriedView(");
+            Assert.Contains("MarkCameraSetPoint();", write);
+            string still = FarWatchSource.Body(ctl, "private void TickStillCheck()");
+            Assert.Contains("FarWatchCameraCarry.IsStillCheckSetPoint(stillRefValid, soiSwingActive,", still);
+            Assert.Contains("holdStartCarryPending, modeEase.Active, frame - playerCameraInputFrame <= 1, frame, cameraSetPointFrame,", still);
+            Assert.Contains("cam.Target != stillRefTarget || mode != stillRefMode", still);
+            string sample2 = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
+            Assert.True(sample2.IndexOf("TickModeEase();", System.StringComparison.Ordinal)
+                < sample2.IndexOf("TickStillCheck();", System.StringComparison.Ordinal));
+        }
+
+        [Theory]
+        [InlineData(0f, 0f, false)]
+        [InlineData(0.9f, -0.9f, false)]
+        [InlineData(-1.1f, 0f, true)]
+        [InlineData(8f, 0.5f, false)]
+        [InlineData(0f, -5.5f, true)]
+        [InlineData(float.NaN, 3f, false)]
+        public void StillDrift_IsMoreThanOneDegree(float dPitch, float dHdg, bool want)
+        {
+            Assert.Equal(want, FarWatchCameraCarry.IsStillDrift(dPitch, dHdg));
         }
 
         // catches: V not bringing back the angles the player set in the other mode.
@@ -628,7 +698,9 @@ namespace Parsek.Tests
         public void ToggleView_IsAppliedAfterTheNearRestore_InTheFarWatch()
         {
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
-            string toggle = FarWatchSource.Body(watch, "internal void ToggleCameraMode()");
+            string press = FarWatchSource.Body(watch, "internal void ToggleCameraMode()");
+            Assert.Contains("ChangeWatchCameraMode(state, nextMode, byPlayer: true);", press);
+            string toggle = FarWatchSource.Body(watch, "private void ChangeWatchCameraMode(");
             int restore = toggle.IndexOf("TryRestoreRememberedWatchCameraState(", System.StringComparison.Ordinal);
             int far = toggle.IndexOf("host.ApplyFarWatchCameraModeToggle(previousMode, nextMode);", System.StringComparison.Ordinal);
             Assert.True(restore >= 0);
@@ -996,21 +1068,11 @@ namespace Parsek.Tests
             string wmc = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")));
             Assert.Contains("internal bool SuppressAutoModeForFarWatch => suppressAutoModeAfterChainTransfer;", wmc);
             string body = FarWatchSource.Body(wmc, "internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)");
-            Assert.Contains("userModeOverride = userOverride; suppressAutoModeAfterChainTransfer = suppressAutoMode;", body);
+            Assert.Contains("userModeOverride = userOverride; suppressAutoModeAfterChainTransfer = suppressAutoMode; watchOrbitFirstReadingKeepsMode = true;", body);
 
             string pf = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs")));
             Assert.Contains("internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;", pf);
             Assert.Contains("=> watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);", pf);
-        }
-
-        // The hold the carry sets keeps the per-frame altitude choice off, as it did in the far watch.
-        [Theory]
-        [InlineData(false, false, true)]
-        [InlineData(false, true, false)]
-        [InlineData(true, false, false)]
-        public void TheCarriedHold_KeepsTheAltitudeChoiceOff(bool userOverride, bool held, bool runs)
-        {
-            Assert.Equal(runs, WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(userOverride, held));
         }
 
         private static int CountOf(string text, string needle)
@@ -1048,6 +1110,7 @@ namespace Parsek.Tests
         [InlineData(WatchEndWarp.ReasonGhostRetired)]
         [InlineData(WatchEndWarp.ReasonLoopUnitLeft)]
         [InlineData(WatchEndWarp.ReasonReFlySuppressed)]
+        [InlineData(WatchEndWarp.ReasonSwitchFailed)]
         [InlineData(WatchEndWarp.ReasonGhostSpawned)]   // owner rulings 2026-12-01 11:25Z / 11:29Z
         public void NearExit_EndOnTheShip_ResetsTo1x(string reason)
         {

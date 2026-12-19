@@ -1,0 +1,4 @@
+This folder is a Parsek pre-installation backup of your save.
+Source save: preparsek-midcareer
+Created: 2026-12-18 12:00
+Do not delete this file if you want Parsek to keep recognizing this folder as a backup.

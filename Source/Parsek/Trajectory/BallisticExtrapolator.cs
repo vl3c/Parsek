@@ -54,6 +54,12 @@ namespace Parsek
         // Seconds in one horizon year: the game's calendar (KSPUtil.dateTimeFormatter.Year)
         // from a live caller; 0 = the stock home body's 426-day year.
         public double calendarSecondsPerYear;
+        // Samples one child sphere-of-influence entry search may spend on one conic;
+        // 0 = BallisticExtrapolator.MaxChildEntrySamples.
+        public int maxChildEntrySamples;
+        // Samples every child-entry search of one Extrapolate run may spend together;
+        // 0 = no total (each search keeps its own per-conic budget).
+        public int maxTotalChildEntrySamples;
 
         public static ExtrapolationLimits Default => new ExtrapolationLimits
         {
@@ -97,11 +103,13 @@ namespace Parsek
         // safety check lets this ending through (Recording.GroundScanEndOrbit).
         public bool endedAtGroundScanEnd;
         // A child sphere-of-influence entry search spent its sample budget
-        // (BallisticExtrapolator.MaxChildEntrySamples) before the event the path then took,
+        // (ExtrapolationLimits.maxChildEntrySamples) before the event the path then took,
         // so an encounter after childEntrySearchStoppedUT may have been missed. A caller that
         // carries an orbit to a given UT refuses a path whose search stopped before that UT.
         public bool childEntrySearchIncomplete;
         public double childEntrySearchStoppedUT;
+        // Distance samples every child-entry search of the run spent together.
+        public int childEntrySamplesSpent;
     }
 
     internal sealed class ExtrapolationBody
@@ -503,7 +511,8 @@ namespace Parsek
                     limits,
                     suppressedImmediateChildEntryBodyName,
                     suppressedImmediateUT,
-                    ref childSearchStoppedUT);
+                    ref childSearchStoppedUT,
+                    ref result.childEntrySamplesSpent);
                 NoteChildEntrySearchStop(ref result, childEntry, childSearchStoppedUT, currentBody.Name);
 
                 if (TryEndAtGroundScanEnd(
@@ -1308,6 +1317,40 @@ namespace Parsek
             };
         }
 
+        /// <summary>
+        /// The other end of <see cref="TwoBodyOrbit.TryCreateFromSegmentStoredFrame"/>: writes an
+        /// orbit whose state vectors were given in the STORED element frame (z = the body's polar
+        /// axis, a point's longitude = body-fixed longitude + <c>rotationAngle(ut)</c>, the
+        /// relation <see cref="TrajectoryMath.BoundaryFrame"/> documents) out as a KSP-native
+        /// segment. No <c>Planetarium.Zup</c> angle is read or added: the stored frame already
+        /// measures the LAN from <c>Planetarium.right</c>, so the elements are time-stable and
+        /// a stock <c>Orbit</c> built from them places the conic where the recorded body-fixed
+        /// samples were. Never feed it states from stock's state frame (those go through
+        /// <see cref="CreateSegment"/>). <c>isPredicted</c> is false and the orbital-frame
+        /// rotation is left at its "no data" default. Pure.
+        /// </summary>
+        internal static OrbitSegment CreateSegmentStoredFrame(
+            TwoBodyOrbit orbit,
+            string bodyName,
+            double startUT,
+            double endUT)
+        {
+            return new OrbitSegment
+            {
+                startUT = startUT,
+                endUT = endUT,
+                inclination = orbit.Inclination * RadToDeg,
+                eccentricity = orbit.Eccentricity,
+                semiMajorAxis = orbit.SemiMajorAxis,
+                longitudeOfAscendingNode = NormalizeAngle(orbit.LongitudeOfAscendingNode) * RadToDeg,
+                argumentOfPeriapsis = orbit.ArgumentOfPeriapsis * RadToDeg,
+                meanAnomalyAtEpoch = orbit.MeanAnomalyAtEpoch,
+                epoch = orbit.Epoch,
+                bodyName = bodyName,
+                isPredicted = false
+            };
+        }
+
         private static EventCandidate ChooseEarliestEvent(
             EventCandidate? localCutoff,
             EventCandidate? childEntry,
@@ -1845,7 +1888,8 @@ namespace Parsek
             ExtrapolationLimits limits,
             string suppressedImmediateChildBodyName,
             double suppressedImmediateUT,
-            ref double searchStoppedUT)
+            ref double searchStoppedUT,
+            ref int samplesSpent)
         {
             if (endUT <= startUT)
                 return null;
@@ -1867,16 +1911,23 @@ namespace Parsek
                     continue;
                 }
 
+                // An entry after the earliest one found so far is never the event taken, so
+                // the later children search only up to it.
+                double candidateEndUT = best.HasValue ? Math.Min(endUT, best.Value.UT) : endUT;
+                if (candidateEndUT <= startUT)
+                    continue;
+
                 EventCandidate? hit = FindSingleChildEntry(
                     orbit,
                     candidate,
                     currentBody.GravitationalParameter,
                     startUT,
-                    endUT,
+                    candidateEndUT,
                     limits,
                     suppressedImmediateChildBodyName,
                     suppressedImmediateUT,
-                    ref searchStoppedUT);
+                    ref searchStoppedUT,
+                    ref samplesSpent);
 
                 if (!hit.HasValue)
                     continue;
@@ -1897,7 +1948,8 @@ namespace Parsek
             ExtrapolationLimits limits,
             string suppressedImmediateChildBodyName,
             double suppressedImmediateUT,
-            ref double searchStoppedUT)
+            ref double searchStoppedUT,
+            ref int samplesSpent)
         {
             bool suppressStart =
                 !double.IsNaN(suppressedImmediateUT)
@@ -1923,8 +1975,10 @@ namespace Parsek
                     parentGravitationalParameter,
                     startUT,
                     endUT,
+                    ResolveChildEntrySampleBudget(limits, samplesSpent),
                     out EventCandidate? bandHit,
-                    ref searchStoppedUT))
+                    ref searchStoppedUT,
+                    ref samplesSpent))
             {
                 return bandHit;
             }
@@ -1939,8 +1993,22 @@ namespace Parsek
                 suppressedImmediateUT);
         }
 
-        // Per child, per conic: the distance samples the radial-band search may spend.
+        // Per child, per conic: the distance samples the radial-band search may spend, unless
+        // the caller's limits name another budget (ExtrapolationLimits.maxChildEntrySamples).
         internal const int MaxChildEntrySamples = 16384;
+
+        /// <summary>
+        /// Pure: the samples the next child-entry search may spend: the per-conic budget
+        /// <paramref name="limits"/> names, no more than what the run's total leaves after
+        /// <paramref name="samplesSpent"/> (never negative).
+        /// </summary>
+        internal static int ResolveChildEntrySampleBudget(ExtrapolationLimits limits, int samplesSpent = 0)
+        {
+            int budget = limits.maxChildEntrySamples > 0 ? limits.maxChildEntrySamples : MaxChildEntrySamples;
+            if (limits.maxTotalChildEntrySamples > 0)
+                budget = Math.Min(budget, Math.Max(0, limits.maxTotalChildEntrySamples - samplesSpent));
+            return budget;
+        }
         private const int ChildEntryMinimumRefineIterations = 60;
 
         /// <summary>
@@ -1951,7 +2019,7 @@ namespace Parsek
         /// no further apart than the time to cross one SOI radius at the largest possible
         /// relative speed, and every local minimum is refined to the closest approach, so a
         /// grazing pass that never puts a sample inside the sphere is still found. Bounded by
-        /// <see cref="MaxChildEntrySamples"/> (logged when spent). Returns false (the caller
+        /// <paramref name="sampleBudget"/> (logged when spent). Returns false (the caller
         /// falls back to the coarse scan) when the band cannot be built.
         /// </summary>
         private static bool TryFindChildEntryInRadialBand(
@@ -1960,8 +2028,10 @@ namespace Parsek
             double parentGravitationalParameter,
             double startUT,
             double endUT,
+            int sampleBudget,
             out EventCandidate? hit,
-            ref double searchStoppedUT)
+            ref double searchStoppedUT,
+            ref int samplesSpent)
         {
             hit = null;
             double soi = childBody.SphereOfInfluence;
@@ -2023,9 +2093,11 @@ namespace Parsek
                 meanAnomalyWindows.Clear();
                 int fullSamples = 0;
                 bool found = TrySearchChildEntryWindow(
-                    orbit, childBody, startUT, endUT, maxStep, ref fullSamples, out hit);
-                if (!found && fullSamples >= MaxChildEntrySamples)
-                    searchStoppedUT = EarliestKnownUT(searchStoppedUT, startUT);
+                    orbit, childBody, startUT, endUT, maxStep, sampleBudget, ref fullSamples, out hit,
+                    out double fullSearchedToUT);
+                samplesSpent += fullSamples;
+                if (!found && fullSearchedToUT < endUT)
+                    searchStoppedUT = EarliestKnownUT(searchStoppedUT, fullSearchedToUT);
                 ParsekLog.Verbose(LogTag, string.Format(
                     CultureInfo.InvariantCulture,
                     "Child entry search (conic inside band): child={0} found={1} samples={2} step={3:F1}s",
@@ -2068,9 +2140,12 @@ namespace Parsek
                             clippedStart,
                             clippedEnd,
                             maxStep,
+                            sampleBudget,
                             ref samplesUsed,
-                            out EventCandidate? windowHit))
+                            out EventCandidate? windowHit,
+                            out double windowSearchedToUT))
                     {
+                        samplesSpent += samplesUsed;
                         hit = windowHit;
                         ParsekLog.Verbose(LogTag, string.Format(
                             CultureInfo.InvariantCulture,
@@ -2085,10 +2160,12 @@ namespace Parsek
                         return true;
                     }
 
-                    if (samplesUsed >= MaxChildEntrySamples)
+                    if (samplesUsed >= sampleBudget)
                     {
-                        // The window the budget ran out in may be only partly searched.
-                        searchStoppedUT = EarliestKnownUT(searchStoppedUT, clippedStart);
+                        // The window the budget ran out in may be only partly searched: the
+                        // search is complete up to the UT its samples settled.
+                        samplesSpent += samplesUsed;
+                        searchStoppedUT = EarliestKnownUT(searchStoppedUT, windowSearchedToUT);
                         ParsekLog.Verbose(LogTag, string.Format(
                             CultureInfo.InvariantCulture,
                             "Child entry search budget spent: child={0} windows={1} samples={2} reachedUT={3:F3} " +
@@ -2096,7 +2173,7 @@ namespace Parsek
                             childBody.Name,
                             windowsSearched,
                             samplesUsed,
-                            clippedEnd,
+                            windowSearchedToUT,
                             endUT,
                             maxStep));
                         return true;
@@ -2108,6 +2185,7 @@ namespace Parsek
                 cycleBase += twoPi;
             }
 
+            samplesSpent += samplesUsed;
             return true;
         }
 
@@ -2202,7 +2280,9 @@ namespace Parsek
         /// One band window: the distance is sampled at most <paramref name="maxStep"/> apart;
         /// a sample inside the sphere brackets the entry, and a local minimum outside it is
         /// refined (golden section) to the closest approach, whose bracket holds the entry
-        /// when the approach dips inside.
+        /// when the approach dips inside. <paramref name="searchedToUT"/> is the UT up to which
+        /// the window is settled: its end, or, when the budget runs out first, the sample before
+        /// the last one (a minimum at the last sample needs the next one to be seen).
         /// </summary>
         private static bool TrySearchChildEntryWindow(
             TwoBodyOrbit orbit,
@@ -2210,10 +2290,13 @@ namespace Parsek
             double windowStartUT,
             double windowEndUT,
             double maxStep,
+            int sampleBudget,
             ref int samplesUsed,
-            out EventCandidate? hit)
+            out EventCandidate? hit,
+            out double searchedToUT)
         {
             hit = null;
+            searchedToUT = windowEndUT;
             double soi = childBody.SphereOfInfluence;
             double duration = windowEndUT - windowStartUT;
             int steps = Math.Max(2, (int)Math.Ceiling(duration / maxStep));
@@ -2226,8 +2309,11 @@ namespace Parsek
             samplesUsed++;
             for (int i = 1; i <= steps; i++)
             {
-                if (samplesUsed >= MaxChildEntrySamples)
+                if (samplesUsed >= sampleBudget)
+                {
+                    searchedToUT = double.IsNaN(tPrev2) ? windowStartUT : tPrev2;
                     return false;
+                }
 
                 double t = i == steps ? windowEndUT : windowStartUT + step * i;
                 double d = GetRelativeDistanceToChild(orbit, childBody, t);

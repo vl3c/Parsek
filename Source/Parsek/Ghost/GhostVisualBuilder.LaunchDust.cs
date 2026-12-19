@@ -146,6 +146,7 @@ namespace Parsek
             if (shader == null) return null;
 
             var dustObj = new GameObject(LaunchDustObjectName);
+            GhostAssetOwner.Attach(dustObj);
             dustObj.transform.SetParent(ghostRoot.transform, false);
             ParticleSystem ps = dustObj.AddComponent<ParticleSystem>();
             Color rgb = water ? LaunchDustFallbackWaterColor : LaunchDustFallbackColor;
@@ -196,8 +197,8 @@ namespace Parsek
             var psRenderer = dustObj.GetComponent<ParticleSystemRenderer>();
             psRenderer.renderMode = ParticleSystemRenderMode.Billboard;
             psRenderer.maxParticleSize = 8f;
-            Texture2D softCircle = CreateSoftCircleTexture(32);
-            var mat = new Material(shader) { mainTexture = softCircle };
+            Material mat = GhostAssetOwner.NewMaterial(shader, dustObj.transform);
+            mat.mainTexture = GhostAssetOwner.Own(CreateSoftCircleTexture(32), dustObj.transform);
             psRenderer.material = mat;
 
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -210,8 +211,6 @@ namespace Parsek
                 buffer = new ParticleSystem.Particle[main.maxParticles * 2],
                 stockPrefab = false,
                 source = "built",
-                material = mat,
-                generatedTexture = softCircle,
             };
         }
 
@@ -238,7 +237,7 @@ namespace Parsek
                 systems[i].Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
-        /// <summary>Destroys a ghost's launch dust emitters and the assets each owns.</summary>
+        /// <summary>Destroys a ghost's launch dust emitters; a built one owns its material and texture.</summary>
         internal static void DestroyLaunchDust(LaunchDustInfo info)
         {
             if (info == null) return;
@@ -251,11 +250,7 @@ namespace Parsek
         private static void DestroyLaunchDustEmitter(LaunchDustEmitter e)
         {
             if (e == null) return;
-            if (e.material != null) Object.Destroy(e.material);
-            if (e.generatedTexture != null) Object.Destroy(e.generatedTexture);
             if (e.root != null) Object.Destroy(e.root);
-            e.material = null;
-            e.generatedTexture = null;
             e.root = null;
             e.cloud = e.dust = e.wake = null;
             e.buffer = null;

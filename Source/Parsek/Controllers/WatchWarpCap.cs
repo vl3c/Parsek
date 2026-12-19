@@ -87,8 +87,8 @@ namespace Parsek
     internal static class WatchWarpCap
     {
         internal const string Tag = "WatchWarpCap";
-        /// <summary>The highest rate allowed during a capped stretch (owner, 2026-12-13).</summary>
-        internal const double CapRate = 1000.0;
+        /// <summary>The highest rate allowed during a capped stretch (owner, 2026-12-15: 100x, was 1000x).</summary>
+        internal const double CapRate = 100.0;
         /// <summary>Game seconds the cap holds before and after a docking, undocking, EVA exit or boarding.</summary>
         internal const double MomentWindowSeconds = 120.0;
         /// <summary>Stock's warp-rate index whose altitude limit is the suborbital low line (10,000x in stock's table).</summary>
@@ -152,15 +152,28 @@ namespace Parsek
             return liveRate > rates[allowedIndex] * 1.001f + 0.001f;
         }
 
-        /// <summary>The highest rung at or under <see cref="CapRate"/> (0 for a missing ladder).</summary>
+        /// <summary>
+        /// The cap's rung: the one nearest <see cref="CapRate"/> by ratio, the lower one on a tie
+        /// (0 for a missing ladder). On stock's ladder that is 100x itself; on a modded ladder with
+        /// no 100x step (BetterTimeWarp's five-step 1, 5, 25, 125, ...) it is 125x, not 25x.
+        /// </summary>
         internal static int CapIndex(IList<float> rates)
         {
             int cap = 0;
             if (rates == null)
                 return 0;
+            double best = double.MaxValue;
             for (int k = 1; k < rates.Count; k++)
-                if (rates[k] > 0.0 && rates[k] <= CapRate)
+            {
+                if (!(rates[k] > 0.0))
+                    continue;
+                double distance = Math.Abs(Math.Log(rates[k] / CapRate));
+                if (distance < best - 1e-9)
+                {
+                    best = distance;
                     cap = k;
+                }
+            }
             return cap;
         }
 
@@ -277,6 +290,16 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>The recording UT the first stretch starts at, for the log (NaN with none).</summary>
+        internal static double FirstStretchUT(IList<WatchWarpCapInterval> intervals)
+        {
+            double first = double.NaN;
+            for (int i = 0; intervals != null && i < intervals.Count; i++)
+                if (!(intervals[i].StartUT >= first))
+                    first = intervals[i].StartUT;
+            return first;
+        }
+
         private static void AddSection(List<WatchWarpCapInterval> result, TrackSection s,
             Func<string, WatchWarpCapBody?> bodyOf)
         {
@@ -312,10 +335,11 @@ namespace Parsek
                 }
                 return;
             }
-            // A Relative stretch is flown beside another vessel and carries no body-fixed path
-            // of its own; the moments around a docking cover it.
-            if (s.referenceFrame == ReferenceFrame.Absolute)
-                AddSampledCoast(result, s, bodyOf);
+            // A Relative stretch is flown beside another vessel: its frames are offsets from that
+            // vessel, and its own path is the body-fixed shadow recorded with them. Without one
+            // (fewer than two samples) only the moments around a docking cover it.
+            AddSampledCoast(result, s,
+                s.referenceFrame == ReferenceFrame.Relative ? s.bodyFixedFrames : s.frames, bodyOf);
         }
 
         private static string SectionBodyName(TrackSection s)
@@ -423,12 +447,12 @@ namespace Parsek
         /// A physics-sampled coast: every <see cref="SampleStrideSeconds"/>, the two-body arc
         /// through two samples (positions turned from the body's surface frame into a frame that
         /// does not turn with it) says whether the path comes back down; such a stretch under the
-        /// low line is capped.
+        /// low line is capped. <paramref name="frames"/> are the section's body-fixed samples: its
+        /// own frames when Absolute, its <c>bodyFixedFrames</c> when Relative.
         /// </summary>
         private static void AddSampledCoast(List<WatchWarpCapInterval> result, TrackSection s,
-            Func<string, WatchWarpCapBody?> bodyOf)
+            List<TrajectoryPoint> frames, Func<string, WatchWarpCapBody?> bodyOf)
         {
-            List<TrajectoryPoint> frames = s.frames;
             if (frames == null || frames.Count < 2 || bodyOf == null)
                 return;
             int prev = 0;
@@ -481,8 +505,8 @@ namespace Parsek
 
         /// <summary>
         /// The message when the cap refuses or lowers the warp, in stock's form:
-        /// <c>Cannot warp faster than 1000x while Kerbal X is flying in the atmosphere</c>, or for
-        /// a stretch still ahead <c>Cannot warp faster than 10000x: Kerbal X enters the atmosphere soon</c>.
+        /// <c>Cannot warp faster than 100x while Kerbal X is flying in the atmosphere</c>, or for
+        /// a stretch still ahead <c>Cannot warp faster than 1000x: Kerbal X enters the atmosphere soon</c>.
         /// </summary>
         internal static string FormatMessage(float allowedRate, string vesselName, WatchWarpCapWindow w)
         {

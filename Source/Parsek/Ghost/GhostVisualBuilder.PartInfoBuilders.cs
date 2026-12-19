@@ -433,7 +433,7 @@ namespace Parsek
                     {
                         unresolved++;
                         if (unresolved <= 5)
-                            ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+                            ParsekLog.VerboseRateLimited("GhostVisual", $"heat-unresolved-{partName}",
                                 $"    [DIAG] {heatSource} '{partName}': unresolved path '{path}'", 60.0);
                     }
                 }
@@ -753,7 +753,7 @@ namespace Parsek
                 return null;
             }
 
-            ParsekLog.VerboseRateLimited("GhostVisual", $"break-subtree-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"break-subtree-resolved-{partName}",
                 $"    Deployable '{partName}' pid={persistentId}: break subtree '{breakName}' " +
                 $"resolved from {resolvedFrom}", 30.0);
             return ghostBreak;
@@ -830,7 +830,7 @@ namespace Parsek
                 {
                     unresolved++;
                     if (unresolved <= 5)
-                        ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+                        ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-unresolved-{partName}",
                             $"    [DIAG] {moduleLabel} '{partName}': unresolved path '{path}'", 60.0);
                 }
             }
@@ -1186,7 +1186,7 @@ namespace Parsek
                 || !mats[0].HasProperty(shaderProperty))
                 return null;
             var copy = (Material[])mats.Clone();
-            copy[0] = new Material(mats[0]);
+            copy[0] = GhostAssetOwner.CopyMaterial(mats[0], ghostRenderer);
             ghostRenderer.sharedMaterials = copy;
             return new List<Material> { copy[0] };
         }
@@ -1678,7 +1678,7 @@ namespace Parsek
                 MirrorTransformChain(src, modelRoot, ghostModelNode, cloneMap);
                 created++;
             }
-            ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"full-hierarchy-{partName}",
                 $"    EnsureFullHierarchy '{partName}': " +
                 (created > 0
                     ? $"created {created} missing intermediate transforms for animation support"

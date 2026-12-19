@@ -1861,7 +1861,7 @@ namespace Parsek.Tests
         public void SeedInitialReputation_SecondCallIsNoOpWithWarn()
         {
             Ledger.SeedInitialReputation(-1.25e-5f); // floating-point noise
-            Ledger.SeedInitialReputation(14.2f);
+            Ledger.SeedInitialReputation(14.2);
             Assert.Single(Ledger.Actions);
             Assert.Equal(-1.25e-5f, Ledger.Actions[0].InitialReputation); // unchanged
             Assert.Contains(logLines, l =>

@@ -28,7 +28,6 @@ namespace Parsek
         // is available (legacy / pending states with null traj).
         public string recordingId;
         public GameObject ghost;
-        public List<Material> materials;
         public int playbackIndex;
         public int kscPlaybackFrameSourceKey;
         public int partEventIndex;
@@ -236,8 +235,18 @@ namespace Parsek
         // this state.
         public bool anchorRetiredThisFrame;
         internal bool positionedThisFrame;
+        /// <summary>Real time (Time.realtimeSinceStartup) of the last frame the warp exemption
+        /// lifted this state's visual-range hide; NaN when it never did. Read by the hidden-ghost
+        /// path to keep the model loaded for a while at 1x instead of rebuilding it at the next
+        /// warp (GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded).</summary>
+        internal float warpZoneExemptLastRealtime = float.NaN;
         public Transform cameraPivot; // child of ghost; centroid of active parts — camera targets this
         public Transform horizonProxy; // child of cameraPivot; horizon-aligned rotation for locked camera mode
+        /// <summary>The successor state that took this state's ghost at a chain seam (todo
+        /// SEAM-HANDOVER-NEAR-WATCH). Read only while this state holds no ghost, so the watch, which
+        /// moves to the successor after the frame's loop, reads the ghost where it went for the rest
+        /// of that frame. Cleared with the visual references.</summary>
+        internal GhostPlaybackState seamGhostTakenBy;
         public PendingGhostVisualBuild pendingVisualBuild; // bug #450 B2: multi-frame snapshot build in progress
         public PendingSpawnLifecycle pendingSpawnLifecycle; // first-spawn / loop / overlap lifecycle event to fire when pending build completes
         public TrajectoryPlaybackFlags pendingSpawnFlags; // persisted with the lifecycle so watch-forced completion still fires the correct event payload
@@ -337,7 +346,6 @@ namespace Parsek
         internal void ClearLoadedVisualReferences()
         {
             ghost = null;
-            materials = null;
             parachuteInfos = null;
             jettisonInfos = null;
             engineInfos = null;
@@ -359,17 +367,14 @@ namespace Parsek
             prevGroundHeading = Vector3.zero;
             prevGroundHeadingUT = double.NaN;
             smoothedHeadingRateDegPerSec = 0f;
-            // launchDustInfo holds Unity objects. GhostVisualBuilder.DestroyLaunchDust releases
-            // them from DestroyGhostResourcesWithMetrics BEFORE this runs, exactly as
-            // DestroyReentryFxResources does for reentryFxInfo - the child GameObject would go
-            // with the ghost, but the Material and the generated Texture2D would not.
+            // launchDustInfo holds Unity objects; GhostVisualBuilder.DestroyLaunchDust removed
+            // them in DestroyGhostResourcesWithMetrics before this runs.
             launchDustInfo = null;
             launchDustLogSignature = int.MinValue;
             launchDustLogKind = int.MinValue;
             splashInfo = null;
             splashWaterDeathPids = null;
-            // S4: same contract as launchDustInfo - DestroyEvaJetpackPlume has already released the
-            // Material and the generated Texture2D by the time this runs.
+            // S4: same contract as launchDustInfo (DestroyEvaJetpackPlume).
             evaJetpackPlumeInfo = null;
             evaJetpackPlumeUnavailable = false;
             evaJetpackDeployed = false;
@@ -403,6 +408,7 @@ namespace Parsek
             positionedThisFrame = false;
             cameraPivot = null;
             horizonProxy = null;
+            seamGhostTakenBy = null;
             pendingVisualBuild = null;
             pendingSpawnLifecycle = PendingSpawnLifecycle.None;
             pendingSpawnFlags = default;

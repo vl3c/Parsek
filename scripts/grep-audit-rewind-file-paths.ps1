@@ -154,6 +154,15 @@ foreach ($file in $files) {
     }
 
     $raw = [System.IO.File]::ReadAllText($file.FullName)
+    # The comment strip walks every character, so only a file whose raw text has both a path
+    # token and an IO token gets it: stripping only removes text, so no other file can hit
+    # (short of a block comment written inside a token).
+    $rawPath = $false
+    foreach ($tok in $pathTokens) { if ($raw.Contains($tok)) { $rawPath = $true; break } }
+    if (-not $rawPath) { continue }
+    $rawIo = $false
+    foreach ($tok in $ioTokens) { if ($raw.Contains($tok)) { $rawIo = $true; break } }
+    if (-not $rawIo) { continue }
     $lines = Remove-CSharpComments ($raw -split "`n")
 
     $namesPath = $false

@@ -372,25 +372,13 @@ namespace Parsek.Tests
             Assert.Contains("\"continuation-taken-over\"", arm);
             string lifecycle = Read("Ghost/GhostMapPresence.ProtoVesselLifecycle.cs");
             string parkBody = Body(lifecycle, "internal static void ParkRetainedGhostOnTerminalOrbit(");
-            Assert.Contains("ghostOrbitBounds.Remove(pid);", parkBody);
-            Assert.Contains("ghostBodyFrameOrbitBounds.Remove(pid);", parkBody);
+            Assert.Contains("DropStoredOrbitWindow(pid);", parkBody);
+            string drop = Body(Read("Ghost/GhostMapPresence.WatchedEndOrbit.cs"), "private static void DropStoredOrbitWindow(");
+            Assert.Contains("ghostOrbitBounds.Remove(pid);", drop);
+            Assert.Contains("ghostBodyFrameOrbitBounds.Remove(pid);", drop);
         }
 
         // ---------------------------------------------------------------- camera
-
-        // catches: the far watch auto-switching the camera mode (the Mun watch's switch to
-        // HorizonLocked at 50 km), or the near watch losing its altitude choice.
-        [Theory]
-        [InlineData(false, false, false, true)]
-        [InlineData(false, false, true, false)]
-        [InlineData(true, false, false, false)]
-        [InlineData(false, true, false, false)]
-        [InlineData(true, true, true, false)]
-        public void AutoModeSelection_NeverDuringAFarWatch(bool userOverride, bool chainHeld, bool farWatch, bool want)
-        {
-            Assert.Equal(want, WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(
-                userOverride, chainHeld, farWatch));
-        }
 
         // catches: a capture in map view reading the parked flight camera (stock's 150 km
         // maximum distance applied to the next ghost at the coast hand-over).
@@ -426,7 +414,9 @@ namespace Parsek.Tests
         }
 
         // catches: the capture reading the live flight camera in map view again, the map
-        // tracker not running each watch frame, or the far watch's auto-mode hold dropped.
+        // tracker not running each watch frame, or the automatic switch running every frame
+        // instead of at an orbit class change (owner rulings 2026-12-14: the camera changes only
+        // at a set point; near and far watch alike), or the switch not easing.
         [Fact]
         public void SourceGate_CameraCaptureAndAutoModeRules()
         {
@@ -437,9 +427,51 @@ namespace Parsek.Tests
             string update = Body(src, "internal void UpdateWatchCamera()");
             Assert.Contains("TrackWatchMapViewCamera();", update);
             string horizon = Body(src, "private void UpdateHorizonProxy(");
-            Assert.Contains("host.IsFarWatchRunningForWatch", horizon);
-            Assert.Contains("farWatchRunning)", horizon);
-            Assert.Contains("Watch camera auto-mode held during the far watch", horizon);
+            Assert.Contains("StepWatchOrbitClass(state, body);", horizon);
+            Assert.DoesNotContain("ChangeWatchCameraMode(", horizon);
+            string step = Body(src, "private void StepWatchOrbitClass(");
+            int unchanged = step.IndexOf("if (to == from)", System.StringComparison.Ordinal);
+            int change = step.IndexOf("ChangeWatchCameraMode(state, next, byPlayer: false);", System.StringComparison.Ordinal);
+            Assert.True(unchanged >= 0 && change > unchanged, "the mode changes only after a class change");
+            Assert.Contains("ResetWatchOrbitClass();", step);
+            // A chain transfer exits and re-enters the watch; the class must survive it, or a
+            // change that happens at a seam never switches.
+            string transfer = Body(src, "internal bool TransferWatchToNextSegment(");
+            int exit = transfer.IndexOf("ExitWatchMode(skipCameraRestore: true);", System.StringComparison.Ordinal);
+            int keep = transfer.IndexOf("WatchOrbitClass preservedOrbitClass = watchOrbitClass;", System.StringComparison.Ordinal);
+            int put = transfer.IndexOf("watchOrbitClass = preservedOrbitClass;", System.StringComparison.Ordinal);
+            Assert.True(keep >= 0 && exit > keep && put > exit, "the transfer carries the orbit class");
+            // A first reading during the far watch's SOI turn waits for the turn to end.
+            Assert.Contains("if (from == WatchOrbitClass.Unknown && (soiTurn || bodyChanged))", step);
+            Assert.Contains("watchOrbitModeCheckPending = true;", step);
+            Assert.Contains("host.IsFarWatchSoiTurnActive", step);
+            // The far watch hand-back keeps the same ghost: its first reading keeps the carried mode.
+            int handback = step.IndexOf("if (from == WatchOrbitClass.Unknown && watchOrbitFirstReadingKeepsMode)", StringComparison.Ordinal);
+            int defer = step.IndexOf("if (from == WatchOrbitClass.Unknown && (soiTurn || bodyChanged))", StringComparison.Ordinal);
+            Assert.True(handback >= 0 && defer > handback, "the hand-back keep comes before any first-reading switch");
+            // A watch entered before the class could be read places the entry framing on the first
+            // reading, never an ease; a V press in between is the player's set point.
+            string fresh = Body(src, "private WatchOrbitClass ReadFreshWatchOrbitClass(");
+            Assert.Contains("WatchCameraOrbitSwitch.ClassifyByHeight(reading.Altitude,", fresh);
+            string enter = Body(src, "internal void EnterWatchMode(int index)");
+            Assert.Contains("watchEntryClassUnread = !switching && ReadFreshWatchOrbitClass(gs) == WatchOrbitClass.Unknown;", enter);
+            Assert.True(step.IndexOf("PlaceEntryFramingInMode(state, to);", StringComparison.Ordinal) > handback);
+            string place0 = Body(src, "private void PlaceEntryFramingInMode(");
+            Assert.Contains("host.PlaceFarWatchEntryView();", place0);
+            Assert.DoesNotContain("ModeEase", place0);
+            string change0 = Body(src, "private void ChangeWatchCameraMode(");
+            Assert.Contains("watchEntryClassUnread = false;", change0);
+            string entryView = Body(Read("Controllers/FarWatchController.CameraCarry.cs"), "internal void PlaceEntryView()");
+            Assert.Contains("if (rewatchPadFramed && !curtainLifted)", entryView);
+            Assert.Contains("ApplyRewatchPadFraming();", entryView);
+            // The near watch's mode ease runs every watch frame, and a mode change remembers the
+            // view the ease is going to.
+            Assert.Contains("TickNearModeEase();", update);
+            string remember = Body(src, "private void RememberCurrentWatchCameraState()");
+            Assert.Contains("TryGetModeEaseTarget(cameraState.Mode, out easePitch, out easeHdg)", remember);
+            string frame = Read("Controllers/WatchModeController.CameraFrame.cs");
+            string place = Body(frame, "private void PlaceNearWatchViewAfterModeChange(");
+            Assert.Contains("eased = TryStartNearModeEase(cam, viewOffset, fromMode, context);", place);
         }
 
         // ---------------------------------------------------------------- helpers

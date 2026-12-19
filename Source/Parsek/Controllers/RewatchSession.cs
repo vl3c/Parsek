@@ -33,13 +33,17 @@ namespace Parsek
         private static uint dronePid;
         private static Guid droneGuid = Guid.Empty;
         private static float stateEnteredReal;
+        // The Rewinding watchdog counts from the rewound scene's own load (its OnLoad), never the loading screen.
         private static bool rewindSceneLoaded;
+        private static float rewindSceneLoadedReal;
         private static bool rewindSceneIsSpaceCenter;
         private static int framesInScene;
         private static bool otherSceneLoadedWhileEntering;
         // The Entering watchdog counts from the flight's own load (its OnLoad), never the loading screen.
         private static bool enteringFlightLoaded;
         private static float enteringFlightLoadedReal;
+        // Session ticks (one per frame) since that load: stock's first flight save goes by frame count.
+        private static int framesSinceFlightLoad;
         private static bool enteringWatchdogFired;
         // A flight start was asked for (ours, or a load that slipped into the visit) and its
         // first save (stock FlightDriver.PostInit: SaveGame "persistent", then onFlightReady) has
@@ -254,7 +258,7 @@ namespace Parsek
                 DropNextShip("end-request-" + reason, true);
             }
             else if (state == RewatchState.Watching && reason == RewatchLeaveReason.MissionEnded
-                && (HoldEndForJumpFollow() || TryNextShipOnFarWatchEnd()))
+                && (HoldEndForJumpFollow() || HoldEndForLostWatch() || TryNextShipOnFarWatchEnd()))
                 return;
             RewatchEndRequestStep step = RewatchDecisions.DecideEndRequest(state, reason);
             switch (step)
@@ -426,13 +430,21 @@ namespace Parsek
             if (owner != null)
             {
                 string reason;
-                inputs.CanRewind = RewindLauncher.CanRewind(owner, out reason, isRecording: false);
+                // A rewatch is a visit that puts the save back afterwards, so a launch from before a
+                // reinstall stays watchable (owner ruling 7, 2026-12-18).
+                inputs.CanRewind = RewindLauncher.CanRewind(owner, out reason, isRecording: false,
+                    allowBeforeReinstall: true);
                 inputs.CanRewindReason = reason;
             }
             else
             {
                 inputs.CanRewind = false;
-                inputs.CanRewindReason = null;
+                // A mission whose vessel was already flying when Parsek started recording it
+                // says why it has no launch save; any other missing save keeps the fallback.
+                inputs.CanRewindReason = root != null
+                    && RewindLauncher.LineStartedWithoutLaunch(root, RecordingStore.CommittedTrees)
+                    ? RewindLauncher.FlewBeforeRecordingReason
+                    : null;
             }
             string folder = ReadSaveFolderCore();
             if (inputs.SceneIsSpaceCenter && !string.IsNullOrEmpty(folder))
@@ -566,7 +578,7 @@ namespace Parsek
             ownSceneLoadExpected = GameScenes.SPACECENTER.ToString();
             try
             {
-                loaded = RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced);
+                loaded = RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced, allowBeforeReinstall: true);
             }
             catch (Exception ex)
             {
@@ -860,6 +872,10 @@ namespace Parsek
                     return;
                 case RewatchPendingStartStep.ShowMessage:
                     startQueuedTick = tickCount;
+                    // The Parsek windows hide first (remembering their layout, like the menus
+                    // key), so the frame that renders before the start holds the game shows
+                    // the message alone and no window stands frozen through the load.
+                    windowsHiddenForStart = ParsekWindowsHost.Hide(WindowsHideVia);
                     ShowVisitMessage(RewatchDecisions.PreparingText, PreparingMessageSeconds);
                     ParsekLog.Info(Tag, "Preparing message shown mission=" + (treeId ?? "(none)")
                         + ": the start runs once the message's frame has rendered");
@@ -881,12 +897,26 @@ namespace Parsek
                 else
                     started = TryStart(treeId, out refusal);
             }
+            bool hidWindows = windowsHiddenForStart;
+            windowsHiddenForStart = false;
             if (!started)
             {
                 ParsekLog.Info(Tag, "start from the Missions window refused reason=" + (refusal ?? "(none)"));
                 ClearVisitMessage();
+                // A start that never left the Space Center gives the player the windows back.
+                if (hidWindows)
+                    ParsekWindowsHost.Show(WindowsShowAfterRefusalVia);
             }
         }
+
+        /// <summary>The layout log's name for the Parsek windows hidden by a Rewatch start.</summary>
+        internal const string WindowsHideVia = "rewatch";
+
+        /// <summary>The layout log's name for the windows shown again after a refused start.</summary>
+        internal const string WindowsShowAfterRefusalVia = "rewatch-refused";
+
+        // Whether this pending start hid the Parsek windows (shown again if it is refused).
+        private static bool windowsHiddenForStart;
 
         /// <summary>The preparing message's duration: it covers the copy and the rewind's load request.</summary>
         internal const float PreparingMessageSeconds = 10f;
@@ -924,7 +954,8 @@ namespace Parsek
                 framesInScene++;
             RewatchRewindStep step = RewatchDecisions.DecideRewind(rewindSceneLoaded, rewindSceneIsSpaceCenter,
                 RewindContext.IsRewinding, RecordingStore.RewindUTAdjustmentPending,
-                RewindContext.RewindResourceAdjustmentInProgress, framesInScene, RealNow() - stateEnteredReal);
+                RewindContext.RewindResourceAdjustmentInProgress, framesInScene,
+                RealNow() - rewindSceneLoadedReal, RealNow() - stateEnteredReal);
             switch (step)
             {
                 case RewatchRewindStep.Enter:
@@ -944,19 +975,21 @@ namespace Parsek
             // One abort per visit: a deferred or failed leave must not re-fire every frame.
             if (enteringWatchdogFired)
                 return;
+            if (enteringFlightLoaded)
+                framesSinceFlightLoad++;
             float now = RealNow();
             RewatchEnteringCheck check = RewatchDecisions.DecideEntering(otherSceneLoadedWhileEntering,
-                enteringFlightLoaded, now - enteringFlightLoadedReal, now - stateEnteredReal);
+                enteringFlightLoaded, now - enteringFlightLoadedReal, framesSinceFlightLoad, now - stateEnteredReal);
             if (check == RewatchEnteringCheck.Wait)
                 return;
             enteringWatchdogFired = true;
             if (check == RewatchEnteringCheck.AbortTimeout && flightInitialSavePending)
             {
-                // 60 s after the flight's load (or no flight load at all) stock's first save
-                // is long past or never coming (FlightDriver.Start returned before PostInit):
+                // 60 s and EnteringTimeoutMinFrames frames after the flight's load (or no flight
+                // load at all) stock's first save is past or never coming (FlightDriver.Start returned before PostInit):
                 // the timeout overrides the deferral and restores now.
                 ParsekLog.Warn(Tag, "Entering timeout: the flight start's first save is past or never coming; "
-                    + "the deferral is overridden (flightLoaded=" + enteringFlightLoaded + ")");
+                    + "the deferral is overridden (flightLoaded=" + enteringFlightLoaded + ") frames=" + framesSinceFlightLoad);
                 flightInitialSavePending = false;
                 deferredLeave = false;
             }
@@ -1028,6 +1061,7 @@ namespace Parsek
             ClearVisitMessage();
             otherSceneLoadedWhileEntering = false;
             enteringFlightLoaded = false;
+            framesSinceFlightLoad = 0;
             enteringWatchdogFired = false;
             ParsekLog.Info(Tag, string.Format(ic,
                 "Entering drone={0} body={1} root={2} startUT={3} clockFrom={4} clockTo={5}",
@@ -1099,7 +1133,11 @@ namespace Parsek
                     rewindSceneLoaded = true;
                     rewindSceneIsSpaceCenter = scene == GameScenes.SPACECENTER;
                     framesInScene = 0;
-                    ParsekLog.Verbose(Tag, "rewound scene loaded scene=" + scene);
+                    // The watchdog counts from here, never the loading screen before it.
+                    rewindSceneLoadedReal = RealNow();
+                    ParsekLog.Verbose(Tag, string.Format(ic, "rewound scene loaded scene={0} loadS={1}; watchdog {2} s from now",
+                        scene, (rewindSceneLoadedReal - stateEnteredReal).ToString("0.0", ic),
+                        RewatchDecisions.RewindTimeoutSeconds.ToString("F0", ic)));
                     break;
                 case RewatchState.Entering:
                     if (scene != GameScenes.FLIGHT)
@@ -1112,6 +1150,7 @@ namespace Parsek
                         // The watchdog counts from here, never the loading screen before it.
                         enteringFlightLoaded = true;
                         enteringFlightLoadedReal = RealNow();
+                        framesSinceFlightLoad = 0;
                         ParsekLog.Verbose(Tag, "Entering: the visit's flight loaded; watchdog "
                             + RewatchDecisions.EnteringTimeoutSeconds.ToString("F0", ic) + " s from now");
                     }
@@ -1692,11 +1731,13 @@ namespace Parsek
             rootStartUT = double.NaN;
             countdownUT = double.NaN;
             rewindSceneLoaded = false;
+            rewindSceneLoadedReal = 0f;
             rewindSceneIsSpaceCenter = false;
             framesInScene = 0;
             otherSceneLoadedWhileEntering = false;
             enteringFlightLoaded = false;
             enteringFlightLoadedReal = 0f;
+            framesSinceFlightLoad = 0;
             enteringWatchdogFired = false;
             flightInitialSavePending = false;
             deferredLeave = false;
@@ -1726,6 +1767,7 @@ namespace Parsek
             ClearJump();
             ClearEndApproach();
             ClearNextShip();
+            ResetLostWatch();
         }
 
         /// <summary>
@@ -1753,6 +1795,7 @@ namespace Parsek
             pendingStartTreeId = null;
             abandonQuitArmed = false;
             startQueuedTick = -1;
+            windowsHiddenForStart = false;
             tickCount = 0;
             pendingLeave = false;
             pendingLeaveReason = RewatchLeaveReason.Aborted;
