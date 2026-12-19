@@ -23,11 +23,13 @@ project files, `routes-audit-2026-12-19/`, outside git).
   reviews and cleanups.
 - On 2026-12-16 the owner set the warp catch-up (A1), instant docks (A4) and the two postponed trim
   features (C5: cutting waiting time out of a loop, routes that qualify only once trimmed) to be
-  built from the owner's other account. None of it is built: the warp plan's rev 2 is not started,
-  instant docks step 1a is only on an unmerged branch, C5 has no plan. On 2026-12-19 the owner
-  asked for route work to start in this project ("lets start the work related to routes, per our
-  plans"); who builds what is waiting on the owner's decision card.
-- Not started: two-station routes locked to the destination (C3, decided, no plan). Section B: B1
+  built from the owner's other account. On 2026-12-19 the owner moved them to this project (card
+  "Warp first, then instant docks"): the warp catch-up is built first, then instant docks, and C5's
+  waiting cuts are built as part of instant docks. Status 2026-12-19: the warp plan's rev 2 is
+  being built, instant docks step 1a is only on the unmerged branch `claude/project-thread-y3qgsm`,
+  C5 has no plan of its own.
+- Planned 2026-12-19, not built: two-station routes locked to the destination (C3,
+  `plans/plan-route-destination-lock.md` rev 1; its six questions are with the owner). Section B: B1
   (LSD-5) is flown and red on its own push; the other B lanes are not started.
 - Built and flown green 2026-12-18: repeated docks at one stop folded into one stop (A7; PR #3297,
   plan `plan-route-repeated-docking.md` PRs 0 to 4; PR 5 is #3311: the fixture
@@ -94,8 +96,10 @@ Plans:
 
 | Plan | Status |
 | --- | --- |
-| `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered, NOT built. Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
-| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED. Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged, unreviewed, 77 commits behind main on 2026-12-19 (a merge conflicts in the plan, add / add, and the todo only). Owed: a Fable review and a clean review of 3fdfcaa, then a PR from the PC (todo D2). Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
+| `docs/dev/plans/plan-routes-1-0-6.md` | rev 2 (2026-12-19, Fable-reviewed), the ONE plan of all 1.0.6 route work: features F1 to F7, their tasks, what each waits on, the first wave of build agents and the owner questions Q1 to Q8. Each feature keeps its own plan below for the how. |
+| `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every question answered; the build starts 2026-12-19 in this project (owner card). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
+| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the warp catch-up's steps 1 and 2 land (owner card 2026-12-19: built in this project after A1, with C5's waiting cuts). Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged, unreviewed, 77 commits behind main on 2026-12-19 (a merge conflicts in the plan, add / add, and the todo only). Owed: a Fable review and a clean review of 3fdfcaa, then a PR from the PC (todo D2). Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
+| `docs/dev/plans/plan-route-destination-lock.md` | rev 1 (2026-12-19), NOT built; six owner questions open. Two-station routes timed to the destination station (todo C3, A3). Steps 0 and 0b any time, step 1 after the trajectory solver's W1 orbit-arrival PR merges (both edit `Missions/MissionLoopUnitBuilder.cs`). |
 | `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B1, B4, B11, the final review (D1) and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
 | `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 is an open decision (the trace exists). Todo A7. |
 | none yet | C3 two-station routes locked to the destination; C5; the section B lanes. |
@@ -271,10 +275,25 @@ Repeated docking at one stop (plan `plan-route-repeated-docking.md` section 7, 2
   one vessel, a re-dock flown from the other half, a vessel somewhere else at the second dock stay
   two stops; a re-dock at a start-docked (M1) depot is not folded into the origin.
 
-## 6. Build order (proposed 2026-12-19, not an owner ruling)
+Owner cards of 2026-12-19 (route plans audit, PR #3313 and its follow-up):
 
-No document gave an order across the open items; this is the audit's proposal, for the owner to
-confirm or change:
+- Build order: the warp catch-up (A1) and instant docks (A4) are built in this project, A1 first;
+  C5's waiting cuts are built with instant docks.
+- The never-built `Re-target` and `Revalidate` route actions are dropped: a route whose
+  destination is gone or whose source flight changed is created again (design 6.1, 6.6, 10.1,
+  10.2, 10.15, 10.16).
+- Depot routes with several stops created before the depot charge fix (#3296) keep their old
+  charge; the 1.0.6 changelog tells players to create such a route again.
+- Route PR descriptions keep the "Requested by" line.
+
+## 6. Build order (owner card 2026-12-19)
+
+The full task-level order is `plans/plan-routes-1-0-6.md` (sections 1 and 9); this section keeps
+the feature-level order.
+
+No document gave an order across the open items. The audit proposed this order on 2026-12-19 and
+the owner confirmed its core on a card the same day ("Warp first, then instant docks": both built
+in this project, A1 first, C5's waiting cuts folded into A4); the rest stands as proposed:
 
 1. Docs first (this page and the plans brought up to date, 2026-12-19).
 2. A1 warp catch-up steps 1 and 2 before A4 instant docks step 2: the two touch the same code

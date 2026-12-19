@@ -437,7 +437,13 @@ feature:
 - the escape burn / departure SOI exit (`L3`);
 - the per-window HELIOCENTRIC TRANSFER regeneration
   (`ReaimPlaybackResolver.BuildWindowSegments` /
-  `ReaimSegmentAssembler.ReplaceHeliocentricLeg`) and the accepted SOI-edge geometric seam;
+  `ReaimSegmentAssembler.ReplaceHeliocentricLeg`) and the accepted SOI-edge geometric seam
+  (since 2026-12-19 an arrival that STAYS IN ORBIT at the target no longer has that seam on the
+  arrival side: the orbit-arrival turn, `Reaim/OrbitArrivalTurn.cs`, solves the window's leg to
+  the target's SOI shell and turns the recorded arrival chain about the spin axis to meet it, owner
+  ruling 2026-12-18 reopening the 2026-11-07 acceptance for orbit arrivals; landings, station and
+  moon missions, a stage or debris dropped at the target, a transfer between moons of one planet
+  and the departure side keep the seam; todo REAIM-SOI-EDGE-ARRIVAL-JUMP);
 - everything up to and INCLUDING destination-SOI ENTRY.
 
 **This feature is CONFINED to the destination-side in-SOI arrival temporal / rotation

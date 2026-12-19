@@ -350,6 +350,30 @@ namespace Parsek
             target.ExplicitEndUT = endUT;
         }
 
+        /// <summary>
+        /// Merges the capture's harvest windows into the target recording by window
+        /// identity (<see cref="RouteProofMetadata.MergeHarvestWindows"/>) and logs one
+        /// summary line. Returns false when the capture carries none.
+        /// </summary>
+        private static bool MergeCapturedHarvestWindows(
+            Recording target, Recording source, string sourcePath)
+        {
+            if (source.RouteHarvestWindows == null || source.RouteHarvestWindows.Count == 0)
+                return false;
+            int kept, replaced, added;
+            target.RouteHarvestWindows = RouteProofMetadata.MergeHarvestWindows(
+                target.RouteHarvestWindows, source.RouteHarvestWindows,
+                out kept, out replaced, out added);
+            ParsekLog.Verbose("Flight",
+                $"Logistics metadata: harvest windows merged path={sourcePath ?? "<unknown>"} " +
+                $"target={target.RecordingId ?? "<none>"} source={source.RecordingId ?? "<none>"} " +
+                $"kept={kept.ToString(CultureInfo.InvariantCulture)} " +
+                $"replaced={replaced.ToString(CultureInfo.InvariantCulture)} " +
+                $"added={added.ToString(CultureInfo.InvariantCulture)} " +
+                $"total={target.RouteHarvestWindows.Count.ToString(CultureInfo.InvariantCulture)}");
+            return true;
+        }
+
         internal static bool ApplyCapturedLogisticsMetadataToRecording(
             Recording target,
             Recording source,
@@ -448,16 +472,13 @@ namespace Parsek
                 changed = true;
             }
 
-            // M2 harvest windows (plan D4/D14): the capture carries the leg's
-            // FULL window list (recorder-side until stop forwarding), so adopt
-            // it wholesale per active stop - same overwrite-per-active-stop
-            // semantics as the run-manifest END half.
-            if (source.RouteHarvestWindows != null && source.RouteHarvestWindows.Count > 0)
-            {
-                target.RouteHarvestWindows =
-                    RouteProofMetadata.CloneHarvestWindows(source.RouteHarvestWindows);
+            // M2 harvest windows (plan D4/D14): the capture carries the windows of
+            // the recorder that stopped, which starts with an empty list, so a
+            // recorder that resumed this recording names only its own. Merge by
+            // window identity: a re-captured window is updated in place, a new one
+            // appended, and the windows an earlier recorder flushed here are kept.
+            if (MergeCapturedHarvestWindows(target, source, sourcePath))
                 changed = true;
-            }
 
             // START-DOCKED ORIGIN PROOF: WRITE-ONCE ADOPTION.
             // FlightRecorder.BuildCaptureRecording attaches the start-time proof to the

@@ -362,7 +362,8 @@ namespace Parsek.Reaim
             double transferRenderStartUT, double transferRenderEndUT,
             double parkDeltaLonDeg = 0.0,
             double captureRetimeShiftSeconds = 0.0, string targetBody = null,
-            double arrivalRestitchRotationDeg = 0.0)
+            double arrivalRestitchRotationDeg = 0.0,
+            bool includePredictedArrivalSegments = false)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
                 return null;
@@ -415,8 +416,11 @@ namespace Parsek.Reaim
                     // compose in either order. Gated on non-zero values + a non-null targetBody, so the
                     // direct path (0 / 0 / null) leaves every segment byte-identical. Mutually exclusive
                     // with the park-rephase below (park is commonAncestor, capture is targetBody).
+                    // includePredictedArrivalSegments (the orbit-arrival turn, OrbitArrivalTurn): an
+                    // orbit arrival ends on its predicted tail, so a turned window turns that tail too;
+                    // the S4 landing path keeps the recorded-only filter (false, byte-identical).
                     bool isArrivalChainSeg = !string.IsNullOrEmpty(targetBody)
-                        && !s.isPredicted && s.bodyName == targetBody
+                        && (!s.isPredicted || includePredictedArrivalSegments) && s.bodyName == targetBody
                         && s.startUT >= recordedArrivalUT - 1.0;
                     if (isArrivalChainSeg
                         && (captureRetimeShiftSeconds != 0.0 || arrivalRestitchRotationDeg != 0.0))

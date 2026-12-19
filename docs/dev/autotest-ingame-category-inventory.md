@@ -177,7 +177,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `PartEventFidelity` | 6 | 6 | 0 | 0 | 0 | 5 | H37 (sixth cell, wheel damage, added 2026-11-07 and not yet flown) | A |
 | `PartEventTiming` | 2 | 2 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips; its deployable cell asserted the retired pre-S2 snap on the census and is re-pinned to the shipped animated contract) | A |
 | `PartParity` | 2 | 0 | 0 | 0 | 2 | 2 | NOT DRIVEN (2026-11-21, P2 of the part ghost parity tool, `design-part-ghost-parity.md`; the second cell 2026-11-22, P6 S3). Two FLIGHT cells, `AllowBatchExecution = false` (it spawns and removes one-part vessels around the active vessel and skips unless that vessel is in a stable orbit): a Ctrl+Shift+T entry that resets `parsek-partparity/ingame/` and runs one sweep step over the eight controls plus the first five stock parts; `SweepStateAcceptanceSet` runs one `states=all` step per P6 acceptance part (`parsek-partparity/ingame-state-<n>/`, the nine orbit-state controls on the first). The lanes drive the same engine through the `PartParitySweep` seam verb, not `RunTests`, so no batch tally exists to pin | C |
-| `Periodicity` | 14 | 1 | 10 | 0 | 3 | 5 | M2 (14th cell, the re-aim eccentric loop windows, added 2026-12-18 and not yet flown; todo REAIM-ECCENTRIC-FIXED-VINF-SEARCH) | B |
+| `Periodicity` | 15 | 1 | 11 | 0 | 3 | 5 | M2 (14th cell, the re-aim eccentric loop windows, added 2026-12-18; 15th cell, the orbit-arrival turn on five Duna windows, added 2026-12-19 and not yet flown; todos REAIM-ECCENTRIC-FIXED-VINF-SEARCH, REAIM-SOI-EDGE-ARRIVAL-JUMP) | B |
 | `Pipeline-Anchor` | 7 | 7 | 0 | 0 | 0 | 0 | H11 | A |
 | `Pipeline-Anchor-BubbleEntry` | 2 | 2 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `Pipeline-AnchorPropagate` | 1 | 1 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
@@ -261,9 +261,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-18: **167 categories / 789 declarations**.
-Buckets **A 129 categories (467 declarations)**, **B 32 categories (311 declarations)**,
-**C 6 categories (11 declarations)**: on 2026-12-18 todo REAIM-ECCENTRIC-FIXED-VINF-SEARCH added
+Totals, re-derived from the table on 2026-12-19: **167 categories / 790 declarations**.
+Buckets **A 129 categories (467 declarations)**, **B 32 categories (312 declarations)**,
+**C 6 categories (11 declarations)**: on 2026-12-19 todo REAIM-SOI-EDGE-ARRIVAL-JUMP added
+`Periodicity`'s fifteenth cell, SPACECENTER (lane M2; B 311 -> 312 declarations), 789 -> 790
+declarations. Before it, on 2026-12-18 todo REAIM-ECCENTRIC-FIXED-VINF-SEARCH added
 `Periodicity`'s fourteenth cell, SPACECENTER (lane M2; B 310 -> 311 declarations), 788 -> 789
 declarations. Before it, on 2026-12-16 todo REENTRY-FIRE-300M-REACH added the FLIGHT
 category `GhostFireReach` 1 in **A** (lane GFR-1; A 128 -> 129 categories, 466 -> 467

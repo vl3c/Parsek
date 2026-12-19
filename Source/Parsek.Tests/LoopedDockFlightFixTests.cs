@@ -148,7 +148,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static void CollectVessels(ConfigNode node, SaveStations src)
+        internal static void CollectVessels(ConfigNode node, SaveStations src)
         {
             if (node == null)
                 return;
