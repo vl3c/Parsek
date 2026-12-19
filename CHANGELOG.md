@@ -31,6 +31,8 @@ Not released yet.
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
+- **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
+  undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 
 ### Mission Rewatch
 

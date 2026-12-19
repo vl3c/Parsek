@@ -360,6 +360,7 @@ A segment boundary does NOT occur when:
 - KSP internally reassigns the root part
 - Crew transfers between parts within the same vessel
 - Parts are destroyed, added, or removed without splitting the vessel
+- A joint whose child is the vessel's root part breaks (KSP destroys the root's autostrut and same-vessel docking joints whenever it rebuilds autostruts, as around an unpack, staging or undock, and fires `onPartJointBreak` for them with force 0; the root has no parent to separate from, so both recorders skip such a break, `FlightRecorder.IsStructuralJointBreak`, and playback ignores a Decoupled event on the ghost snapshot's root part, `RootPartDecouple`)
 
 These non-structural changes are recorded as SegmentEvents (Section 4.8) within the continuing segment.
 

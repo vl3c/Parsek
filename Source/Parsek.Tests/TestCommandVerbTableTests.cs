@@ -67,6 +67,7 @@ namespace Parsek.Tests
         [InlineData("CleanVessel")]
         [InlineData("CheatTeleport")]
         [InlineData("MenusKey")]
+        [InlineData("SetVesselOrbit")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -262,7 +263,9 @@ namespace Parsek.Tests
             // teleport through the teleport test mode's dialog (design-teleport-test-mode.md).
             // MenusKey is ADDITIVE (74 -> 75; reserved unchanged at 4): the Parsek menus key
             // pressed as a real key, rebound and read (todo PARSEK-MENUS-KEY).
-            Assert.Equal(75, TestCommandVerbs.ImplementedVerbNames.Count);
+            // SetVesselOrbit is ADDITIVE (75 -> 76; reserved unchanged at 4): a non-active
+            // orbiting vessel moved off its orbit on rails and back (todo LSD5-SEPRATRON-NO-PUSH).
+            Assert.Equal(76, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 
