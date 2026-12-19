@@ -409,40 +409,15 @@ namespace Parsek.Tests.Logistics
                     new List<InventoryPayloadItem> { new InventoryPayloadItem { PartName = "evaChute" } }, "Depot"));
         }
 
-        // catches: the create dialog of a pickup run listing no cargo at all, or a
-        // delivery-only dialog growing a pickup block.
+        // catches: a route's destination named by raw coordinates instead of the place,
+        // or an origin named by a bare body instead of its site or depot.
         [Fact]
-        public void CreateDialog_ListsPickupsByTitle_OnlyWhenTheRunLoadsCargo()
+        public void RouteNames_PlacesNotCoordinates()
         {
-            RouteAnalysisResult analysis = EligibleAnalysis();
-            string plain = RouteCreationFormatters.BuildSummaryBlock(analysis);
-            Assert.DoesNotContain("Picks up:", plain);
-
-            analysis.ResourceLoadManifest = Res("LiquidFuel", 154.4);
-            analysis.InventoryLoadManifest = new List<InventoryPayloadItem>
-            {
-                new InventoryPayloadItem { PartName = "evaChute", Quantity = 1 },
-            };
-            analysis.InventoryDeliveryManifest.Add(new InventoryPayloadItem { PartName = "evaChute", Quantity = 3 });
-            string block = RouteCreationFormatters.BuildSummaryBlock(
-                analysis, null, Titles);
-            Assert.Contains("Inventory:\n  - EVA Parachute x3\n", block);
-            Assert.Contains("Picks up:\n  - 154.4 LiquidFuel\n  - EVA Parachute\n", block);
-        }
-
-        // catches: the create dialog naming the destination by raw coordinates or the
-        // origin by a bare body; the candidate row's names are what it shows.
-        [Fact]
-        public void CreateDialog_NamesPlacesNotCoordinates()
-        {
-            string unnamed = RouteCreationFormatters.BuildSummaryBlock(EligibleAnalysis());
-            Assert.Contains("Destination: Mun (orbit)\n", unnamed);
-            Assert.DoesNotContain("°", unnamed);
-            Assert.Contains("Resources:\n  - 50.0 LiquidFuel\n", unnamed);
-
-            string named = RouteCreationFormatters.BuildSummaryBlock(
-                EligibleAnalysis(), null, null, "Depot Station Mun");
-            Assert.Contains("Destination: Depot Station Mun\n", named);
+            string place = RouteCreationFormatters.FormatEndpointPlace(
+                EligibleAnalysis().ConnectionWindow.EndpointAtDock);
+            Assert.Equal("Mun (orbit)", place);
+            Assert.DoesNotContain("\u00b0", place);
 
             var ksc = new RouteCreationFormatters.RouteOriginIdentity
             {

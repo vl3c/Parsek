@@ -113,7 +113,7 @@ namespace Parsek.Tests.Logistics
                 Enum.GetValues(typeof(RouteAnalysisStatus)))
             {
                 if (status == RouteAnalysisStatus.Eligible) continue;
-                string msg = RouteCreationFormatters.FormatRejectMessage(status);
+                string msg = RouteCreationFormatters.FormatRejectMessage(status, null);
                 Assert.False(string.IsNullOrEmpty(msg),
                     $"Reject message for {status} should be non-empty");
                 Assert.False(msg.StartsWith(fallbackPrefix, StringComparison.Ordinal),
@@ -124,7 +124,7 @@ namespace Parsek.Tests.Logistics
             // discriminator rather than a claim that the default branch is dead.
             Assert.StartsWith(
                 fallbackPrefix,
-                RouteCreationFormatters.FormatRejectMessage((RouteAnalysisStatus)9999));
+                RouteCreationFormatters.FormatRejectMessage((RouteAnalysisStatus)9999, null));
         }
 
         [Fact]
@@ -139,7 +139,7 @@ namespace Parsek.Tests.Logistics
             // individual fingerprint), and (3) give the actionable fix (re-record
             // so the picked-up part comes from the destination).
             string msg = RouteCreationFormatters.FormatRejectMessage(
-                RouteAnalysisStatus.MixedPickupDelivery);
+                RouteAnalysisStatus.MixedPickupDelivery, null);
 
             // (1) plain-language cause
             Assert.Contains("Unwitnessed inventory gain", msg);
@@ -178,7 +178,7 @@ namespace Parsek.Tests.Logistics
 
             // The no-detail overload renders without the parenthetical.
             string noDetail = RouteCreationFormatters.FormatRejectMessage(
-                RouteAnalysisStatus.FlowDoesNotClose);
+                RouteAnalysisStatus.FlowDoesNotClose, null);
             Assert.Contains("does not add up", noDetail);
             Assert.DoesNotContain("over-delivered", noDetail);
         }
@@ -193,7 +193,7 @@ namespace Parsek.Tests.Logistics
             // docked to the origin depot, record the mining that produced the
             // cargo, or launch from KSC.
             string msg = RouteCreationFormatters.FormatRejectMessage(
-                RouteAnalysisStatus.UndockedStartOrigin);
+                RouteAnalysisStatus.UndockedStartOrigin, null);
 
             // (1) plain-language cause
             Assert.Contains("starts undocked with cargo already aboard", msg);
@@ -227,7 +227,7 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("re-record without the unexplained gain", msg);
 
             string withoutDetail = RouteCreationFormatters.FormatRejectMessage(
-                RouteAnalysisStatus.UntrackedCargoGain);
+                RouteAnalysisStatus.UntrackedCargoGain, null);
             Assert.DoesNotContain("()", withoutDetail);
             Assert.Contains("gained cargo during this run with no recorded source", withoutDetail);
 
@@ -259,7 +259,7 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("launch it from KSC", msg);
 
             string withoutDetail = RouteCreationFormatters.FormatRejectMessage(
-                RouteAnalysisStatus.MidRecordingStartTrimUnsupported);
+                RouteAnalysisStatus.MidRecordingStartTrimUnsupported, null);
             Assert.DoesNotContain("()", withoutDetail);
             Assert.Contains("starts between two docks", withoutDetail);
 
@@ -288,14 +288,14 @@ namespace Parsek.Tests.Logistics
                     status == RouteAnalysisStatus.UnsupportedConnectionKind)
                     continue;
                 Assert.Equal(
-                    RouteCreationFormatters.FormatRejectMessage(status),
+                    RouteCreationFormatters.FormatRejectMessage(status, null),
                     RouteCreationFormatters.FormatRejectMessage(
                         status, "Ore: 1.0 gained, 0.0 harvested"));
             }
         }
 
         // -----------------------------------------------------------------
-        // Summary block (Career vs. Sandbox conditional)
+        // Eligible analysis fixture
         // -----------------------------------------------------------------
 
         private static RouteAnalysisResult EligibleAnalysis()
@@ -363,38 +363,6 @@ namespace Parsek.Tests.Logistics
             // The candidate-table cell shares the classification.
             Assert.Equal("harvested en route",
                 LogisticsWindowUI.FormatCandidateOrigin(analysis, null));
-        }
-
-        // catches (M2, plan D7): the dialog summary's Origin line for a
-        // harvest-origin route not reading "harvested en route".
-        [Fact]
-        public void BuildSummaryBlock_HarvestOrigin_LabelsHarvestedEnRoute()
-        {
-            RouteAnalysisResult analysis = EligibleAnalysis();
-            analysis.SourceRecording.StartBodyName = null;
-            analysis.SourceRecording.LaunchSiteName = null;
-            analysis.IsHarvestOrigin = true;
-            analysis.FirstHarvestWindow = new RouteHarvestWindow
-            {
-                WindowId = "hw",
-                StartUT = 10.0,
-                BodyName = "Minmus"
-            };
-
-            string block = RouteCreationFormatters.BuildSummaryBlock(analysis);
-
-            Assert.Contains("Origin: harvested en route", block);
-        }
-
-        [Fact]
-        public void BuildSummaryBlock_HasNoCostBlock()
-        {
-            // catches: a run-cost block coming back. Supply routes carry no money,
-            // so the creation summary names no funds in any game mode.
-            string block = RouteCreationFormatters.BuildSummaryBlock(EligibleAnalysis());
-            Assert.DoesNotContain("Cost per run", block);
-            Assert.DoesNotContain("funds", block);
-            Assert.DoesNotContain("TBD", block);
         }
 
         // -----------------------------------------------------------------
@@ -493,18 +461,6 @@ namespace Parsek.Tests.Logistics
                 RouteCreationFormatters.ResolveOriginIdentity(EligibleAnalysis(), null);
             Assert.Equal(RouteCreationFormatters.RouteOriginKind.Ksc, id.Kind);
             Assert.Equal("LaunchPad", id.LaunchSiteName);
-        }
-
-        [Fact]
-        public void BuildSummaryBlock_KscOriginViaTreeRoot_OriginLineShowsLaunchSite()
-        {
-            // catches: the regression the user reported - the Origin line rendering
-            // the "unknown" placeholder (seen in game as "????") for a KSC-origin
-            // route because origin was read off the launch-site-less dock child.
-            RouteAnalysisResult analysis = KscOriginDockChildAnalysis(out RecordingTree tree);
-            string block = RouteCreationFormatters.BuildSummaryBlock(analysis, tree);
-            Assert.Contains("Origin: KSC (Launch Pad)", block);
-            Assert.DoesNotContain("Origin: unknown", block);
         }
 
         [Fact]
@@ -616,37 +572,6 @@ namespace Parsek.Tests.Logistics
                 LogisticsWindowUI.FormatCandidateOrigin(analysis, tree));
         }
 
-        [Fact]
-        public void BuildSummaryBlock_DialogBody_HasNoAngleBracketPlaceholders()
-        {
-            // catches: a fallback placeholder regressing back to angle-bracket form
-            // ("<unknown>" / "<none>"). The PopupDialog body is rendered by
-            // TextMeshPro with rich text enabled, so "<...>" is parsed as a bogus
-            // markup tag and renders as garbage ("????"). A genuine fallback must use
-            // bracket-free wording. Build the body from a maximally-empty eligible
-            // analysis (no origin / endpoint / resources / inventory) so every
-            // fallback branch fires.
-            Recording bareSource = new Recording
-            {
-                RecordingId = "bare",
-                RouteConnectionWindows = new List<RouteConnectionWindow>()
-            };
-            RouteAnalysisResult bare = new RouteAnalysisResult
-            {
-                Status = RouteAnalysisStatus.Eligible,
-                SourceRecording = bareSource,
-                ConnectionWindow = null,
-                ResourceDeliveryManifest = new Dictionary<string, double>
-                {
-                    { string.Empty, 1.0 }
-                },
-                InventoryDeliveryManifest = new List<InventoryPayloadItem> { null }
-            };
-            string block = RouteCreationFormatters.BuildSummaryBlock(bare, null);
-            Assert.DoesNotContain("<", block);
-            Assert.DoesNotContain(">", block);
-        }
-
         /// <summary>
         /// Depot-origin fixture: the start-docked depot proof lives on the tree
         /// ROOT (the recording that started docked to the depot), while the
@@ -738,17 +663,6 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteCreationFormatters.RouteOriginKind.Depot, id.Kind);
             Assert.Equal(4242u, id.DepotVesselPid);
             Assert.Equal("Mun", id.BodyName);
-        }
-
-        [Fact]
-        public void BuildSummaryBlock_DepotProofOnRoot_OriginLineShowsDepotVessel()
-        {
-            // catches: the dialog origin line falling to "unknown" for a depot route
-            // because the proof was read off the proof-less dock-child source.
-            RouteAnalysisResult analysis = DepotOriginViaTreeRootAnalysis(out RecordingTree tree);
-            string block = RouteCreationFormatters.BuildSummaryBlock(analysis, tree);
-            Assert.Contains("Origin: root #4243", block);
-            Assert.DoesNotContain("Origin: unknown", block);
         }
 
         [Fact]

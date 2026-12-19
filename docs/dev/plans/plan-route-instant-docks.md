@@ -1,5 +1,10 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
+Status 2026-12-19, later (task T3.0 of `plan-routes-1-0-6.md`): main 49f9dd825 is merged into step
+1a on branch `claude/route-docked-stays-1a` (branched from `claude/project-thread-y3qgsm`), the
+three blockers of the Fable review of 2026-12-19 are fixed there (section 9.1, "Review fixes"), the
+fixture tests read through `FixtureCorpus`, and section 9.1's numbers are re-derived on the merged
+tree. Owed: the clean-context review and the PR.
 Status 2026-12-19 (main 12cd82b): still PAUSED; nothing built since 2026-12-13. Owed before any
 step 2 work, in order (owner's handoff of 2026-12-16): (1) merge main into branch
 `claude/project-thread-y3qgsm` (77 commits behind main on 2026-12-19; a merge conflicts only in this
@@ -21,7 +26,9 @@ there as flown). What that changes here, when the work resumes:
 - The step 1a reader (unmerged branch) lists "every stop's window"; a stop's window is now only the
   visit's FIRST dock, so the later docks of a middle visit (`RouteAnalysisStop.MemberWindows`) and the
   ignored empty dock must still be listed (the reader's other source,
-  the source path's complete windows, may already cover them; pin it with a test). Each of them is a docked stay inside the run and, by O7, is
+  the source path's complete windows, may already cover them; pin it with a test). DONE 2026-12-19:
+  the reader lists every member window and reads it as its visit's stop (section 9.1, "Review
+  fixes"). Each of them is a docked stay inside the run and, by O7, is
   skipped like any other; the flight between a visit's undock and its re-dock is flight time and is
   kept. The 9.1 note that "a Default analysis keeps an empty docking-port window as a stop" is the
   pre-#3297 reading.
@@ -241,6 +248,21 @@ steps 1 to 3 have flown.
   RVR-7 / RVR-24 / RVR-25 re-fly as regression.
 - Existing routes (O8): the shorter run applies on load; loop cursors re-baselined with no fire.
 - Rides along: a depot with no name of its own reads "Kerbin (surface)"; name it by its vessel.
+- Notes for step 2's brief (Fable review of step 1a, 2026-12-19):
+  - Read the stays from a STORED route, not only inside a build: split the read from the build's
+    log gate (`RouteBuilder.LogDockedStays` returns at once while logging is suppressed), because
+    the Trim window's Quiet previews and the O8 re-baseline on load both need the stays.
+  - Read "the rest of the run" from the backing mission's selected intervals, not the analysis'
+    source path (with no active leaf that path is the whole tree, and an unrelated stage can make a
+    landed stay read `orbit`).
+  - A landed stay may hold brief non-surface sections (a bounce, a graze at dock or undock):
+    `PiecesContradictPlace` reads any of them as `pieces-disagree`; give it a graze tolerance
+    before step 2 cuts on its answer.
+  - A stay already under the 10 s pause (O5) gets no cut.
+  - The O8 re-baseline of existing routes is filed as a `CursorSeedPending` reset (the kind-2 reset
+    of `plan-route-warp-catch-up.md`), not a new mechanism.
+  - Open owner question: a ground visit of several docks at one vessel pauses about 10 s once (per
+    visit) or once per dock?
 
 ### Step 3: orbit docks skip whole orbits
 
@@ -298,13 +320,17 @@ route, so that line carries `id=trim-scratch`). Nothing else reads the result. x
 `RouteDockedStaysTests`.
 
 Which stays are listed. The analysis' own windows (the source path recordings' complete windows,
-plus every stop's window, deduplicated by window id) whose dock is at or after the run's start and
-whose undock is before the run's end (1 ms slack). The last stop (its dock IS the run's end) and a
-start depot or mid-tree origin (its undock IS the run's start) are outside. A dock where the route
-moves no cargo is listed: a Default analysis kept an empty docking-port window as a stop
-(`StopIndex` set, `cargo=no`; before #3297, see the status at the top), a Stop start drops it and the analysis drops an empty claw window
-(`StopIndex=-1`). A window reaching across one end of the run is listed as `straddles-run-start` /
-`straddles-run-end`.
+plus every dock of every stop's visit, `ConnectionWindow` and `MemberWindows`, deduplicated by
+window id) whose dock is at or after the run's start and whose undock is before the run's end (1 ms
+slack). The last stop (its first dock IS the run's end, so its later docks lie after it too) and a
+start depot or mid-tree origin (its undock IS the run's start) are outside. A window whose dock is
+after the run's end, or whose undock is before its start, is outside whatever its other end; any
+other window with a non-finite end is listed as `window-non-finite`. Since #3297 a stop is a visit:
+every dock of a visit reads the visit's stop index and its net cargo (`cargo=yes` when the visit
+moves anything), and a dock where the route moves nothing is no stop: an empty visit at another
+vessel (owner decision 3 of 2026-12-17) and an empty claw grab are listed from the source path with
+`StopIndex=-1`, `cargo=no`. A window reaching across one end of the run is listed as
+`straddles-run-start` / `straddles-run-end`.
 
 Where the tree holds docked time. The window is captured on the dock-merged child
 (`ParsekFlightSplitBrancher`, `mergedChild.RouteConnectionWindows`), the combined vessel's
@@ -338,8 +364,12 @@ days of the body (`bodyRotationPeriod`, absolute value). `landed` + `meets-orbit
 `station-search-not-built` (the station's phase is live, step 3). Orbit stay, rest `orbit` or
 `meets-orbit-stop`, not landing: the stay less whole periods of the docked vessel's recorded orbit
 (`2 pi sqrt(a^3 / GM)` from the segments, all on the stay's body and within 0.1 % in semi-major
-axis, else `pieces-disagree`). Any `leaves-body`: cannot tell `transfer-window` (step 4). Other
-reasons: `window-non-finite`, `body-unknown`, `pieces-disagree` (also a landed endpoint whose
+axis, else `pieces-disagree`), as long as every later orbit stop of the run on that body is at the
+SAME station (`RouteVisits.MatchVessel` reads `Same`: a re-dock the visit rule kept apart, e.g. a
+claw grab after a port dock); a later orbit stop at another station, or one that cannot be told
+apart, is cannot tell `other-station-search-not-built` (whole orbits of the first station say
+nothing about the phase of the second; step 3, like `station-search-not-built`). Any
+`leaves-body`: cannot tell `transfer-window` (step 4). Other reasons: `window-non-finite`, `body-unknown`, `pieces-disagree` (also a landed endpoint whose
 recording flew during the stay, or the reverse), `orbit-not-closed`, `period-unknown` (GM or day
 NaN or not positive), `body-lookup-failed` (the lookup threw), `landing-after-orbit`. The live
 lookup is `FlightGlobalsBodyInfo` (`GravParameter`, `RotationPeriod`).
@@ -350,6 +380,8 @@ What the committed fixtures hold. Read headless (the save's `RECORDING_TREE` plu
   `dock-155.8200000000059-target-90564594`, dock 155.82, undock 212.54, 56.72 s, landed on Kerbin,
   cargo moved (the pickup at rover B), rest `ground`, row `landed-ground`, keep 0. Run 111.44 to
   274.18. The Stop start at rover B (lane RVR-24's trim) holds no stay: B is its start depot.
+  Re-read on the merged tree 2026-12-19 (main 49f9dd825, visits in): unchanged; its two docks are
+  at two vessels, so two visits of one dock each.
 - `station-pair-lko` and `miner-rover-relay` hold no recordings (no `RECORDING_TREE`, no
   `Parsek/` folder): their lanes record the flight. The 6.5 s station stay named in step 3 exists
   only in a lane's produced save, so step 1b's log line carries it; whether it has an orbit
@@ -357,7 +389,15 @@ What the committed fixtures hold. Read headless (the save's `RECORDING_TREE` plu
 - Since 2026-12-18 (#3311) the committed fixture `bdock-redock-transfer-recorded` (ten recordings,
   three docks in low Kerbin orbit, harvested from RDK-0) holds recorded docked stays in orbit: the
   first committed host for the reader's orbit rows, readable headless like `rover-relay-c-recorded`.
-  Not read yet: whether its stays carry on-rails orbit data, which decides whether a period reads.
+  Read 2026-12-19 (xUnit `BdockRedockFixture_LastVisitReDockIsOutsideTheRun`): one tree, the
+  route's origin is Station A (mid-tree docked origin, dock 465.05 to 471.57) and its one stop is
+  a visit of two docks at Station B (633.95 to 640.41 and the re-dock 958.55 to 964.41, net Ore 45),
+  so the run is 471.57 to 633.95 and holds no stay: the re-dock lies after the run's end. Read over
+  the whole flight (357 to 3900) the three docks are 6.52 s, 6.46 s and 5.86 s in orbit, the re-dock
+  reads stop 0 with cargo, and all three are `no-orbit-data`: each stay was flown focused in
+  physics (`Relative` sections, points only), with no orbit segment or checkpoint inside it, so no
+  period reads. The Tug's on-rails coast after the last undock (one orbit segment, sma 699.77 km)
+  is outside every stay. A stay of several orbits recorded on rails is still to be recorded (step 3).
 - The xUnit oracle tree `Fixtures/RoverRelayC/rover-c-tree.cfg` is the save node without
   sidecars, so the same stay reads `rest-unread` there: the reader needs the trajectories.
 
@@ -372,13 +412,15 @@ attach a zero-drift or station-locked schedule, and the basis is then `ZeroDrift
 `FlatInterval`, the basis that has never carried a cut.
 
 Places step 2 must change (a unit with cuts read as interplanetary, or `TransitDuration` read as
-the uncut span):
+the uncut span; lines re-derived 2026-12-19 on the merge with main 49f9dd825, where only
+`RouteBuilder.cs` `ResolveRunSpanSeconds` and `RouteTrimService.cs` `DockedSecondsInsideSpan`
+moved):
 - `Logistics/RouteLoopClock.cs:634`: `TryComputeSecondsToNextDockCrossing` returns false for any
   unit with `LoiterCuts` ("a future inter-body / re-aim loop", doc at 596-601); `:646` and `:659`
   use the uncut span and dock phase (`recordedDockUT - SpanStartUT`). The `CycleIndexKind` remark
   (`:31`) and the class remarks (`:120-150`, "same-body routes carry null LoiterCuts") say the same.
 - `Logistics/RouteBuilder.cs:231` (`transitDuration = recordedDockUT - spanStartUT`), `:266-311`
-  (the interval clamp and the N rounding against it), `:1327` `ResolveRunSpanSeconds` (the Trim
+  (the interval clamp and the N rounding against it), `:1390` `ResolveRunSpanSeconds` (the Trim
   scratch interval).
 - `Logistics/RouteCadence.cs:192` `DeriveDispatchInterval(N, TransitDuration)` and `:291`
   (`ApplyMultiplier`).
@@ -390,7 +432,7 @@ the uncut span):
 - `UI/LogisticsWindowUI.Rows.cs:459` (the Nx tooltip's transit) and `:492` (the interval edit
   snaps to multiples of `TransitDuration`); `UI/LogisticsWindowUI.Legibility.cs:410` (the run
   length cell).
-- `Logistics/RouteTrimService.Apply.cs:131` (`preview.TransitSeconds`), `RouteTrimService.cs:797`
+- `Logistics/RouteTrimService.Apply.cs:131` (`preview.TransitSeconds`), `RouteTrimService.cs:871`
   `DockedSecondsInsideSpan` and `UI/RouteTrimPresentation.cs:383-428` (`DockedClause`, "One run
   takes X, Y of it docked").
 - `Missions/MissionLoopUnitBuilder.cs:321-324`: the loop cadence floors at the uncut
@@ -418,9 +460,31 @@ Where the code reading contradicts or cannot support section 4:
 
 Open from the handoff's review brief (2026-12-16), for the owed Fable review of 3fdfcaa:
 - the "rest of the run" set is the whole tree when there is no active leaf, so an unrelated stage in
-  orbit can make a landed stay read as "reaches orbit" (errs toward keeping more; noted above);
+  orbit can make a landed stay read as "reaches orbit" (errs toward keeping more; noted above;
+  step 2 reads it from the backing mission's selected intervals, section 7);
 - the callers of `RouteBuilder.BuildRoute` were not audited for how often they run (log frequency);
 - the live body lookup (`FlightGlobalsBodyInfo`) is covered only headless, with injected functions.
+
+Review fixes (Fable review of 2026-12-19, three blockers; branch `claude/route-docked-stays-1a`,
+xUnit `RouteDockedStaysTests`):
+- A window that docked after the run's end with no undock UT was listed as a stay
+  (`cannot-tell:window-non-finite`): `IsInsideRun` now tests each finite end against the run first
+  (`WindowOutsideTheRunWithAnUnknownEnd_IsNotAStay`, with the mirror: no dock UT, undock before the
+  run).
+- Since #3297 a stop is a visit, so the re-dock of a folded middle visit read `stop=-1 cargo=no`:
+  the reader collects and matches every member window (`FoldedMiddleVisit_EveryDockReadsItsStop`,
+  also with the re-dock on no source-path recording; `IgnoredEmptyVisitAtAnotherVessel_IsListedWithNoStop`;
+  `LastVisit_LaterDocksAreOutsideTheRun`; on a real tree `BdockRedockFixture_LastVisitReDockIsOutsideTheRun`).
+- A station stay followed by a stop at a DIFFERENT station got a kept-time number: it is now
+  `other-station-search-not-built` (`StationStay_LaterStopAtAnotherStation_CannotTellOtherStationSearch`,
+  two cases: two roots, and no root on either side), and the number stays for a later stop at the
+  same station (`StationStay_KeepsUnderOneStationOrbit`, now with one root on both windows).
+  Each of the three was mutation-checked: putting the old code back reds exactly its tests.
+
+Architecture after the merge (Debug build, `PARSEK_ARCH_IL` suite, 672 tests OK, 10 skipped): no
+pin moved and none re-pinned. Semantic knot 450, ratchet measure 123 (as on the branch before the
+merge); text-scan knot 485, residue 224 (main's growth; the reader names no knot type); no new
+backward layer pair, no unpinned method at complexity 45 or more, no untagged static.
 
 ## A1 x A4: the warp catch-up and instant docks touch the same code
 
