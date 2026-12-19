@@ -141,6 +141,12 @@ namespace Parsek.Logistics
             }
             GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
 
+            // W1 landings PR M: a looped landing whose arrival hold did not fit its cadence now
+            // flies every k-th window. Cursors counted on another clock (a route saved before the
+            // reserve, or a unit whose reserve changed) are carried to this one before anything
+            // reads them, so the route neither stalls nor owes a window twice.
+            ReconcileCursorClock(route, unit);
+
             // The resolve just read the backing mission's station (on a rebuild): one screen
             // message when the route enters or leaves its station hold (RouteStationOrbitGate).
             RouteStationOrbitGate.ObserveHold(route, logKeys.BackingMissionId);
@@ -677,6 +683,110 @@ namespace Parsek.Logistics
         internal static void ResetWindowBasisTransitionCountsForTesting()
         {
             windowBasisTransitionCounts.Clear();
+        }
+
+        /// <summary>
+        /// Stamps the clock <paramref name="unit"/> runs as the one <paramref name="route"/>'s
+        /// cursors count (W1 landings PR M): its cadence and phase anchor when the landing room
+        /// reserve raised it, nothing (cleared) on an unreserved unit, whose clock is what an
+        /// absent stamp already means.
+        /// </summary>
+        internal static void StampCursorClock(Route route, GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (route == null)
+                return;
+            if (unit.IsCadenceReserved)
+            {
+                route.BackingCadenceSeconds = unit.CadenceSeconds;
+                route.BackingPhaseAnchorUT = unit.PhaseAnchorUT;
+            }
+            else
+            {
+                route.ClearBackingClock();
+            }
+        }
+
+        /// <summary>
+        /// Carries the route's loop cursors onto the clock <paramref name="unit"/> runs (W1 landings
+        /// PR M). The cursors count <see cref="Route.BackingCadenceSeconds"/> when stamped, else
+        /// the unit's unreserved clock (every route saved before the landing room reserve). When
+        /// that clock's cadence is not the unit's, every consumed cursor (the route's and each
+        /// stop's) converts through <see cref="RouteLoopClock.ConvertCursorBetweenClocks"/>, the
+        /// window modulo anchor resets (as the basis rebase does, so the next owed window adopts
+        /// it), and the unit's clock is stamped: one Info line. A window the new clock no longer
+        /// flies is neither owed nor delivered; a cycle half-fired on the old clock resumes under
+        /// its own cycle id at the next flown window. Same cadence: only the stamp is kept in step.
+        /// Idempotent: a second call finds the stamp equal and changes nothing. Returns true when
+        /// the cursors were converted.
+        /// </summary>
+        internal static bool ReconcileCursorClock(Route route, GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (route == null || !route.IsLoopRoute)
+                return false;
+            double toCadence = unit.CadenceSeconds;
+            double toAnchor = unit.PhaseAnchorUT;
+            if (double.IsNaN(toCadence) || toCadence <= 0.0 || double.IsNaN(toAnchor))
+                return false;
+
+            double fromCadence, fromAnchor;
+            string fromKind;
+            if (route.HasBackingClock)
+            {
+                fromCadence = route.BackingCadenceSeconds;
+                fromAnchor = route.BackingPhaseAnchorUT;
+                fromKind = "stamped";
+            }
+            else if (unit.IsCadenceReserved)
+            {
+                fromCadence = unit.UnreservedCadenceSeconds;
+                fromAnchor = unit.UnreservedPhaseAnchorUT;
+                fromKind = "unreserved";
+            }
+            else
+            {
+                return false; // the cursors count this unreserved clock: every route before PR M
+            }
+
+            if (RouteLoopClock.SameLoopCadence(fromCadence, toCadence))
+            {
+                StampCursorClock(route, unit);
+                return false;
+            }
+
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            long prevAnchor = route.WindowAnchorCycleIndex;
+            int converted = 0;
+            route.LastObservedLoopCycleIndex = RouteLoopClock.ConvertCursorBetweenClocks(
+                route.LastObservedLoopCycleIndex, fromCadence, fromAnchor, toCadence, toAnchor);
+            if (prevObserved >= 0)
+                converted++;
+            int stops = route.Stops?.Count ?? 0;
+            for (int i = 0; i < stops; i++)
+            {
+                RouteStop s = route.Stops[i];
+                if (s == null)
+                    continue;
+                if (s.LastFiredCycleIndex >= 0)
+                    converted++;
+                s.LastFiredCycleIndex = RouteLoopClock.ConvertCursorBetweenClocks(
+                    s.LastFiredCycleIndex, fromCadence, fromAnchor, toCadence, toAnchor);
+            }
+            route.WindowAnchorCycleIndex = -1;
+            StampCursorClock(route, unit);
+
+            string line =
+                $"Route cursor clock: route {ShortIdForLog(route)} cursors moved from the {fromKind} clock " +
+                $"cadence={fromCadence.ToString("R", IC)} anchor={fromAnchor.ToString("R", IC)} to " +
+                $"cadence={toCadence.ToString("R", IC)} anchor={toAnchor.ToString("R", IC)} " +
+                $"(reserved={(unit.IsCadenceReserved ? "1" : "0")}): lastObserved " +
+                $"{prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"windowAnchor {prevAnchor.ToString(IC)}->-1 stops={stops.ToString(IC)} " +
+                $"cursorsConverted={converted.ToString(IC)}";
+            if (converted > 0 || prevAnchor >= 0)
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.Verbose(Tag, line);
+            return true;
         }
 
         /// <summary>

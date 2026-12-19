@@ -619,6 +619,36 @@ namespace Parsek.Logistics
         public bool CursorSeedPending;
 
         /// <summary>
+        /// The loop clock the cursors (<see cref="LastObservedLoopCycleIndex"/>, every stop's
+        /// <see cref="RouteStop.LastFiredCycleIndex"/>) count, when it is a reserved one (W1
+        /// landings PR M): a looped landing whose arrival hold does not fit its cadence flies every
+        /// k-th window, so the same UT has a smaller cycle index than on the unreserved clock.
+        /// NaN (the default, and every route saved before the reserve) means "the unit's unreserved
+        /// clock" (<c>LoopUnit.UnreservedCadenceSeconds</c>, or its own cadence when it is not
+        /// reserved). The loop tick converts the cursors when this differs from the unit's current
+        /// clock (<c>RouteOrchestrator.ReconcileCursorClock</c>) and stamps it; every cursor reset
+        /// clears it with the cursors. Sparse in the codec (omitted when NaN; additive key).
+        /// </summary>
+        public double BackingCadenceSeconds = double.NaN;
+
+        /// <summary>The phase anchor of the clock <see cref="BackingCadenceSeconds"/> names (NaN
+        /// with it). Kept so a conversion back to another clock reads where that clock's cycles
+        /// started. Sparse in the codec.</summary>
+        public double BackingPhaseAnchorUT = double.NaN;
+
+        /// <summary>True when the cursors count a stored (reserved) clock.</summary>
+        internal bool HasBackingClock =>
+            !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
+            && !double.IsNaN(BackingPhaseAnchorUT);
+
+        /// <summary>Forgets the stored cursor clock (the cursors were reset and count no clock).</summary>
+        internal void ClearBackingClock()
+        {
+            BackingCadenceSeconds = double.NaN;
+            BackingPhaseAnchorUT = double.NaN;
+        }
+
+        /// <summary>
         /// The player's re-captured endpoint part sets (owner ruling 2026-10-07): one entry per
         /// endpoint (origin or stop) whose current parts were adopted by
         /// <see cref="RouteEndpointPartAdoption.AdoptCurrentParts(Route)"/>, keyed to that
