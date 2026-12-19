@@ -1,23 +1,40 @@
 # Plan: a route between two orbiting stations is timed by a fallback ladder (todo ROUTES-FINISH-1-0-6 item C3)
 
-Status 2026-12-19: rev 3. Step 0 (characterization cells) merged in PR #3317; step 0b (the seam
-verb `SetVesselOrbit`, LSD-5 re-aimed) merged in PR #3319 and LSD-5 flew green
-(`2026-12-19_1702_LSD-5-route-start-station-moved`); step 1a (the destination lock and its hold) is
-BUILT on branch `claude/route-destination-lock-1a`, draft PR #3323, not merged, lane LSD-6's hold
-half authored and never flown. The trajectory solver's W1 orbit-arrival PR this plan waited on is
-merged (#3315). Rev 3 records the owner's rulings of 2026-12-19 (section 2), which replace rev 2's
-"timed to the destination only" with a per-run fallback ladder (section 4), and re-plans the build
-(section 8). Rev 2 (commit 664d2cde22, `git show 664d2cde22:docs/dev/plans/plan-route-destination-lock.md`)
-holds the full trace of today's code (its sections 2 and 4.2 to 4.7); rev 3 keeps only what the
-ladder changes. Index: `docs/dev/supply-routes-index.md`; this plan is feature F2 of
-`docs/dev/plans/plan-routes-1-0-6.md`. Inputs: the two Fable analyses of 2026-12-19,
-`destination-lock-case-analysis.md` and `destination-lock-flexible-options.md` (project files
-`routes-1-0-6/`, outside the repo; the waits quoted below are their arithmetic and simulations,
-never run through the scheduler or flown).
+Rev 4 (2026-12-19), after the Fable review of rev 3 (SOUND WITH CHANGES; project file
+`routes-1-0-6/destination-lock-plan-rev3-review.md`, every code claim re-checked on main 93587c7aaf):
+
+- New 4.6, the chain: one schedule in a ladder mode that owns both grids (rung 4 is on D's grid),
+  a per-launch rung record and a rung on the commitment, launches already passed never
+  re-derived, a commitment matched by cycle and nearest lap instead of 1 ms, a persisted rolling
+  base so route cursors keep their numbering (no burst, no gap) and the 8192 ceiling never parks
+  a route, the cap window whole per run, a direct dock instant for the warp catch-up, and the
+  rules for a station Moved mid-wait and mid-run.
+- The equal-lap special case is dropped (gap 4: scored normally); R-3's return dock is a strict
+  constraint (the single `StationIndex` becomes a list) and is scored on rung 1 too.
+- R-1 and R-2 asked on cards (pending), R-2's recommendation changed to "earliest of rungs 1 and
+  2"; R-3 and R-4 taken as technical decisions (section 3).
+- Step 2 split into 2a (rung 4 alone, Q6) and 2b (the ladder for routes, after #3336); T5.0f is
+  recorded before step 4; new cells and lanes (section 8, 9).
+
+Status 2026-12-19: rev 4 (rev 3 text below unless the change log names it). Step 0 (characterization
+cells) merged in PR #3317; step 0b (the seam verb `SetVesselOrbit`, LSD-5 re-aimed) merged in PR
+#3319 and LSD-5 flew green (`2026-12-19_1702_LSD-5-route-start-station-moved`); step 1a (the
+destination lock and its hold) is BUILT on branch `claude/route-destination-lock-1a`, draft PR
+#3323, not merged, lane LSD-6's hold half authored and never flown. The trajectory solver's W1
+orbit-arrival PR this plan waited on is merged (#3315). Rev 3 records the owner's rulings of
+2026-12-19 (section 2), which replace rev 2's "timed to the destination only" with a per-run
+fallback ladder (section 4), and re-plans the build (section 8). Rev 2 (commit 664d2cde22, `git show
+664d2cde22:docs/dev/plans/plan-route-destination-lock.md`) holds the full trace of today's code (its
+sections 2 and 4.2 to 4.7); rev 3 keeps only what the ladder changes. Index:
+`docs/dev/supply-routes-index.md`; this plan is feature F2 of `docs/dev/plans/plan-routes-1-0-6.md`.
+Inputs: the two Fable analyses of 2026-12-19, `destination-lock-case-analysis.md` and
+`destination-lock-flexible-options.md` (project files `routes-1-0-6/`, outside the repo; the waits
+quoted below are their arithmetic and simulations, never run through the scheduler or flown).
 
 Tags: `[read]` read from source, not run; `[cell]` pinned by an xUnit cell; `[fable]` a number or
 claim of the Fable analyses; `[ruling]` an owner ruling; `[proposal]` this plan's choice. Source
-paths are relative to `Source/Parsek/`; line numbers are main 24f8e3a03b unless marked "1a".
+paths are relative to `Source/Parsek/`; line numbers are main 24f8e3a03b unless marked "1a"
+(`Missions/MissionPeriodicity.cs` is unchanged on main 93587c7aaf, so its numbers hold there).
 
 ## 1. Goal
 
@@ -46,7 +63,8 @@ recorded orbit) still holds the route until it is back.
 | 2026-12-19 | The earlier Q4 card (accept a ship leaving from where the start was recorded) is superseded by the ladder: that look is rung 4, only as the last rung. "Option A is not acceptable." | words, card |
 
 Open, not ruled (section 3): Q1 (A to B to C), F3 (does the moon-system Lambert ruling cover a
-one-planet transfer), and the points this plan found (R-1 to R-4).
+one-planet transfer), R-1 and R-2 (asked on cards 2026-12-19, pending). R-3 and R-4 are taken
+here as technical decisions.
 
 ## 3. Open questions
 
@@ -61,26 +79,33 @@ one-planet transfer), and the points this plan found (R-1 to R-4).
   `plan-reaim-fixed-vinf-transfer-search.md` 5, `reaim-loop-solver-weaknesses-2026-12-18.md` W-list
   "an owner ruling"). Does it also forbid a solver-made transfer between two stations round ONE
   planet? Rung 3b (the catch-up hop) uses no Lambert solve and is not affected.
-- R-1 (found here) The cap's reading. The card says "after about 2 Kerbin days with no earlier
-  rung". The schedule is computed up front, so at the moment a run comes due it is already known
-  whether rung 1 or 2 has a launch inside the next 2 Kd. Proposal: the cap is a SEARCH HORIZON:
-  with no rung-1/2 launch inside it, the run takes rung 4 at the first destination window after
-  the due moment, at once. The literal reading (the run first waits out the 2 Kd, then takes rung
-  4) makes a drifted same-orbit route run at most once per 2 Kd for ever and gains nothing. Needs a
-  one-line confirmation.
-- R-2 (found here) Rung order when rung 2 is sooner: rung 1 inside the cap is taken even when a
-  rung-2 launch (extra laps) would leave earlier. Proposal: strict order, closest first (the
-  ruling's wording). The existing phasing knob (pad + station missions) picks the earliest launch
-  and then the fewest laps; it keeps that rule.
-- R-3 (found here, corrects Fable) A round trip A to B to A on a rung-2 run: the extra laps delay
-  everything after the coast, so A is no longer in place at the return dock unless the delay is a
-  whole number of A's laps. Fable's "start exact makes the return line up for free on rungs 1 and
-  2" holds for rung 1 only. Proposal in 5.4: the return dock is a second scored constraint, so a
-  rung-2 run is taken only when A is also inside its tolerance at the return.
-- R-4 (found here) Q1's default changes which station times a three-station route's launch: per
-  leg, the first leg is A to B, so the launch is timed to B; step 1a times it to C (the last stop,
-  `RouteBackingMission.ChooseDestinationStopIndex`, 1a). Section 5.5 proposes the switch with the
-  Q1 default; until Q1 is ruled either is a guess.
+- R-1, ASKED 2026-12-19 (card), pending. The cap's reading ("after about 2 Kerbin days with no
+  earlier rung"). Recommended: the cap is a LOOKAHEAD: when rung 1 or 2 has no launch inside
+  `[due, due + cap]`, the run takes rung 4 at once (its first destination window at or after
+  `due`). The literal reading (wait out the 2 Kd, then rung 4) makes a drifted same-orbit route run
+  at most once per 2 Kd and gains nothing. Consequence written on the card: a pair whose lined-up
+  launches are more than 2 Kd apart (most drifted same-orbit pairs, and different-orbit pairs with
+  no whole-lap coast until step 5) flies nearly every run on rung 4 in 1.0.6. Until answered the
+  plan builds the recommendation; the literal reading is one branch in the rung pick.
+- R-2, ASKED 2026-12-19 (card), pending. Rung order when a rung-2 launch is sooner than the first
+  rung-1 launch. Recommended (changed from rev 3, per the review): the EARLIEST launch of rungs 1
+  and 2 inside the cap, fewest extra laps on a tie (so rung 1 wins at the same launch). Rung 2 is
+  the same burns and fuel and differs only in laps on the map; strict order can idle a route up to
+  2 Kd for that; and earliest-then-fewest is the phasing knob's existing rule, one search. Strict
+  order (rung 1 anywhere in the cap first) is the literal reading and stays a one-flag alternative
+  (`StationLadderStrictRungOrder`, false) with its own cell.
+- R-3, DECIDED (technical, per the review). A round trip A to B to A: a rung-2 run's extra laps
+  delay the return, so A is off unless the delay is whole A laps; and even on rung 1 the return
+  lines up only to A's live period error times the trip (0.4 m/s is about 1 s per lap in low Kerbin
+  orbit, so a 20-lap round trip can be off by more than the tolerance). Rule: the return dock is a
+  second STRICT constraint (A's period, A's tolerance), scored on rungs 1 and 2 (5.4, gap 3).
+  Expect rung 2 to fire rarely on round trips until a docked wait at B exists.
+- R-4, DECIDED (technical, per the review). Q1's default makes the first leg's station time a
+  three-station route's launch: A to B to C is timed to B, not to C (the last stop, which step 1a
+  picks). #3323 switches `RouteBackingMission.ChooseDestinationStopIndex` to "the first station
+  stop after the start that is not the start station" before it merges, with one cell; every
+  station still holds the route. This follows the open Q1 recommendation, so 1.0.6 never ships a
+  timing a later version flips; if Q1 is ruled otherwise, that one function flips back.
 
 ## 4. The ladder
 
@@ -100,7 +125,7 @@ keeps its rules:
   A start station there stays a hold only.
 - A looped mission that is not a route and starts in orbit with one station (Q6): it has no
   recorded start-station reading, so its ladder is rung 4 alone: timed to the station, leftover 0
-  (section 6, step 3). A looped mission that meets two stations keeps `MultipleStations` (no lock).
+  (section 6, step 2a). A looped mission that meets two stations keeps `MultipleStations` (no lock).
 
 ### 4.2 The two readings and "lined up"
 
@@ -138,10 +163,13 @@ A run comes DUE at `due = max(previous launch + minSpacing, floor)`: minSpacing 
 interval floored at the run's span (today's throttle), floor is the activation, resume or
 first-play floor the builder already passes (`referenceUT`). The cap is measured from `due`:
 `cap = 2 Kerbin days = 43200 s` (2 x 6 h, a constant `StationLadderWaitCapSeconds`, independent of
-the 24 h calendar setting) `[proposal]`. Per run, the first rung with a launch in
-`[due, due + cap]` wins, and inside a rung the earliest launch (R-2):
+the 24 h calendar setting) `[proposal]`. Per run (R-1 and R-2 as recommended, pending): the
+earliest S-grid launch in `[due, due + cap]` (both ends inclusive) at which some n puts every
+strict station inside its tolerance is taken, with the fewest |n| at that launch (n = 0 is rung
+1, n != 0 rung 2); with none, rung 4 at once. The window is always the whole cap, in S laps from
+`ceil((due - ut0S) / T_S)`, never clipped by the queried UT or a horizon (4.6, item 6).
 
-1. Rung 1, as recorded: n = 0, S exact, D within tolD.
+1. Rung 1, as recorded: n = 0, S exact, D within tolD (and A at the return, 5.4).
 2. Rung 2, free laps: S exact, D within tolD after shifting the coast by n whole laps. Eligible
    coast: a coast of the carrier's own line between the S undock and the D meeting, recorded on
    rails with at least one whole lap (the phasing knob's run, `ReaimLoiterCompressor.DetectRuns`,
@@ -162,16 +190,16 @@ Rung 4 for a destination round a moon of the start's parent (a Kerbin-orbit S to
 
 ### 4.4 Determinism, loads, commitment
 
-- The choice is a pure function of (the readings' periods and biases, UT0, the coast, due, cap):
-  rebuilt identically after a load (readings re-taken; `StationLoopCancel.ResetForLoad`,
-  `StationLaunchCommitment.ResetForLoad`, unchanged) and across warp.
-- The chosen launch, rung and n are one schedule entry each (`LaunchTimingEntry`,
-  `MissionPeriodicity.cs:3017`, carries per-launch cuts and extensions today); a resolved launch is
-  kept by `StationLaunchCommitment` while still admissible, so a rebuild does not move a run already
-  announced in the Next cell.
+- Each run's choice is a pure function of (the readings' periods and biases, UT0, the coast,
+  `due`, cap); `due` comes from the launch before, so the chain is the same whether it is resolved
+  in one tick or many, and across warp.
+- What a rebuild may change is fixed in 4.6: a launch whose UT has passed never changes; an
+  announced future launch keeps its cycle, rung and n and moves only by its grid's bias change
+  while still admissible; a load restores both from the route (4.6, item 4). Rev 3's "rebuilt
+  identically after a load" held only with no commitment in force; rev 4 makes it hold always.
 - The build signature gains the origin bias beside the destination one (`SO:` token,
   `MissionLoopUnitBuilder.cs:2244`, carries the class today; the bias to 0.1 s as `SL:` does), so a
-  start station that drifts rebuilds the unit.
+  start station that drifts rebuilds the unit, and an `LB:` token (4.6, item 5).
 
 ### 4.5 What the player sees (existing surfaces only)
 
@@ -188,6 +216,93 @@ Rung 4 for a destination round a moon of the start's parent (a Kerbin-orbit S to
 - Held (a moved station): the existing Status cell text, the existing paused / resumed screen
   messages naming the station, no ship shown (Q3).
 
+### 4.6 The chain: one schedule, two grids, a rolling base
+
+All in `Missions/MissionPeriodicity.cs` unless named; every other schedule builds byte-identically
+(the ladder is a mode, off unless the input carries both station roles).
+
+1. **One schedule owns the mixed chain** (review 1). `MissionRelaunchSchedule` keeps its query
+   surface, which is already a UT list (`TryGetLaunchUT`, `NextLaunchAfter`,
+   `TryResolveActiveLaunch`, `TryGetLaunchTiming`, `TryGetStationLeftoverSeconds`; every consumer
+   in Ghost/, Logistics/ and Missions/ keeps compiling). In ladder mode it gains a
+   `StationLadderInput` (S grid `ut0S = UT0 - biasS`, `T_S`; D grid `ut0D = UT0 - biasD`, `T_D`;
+   the strict station list, gap 3; cap; knob or none) and resolution leaves the k grid: `lastK`,
+   the throttle snap (`ExtendOnce` :3323-3324) and `ut0 + k * anchorPeriod` (:3336) are not used.
+   Instead `due = max(prev.LaunchUT + max(minSpacing, prev effective span incl. n * T_c), floor)` in
+   UT, the rung-1/2 scan over the whole cap window on S's grid, else rung 4's
+   `kD = GridCeil(due, ut0D, T_D)`. One `GridCeil` helper serves both grids and both rungs (today
+   two ceilings use 1e-6 and 1e-9, :3238 and :3324). The rolling-horizon pending state
+   (`tailPending`, `IsPendingNoLaunch`) is never entered in ladder mode: rung 4 always has a launch
+   within one D lap.
+2. **A rung has a home** (review 2). Derived, never stored in the save: a `LadderLaunch` list
+   index-aligned with `launches`: `{ LaunchUT, Rung (1, 2, 4), Laps n, Grid (S or D), GridK,
+   LeftoverD, LeftoverReturn }`, filled whether or not a knob exists (`timings` stays knob-only, as
+   today). `TryGetLadderLaunch(cycle, out LadderLaunch)` is the one reader (span clock, the
+   `Route station ladder:` line, the Next cell, the catch-up instant). `StationCommittedLaunch`
+   gains `Cycle` (long, absolute) and `Rung` (byte); `ShiftRevs` is n.
+3. **Passed launches never move; announced ones move only with their grid** (review 3). The launch
+   at the chain's base (item 4) is the newest launch whose UT has passed, and it is installed
+   exactly as recorded on the route (UT, rung, n), never re-derived; so a run in flight keeps its
+   launch, rung and laps through any rebuild while both stations Match. A committed FUTURE launch is
+   matched by its cycle, then mapped to the nearest point of ITS rung's grid under the new reading
+   (`kNew = round((LaunchUT - ut0Grid') / T)`), and kept at that grid UT when (a) it moved by at
+   most the grid's bias change + 1 ms, (b) it is at or after the new `due`, and (c) it is still
+   admissible for its rung: rung 1 and 2, every strict station inside its tolerance at (kNew, n);
+   rung 4, always. A kept rung-4 commitment survives a rung-1 launch appearing earlier (an announced
+   run is not swapped for a better one). The first launch not kept releases it and every later
+   commitment (today's rule, `TryKeepCommittedLaunch` :3413). The 1 ms grid check (:3447,
+   `CommittedLaunchGridSeconds`) stays for non-ladder schedules only.
+4. **Cycle numbers stay stable: a persisted base** (review 4). The route's cursors are cycle indexes
+   into this chain, and the warp catch-up (#3336) flies every owed cycle, so the count of launches
+   before now must not change when the chain is re-derived. Rule: launch indexes are absolute
+   cycles, and the chain starts at a BASE: `Route.LadderBase` (sparse, additive keys `ladderBaseUT`,
+   `ladderBaseCycle`, `ladderBaseRung`, `ladderBaseLaps`; no format bump per the save policy) plus
+   `Route.LadderNext` (the next announced launch, same four keys, seeds the commitment list after a
+   load). Every tick that resolves a ladder unit writes them from the unit (newest launch at or
+   before the tick, next after it); `RouteBackingMission.BuildMission` copies them into runtime
+   `Mission.RouteLadder*` fields like the `RouteDestination*` ones; the schedule adds `baseCycle` to
+   every index it returns and subtracts it in every index accessor, and a UT before the base reads
+   cycle `baseCycle - 1`, between cycles. Hence a bias change, a dropped commitment or a load
+   re-derives only launches after the base, which are all in the future and none of them owed: no
+   burst, no gap. Lifecycle: the keys travel with the cursors
+   (`RouteLoadReconcile.RestoreLoopPositionFromSave` restores them together);
+   `RestartLoopObservation` (Activate, Send once, rescan) and every reset that does not restore the
+   save's cursors clear them; a base later than the build UT is dropped with one Warn. First ladder
+   build with no base (the 1.0.5 to 1.0.6 move, ruling Q5, or after a clear): if the old flat
+   cadence's launch for cycle `cursor + 1` has passed (a run in flight), it becomes the base (rung
+   1, n = 0: a flat run is the recorded clock), else the base is virtual (`baseCycle = cursor`, no
+   launch) and the first ladder launch is at or after the build UT. Either way at most one run is
+   owed after the load. The no-unit seed (`MarkCursorSeedPending("no-loop-unit")`, #3336) keeps its
+   meaning; the seed never lowers a cursor, so with the base no ladder re-derivation needs it.
+5. **No ceiling stops a route** (review 5). `MaxScheduleSteps` (:824, 8192) counts launches since
+   the chain's base, not since activation. The signature token `LB:<floor(ladderBaseCycle / 4096)>`
+   rebuilds the unit every 4096 launches, re-based at the route's newest passed launch, so a chain
+   never holds more than about 4096 launches plus the cap's lookahead, and a rebuild resolves from
+   near now: its cost no longer grows with the route's age (rev 3: about 10^7 probes at a late-game
+   rebuild).
+6. **Determinism under warp** (review 6). The cap window is the whole `[due, due + cap]` for every
+   run, never clipped by the queried UT or `horizonUT`: `TryGetLaunchUT(N)` after one far query
+   equals N stepped `NextLaunchAfter` calls, launch UT, rung and n alike `[cell]`. Stated, not
+   fixed: the readings and the unit are the tick's (2b 4.3), so owed runs inside one long tick are
+   timed by the tick's bias; harmless because a station cannot be moved under rails warp. The
+   catch-up's dock instant gets a direct form for ladder units instead of 2b's 60-step bisection
+   (`RouteLoopClock.TryGetDockInstant`, 4.1 of `plan-route-warp-catch-up.md`): launch UT + recorded
+   dock offset + n * T_c when the dock follows the coast, + the leftover the approach skew adds,
+   read from `LadderLaunch`; a property cell holds it equal to the bisection to 1 ms on every rung,
+   and a ladder unit where it differs falls back to bisection with one Warn. Ladder routes run
+   about hourly, so at 100000x the bisection would be about 30 per frame inside 2b's 4 ms budget.
+7. **Stations Moved mid-ladder** (review 7). While either reading is not Match the unit carries no
+   ladder (today's shape) and the route holds; hold slots are still chain slots (2b: a hold is not
+   a stop): one slot per `minSpacing` from the base, each a held run (owed, checked, held, cursor
+   advanced, no cargo, no ship per Q3), so `due` keeps advancing and no cap goes stale. Cases:
+   (a) Moved while a run waits for a rung-1 launch 1.9 Kd ahead: the Next cell's date is withdrawn
+   (the hold Status shows); on return the rebuild re-bases at the newest passed slot and the next
+   run's cap is measured from that `due`. (b) D Moved while a run is on its rung-2 extra laps: the
+   ship is hidden (Q3); if D is back before the run's dock, the run keeps its (UT, rung, n) and
+   docks (a bias change beyond tolD shows in the dock leftover, logged); if not, that dock is a
+   held run, not resumed later. (c) S Moved, D Match, run on rung 4: the route holds (R14 reads
+   both stations) although that run does not use S's position; same as (b) otherwise.
+
 ## 5. The cases
 
 ### 5.1 Two stations on one orbit (the LSD-5 / RDK hosts: 80 m apart)
@@ -198,7 +313,8 @@ out of tolerance, takes about 1 to 10 Kerbin years to come back `[fable]`. A dir
 coast to wait on, so rung 2 does nothing; rung 4 takes every run until the stations are put back
 in step (the player's phasing burn) or rung 3b exists. With exactly equal laps the relative phase
 never changes: always lined up or never; today's equal-lap shortcut treats that as "always"
-(gap 3, section 6). This is the case rung 3b (the catch-up hop) is for: 100 km apart costs about
+(gap 4, section 6), and rev 4 removes the shortcut for a station pair so equal laps are scored
+like any others. This is the case rung 3b (the catch-up hop) is for: 100 km apart costs about
 5 m/s and 7 laps (4 h), the far side about 10 m/s and 75 laps (about 7 Kd) `[fable]`.
 
 ### 5.2 Two stations on different orbits round one body
@@ -217,16 +333,17 @@ flown in 1.0.6.
 
 ### 5.4 Round trip A to B to A
 
-Timed to B (1a's choice, the last stop that is not the start); A is the start and exact. On rung 1
-A is also in place at the return: it is on its recorded orbit (the hold guarantees that) and the
-run replays on the recorded clock, so the return dock lines up with no extra wait `[fable]`. On
-rung 2 it does not (R-3): the return dock is added as a second scored constraint, A's period with
-A's tolerance, in the shiftable group the knob already scores at the shifted time, so a rung-2 run
-is taken only when A is inside its tolerance at the return as well `[proposal]`. On rung 4 the
-return dock is drawn where A was. The return dock is timing only (no live approach on the start
-station; larger later work, rev 2 Q2). Instant docks: a cut of the docked stay at B must also keep
-A in place ("plus whole orbits a later leg needs", `plan-route-instant-docks.md` table row "at a
-station in orbit"); the instant docks build owes that rule for a round trip.
+Timed to B (1a's choice, the last stop that is not the start); A is the start and exact. Fable's
+"the return lines up for free" holds on rung 1 only to A's live period error times the trip, and not
+at all on rung 2 (R-3). Rule (R-3, decided): the return dock is a second STRICT constraint, A's
+period with A's tolerance, scored in the schedule's convention at the return dock's offset plus `n *
+T_c` (A's live period, so its drift over the trip counts), so a rung-1 or rung-2 launch is taken
+only when A is also inside its tolerance at the return; strict means it joins the strict list (gap
+3), never the bounded-best group. On rung 4 the return dock is drawn where A was. The return dock is
+timing only (no live approach on the start station; larger later work, rev 2 Q2). Instant docks: a
+cut of the docked stay at B must also keep A in place ("plus whole orbits a later leg needs",
+`plan-route-instant-docks.md` table row "at a station in orbit"); the instant docks build owes that
+rule for a round trip.
 
 ### 5.5 A to B to C (Q1, open; default = the recommendation)
 
@@ -258,15 +375,21 @@ window days wide, so the solver thread can add it as one more small wait after i
 2. The anchor is the tightest-tolerance constraint (`SelectAnchorConstraintIndex`, `:1456`,
    called at `:1585`), which may be D. Change: an origin-role constraint is forced as the anchor.
 3. One strict station: `BuildStationLockScheduleInput` (`:1794-1845`; 1a ~1831) takes the FIRST
-   `StationLocked` constraint as the scored station. Change: the anchor's bias comes from the
-   origin (exact), the scored strict station is the destination-role constraint (and, for 5.4,
-   the return dock as a second scored entry in the shift group).
+   `StationLocked` constraint as the scored station, and `StationLockScheduleInput.StationIndex`
+   (`:3060-3069`) holds one index: one strict slot, every other constraint bounded-best. Change:
+   the anchor's bias comes from the origin (exact), and the input carries a STRICT LIST
+   (`StrictStations`: group, index, period, relative bias, tolerance per entry; leftover per entry
+   per launch), holding D and, for 5.4, the return dock (R-3). Every existing schedule carries a
+   one-entry list and builds byte-identically `[cell]`.
 4. The equal-lap shortcut: `TryBuildRelaunchSchedule` returns false when no other constraint has a
-   distinct period (`!anyDistinct`, `:1642`, set at `:1723`; 1a ~1679; `Solve`'s tidal-lock collapse near `:944` is the same assumption), right for a
-   moon's spin and orbit, wrong for two stations with one period and a different place `[read, not
-   reproduced]`. Change: for a station pair, decide by the relative error: inside tolD -> every S
-   lap is a rung-1 launch; outside -> no rung-1 launch (rungs 2 and 4 decide). Never the fixed
-   cadence.
+   distinct period (`!anyDistinct`, `:1642`, set at `:1724`; 1a ~1679; `Solve`'s tidal-lock
+   collapse near `:944` is the same assumption), right for a moon's spin and orbit, wrong for two
+   stations with one period and a different place `[read, not reproduced]`. Change (rev 4, review
+   8): no special case. A ladder pair skips the `!anyDistinct` return and the ordinary scan scores
+   D at every k with its real period; "equal" is only `1e-6` relative (`PeriodEqualityRelTolerance`,
+   `:829`), and a pair drifting up to that per lap must keep drifting in the score (a rule that
+   froze it would change no signature token, so nothing would rebuild it). Truly equal periods then
+   give a constant error with no extra rule. Never the fixed cadence.
 5. A lone locked station builds no schedule (`rawCount < 2`, `:1557-1558`; the empty-others
    refusal at `:1642-1645`) `[cell]` (`OneOrbitStartConstraint_BuildsNoRelaunchSchedule`). Change:
    rev 2's dedicated lone-station shape (D the only pinned anchor, `IsStationLocked`, leftover 0)
@@ -274,8 +397,9 @@ window days wide, so the solver thread can add it as one more small wait after i
    builds byte-identically.
 6. The cap: the look-ahead is 4096 anchor laps (`ScheduleLookaheadMultiples`, `:810`) with a
    "no launch scheduled yet" state (`IsPendingNoLaunch`, `:3156`). Change: a ladder route searches
-   rungs 1 and 2 only to `due + cap` and then takes rung 4, so it never reaches the pending state
-   and the scan is short.
+   rungs 1 and 2 over the whole `[due, due + cap]` and then takes rung 4 (4.6 items 1 and 6), so it
+   never reaches the pending state. Cost per run: about 22 S laps x 61 shifts in low Kerbin orbit;
+   per rebuild bounded by the base (4.6 item 5).
 7. No UI reads the no-launch state: `IsPendingNoLaunch` is read only in Missions
    (`MissionLoopUnitBuilder.cs:560`, `StationMeetingDiagnostic.cs:467`) `[read]`. A ladder route
    cannot reach it (6), but a pad + station route can. Change: a characterization cell of what the
@@ -285,13 +409,24 @@ window days wide, so the solver thread can add it as one more small wait after i
 8. The phasing knob for a route with no pad: engaged by `BuildPhasingKnobInput`
    (`MissionLoopUnitBuilder.cs:2772`, rules 2 and 5) and rules 3 / 4 in `TryBuildRelaunchSchedule`
    (`:1590-1630`): rule 3 needs the anchor's event before the coast, which the S undock is.
-   `MaxExtraLoiterRevs = 10` (`:817`). Change: a route-only limit of 30, and the strict rung order
-   (rung 1 searched first with the knob off, then with it on). Read, not run: whether the knob
-   engages with S as the anchor is step 4's first cell.
+   `MaxExtraLoiterRevs = 10` (`:817`). Change: a route-only limit of 30 and one search, the
+   knob's own rule (earliest launch, then fewest |n|: R-2 as recommended); the strict rung order is
+   the `StationLadderStrictRungOrder` alternative (rung 1 searched first with the knob off, then
+   with it on). Read, not run: whether the knob engages with S as the anchor is step 4's first
+   cell.
 9. The approach plan takes the first FOREIGN dock on the station
    (`Missions/StationApproachPlanBuilder.cs:52-61`), blind to an in-tree destination dock. Change
    (rev 2, kept): `StationLockResult` carries the chosen dock's branch point id and the plan uses
    it.
+10. Everything keyed on `ut0 + k * anchorPeriod` assumes one grid (`lastK`, the throttle snap, the
+    append, `ComputeStationLeftoverSeconds` `:3598-3611`, the commitment grid check `:3447`), and
+    rung 4 is on D's grid. Change: the ladder mode, 4.6 items 1 to 3.
+11. `MaxScheduleSteps = 8192` (`:824`) parks a schedule for good (`ExtendOnce` `:3297-3308`,
+    `NextLaunchAfter` NaN), and the chain re-resolves from launch 0 at every rebuild. A route that
+    runs every span reaches it in 1 to 5 Kerbin years. Change: 4.6 item 5.
+12. Route cursors index the chain (`MissionLoopUnitBuilder.cs:500-506` re-derives it from
+    `LoopAnchorUT` at every build), so a change in the count of launches before now owes a burst
+    or leaves a gap under the warp catch-up. Change: 4.6 item 4.
 
 ## 7. Step 1a (PR #3323): what stays, changes, is dropped
 
@@ -305,9 +440,10 @@ hold half. All of it is rung 4's lock and the hold every rung needs.
 
 Changes: `ChooseDestinationStopIndex`'s comment (Q2 is answered by the ladder: A to B to A is
 timed to B with A exact; the index does not move) and, with the Q1 default, its rule for three
-stations (R-4: the first-leg station). Proposal: make that one-function change in #3323 before it
-merges, with a cell; a different Q1 answer flips one function. The design doc's 7.2 paragraph
-("the start station only holds the route") changes with step 2.
+stations (R-4, decided: the first-leg station, following the open Q1 recommendation). Made in
+#3323 before it merges, with a cell (A to B to C timed to B, every station still holding); a
+different Q1 answer flips that one function. The design doc's 7.2 paragraph ("the start station
+only holds the route") changes with step 2b.
 
 Dropped: nothing. Rev 2's step 2 ("a lone locked station builds a schedule" as THE timing of every
 two-station route) shrinks to rung 4 and Q6; rev 2's Q2 and Q4 are answered or superseded.
@@ -324,40 +460,70 @@ row; after the first green flight, `flight_efficiency.py`.
 
 For 1.0.6 (rungs 1, 2, 4):
 
-- Step 1a: PR #3323. Owed: its clean review; the R-4 change if taken; LSD-6's hold half flown
-  (PR #3319 is merged, so the lane can fly; its patterns were dry-checked against the C# formats,
-  status row on the branch). Then merge.
+- Step 1a: PR #3323. Owed: its clean review; the R-4 change (decided, section 7); LSD-6's hold
+  half flown (PR #3319 is merged, so the lane can fly; its patterns were dry-checked against the C#
+  formats, status row on the branch). Then merge.
 - Step 1b: the ` lock=` field of `FormatReading` (`Missions/StationLoopCancel.cs`) alone, with the
   six xUnit captures and the committed LSD patterns it touches.
-- Step 2 (rungs 1 and 4, pure): gaps 1 to 6 in `Missions/StationOriginLock.cs` and
-  `Missions/MissionPeriodicity.cs` (origin constraint, forced anchor, two strict stations, the
-  equal-lap rule for a station pair, the cap, rung 4's lone-destination shape), one
-  `Route station ladder: mission=... launch=<k> due=<ut> rung=<1|2|4> extraLaps=<n> destErr=<s>
-  tol=<s> wait=<s> cap=<s>` line per resolved launch (Info, rate-limited per mission and rung).
-  xUnit: rung 1 chosen in step; rung 4 out of step (one orbit, 30 degrees apart, Match); the cap
-  boundary (a rung-1 window at `due + cap - 1 s` taken, at `+ cap + 1 s` rung 4); exactly equal
-  periods in and out of tolerance; S forced as anchor when D is tighter; determinism (two builds,
-  one schedule); a pad + station mission, every `StationPhaseBiasTests` and zero-drift cell, and a
-  non-route two-station mission byte-identical; rung 4 never pending. Mutation checks: the forced
-  anchor removed reds the anchor cell; the equal-lap rule reverted reds both equal cells; the cap
-  removed reds the boundary cell.
-- Step 3 (wiring, approach, Q6): gap 9 (the plan's dock); the builder passes the origin role and
-  the cap; the lone-station schedule for a non-route orbit-start mission with one station (Q6);
-  gap 7 (pad + station pending state in the Next cell). Lanes: LSD-6's timing half (host in step:
-  `rung=1`, `station approach plan: mode=TimingOnly station=2710513000`, a FIRED run on the
-  window); new LSD-7 "stations out of step" (same host, a new `SetVesselOrbit op=phase dDeg=<deg>`
-  that moves a station along its orbit without changing it: reading Match, `rung=4`, a FIRED run,
-  no hold; the seam op touches `TestCommands/` and hlib's verb sets, merged one after the other
-  with other seam PRs); B6 (A2) as LSD-6's last phase (Station B loaded, `dock reached: distance=`
-  and `Delivery write:` within one route tick); a Q6 lane (a looped player mission over
-  `bdock-redock-transfer-recorded` whose excluded keys leave one station leg; that the fixture can
-  give such a mission is read in the step's first hour, else a fixture task).
+- Before step 2a starts (one hour, no PC turn): read whether `bdock-redock-transfer-recorded` can
+  give a looped player mission whose excluded keys leave one station leg (the Q6 host); if not, a
+  fixture task joins T5.0f.
+- Step 2a (rung 4 alone and Q6; routes untouched): gap 5, the lone-destination schedule (D the
+  only pinned anchor, `IsStationLocked`, leftover 0), built before the two-constraint guards, and
+  its wiring for a non-route looped mission that starts in orbit with one station (Q6). No route
+  cursor is involved, so 2a does not wait on #3336. xUnit: the lone station builds a schedule
+  (flips `OneOrbitStartConstraint_BuildsNoRelaunchSchedule`); leftover 0 at every launch; never
+  pending; every other unit byte-identical. Lane: the Q6 lane.
+- Step 2b (the ladder for routes, rungs 1 and 4): gaps 1 to 4, 6, 10 to 12 and 4.6 (origin
+  constraint, forced anchor, strict list, no equal-lap special case, the cap, the ladder mode with
+  the `LadderLaunch` list, the commitment rule, the route base and `LB:` token, the direct dock
+  instant). Starts after #3336 merges: the unit kind of every two-station route changes here, so
+  the catch-up interplay starts at 2b, not at rung 2 (rev 3 said rung 2); this plan owns review
+  findings 4 and 6b and adds a row to `plan-route-warp-catch-up.md` Appendix B (the ladder base,
+  its clear sites). One `Route station ladder: mission=... cycle=<c> due=<ut> rung=<1|2|4>
+  extraLaps=<n> destErr=<s> tol=<s> wait=<s> cap=<s>` line per resolved launch (Info, rate-limited
+  per mission and rung) and one `Route ladder base:` Verbose line per base write that changes it.
+  xUnit, pure: rung 1 in step; rung 4 out of step (one orbit, 30 degrees apart, Match); the cap
+  boundary (a rung-1 window at exactly `due + cap` taken, at `due + cap + 1 s` rung 4); `due`
+  exactly on an S grid point and on a D grid point; equal periods in and out of tolerance, and a
+  pair drifting 1e-7 per lap that leaves tolerance after the drift; S forced as anchor when D is
+  tighter; a mixed chain (rung 1, rung 4, rung 1) whose rung-4 launch sits on D's grid and whose
+  next `due` crosses back to S's grid; one far query equals N stepped queries (UT, rung, n); a
+  rebuild with S's bias moved 0.2 s mid-run, on each rung, leaves the running launch's UT, rung and
+  n unchanged; the same mid-wait moves the next launch by at most the bias change; a rung-4
+  commitment survives an earlier rung-1 launch; a round trip on rung 1 whose return misses A is
+  not taken, and one on rung 4 is taken; a three-station route timed to B with C drawn as
+  recorded; 8193 launches since activation still resolve (no park), and a rebuild at launch 8000
+  costs what one at launch 1 does (timing cell, bounded probe count); a pad + station mission,
+  every `StationPhaseBiasTests` and zero-drift cell, and a non-route two-station mission
+  byte-identical; `StationLadderStrictRungOrder` on and off. xUnit, route side: a 1.0.5 save with
+  cursor N loads and owes at most one run (flat run in flight, and none in flight); a bias change
+  mid-game owes no backlog; save at cycle N of a mixed chain, cold load, launch N + 1 has the
+  same UT, rung and n, and the same through an in-session F9 with a commitment in force; Activate
+  and a rewind that does not restore cursors clear the base; the direct dock instant equals the
+  bisection to 1 ms on each rung. Mutation checks: the forced anchor removed reds the anchor cell;
+  the equal-lap skip removed reds the drift cell; the cap removed reds the boundary cell; the base
+  ignored reds the 1.0.5 load and bias-change cells. The 1.0.6 plan's T5.10 (B10) lists a ladder
+  route on rung 4 beside rung 1.
+- Step 3 (wiring, approach, lanes): gap 9 (the plan's dock); gap 7 (pad + station pending state in
+  the Next cell). Lanes: LSD-6's timing half (host in step: `rung=1`, `station approach plan:
+  mode=TimingOnly station=2710513000`, a FIRED run on the window) with a phase that moves D during
+  a wait and back (next launch from the new `due`) and a save / load mid-wait (same next launch);
+  new LSD-7 "stations out of step" (same host, a new `SetVesselOrbit op=phase dDeg=<deg>` that
+  moves a station along its orbit without changing it: reading Match, `rung=4`, a FIRED run, no
+  hold; the seam op touches `TestCommands/` and hlib's verb sets, merged one after the other with
+  other seam PRs); B6 (A2) as LSD-6's last phase (Station B loaded, `dock reached: distance=` and
+  `Delivery write:` within one route tick); LSD-8, an IR-6-style warp lane on `station-pair-lko`
+  (the near-equal-lap pair in step: rung 1 every S lap): 1 s ticks against one long tick give the
+  same rows, cycles and rungs.
+- T5.0f (record before step 4 starts; needs a PC turn, can run beside 2b): two stations on
+  different orbits with a recorded whole-lap phasing coast between them (an RDK-0-style record
+  lane, harvested at once). Step 4 does not start without it, or step 4 has no lane in 1.0.6.
 - Step 4 (rung 2 on recorded whole-lap coasts): gap 8; the A to B to A return constraint (5.4).
-  xUnit: the knob engages with S as anchor; extra laps chosen inside the cap; rung 1 preferred
-  over an earlier rung-2 launch (R-2); a round trip whose rung-2 shift would miss A at the return is
-  not taken. Lane: needs a new fixture, two stations on different orbits with a recorded
-  whole-lap phasing coast between them (an RDK-0-style record lane, harvested at once; new task
-  T5.0f in the 1.0.6 plan).
+  xUnit: the knob engages with S as anchor; extra laps chosen inside the cap; negative n (fewer
+  laps than recorded, at least one kept); the earlier of a rung-1 and a rung-2 launch taken, and
+  rung 1 first under the strict flag (R-2); a round trip whose rung-2 shift would miss A at the
+  return is not taken. Lane on the T5.0f fixture.
 - Step 5 (rung 2 on a coast under one lap): hold the ship on the coast's own orbit for the extra
   laps (a stored orbit segment, else one derived from the coast's samples, a vacuum coast being one
   orbit), joined to the recorded arrival; flight, map and tracking station drawing. About two PRs
@@ -380,8 +546,10 @@ After 1.0.6:
   recorded propellant ratio, and charged to the route's source per run (a per-run addition to the
   `CostManifest` draw and its `RouteEventLog` row; held like any short source). Design pass first.
 
-Save format: none through step 5 (readings, schedules, rungs and commitments are rebuilt at every
-build; the Mission fields are runtime only). Step 7's per-run charge is the first stored change.
+Save format: step 2b adds the route's sparse ladder keys (4.6 item 4; additive, no format bump
+under `docs/dev/design-save-format-policy.md`; a save without them takes the first-build rule).
+Readings, schedules, rungs and commitments beyond the base and the next launch are rebuilt at every
+build; the Mission fields are runtime only. Step 7's per-run charge is the next stored change.
 
 ## 9. Lanes at a glance
 
@@ -389,16 +557,17 @@ build; the Mission fields are runtime only). Step 7's per-run charge is the firs
 |---|---|---|---|---|
 | LSD-5 | 0b | `station-pair-lko` | start station moved holds, resumes | green `2026-12-19_1702` |
 | LSD-6 hold half | 1a | `bdock-redock-transfer-recorded` | destination moved holds, resumes; `lock=Locked` | authored on #3323, never flown |
-| LSD-6 timing half + B6 | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock | to write |
+| Q6 lane | 2a | same or new (read before 2a) | non-route orbit-start mission timed to its station | to write |
+| LSD-6 timing half + B6 | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | to write |
 | LSD-7 | 3 | same | out of step: rung 4, no hold | to write (seam op) |
-| Q6 lane | 3 | same or new | non-route orbit-start mission timed to its station | to write |
-| rung 2 lane | 4, 5 | new fixture (T5.0f) | free laps on a different-orbit pair | fixture owed |
+| LSD-8 | 3 | `station-pair-lko` | near-equal laps in step: rung 1 every lap; warp across many runs, 1 s ticks = one long tick | to write |
+| rung 2 lane | 4, 5 | new fixture (T5.0f, recorded before step 4) | free laps on a different-orbit pair | fixture owed |
 | three-station lane | 6 | T5.0b fixture | per-leg ladder | after 1.0.6 |
 
 ## 10. Risks and unverified points
 
-- Every wait in this plan is Fable's arithmetic or simulation, never the scheduler's; step 2's
-  cells are the first real numbers.
+- Every wait in this plan is Fable's arithmetic or simulation, never the scheduler's; step 2a's and
+  2b's cells are the first real numbers.
 - A TimingOnly plan (every committed station fixture: the approach was anchored in-tree to the
   start station's piece) docks up to tolD off on rung 1 and 2 (about 16 s in low Kerbin orbit), not
   closed to zero; rung 4 has leftover 0. B6 measures it. If it misses, the fix is in loop playback
@@ -406,18 +575,22 @@ build; the Mission fields are runtime only). Step 7's per-run charge is the firs
 - How a rung-4 departure is drawn when the recorded stretch near S is anchored to S's own in-tree
   recording: maybe at the live S, then a jump, rather than "where S was" (rev 2 risk; Fable 12).
   LSD-7 looks at it.
-- A per-launch run length (rung 2) reaches the warp catch-up's dock instant (F1 bisects the drawn
-  clock, `plan-route-warp-catch-up.md` 4.1) and instant docks' cuts (F3); both plans need a
-  scheduled-unit cell with extra laps.
+- A per-launch run length (rung 2) reaches the warp catch-up's dock instant (4.6 item 6 gives
+  ladder units a direct form, cell against the bisection) and instant docks' cuts (F3), which still
+  need a scheduled-unit cell with extra laps.
+- The ladder base (4.6 item 4) is the plan's one new persisted state; a cursor reset site added
+  later that forgets to clear it leaves a base the next build drops only if it lies in the future.
+  Step 2b adds the base to the catch-up plan's Appendix B audit, so every reset site names it.
 - The forward jump may still turn a loaded station's orbit (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS,
   T6.3), which moves a bias or reads Moved; lanes keep the stations unloaded across forward jumps
   or use the epoch shift.
 - The scan cost of 30 laps per S lap inside a 2 Kd cap: about 22 S laps x 61 shifts per run in
-  low Kerbin orbit, small; checked in step 4.
+  low Kerbin orbit, small; a rebuild resolves from the base (near now), so its cost does not grow
+  with the route's age (step 2b timing cell).
 - Drifted same-orbit pairs run on rung 4 on every run until rung 3b: the start drawn off is the
   common pair's look in 1.0.6.
 
-## 11. Changes from rev 2
+## 11. Changes from rev 2 (rev 3; rev 4's are at the top)
 
 - The ladder (section 4) replaces "timed to the destination only": the start station also times
   the launch (rung 1, exact), against rev 2's "the start station only holds the route".
