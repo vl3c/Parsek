@@ -1191,6 +1191,8 @@ SurfaceCheckpoint
   ut, body, latitude, longitude, altitude, heading
 ```
 
+**Densified checkpoint frames.** When the active recorder builds its capture at a stop (`FlightRecorder.BuildCaptureRecording`), `OrbitalCheckpointDensifier` adds frames to each elliptic ORBITAL_CHECKPOINT section of 600 s or more (one every 5 degrees of true anomaly, both ends, at most 360 per section), as body-fixed lat / lon / alt samples of the section's conics. Each frame is lowered with the body's rotation at the frame's OWN UT (`OrbitalCheckpointDensifier.TryLowerCheckpointSampleToBodyFixed`: the stored-frame conic of `TwoBodyOrbit.TryCreateFromSegmentStoredFrame`, then `TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed`, longitude = inertial longitude - `rotationAngle(ut)`), because every reader raises it back through the rotation of that UT. Frames written before todo COAST-CHECKPOINT-FRAME-ROTATION-RECORDER were lowered with the rotation at the recorder stop (turned about the spin axis by the rotation between the frame's UT and the stop); nothing marks them, so a reader that can use the section's conic prefers it. The frames still carry an identity rotation and stock's Zup orbital velocity, not the world-axis velocity other samples carry (open in the same todo).
+
 ### 8.3 When Checkpoints Are Captured
 
 - Session start (all on-rails vessels)
