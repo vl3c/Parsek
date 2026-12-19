@@ -836,6 +836,66 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Undoes the landing room reserve of <see cref="TryReserveLandingHoldRoom"/> for a unit
+        /// whose final arrival hold is not applied: the reserve exists only to fit that hold, so
+        /// without it the unit flies today's clock. Restores the schedule, cadence and anchor
+        /// from before the reserve, re-applies today's pad alignment, re-derives the launch hold
+        /// from it (engaged only when pad alignment declined and the launch side allows one, as
+        /// the build does) and clears the unreserved clock. One Info line. Pure apart from the log.
+        /// </summary>
+        internal static void UndoLandingCadenceReserve(
+            string missionName,
+            string targetBody,
+            ReaimWindowPlanner.ReaimWindowSchedule preReserveSched,
+            ReaimWindowPlanner.PadAlignResult preReservePad,
+            double preReserveAnchorUT,
+            double preReserveCadence,
+            bool launchHoldPossible,
+            double launchRotationPeriod,
+            double recordedSoiExitUT,
+            ref ReaimWindowPlanner.ReaimWindowSchedule sched,
+            ref double phaseAnchorUT,
+            ref double effectiveCadence,
+            ref double effectiveOverlapCadence,
+            ref bool launchHoldEngaged,
+            ref double launchHoldRotationPeriod,
+            ref double launchHoldSoiExitUT,
+            ref double unreservedCadenceSeconds,
+            ref double unreservedPhaseAnchorUT)
+        {
+            double reservedCadence = effectiveCadence;
+            sched = preReserveSched;
+            phaseAnchorUT = preReserveAnchorUT;
+            effectiveCadence = preReserveCadence;
+            if (preReservePad.Applied)
+            {
+                phaseAnchorUT = preReservePad.PhaseAnchorUT;
+                effectiveCadence = preReservePad.CadenceSeconds;
+                sched.FirstDepartureUT = preReservePad.FirstDepartureUT;
+                sched.SynodicPeriodSeconds = preReservePad.SynodicPeriodSeconds;
+                sched.CadenceSeconds = preReservePad.CadenceSeconds;
+            }
+            effectiveOverlapCadence = effectiveCadence;
+            launchHoldEngaged = !preReservePad.Applied && launchHoldPossible;
+            launchHoldRotationPeriod = launchHoldEngaged ? launchRotationPeriod : double.NaN;
+            launchHoldSoiExitUT = launchHoldEngaged ? recordedSoiExitUT : double.NaN;
+            unreservedCadenceSeconds = double.NaN;
+            unreservedPhaseAnchorUT = double.NaN;
+            if (!SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.Info("Reaim",
+                    $"MissionLoopUnit: mission='{missionName}' landing cadence reserve UNDONE " +
+                    $"reason=no-arrival-hold dest={targetBody} " +
+                    $"cadence {reservedCadence.ToString("R", ic)}->{effectiveCadence.ToString("R", ic)}s " +
+                    $"phaseAnchor={phaseAnchorUT.ToString("R", ic)} " +
+                    $"padAlign={(preReservePad.Applied ? "applied" : "declined")} " +
+                    $"launchHold={(launchHoldEngaged ? "engaged" : "off")} " +
+                    "(the arrival hold refuses this landing, so today's clock and look are kept)");
+            }
+        }
+
+        /// <summary>
         /// The re-aim cache token of every member of a re-aim unit, keyed by recording id
         /// (<see cref="ReaimMemberKey"/>: the eligibility walk, then the plan digest of an eligible
         /// member), or null when the unit does not re-aim. Computed once per unit build; every reader
@@ -1254,6 +1314,12 @@ namespace Parsek
                     // other unit keeps today's cadence byte-identical. The unreserved clock (today's
                     // cadence and anchor) rides the unit so a supply route's cursors counted on it
                     // can be carried over (RouteOrchestrator.ReconcileCursorClock).
+                    // Today's unit, kept so the reserve can be undone once the final arrival hold
+                    // is known (UndoLandingCadenceReserve below).
+                    ReaimWindowPlanner.ReaimWindowSchedule preReserveSched = sched;
+                    ReaimWindowPlanner.PadAlignResult preReservePad = pad;
+                    double preReserveAnchorUT = phaseAnchorUT;
+                    double preReserveCadence = effectiveCadence;
                     TryReserveLandingHoldRoom(
                         mission.Name, extraction, plan, transitedBodyRotationMode, bodyInfo,
                         launchSideCuts, loiterCuts, span, spanStartUT, referenceUT,
@@ -1447,6 +1513,25 @@ namespace Parsek
                                 $"(aligns the {(arrivalHold.IsConfigHold ? (arrivalHold.ConfigMoonCount == 1 ? "moon orbital" : "multi-moon configuration") : arrivalHold.IsJointHold ? "station orbital + landing rotation" : arrivalHold.IsStationHold ? "station orbital" : "deorbit rotation")} " +
                                 $"phase{(arrivalHold.IsJointHold || arrivalHold.IsConfigHold ? "s" : "")}, mode={transitedBodyRotationMode})");
                         }
+                    }
+
+                    // The reserve makes room for the rotation hold only; a landing whose final hold
+                    // is not applied (a destination cut the trim cannot re-time, e.g. a capture
+                    // ellipse then a one-revolution lower orbit) gets today's unit back: today's
+                    // cadence and anchor, pad alignment, launch hold and no unreserved clock. The
+                    // hold is not recomputed: its refusal reads the cuts and the destination shape,
+                    // not the anchor or the cadence. Runs before the descent trigger's fence reads
+                    // the arrival hold, the cadence and the launch hold.
+                    if (!double.IsNaN(unreservedCadenceSeconds) && !arrivalHold.Applied)
+                    {
+                        UndoLandingCadenceReserve(
+                            mission.Name, plan.TargetBody, preReserveSched, preReservePad,
+                            preReserveAnchorUT, preReserveCadence,
+                            plan.Supported && soiExitValid, launchRotationPeriod, plan.RecordedSoiExitUT,
+                            ref sched, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
+                            ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT,
+                            ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);
+                        reaimSchedule = sched;
                     }
 
                     // DESCENT TRIGGER engagement (docs/dev/plans/reaim-descent-trigger.md). A re-aim

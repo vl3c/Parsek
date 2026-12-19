@@ -259,6 +259,152 @@ namespace Parsek.Tests
                 && x.Contains("padAlign=declined"));
         }
 
+        // ------------------------------------------------------------------ a landing with no hold
+
+        // A loiter on the target as an on-rails orbit segment with its checkpoint section.
+        private static double AppendTargetLoiter(
+            Recording tm, string target, double startUT, double sma, double ecc, double revs)
+        {
+            double period = 2.0 * Math.PI * Math.Sqrt(sma * sma * sma / new OrbitArrivalTurnFixtureTests.RotatingStockBodies().GravParameter(target));
+            var seg = new OrbitSegment
+            {
+                startUT = startUT,
+                endUT = startUT + revs * period,
+                semiMajorAxis = sma,
+                eccentricity = ecc,
+                inclination = 5.0,
+                longitudeOfAscendingNode = 40.0,
+                argumentOfPeriapsis = 30.0,
+                meanAnomalyAtEpoch = 0.0,
+                epoch = startUT,
+                bodyName = target,
+                isPredicted = false,
+            };
+            tm.OrbitSegments.Add(seg);
+            tm.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                startUT = seg.startUT,
+                endUT = seg.endUT,
+                frames = new List<TrajectoryPoint>(),
+                checkpoints = new List<OrbitSegment> { seg },
+                minAltitude = float.NaN,
+                maxAltitude = float.NaN,
+            });
+            return seg.endUT;
+        }
+
+        // The review shape: capture into an ellipse, wait over two revolutions, lower the orbit
+        // for one revolution, deorbit. The capture ellipse gets a keepRevs=1 cut that ends after
+        // the arrival, and the destination trim picks the last (one-revolution) run and declines,
+        // so the shipped arrival hold refuses the landing: it takes no hold at all.
+        private static Landing BuildLandingAfterEllipseThenLowOrbit(string fixture)
+        {
+            OrbitArrivalTurnFixtureTests.LoadedUnit baseline = OrbitArrivalTurnFixtureTests.BuildUnit(fixture);
+            int tmIndex = baseline.TransferMemberIndex;
+            string target = baseline.Plan.TargetBody;
+            double td = double.NaN;
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
+                committed =>
+                {
+                    Recording tm = committed[tmIndex];
+                    TrajectoryPoint last = tm.Points[tm.Points.Count - 1];
+                    double t = Math.Max(last.ut, tm.TrackSections[tm.TrackSections.Count - 1].endUT) + 1.0;
+                    t = AppendTargetLoiter(tm, target, t, 400000.0, 0.3, 3.2);
+                    t = AppendTargetLoiter(tm, target, t + 1.0, 290000.0, 0.001, 1.3);
+                    TrajectoryPoint low = last;
+                    low.ut = t;
+                    low.altitude = 50000.0;
+                    tm.Points.Add(low);
+                    td = AppendLandingTail(tm, target);
+                });
+            return new Landing { Loaded = u, TouchdownUT = td };
+        }
+
+        // catches: a landing the arrival hold refuses (a destination cut the trim cannot re-time)
+        // keeping the doubled cadence the reserve gave it: it would fly every second window, lose
+        // its pad alignment and still land off the spot. The reserve is undone once the final hold
+        // is not applied, so the unit is today's: pad-aligned on the synodic cadence, no launch
+        // hold, the same clock the plain Moho landing carries as its unreserved one.
+        [Fact]
+        public void Moho_LandingWithNoHold_KeepsTodaysCadence()
+        {
+            Landing plain = BuildLanding("moho-orbit-recorded");
+            double baseCadence = plain.Unit.UnreservedCadenceSeconds;
+            double baseAnchor = plain.Unit.UnreservedPhaseAnchorUT;
+
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            RecordingStore.SuppressLogging = true;
+            Landing l = BuildLandingAfterEllipseThenLowOrbit("moho-orbit-recorded");
+            GhostPlaybackLogic.LoopUnit unit = l.Unit;
+            output.WriteLine("no-hold cadence=" + unit.CadenceSeconds.ToString("R", IC)
+                + " base=" + baseCadence.ToString("R", IC)
+                + " hold=" + unit.ArrivalHoldSeconds.ToString("R", IC)
+                + " cuts=" + (unit.LoiterCuts?.Count ?? 0).ToString(IC));
+
+            Assert.False(unit.ArrivalHoldSeconds > 0.0, "the arrival hold refuses this landing");
+            Assert.True(unit.LoiterCuts != null
+                && unit.LoiterCuts.Any(c => c.EndUT > l.Loaded.Plan.RecordedArrivalUT),
+                "the capture ellipse keeps its destination cut");
+            Assert.False(unit.IsCadenceReserved, "reserved with no hold to make room for");
+            Assert.True(double.IsNaN(unit.UnreservedCadenceSeconds));
+            Assert.True(double.IsNaN(unit.UnreservedPhaseAnchorUT));
+            Assert.Equal(baseCadence, unit.CadenceSeconds);
+            Assert.Equal(baseCadence, l.Loaded.Schedule.CadenceSeconds);
+            Assert.Equal(baseAnchor, unit.PhaseAnchorUT);
+            Assert.False(unit.LaunchHoldEngaged, "today's unit is pad-aligned, no launch hold");
+            Assert.Contains(logLines, x => x.Contains("[Reaim]")
+                && x.Contains("landing cadence reserve UNDONE") && x.Contains("reason=no-arrival-hold"));
+        }
+
+        // catches: the undo leaving any reserved value behind: the reserved cadence or anchor, the
+        // launch hold the declined pad alignment engaged, or the unreserved clock a route reads.
+        // Both of today's shapes: pad-aligned (no launch hold) and pad declined (launch hold on).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UndoReserve_RestoresTodaysUnit(bool padApplied)
+        {
+            var preSched = new ReaimWindowPlanner.ReaimWindowSchedule
+            {
+                Valid = true, FirstDepartureUT = 5000.0, SynodicPeriodSeconds = Syn,
+                PhaseAnchorUT = 100.0, CadenceSeconds = Syn,
+            };
+            var prePad = new ReaimWindowPlanner.PadAlignResult
+            {
+                Applied = padApplied, PhaseAnchorUT = 110.0, CadenceSeconds = 990.0,
+                FirstDepartureUT = 5010.0, SynodicPeriodSeconds = 990.0,
+            };
+            ReaimWindowPlanner.ReaimWindowSchedule sched = preSched;
+            sched.CadenceSeconds = 2.0 * Syn;
+            double anchor = 100.0, cadence = 2.0 * Syn, overlap = 2.0 * Syn;
+            bool launchHold = true;
+            double launchPeriod = 30.0, soiExit = 400.0;
+            double unreservedCadence = padApplied ? 990.0 : Syn;
+            double unreservedAnchor = padApplied ? 110.0 : 100.0;
+
+            MissionLoopUnitBuilder.UndoLandingCadenceReserve(
+                "m", "Moho", preSched, prePad, 100.0, Syn, true, 30.0, 400.0,
+                ref sched, ref anchor, ref cadence, ref overlap,
+                ref launchHold, ref launchPeriod, ref soiExit,
+                ref unreservedCadence, ref unreservedAnchor);
+
+            double expectCadence = padApplied ? 990.0 : Syn;
+            Assert.Equal(expectCadence, cadence);
+            Assert.Equal(expectCadence, overlap);
+            Assert.Equal(expectCadence, sched.CadenceSeconds);
+            Assert.Equal(padApplied ? 110.0 : 100.0, anchor);
+            Assert.Equal(padApplied ? 5010.0 : 5000.0, sched.FirstDepartureUT);
+            Assert.Equal(padApplied ? 990.0 : Syn, sched.SynodicPeriodSeconds);
+            Assert.Equal(!padApplied, launchHold);
+            Assert.Equal(padApplied ? double.NaN : 30.0, launchPeriod);
+            Assert.Equal(padApplied ? double.NaN : 400.0, soiExit);
+            Assert.True(double.IsNaN(unreservedCadence));
+            Assert.True(double.IsNaN(unreservedAnchor));
+        }
+
         // ------------------------------------------------------------------ unchanged units
 
         // catches: the reserve touching a unit that already has room (the four other direct
