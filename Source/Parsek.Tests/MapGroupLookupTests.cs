@@ -177,7 +177,7 @@ namespace Parsek.Tests
         // catches (2.8): a loop unit or an overlap recording taking the group, and the
         // fallback line missing its reason or flooding every frame.
         [Fact]
-        public void Resolve_LoopUnitAndOverlap_FallBackAndLogRateLimited()
+        public void Resolve_LoopUnitAndOverlap_FallBackAndLogOnReasonChange()
         {
             double now = 1000;
             ParsekLog.ClockOverrideForTesting = () => now;
@@ -196,11 +196,12 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Map group: rec=r1 idx=-1/3 kind=none phase=none body=- span=[NaN,NaN]")
                 && l.Contains("src=fallback:loop-unit skipped=0"));
 
-            now += MapGroupLookup.FallbackLogIntervalSeconds + 1;
+            // A standing reason does not repeat on a timer: it prints only when it changes.
+            now += 600;
             lookup.Resolve("r1", One("t1", "r1"), new MapGroupFrameFacts { LoopUnit = true }, 100, 20);
-            Assert.Equal(2, Lines("Map group fallback: rec=r1 reason=loop-unit").Count);
+            Assert.Single(Lines("Map group fallback: rec=r1 reason=loop-unit"));
 
-            // A changed reason prints at once, under its own key.
+            // A changed reason prints at once.
             a = lookup.Resolve("r1", One("t1", "r1"), new MapGroupFrameFacts { Overlap = true }, 100, 21);
             Assert.Equal(MapGroupFallback.Overlap, a.Reason);
             Assert.Single(Lines("Map group fallback: rec=r1 reason=overlap"));
@@ -209,6 +210,22 @@ namespace Parsek.Tests
             // Back on the group: a profile line again.
             Assert.True(lookup.Resolve("r1", One("t1", "r1"), new MapGroupFrameFacts(), 100, 22).FromProfile);
             Assert.Single(Lines("Map group: rec=r1 idx=0/3"));
+
+            // The same reason after a profile answer is a change again.
+            lookup.Resolve("r1", One("t1", "r1"), new MapGroupFrameFacts { Overlap = true }, 100, 23);
+            Assert.Equal(2, Lines("Map group fallback: rec=r1 reason=overlap").Count);
+        }
+
+        // catches (7.1): the fallback line repeating a standing reason, or missing a change.
+        [Theory]
+        [InlineData(null, "loop-unit", true)]
+        [InlineData("loop-unit", "loop-unit", false)]
+        [InlineData("loop-unit", "overlap", true)]
+        [InlineData("loop-unit", null, false)]
+        [InlineData(null, null, false)]
+        public void ShouldLogFallback_PrintsOnlyOnAReasonChange(string last, string reason, bool expected)
+        {
+            Assert.Equal(expected, MapGroupLookup.ShouldLogFallback(last, reason));
         }
 
         // catches (2.8 none answers): a recording no line holds answering anything but its
