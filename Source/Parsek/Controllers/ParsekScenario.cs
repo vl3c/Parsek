@@ -951,6 +951,7 @@ namespace Parsek
             if (HighLogic.LoadedScene != GameScenes.SPACECENTER)
             {
                 int keptOwed = 0;
+                int released = 0;
                 for (int i = 0; i < recordings.Count; i++)
                 {
                     var rec = recordings[i];
@@ -968,15 +969,27 @@ namespace Parsek
                         CrewReservationManager.UnreserveCrewInSnapshot(rec.VesselSnapshot);
                         rec.VesselSnapshot = null;
                         rec.VesselSpawned = true;
-                        ScenarioLog($"[Parsek Scenario] Auto-unreserved crew for recording #{i} " +
-                            $"({rec.VesselName}) — EndUT passed without spawn");
+                        released++;
+                        ParsekLog.Verbose("Scenario", $"Auto-unreserved crew for recording #{i} " +
+                            $"({rec.VesselName}) - EndUT passed without spawn");
                     }
                 }
-                if (keptOwed > 0)
-                    ParsekLog.Info("Scenario",
-                        "Crew auto-unreserve: kept " + keptOwed.ToString(CultureInfo.InvariantCulture) +
-                        " past-end recording(s) in replay scope for their end spawn");
+                if (released > 0 || keptOwed > 0)
+                    ParsekLog.Info("Scenario", FormatAutoUnreserveSummary(released, keptOwed));
             }
+        }
+
+        /// <summary>
+        /// The one summary line of the crew-auto-unreserve phase: how many past-end recordings
+        /// it settled (crew released, marked spawned) and how many it kept for their end spawn.
+        /// Pure.
+        /// </summary>
+        internal static string FormatAutoUnreserveSummary(int released, int keptOwed)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Crew auto-unreserve: released crew of {0} past-end recording(s) without a spawn, " +
+                "kept {1} past-end recording(s) in replay scope for their end spawn",
+                released, keptOwed);
         }
 
         /// <summary>

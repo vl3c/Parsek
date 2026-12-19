@@ -239,6 +239,17 @@ namespace Parsek.Tests
             Assert.False(result.endedOnFinalConic);
             Assert.Equal(limits.maxHorizonYears * BallisticExtrapolator.SecondsPerYear, result.terminalUT, 4);
             Assert.Contains(logLines, l => l.Contains("Terminal reason=horizon-cap") && l.Contains("finalConicStop=False"));
+            // The caller asked for the horizon: its normal outcome, not a warning.
+            Assert.Contains(logLines, l => l.Contains("[INFO][Extrapolator] Terminal reason=horizon-cap"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("Terminal reason=horizon-cap"));
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        public void IsHorizonCapUnexpected_OnlyWhenTheFinalConicStopWasAsked(bool stopOnFinalConic, bool expected)
+        {
+            Assert.Equal(expected, BallisticExtrapolator.IsHorizonCapUnexpected(stopOnFinalConic));
         }
 
         [Fact]

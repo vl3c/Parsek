@@ -12,14 +12,11 @@ namespace Parsek
             return (treeId ?? "") + "\n" + (branchPointId ?? "") + "\n" + (kerbalName ?? "");
         }
 
-        /// <summary>
-        /// When a recording ending at <paramref name="holdEndUT"/> with child branch point
-        /// <paramref name="childBranchPointId"/> handed <paramref name="kerbalName"/> to a child
-        /// of that branch point, returns <paramref name="holdEndUT"/> (the split); else +inf.
-        /// The recording must have ENDED at the split (EndUT no later than the child's start,
-        /// within <see cref="RecoveryClosureEndToleranceSeconds"/>): a breakup-continuous
-        /// parent that flies on past its branch point keeps its own row. Pure.
-        /// </summary>
+        internal static string MergeBranchPointKey(string treeId, string branchPointId)
+        {
+            return (treeId ?? "") + "\n" + (branchPointId ?? "");
+        }
+
         internal static double ResolveSplitHandoffUT(
             IReadOnlyDictionary<string, SplitHandoff> handoffs,
             string treeId,
@@ -28,7 +25,36 @@ namespace Parsek
             string kerbalName,
             out string childRecordingId)
         {
+            bool unused;
+            return ResolveSplitHandoffUT(handoffs, treeId, childBranchPointId, holdEndUT,
+                kerbalName, out childRecordingId, out unused);
+        }
+
+        /// <summary>
+        /// When a recording ending at <paramref name="holdEndUT"/> with child branch point
+        /// <paramref name="childBranchPointId"/> handed <paramref name="kerbalName"/> to a child
+        /// of that branch point, returns <paramref name="holdEndUT"/> (the split); else +inf.
+        /// At a split the recording must have ENDED there (EndUT no later than the child's
+        /// start, within <see cref="RecoveryClosureEndToleranceSeconds"/>): a
+        /// breakup-continuous parent that flies on past its branch point keeps its own row.
+        /// At a Dock / Board merge (<see cref="SplitHandoff.AtMerge"/>) every parent ends at the
+        /// merge by construction, so the gap is not checked: a recording made before todo
+        /// BOARD-POINT-AT-STALE-SAMPLE put a merge at the boarding kerbal's or docking ship's
+        /// last sample, seconds before the parents ended, and recordings are never rewritten.
+        /// <paramref name="acceptedAtMergePastTolerance"/> is true when that rule, not the
+        /// tolerance, accepted the handoff. Pure.
+        /// </summary>
+        internal static double ResolveSplitHandoffUT(
+            IReadOnlyDictionary<string, SplitHandoff> handoffs,
+            string treeId,
+            string childBranchPointId,
+            double holdEndUT,
+            string kerbalName,
+            out string childRecordingId,
+            out bool acceptedAtMergePastTolerance)
+        {
             childRecordingId = null;
+            acceptedAtMergePastTolerance = false;
             if (handoffs == null || string.IsNullOrEmpty(treeId)
                 || string.IsNullOrEmpty(childBranchPointId) || string.IsNullOrEmpty(kerbalName))
                 return double.PositiveInfinity;
@@ -39,7 +65,11 @@ namespace Parsek
             if (!handoffs.TryGetValue(SplitHandoffKey(treeId, childBranchPointId, kerbalName), out handoff))
                 return double.PositiveInfinity;
             if (holdEndUT > handoff.ChildStartUT + RecoveryClosureEndToleranceSeconds)
-                return double.PositiveInfinity;
+            {
+                if (!handoff.AtMerge)
+                    return double.PositiveInfinity;
+                acceptedAtMergePastTolerance = true;
+            }
 
             childRecordingId = handoff.ChildRecordingId;
             return holdEndUT;
@@ -368,6 +398,7 @@ namespace Parsek
 
         /// <summary>
         /// Fills <see cref="splitBranchPointsByParent"/> from the committed trees' split branch
+        /// points, and <see cref="mergeBranchPointKeys"/> with their Dock / Board branch
         /// points. Returns the number of parent recordings collected.
         /// </summary>
         private int CollectSplitBranchPointsByParent(IReadOnlyList<RecordingTree> trees)
@@ -380,6 +411,9 @@ namespace Parsek
                 for (int b = 0; b < tree.BranchPoints.Count; b++)
                 {
                     BranchPoint bp = tree.BranchPoints[b];
+                    if (bp != null && !string.IsNullOrEmpty(bp.Id)
+                        && (bp.Type == BranchPointType.Dock || bp.Type == BranchPointType.Board))
+                        mergeBranchPointKeys.Add(MergeBranchPointKey(tree.Id, bp.Id));
                     if (bp == null || string.IsNullOrEmpty(bp.Id) || !IsSplitBranchPointType(bp.Type)
                         || bp.ParentRecordingIds == null)
                         continue;
@@ -495,7 +529,9 @@ namespace Parsek
                 splitHandoffs[key] = new SplitHandoff
                 {
                     ChildRecordingId = a.RecordingId,
-                    ChildStartUT = meta.StartUT
+                    ChildStartUT = meta.StartUT,
+                    AtMerge = mergeBranchPointKeys.Contains(
+                        MergeBranchPointKey(meta.TreeId, meta.ParentBranchPointId))
                 };
                 collected++;
             }

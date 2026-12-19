@@ -1763,6 +1763,14 @@ namespace Parsek.Logistics
                     route.TransitionTo(next, $"{reasonOrNone}/{cause}");
                     transitioned++;
 
+                    // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): a recovery to a
+                    // running status keeps the anchor, and the cursors stood still while the
+                    // source was missing; that time owes nothing, so they ask for a seed.
+                    if (route.IsLoopRoute
+                        && !RouteStatusPolicy.GhostDriving(prev)
+                        && RouteStatusPolicy.GhostDriving(next))
+                        RouteOrchestrator.MarkCursorSeedPending(route, "source-recovered");
+
                     // Route-timeline events: auto-pause / auto-resume route
                     // event markers, caller-gated on liveEmitUT (see the param doc) and
                     // emitted AFTER the transition so the route event never

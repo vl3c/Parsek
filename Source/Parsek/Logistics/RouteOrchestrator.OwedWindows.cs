@@ -68,9 +68,8 @@ namespace Parsek.Logistics
         /// detector (<see cref="RouteLoopClock.TryGetOwedDockCrossing"/>), one cycle at a time
         /// instead of collapsed to the newest. A route that is not ghost-driving owes nothing.
         /// The instant comes from <see cref="RouteLoopClock.TryGetDockInstant"/>; when that
-        /// refuses an owed window (a descent-trigger unit, todo
-        /// REAIM-S4-DELIVERY-OFFSET-COLD-CACHE, or a clock that is not monotonic) the window is
-        /// still owed and its instant is the tick UT, with one rate-limited log line.
+        /// refuses an owed window (a clock that is not monotonic, or the bracket ran out) the
+        /// window is still owed and its instant is the tick UT, with one rate-limited log line.
         /// </summary>
         internal static bool NextOwedWindow(
             Route route, GhostPlaybackLogic.LoopUnit unit, double tickUT, out OwedWindow window)
@@ -150,7 +149,7 @@ namespace Parsek.Logistics
             int stopIndex, double tickUT)
         {
             double loUT = double.NegativeInfinity;
-            if (!RouteLoopClock.IsClosedFormDockInstantUnit(unit) && !unit.HasDescentTrigger)
+            if (!RouteLoopClock.IsClosedFormDockInstantUnit(unit))
                 loUT = BracketOwedInstantLow(unit, recordedDockUT, cycle, tickUT);
 
             // The window is owed at the tick, so its instant is at or before it; widen the
@@ -200,17 +199,8 @@ namespace Parsek.Logistics
                 $"stop={stopIndex.ToString(IC)} instant unresolved ({refusal}); " +
                 $"using tick ut={tickUT.ToString("R", IC)}";
             string key = "owed-instant-fallback-" + (route.Id ?? string.Empty) + "-" + refusal;
-            if (refusal == DockInstantRefusal.DescentTriggerColdCache)
-            {
-                // A designed refusal while REAIM-S4-DELIVERY-OFFSET-COLD-CACHE is open.
-                ParsekLog.InfoRateLimited(Tag, key,
-                    message + " (descent-trigger unit: waits for REAIM-S4-DELIVERY-OFFSET-COLD-CACHE)");
-            }
-            else
-            {
-                // The clock disagreed with itself (not monotonic, or the bracket ran out).
-                ParsekLog.WarnRateLimited(Tag, key, message + " (clock not monotonic or bracket exhausted)");
-            }
+            // The clock disagreed with itself (not monotonic, or the bracket ran out).
+            ParsekLog.WarnRateLimited(Tag, key, message + " (clock not monotonic or bracket exhausted)");
         }
 
         /// <summary>

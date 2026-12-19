@@ -414,6 +414,48 @@ namespace Parsek.Tests
                 && l.Contains("total=2"));
         }
 
+        // catches (todo ROUTES-FINISH-1-0-6 T4.5, follow-up of PR #3318): the quickload
+        // trim cutting every trajectory list but not the harvest windows, so mining from
+        // the future the load abandoned stayed on the row and, now that a resumed
+        // recorder's stop merges into the row instead of replacing it, was credited to
+        // the route next to what the resumed flight mines. A window whose end was measured
+        // after the cutoff (still open, or closed past it) goes too: its end manifest is
+        // the abandoned future's, and it is never clipped.
+        [Fact]
+        public void QuickloadTrim_DropsHarvestWindowsPastTheCutoff()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            RouteHarvestWindow before = ClosedTestWindow(1000.0, 2000.0, 120.0);
+            RouteHarvestWindow endsAtCutoff = ClosedTestWindow(2100.0, 2500.0, 150.0);
+            var rec = new Recording
+            {
+                RecordingId = "quickload-rec",
+                RouteHarvestWindows = new List<RouteHarvestWindow>
+                {
+                    before,
+                    endsAtCutoff,
+                    ClosedTestWindow(2400.0, 2700.0, 160.0),
+                    ClosedTestWindow(3000.0, 4000.0, 80.0),
+                    OpenTestWindow(ut: 2450.0)
+                }
+            };
+
+            Assert.True(ParsekScenario.TrimRecordingPastUT(rec, 2500.0));
+
+            Assert.Equal(new[] { before, endsAtCutoff }, rec.RouteHarvestWindows);
+            Assert.Contains(logLines, l => l.Contains("[Scenario]") && l.Contains("harvest windows trimmed")
+                && l.Contains("dropped=3") && l.Contains("straddling=2") && l.Contains("kept=2"));
+
+            // Nothing past the cutoff: no change, no line.
+            logLines.Clear();
+            var quiet = new Recording { RecordingId = "quiet", RouteHarvestWindows = new List<RouteHarvestWindow> { before } };
+            Assert.False(ParsekScenario.TrimHarvestWindowsPastUT(quiet, 2500.0));
+            Assert.Equal(new[] { before }, quiet.RouteHarvestWindows);
+            Assert.DoesNotContain(logLines, l => l.Contains("harvest windows trimmed"));
+        }
+
         // catches: a resumed recorder that mined nothing wiping the row's windows, or
         // logging a merge that did not happen.
         [Fact]
