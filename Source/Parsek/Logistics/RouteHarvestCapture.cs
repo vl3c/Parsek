@@ -303,6 +303,115 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The input a converter window turned into route cargo (owner ruling
+        /// 2026-12-19, "Charge the converted input"): per resource the window's
+        /// <see cref="RouteHarvestWindow.ConverterInputs"/> names (the inputs of the
+        /// converters that make a routable output), what the transport ended the
+        /// window with less of, when the window made route cargo
+        /// (<see cref="ComputeWindowHarvestedManifest"/> is not empty). A converter
+        /// that makes no route cargo (a fuel cell, whose output is ElectricCharge)
+        /// is not in that list, so the propellant it burns beside a drill is the
+        /// transport's own running cost, like transit fuel, and is never charged; a
+        /// window that made no route cargo converts nothing. ElectricCharge and
+        /// IntakeAir are never inputs (not routable). A window with no
+        /// <see cref="RouteHarvestWindow.ConverterInputs"/> (recorded before the
+        /// list existed) charges nothing: its converters' inputs are unknown
+        /// (<see cref="IsConvertedInputUnknown"/>). With <paramref name="plausible"/>
+        /// the losses are scaled by the window's plausible share of what it made
+        /// (<see cref="PlausibleShare"/>), so the input of a catch-up burst whose
+        /// output the route does not credit every run is not charged every run either.
+        /// Empty (never null) for an open window. Pure.
+        /// </summary>
+        internal static Dictionary<string, double> ComputeWindowConvertedInputs(
+            RouteHarvestWindow window, bool plausible)
+        {
+            if (window == null || window.EndTransportResources == null)
+                return new Dictionary<string, double>(System.StringComparer.Ordinal);
+            Dictionary<string, double> made = ComputeWindowHarvestedManifest(window);
+            double share = plausible ? PlausibleShare(made, ComputeWindowPlausibleHarvest(window)) : 1.0;
+            return ComputeConvertedInputs(
+                window.StartTransportResources, window.EndTransportResources, made, share,
+                window.ConverterInputs);
+        }
+
+        /// <summary>
+        /// True when a closed window made route cargo but carries no
+        /// <see cref="RouteHarvestWindow.ConverterInputs"/> (recorded before the list
+        /// existed), so <see cref="ComputeWindowConvertedInputs"/> cannot tell its
+        /// converters' inputs from other losses and charges nothing. Pure.
+        /// </summary>
+        internal static bool IsConvertedInputUnknown(RouteHarvestWindow window)
+        {
+            return window != null && window.ConverterInputs == null
+                && window.EndTransportResources != null
+                && ComputeWindowHarvestedManifest(window).Count > 0;
+        }
+
+        /// <summary>
+        /// The share of <paramref name="made"/> the plausibility bound credits:
+        /// the plausible total over the witnessed total, summed over the routable
+        /// outputs, in [0, 1]; 0 when nothing was made. Pure.
+        /// </summary>
+        internal static double PlausibleShare(
+            Dictionary<string, double> made, Dictionary<string, double> plausible)
+        {
+            double witnessed = 0.0;
+            double credited = 0.0;
+            if (made != null)
+            {
+                foreach (KeyValuePair<string, double> kvp in made)
+                {
+                    if (!(kvp.Value > 0.0))
+                        continue;
+                    witnessed += kvp.Value;
+                    double p = 0.0;
+                    if (plausible != null && plausible.TryGetValue(kvp.Key, out double v) && v > 0.0)
+                        p = System.Math.Min(v, kvp.Value);
+                    credited += p;
+                }
+            }
+            if (!(witnessed > 0.0))
+                return 0.0;
+            return System.Math.Max(0.0, System.Math.Min(1.0, credited / witnessed));
+        }
+
+        /// <summary>
+        /// Per routable resource named in <paramref name="inputNames"/>,
+        /// <c>(start - end) x share</c> where the transport lost it between
+        /// <paramref name="start"/> and <paramref name="end"/>; empty when
+        /// <paramref name="made"/> holds no route cargo, the share is not positive or
+        /// <paramref name="inputNames"/> is null or empty (no converter that makes
+        /// route cargo takes a routable input, or the inputs are unknown). Shared by a
+        /// harvest window and a bridged boundary. Pure.
+        /// </summary>
+        internal static Dictionary<string, double> ComputeConvertedInputs(
+            Dictionary<string, ResourceAmount> start,
+            Dictionary<string, ResourceAmount> end,
+            Dictionary<string, double> made,
+            double share,
+            ICollection<string> inputNames)
+        {
+            var inputs = new Dictionary<string, double>(System.StringComparer.Ordinal);
+            if (start == null || made == null || made.Count == 0 || !(share > 0.0)
+                || inputNames == null || inputNames.Count == 0)
+                return inputs;
+            foreach (KeyValuePair<string, ResourceAmount> kvp in start)
+            {
+                if (!inputNames.Contains(kvp.Key))
+                    continue;
+                if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
+                    continue;
+                double endAmount = 0.0;
+                if (end != null && end.TryGetValue(kvp.Key, out ResourceAmount endRa))
+                    endAmount = endRa.amount;
+                double loss = (kvp.Value.amount - endAmount) * share;
+                if (loss > 1e-9)
+                    inputs[kvp.Key] = loss;
+            }
+            return inputs;
+        }
+
+        /// <summary>
         /// Margin over drill rate x duration (owner ruling 2026-10-06, "with a
         /// margin"): covers what the bound does not model - efficiency modifiers
         /// other mods add, a rover moving onto richer ground inside one window,
@@ -310,6 +419,71 @@ namespace Parsek
         /// production landing in seconds, so it stays far outside the margin.
         /// </summary>
         internal const double PlausibilityMargin = 1.5;
+
+        /// <summary>
+        /// Folds one converter's declared flow into <paramref name="names"/>, the
+        /// input resource names of the converters that make a routable output (owner
+        /// ruling 2026-12-19, "Charge the converted input"): <paramref name="inputs"/>
+        /// count unless <paramref name="outputs"/> is not empty and none of it is
+        /// routable (a fuel cell, LiquidFuel + Oxidizer into ElectricCharge; the
+        /// science lab declares none and its only input, ElectricCharge, is not
+        /// routable anyway). A converter that declares no output (an asteroid or comet
+        /// drill, whose output is the rock's resource; a modded module) is read as
+        /// making route cargo, so its inputs count. The recorder folds the transport's
+        /// whole converter set, active or idle, like <see cref="ComputePlausibleRates"/>:
+        /// an idle converter consumes nothing, and a refinery switched on and off
+        /// inside one window must still be seen. <paramref name="names"/> stays
+        /// distinct and in ordinal order. Returns false when the converter was left
+        /// out for making no routable output. Pure.
+        /// </summary>
+        internal static bool AddConverterInputNames(
+            List<string> names, IList<string> inputs, IList<string> outputs)
+        {
+            if (outputs != null && outputs.Count > 0 && !AnyRoutable(outputs))
+                return false;
+            if (names == null || inputs == null)
+                return true;
+            for (int n = 0; n < inputs.Count; n++)
+            {
+                string name = inputs[n];
+                if (!string.IsNullOrEmpty(name) && !names.Contains(name))
+                    names.Add(name);
+            }
+            names.Sort(System.StringComparer.Ordinal);
+            return true;
+        }
+
+        /// <summary>
+        /// The union of two <see cref="RouteHarvestWindow.ConverterInputs"/> samples,
+        /// ordinal order. A null side (a sample that failed, or a window recorded
+        /// before the list existed) adds nothing; null only when both are null. Pure.
+        /// </summary>
+        internal static List<string> MergeConverterInputs(List<string> a, List<string> b)
+        {
+            if (a == null && b == null)
+                return null;
+            var merged = new List<string>();
+            if (a != null)
+                for (int i = 0; i < a.Count; i++)
+                    if (!string.IsNullOrEmpty(a[i]) && !merged.Contains(a[i]))
+                        merged.Add(a[i]);
+            if (b != null)
+                for (int i = 0; i < b.Count; i++)
+                    if (!string.IsNullOrEmpty(b[i]) && !merged.Contains(b[i]))
+                        merged.Add(b[i]);
+            merged.Sort(System.StringComparer.Ordinal);
+            return merged;
+        }
+
+        private static bool AnyRoutable(IList<string> names)
+        {
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(names[i]) && ResourceTransferability.IsRoutableResource(names[i], out _))
+                    return true;
+            }
+            return false;
+        }
 
         /// <summary>
         /// Per-resource plausible production rate (units/s) of a converter set,

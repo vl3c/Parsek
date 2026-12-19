@@ -240,12 +240,31 @@ namespace Parsek.Logistics
 
             double startUT = closure.StartUT;
             List<Dictionary<string, double>> rawBefore = HarvestBeforeEachStop(
-                tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: false, out int bridges);
+                tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: false, out int bridges,
+                out List<Dictionary<string, double>> rawConverted);
             List<Dictionary<string, double>> plausibleBefore = HarvestBeforeEachStop(
-                tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: true, out _);
+                tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: true, out _,
+                out List<Dictionary<string, double>> plausibleConverted);
 
-            RouteProvenanceClampResult rawClamp = RouteProvenanceClamp.Apply(null, null, ClampStops(kept, rawBefore));
-            RouteProvenanceClampResult clamp = RouteProvenanceClamp.Apply(null, null, ClampStops(kept, plausibleBefore));
+            RouteProvenanceClampResult rawClamp = RouteProvenanceClamp.Apply(
+                null, null, ClampStops(kept, rawBefore, rawConverted));
+            RouteProvenanceClampResult clamp = RouteProvenanceClamp.Apply(
+                null, null, ClampStops(kept, plausibleBefore, plausibleConverted));
+
+            // A mining-site start has no depot to charge (owner ruling 2026-12-19,
+            // "Charge the converted input"): a converter that used cargo neither mined
+            // after the start nor loaded at a stop would make route cargo from nothing
+            // every run. Judged on the witnessed figures, as the untrimmed harvest
+            // origin is, so a drill's catch-up burst does not refuse the route.
+            if (rawClamp.UncoveredConverted.Count > 0)
+            {
+                LogTrimVerdict(logMode, tree, trim, null,
+                    $"refused harvestStart converted input not mined " +
+                    $"window={closure.FirstWindow.WindowId ?? "<none>"} " +
+                    $"uncoveredConverted=[{FormatAmounts(rawClamp.UncoveredConverted)}]");
+                return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest,
+                    TrimRefusal.ConvertedInputNotMined, tree, trim, default, logMode);
+            }
 
             var stops = new List<RouteAnalysisStop>(kept.Count);
             int droppedStops = 0;
@@ -328,6 +347,7 @@ namespace Parsek.Logistics
                 FirstHarvestWindow = closure.FirstWindow,
                 HarvestedManifest = harvested,
                 PlausibleHarvestedManifest = plausibleHarvest,
+                ConvertedInputManifest = SumPools(plausibleConverted),
                 HarvestCaps = caps,
                 HarvestStartUT = startUT,
                 StartKind = RouteStartKind.Harvest,
@@ -429,6 +449,10 @@ namespace Parsek.Logistics
         /// kept or dropped) whose StartUT is at or after <paramref name="startUT"/>,
         /// in (previous dock, this dock], plus the D5 bridged boundary gains on
         /// <paramref name="carrierLine"/> whose boundary lies there.
+        /// <para>In <paramref name="convertedBefore"/>
+        /// the input the same windows and bridges turned into route cargo
+        /// (<see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/>, scaled by the
+        /// plausible share when <paramref name="plausible"/>), per stop, null where none.</para>
         /// </summary>
         private static List<Dictionary<string, double>> HarvestBeforeEachStop(
             RecordingTree tree,
@@ -438,11 +462,16 @@ namespace Parsek.Logistics
             List<RouteConnectionWindow> cargoWindows,
             double startUT,
             bool plausible,
-            out int bridgeCount)
+            out int bridgeCount,
+            out List<Dictionary<string, double>> convertedBefore)
         {
             var pools = new List<Dictionary<string, double>>(kept.Count);
+            convertedBefore = new List<Dictionary<string, double>>(kept.Count);
             for (int i = 0; i < kept.Count; i++)
+            {
                 pools.Add(new Dictionary<string, double>(StringComparer.Ordinal));
+                convertedBefore.Add(new Dictionary<string, double>(StringComparer.Ordinal));
+            }
 
             for (int h = 0; h < harvests.Count; h++)
             {
@@ -457,6 +486,7 @@ namespace Parsek.Logistics
                     ? RouteHarvestCapture.ComputeWindowPlausibleHarvest(w)
                     : RouteHarvestCapture.ComputeWindowHarvestedManifest(w);
                 AddAll(pools[stop], gain);
+                AddAll(convertedBefore[stop], RouteHarvestCapture.ComputeWindowConvertedInputs(w, plausible));
             }
 
             bridgeCount = 0;
@@ -469,12 +499,15 @@ namespace Parsek.Logistics
                     continue;
                 bridgeCount++;
                 AddAll(pools[stop], plausible ? bridges[i].Plausible : bridges[i].Witnessed);
+                AddAll(convertedBefore[stop], plausible ? bridges[i].PlausibleConverted : bridges[i].Converted);
             }
 
             for (int i = 0; i < pools.Count; i++)
             {
                 if (pools[i].Count == 0)
                     pools[i] = null;
+                if (convertedBefore[i].Count == 0)
+                    convertedBefore[i] = null;
             }
             return pools;
         }
@@ -491,7 +524,9 @@ namespace Parsek.Logistics
         }
 
         private static List<RouteProvenanceClampStop> ClampStops(
-            List<PerWindowManifests> kept, List<Dictionary<string, double>> harvestBefore)
+            List<PerWindowManifests> kept,
+            List<Dictionary<string, double>> harvestBefore,
+            List<Dictionary<string, double>> convertedBefore)
         {
             var stops = new List<RouteProvenanceClampStop>(kept.Count);
             for (int i = 0; i < kept.Count; i++)
@@ -502,7 +537,8 @@ namespace Parsek.Logistics
                     InventoryDelivery = kept[i].Inventory,
                     Load = kept[i].LoadResources,
                     InventoryLoad = kept[i].LoadInventory,
-                    HarvestBefore = harvestBefore[i]
+                    HarvestBefore = harvestBefore[i],
+                    ConvertedBefore = convertedBefore != null ? convertedBefore[i] : null
                 });
             }
             return stops;
