@@ -25,7 +25,10 @@ namespace Parsek.Tests
         private const string Sw105Second = "5e01fa79-3ba5-46b4-9535-4a47359e479c";
         private const string Sw105Switch = "1909bdd0-8a43-4cbf-8321-f4c93e49653e";
         private const string Sw105Tree = "8770c3dd980446fb9a8774a1ecde58cd";
-        private const string SwBackup = "persistent" + LostSwitchLinkRepair.BackupSuffix + ".sfs";
+        /// <summary>The backup of persistent.sfs, relative to the save folder.</summary>
+        private static readonly string SwBackup = Path.Combine(SwBackupDir("."), "persistent.sfs");
+
+        private static string SwBackupDir(string saveDir) => RecordingPaths.SwitchLinkRepairBackupDirectory(saveDir);
 
         private static LostSwitchLinkTally SwRepair(RecordingTree t, LostSwitchLinkRepairContext ctx = null)
             => LostSwitchLinkRepair.Run(t, ctx ?? new LostSwitchLinkRepairContext { Source = "test" });
@@ -460,12 +463,14 @@ namespace Parsek.Tests
                 logLines.Clear();
                 RsLoad(save);
                 Assert.Equal("A", File.ReadAllText(Path.Combine(rsDir, SwBackup)));
-                Assert.Equal("B", File.ReadAllText(Path.Combine(rsDir, "quicksave" + LostSwitchLinkRepair.BackupSuffix + ".sfs")));
+                Assert.Equal("B", File.ReadAllText(Path.Combine(SwBackupDir(rsDir), "quicksave.sfs")));
                 int backedUp = logLines.FindIndex(l => l.Contains("save backed up before the lost switch link repair: 'persistent.sfs'"));
                 int restored = logLines.FindIndex(l => l.Contains("lost switch link restored rec=" + RsProbe));
                 Assert.True(backedUp >= 0 && restored > backedUp, "backup " + backedUp + ", restored " + restored);
                 Assert.Contains(logLines, l => l.Contains("written=2 alreadyThere=0 parsekTempSavesLeft=3"));
-                Assert.Equal(2, Directory.GetFiles(rsDir, "*" + LostSwitchLinkRepair.BackupSuffix + ".sfs").Length);
+                Assert.Equal(2, Directory.GetFiles(SwBackupDir(rsDir), "*.sfs").Length);
+                // Nothing beside the saves: stock's Load list shows only the top-level saves.
+                Assert.Empty(Directory.GetFiles(rsDir, "*" + LostSwitchLinkRepair.BackupSuffix + "*"));
 
                 // The next load finds the link and copies nothing.
                 File.WriteAllText(persistent, "C");
@@ -481,7 +486,9 @@ namespace Parsek.Tests
                 Assert.Equal("bp-probe-on", RsLink(RsProbeTree, RsProbe));
                 Assert.Equal("A", File.ReadAllText(Path.Combine(rsDir, SwBackup)));
                 Assert.Contains(logLines, l => l.Contains("written=0 alreadyThere=2"));
-                Assert.Equal(2, Directory.GetFiles(rsDir, "*" + LostSwitchLinkRepair.BackupSuffix + ".sfs").Length);
+                Assert.Equal(2, Directory.GetFiles(SwBackupDir(rsDir), "*.sfs").Length);
+                // Nothing beside the saves: stock's Load list shows only the top-level saves.
+                Assert.Empty(Directory.GetFiles(rsDir, "*" + LostSwitchLinkRepair.BackupSuffix + "*"));
             });
         }
 
@@ -516,20 +523,177 @@ namespace Parsek.Tests
             string dir = Path.Combine(Path.GetTempPath(), "parsek-backup-" + Guid.NewGuid().ToString("N"));
             try
             {
+                string backups = SwBackupDir(dir);
                 Directory.CreateDirectory(Path.Combine(dir, "Backup"));
+                Directory.CreateDirectory(backups);
                 File.WriteAllText(Path.Combine(dir, "persistent.sfs"), "P");
                 File.WriteAllText(Path.Combine(dir, "named.sfs"), "N");
-                File.WriteAllText(Path.Combine(dir, "named" + LostSwitchLinkRepair.BackupSuffix + ".sfs"), "old");
+                File.WriteAllText(Path.Combine(backups, "named.sfs"), "old");
+                File.WriteAllText(Path.Combine(dir, "left" + LostSwitchLinkRepair.BackupSuffix + ".sfs"), "L");
                 File.WriteAllText(Path.Combine(dir, "Backup", "persistent (2026).sfs"), "X");
                 File.WriteAllText(Path.Combine(dir, "Parsek_TempRP_z.sfs"), "T");
                 Assert.True(LostSwitchLinkRepair.BackUpSaveFolder(dir, "test", ParsekScenario.IsStaleParsekTempSaveFileName));
-                Assert.Equal("P", File.ReadAllText(Path.Combine(dir, SwBackup)));
-                Assert.Equal("old", File.ReadAllText(Path.Combine(dir, "named" + LostSwitchLinkRepair.BackupSuffix + ".sfs")));
-                Assert.Equal(new[] { "Parsek_TempRP_z.sfs", "named.pre-switch-link-repair.sfs", "named.sfs",
-                        "persistent.pre-switch-link-repair.sfs", "persistent.sfs" },
+                Assert.Equal("P", File.ReadAllText(Path.Combine(backups, "persistent.sfs")));
+                Assert.Equal("old", File.ReadAllText(Path.Combine(backups, "named.sfs")));
+                Assert.Equal(new[] { "named.sfs", "persistent.sfs" },
+                    Directory.GetFiles(backups).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+                Assert.Equal(new[] { "Parsek_TempRP_z.sfs", "left.pre-switch-link-repair.sfs", "named.sfs", "persistent.sfs" },
                     Directory.GetFiles(dir).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
                 Assert.Single(Directory.GetFiles(Path.Combine(dir, "Backup")));
                 Assert.Contains(logLines, l => l.Contains("written=1 alreadyThere=1 parsekTempSavesLeft=1"));
+                Assert.Contains(logLines, l => l.Contains("'persistent.sfs' -> 'Parsek/Backups/pre-switch-link-repair/persistent.sfs'"));
+            }
+            finally
+            {
+                try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        // ------------------------------------------------------------------ moving old backups
+
+        private string SwTempSaveDir()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "parsek-swmove-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        private static string[] SwNames(string dir) => Directory.Exists(dir)
+            ? Directory.GetFiles(dir).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray()
+            : new string[0];
+
+        [Theory]
+        [InlineData("persistent.pre-switch-link-repair.sfs", "persistent", ".sfs")]
+        [InlineData("40.pre-switch-link-repair.loadmeta", "40", ".loadmeta")]
+        [InlineData("Duna 4.PRE-SWITCH-LINK-REPAIR.SFS", "Duna 4", ".SFS")]
+        [InlineData("persistent.sfs", null, null)]
+        [InlineData("persistent.loadmeta", null, null)]
+        [InlineData(".pre-switch-link-repair.sfs", null, null)]
+        [InlineData("x.pre-switch-link-repair.sfs.tmp", null, null)]
+        [InlineData("x.pre-switch-link-repair.txt", null, null)]
+        [InlineData(null, null, null)]
+        public void TryParseOldBackupFileName_OnlyTheOldBackupNames(string fileName, string expectedName, string expectedExt)
+        {
+            bool ok = LostSwitchLinkRepair.TryParseOldBackupFileName(fileName, out string name, out string ext);
+            Assert.Equal(expectedName != null, ok);
+            Assert.Equal(expectedName, name);
+            Assert.Equal(expectedExt, ext);
+        }
+
+        [Fact]
+        public void FreeBackupName_FirstFreeNameForTheWholePair()
+        {
+            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "40.sfs", "40 (2).loadmeta" };
+            var both = new[] { ".sfs", ".loadmeta" };
+            Assert.Equal("40 (3)", LostSwitchLinkRepair.FreeBackupName("40", both, taken.Contains));
+            Assert.Equal("40 (2)", LostSwitchLinkRepair.FreeBackupName("40", new[] { ".sfs" }, taken.Contains));
+            Assert.Equal("41", LostSwitchLinkRepair.FreeBackupName("41", both, taken.Contains));
+            Assert.Null(LostSwitchLinkRepair.FreeBackupName("40", both, n => true, maxTries: 5));
+        }
+
+        // The Steam case: backups and the .loadmeta stock wrote for them sit beside the saves; one
+        // cold load moves them into the backup folder (created), under the save's own name, and
+        // leaves every real save where it was.
+        // catches: a backup left in the Load list, a real save moved, the pair split, a second
+        // move on the next load.
+        [Fact]
+        public void MoveOldBackups_MovesEveryBackupAndItsLoadmeta_Once()
+        {
+            string dir = SwTempSaveDir();
+            try
+            {
+                foreach (string n in new[] { "persistent", "40", "quicksave" })
+                {
+                    File.WriteAllText(Path.Combine(dir, n + ".sfs"), "save " + n);
+                    File.WriteAllText(Path.Combine(dir, n + ".loadmeta"), "meta " + n);
+                }
+                File.WriteAllText(Path.Combine(dir, "persistent" + LostSwitchLinkRepair.BackupSuffix + ".sfs"), "bp");
+                File.WriteAllText(Path.Combine(dir, "persistent" + LostSwitchLinkRepair.BackupSuffix + ".loadmeta"), "bpm");
+                File.WriteAllText(Path.Combine(dir, "40" + LostSwitchLinkRepair.BackupSuffix + ".sfs"), "b40");
+                File.WriteAllText(Path.Combine(dir, "40" + LostSwitchLinkRepair.BackupSuffix + ".loadmeta"), "b40m");
+                File.WriteAllText(Path.Combine(dir, "quicksave" + LostSwitchLinkRepair.BackupSuffix + ".sfs"), "bq");
+                logLines.Clear();
+
+                Assert.Equal(5, LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder(dir));
+
+                string backups = SwBackupDir(dir);
+                Assert.Equal(new[] { "40.loadmeta", "40.sfs", "persistent.loadmeta", "persistent.sfs", "quicksave.sfs" },
+                    SwNames(backups));
+                Assert.Equal("b40", File.ReadAllText(Path.Combine(backups, "40.sfs")));
+                Assert.Equal("bpm", File.ReadAllText(Path.Combine(backups, "persistent.loadmeta")));
+                Assert.Equal(new[] { "40.loadmeta", "40.sfs", "persistent.loadmeta", "persistent.sfs", "quicksave.loadmeta", "quicksave.sfs" },
+                    SwNames(dir));
+                Assert.Equal("save persistent", File.ReadAllText(Path.Combine(dir, "persistent.sfs")));
+                Assert.Single(logLines, l => l.Contains("[INFO][SplitParentLinks]")
+                    && l.Contains("Old switch link repair backups moved out of the Load list")
+                    && l.Contains("saves=3 files=5 renamedOnClash=0 failed=0"));
+
+                // Already moved: the next load finds nothing and moves nothing.
+                logLines.Clear();
+                Assert.Equal(0, LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder(dir));
+                Assert.Equal(5, SwNames(backups).Length);
+                Assert.Single(logLines, l => l.Contains("Old switch link repair backups: none beside the saves"));
+                Assert.DoesNotContain(logLines, l => l.Contains("moved out of the Load list"));
+            }
+            finally
+            {
+                try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        // A name already taken in the backup folder (a newer backup of the same save) keeps both:
+        // the moved pair takes "<name> (2)" together, nothing is overwritten.
+        // catches: an overwrite, a lost file, the .sfs and its .loadmeta under different names.
+        [Fact]
+        public void MoveOldBackups_NameClash_KeepsBoth_PairTogether()
+        {
+            string dir = SwTempSaveDir();
+            try
+            {
+                string backups = SwBackupDir(dir);
+                Directory.CreateDirectory(backups);
+                File.WriteAllText(Path.Combine(backups, "persistent.sfs"), "new");
+                File.WriteAllText(Path.Combine(backups, "persistent (2).loadmeta"), "stray");
+                File.WriteAllText(Path.Combine(dir, "persistent" + LostSwitchLinkRepair.BackupSuffix + ".sfs"), "old");
+                File.WriteAllText(Path.Combine(dir, "persistent" + LostSwitchLinkRepair.BackupSuffix + ".loadmeta"), "oldm");
+                logLines.Clear();
+
+                Assert.Equal(2, LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder(dir));
+
+                Assert.Equal(new[] { "persistent (2).loadmeta", "persistent (3).loadmeta", "persistent (3).sfs", "persistent.sfs" },
+                    SwNames(backups));
+                Assert.Equal("new", File.ReadAllText(Path.Combine(backups, "persistent.sfs")));
+                Assert.Equal("stray", File.ReadAllText(Path.Combine(backups, "persistent (2).loadmeta")));
+                Assert.Equal("old", File.ReadAllText(Path.Combine(backups, "persistent (3).sfs")));
+                Assert.Equal("oldm", File.ReadAllText(Path.Combine(backups, "persistent (3).loadmeta")));
+                Assert.Empty(SwNames(dir));
+                Assert.Single(logLines, l => l.Contains("saves=1 files=2 renamedOnClash=1 failed=0"));
+            }
+            finally
+            {
+                try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        // No save folder, or a folder with no old backup: nothing moved, no backup folder created.
+        // catches: a throw on a missing folder, an empty Parsek/Backups folder made for nothing.
+        [Fact]
+        public void MoveOldBackups_MissingFolderOrNothingThere_MovesNothing()
+        {
+            logLines.Clear();
+            Assert.Equal(0, LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder(null));
+            Assert.Equal(0, LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder(
+                Path.Combine(Path.GetTempPath(), "parsek-no-such-" + Guid.NewGuid().ToString("N"))));
+            Assert.Equal(2, logLines.Count(l => l.Contains("Old switch link repair backups: no save folder")));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+
+            string dir = SwTempSaveDir();
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "persistent.sfs"), "P");
+                Assert.Equal(0, LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder(dir));
+                Assert.False(Directory.Exists(Path.Combine(dir, "Parsek")));
+                Assert.Equal(new[] { "persistent.sfs" }, SwNames(dir));
             }
             finally
             {
