@@ -38,6 +38,8 @@ Not released yet.
   watch camera and made planets look out of place. (COAST-CHECKPOINT-SINGLE-FRAME-HOLD)
 - **Long orbits you record now keep their true place around a spinning planet** when replayed,
   instead of being turned around it. (COAST-CHECKPOINT-FRAME-ROTATION-RECORDER)
+- **A ghost's map icon now starts its orbit from the right place at the end of a recorded
+  stretch** that a gap follows. (STATE-VECTOR-SECTION-END-NO-SECTION)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)

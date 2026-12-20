@@ -1052,6 +1052,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The section a state-vector seed point belongs to (todo
+        /// STATE-VECTOR-SECTION-END-NO-SECTION). The seed point is a recorded sample, and the
+        /// last frame of a section followed by a hole sits at that section's <c>endUT</c>, which
+        /// the strict lookup treats as exclusive: the frame would read as having no section, so
+        /// an Absolute frame took the <c>no-section</c> branch (no inertial gap-glide seed) and a
+        /// Relative frame read its anchor-local metres as latitude / longitude / altitude. The
+        /// end-inclusive lookup the gap-glide pair uses (<see cref="OrbitReseed.FindGapGlideSection"/>)
+        /// gives it its own section; at a shared contiguous boundary the later section still wins.
+        /// </summary>
+        internal static int FindStateVectorSeedSection(List<TrackSection> sections, double ut)
+        {
+            return OrbitReseed.FindGapGlideSection(sections, ut);
+        }
+
+        /// <summary>
         /// KSP-dependent wrapper over <see cref="ResolveStateVectorWorldPositionPure"/>.
         /// Looks up the section/body and resolves recorded Relative anchors
         /// through <see cref="RecordedRelativeAnchorPoseResolver"/>, then
@@ -1069,7 +1084,7 @@ namespace Parsek
             TrackSection? section = null;
             if (traj?.TrackSections != null && traj.TrackSections.Count > 0)
             {
-                int sectionIdx = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, point.ut);
+                int sectionIdx = FindStateVectorSeedSection(traj.TrackSections, point.ut);
                 if (sectionIdx >= 0 && sectionIdx < traj.TrackSections.Count)
                     section = traj.TrackSections[sectionIdx];
             }
@@ -1598,7 +1613,11 @@ namespace Parsek
 
         /// <summary>
         /// The update-state-vector-skip line of a state-vector update whose world position did not
-        /// resolve (the resolution's branch and failure reason).
+        /// resolve (the resolution's branch and failure reason). The update runs every frame for
+        /// as long as the condition stands, so the line is rate-limited per recording, branch and
+        /// reason (a changed reason still prints at once), and the designed refusal of an
+        /// OrbitalCheckpoint state vector is Info, not Warn (todo
+        /// GHOSTMAP-CHECKPOINT-STATEVECTOR-WARN-FLOOD: a Duna rewatch logged 2585 of them).
         /// </summary>
         internal static void LogStateVectorUpdateSkip(
             int recordingIndex, IPlaybackTrajectory traj, TrajectoryPoint point, double ut,
@@ -1617,7 +1636,24 @@ namespace Parsek
             skip.StateVecSpeed = point.velocity.magnitude;
             skip.UT = ut;
             skip.Reason = resolution.FailureReason ?? "(null)";
-            ParsekLog.Warn(Tag, BuildGhostMapDecisionLine(skip));
+            string key = "update-state-vector-skip|" + (traj?.RecordingId ?? "(null)")
+                + "|" + (resolution.Branch ?? "(null)") + "|" + skip.Reason;
+            if (IsDesignedStateVectorRefusal(resolution))
+                ParsekLog.InfoRateLimited(Tag, key, BuildGhostMapDecisionLine(skip));
+            else
+                ParsekLog.WarnRateLimited(Tag, key, BuildGhostMapDecisionLine(skip));
+        }
+
+        /// <summary>
+        /// The OrbitalCheckpoint refusal is by design (checkpoint sections are drawn from their
+        /// segments or terminal orbit, never seeded from a checkpoint frame), so it is no
+        /// warning.
+        /// </summary>
+        internal static bool IsDesignedStateVectorRefusal(StateVectorWorldFrame resolution)
+        {
+            return !resolution.Resolved
+                && string.Equals(resolution.FailureReason, "state-vector-from-orbital-checkpoint",
+                    StringComparison.Ordinal);
         }
 
         /// <summary>
