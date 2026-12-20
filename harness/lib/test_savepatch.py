@@ -1460,6 +1460,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
             1277750907,   # `Kerbal X Debris`, pad
             2325190904,   # `Kerbal X Debris`, pad
         ),
+        # L15 removes the same index-0 asteroid on the retitled copy with its ledger sidecar.
+        "eva2-lko-contract-done": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+        ),
         # SPW-1 / SPW-3 remove the index-0 asteroid so the Space Center save after the
         # strip focuses the first `Duna Rocket Debris` (1165394793, Kerbin orbit).
         "laythe-park-nerv": (
