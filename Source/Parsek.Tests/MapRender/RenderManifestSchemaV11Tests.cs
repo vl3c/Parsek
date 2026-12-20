@@ -126,6 +126,64 @@ namespace Parsek.Tests.MapRender
         }
 
         // =====================================================================================
+        //  The optional fifth numeric slot: the window's applied capture shift (W1 landings A3)
+        // =====================================================================================
+
+        [Fact]
+        public void DetailE_IsWrittenOnlyWhenMeasured_AndIsNotPartOfTheDedupeKey()
+        {
+            var m = new RenderCompositionManifest();
+            Assert.True(m.AppendClockEventIfChanged(
+                RenderCompositionManifest.ClockDescentPhase, 6, 1, 7300.0,
+                7250.0, 6800.0, 0.0, "Loiter", hasDetailE: true, detailE: -1234.5));
+            Assert.True(m.AppendClockEventIfChanged(
+                RenderCompositionManifest.ClockDescentPhase, 6, 0, 7300.0,
+                7250.0, 6800.0, 0.0, "Loiter"));
+            // Same (kind, owner, cycle, detailA, detailS) as the first with another shift: the
+            // debounce key is unchanged, so this is a duplicate and is not appended.
+            Assert.False(m.AppendClockEventIfChanged(
+                RenderCompositionManifest.ClockDescentPhase, 6, 1, 7301.0,
+                7250.0, 6800.0, 0.0, "Loiter", hasDetailE: true, detailE: 0.0));
+
+            ConfigNode[] events = Observed(m).GetNodes("CLOCK_EVENT");
+            Assert.Equal(2, events.Length);
+            Assert.Equal("-1234.5", events[0].GetValue("detailE"));
+            Assert.False(events[0].HasValue("detailD"));
+            Assert.False(events[1].HasValue("detailE"),
+                "an event with no measured shift must OMIT detailE, so the verifier falls back to "
+                + "the plan unit's build shift.");
+        }
+
+        [Fact]
+        public void NoteDescentPhaseEvent_CarriesTheWindowShift_AndOmitsANonFiniteOne()
+        {
+            RenderCompositionRecorder.ForceEnabledForTesting = true;
+            try
+            {
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 1, 9000.0, "Loiter", 9500.0, 8800.0, 0.0, double.NaN, 0.0);
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 2, 19000.0, "Loiter", 19500.0, 18800.0, 0.0, double.NaN, -2500.25);
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 3, 29000.0, "Loiter", 29500.0, 28800.0, 0.0, double.NaN, double.NaN);
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 4, 39000.0, "Loiter", 39500.0, 38800.0, 0.0, double.NaN);
+
+                ConfigNode[] events = Observed(RenderCompositionRecorder.ManifestForTesting)
+                    .GetNodes("CLOCK_EVENT");
+                Assert.Equal(4, events.Length);
+                Assert.Equal("0", events[0].GetValue("detailE"));
+                Assert.Equal("-2500.25", events[1].GetValue("detailE"));
+                Assert.False(events[2].HasValue("detailE"));
+                Assert.False(events[3].HasValue("detailE"));
+            }
+            finally
+            {
+                RenderCompositionRecorder.ForceEnabledForTesting = false;
+            }
+        }
+
+        // =====================================================================================
         //  Decisions 4 + 5: recorded-clock endpoints + ownerIndex on a DWELL
         // =====================================================================================
 
