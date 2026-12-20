@@ -675,9 +675,11 @@ namespace Parsek
         /// Deliberately small and short-lived. A jetpack is a few newtons of cold gas, so a plume
         /// scaled like an engine's would read as a rocket strapped to a spacesuit. What has to be
         /// legible at playback speed is simply "he is under power", which a brief puff carries,
-        /// and it has to stay legible at the distance a watched kerbal is seen from (about 13 m):
-        /// the sizes below were raised for that (todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE), and every
-        /// thrust start also emits a burst at once (<see cref="EvaJetpackPuffBurstCount"/>).
+        /// and it has to stay legible at the distance a watched kerbal is seen from (about 13 m).
+        /// The particle size, lifetime and rate follow stock's own jet emitters (lane H37's
+        /// <c>S4 stock kerbal FX</c> lines: 0.08 to 0.1 m, 0.2 s, 150/s each), and every thrust
+        /// start also emits a burst at once (<see cref="EvaJetpackPuffBurstCount"/>, todo
+        /// GHOST-EVA-JETPACK-PUFFS-INVISIBLE).
         ///
         /// Stock draws a jetpack differently: <c>KerbalEVA.updateJetpackEffects</c> latches twelve
         /// FXGroups on the kerbal part (X, Y, Z, pitch, yaw, roll, each sign) from the commanded
@@ -718,7 +720,8 @@ namespace Parsek
             main.loop = true;
             main.startLifetime = EvaJetpackPlumeLifetime;
             main.startSpeed = 3.5f;
-            main.startSize = EvaJetpackPlumeStartSize;
+            main.startSize = new ParticleSystem.MinMaxCurve(
+                EvaJetpackPlumeStartSizeMin, EvaJetpackPlumeStartSizeMax);
             main.maxParticles = EvaJetpackPlumeMaxParticles;
             // LOCAL space, unlike launch dust's world space: the puff belongs to a kerbal who is
             // himself moving, and world-space particles would leave a trail hanging in the air
@@ -774,7 +777,7 @@ namespace Parsek
 
             ParsekLog.Verbose("GhostVisual", $"EVA jetpack plume built for '{vesselName}' " +
                 $"(rate={EvaJetpackPlumeEmissionRate} burst={EvaJetpackPuffBurstCount} " +
-                $"size={EvaJetpackPlumeStartSize} lifetime={EvaJetpackPlumeLifetime} " +
+                $"size={EvaJetpackPlumeStartSizeMin}..{EvaJetpackPlumeStartSizeMax} lifetime={EvaJetpackPlumeLifetime} " +
                 $"alpha={EvaJetpackPlumeStartAlpha} max={EvaJetpackPlumeMaxParticles})");
             return new EvaJetpackPlumeInfo
             {

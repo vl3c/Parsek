@@ -1762,13 +1762,15 @@ namespace Parsek.Tests
         [Fact]
         public void EvaJetpackPlumeConstants_ArePinned()
         {
-            // GHOST-EVA-JETPACK-PUFFS-INVISIBLE: the old puff (45/s, 0.18 m, 0.35 s, alpha 0.45)
-            // showed a 0.1 s burst as about 5 faint dots at 13 m. Changing these is a visual
-            // decision; re-check a watched EVA (lane EVA-17) when you do.
-            Assert.Equal(120f, GhostVisualBuilder.EvaJetpackPlumeEmissionRate);
+            // GHOST-EVA-JETPACK-PUFFS-INVISIBLE: size, lifetime and rate follow stock's kerbal jet
+            // emitters as lane H37 logs them (S4 stock kerbal FX: 0.08..0.1 m, 0.2 s, 150/s each;
+            // the ghost's one cone emits two jets' worth). Changing these is a visual decision;
+            // re-check a watched EVA (lane EVA-17) when you do.
+            Assert.Equal(300f, GhostVisualBuilder.EvaJetpackPlumeEmissionRate);
             Assert.Equal(8, GhostVisualBuilder.EvaJetpackPuffBurstCount);
-            Assert.Equal(0.35f, GhostVisualBuilder.EvaJetpackPlumeStartSize);
-            Assert.Equal(0.5f, GhostVisualBuilder.EvaJetpackPlumeLifetime);
+            Assert.Equal(0.08f, GhostVisualBuilder.EvaJetpackPlumeStartSizeMin);
+            Assert.Equal(0.1f, GhostVisualBuilder.EvaJetpackPlumeStartSizeMax);
+            Assert.Equal(0.2f, GhostVisualBuilder.EvaJetpackPlumeLifetime);
             Assert.Equal(0.7f, GhostVisualBuilder.EvaJetpackPlumeStartAlpha);
             Assert.Equal(80, GhostVisualBuilder.EvaJetpackPlumeMaxParticles);
             Assert.Equal(1.0, GhostPlaybackLogic.EvaJetpackPuffBurstMaxEventAgeSeconds);

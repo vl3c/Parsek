@@ -677,7 +677,8 @@ namespace Parsek.InGameTests
                     "S4 puff burst on '" + usedPart + "': afterStop=" + afterStop +
                     " nextFrame=" + nextFrame + " burst=" + GhostVisualBuilder.EvaJetpackPuffBurstCount +
                     " rate=" + GhostVisualBuilder.EvaJetpackPlumeEmissionRate +
-                    " size=" + GhostVisualBuilder.EvaJetpackPlumeStartSize +
+                    " size=" + GhostVisualBuilder.EvaJetpackPlumeStartSizeMin + ".." +
+                    GhostVisualBuilder.EvaJetpackPlumeStartSizeMax +
                     " lifetime=" + GhostVisualBuilder.EvaJetpackPlumeLifetime);
             }
             finally

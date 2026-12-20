@@ -1926,11 +1926,12 @@ namespace Parsek
 
         /// <summary>
         /// S4: the puff's steady emission rate. A jetpack has no throttle a player can set, so
-        /// there is one rate rather than a power curve. Raised from 45 (todo
-        /// GHOST-EVA-JETPACK-PUFFS-INVISIBLE): at 45/s a 0.1 s burst emitted about 5 faint dots,
-        /// invisible at a watch distance of 13 m.
+        /// there is one rate rather than a power curve. Stock's kerbal jet emitters
+        /// (<c>fx_gasJet_*</c> on the <c>kerbalEVA</c> prefab, measured by lane H37's
+        /// <c>S4 stock kerbal FX</c> lines) each emit 150/s; a burst fires about two of them at
+        /// once, and the ghost has one cone, so it emits two jets' worth.
         /// </summary>
-        internal const float EvaJetpackPlumeEmissionRate = 120f;
+        internal const float EvaJetpackPlumeEmissionRate = 300f;
 
         /// <summary>
         /// Particles emitted at once on every thrust START edge (<c>ParticleSystem.Emit</c>), so a
@@ -1941,18 +1942,26 @@ namespace Parsek
         /// </summary>
         internal const int EvaJetpackPuffBurstCount = 8;
 
-        /// <summary>Start size of one puff particle, metres (was 0.18).</summary>
-        internal const float EvaJetpackPlumeStartSize = 0.35f;
+        /// <summary>Smallest start size of one puff particle, metres: stock's jet emitters
+        /// start at 0.08 to 0.1 m (lane H37, <c>S4 stock kerbal FX</c>).</summary>
+        internal const float EvaJetpackPlumeStartSizeMin = 0.08f;
 
-        /// <summary>Lifetime of one puff particle, seconds (was 0.35).</summary>
-        internal const float EvaJetpackPlumeLifetime = 0.5f;
+        /// <summary>Largest start size of one puff particle, metres (stock: 0.1).</summary>
+        internal const float EvaJetpackPlumeStartSizeMax = 0.1f;
 
-        /// <summary>Start alpha of one puff particle (was 0.45).</summary>
+        /// <summary>Lifetime of one puff particle, seconds: stock's jet emitters live 0.2 s.</summary>
+        internal const float EvaJetpackPlumeLifetime = 0.2f;
+
+        /// <summary>
+        /// Start alpha of one puff particle. Parsek's own value: neither the decompiled
+        /// <c>KerbalEVA</c> / <c>FXGroup</c> code nor the H37 lines give stock's jet material or
+        /// colour, so this is not a stock match.
+        /// </summary>
         internal const float EvaJetpackPlumeStartAlpha = 0.7f;
 
         /// <summary>
         /// Particle cap: the steady rate times the lifetime (60) plus a burst's worth of room,
-        /// rounded up (was 60).
+        /// rounded up.
         /// </summary>
         internal const int EvaJetpackPlumeMaxParticles = 80;
 
