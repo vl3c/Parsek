@@ -254,13 +254,13 @@ namespace Parsek
                 "dvEstimated={6}/{7} dvRecorded={8} inferred={9} orbitUnknown={10} unclassified={11} " +
                 "reflown={12} clippedByInclude={13} gaps={14} partners={15} collapsedEva={16} rows={17} " +
                 "maneuvers={18} maneuverBurns={19} measured={20}/{21} measureRefused={22} ms={23:F2} flags={24} " +
-                "mergedPiecesLeft={25} quietParts={26} lonePhasesDropped={27}",
+                "mergedPiecesLeft={25} quietParts={26} lonePhasesDropped={27} evaFolded={28}",
                 p.MissionId ?? "<none>", p.TreeId ?? "<none>", p.LineCount, p.Phases, p.Events, p.Burns,
                 p.DvEstimated, p.Burns, p.DvRecorded, p.Inferred, p.OrbitUnknown, p.Unclassified,
                 p.Reflown, p.ClippedByInclude, p.Gaps, tally.Partners, tally.Collapsed, p.Rows.Count,
                 p.Maneuvers, p.ManeuverBurns, p.Measured, p.MeasureAttempts, FormatRefusals(p.MeasureRefusals),
                 watch.Elapsed.TotalMilliseconds, p.Flags, tally.MergedPiecesLeft, p.QuietPlacedParts,
-                p.LoneEvaPhasesDropped));
+                p.LoneEvaPhasesDropped, p.EvasFolded));
         }
 
         // "frame-speed:2,span-too-short:5" in reason order, "none" when nothing was refused.
