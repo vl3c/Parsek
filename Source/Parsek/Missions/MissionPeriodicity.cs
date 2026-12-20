@@ -3453,6 +3453,30 @@ namespace Parsek
         /// (NaN when nothing is pending).</summary>
         internal double NoLaunchScannedUntilUT => tailPending ? noLaunchScannedUntilUT : double.NaN;
 
+        /// <summary>
+        /// While the strict search is pending (the first launch, or the next one after the
+        /// cached tail): the UT after <paramref name="nowUT"/> at which it scans again, the first
+        /// UT whose look-ahead horizon reaches past the window it has scanned
+        /// (<c>ut0 + (scanK - lookahead + 1) * anchorPeriod</c>), or the next anchor window after
+        /// <paramref name="nowUT"/> when the scan has not caught up with now yet. False when
+        /// nothing is pending (lock plan gap 7: a pad + station route's Next cell shows this as
+        /// its recheck date). Pure; reads the state the last query left.
+        /// </summary>
+        internal bool TryGetNoLaunchRecheckUT(double nowUT, out double recheckUT)
+        {
+            recheckUT = double.NaN;
+            if (!tailPending || tailScanK < 0 || double.IsNaN(nowUT) || double.IsInfinity(nowUT)
+                || !(anchorPeriod > 0.0))
+                return false;
+            double resume = ut0 + (tailScanK - lookaheadMultiples + 1) * anchorPeriod;
+            if (!(resume > nowUT))
+                resume = ut0 + (Math.Floor((nowUT - ut0) / anchorPeriod) + 1.0) * anchorPeriod;
+            if (double.IsNaN(resume) || double.IsInfinity(resume) || !(resume > nowUT))
+                return false;
+            recheckUT = resume;
+            return true;
+        }
+
         /// <summary>The minimum relaunch interval over the eager prefix. Defensive: the span-floored
         /// throttle guarantees every interval is &gt;= span, so this is &gt;= span by construction (the
         /// overlap-reject gate, kept as a belt-and-suspenders check, always passes for a built
