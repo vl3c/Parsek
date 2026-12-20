@@ -417,15 +417,131 @@ namespace Parsek.Tests
         [Fact]
         public void Commitment_ARungOneLaunchTheDestinationNoLongerAdmits_IsReleasedWithTheRest()
         {
+            // The announcement holds the old reading's rung-1 launch for cycle 1 (D 0.5 s off,
+            // inside 1 s) and, from cycle 2 on, exactly what the new reading (D 1.5 s off) would
+            // announce itself, so every later pin is admissible on its own: the control, whose
+            // cycle 1 is the new reading's too, keeps them all. Releasing cycle 1 still releases
+            // every later pin, and each is re-derived.
+            const int last = 5;
             var a = Build(Pair(TS, biasD: 0.5), 10000.0, 3000.0);
             var b = new StationLadderBase { Set = true, Cycle = 0, LaunchUT = Get(a, 0).LaunchUT, Rung = 1 };
-            Get(a, 5);
-            var rebuilt = Build(Pair(TS, biasD: 1.5), 10000.0, 3000.0, b, a.ResolvedStationLaunches);
-            LadderLaunch l = Get(rebuilt, 1);
-            Assert.Equal(4, l.Rung);
+            Get(a, last);
+            var reread = Build(Pair(TS, biasD: 1.5), 10000.0, 3000.0, b);
+            Get(reread, last);
+            Assert.Equal(1, Get(a, 1).Rung);
+            Assert.Equal(4, Get(reread, 1).Rung);
+            var spliced = new List<StationCommittedLaunch>();
+            var control = new List<StationCommittedLaunch>();
+            for (int c = 0; c <= last; c++)
+            {
+                spliced.Add(c <= 1 ? a.ResolvedStationLaunches[c] : reread.ResolvedStationLaunches[c]);
+                control.Add(reread.ResolvedStationLaunches[c]);
+            }
+
+            var kept = Build(Pair(TS, biasD: 1.5), 10000.0, 3000.0, b, control);
+            for (int c = 1; c <= last; c++)
+                Assert.Equal(LadderLaunchSource.Commitment, Get(kept, c).Source);
+            Assert.DoesNotContain(logLines, x => x.Contains("station ladder commitment released"));
+
+            var rebuilt = Build(Pair(TS, biasD: 1.5), 10000.0, 3000.0, b, spliced);
+            for (int c = 1; c <= last; c++)
+            {
+                LadderLaunch l = Get(rebuilt, c);
+                Assert.Equal(LadderLaunchSource.Scan, l.Source);
+                Assert.Equal(Get(reread, c).LaunchUT, l.LaunchUT, 6);
+                Assert.Equal(4, l.Rung);
+            }
+            Assert.Single(logLines, x => x.Contains("station ladder commitment released"));
+            Assert.Contains(logLines, x => x.Contains("station ladder commitment released: mission=m-test cycle=1")
+                && x.Contains("a strict station is out of tolerance under the new reading"));
+        }
+
+        [Fact]
+        public void Commitment_APinIsKeptOnlyWhileItIsAtOrAfterTheDueTime()
+        {
+            // D 400 s ahead of S: rung 4 every run on D's grid (-400 + k * 2000), cycle 0 at
+            // 11600 and cycle 1 announced at 15600. A rebuild whose floor is exactly the
+            // announced launch keeps it; one whose floor is half a second later releases it and
+            // takes the next D window.
+            var a = Build(Pair(TS, biasD: 400.0), 10000.0, 3000.0);
+            LadderLaunch announced = Get(a, 1);
+            Assert.Equal(4, announced.Rung);
+            Assert.Equal(15600.0, announced.LaunchUT, 6);
+            var b = new StationLadderBase { Set = true, Cycle = 0, LaunchUT = Get(a, 0).LaunchUT, Rung = Get(a, 0).Rung };
+
+            var atDue = Build(Pair(TS, biasD: 400.0), 15600.0, 3000.0, b, a.ResolvedStationLaunches);
+            LadderLaunch k = Get(atDue, 1);
+            Assert.Equal(LadderLaunchSource.Commitment, k.Source);
+            Assert.Equal(15600.0, k.DueUT, 6);
+            Assert.Equal(15600.0, k.LaunchUT, 6);
+
+            var pastDue = Build(Pair(TS, biasD: 400.0), 15600.5, 3000.0, b, a.ResolvedStationLaunches);
+            LadderLaunch l = Get(pastDue, 1);
             Assert.Equal(LadderLaunchSource.Scan, l.Source);
-            Assert.Equal(LadderLaunchSource.Scan, Get(rebuilt, 2).Source);
-            Assert.Contains(logLines, x => x.Contains("station ladder commitment released: mission=m-test cycle=1"));
+            Assert.Equal(4, l.Rung);
+            Assert.Equal(15600.5, l.DueUT, 6);
+            Assert.Equal(17600.0, l.LaunchUT, 6);
+            Assert.Contains(logLines, x => x.Contains("station ladder commitment released: mission=m-test cycle=1")
+                && x.Contains("before the due time 15600.50"));
+        }
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(-5.0)]
+        [InlineData(double.NaN)]
+        public void ZeroSpacing_EveryLaunchIsStrictlyAfterThePreviousOne(double spacing)
+        {
+            // A spacing of 0 (NaN and negative clamp to it) makes each run due at the previous
+            // launch: the next one is the first grid step strictly after it, never the same UT.
+            var inStep = Build(Pair(TS, biasD: 0.4), 10000.0, spacing);     // rung 1, S's grid
+            var outOfStep = Build(Pair(TS, biasD: 400.0), 10000.0, spacing); // rung 4, D's grid
+            for (long c = 0; c < 20; c++)
+            {
+                Assert.Equal(1, Get(inStep, c).Rung);
+                Assert.Equal(10000.0 + c * TS, Get(inStep, c).LaunchUT, 6);
+                Assert.Equal(4, Get(outOfStep, c).Rung);
+                Assert.Equal(11600.0 + c * TS, Get(outOfStep, c).LaunchUT, 6);
+            }
+            Assert.Equal(TS, inStep.MinIntervalSeconds, 6);
+            Assert.Equal(TS, outOfStep.MinIntervalSeconds, 6);
+
+            // A mixed chain crosses grids and still steps forward at every launch.
+            var mixed = Build(Pair(2050.0, biasD: 0.0), 10000.0, spacing);
+            bool sawRungOne = false, sawRungFour = false;
+            for (long c = 1; c < 200; c++)
+            {
+                LadderLaunch prev = Get(mixed, c - 1), l = Get(mixed, c);
+                Assert.True(l.LaunchUT > prev.LaunchUT, "cycle " + c + " is after cycle " + (c - 1));
+                double bound = l.Rung == 4 ? 2050.0 : Cap; // rung 4: D's next lap; rung 1: inside the cap
+                Assert.True(l.LaunchUT - prev.LaunchUT <= bound + 1e-6, "cycle " + c + " is inside its rung's reach");
+                sawRungOne |= l.Rung == 1;
+                sawRungFour |= l.Rung == 4;
+            }
+            Assert.True(sawRungOne && sawRungFour, "the chain mixes the rungs");
+
+            Assert.True(inStep.TryResolveActiveLaunch(10000.0 + 100.0 * TS + 1.0, out double active, out long cycle));
+            Assert.Equal(100, cycle);
+            Assert.Equal(10000.0 + 100.0 * TS, active, 6);
+            Assert.DoesNotContain(logLines, x => x.Contains("launches from its base in one build"));
+        }
+
+        [Fact]
+        public void ZeroSpacing_APinAtThePreviousLaunch_IsReleased()
+        {
+            // With a zero spacing cycle 1 comes due at cycle 0's launch, so a pin announcing that
+            // same UT passes every other check; it is released and the next S lap is taken.
+            var b = new StationLadderBase { Set = true, Cycle = 0, LaunchUT = 10000.0, Rung = 1 };
+            var pins = new List<StationCommittedLaunch>
+            {
+                new StationCommittedLaunch { Cycle = 0, LaunchUT = 10000.0, Rung = 1, GridOriginUT = 0.0, GridOriginKnown = true },
+                new StationCommittedLaunch { Cycle = 1, LaunchUT = 10000.0, Rung = 1, GridOriginUT = 0.0, GridOriginKnown = true },
+            };
+            var s = Build(Pair(TS, biasD: 0.4), 10000.0, 0.0, b, pins);
+            LadderLaunch l = Get(s, 1);
+            Assert.Equal(LadderLaunchSource.Scan, l.Source);
+            Assert.Equal(12000.0, l.LaunchUT, 6);
+            Assert.Contains(logLines, x => x.Contains("station ladder commitment released: mission=m-test cycle=1")
+                && x.Contains("not after the previous launch 10000.00"));
         }
 
         [Fact]

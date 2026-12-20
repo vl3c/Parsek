@@ -112,7 +112,7 @@ namespace Parsek
                     due = ladderBase.LaunchUT;
             }
             ladderFirstCycle = cycle;
-            return LadderResolve(cycle, due);
+            return LadderResolve(cycle, due, double.NaN);
         }
 
         // Appends the launch after the chain's tail. False on the CPU valve.
@@ -134,7 +134,7 @@ namespace Parsek
             }
             LadderLaunch prev = ladderLaunches[ladderLaunches.Count - 1];
             double due = Math.Max(prev.LaunchUT + LadderSpacingAfter(prev), floorUT);
-            return LadderResolve(prev.Cycle + 1, due);
+            return LadderResolve(prev.Cycle + 1, due, prev.LaunchUT);
         }
 
         // The spacing after a launch: the relaunch spacing (already at least the span). Rung 2
@@ -146,16 +146,18 @@ namespace Parsek
 
         // Resolves the launch of one cycle that comes due at `due`: the previous build's
         // announced launch while it is still admissible (4.6 item 3), else the rung scan.
-        private bool LadderResolve(long cycle, double due)
+        // `afterUT` is the previous launch (NaN for the chain's first): every launch is strictly
+        // after it, so a zero spacing still steps the chain forward instead of repeating one UT.
+        private bool LadderResolve(long cycle, double due, double afterUT)
         {
-            if (LadderTryKeepCommitted(cycle, due, out LadderLaunch kept))
+            if (LadderTryKeepCommitted(cycle, due, afterUT, out LadderLaunch kept))
             {
                 AppendLadderLaunch(kept);
                 CommittedLaunchesKept++;
                 LogLadderLaunch(kept);
                 return true;
             }
-            LadderLaunch derived = LadderScan(cycle, due);
+            LadderLaunch derived = LadderScan(cycle, due, afterUT);
             AppendLadderLaunch(derived);
             LogLadderLaunch(derived);
             return true;
@@ -163,12 +165,13 @@ namespace Parsek
 
         // Rung 1 (R-1, R-2 in 2b's form): the earliest launch on the start station's grid in
         // [due, due + cap], both ends inclusive, with every strict station inside its tolerance;
-        // with none, rung 4 at once: the destination's first window at or after due.
-        private LadderLaunch LadderScan(long cycle, double due)
+        // with none, rung 4 at once: the destination's first window at or after due. On either
+        // grid the scan starts no earlier than the first step strictly after `afterUT`.
+        private LadderLaunch LadderScan(long cycle, double due, double afterUT)
         {
             double ut0S = ladder.OriginGridUT0;
             double tS = ladder.OriginPeriodSeconds;
-            long k0 = StationLadder.GridCeil(due, ut0S, tS);
+            long k0 = LadderFirstStep(due, afterUT, ut0S, tS);
             long k1 = StationLadder.GridFloor(due + ladder.CapSeconds, ut0S, tS);
             for (long k = k0; k <= k1; k++)
             {
@@ -178,8 +181,21 @@ namespace Parsek
                     return r1;
                 }
             }
-            long kD = StationLadder.GridCeil(due, ladder.DestinationGridUT0, ladder.DestinationPeriodSeconds);
+            long kD = LadderFirstStep(due, afterUT, ladder.DestinationGridUT0, ladder.DestinationPeriodSeconds);
             return LadderOnGrid(cycle, StationLadderGrid.Destination, kD, due, 4, LadderLaunchSource.Scan);
+        }
+
+        // The smallest grid step at or after `due` and strictly after `afterUT` (ignored when NaN).
+        private static long LadderFirstStep(double due, double afterUT, double origin, double period)
+        {
+            long k = StationLadder.GridCeil(due, origin, period);
+            if (!double.IsNaN(afterUT) && !double.IsInfinity(afterUT))
+            {
+                long kAfter = StationLadder.GridFloor(afterUT, origin, period) + 1;
+                if (kAfter > k)
+                    k = kAfter;
+            }
+            return k;
         }
 
         // True when every strict station is inside its tolerance at step k of a grid.
@@ -278,10 +294,11 @@ namespace Parsek
 
         // 4.6 item 3: the previous build's launch of this cycle is kept at the nearest point of
         // its rung's grid under this build's reading when (a) it moved by at most that grid's
-        // bias change plus 1 ms, (b) it is at or after this build's due time and (c) its rung
-        // still admits it (rung 1: every strict station inside its tolerance; rung 4: always).
-        // The first launch not kept releases it and every later one.
-        private bool LadderTryKeepCommitted(long cycle, double due, out LadderLaunch kept)
+        // bias change plus 1 ms, (b) it is at or after this build's due time and strictly after
+        // the previous launch and (c) its rung still admits it (rung 1: every strict station
+        // inside its tolerance; rung 4: always). The first launch not kept releases it and every
+        // later one.
+        private bool LadderTryKeepCommitted(long cycle, double due, double afterUT, out LadderLaunch kept)
         {
             kept = default;
             if (committedLaunches == null || commitmentReleased)
@@ -293,7 +310,7 @@ namespace Parsek
             if (ladderPinIndex >= committedLaunches.Count)
                 return false;
             StationCommittedLaunch pin = committedLaunches[ladderPinIndex];
-            string why = LadderEvaluatePin(pin, cycle, due, out kept);
+            string why = LadderEvaluatePin(pin, cycle, due, afterUT, out kept);
             var ic = CultureInfo.InvariantCulture;
             if (why != null)
             {
@@ -309,7 +326,8 @@ namespace Parsek
             return true;
         }
 
-        private string LadderEvaluatePin(in StationCommittedLaunch pin, long cycle, double due, out LadderLaunch kept)
+        private string LadderEvaluatePin(
+            in StationCommittedLaunch pin, long cycle, double due, double afterUT, out LadderLaunch kept)
         {
             kept = default;
             var ic = CultureInfo.InvariantCulture;
@@ -338,6 +356,9 @@ namespace Parsek
                 return $"moved {moved.ToString("F3", ic)}s on its grid (allowed {allowance.ToString("F3", ic)}s)";
             if (utNew < due - 1e-6)
                 return $"before the due time {due.ToString("F2", ic)}";
+            if (!double.IsNaN(afterUT) && !double.IsInfinity(afterUT)
+                && kNew <= StationLadder.GridFloor(afterUT, origin, period))
+                return $"not after the previous launch {afterUT.ToString("F2", ic)}";
             if (!onD && !LadderStrictWithin(grid, kNew))
                 return "a strict station is out of tolerance under the new reading";
             kept = LadderOnGrid(cycle, grid, kNew, due, pin.Rung, LadderLaunchSource.Commitment);

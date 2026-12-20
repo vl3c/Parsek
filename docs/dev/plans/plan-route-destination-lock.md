@@ -557,7 +557,8 @@ For 1.0.6 (rungs 1, 2, 4):
   `SelectAnchorConstraintIndex`, gap 2; the strict list, destination first and a `Return` role
   for a round trip, gap 3; no equal-lap special case, gap 4; the 2 Kd lookahead cap
   `WaitCapSeconds`, gap 6 and R-1; the earliest rung-1 S-grid launch in `[due, due + cap]`, else
-  rung 4 at D's first grid point at or after `due`) and `MissionRelaunchSchedule.Ladder.cs` (the
+  rung 4 at D's first grid point at or after `due`, on either grid never before the first step
+  strictly after the previous launch, so a zero spacing still steps forward) and `MissionRelaunchSchedule.Ladder.cs` (the
   ladder mode: the `LadderLaunch` list with absolute cycles, `TryGetLadderLaunch` /
   `...AtOrBefore` / `...After`, the base installed verbatim or as a virtual base, 4.6 item 4's
   schedule side; the commitment kept per cycle on its rung's grid and released with every later
@@ -567,11 +568,13 @@ For 1.0.6 (rungs 1, 2, 4):
   caller sets yet, so every unit is byte-identical. One `Route station ladder: mission=... cycle=
   ... due=... rung=... extraLaps=... destErr=... tol=... wait=... cap=... launchUT=... from=...`
   Info line per resolved launch (rate-limited per mission and rung) and one Verbose
-  `station ladder schedule:` line per build. xUnit `StationLadderScheduleTests` (29 cases: every
+  `station ladder schedule:` line per build. xUnit `StationLadderScheduleTests` (35 cases: every
   pure cell of the list above but the three-station route, which is route side). Mutation
   checks run: cap x10 reds the cap boundary and mixed chain cells; the forced anchor removed reds
   the anchor and roles cells; the base ignored reds seven base / rebuild / long-route cells; the
-  ladder skipped for equal periods reds sixteen, the drift cell among them.
+  ladder skipped for equal periods reds sixteen, the drift cell among them; the release flag
+  removed reds the released-with-the-rest cell; the due-time check disabled reds the at-or-after
+  due cell; the old ladder without the strict-increase step reds the four zero-spacing cases.
   Part 2 (owed, the wiring): the route's sparse base keys (`ladderBaseUT` / `Cycle` / `Rung` /
   `Laps` and the next launch for the commitment after a load) in `RouteCodec`, the load
   reconcile, the trim copy and every reset site, with the Appendix B row; the builder calling
