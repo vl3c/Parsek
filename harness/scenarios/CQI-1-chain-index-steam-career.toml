@@ -16,7 +16,8 @@ id = "CQI-1-chain-index-steam-career"
 # steam-mirror install (his mods). Stage it into this worktree with
 # harness/tools/stage_local_fixture.py --from <a worktree's local-saves/steam-c1> --as steam-c1.
 #
-# THE FLIGHT: load the career at the Space Center, launch the stock Jumping Flea (no recording),
+# THE FLIGHT: load the career at the Space Center (scene = "spacecenter": the save has a
+# focusable vessel, so a bare LoadGame boots into FLIGHT, where GoToEditor refuses), launch the stock Jumping Flea (no recording),
 # sit on the pad at 1x for 150 s of game time (the summary line is rate-limited to one per 30 s,
 # so several print), then rails warp one hour on the pad (passes under warp).
 #
@@ -52,7 +53,7 @@ kind = "seam"
 # Budget: LoadGame 540 + editor 180 + launch 300 + 1x wait 300 + warp 300 = about 1600;
 # runtime 2400.
 steps = [
-  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent" },          expect = "OK", budget = 540 },
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 540 },
   { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },     expect = "OK" },
   { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },          expect = "OK" },
   { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },         expect = "OK", budget = 180 },
