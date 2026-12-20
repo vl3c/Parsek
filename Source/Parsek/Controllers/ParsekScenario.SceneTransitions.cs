@@ -425,13 +425,17 @@ namespace Parsek
         /// <see cref="OnLoad"/>, so a static handler here aborts the whole OnLoad before
         /// recordings load and the next save then writes 0 RECORDING_TREE nodes — a silent
         /// recording-index wipe. Unsubscribed in <see cref="OnDestroy"/>, so the
-        /// disposed-instance edge is already handled. The body only makes a static call,
-        /// so instance-ness has no behavioral cost.
+        /// disposed-instance edge is already handled. The body only makes static calls
+        /// (it also forgets the last time jump's clock-set record), so instance-ness has
+        /// no behavioral cost.
         /// </summary>
         private void OnGameSceneSwitchClearEscrow(
             GameEvents.FromToAction<GameScenes, GameScenes> action)
         {
             RouteStore.ClearAllEscrow($"scene-switch {action.from}->{action.to}");
+            // The last time jump's frame and clocks shape the map render probe's checks, which
+            // drop their per-pid samples on this same event; no jump outlives its scene.
+            TimeJumpManager.ForgetLastClockSet($"scene-switch {action.from}->{action.to}");
         }
     }
 }

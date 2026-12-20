@@ -16266,26 +16266,28 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # landed above it; 1079 -> 1089 (2026-11-24) when the lift-frame check landed
         # above it; 1089 -> 1100 (2026-12-07) when the placement record read of map
         # icons step 6 landed above it; 1100 -> 1143 (2026-12-08) when the Placed
-        # motion state of step 6b landed above it. The raise site itself is
-        # unchanged each time.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1143",
+        # motion state of step 6b landed above it; 1143 -> 1172 (2026-12-20) when the
+        # time-jump step span (V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP) landed above it.
+        # The raise site itself is unchanged each time.
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1172",
                       self.raised.get("icon-teleport", []))
         # The lift frame the icon drive did not place (todo
         # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason
         # (1427 -> 1488 on 2026-12-07, the Placed-pose check landed above it;
         # 1488 -> 1609 on 2026-12-08, the Placed motion check landed above it;
-        # 1609 -> 1613 on 2026-12-10, the R4b turned reference seed landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1613",
+        # 1609 -> 1613 on 2026-12-10, the R4b turned reference seed landed above it;
+        # 1613 -> 1643 on 2026-12-20, the time-jump step span landed above it).
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1643",
                       self.raised.get("icon-teleport", []))
         # A Placed icon whose record pose jumps beyond the pose history's bound
         # (map icons step 6b, PLACED-TELEPORT lead) raises the same gated reason.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1510",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1540",
                       self.raised.get("icon-teleport", []))
         # A Placed icon away from its placement record's pose (map icons step 6,
         # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
         # with a PLACED-OFF-POSE lead (1438 -> 1559 on 2026-12-08, the step 6b
         # motion check landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1559",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1589",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
@@ -16329,9 +16331,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # claim; it is renamed rather than re-numbered because the COUNT was never
         # the contract - the membership is.
         self.assertEqual(
-            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:561"),
+            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:566"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:840"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2761")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2791")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")

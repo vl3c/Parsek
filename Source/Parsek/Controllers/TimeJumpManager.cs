@@ -34,6 +34,20 @@ namespace Parsek
         /// </summary>
         internal static int LastClockSetFrame { get; private set; } = int.MinValue;
 
+        /// <summary>
+        /// The game clock just before the last jump set it (NaN before any jump). Until the next
+        /// fixed update every on-rails position (ghost map icons included) still belongs to this
+        /// clock, so the map render probe measures a step across the jump against this span.
+        /// </summary>
+        internal static double LastClockSetPreJumpUT { get; private set; } = double.NaN;
+
+        /// <summary>
+        /// The game clock as the last jump left it, read back right after the set (NaN before any
+        /// jump). A sample that still reads this clock was taken before any fixed update ran after
+        /// the jump.
+        /// </summary>
+        internal static double LastClockSetUT { get; private set; } = double.NaN;
+
         internal static bool IsTimeJumpLaunchAutoRecordInProgress
             => isTimeJumpLaunchAutoRecordInProgress;
 
@@ -49,20 +63,50 @@ namespace Parsek
                 || (suppressUntilFrame >= 0 && currentFrame <= suppressUntilFrame);
         }
 
-        private static void ArmTimeJumpLaunchAutoRecordSuppression(string jumpKind)
+        private static void ArmTimeJumpLaunchAutoRecordSuppression(string jumpKind, double preJumpUT)
         {
             // Both jump paths call this right after SetUniversalTime.
             LastClockSetFrame = Time.frameCount;
+            LastClockSetPreJumpUT = preJumpUT;
+            LastClockSetUT = Planetarium.GetUniversalTime();
             timeJumpLaunchAutoRecordSuppressUntilFrame =
                 Time.frameCount + TimeJumpLaunchAutoRecordSuppressFrames;
 
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Time-jump launch auto-record suppression armed: jump={0} currentFrame={1} untilFrame={2} durationFrames={3}",
+                    "Time-jump launch auto-record suppression armed: jump={0} currentFrame={1} untilFrame={2} durationFrames={3} clock={4:R}->{5:R}",
                     jumpKind,
                     Time.frameCount,
                     timeJumpLaunchAutoRecordSuppressUntilFrame,
-                    TimeJumpLaunchAutoRecordSuppressFrames));
+                    TimeJumpLaunchAutoRecordSuppressFrames,
+                    LastClockSetPreJumpUT,
+                    LastClockSetUT));
+        }
+
+        /// <summary>
+        /// Forgets the last jump's frame and clocks (back to "no jump yet"). Only the map render
+        /// tracer reads them, and it drops its per-pid samples on a scene switch, so the scenario's
+        /// scene-switch handler calls this on the same event: a jump from an earlier scene must
+        /// not shape a check in the next one.
+        /// </summary>
+        internal static void ForgetLastClockSet(string reason)
+        {
+            if (LastClockSetFrame == int.MinValue)
+                return;
+            ParsekLog.Verbose(Tag,
+                string.Format(ic,
+                    "Time-jump clock-set record cleared: reason={0} frame={1} clock={2:R}->{3:R}",
+                    reason ?? "(none)", LastClockSetFrame, LastClockSetPreJumpUT, LastClockSetUT));
+            LastClockSetFrame = int.MinValue;
+            LastClockSetPreJumpUT = double.NaN;
+            LastClockSetUT = double.NaN;
+        }
+
+        internal static void SetLastClockSetForTesting(int frame, double preJumpUT, double postJumpUT)
+        {
+            LastClockSetFrame = frame;
+            LastClockSetPreJumpUT = preJumpUT;
+            LastClockSetUT = postJumpUT;
         }
 
         internal static void ResetRecalculateAfterTimeJumpOverrideForTesting()
@@ -315,7 +359,7 @@ namespace Parsek
 
                 // Step 2: Set game clock to target UT
                 Planetarium.SetUniversalTime(targetUT);
-                ArmTimeJumpLaunchAutoRecordSuppression("epoch-shift");
+                ArmTimeJumpLaunchAutoRecordSuppression("epoch-shift", t0);
                 // Supply routes owe every run of the skipped time (owner ruling R7):
                 // the next route ticks drain it under the raised catch-up budget.
                 Parsek.Logistics.RouteOrchestrator.NoteTimeJump("epoch-shift", t0, targetUT);
@@ -481,7 +525,7 @@ namespace Parsek
 
                 // Advance UT — orbits propagate naturally (no epoch shift)
                 Planetarium.SetUniversalTime(targetUT);
-                ArmTimeJumpLaunchAutoRecordSuppression("forward");
+                ArmTimeJumpLaunchAutoRecordSuppression("forward", t0);
                 // Supply routes owe every run of the skipped time (owner ruling R7):
                 // the next route ticks drain it under the raised catch-up budget.
                 Parsek.Logistics.RouteOrchestrator.NoteTimeJump("forward", t0, targetUT);
