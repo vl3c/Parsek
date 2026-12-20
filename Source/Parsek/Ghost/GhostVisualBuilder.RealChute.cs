@@ -31,8 +31,11 @@ namespace Parsek
 
             ApplyRealChuteCaseScale(prefab, spec, cloneMap, partName, persistentId);
 
-            bool textureLibraryFound = !string.IsNullOrEmpty(spec.textureLibrary)
-                && RealChuteTextureLibraryLoaded(spec.textureLibrary);
+            RealChuteTextureLibrary library = !string.IsNullOrEmpty(spec.textureLibrary)
+                ? LoadRealChuteTextureLibrary(spec.textureLibrary) : null;
+            bool textureLibraryFound = library != null;
+            RealChuteLookPlan looks = RealChuteLibraryLooks.Plan(spec, library);
+            List<string> lookLog = looks != null ? new List<string>() : null;
 
             var infos = new List<ParachuteGhostInfo>();
             int unresolved = 0;
@@ -40,12 +43,24 @@ namespace Parsek
             {
                 RealChuteCanopySpec canopy = spec.canopies[i];
                 ParachuteGhostInfo info = TryBuildRealChuteCanopy(prefab, spec, canopy, textureLibraryFound,
+                    RealChuteLibraryLooks.LookFor(looks, canopy.index), lookLog,
                     partName, persistentId, cloneMap, partRootTransform);
                 if (info != null) infos.Add(info);
                 else unresolved++;
             }
             for (int i = 0; i < infos.Count; i++)
                 infos[i].realChuteCanopiesOnPart = spec.canopies.Count;
+
+            if (looks != null)
+            {
+                string caseLook = ApplyRealChuteCaseTexture(partRootTransform, infos, looks, partName, persistentId);
+                ParsekLog.Verbose("GhostVisual",
+                    $"  RealChute looks '{partName}' pid={persistentId.ToString(CultureInfo.InvariantCulture)}: " +
+                    $"library='{looks.libraryName}' type='{looks.chuteType}' " +
+                    $"caseId={looks.caseId.ToString(CultureInfo.InvariantCulture)} case={caseLook} " +
+                    $"chutes={looks.canopies.Count.ToString(CultureInfo.InvariantCulture)}" +
+                    (lookLog.Count > 0 ? " | " + string.Join(" | ", lookLog.ToArray()) : ""));
+            }
 
             ParsekLog.VerboseRateLimited("GhostVisual", "realchute-build-" + partName,
                 $"  RealChute part '{partName}' pid={persistentId.ToString(CultureInfo.InvariantCulture)}: " +
@@ -89,6 +104,7 @@ namespace Parsek
 
         private static ParachuteGhostInfo TryBuildRealChuteCanopy(
             Part prefab, RealChuteGhostSpec spec, RealChuteCanopySpec canopy, bool textureLibraryFound,
+            RealChuteCanopyLook look, List<string> lookLog,
             string partName, uint persistentId,
             Dictionary<Transform, Transform> cloneMap, Transform partRootTransform)
         {
@@ -115,11 +131,28 @@ namespace Parsek
                     $"{canopy.nameCandidates.Count.ToString(CultureInfo.InvariantCulture)} name set(s); its events draw nothing", 60.0);
                 return null;
             }
+            // A texture library's canopy model replaces the prefab canopy (ChuteTemplate.UpdateCanopy).
+            RealChuteLibrarySwap swap = look?.parameters != null
+                ? TrySwapRealChuteLibraryCanopy(prefab, srcCanopy, ghostCanopy, names, look, cloneMap,
+                    partName, persistentId)
+                : null;
+            bool libraryModelMissing = look?.parameters != null && swap == null;
+            Dictionary<Transform, Transform> canopyCloneMap = cloneMap;
+            if (swap != null)
+            {
+                names = swap.names;
+                srcCanopy = swap.srcCanopy;
+                ghostCanopy = swap.ghostCanopy;
+                canopyCloneMap = swap.cloneMap;
+            }
+
             Transform ghostCap = null;
             Transform srcCap = !string.IsNullOrEmpty(names.capName) ? prefab.FindModelTransform(names.capName) : null;
             if (srcCap != null) cloneMap.TryGetValue(srcCap, out ghostCap);
 
-            CanopySample sample = SampleRealChuteCanopyStates(prefab, canopy.index, names);
+            CanopySample sample = swap != null
+                ? swap.sample
+                : SampleRealChuteCanopyStates(prefab, canopy.index, names);
             var info = new ParachuteGhostInfo
             {
                 partPersistentId = persistentId,
@@ -170,8 +203,11 @@ namespace Parsek
                 appliedModuleScale = true;
             }
 
-            MoveCanopySampleToParentFrame(prefab, partRootTransform, cloneMap, ghostCanopy,
-                sample, info, partName, persistentId);
+            if (swap != null)
+                MoveCanopySampleToGhostModelFrame(swap.ghostRoot, ghostCanopy, sample, info, partName, persistentId);
+            else
+                MoveCanopySampleToParentFrame(prefab, partRootTransform, cloneMap, ghostCanopy,
+                    sample, info, partName, persistentId);
 
             // A packed canopy: hidden, as RealChute's Parachute.Load / Initialize leave it.
             ghostCanopy.localScale = Vector3.zero;
@@ -179,7 +215,11 @@ namespace Parsek
             info.stowedCanopyPos = ghostCanopy.localPosition;
             info.stowedCanopyRot = ghostCanopy.localRotation;
             GhostPlaybackLogic.SetGhostCanopyActive(info, GhostPlaybackLogic.StowedCanopyActive, "build-stowed");
-            info.canopyBones = ResolveCanopyBonePoses(sample.bones, srcCanopy, cloneMap, partName, persistentId);
+            info.canopyBones = ResolveCanopyBonePoses(sample.bones, srcCanopy, canopyCloneMap, partName, persistentId);
+
+            if (look != null && lookLog != null)
+                lookLog.Add(ApplyRealChuteCanopyLook(ghostCanopy, look, swap, libraryModelMissing,
+                    partName, persistentId));
 
             ParsekLog.VerboseRateLimited("GhostVisual",
                 "realchute-canopy-" + partName + "-" + canopy.index.ToString(CultureInfo.InvariantCulture),
@@ -242,19 +282,18 @@ namespace Parsek
             for (int k = 0; k < curve.scale.Length; k++) curve.scale[k] = scale;
         }
 
-        /// <summary>Whether the game database holds RealChute's TEXTURE_LIBRARY of this name.</summary>
+        /// <summary>RealChute's TEXTURE_LIBRARY of this name from the game database, null when none.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool RealChuteTextureLibraryLoaded(string libraryName)
+        private static RealChuteTextureLibrary LoadRealChuteTextureLibrary(string libraryName)
         {
-            if (GameDatabase.Instance == null) return false;
-            ConfigNode[] libraries = GameDatabase.Instance.GetConfigNodes("TEXTURE_LIBRARY");
-            if (libraries == null) return false;
-            for (int i = 0; i < libraries.Length; i++)
-            {
-                if (string.Equals(libraries[i]?.GetValue("name"), libraryName, System.StringComparison.Ordinal))
-                    return true;
-            }
-            return false;
+            if (GameDatabase.Instance == null) return null;
+            ConfigNode[] libraries = GameDatabase.Instance.GetConfigNodes(RealChuteLibraryLooks.TextureLibraryNodeName);
+            RealChuteTextureLibrary library = RealChuteLibraryLooks.FindLibrary(libraries, libraryName);
+            if (library == null)
+                ParsekLog.WarnRateLimited("GhostVisual", "realchute-library-missing-" + libraryName,
+                    $"RealChute texture library '{libraryName}' is not in the game database; " +
+                    "its parts' ghosts keep their own case and canopy looks", 300.0);
+            return library;
         }
     }
 }

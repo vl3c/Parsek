@@ -45,7 +45,7 @@ Not released yet.
 - **A ghost's map icon now starts its orbit from the right place at the end of a recorded
   stretch** that a gap follows. (STATE-VECTOR-SECTION-END-NO-SECTION)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
-  the case at the size you picked. (REALCHUTE-SUPPORT)
+  the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)

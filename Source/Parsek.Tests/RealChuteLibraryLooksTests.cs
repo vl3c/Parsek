@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// REALCHUTE-VAB-LOOKS: a RealChute part's ghost draws the case texture, each canopy's
+    /// texture and the library canopy model the craft picked, resolved the way RealChute's
+    /// flight start does (v1.4.10.1 ProceduralChute / ChuteTemplate / TextureConfig) from the
+    /// TEXTURE_LIBRARY config and the snapshot's persisted ids. Pure halves only; the Unity
+    /// half is the in-game RealChuteGhostVisual category.
+    /// </summary>
+    public class RealChuteLibraryLooksTests
+    {
+        private static void Near(float expected, float actual)
+            => Assert.True(Math.Abs(expected - actual) < 1e-3f, $"expected {expected} got {actual}");
+
+        /// <summary>RealChute's own TEXTURE_LIBRARY (Materials/TextureLibrary.cfg), as shipped.</summary>
+        private static ConfigNode RealChuteLibraryNode()
+        {
+            var lib = new ConfigNode("TEXTURE_LIBRARY");
+            lib.AddValue("name", "RealChute");
+            AddCase(lib, "Main", "Cone, Stack, Radial", "RealChute/Parts/RC_common_main");
+            AddCase(lib, "Drogue", "Cone, Stack, Radial", "RealChute/Parts/RC_common_drogue");
+            AddCase(lib, "Drag", "Cone, Stack, Radial", "RealChute/Parts/RC_common_drag");
+            AddCase(lib, "Combo", "Cone, Stack", "RealChute/Parts/RC_common_dual");
+            AddCanopy(lib, "Main chute", "RealChute/Parts/RC_canopy_main");
+            AddCanopy(lib, "Drogue chute", "RealChute/Parts/RC_canopy_drogue");
+            ConfigNode single = AddModel(lib, "Single chute", "9.893", "1");
+            AddParameters(single, "RealChute/Parts/model_RC_canopy", "RC_canopy", "RC_chute_semi_deploy", "RC_chute_full_deploy");
+            AddParameters(single, "RealChute/Parts/model_RC_canopy2", "RC_canopy2", "RC_chute2_semi_deploy", "RC_chute2_full_deploy");
+            ConfigNode triple = AddModel(lib, "Triple chute", "9.893", "3");
+            AddParameters(triple, "RealChute/Parts/model_RC_triple_canopy", "RC_triple_canopy",
+                "RC_triple_chute_semi_deploy", "RC_triple_chute_full_deploy");
+            AddParameters(triple, "RealChute/Parts/model_RC_triple_canopy2", "RC_triple_canopy2",
+                "RC_triple_chute2_semi_deploy", "RC_triple_chute2_full_deploy");
+            return lib;
+        }
+
+        private static void AddCase(ConfigNode lib, string name, string types, string url)
+        {
+            ConfigNode n = lib.AddNode("CASE_TEXTURE");
+            n.AddValue("name", name);
+            n.AddValue("types", types);
+            n.AddValue("textureURL", url);
+        }
+
+        private static void AddCanopy(ConfigNode lib, string name, string url)
+        {
+            ConfigNode n = lib.AddNode("CANOPY_TEXTURE");
+            n.AddValue("name", name);
+            n.AddValue("textureURL", url);
+        }
+
+        private static ConfigNode AddModel(ConfigNode lib, string name, string diameter, string count)
+        {
+            ConfigNode n = lib.AddNode("CANOPY_MODEL");
+            n.AddValue("name", name);
+            if (diameter != null) n.AddValue("diameter", diameter);
+            if (count != null) n.AddValue("count", count);
+            return n;
+        }
+
+        private static void AddParameters(ConfigNode model, string url, string transform, string pre, string dep)
+        {
+            ConfigNode p = model.AddNode("PARAMETERS");
+            p.AddValue("modelURL", url);
+            p.AddValue("transformName", transform);
+            p.AddValue("preDepAnim", pre);
+            p.AddValue("depAnim", dep);
+        }
+
+        /// <summary>RC_cone_double's config (two canopies, ProceduralChute type Cone) and a
+        /// snapshot whose ProceduralChute carries the given case and CHUTE ids.</summary>
+        private static RealChuteGhostSpec ConeDoubleSpec(int caseId, params int[] chuteAndModelIds)
+        {
+            var cfg = new ConfigNode("PART");
+            ConfigNode rc = cfg.AddNode("MODULE");
+            rc.AddValue("name", "RealChuteModule");
+            ConfigNode c0 = rc.AddNode("PARACHUTE");
+            c0.AddValue("parachuteName", "RC_triple_canopy");
+            c0.AddValue("deployedDiameter", "50");
+            ConfigNode c1 = rc.AddNode("PARACHUTE");
+            c1.AddValue("parachuteName", "RC_canopy2");
+            c1.AddValue("deployedDiameter", "6");
+            ConfigNode pc = cfg.AddNode("MODULE");
+            pc.AddValue("name", "ProceduralChute");
+            pc.AddValue("textureLibrary", "RealChute");
+            pc.AddValue("type", "Cone");
+            pc.AddValue("currentCase", "Combo");
+
+            var snap = new ConfigNode("PART");
+            ConfigNode srcm = snap.AddNode("MODULE");
+            srcm.AddValue("name", "RealChuteModule");
+            srcm.AddNode("PARACHUTE").AddValue("deployedDiameter", "30");
+            srcm.AddNode("PARACHUTE");
+            ConfigNode spc = snap.AddNode("MODULE");
+            spc.AddValue("name", "ProceduralChute");
+            spc.AddValue("caseId", caseId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            for (int i = 0; i + 1 < chuteAndModelIds.Length; i += 2)
+            {
+                ConfigNode chute = spc.AddNode("CHUTE");
+                chute.AddValue("chuteID", chuteAndModelIds[i].ToString(System.Globalization.CultureInfo.InvariantCulture));
+                chute.AddValue("modelID", chuteAndModelIds[i + 1].ToString(System.Globalization.CultureInfo.InvariantCulture));
+                chute.AddValue("typeID", "0");
+            }
+            return RealChuteGhostSpecReader.Read(cfg, snap);
+        }
+
+        [Fact]
+        public void ParseLibrary_ReadsEveryListInOrder_WithRealChuteDefaults()
+        {
+            ConfigNode node = RealChuteLibraryNode();
+            ConfigNode bare = AddModel(node, "Bare", null, null);
+            AddParameters(bare, "u", "t", "a", "b");
+            AddCase(node, "Main", "Radial", "dup"); // a repeated name keeps the first entry
+
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(node);
+
+            Assert.Equal("RealChute", lib.name);
+            Assert.Equal(new[] { "Main", "Drogue", "Drag", "Combo" }, lib.cases.ConvertAll(c => c.name).ToArray());
+            Assert.Equal(new[] { "Cone", "Stack", "Radial" }, lib.cases[0].types);
+            Assert.Equal("RealChute/Parts/RC_common_main", lib.cases[0].textureURL);
+            Assert.Equal(2, lib.canopies.Count);
+            Assert.Equal(3, lib.models.Count);
+            Near(9.893f, lib.models[1].diameter);
+            Assert.Equal(3, lib.models[1].count);
+            Assert.Equal("RC_triple_canopy2", lib.models[1].parameters[1].transformName);
+            Assert.Equal("RC_triple_chute2_semi_deploy", lib.models[1].parameters[1].preDepAnim);
+            Near(10f, lib.models[2].diameter);
+            Assert.Equal(1, lib.models[2].count);
+        }
+
+        [Fact]
+        public void FindLibrary_ByName_NullWhenAbsent()
+        {
+            var stock = new ConfigNode("TEXTURE_LIBRARY");
+            stock.AddValue("name", "StockReplacement");
+            var nodes = new List<ConfigNode> { stock, RealChuteLibraryNode() };
+            Assert.Equal("RealChute", RealChuteLibraryLooks.FindLibrary(nodes, "RealChute").name);
+            Assert.Equal("StockReplacement", RealChuteLibraryLooks.FindLibrary(nodes, "StockReplacement").name);
+            Assert.Null(RealChuteLibraryLooks.FindLibrary(nodes, "Other"));
+            Assert.Null(RealChuteLibraryLooks.FindLibrary(nodes, ""));
+            Assert.Null(RealChuteLibraryLooks.FindLibrary(null, "RealChute"));
+        }
+
+        [Theory]
+        [InlineData("Cone", 3, "Combo")]
+        [InlineData("Cone", 1, "Drogue")]
+        [InlineData("Radial", 2, "Drag")]
+        [InlineData("Radial", 3, null)]  // Combo is not a Radial case: index 3 is past the three
+        [InlineData("Cone", -1, null)]   // never picked in the VAB: the prefab's own texture
+        [InlineData("Pod", 0, null)]     // a type no case lists
+        public void ResolveCase_IndexesTheCasesOfThePartsType(string type, int caseId, string expected)
+        {
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+            RealChuteCaseTexture c = RealChuteLibraryLooks.ResolveCase(lib, type, caseId, out string outcome);
+            Assert.Equal(expected, c?.name);
+            Assert.False(string.IsNullOrEmpty(outcome));
+        }
+
+        [Fact]
+        public void ResolveCase_NoTextureUrl_LeavesTheCase()
+        {
+            ConfigNode node = RealChuteLibraryNode();
+            ConfigNode empty = node.AddNode("CASE_TEXTURE");
+            empty.AddValue("name", "Blank");
+            empty.AddValue("types", "Cone");
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(node);
+            Assert.Null(RealChuteLibraryLooks.ResolveCase(lib, "Cone", 4, out string outcome));
+            Assert.Contains("no textureURL", outcome);
+        }
+
+        [Fact]
+        public void ResolveCanopyTexture_IndexesEveryCanopyTexture()
+        {
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+            Assert.Equal("Drogue chute", RealChuteLibraryLooks.ResolveCanopyTexture(lib, 1, out _).name);
+            Assert.Null(RealChuteLibraryLooks.ResolveCanopyTexture(lib, 2, out _));
+            Assert.Null(RealChuteLibraryLooks.ResolveCanopyTexture(lib, -1, out _));
+        }
+
+        [Fact]
+        public void LibraryModelScale_IsDeployedDiameterOverSqrtCountOverModelDiameter()
+        {
+            var single = new RealChuteCanopyModel { diameter = 9.893f, count = 1 };
+            var triple = new RealChuteCanopyModel { diameter = 9.893f, count = 3 };
+            Near(30f / 9.893f, RealChuteLibraryLooks.LibraryModelScale(30f, single));
+            Near(50f / (float)Math.Sqrt(3.0) / 9.893f, RealChuteLibraryLooks.LibraryModelScale(50f, triple));
+            Assert.True(float.IsNaN(RealChuteLibraryLooks.LibraryModelScale(30f, new RealChuteCanopyModel { count = 0 })));
+            Assert.True(float.IsNaN(RealChuteLibraryLooks.LibraryModelScale(30f, null)));
+        }
+
+        [Fact]
+        public void TryLibraryRootLocalScale_KeepsTheWorldScaleUnderTheParent()
+        {
+            Assert.True(RealChuteLibraryLooks.TryLibraryRootLocalScale(3f, new Vector3(3.03f, 2.8f, 3.03f), out Vector3 local));
+            Near(3f / 3.03f, local.x);
+            Near(3f / 2.8f, local.y);
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(3f, new Vector3(1f, 0f, 1f), out _));
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(float.NaN, Vector3.one, out _));
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(0f, Vector3.one, out _));
+        }
+
+        [Fact]
+        public void Read_TakesTypeFromConfig_IdsFromTheSnapshot()
+        {
+            RealChuteGhostSpec spec = ConeDoubleSpec(1, 1, 0, 0, 1);
+            Assert.Equal("Cone", spec.chuteType);
+            Assert.Equal(1, spec.caseId);
+            Assert.Equal(2, spec.chuteSelections.Count);
+            Assert.Equal(1, spec.chuteSelections[0].chuteId);
+            Assert.Equal(0, spec.chuteSelections[0].modelId);
+            Assert.Equal(1, spec.chuteSelections[1].modelId);
+            Near(30f, spec.canopies[0].deployedDiameter);
+        }
+
+        [Fact]
+        public void Read_NoProceduralChuteInSnapshot_KeepsTheUnsetIds()
+        {
+            var cfg = new ConfigNode("PART");
+            cfg.AddNode("MODULE").AddValue("name", "RealChuteModule");
+            RealChuteGhostSpec spec = RealChuteGhostSpecReader.Read(cfg, null);
+            Assert.Equal("Cone", spec.chuteType);
+            Assert.Equal(-1, spec.caseId);
+            Assert.Empty(spec.chuteSelections);
+        }
+
+        [Fact]
+        public void Plan_NonDefaultIds_PicksCaseTexturesModelAndScale()
+        {
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+            // Case Drogue; canopy 0: Drogue texture on the Single chute model; canopy 1: Main
+            // texture on the Triple chute model.
+            RealChuteLookPlan plan = RealChuteLibraryLooks.Plan(ConeDoubleSpec(1, 1, 0, 0, 1), lib);
+
+            Assert.Equal(-1, plan.abortedAtCanopy);
+            Assert.Equal("Drogue", plan.caseTexture.name);
+            Assert.Equal(2, plan.canopies.Count);
+            RealChuteCanopyLook c0 = RealChuteLibraryLooks.LookFor(plan, 0);
+            Assert.Equal("Drogue chute", c0.texture.name);
+            Assert.Equal("Single chute", c0.model.name);
+            Assert.Equal("RC_canopy", c0.parameters.transformName);
+            Assert.Equal("RealChute/Parts/model_RC_canopy", c0.parameters.modelURL);
+            Near(30f / 9.893f, c0.modelScale);
+            RealChuteCanopyLook c1 = RealChuteLibraryLooks.LookFor(plan, 1);
+            Assert.Equal("Main chute", c1.texture.name);
+            // Canopy 1 takes the model's second PARAMETERS.
+            Assert.Equal("RC_triple_canopy2", c1.parameters.transformName);
+            Near(6f / (float)Math.Sqrt(3.0) / 9.893f, c1.modelScale);
+        }
+
+        [Fact]
+        public void Plan_UnsetIds_KeepThePrefabLooks()
+        {
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+            RealChuteLookPlan plan = RealChuteLibraryLooks.Plan(ConeDoubleSpec(-1, -1, -1), lib);
+            Assert.Null(plan.caseTexture);
+            RealChuteCanopyLook c0 = RealChuteLibraryLooks.LookFor(plan, 0);
+            Assert.Null(c0.texture);
+            Assert.Null(c0.parameters);
+            Assert.True(float.IsNaN(c0.modelScale));
+            // No CHUTE node for canopy 1: RealChute builds a template with both ids -1.
+            Assert.Null(RealChuteLibraryLooks.LookFor(plan, 1));
+        }
+
+        [Fact]
+        public void Plan_TextureWithoutModel_StillTexturesThePrefabCanopy()
+        {
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+            RealChuteLookPlan plan = RealChuteLibraryLooks.Plan(ConeDoubleSpec(0, 1, -1), lib);
+            RealChuteCanopyLook c0 = RealChuteLibraryLooks.LookFor(plan, 0);
+            Assert.Null(c0.parameters);
+            Assert.Equal("Drogue chute", c0.texture.name);
+            Assert.Equal("Main", plan.caseTexture.name);
+        }
+
+        [Fact]
+        public void Plan_ModelWithNoUrl_SkipsTheTextureToo()
+        {
+            ConfigNode node = RealChuteLibraryNode();
+            ConfigNode blank = AddModel(node, "Blank", "10", "1");
+            AddParameters(blank, "", "x", "a", "b");
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(node);
+            RealChuteLookPlan plan = RealChuteLibraryLooks.Plan(ConeDoubleSpec(0, 1, 2), lib);
+            RealChuteCanopyLook c0 = RealChuteLibraryLooks.LookFor(plan, 0);
+            Assert.Null(c0.parameters);
+            Assert.Null(c0.texture);
+            Assert.Contains("no modelURL", c0.modelOutcome);
+            Assert.NotNull(plan.caseTexture);
+        }
+
+        [Fact]
+        public void Plan_ModelWithTooFewParameters_StopsLikeRealChutesThrow()
+        {
+            ConfigNode node = RealChuteLibraryNode();
+            ConfigNode one = AddModel(node, "OneOnly", "10", "1");
+            AddParameters(one, "u", "t", "a", "b");
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(node);
+            // Canopy 1 picks a model with one PARAMETERS: RealChute throws at canopy 1.
+            RealChuteLookPlan plan = RealChuteLibraryLooks.Plan(ConeDoubleSpec(1, 0, 0, 1, 2), lib);
+            Assert.Equal(1, plan.abortedAtCanopy);
+            Assert.NotNull(RealChuteLibraryLooks.LookFor(plan, 0).parameters);
+            Assert.Null(RealChuteLibraryLooks.LookFor(plan, 1).parameters);
+            Assert.Null(RealChuteLibraryLooks.LookFor(plan, 1).texture);
+            Assert.Null(plan.caseTexture);
+            Assert.Contains("stops at canopy 1", plan.caseOutcome);
+        }
+
+        [Fact]
+        public void Plan_MoreChuteNodesThanCanopies_StopsAtTheExtraOne()
+        {
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+            RealChuteLookPlan plan = RealChuteLibraryLooks.Plan(ConeDoubleSpec(1, 0, 0, 0, 0, 0, 0), lib);
+            Assert.Equal(2, plan.abortedAtCanopy);
+            Assert.Equal(2, plan.canopies.Count);
+            Assert.Null(plan.caseTexture);
+        }
+
+        [Fact]
+        public void Plan_NoLibrary_IsNull()
+        {
+            Assert.Null(RealChuteLibraryLooks.Plan(ConeDoubleSpec(1, 0, 0), null));
+        }
+
+        [Fact]
+        public void ParseArray_SplitsAndTrims()
+        {
+            Assert.Equal(new[] { "Cone", "Stack", "" }, RealChuteLibraryLooks.ParseArray(" Cone ,Stack, "));
+        }
+    }
+}

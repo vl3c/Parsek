@@ -39,7 +39,7 @@ tier = "operator"
 # GATES. PP-6's: the partParity verifier row's instrument gates (controls, press,
 # recompute, completeness, host) gate; the part verdicts are REPORT-ONLY (`gating = false`).
 # The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line,
-# the `state cases:` line with `contexts=air`, the in-game batch line (never flown: `total=5`
+# the `state cases:` line with `contexts=air`, the in-game batch line (never flown: `total=7`
 # literal, the split regexed) and no `[Parsek][ERROR]`.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-6's host and steps; the
@@ -104,7 +104,7 @@ required = [
   # The step planned an air state run (PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=air install=[1-9][0-9]* \\(",
   # The in-game category (never flown: total pinned, the split regexed).
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RealChuteGhostVisual scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RealChuteGhostVisual scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

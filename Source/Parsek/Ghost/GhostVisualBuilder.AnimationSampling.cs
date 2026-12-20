@@ -101,6 +101,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The RealChute form for a texture library's canopy model (<c>ChuteTemplate.UpdateCanopy</c>):
+        /// the clips are sampled off an active copy of the library model itself (RealChute
+        /// activates its copy before it plays them), in that model's root frame. Cached per
+        /// model URL and canopy names.
+        /// </summary>
+        private static CanopySample SampleRealChuteLibraryCanopyStates(
+            Part prefab, GameObject libraryModel, string modelURL, RealChuteCanopyNames names)
+        {
+            string key = "realchute-library|" + modelURL + "|" + names.canopyName + "|"
+                + names.preDeploymentAnimation + "|" + names.deploymentAnimation;
+            string deployedAnimName = !string.IsNullOrEmpty(names.deploymentAnimation) ? names.deploymentAnimation
+                : !string.IsNullOrEmpty(names.preDeploymentAnimation) ? names.preDeploymentAnimation : null;
+            return SampleCanopyStatesCore(prefab, key, names.canopyName, names.preDeploymentAnimation,
+                deployedAnimName, 1f, 1f, realChute: true, sourceModel: libraryModel);
+        }
+
+        /// <summary>
         /// The clip sampler both chute kinds share. A stock chute reads its clips off the
         /// model's first Animation (as it always has). A RealChute canopy reads each clip off
         /// the Animation that holds it (a two-canopy part keeps each canopy's clips on its own
@@ -110,7 +127,7 @@ namespace Parsek
         /// </summary>
         private static CanopySample SampleCanopyStatesCore(
             Part prefab, string key, string canopyName, string semiAnim, string deployedAnimName,
-            float semiSpeed, float deploySpeed, bool realChute)
+            float semiSpeed, float deploySpeed, bool realChute, GameObject sourceModel = null)
         {
             if (canopyCache.TryGetValue(key, out var cached))
                 return cached;
@@ -131,7 +148,9 @@ namespace Parsek
             if (!string.IsNullOrEmpty(semiAnim) || !string.IsNullOrEmpty(deployedAnimName))
             {
                 Transform prefabModel = prefab.transform.Find("model") ?? prefab.transform;
-                GameObject tempClone = Object.Instantiate(prefabModel.gameObject);
+                GameObject tempClone = Object.Instantiate(sourceModel != null ? sourceModel : prefabModel.gameObject);
+                // A game database model is stored inactive; its clips only sample on an active copy.
+                if (sourceModel != null && !tempClone.activeSelf) tempClone.SetActive(true);
 
                 try
                 {

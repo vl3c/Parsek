@@ -339,5 +339,215 @@ namespace Parsek.InGameTests
                 if (build != null && build.root != null) Object.Destroy(build.root);
             }
         }
+
+        // --- Library looks (todo REALCHUTE-VAB-LOOKS) ---------------------------------------
+
+        private static ConfigNode FindTextureLibrary(string name)
+        {
+            if (GameDatabase.Instance == null || string.IsNullOrEmpty(name)) return null;
+            foreach (ConfigNode n in GameDatabase.Instance.GetConfigNodes("TEXTURE_LIBRARY"))
+                if (n.GetValue("name") == name) return n;
+            return null;
+        }
+
+        /// <summary>The case names of one type, in config order (an oracle independent of the builder).</summary>
+        private static List<ConfigNode> CasesOfType(ConfigNode library, string type)
+        {
+            var list = new List<ConfigNode>();
+            foreach (ConfigNode c in library.GetNodes("CASE_TEXTURE"))
+            {
+                foreach (string t in (c.GetValue("types") ?? "").Split(','))
+                    if (t.Trim() == type) { list.Add(c); break; }
+            }
+            return list;
+        }
+
+        private static Transform LibraryRootOf(Transform canopy, Transform ghostPart)
+        {
+            for (Transform t = canopy; t != null && t != ghostPart; t = t.parent)
+                if (t.name.EndsWith("(Clone)")) return t;
+            return null;
+        }
+
+        private static void AssertFirstSlotTexture(Renderer r, Texture expected, string what)
+        {
+            Material[] slots = r.sharedMaterials;
+            InGameAssert.IsTrue(slots.Length > 0 && slots[0] != null, what + ": renderer '" + r.name + "' has no material");
+            InGameAssert.IsTrue(slots[0].mainTexture == expected,
+                what + ": renderer '" + r.name + "' shows '" + (slots[0].mainTexture != null ? slots[0].mainTexture.name : "none")
+                + "', expected '" + expected.name + "'");
+        }
+
+        /// <summary>
+        /// Builds a ghost of <paramref name="partName"/> whose snapshot picks a non-default case
+        /// (when the library has cases for the part's type), canopy texture 1 (else 0) and, for
+        /// canopy 0, the first library model whose canopy differs from the prefab's, with a
+        /// deployed diameter of 30 m; then checks the case and canopy textures, the swapped
+        /// canopy, its world size and that it still opens. Every expectation is read from the
+        /// part config and the TEXTURE_LIBRARY node here, not from the builder's own plan.
+        /// </summary>
+        private void AssertLibraryLooks(string partName, string idPrefix)
+        {
+            Part prefab = RealChutePrefab(partName);
+            ConfigNode partConfig = prefab?.partInfo?.partConfig;
+            ConfigNode procedural = FindModule(partConfig, "ProceduralChute");
+            ConfigNode library = FindTextureLibrary(procedural?.GetValue("textureLibrary"));
+            if (prefab == null || library == null)
+            {
+                InGameAssert.Skip(partName + " has no RealChute part with a loaded texture library");
+                return;
+            }
+            ConfigNode[] cfgCanopies = FindModule(partConfig, "RealChuteModule").GetNodes("PARACHUTE");
+            string prefabCanopyName = cfgCanopies[0].GetValue("parachuteName") ?? "parachute";
+            ConfigNode[] models = library.GetNodes("CANOPY_MODEL");
+            int modelId = -1;
+            for (int m = 0; m < models.Length && modelId < 0; m++)
+            {
+                ConfigNode[] ps = models[m].GetNodes("PARAMETERS");
+                if (ps.Length > 0 && ps[0].GetValue("transformName") != prefabCanopyName
+                    && (cfgCanopies.Length < 2 || ps.Length >= 2)) modelId = m;
+            }
+            ConfigNode[] canopyTextures = library.GetNodes("CANOPY_TEXTURE");
+            if (modelId < 0 || canopyTextures.Length == 0)
+            {
+                InGameAssert.Skip(partName + "'s library has no other canopy model or no canopy texture");
+                return;
+            }
+            int chuteId = canopyTextures.Length > 1 ? 1 : 0;
+            string type = procedural.GetValue("type") ?? "Cone";
+            List<ConfigNode> cases = CasesOfType(library, type);
+            string currentCase = procedural.GetValue("currentCase");
+            int caseId = cases.Count == 0 ? -1 : (cases.Count > 1 && cases[0].GetValue("name") == currentCase ? 1 : 0);
+            ConfigNode modelNode = models[modelId];
+            ConfigNode parameters = modelNode.GetNodes("PARAMETERS")[0];
+            string libraryCanopyName = parameters.GetValue("transformName");
+            float diameter = float.Parse(modelNode.GetValue("diameter") ?? "10", CultureInfo.InvariantCulture);
+            int count = int.Parse(modelNode.GetValue("count") ?? "1", CultureInfo.InvariantCulture);
+            const float deployedDiameter = 30f;
+            float expectedScale = deployedDiameter / Mathf.Sqrt(count) / diameter;
+
+            double t0 = Planetarium.GetUniversalTime();
+            Recording rec = BuildFixture(prefab, partName, idPrefix, t0, -1);
+            foreach (ConfigNode snap in new[] { rec.GhostVisualSnapshot, rec.VesselSnapshot })
+            {
+                ConfigNode part = snap.GetNode("PART");
+                foreach (ConfigNode m in part.GetNodes("MODULE"))
+                    if (m.GetValue("name") == "RealChuteModule")
+                        m.GetNodes("PARACHUTE")[0].AddValue("deployedDiameter",
+                            deployedDiameter.ToString("R", CultureInfo.InvariantCulture));
+                ConfigNode pc = part.AddNode("MODULE");
+                pc.AddValue("name", "ProceduralChute");
+                pc.AddValue("caseId", caseId.ToString(CultureInfo.InvariantCulture));
+                ConfigNode chute0 = pc.AddNode("CHUTE");
+                chute0.AddValue("chuteID", chuteId.ToString(CultureInfo.InvariantCulture));
+                chute0.AddValue("modelID", modelId.ToString(CultureInfo.InvariantCulture));
+                if (cfgCanopies.Length > 1)
+                {
+                    // Canopy 1 keeps its prefab model and takes canopy texture 0.
+                    ConfigNode chute1 = pc.AddNode("CHUTE");
+                    chute1.AddValue("chuteID", "0");
+                    chute1.AddValue("modelID", "-1");
+                }
+            }
+            AddEvent(rec, t0 + 1.0, PartEventType.ParachuteDeployed, 0);
+
+            GhostBuildResult build = null;
+            try
+            {
+                build = BuildAndPopulate(rec, "ParsekTest_RcLooks_" + idPrefix, out GhostPlaybackState state);
+                List<ParachuteGhostInfo> canopies = CanopiesOf(state);
+                InGameAssert.AreEqual(cfgCanopies.Length, canopies.Count, partName + " canopy count");
+                Transform ghostPart = GhostVisualBuilder.FindTransformRecursive(build.root.transform,
+                    "ghost_part_" + FixturePartPid.ToString(CultureInfo.InvariantCulture));
+                InGameAssert.IsNotNull(ghostPart, "ghost part root missing");
+                AssertPackedLook(canopies, "library build");
+
+                // (c) the library model replaced canopy 0.
+                ParachuteGhostInfo c0 = canopies[0];
+                InGameAssert.AreEqual(libraryCanopyName, c0.canopyTransform.name, "canopy 0 is the library model's canopy");
+                InGameAssert.IsNull(GhostVisualBuilder.FindTransformRecursive(ghostPart, prefabCanopyName),
+                    "the prefab canopy '" + prefabCanopyName + "' must be gone from the ghost");
+                InGameAssert.IsTrue(c0.deployedGrowth != null || c0.semiGrowth != null,
+                    "the library canopy's own clips were sampled");
+
+                // (d) the library model root's world size relative to the part.
+                Transform libRoot = LibraryRootOf(c0.canopyTransform, ghostPart);
+                InGameAssert.IsNotNull(libRoot, "library model root missing above the canopy");
+                Vector3 rel = new Vector3(libRoot.lossyScale.x / ghostPart.lossyScale.x,
+                    libRoot.lossyScale.y / ghostPart.lossyScale.y, libRoot.lossyScale.z / ghostPart.lossyScale.z);
+                ParsekLog.Info("TestRunner",
+                    $"RealChute looks {partName}: canopy0='{c0.canopyTransform.name}' rootScale={rel} expected={expectedScale:F4} " +
+                    $"caseId={caseId} chuteId={chuteId} modelId={modelId}");
+                InGameAssert.ApproxEqual(new Vector3(expectedScale, expectedScale, expectedScale), rel,
+                    expectedScale * 0.03f, "the library model takes deployedDiameter / sqrt(count) / diameter");
+
+                // (b) canopy textures.
+                Texture chuteTexture = GameDatabase.Instance.GetTexture(canopyTextures[chuteId].GetValue("textureURL"), false);
+                InGameAssert.IsNotNull(chuteTexture, "canopy texture " + chuteId + " not loaded");
+                Renderer[] c0Renderers = c0.canopyTransform.GetComponents<Renderer>();
+                InGameAssert.IsTrue(c0Renderers.Length > 0, "the library canopy carries its renderer");
+                foreach (Renderer r in c0Renderers) AssertFirstSlotTexture(r, chuteTexture, "canopy 0");
+                if (canopies.Count > 1)
+                {
+                    Texture texture0 = GameDatabase.Instance.GetTexture(canopyTextures[0].GetValue("textureURL"), false);
+                    InGameAssert.AreEqual(cfgCanopies[1].GetValue("parachuteName") ?? "parachute",
+                        canopies[1].canopyTransform.name, "canopy 1 keeps its prefab canopy (modelID -1)");
+                    foreach (Renderer r in canopies[1].canopyTransform.GetComponents<Renderer>())
+                        AssertFirstSlotTexture(r, texture0, "canopy 1");
+                }
+
+                // (a) the case texture on every mesh outside the canopies.
+                if (caseId >= 0)
+                {
+                    Texture caseTexture = GameDatabase.Instance.GetTexture(cases[caseId].GetValue("textureURL"), false);
+                    InGameAssert.IsNotNull(caseTexture, "case texture not loaded");
+                    int checkedCase = 0;
+                    foreach (Renderer r in ghostPart.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
+                        bool inCanopy = false;
+                        foreach (ParachuteGhostInfo c in canopies)
+                            for (Transform t = r.transform; t != null && !inCanopy; t = t.parent)
+                                if (t == c.canopyTransform) inCanopy = true;
+                        if (inCanopy) continue;
+                        AssertFirstSlotTexture(r, caseTexture, "case");
+                        checkedCase++;
+                    }
+                    InGameAssert.IsTrue(checkedCase > 0, "no case renderer on the ghost");
+                }
+
+                double settled = t0 + 1.0 + GhostPlaybackLogic.ParachuteSettleSeconds(c0, 0.0) + 0.5;
+                GhostPlaybackLogic.ApplyPartEvents(-1, rec, settled, state);
+                InGameAssert.IsTrue(Shown(c0), "the library canopy opens on its deploy");
+                InGameAssert.ApproxEqual(c0.deployedCanopyScale, c0.canopyTransform.localScale, 0.01f,
+                    "the library canopy settles at its deployed scale");
+            }
+            finally
+            {
+                if (build != null && build.root != null) Object.Destroy(build.root);
+            }
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "RC_cone_double ghost draws the picked case, canopy textures and library canopy model at its size")]
+        public void ConeDoubleGhostDrawsThePickedLibraryLooks()
+        {
+            AssertLibraryLooks("RC.cone.double", "parsektest-rc-looks");
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "A RealChute-patched stock chute ghost swaps in the picked library canopy model and texture")]
+        public void PatchedStockChuteGhostDrawsThePickedLibraryLooks()
+        {
+            foreach (string candidate in new[] { "parachuteSingle", "parachuteLarge", "parachuteRadial", "parachuteDrogue" })
+            {
+                if (RealChutePrefab(candidate) != null)
+                {
+                    AssertLibraryLooks(candidate, "parsektest-rc-stocklooks");
+                    return;
+                }
+            }
+            InGameAssert.Skip("no stock chute carries a RealChuteModule (RealChute's stock patch not installed)");
+        }
     }
 }

@@ -75,6 +75,26 @@ namespace Parsek
 
         /// <summary>The config's SIZE nodes' <c>size</c> vectors, in order.</summary>
         public List<Vector3> sizes = new List<Vector3>();
+
+        /// <summary>ProceduralChute's config <c>type</c> (its case types filter), RealChute's default <c>Cone</c>.</summary>
+        public string chuteType = "Cone";
+
+        /// <summary>ProceduralChute's persisted <c>caseId</c> (an index into the cases of <see cref="chuteType"/>), -1 when unset.</summary>
+        public int caseId = -1;
+
+        /// <summary>
+        /// The snapshot ProceduralChute's <c>CHUTE</c> nodes in order (one ChuteTemplate per
+        /// canopy index): each canopy's persisted <c>chuteID</c> / <c>modelID</c>. Empty when the
+        /// snapshot carries none (RealChute then builds templates with both ids -1).
+        /// </summary>
+        public List<RealChuteChuteSelection> chuteSelections = new List<RealChuteChuteSelection>();
+    }
+
+    /// <summary>One persisted ChuteTemplate: the canopy texture and canopy model the player picked.</summary>
+    internal sealed class RealChuteChuteSelection
+    {
+        public int chuteId = -1;
+        public int modelId = -1;
     }
 
     /// <summary>
@@ -162,7 +182,40 @@ namespace Parsek
                     spec.sizeIndex = sizeIndex;
                 spec.originalSizeRead = TryParseVector3(snapshotProcedural.GetValue("originalSize"), out spec.originalSize);
             }
+            ReadLookSelection(spec, configProcedural, snapshotProcedural);
             return spec;
+        }
+
+        /// <summary>
+        /// The library choices (<c>ProceduralChute</c>): <c>type</c> from the part config (a
+        /// KSPField, not persisted), <c>caseId</c> and each <c>CHUTE</c> node's <c>chuteID</c> /
+        /// <c>modelID</c> from the snapshot (RealChute's flight OnLoad builds its templates from
+        /// the persisted module node only). An unreadable number keeps RealChute's default -1.
+        /// </summary>
+        private static void ReadLookSelection(RealChuteGhostSpec spec, ConfigNode configProcedural,
+            ConfigNode snapshotProcedural)
+        {
+            string type = configProcedural?.GetValue("type");
+            if (type != null) spec.chuteType = type;
+            if (snapshotProcedural == null) return;
+            spec.caseId = ReadInt(snapshotProcedural, "caseId") ?? -1;
+            ConfigNode[] chutes = snapshotProcedural.GetNodes("CHUTE");
+            for (int i = 0; i < chutes.Length; i++)
+            {
+                spec.chuteSelections.Add(new RealChuteChuteSelection
+                {
+                    chuteId = ReadInt(chutes[i], "chuteID") ?? -1,
+                    modelId = ReadInt(chutes[i], "modelID") ?? -1
+                });
+            }
+        }
+
+        private static int? ReadInt(ConfigNode node, string key)
+        {
+            string raw = node?.GetValue(key);
+            if (string.IsNullOrEmpty(raw)) return null;
+            return int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)
+                ? v : (int?)null;
         }
 
         private static RealChuteCanopyNames ReadNames(ConfigNode node, string source)
@@ -229,9 +282,9 @@ namespace Parsek
         /// Whether RealChute rescales this canopy from the module numbers: only a part with a
         /// <c>ProceduralChute</c> (which owns the canopy templates) and NO texture library, whose
         /// canopy is RealChute's <c>referenceDiameter</c> rescale (ReStock's patched chutes). A
-        /// part with a texture library swaps the canopy for the library model in flight
-        /// (<c>ChuteTemplate.UpdateCanopy</c>), which the ghost does not do yet, so it keeps the
-        /// prefab canopy at its own size.
+        /// part with a texture library sizes the library model it swaps in instead
+        /// (<c>ChuteTemplate.UpdateCanopy</c>, <see cref="RealChuteLibraryLooks"/>) and leaves a
+        /// canopy it does not swap at its prefab size.
         /// </summary>
         internal static bool UsesModuleCanopyScale(bool hasProceduralChute, bool textureLibraryFound,
             float referenceDiameter, int canopyCount)

@@ -5196,7 +5196,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # 2026-12-19 (`_2324`, 6 / 0), pinned whole.
     # PP-16-part-parity-realchute-air ENTERED on 2026-12-20 (todo REALCHUTE-SUPPORT: the
     # RealChuteGhostVisual category, `total=5` literal with the split regexed; every cell
-    # skips without RealChute, and modded-realchute installs it). Not an H-series id;
+    # skips without RealChute, and modded-realchute installs it; `total=7` from 2026-12-20,
+    # todo REALCHUTE-VAB-LOOKS). Not an H-series id;
     # CommittedBatchTallySourceSyncTests gates its `total=`. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
