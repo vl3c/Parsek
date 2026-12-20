@@ -68,6 +68,12 @@ namespace Parsek
         private readonly HashSet<string> recordedRelativeAnchorVisited =
             new HashSet<string>(StringComparer.Ordinal);
 
+        // The station ladder start station of the recorded-relative anchor resolve on the stack
+        // (the placement's LoopTurnBack.StartStation; unset for every other resolve): read by the
+        // live-launch-matched anchor bind, which then places the live start station where the
+        // recording had it at the drawn UT (ApplyStartStationLead).
+        private StartStationPhase resolvingStartStation;
+
         // Station approach (looped station dock step 5): the recorded station identities the
         // per-frame live lookup resolves (LiveStationIdentity: the guid parsed once, the guids
         // joined to it read once per link-row version, the rule logged once per change), and the

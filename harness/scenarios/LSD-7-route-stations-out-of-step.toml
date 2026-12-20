@@ -7,7 +7,13 @@ tier = "operator"
 # docs/dev/plans/plan-route-destination-lock.md rev 4 step 3, plan-routes-1-0-6.md T2.3).
 #
 # Authored 2026-12-20 on branch `claude/route-ladder-3` with its seam op `SetVesselOrbit
-# op=phase dDeg=<deg>` (the same branch). NEVER FLOWN (tag `pending-flight`).
+# op=phase dDeg=<deg>` (the same branch). FIRST FLIGHT 2026-12-20 (PR 3356 at 9c45df3786):
+# PARSEK-FAIL(expectations), not re-run; the route behaved (rung 4 at 4222.91 from the scan,
+# cycle 0 FIRED at 4386.14, A 105 / B 90, no hold). Its one red was the rampStart pin (below);
+# its watch item was a Parsek defect, now fixed and pinned: `dock reached: ... mode=TimingOnly
+# ... ghostToStation=357806.76m`, the ship drawn docking beside the start station 357 km from
+# B (todo ROUTE-LADDER-START-STATION-LIVE-PHASE). Re-pinned; the first green flight is owed
+# (tag `pending-flight`).
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (LSD-6's host). Station A (pid 2710512000)
 # 150 Ore, Station B (pid 2710513000) 45 Ore, save UT 3900.37; the tree's route from A to B
@@ -46,6 +52,15 @@ tier = "operator"
 #        4547.63, after this lane. Cycle 1 docks at 6342.42, after this lane.
 #   Ore: one run of 45: A 105, B 90.
 #   Recordings: the fixture's 10; this lane records nothing.
+#   The approach plan's rampStart: the plan's ramp starts at the carrier's window start, the
+#        tug's first recorded sample 471.61 in flight; the headless cell reads the route's
+#        span floor, the undock 471.57, one 0.04 s sample earlier. Pinned 471.5x to 471.6x.
+#   The dock: the tug's approach sections are Relative to Station A's piece, drawn against the
+#        loaded live Station A. On rung 4 live A stands 162.34 s (30 degrees) behind where the
+#        recording had it at the drawn UT; the fix reads A that far ahead along its own orbit,
+#        so the ship docks at live B (the recorded A -> B offset at the dock is 473 m;
+#        `RouteStationLadderFixtureTests.LaneLsd7_StartStationReadWhereTheRecordingHadIt_ShipDocksAtB`:
+#        357842 m read the old way, 0.3 m the new way). Pinned under 5 km.
 #
 # FIRST-FLIGHT WATCH ITEMS (not verified here): the Paused route's create-time build has the
 # stations in step (rung 1 lines at create are expected and not pinned); the phase move may
@@ -65,7 +80,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 2 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), never flown: on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), and the station ladder times every run on rung 4 at B's grid: cycle 0 launches at 4222.91 and docks at 4385.29, one FIRED run, A 105, B 90."
+description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), first flight red on spec pins and re-pinned, first green flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), and the station ladder times every run on rung 4 at B's grid: cycle 0 launches at 4222.91 and docks at 4385.29 at live Station B (ghostToStation under 5 km, the start station read where the recording had it), one FIRED run, A 105, B 90."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "dock", "LSD-7",
         "pending-flight"]
@@ -146,8 +161,11 @@ required = [
   "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD7 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=162\\.(?:8|9)[0-9]s tolD=5\\.2[0-9]s strict=1 cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=422[23]\\.[0-9]{2} firstRung=4 ",
   "(?s)MISSIONMARK label=lsd7-phase (?:(?!MISSIONMARK label=lsd7-ran ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=[0-9]+\\.[0-9]{2} rung=4 extraLaps=0 destErr=-?[0-9]+\\.[0-9]{2} tol=5\\.2[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=422[23]\\.[0-9]{2} from=scan",
-  "station approach plan: mode=TimingOnly station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=[0-9a-f]{32} rampStart=471\\.57 meeting=633\\.95 handOverEnd=n/a dock=633\\.95 section=-?[0-9]+ dockBp=fea94d8cf31448db849c46a6805a4ff3 ",
-  # The run: cycle 0 docks at 4385.29 (rung 1 would dock at 4547.63).
+  "station approach plan: mode=TimingOnly station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=[0-9a-f]{32} rampStart=471\\.[56][0-9] meeting=633\\.95 handOverEnd=n/a dock=633\\.95 section=-?[0-9]+ dockBp=fea94d8cf31448db849c46a6805a4ff3 ",
+  # The run: cycle 0 docks at 4385.29 (rung 1 would dock at 4547.63), at live Station B: the
+  # first flight read 357806.76 m here (the start station read where it is, not where the
+  # recording had it).
+  "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=(?:[0-9]{1,3}|[1-4][0-9]{3})\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=4385\\.[23][0-9]*",
   "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) ",
   # 5. Ore conserved: A 105, B 90.

@@ -80,6 +80,11 @@ namespace Parsek
         internal LoopTurnBackBodies loopTurnBackBodies;
         internal double loopTurnBackLiveUT;
         internal double loopReplayOffsetSeconds;
+        // The station ladder's start station of a route's docking ship (StartStationPhase):
+        // stamped by GhostPlaybackEngine.UpdateUnitMemberPlayback on the station approach
+        // carrier's frames, cleared with the loop turn-back stamp every entry; carried into the
+        // placement's LoopTurnBack. Never persisted.
+        internal StartStationPhase startStationPhase;
         public Dictionary<uint, List<uint>> partTree;
         // Y4: the snapshot the ghost was built from (the one partTree is read from), and its part
         // tree and attach nodes, read on the first recorded joint break only; the last decouple

@@ -4,6 +4,7 @@ using System.Linq;
 using Parsek.Logistics;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek.Tests
 {
@@ -714,6 +715,134 @@ namespace Parsek.Tests
             AssertLine(l => l.Contains("Route station ladder: ") && l.Contains(" cycle=0 due=3960.00 rung=4 ")
                 && l.Contains(" launchUT=4222.91 from=scan"));
             DumpLinesForLane("lsd7");
+        }
+
+        private static TwoBodyOrbit LiveOrbit(F.Loaded f, uint pid)
+        {
+            StationLiveOrbit o = f.Source.Live[pid];
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(o.Elements, o.BodyGravParameter, out TwoBodyOrbit t));
+            return t;
+        }
+
+        private static GhostPlaybackLogic.SpanLoopFrame Clock(in GhostPlaybackLogic.LoopUnit unit, double ut)
+            => GhostPlaybackLogic.ComputeSpanLoopFrame(
+                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
+                unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
+                unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+
+        // catches: LSD-7's docking ship drawn against the live start station where it is instead
+        // of where the recording had it (its first flight, 2026-12-20: `dock reached ...
+        // ghostToStation=357806.76m`). The tug's approach sections are Relative to Station A's
+        // piece, and the route's live-anchor bind draws them against the loaded live Station A
+        // at now. On rung 4 the launch is on B's grid, so live A stands 162 s (30 degrees) behind
+        // where the recording had it at the drawn UT, and the ship docks beside A's recorded
+        // spot carried with A: about 357 km from B. Read 162.34 s ahead along A's own orbit
+        // (StartStationPhase.LeadSeconds over the ladder's start-station bias), A stands where
+        // the recording had it and the recorded offset ends at live B.
+        [Fact]
+        public void LaneLsd7_StartStationReadWhereTheRecordingHadIt_ShipDocksAtB()
+        {
+            // The recorded A -> B offset at the dock, read off the unshifted save's rung-1 cycle 0:
+            // live A is at its recorded phase on the loop clock, and live B stands where the
+            // recording had it `skew` later (its -0.75 s destination error).
+            F.Loaded rec = F.Load();
+            Route recRoute = FreshLaneRoute(rec, 3960.0);
+            GhostPlaybackLogic.LoopUnit recUnit = BuildUnit(rec, recRoute, 3960.0, out _);
+            double recDock = Launch(recUnit.RelaunchSchedule, 0).LaunchUT + recRoute.RecordedDockUT - recUnit.SpanStartUT;
+            double recSkew = GhostPlaybackEngine.ResolveStationApproachFrame(recUnit, recUnit.StationApproach.CarrierIndex,
+                recDock - 0.5, Clock(recUnit, recDock - 0.5).LoopUT).SkewSeconds;
+            Vector3d recordedOffset = LiveOrbit(rec, F.StationBPid).GetPositionAtUT(recDock - recSkew)
+                - LiveOrbit(rec, F.StationAPid).GetPositionAtUT(recDock);
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+
+            F.Loaded f = F.Load();
+            ShiftStationPhase(f, F.StationBPid, ThirtyDegreesOfB(f));
+            Route route = FreshLaneRoute(f, 3960.0);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 3960.0, out _);
+            LoopStationApproachPlan plan = unit.StationApproach;
+            Assert.NotNull(plan);
+            Assert.Equal(StationApproachMode.TimingOnly, plan.Mode);
+            LadderLaunch c0 = Launch(unit.RelaunchSchedule, 0);
+            Assert.Equal((byte)4, c0.Rung);
+            double dockLive = c0.LaunchUT + route.RecordedDockUT - unit.SpanStartUT;
+            Assert.Equal(4385.29, dockLive, 2);
+
+            StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, plan.CarrierIndex);
+            Assert.True(phase.IsSet);
+            Assert.Equal(F.StationAPid, phase.Pid);
+            Assert.Equal(1956.82, phase.PeriodSeconds, 2);
+            double lead = phase.LeadSeconds(route.RecordedDockUT, dockLive);
+            Assert.Equal(162.34, lead, 1);
+            // Only the carrier reads it.
+            Assert.False(GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, plan.CarrierIndex + 1).IsSet);
+
+            TwoBodyOrbit a = LiveOrbit(f, F.StationAPid);
+            TwoBodyOrbit b = LiveOrbit(f, F.StationBPid);
+            Vector3d liveB = b.GetPositionAtUT(dockLive);
+            double asItWas = (a.GetPositionAtUT(dockLive) + recordedOffset - liveB).magnitude;
+            double asRecorded = (a.GetPositionAtUT(dockLive + lead) + recordedOffset - liveB).magnitude;
+            // The flight's 357806.76 m (its ghost and station are part positions, not the CoMs).
+            Assert.InRange(asItWas, 357000.0, 358700.0);
+            Assert.InRange(asRecorded, 0.0, 5.0);
+        }
+
+        // catches: the rung-1 docking ship drawn against live Station A while its TimingOnly
+        // clock is skewed by B's destination error (LSD-10 / LSD-8: `ghostToStation=1662.52 m`
+        // at leftover -0.75, about 0.75 s of orbital travel). On rung 1 live A is at its
+        // recorded phase at the loop clock, so the start-station lead is the frame's skew.
+        [Fact]
+        public void LaneLsd10_Rung1_StartStationLeadIsTheApproachSkew()
+        {
+            F.Loaded f = F.Load();
+            Route route = FreshLaneRoute(f, 3960.0);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 3960.0, out _);
+            LoopStationApproachPlan plan = unit.StationApproach;
+            LadderLaunch c0 = Launch(unit.RelaunchSchedule, 0);
+            Assert.Equal((byte)1, c0.Rung);
+            double live = c0.LaunchUT + route.RecordedDockUT - unit.SpanStartUT - 0.5;
+            GhostPlaybackLogic.SpanLoopFrame clock = Clock(unit, live);
+            Assert.True(clock.Resolved);
+            LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(
+                unit, plan.CarrierIndex, live, clock.LoopUT);
+            Assert.True(frame.IsActive);
+            Assert.InRange(frame.SkewSeconds, -0.80, -0.70);
+            StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, plan.CarrierIndex);
+            Assert.Equal(frame.SkewSeconds, phase.LeadSeconds(frame.PositionUT, live), 2);
+            // Unskewed, the live station is where the recording had it.
+            Assert.Equal(0.0, phase.LeadSeconds(clock.LoopUT, live), 2);
+        }
+
+        [Fact]
+        public void StartStationPhase_LeadWrapsIntoHalfAPeriod_AndUnsetIsZero()
+        {
+            var p = new StartStationPhase(7u, -100.0, 1000.0);
+            Assert.True(p.IsSet);
+            Assert.Equal(50.0, p.LeadSeconds(550.0, 600.0), 9);
+            Assert.Equal(-200.0, p.LeadSeconds(0.0, 300.0 + 1000.0 * 3), 9);
+            Assert.Equal(500.0, p.LeadSeconds(400.0, 0.0), 9);
+            Assert.Equal(-499.0, p.LeadSeconds(401.0, 0.0), 9);
+            Assert.Equal(0.0, p.LeadSeconds(double.NaN, 0.0));
+            Assert.False(default(StartStationPhase).IsSet);
+            Assert.Equal(0.0, default(StartStationPhase).LeadSeconds(550.0, 600.0));
+            Assert.False(new StartStationPhase(7u, 0.0, 0.0).IsSet);
+            Assert.False(new StartStationPhase(7u, double.NaN, 1000.0).IsSet);
+        }
+
+        [Fact]
+        public void StartStationPhase_RidesThePlacement_AndTheEngineStampClearsIt()
+        {
+            var state = new GhostPlaybackState();
+            GhostPlaybackLogic.StampLoopTurnBack(state, null, 4000.0);
+            state.startStationPhase = new StartStationPhase(F.StationAPid, -0.04, 1956.82);
+            LoopTurnBack t = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 633.9);
+            Assert.Equal(F.StationAPid, t.StartStation.Pid);
+            Assert.Equal(F.StationAPid, GhostPlaybackLogic.StateLoopTurnBack(state).StartStation.Pid);
+            GhostPlaybackLogic.StampLoopTurnBack(state, null, 4001.0);
+            Assert.False(state.startStationPhase.IsSet);
+            Assert.False(GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 634.0).StartStation.IsSet);
         }
 
         // catches: LSD-8's two passes (rails warp, then one time jump of three whole Station A

@@ -7,7 +7,14 @@ tier = "operator"
 # C3, docs/dev/plans/plan-route-destination-lock.md rev 4 step 3 and 4.6 (the chain, the
 # rolling base, the warp catch-up's direct dock instant), plan-routes-1-0-6.md T2.3).
 #
-# Authored 2026-12-20 on branch `claude/route-ladder-3`. NEVER FLOWN (tag `pending-flight`).
+# Authored 2026-12-20 on branch `claude/route-ladder-3`. FIRST FLIGHT 2026-12-20 (PR 3356 at
+# 9c45df3786): PARSEK-FAIL(expectations), not re-run; the route behaved (warp: cycles 0, 1, 2
+# FIRED at 4548.45 / 6505.45 / 8461.45; jump: the same three FIRED in one tick, runUTs 4547.60
+# / 6504.43 / 8461.25, `flew 3 window(s) ... held=0 carried=0 budget=ok jump=1`; base cycle 0
+# rung 1 at 4385.22; A 15 / B 180 both times). Its one red was `recordings.count 11 > max 10`:
+# the phase-2 reload restored the tree for the focused Station A and promoted it into a new
+# segment; the drive now stops and discards that clone after the reload, as it does after the
+# first load. Re-pinned; the first green flight is owed (tag `pending-flight`).
 #
 # THE HOST. The plan named `station-pair-lko` (LSD-5's host), but that save carries no
 # committed recorded route flight between its two stations, so it has no route to run; this
@@ -45,7 +52,9 @@ tier = "operator"
 #        at 4547.63 and the last at 8461.28, nothing held or carried, and the same base and
 #        next launch.
 #   Ore: three runs of 45 each time: A 15, B 180, A + B = 195; the reload puts back 150 / 45.
-#   Recordings: the fixture's 10; this lane records nothing.
+#   Recordings: the fixture's 10; this lane records nothing (StopRecording + DiscardTree after
+#        each LoadGame drop the committed-restore clone of Station A's tree; the committed
+#        tree and the route stay).
 #
 # FIRST-FLIGHT WATCH ITEMS (not verified here): the catch-up flies all three windows in one
 # tick (LSD-6's 8008 -> 12000 jump did: `flew 3 window(s) ... held=0 carried=0 budget=ok`);
@@ -66,7 +75,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 4 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-8 the station ladder under warp and under one jump (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), never flown: on bdock-redock-transfer-recorded the route from Station A to Station B is activated and saved at 4000; rails warp at 50x to 9000 flies cycles 0, 1, 2 one per tick on rung 1 (docks 4547.63, 6504.46, 8461.28), base cycle 2, next cycle 3 at 10255.72, A 15, B 180; a player's load of the save and one TimeJump of three Station A laps flies the same three windows in one tick with the same cycles, rungs, base, next launch and Ore."
+description = "LSD-8 the station ladder under warp and under one jump (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), first flight red on spec pins and re-pinned, first green flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is activated and saved at 4000; rails warp at 50x to 9000 flies cycles 0, 1, 2 one per tick on rung 1 (docks 4547.63, 6504.46, 8461.28), base cycle 2, next cycle 3 at 10255.72, A 15, B 180; a player's load of the save and one TimeJump of three Station A laps flies the same three windows in one tick with the same cycles, rungs, base, next launch and Ore."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "warp", "time-jump",
         "LSD-8", "pending-flight"]
@@ -102,6 +111,10 @@ steps = [
   # PHASE 2: the same save, one jump of three Station A laps.
   { cmd = "StopRecording",                                                                expect = "OK" },
   { cmd = "LoadGame",            args = { save = "${runSave}", name = "lsd8-start", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  # The load restores the committed tree for the focused Station A as a new segment (an 11th
+  # recording in the first flight): drop that clone as after the first load.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "j0a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "j0b", expect = "OK" },
   # The jump is timed from this mark, with no step between them, so A is left at most one

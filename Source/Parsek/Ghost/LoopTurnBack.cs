@@ -141,6 +141,10 @@ namespace Parsek
     {
         public double ReplayOffsetSeconds;
         public LoopTurnBackBodies Bodies;
+        /// <summary>The station ladder's start station of the placement's carrier (unset for
+        /// every other placement): a Relative section anchored to it is drawn where the
+        /// recording had the station, not where the live one is (<see cref="StartStationPhase"/>).</summary>
+        public StartStationPhase StartStation;
 
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)
         {
@@ -233,6 +237,55 @@ namespace Parsek
         internal double TurnBackOnlyFor(string bodyName)
         {
             return ResolveShiftSeconds(bodyName, 0.0, ReplayOffsetSeconds, Bodies);
+        }
+    }
+
+    /// <summary>
+    /// A station ladder's start station as the route reads it (docs/dev/plans/plan-route-destination-lock.md
+    /// 4.3): its pid, its period and its live phase bias (how far the live station is ahead of
+    /// the recording, seconds of its travel), so the live station at <c>u</c> stands where the
+    /// recording had it at <c>u + Bias</c> (mod the period). The route's docking ship is drawn
+    /// in-tree relative to that station's recording, and the live-launch-matched anchor bind
+    /// draws it against the live station; on a launch where the live station is not at its
+    /// recorded phase (rung 4, or a TimingOnly skew) the bind must read the live station
+    /// <see cref="LeadSeconds"/> ahead, where the recording had it at the drawn UT, or the ship
+    /// docks beside the start station instead of at the destination (LSD-7's 357 km).
+    /// <c>default</c> (no pid) leaves every placement as it was.
+    /// </summary>
+    internal struct StartStationPhase
+    {
+        public uint Pid;
+        public double BiasSeconds;
+        public double PeriodSeconds;
+
+        internal StartStationPhase(uint pid, double biasSeconds, double periodSeconds)
+        {
+            Pid = pid;
+            BiasSeconds = biasSeconds;
+            PeriodSeconds = periodSeconds;
+        }
+
+        /// <summary>True for a pid, a finite bias and a positive finite period. Pure.</summary>
+        internal bool IsSet => Pid != 0u
+            && !double.IsNaN(BiasSeconds) && !double.IsInfinity(BiasSeconds)
+            && !double.IsNaN(PeriodSeconds) && !double.IsInfinity(PeriodSeconds) && PeriodSeconds > 0.0;
+
+        /// <summary>
+        /// How far ahead of <paramref name="liveUT"/> the live start station stands where the
+        /// recording had it at <paramref name="recordedUT"/>: <c>recordedUT - Bias - liveUT</c>
+        /// wrapped into (-T/2, T/2]. 0 when unset or a time is not finite. Pure.
+        /// </summary>
+        internal double LeadSeconds(double recordedUT, double liveUT)
+        {
+            if (!IsSet || double.IsNaN(recordedUT) || double.IsInfinity(recordedUT)
+                || double.IsNaN(liveUT) || double.IsInfinity(liveUT))
+                return 0.0;
+            double m = (recordedUT - BiasSeconds - liveUT) % PeriodSeconds;
+            if (m < 0.0)
+                m += PeriodSeconds;
+            if (m > 0.5 * PeriodSeconds)
+                m -= PeriodSeconds;
+            return m;
         }
     }
 

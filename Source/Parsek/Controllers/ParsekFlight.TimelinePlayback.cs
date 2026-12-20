@@ -627,6 +627,9 @@ namespace Parsek
             {
                 return null;
             }
+            // A station ladder route's start station stands where the recording had it at the
+            // drawn UT, not where the live one is (StartStationPhase; identity otherwise).
+            instance.Positioner.ApplyStartStationLead(anchorRec.VesselPersistentId, ut, ref pose.worldPos);
 
             // Step 1 (the live-bind pose) is all that happens here. The resolver stamps
             // the live-bind ledger (RelativeAnchorResolver.RecordLiveBoundAnchor) on the
