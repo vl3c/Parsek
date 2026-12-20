@@ -115,7 +115,7 @@ namespace Parsek.MapRender
             return Parsek.Reaim.DescentTrigger.TryResolveDescentMemberHead(
                 currentUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
-                unit.LoiterPeriodSeconds, unit.CaptureShiftSeconds, unit.LoiterCuts,
+                unit.LoiterPeriodSeconds, GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts,
                 memberStartUT, memberEndUT, out head, out phase,
                 GhostPlaybackLogic.ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
         }

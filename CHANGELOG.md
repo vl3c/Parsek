@@ -57,8 +57,8 @@ Not released yet.
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
-- **A looped landing on another planet no longer starts down before its ship arrives;** a docking
-  after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
+- **A looped landing on another planet no longer starts down before its ship arrives,** also after
+  a park around the Sun; a docking after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
 - **More looped landings flown straight to another planet now wait at its edge and land on their
   spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**

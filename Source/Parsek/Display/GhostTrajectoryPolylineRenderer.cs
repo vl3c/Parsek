@@ -3540,7 +3540,7 @@ namespace Parsek.Display
                     // 2026-06-21 C4 stray heliocentric line beside the descent. Byte-identical for non-descent
                     // members / non-re-aim chains (ClampChainDataEndForDescentTransfer returns the value unchanged).
                     double memberEndUTClamped = ClampChainDataEndForDescentTransfer(
-                        member.rec.EndUT, member.index, loopUnits);
+                        member.rec.EndUT, member.index, loopUnits, currentUT);
                     if (memberEndUTClamped > chainDataEndUT)
                         chainDataEndUT = memberEndUTClamped;
                 }
@@ -3625,7 +3625,7 @@ namespace Parsek.Display
                 // returns winStop unchanged), so an open-element non-descent run keeps StopUT=Infinity.
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                     winStop = ClampChainDataEndForDescentTransfer(
-                        winStop, chainRunMemberScratch[mi].index, loopUnits);
+                        winStop, chainRunMemberScratch[mi].index, loopUnits, currentUT);
 
                 // The run's answer for its head-gated legs (design 3.2): every member's head leg is
                 // clipped after the walk from this one value, never from a second resolve. The

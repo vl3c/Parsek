@@ -1524,7 +1524,8 @@ namespace Parsek.MapRender
         /// </summary>
         internal static void NoteDescentPhaseEvent(
             int memberIndex, long cycleIndex, double currentUT, string phaseToken,
-            double triggerUT, double entryUT, double rotResidualDeg, double headUT)
+            double triggerUT, double entryUT, double rotResidualDeg, double headUT,
+            double captureShiftSeconds = double.NaN)
         {
             if (!IsEnabled)
                 return;
@@ -1532,11 +1533,15 @@ namespace Parsek.MapRender
             // trigger (the descent is still hidden and there IS no head), and a NaN is not written:
             // the key is omitted so the verifier reads "not measured" rather than a NaN literal.
             bool hasHead = !double.IsNaN(headUT) && !double.IsInfinity(headUT);
+            // detailE = the capture shift this window's triggerUT / entryUT were timed off (the
+            // window's applied shift on a parking-path unit, the build value elsewhere). Omitted when
+            // the caller passed none, so the verifier falls back to the plan unit's build shift.
+            bool hasShift = !double.IsNaN(captureShiftSeconds) && !double.IsInfinity(captureShiftSeconds);
             manifest.AppendClockEventIfChanged(
                 RenderCompositionManifest.ClockDescentPhase,
                 memberIndex, cycleIndex, currentUT,
                 triggerUT, entryUT, rotResidualDeg, phaseToken,
-                hasHead, headUT);
+                hasHead, headUT, hasShift, captureShiftSeconds);
         }
 
         /// <summary>

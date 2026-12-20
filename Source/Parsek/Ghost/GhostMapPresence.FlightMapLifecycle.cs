@@ -583,9 +583,9 @@ namespace Parsek
                         && flightGhostVessel != null
                     ? flightGhostVessel.persistentId
                     : 0u;
-                if (GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(loopUnits, idx, effUT))
+                if (GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(loopUnits, idx, effUT, currentUT))
                 {
-                    segmentLookupUT = GhostPlaybackLogic.ResolveLoiterGapConicEndUT(loopUnits, idx);
+                    segmentLookupUT = GhostPlaybackLogic.ResolveLoiterGapConicEndUT(loopUnits, idx, currentUT);
                     if (ParsekLog.IsVerboseEnabled)
                         ParsekLog.VerboseRateLimited("Policy",
                             "flight-loiter-gap-clamp-" + idx,

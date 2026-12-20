@@ -761,7 +761,7 @@ namespace Parsek.Reaim
         internal static void Note(
             string unitKey, int member, long cycle, DescentTrigger.DescentHeadPhase phase,
             double currentUT, double entryUT, double triggerUT, double recordedDeorbitUT, double descentEndUT,
-            double cadenceSeconds, double rotationPeriod)
+            double cadenceSeconds, double rotationPeriod, double captureShiftSeconds = double.NaN)
         {
             if (string.IsNullOrEmpty(unitKey))
                 return;
@@ -810,8 +810,13 @@ namespace Parsek.Reaim
             double headUT = phase == DescentTrigger.DescentHeadPhase.Descent
                 ? DescentTrigger.ComputeDescentEffectiveHeadUT(currentUT, triggerUT, recordedDeorbitUT)
                 : double.NaN;
+            // captureShiftSeconds = the capture shift THIS window's trigger and entry were timed off
+            // (GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds): on a parking-path unit it is
+            // the window's applied shift, not the plan unit's build value, so the verifier's leg-2
+            // recompute reads it from the event (detailE) instead of from the plan.
             Parsek.MapRender.RenderCompositionRecorder.NoteDescentPhaseEvent(
-                member, cycle, currentUT, phase.ToString(), triggerUT, entryUT, rotResidualDeg, headUT);
+                member, cycle, currentUT, phase.ToString(), triggerUT, entryUT, rotResidualDeg, headUT,
+                captureShiftSeconds);
             switch (ev)
             {
                 case DescentTrigger.DescentRenderEvent.WindowOpened:

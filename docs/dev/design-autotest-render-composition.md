@@ -421,6 +421,12 @@ rotation phase; descent head monotone and never before `RecordedDeorbitUT`;
 at most one descent member rendering at any instant; the landing dwell's
 terminal position within tolerance of the recorded site. CitedContract:
 `DescentTrigger`, the S4 recorded-site invariant (ratified 2026-07-07).
+The trigger recompute (leg 2) reads the capture shift the window was timed
+off from the event's own `detailE` when present: a heliocentric parking-path
+unit applies each window's own shift (`GhostPlaybackLogic.
+ResolveDescentCaptureShiftSeconds`, 0 on a window that falls back faithful),
+so the plan unit's one `captureShiftSeconds` is the fallback for a manifest
+or unit that carries no per-window value, never the input on such a unit.
 
 **RC-CYCLE (FAIL)** - cycles compared WITHIN the same warp bucket have
 isomorphic dwell/transition structure, with segment identity by ROLE
@@ -753,7 +759,9 @@ Two further facts a reader of this design needs about what shipped:
 - **The manifest is `schemaVersion = 1` and stayed there.** The v1.1 pass added
   only OPTIONAL keys, absent when not measured, which the Python reader already
   tolerated: re-aim launch/destination body names on `PLAN.UNIT`, `detailD` on
-  `CLOCK_EVENT` (today only the `descent-phase` head UT), `ownerIndex` and the
+  `CLOCK_EVENT` (today only the `descent-phase` head UT), `detailE` on
+  `CLOCK_EVENT` (today only the `descent-phase` capture shift its trigger and
+  entry were timed off; added 2026-12-20, not in the debounce key), `ownerIndex` and the
   recorded-clock stamps `openLoopUT` / `closeLoopUT` on `DWELL`, and the
   observation-derived `hold-engage` / `hold-release` clock-event kinds. No
   version bump, because absence was already a defined state. The 2026-11-12
