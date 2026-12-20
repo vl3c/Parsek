@@ -274,14 +274,14 @@ namespace Parsek
                 route, currentUT, out double secondsToCrossing);
             bool hasWindow = RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(
                 route, currentUT, out double secondsToWindow,
-                out RouteWindowBasis basis, out string targetBody);
+                out RouteWindowBasis basis, out string targetBody, out double secondsToRecheck);
             leg.Basis = basis;
             leg.BasisLabel = RouteWindowBasisPresentation.BasisLabel(basis, targetBody);
             LogisticsCountdownPresentation.CountdownDecision countdown =
                 LogisticsCountdownPresentation.ResolveDetailCountdown(
                     route.Status, route.NextEligibilityCheckUT,
                     hasCrossing, secondsToCrossing,
-                    hasWindow, secondsToWindow, currentUT);
+                    hasWindow, secondsToWindow, secondsToRecheck, currentUT);
             leg.CountdownBranch = countdown.Branch;
             leg.CountdownSeconds = countdown.Seconds;
             // A run is scheduled unless the route is Paused. A Send-armed route sits in

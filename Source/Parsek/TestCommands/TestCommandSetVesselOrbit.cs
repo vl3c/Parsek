@@ -11,12 +11,17 @@ namespace Parsek.TestCommands
     /// LOOPED-DOCK-LIVE-STATION step 6 and 7, lane LSD-5) moves it here instead of burning an
     /// engine on it (todo LSD5-SEPRATRON-NO-PUSH: the Sepratron push never moved the station).
     /// <para><b>Grammar.</b> <c>cmd=SetVesselOrbit pid=&lt;persistentId&gt; op=shift
-    /// [dSma=&lt;m&gt;] [dInc=&lt;deg&gt;]</c> | <c>op=restore</c>, in FLIGHT. <c>op=shift</c>
+    /// [dSma=&lt;m&gt;] [dInc=&lt;deg&gt;]</c> | <c>op=phase dDeg=&lt;deg&gt;</c> |
+    /// <c>op=restore</c>, in FLIGHT. <c>op=phase</c> keeps the orbit itself (every element but
+    /// the mean anomaly) and moves the vessel <c>dDeg</c> degrees of mean anomaly along it, ahead
+    /// for a positive value (0 &lt; |dDeg| &lt;= <see cref="MaxAbsDDegDegrees"/>): the vessel
+    /// passes every point of its orbit <c>dDeg / 360</c> of a period earlier, the out-of-step
+    /// station of lock plan step 3 (lane LSD-7). <c>op=shift</c>
     /// keeps the vessel's eccentricity, longitude of the ascending node, argument of periapsis and
     /// its mean anomaly at the current UT, and adds <c>dSma</c> metres to the semi-major axis and
     /// <c>dInc</c> degrees to the inclination (at least one non-zero; |dSma| at most
     /// <see cref="MaxAbsDSmaMeters"/>, |dInc| at most <see cref="MaxAbsDIncDegrees"/>). The first
-    /// shift of a pid remembers the orbit it had; <c>op=restore</c> sets that orbit back (its
+    /// shift or phase move of a pid remembers the orbit it had; <c>op=restore</c> sets that orbit back (its
     /// own elements and epoch, so the vessel is where it would have been had it never moved) and
     /// forgets it. The memory lives on the seam addon for the process (scene changes and loads
     /// included), so a restore after a load of an earlier save still sets the remembered orbit.</para>
@@ -44,11 +49,14 @@ namespace Parsek.TestCommands
         internal const string OpKey = "op";
         internal const string DSmaKey = "dSma";
         internal const string DIncKey = "dInc";
+        internal const string DDegKey = "dDeg";
         internal const string ShiftOp = "shift";
         internal const string RestoreOp = "restore";
+        internal const string PhaseOp = "phase";
 
         internal const double MaxAbsDSmaMeters = 1000000.0;
         internal const double MaxAbsDIncDegrees = 90.0;
+        internal const double MaxAbsDDegDegrees = 180.0;
 
         /// <summary>Metres the new periapsis must clear the atmosphere top (or the surface of an
         /// airless body) by: a station is never sent into the air or the ground.</summary>
@@ -78,6 +86,8 @@ namespace Parsek.TestCommands
         internal const string NoSavedOrbitReason = "setvesselorbit-no-saved-orbit";
         internal const string RestoreBodyChangedReason = "setvesselorbit-restore-body-changed";
         internal const string PackFailedReason = "setvesselorbit-pack-failed";
+        internal const string DDegArgInvalidReason = "setvesselorbit-ddeg-arg-invalid";
+        internal const string PhaseArgMissingReason = "setvesselorbit-phase-arg-missing";
 
         // Literal, in order: hlib's SETVESSELORBIT_REASONS mirrors this array
         // (SetVesselOrbitSourceSyncTests).
@@ -91,7 +101,8 @@ namespace Parsek.TestCommands
             "setvesselorbit-vessel-not-orbiting", "setvesselorbit-periapsis-too-low",
             "setvesselorbit-apoapsis-past-soi", "setvesselorbit-inclination-out-of-range",
             "setvesselorbit-no-saved-orbit", "setvesselorbit-restore-body-changed",
-            "setvesselorbit-pack-failed",
+            "setvesselorbit-pack-failed", "setvesselorbit-ddeg-arg-invalid",
+            "setvesselorbit-phase-arg-missing",
         };
 
         /// <summary>The live vessel situation as the target check reads it.</summary>
@@ -133,20 +144,29 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>Parses the args; returns null on success or the refusal reason. A missing
-        /// <c>dSma</c> / <c>dInc</c> is 0; op=restore reads neither.</summary>
+        /// <c>dSma</c> / <c>dInc</c> is 0; op=shift reads only those two, op=phase only
+        /// <c>dDeg</c> (required, non-zero), op=restore none.</summary>
         internal static string ParseArgs(string rawPid, string rawOp, string rawDSma, string rawDInc,
             out uint pid, out string op, out double dSma, out double dInc)
+            => ParseArgs(rawPid, rawOp, rawDSma, rawDInc, null, out pid, out op, out dSma, out dInc, out _);
+
+        /// <summary>The full parse, with op=phase's <c>dDeg</c>; null on success or the refusal
+        /// reason.</summary>
+        internal static string ParseArgs(string rawPid, string rawOp, string rawDSma, string rawDInc,
+            string rawDDeg, out uint pid, out string op, out double dSma, out double dInc, out double dDeg)
         {
             pid = 0u;
             op = null;
             dSma = 0.0;
             dInc = 0.0;
+            dDeg = 0.0;
             if (string.IsNullOrEmpty(rawPid)) return PidArgMissingReason;
             if (!uint.TryParse(rawPid, NumberStyles.None, CultureInfo.InvariantCulture, out uint p) || p == 0u)
                 return PidArgInvalidReason;
             if (string.IsNullOrEmpty(rawOp)) return OpArgMissingReason;
             if (!string.Equals(rawOp, ShiftOp, StringComparison.Ordinal)
-                && !string.Equals(rawOp, RestoreOp, StringComparison.Ordinal))
+                && !string.Equals(rawOp, RestoreOp, StringComparison.Ordinal)
+                && !string.Equals(rawOp, PhaseOp, StringComparison.Ordinal))
                 return OpArgInvalidReason;
             if (string.Equals(rawOp, ShiftOp, StringComparison.Ordinal))
             {
@@ -155,6 +175,12 @@ namespace Parsek.TestCommands
                 if (s == 0.0 && i == 0.0) return ShiftArgMissingReason;
                 dSma = s;
                 dInc = i;
+            }
+            else if (string.Equals(rawOp, PhaseOp, StringComparison.Ordinal))
+            {
+                if (!TryParseDelta(rawDDeg, MaxAbsDDegDegrees, out double d)) return DDegArgInvalidReason;
+                if (d == 0.0) return PhaseArgMissingReason;
+                dDeg = d;
             }
             pid = p;
             op = rawOp;
@@ -214,6 +240,37 @@ namespace Parsek.TestCommands
             return reason;
         }
 
+        /// <summary>
+        /// The phase move: <paramref name="now"/>'s orbit re-based to <paramref name="ut"/>
+        /// (epoch <paramref name="ut"/>) with its mean anomaly at that UT moved
+        /// <paramref name="dDeg"/> degrees ahead (behind for a negative value), wrapped to
+        /// [0, 2 pi). Every other element is kept, so the orbit is the same and only where the
+        /// vessel is on it changes. Returns null with the new elements, or the refusal reason of
+        /// <see cref="CheckOrbitFits"/>.
+        /// </summary>
+        internal static string ComputePhase(in OrbitElements now, double meanAnomalyAtUt, double ut,
+            double dDeg, in BodyLimits limits, out OrbitElements moved)
+        {
+            moved = now;
+            moved.Epoch = ut;
+            double m = meanAnomalyAtUt + dDeg * Math.PI / 180.0;
+            double twoPi = 2.0 * Math.PI;
+            m %= twoPi;
+            if (m < 0.0) m += twoPi;
+            moved.MeanAnomalyAtEpoch = m;
+            return CheckOrbitFits(moved, limits);
+        }
+
+        /// <summary>Seconds a phase move of <paramref name="dDeg"/> degrees puts the vessel
+        /// ahead on an orbit of <paramref name="periodSeconds"/>: dDeg / 360 of a period
+        /// (negative for a move behind; 0 for a non-finite or non-positive period).</summary>
+        internal static double PhaseAheadSeconds(double dDeg, double periodSeconds)
+        {
+            if (double.IsNaN(periodSeconds) || double.IsInfinity(periodSeconds) || periodSeconds <= 0.0)
+                return 0.0;
+            return dDeg / 360.0 * periodSeconds;
+        }
+
         /// <summary>Null when <paramref name="e"/> is a closed orbit of its body with its
         /// periapsis clear of the atmosphere (or surface) and its apoapsis inside the sphere of
         /// influence; otherwise the refusal reason.</summary>
@@ -239,11 +296,13 @@ namespace Parsek.TestCommands
             return null;
         }
 
-        /// <summary>The grep-stable success line.</summary>
+        /// <summary>The grep-stable success line; <c>dDeg=</c> and <c>ahead=</c> (the seconds a
+        /// phase move put the vessel ahead, <see cref="PhaseAheadSeconds"/>) close it, 0 for the
+        /// other ops.</summary>
         internal static string FormatAppliedLine(string op, uint pid, string vesselName, string body,
             double ut, bool loaded, bool packedBefore, double dSma, double dInc,
             in OrbitElements before, in OrbitElements after, double bodyRadius, double posDelta,
-            string memory)
+            string memory, double dDeg = 0.0, double aheadSeconds = 0.0)
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             return "setvesselorbit applied: op=" + (op ?? string.Empty)
@@ -263,7 +322,9 @@ namespace Parsek.TestCommands
                 + " peAfter=" + PeriapsisAltitude(after, bodyRadius).ToString("F0", ic)
                 + " apAfter=" + ApoapsisAltitude(after, bodyRadius).ToString("F0", ic)
                 + " posDelta=" + posDelta.ToString("F1", ic)
-                + " memory=" + (memory ?? string.Empty);
+                + " memory=" + (memory ?? string.Empty)
+                + " dDeg=" + dDeg.ToString("F3", ic)
+                + " ahead=" + aheadSeconds.ToString("F2", ic) + "s";
         }
 
         /// <summary>The OK payload.</summary>
@@ -297,8 +358,8 @@ namespace Parsek.TestCommands
     }
 
     /// <summary>
-    /// The orbits <c>SetVesselOrbit op=shift</c> moved vessels off, by pid: the first shift
-    /// remembers, later shifts keep the first, <c>op=restore</c> takes it back out. Held by the
+    /// The orbits <c>SetVesselOrbit op=shift</c> / <c>op=phase</c> moved vessels off, by pid:
+    /// the first move remembers, later shifts keep the first, <c>op=restore</c> takes it back out. Held by the
     /// seam addon (one instance for the process). Pure.
     /// </summary>
     internal sealed class SetVesselOrbitMemory

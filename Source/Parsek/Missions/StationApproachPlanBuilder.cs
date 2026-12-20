@@ -16,8 +16,11 @@ namespace Parsek
         /// The station approach plan of a station-locked mission unit, or null with
         /// <paramref name="reason"/> when the unit carries none: the lock is not Locked, the
         /// schedule is not station-locked, no Dock branch point with the locked station sits in a
-        /// member window, or the docking member has no lead stretch. The docking member (the
-        /// carrier) is the dock's single parent; a run of foreign-anchored Relative sections of the
+        /// member window, or the docking member has no lead stretch. A supply route's lock names
+        /// its destination dock (<see cref="StationLockResult.Dock"/>, lock plan gap 9): the plan
+        /// docks there, in the tree or out of it, with the carrier the lock found; every other
+        /// unit takes the first foreign dock with the station. The docking member (the
+        /// carrier) is that dock's parent that is not the station; a run of foreign-anchored Relative sections of the
         /// carrier, anchored to the station and running to the dock, makes the plan a live
         /// approach (the run's first start is the meeting instant), anything else timing only (the
         /// meeting instant is the dock). The dock and every run piece match the station through
@@ -50,16 +53,32 @@ namespace Parsek
             }
 
             StationMeetingCandidate candidate = stationLock.Candidate;
-            List<StationMeetingCandidate> docks =
-                StationMeetingDiagnostic.FindForeignDocks(tree, memberWindows, committed);
             StationMeetingCandidate dock = default;
             bool haveDock = false;
-            for (int i = 0; i < docks.Count && !haveDock; i++)
+            if (stationLock.RouteFocus && stationLock.HaveDock)
             {
-                if (!StationPhaseLock.IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
-                    continue;
-                dock = docks[i];
-                haveDock = true;
+                // The route's own destination dock, found by its UT (a second visit, or a dock
+                // whose other parent is the station's in-tree recording, which no foreign-dock
+                // walk returns).
+                dock = stationLock.Dock;
+                haveDock = dock.Carrier != null && !string.IsNullOrEmpty(dock.BranchPointId);
+                if (!haveDock)
+                {
+                    reason = "the route's destination dock has no carrier";
+                    return null;
+                }
+            }
+            else
+            {
+                List<StationMeetingCandidate> docks =
+                    StationMeetingDiagnostic.FindForeignDocks(tree, memberWindows, committed);
+                for (int i = 0; i < docks.Count && !haveDock; i++)
+                {
+                    if (!StationPhaseLock.IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
+                        continue;
+                    dock = docks[i];
+                    haveDock = true;
+                }
             }
             if (!haveDock)
             {

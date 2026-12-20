@@ -23,7 +23,8 @@ namespace Parsek
             None = 0,
 
             /// <summary>"Rechecks in {countdown}": a blocked wait-state route with a
-            /// pending eligibility retry UT.</summary>
+            /// pending eligibility retry UT, or a station-locked schedule with no launch
+            /// scheduled yet (when it scans again, lock plan gap 7).</summary>
             RechecksIn = 1,
 
             /// <summary>"Next delivery {countdown}": a live next-dock-crossing
@@ -128,6 +129,30 @@ namespace Parsek
             double secondsToNextWindow,
             double nowUT)
         {
+            return ResolveDetailCountdown(
+                status, nextEligibilityCheckUT, hasNextCrossing, secondsToNextDockCrossing,
+                hasNextWindow, secondsToNextWindow, 0.0, nowUT);
+        }
+
+        /// <summary>
+        /// The windowed overload, plus a station-locked schedule with no launch scheduled yet
+        /// (lock plan gap 7): <paramref name="secondsToScheduleRecheck"/> &gt; 0 when no window
+        /// is scheduled and the schedule scans again that many seconds from now. It shows as
+        /// the existing recheck branch ("Tries the held run again on ..."), after the wait-state
+        /// retry and the window launch and before the flat dock crossing, so an active route
+        /// that waits for its first window never reads "No run scheduled". 0 keeps the result
+        /// identical to the seven-argument overload. Pure.
+        /// </summary>
+        internal static CountdownDecision ResolveDetailCountdown(
+            RouteStatus status,
+            double? nextEligibilityCheckUT,
+            bool hasNextCrossing,
+            double secondsToNextDockCrossing,
+            bool hasNextWindow,
+            double secondsToNextWindow,
+            double secondsToScheduleRecheck,
+            double nowUT)
+        {
             // Wait-state retry countdown takes precedence: a blocked route shows when
             // it will next recheck eligibility, not a next-delivery time it cannot
             // currently meet.
@@ -141,6 +166,10 @@ namespace Parsek
             // (M5 D8) Windowed next-dispatch-window launch countdown.
             if (hasNextWindow && secondsToNextWindow > 0.0)
                 return new CountdownDecision(CountdownBranch.NextWindow, secondsToNextWindow);
+
+            // A station-locked schedule that has found no launch yet: when it scans again.
+            if (!hasNextWindow && secondsToScheduleRecheck > 0.0)
+                return new CountdownDecision(CountdownBranch.RechecksIn, secondsToScheduleRecheck);
 
             // Live next-dock-crossing countdown.
             if (hasNextCrossing && secondsToNextDockCrossing > 0.0)

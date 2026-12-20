@@ -595,6 +595,80 @@ namespace Parsek.Tests
             Assert.Contains("route destination dock not in the windows", ro.Reason);
         }
 
+        // catches: the station approach plan docking at the first foreign dock with the station
+        // instead of the dock the route's lock chose (lock plan gap 9): a second visit planned at
+        // the first, and an in-tree dock (its other parent is the station's own recording, which
+        // no foreign-dock walk returns) planned at none.
+        [Fact]
+        public void RouteFocus_ApproachPlan_DocksAtTheDockTheLockChose()
+        {
+            Loaded f = Load();
+            var schedule = new MissionRelaunchSchedule(0.0, 100.0, new[] { 777.0 }, new[] { 0.001 }, 0.0, 64, 0.0, null,
+                new StationLockScheduleInput { StationGroup = StationScheduleGroup.Anchor, StationIndex = -1 });
+            int a = IndexOf(f, TugToB), b = IndexOf(f, TugBackToB);
+            var both = D.Windows(
+                (a, f.Committed[a].StartUT, f.Committed[a].EndUT),
+                (b, f.Committed[b].StartUT, f.Committed[b].EndUT));
+
+            foreach (var want in new[] { (FirstBDockUT, FirstBDock, TugToB), (SecondBDockUT, SecondBDock, TugBackToB) })
+            {
+                StationLockFocus focus = FocusOnB(f, want.Item1);
+                ConstraintExtraction x = Extract(f, both, focus);
+                StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, both, f.Committed, f.Source, f.Source, focus);
+                Assert.Equal(StationLockState.Locked, r.State);
+                Assert.True(r.HaveDock);
+                Assert.Equal(want.Item2, r.Dock.BranchPointId);
+                LoopStationApproachPlan plan = StationApproachPlanBuilder.TryBuild(
+                    r, f.Tree, both, f.Committed, schedule, out string reason);
+                Assert.True(plan != null, reason);
+                output.WriteLine(plan.Describe());
+                Assert.Equal(want.Item2, plan.DockBranchPointId);
+                Assert.Equal(want.Item1, plan.DockUT, 6);
+                Assert.Equal(want.Item3, plan.CarrierRecordingId);
+                Assert.Equal(StationBPid, plan.StationPid);
+                // Neither visit has a foreign-anchored run to B (the first leg's sections are not
+                // anchored to it, the second's are anchored in-tree): timing only at the dock.
+                Assert.Equal(StationApproachMode.TimingOnly, plan.Mode);
+            }
+
+            // The second visit's leg alone: no foreign dock in its window, so before gap 9 the
+            // route had no plan; the lock's dock gives it one.
+            var second = LegWindow(f, TugBackToB);
+            StationLockFocus onSecond = FocusOnB(f, SecondBDockUT);
+            ConstraintExtraction xs = Extract(f, second, onSecond);
+            StationLockResult rs = StationPhaseLock.Apply(ref xs, f.Tree, second, f.Committed, f.Source, f.Source, onSecond);
+            Assert.Empty(StationMeetingDiagnostic.FindForeignDocks(f.Tree, second, f.Committed));
+            LoopStationApproachPlan secondPlan = StationApproachPlanBuilder.TryBuild(
+                rs, f.Tree, second, f.Committed, schedule, out string secondReason);
+            Assert.True(secondPlan != null, secondReason);
+            Assert.Equal(SecondBDock, secondPlan.DockBranchPointId);
+            Assert.Equal(SecondBDockUT, secondPlan.DockUT, 6);
+
+            // Without the lock's dock (no route focus, every other unit) the plan takes the first
+            // foreign dock with the station: the second visit's lock then plans the first visit,
+            // which is what the route did before gap 9.
+            StationLockFocus focusSecond = FocusOnB(f, SecondBDockUT);
+            ConstraintExtraction xn = Extract(f, both, focusSecond);
+            StationLockResult rn = StationPhaseLock.Apply(ref xn, f.Tree, both, f.Committed, f.Source, f.Source, focusSecond);
+            rn.HaveDock = false;
+            LoopStationApproachPlan firstPlan = StationApproachPlanBuilder.TryBuild(
+                rn, f.Tree, both, f.Committed, schedule, out _);
+            Assert.NotNull(firstPlan);
+            Assert.Equal(FirstBDock, firstPlan.DockBranchPointId);
+            rn.HaveDock = true;
+            rn.RouteFocus = false;
+            firstPlan = StationApproachPlanBuilder.TryBuild(rn, f.Tree, both, f.Committed, schedule, out _);
+            Assert.Equal(FirstBDock, firstPlan.DockBranchPointId);
+
+            // A route dock with no carrier is refused with its reason, never a guess.
+            rn.RouteFocus = true;
+            StationMeetingCandidate noCarrier = rn.Dock;
+            noCarrier.Carrier = null;
+            rn.Dock = noCarrier;
+            Assert.Null(StationApproachPlanBuilder.TryBuild(rn, f.Tree, both, f.Committed, schedule, out string why));
+            Assert.Equal("the route's destination dock has no carrier", why);
+        }
+
         // catches (review P1, the single-parent form): the same-tree claim hiding the dock from a
         // route; the focus finds it and reads the station from the claimed recording.
         [Fact]

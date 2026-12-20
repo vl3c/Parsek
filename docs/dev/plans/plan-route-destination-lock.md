@@ -24,7 +24,8 @@ destination lock and its hold, with R-4 made) and step 1b merged in PR #3323 (e0
 LSD-6's hold half green (`2026-12-20_0001_LSD-6-route-destination-lock`); the warp catch-up
 (#3336) is merged. Step 2a (rung 4 alone, Q6) is merged (#3349), lane LSD-9 green
 (`2026-12-20_0155`). Step 2b part 1 (the pure ladder) is merged (#3351); part 2 (the route wiring)
-is BUILT on `claude/route-ladder-2b-wire`, LSD-6 re-pinned, re-flight owed (section 8). The trajectory solver's W1
+is merged (#3353), LSD-6 re-pinned for the ladder. Step 3 is BUILT on
+`claude/route-ladder-3` (section 8), its three lanes never flown. The trajectory solver's W1
 orbit-arrival PR this plan waited on is merged (#3315). Rev 3 records the owner's rulings of
 2026-12-19 (section 2), which replace rev 2's "timed to the destination only" with a per-run
 fallback ladder (section 4), and re-plans the build (section 8). Rev 2 (commit 664d2cde22, `git show
@@ -623,6 +624,32 @@ For 1.0.6 (rungs 1, 2, 4):
   `Delivery write:` within one route tick); LSD-8, an IR-6-style warp lane on `station-pair-lko`
   (the near-equal-lap pair in step: rung 1 every S lap): 1 s ticks against one long tick give the
   same rows, cycles and rungs.
+  BUILT 2026-12-20 on branch `claude/route-ladder-3`. The seam op (its own commit):
+  `SetVesselOrbit pid=<pid> op=phase dDeg=<deg>` (|dDeg| <= 180) adds dDeg to the vessel's mean
+  anomaly at the current UT and keeps every other element, so the station stays on its orbit and
+  is `ahead = dDeg / 360 * T` seconds ahead (`TestCommandSetVesselOrbit.ComputePhase` /
+  `PhaseAheadSeconds`, the applied line's ` dDeg= ahead=` tokens; `op=restore` puts the original
+  back as for `op=shift`). Gap 9: `StationLockResult.HaveDock` / `Dock` carry the dock the route
+  focus chose and `StationApproachPlanBuilder` plans on it (else today's first foreign dock), so a
+  route whose destination dock is in-tree (the second visit of `bdock-redock-transfer-recorded`)
+  gets its approach plan. Gap 7: `MissionRelaunchSchedule.TryGetNoLaunchRecheckUT` (the UT the
+  rolling scan looks again), `RouteOrchestrator.TryComputeSecondsToNextDispatchWindow`'s
+  `secondsToRecheck` and `LogisticsCountdownPresentation.ResolveDetailCountdown`'s eighth argument
+  show it as the existing recheck branch ("Tries the held run again on <date>"), never "No run
+  scheduled", on an active pad + station route. Lanes (authored, never flown; ids LSD-6 already
+  holds the hold half, so the timing half is a new id): `LSD-10-route-ladder-timing` (rung 1 at
+  4385.25, the TimingOnly plan on dock 633.95, B6: B loaded at the dock 4547.63 with `dock
+  reached:` and `Delivery write: ... path=loaded`; a save / load mid-wait keeps launch 6342.08;
+  B 30 degrees ahead mid-wait moves cycle 2 to rung 4 at 8137.16, and back the kept commitment
+  flies it at 8300.26), `LSD-7-route-stations-out-of-step` (B 30 degrees ahead before the
+  activation: Match, `lock=Locked`, rung 4 at 4222.91, cycle 0 FIRED at 4385.29, no hold) and
+  `LSD-8-route-ladder-warp-vs-jump` (on `bdock-redock-transfer-recorded`, not `station-pair-lko`,
+  which holds no recorded route flight: a 50x warp across three runs against one jump of three
+  start-station laps gives the same cycles, rungs, base and cargo). Every number is the headless
+  build of the same host (`RouteStationLadderFixtureTests.LaneLsd10_*`, `LaneLsd7_*`,
+  `LaneLsd8_*`). Read, by design: after D moves and returns, the committed rung-4 launches
+  (every launch the build published, 8 here) stay rung 4 (4.6 item 3), so the ship leaves from
+  where A was recorded for up to 8 runs while A is back in step.
 - T5.0f (record before step 4 starts; needs a PC turn, can run beside 2b): two stations on
   different orbits with a recorded whole-lap phasing coast between them (an RDK-0-style record
   lane, harvested at once). Step 4 does not start without it, or step 4 has no lane in 1.0.6.
@@ -669,11 +696,11 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | Lane | Step | Host | What it proves | State |
 |---|---|---|---|---|
 | LSD-5 | 0b | `station-pair-lko` | start station moved holds, resumes | green `2026-12-19_1702` |
-| LSD-6 hold half | 1a, 2b | `bdock-redock-transfer-recorded` | destination moved holds, resumes; `lock=Locked`; from 2b the restore switches the route onto the ladder (base 23, cycles 23 to 25 FIRED) | green `2026-12-20_0001` on the lattice; re-pinned for the ladder, re-flight owed |
+| LSD-6 hold half | 1a, 2b | `bdock-redock-transfer-recorded` | destination moved holds, resumes; `lock=Locked`; from 2b the restore switches the route onto the ladder (base 23, cycles 23 to 25 FIRED) | green `2026-12-20_0001` on the lattice; re-pinned for the ladder |
 | LSD-9 (the Q6 lane) | 2a | `bdock-redock-transfer-recorded` (the tug leg) | non-route orbit-start mission timed to its station by the lone station schedule | green `2026-12-20_0155` |
-| LSD-6 timing half + B6 | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | to write |
-| LSD-7 | 3 | same | out of step: rung 4, no hold | to write (seam op) |
-| LSD-8 | 3 | `station-pair-lko` | near-equal laps in step: rung 1 every lap; warp across many runs, 1 s ticks = one long tick | to write |
+| LSD-10 (LSD-6's timing half + B6) | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | authored, flight owed |
+| LSD-7 | 3 | same | out of step: rung 4, no hold | authored (seam op `op=phase`), flight owed |
+| LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | authored, flight owed |
 | rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture owed (PHC-0 flight) |
 | three-station lane | 6 | T5.0b fixture | per-leg ladder | after 1.0.6 |
 

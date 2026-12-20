@@ -71,7 +71,10 @@ namespace Parsek
                 && !double.IsNaN(drawnUT) && !double.IsInfinity(drawnUT))
                 offset = state.loopTurnBackLiveUT - drawnUT;
             state.loopReplayOffsetSeconds = offset;
-            return new LoopTurnBack(offset, state.loopTurnBackBodies);
+            return new LoopTurnBack(offset, state.loopTurnBackBodies)
+            {
+                StartStation = state.startStationPhase,
+            };
         }
 
         /// <summary>
@@ -84,6 +87,7 @@ namespace Parsek
                 return;
             state.loopTurnBackBodies = bodies;
             state.loopTurnBackLiveUT = liveUT;
+            state.startStationPhase = default(StartStationPhase);
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
         }
@@ -93,7 +97,10 @@ namespace Parsek
         {
             return state == null
                 ? default(LoopTurnBack)
-                : new LoopTurnBack(state.loopReplayOffsetSeconds, state.loopTurnBackBodies);
+                : new LoopTurnBack(state.loopReplayOffsetSeconds, state.loopTurnBackBodies)
+                {
+                    StartStation = state.startStationPhase,
+                };
         }
 
         /// <summary>

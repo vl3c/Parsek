@@ -424,6 +424,41 @@ namespace Parsek.Tests
             Assert.Equal(0.0, leftover, 9);
         }
 
+        // catches: a pad + station route's Next cell reading "No run scheduled" while the strict
+        // search is only waiting for its horizon to reach the next window (lock plan gap 7). The
+        // recheck UT is the first UT whose look-ahead passes the scanned window: one anchor
+        // period past (scanned window end - lookahead).
+        [Fact]
+        public void NoLaunchRecheck_IsTheUTTheRollingHorizonScansAgain()
+        {
+            MissionRelaunchSchedule sched = StrictSchedule(8, 0.0);
+            Assert.True(sched.IsPendingNoLaunch);
+            // Scanned k = [1, 9): the horizon reaches k = 9 at UT 200 (floor(200 / 100) + 8 = 10 > 9).
+            Assert.True(sched.TryGetNoLaunchRecheckUT(0.0, out double recheck));
+            Assert.Equal(200.0, recheck, 9);
+            // A UT past that point rechecks at the next anchor window after it.
+            Assert.True(sched.TryGetNoLaunchRecheckUT(250.0, out recheck));
+            Assert.Equal(300.0, recheck, 9);
+
+            // Found: nothing is pending, so no recheck.
+            Assert.Equal(1000.0, sched.NextLaunchAfter(500.0), 9);
+            Assert.False(sched.TryGetNoLaunchRecheckUT(500.0, out recheck));
+            Assert.True(double.IsNaN(recheck));
+
+            // The tail: scanned k = [11, 19) at UT 1000, so the scan runs again at UT 1200.
+            Assert.True(double.IsNaN(sched.NextLaunchAfter(1000.0)));
+            Assert.True(sched.TryGetNoLaunchRecheckUT(1000.0, out recheck));
+            Assert.Equal(1200.0, recheck, 9);
+            Assert.True(double.IsNaN(sched.NextLaunchAfter(1199.0)));
+            Assert.Equal(2000.0, sched.NextLaunchAfter(1200.0), 9);
+
+            // A schedule with a launch found at build time never reports a recheck.
+            Assert.False(StrictSchedule(64, 0.0).TryGetNoLaunchRecheckUT(0.0, out _));
+            // Nor does a schedule with no station lock.
+            var plain = new MissionRelaunchSchedule(0.0, 100.0, new[] { 1000.0 }, new[] { 1.0 }, 0.0, 8, 0.0);
+            Assert.False(plain.TryGetNoLaunchRecheckUT(0.0, out _));
+        }
+
         // --- Tolerance ---
 
         // catches: the schedule's station tolerance admitting a leftover the lead skew's clamp

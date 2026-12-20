@@ -7,7 +7,8 @@ namespace Parsek.TestCommands
     /// <summary>
     /// The thin Unity applier for the automation-only <c>SetVesselOrbit</c> verb; the contract is
     /// on <see cref="TestCommandSetVesselOrbit"/>. SINGLE-PHASE: the target's orbit is set inside
-    /// the call, on rails, the way stock's Set Orbit cheat sets the active vessel's.
+    /// the call, on rails, the way stock's Set Orbit cheat sets the active vessel's (op=phase sets
+    /// the same orbit with the mean anomaly moved, through the same calls).
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -21,12 +22,13 @@ namespace Parsek.TestCommands
             string rawOp = ArgOrNull(cmd, TestCommandSetVesselOrbit.OpKey);
             string rawDSma = ArgOrNull(cmd, TestCommandSetVesselOrbit.DSmaKey);
             string rawDInc = ArgOrNull(cmd, TestCommandSetVesselOrbit.DIncKey);
-            string reason = TestCommandSetVesselOrbit.ParseArgs(rawPid, rawOp, rawDSma, rawDInc,
-                out uint pid, out string op, out double dSma, out double dInc);
+            string rawDDeg = ArgOrNull(cmd, TestCommandSetVesselOrbit.DDegKey);
+            string reason = TestCommandSetVesselOrbit.ParseArgs(rawPid, rawOp, rawDSma, rawDInc, rawDDeg,
+                out uint pid, out string op, out double dSma, out double dInc, out double dDeg);
             if (reason != null)
             {
                 RejectSetVesselOrbit(reason, $"pid={rawPid ?? string.Empty} op={rawOp ?? string.Empty} " +
-                    $"dSma={rawDSma ?? string.Empty} dInc={rawDInc ?? string.Empty}");
+                    $"dSma={rawDSma ?? string.Empty} dInc={rawDInc ?? string.Empty} dDeg={rawDDeg ?? string.Empty}");
                 return;
             }
 
@@ -78,10 +80,17 @@ namespace Parsek.TestCommands
 
             TestCommandSetVesselOrbit.OrbitElements after;
             string memory;
+            bool phase = string.Equals(op, TestCommandSetVesselOrbit.PhaseOp, StringComparison.Ordinal);
             if (string.Equals(op, TestCommandSetVesselOrbit.ShiftOp, StringComparison.Ordinal))
             {
                 reason = TestCommandSetVesselOrbit.ComputeShift(before, orbit.getMeanAnomalyAtUT(ut), ut,
                     dSma, dInc, limits, out after);
+                memory = null;
+            }
+            else if (phase)
+            {
+                reason = TestCommandSetVesselOrbit.ComputePhase(before, orbit.getMeanAnomalyAtUT(ut), ut,
+                    dDeg, limits, out after);
                 memory = null;
             }
             else
@@ -96,7 +105,8 @@ namespace Parsek.TestCommands
                     $"body={body.bodyName} sma={before.SemiMajorAxis.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"inc={before.Inclination.ToString("F3", CultureInfo.InvariantCulture)} " +
                     $"dSma={dSma.ToString("F1", CultureInfo.InvariantCulture)} " +
-                    $"dInc={dInc.ToString("F3", CultureInfo.InvariantCulture)}");
+                    $"dInc={dInc.ToString("F3", CultureInfo.InvariantCulture)} " +
+                    $"dDeg={dDeg.ToString("F3", CultureInfo.InvariantCulture)}");
                 return;
             }
 
@@ -121,8 +131,11 @@ namespace Parsek.TestCommands
             if (!packedBefore && memory == null)
             {
                 before = ReadSetVesselOrbitElements(orbit);
-                reason = TestCommandSetVesselOrbit.ComputeShift(before, orbit.getMeanAnomalyAtUT(ut), ut,
-                    dSma, dInc, limits, out after);
+                reason = phase
+                    ? TestCommandSetVesselOrbit.ComputePhase(before, orbit.getMeanAnomalyAtUT(ut), ut,
+                        dDeg, limits, out after)
+                    : TestCommandSetVesselOrbit.ComputeShift(before, orbit.getMeanAnomalyAtUT(ut), ut,
+                        dSma, dInc, limits, out after);
                 if (reason != null)
                 {
                     RejectSetVesselOrbit(reason, $"pid={pid.ToString(CultureInfo.InvariantCulture)} op={op} after-pack");
@@ -141,10 +154,11 @@ namespace Parsek.TestCommands
                 setVesselOrbitMemory.Forget(pid);
             double posDelta = (orbit.getRelativePositionAtUT(ut) - posBefore).magnitude;
             TestCommandSetVesselOrbit.OrbitElements applied = ReadSetVesselOrbitElements(orbit);
+            double ahead = phase ? TestCommandSetVesselOrbit.PhaseAheadSeconds(dDeg, orbit.period) : 0.0;
 
             ParsekLog.Info(Tag, TestCommandSetVesselOrbit.FormatAppliedLine(op, pid, target.vesselName,
                 body.bodyName, ut, loaded, packedBefore, dSma, dInc, before, applied, body.Radius,
-                posDelta, memory));
+                posDelta, memory, dDeg, ahead));
             SetExecResult("OK", TestCommandSetVesselOrbit.BuildOkPayload(op, pid, target.vesselName,
                 body.bodyName, ut, applied, body.Radius, posDelta), null);
         }
