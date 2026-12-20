@@ -176,7 +176,7 @@ namespace Parsek.InGameTests
                 // Seam OFF: the live build runs (BuildMission -> the REAL
                 // MissionLoopUnitBuilder.TryBuildLoopUnitForSelection with
                 // FlightGlobalsBodyInfo.Instance). This is the exact path
-                // ProcessLoopRoute takes in flight.
+                // the loop-route run queue takes in flight.
                 RouteOrchestrator.LoopUnitResolverForTesting = null;
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, LoopEnabledUT);

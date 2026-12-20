@@ -245,6 +245,32 @@ Short EVAs collapse: an EVA kerbal line whose only content is a board back into 
 within 2 minutes is one event row, `EVA: Jebediah Kerman (2s), boarded`, not a child line. Debris
 never becomes a line (as in the Missions tab).
 
+Rows that would only repeat their parent are left out (Steam play test 2026-12-19, owner approval
+of rules R1 and R3 the same day; lines, plans and logs keep every line and phase, only the row
+emitter `MissionProfileBuilder.Rows.cs` changes):
+
+- R1, a quiet placed part is one row. A ground part an EVA kerbal placed whose line is one
+  `On the surface` stay with no sub-phase, no event but its End, a Landed or Splashed end, nothing
+  clipped or flown again, no other mission's dock and no drawn line under it
+  (`MissionProfileBuilder.IsQuietPlacedPart`) is drawn as its `Part placed: <part>` event row alone:
+  no caret, Result the part's outcome (`Landed`; `Landed, <body>` only when the part ended on
+  another body than the phase the row sits in), hover the event's followed by `It stays where it
+  was placed.` The row stays on the kerbal's line, so its `>>>` in a rewatch keeps watching the
+  kerbal. A part that did anything after its placement (moved, flew, was destroyed) keeps its own
+  line under the row. The part's 13 s line in the play test was the recording stopping, not the
+  part ending, so its header, phase and End row said nothing the event row does not.
+- R3, a kerbal line's lone generic phase is left out. When a kerbal's line is exactly one bare
+  `EVA` phase (no sub-phase, not clipped; `MissionProfileBuilder.LoneGenericEvaPhase`), that phase
+  row would repeat the header (same start, span and body, empty result), so the phase's events hang
+  directly under the header one indent deeper. The header then stands in for that row: its hover
+  counts no phase and carries the phase hover's extras (burn, EVA and flag counts, the predicted-time
+  sentence), and it takes the phase's inferred mark and, where the line has none, its Spent / Left. `On the surface (EVA)` and `Jetpack flight` are
+  kept: they say where, which the header does not.
+
+The event row that opens a child line and the child line's header still both draw (folding the
+header into the event, rule R2 of the same report, was not approved: it would change the worked
+example of Appendix A.3).
+
 ### 3.1 Phase kinds
 
 | Kind | Label | Starts | Ends |
@@ -287,8 +313,8 @@ never becomes a line (as in the Missions tab).
 | Docked by another mission | `Docked: <partner> (<other mission>)` / `Undocked: <partner> (<other mission>)` | a dock another mission recorded onto this mission's vessel: it lives in the other tree, so the line builder reads it from the same source the Missions tab's `Docked partner` rows read; named, never expanded (default taken 2026-11-22, owner may override). Built: `MissionCrossTreeDock.FindLinks` plus the partner journey walk for the undock, over the request's `CommittedTrees` / `TreeMissionName` (filled by the UI; null: none); placed at its UT in the deepest phase covering it, or after the line's End row with the hover `<label>: docked by another mission after this recording ended; not recorded here.` when this recording had stopped; an excluded interval drops it; a Board claim reads `Boarded: <kerbal> (mission '<m>')` |
 | Switched to | `Switched to <vessel>` | the first recording of a vessel that joined the tree at a vessel switch (`VesselSwitchContinuation`); its line starts there, top level unless its identity already has a line, which it then continues |
 | EVA / Board | `EVA: <kerbal>` / `Boarded: <kerbal>` | EVA / Board branch points |
-| Ground parts | `Part placed: <part>` / `Inventory transfer` | `GroundPartPlaced` / `InventoryTransfer` branch points, on the EVA line that made them |
-| Flag planted | `Flag planted: <flag name>` (`Flag planted` with no name); hover `Flag planted: <name>, by <kerbal> on <body>.` | `Recording.FlagEvents` of the line's recordings (owner request 2026-12-09): the kerbal's line, or, for a short EVA drawn as one row (section 5), the vessel it left; a plant on two of a line's recordings is one event. The Summary lists the flags (`Flag planted: <name> (<body>)`), a phase hover counts them, and in a rewatch the row is a jump target with the ordinary 10 s lead |
+| Ground parts | `Part placed: <part>` / `Inventory transfer` | `GroundPartPlaced` / `InventoryTransfer` branch points, on the EVA line that made them; a part that only stayed where it was put is this row alone with its outcome (`Landed`), a part that did more keeps its own line under it (section 3, R1) |
+| Flag planted | `Flag planted: <flag name>` (`Flag planted` with no name); hover `Flag planted: <name>, by <kerbal> on <body>.` | `Recording.FlagEvents` of the line's recordings (owner request 2026-12-09): the kerbal's line, or, for a short EVA drawn as one row (section 5), the vessel it left; a plant on two of a line's recordings is one event. The Summary lists the flags (`Flag planted: <name> (<body>)`), a phase hover counts them, and in a rewatch the row is a jump target with the ordinary 5 s lead |
 | Parachutes | `Parachutes deployed` | first `ParachuteSemiDeployed` / `ParachuteDeployed` of a reentry |
 | Touchdown / Splashdown | `Touchdown` / `Splashdown` | surface boundary at the end of a descent / reentry (splashdown when the terminal or the boundary point says splashed) |
 | Re-flown | `Flown again from here` | the rewind UT of a supersede bridge (section 5) |
@@ -1405,7 +1431,7 @@ window's mission (and only then) the window gains a first column headed `Warp to
 skin's default button height, like the Missions window's buttons; owner 2026-12-02 20:43Z), and
 the rewatch's F key opens and closes the window on the rewatched mission (owner, 2026-12-01: "maybe
 F should open the profile window so the player can choose what to fast forward to"; "F is good").
-A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 10 s
+A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 5 s
 before the row's moment (30 s before a touchdown, splashdown or dock); the running warp's row
 carries `1x` (stop: the warp drops to 1x; owner 2026-12-10, centred in the button); rows behind the clock carry a greyed `>>>` ("Already passed. Time only moves
 forward in a rewatch"); the row the mission is at now (the deepest moment of the watched line whose cell has greyed:
@@ -1414,7 +1440,13 @@ a phase, a sub-phase, an event or a single burn, or the closed group holding it;
 ends, and while it counts down to the next mission ship (design-mission-rewatch.md 14), every cell is greyed
 ("Not available now"). The warp's slowdown into the arrival steps down the warp ladder one rung at a time, each
 eased and held about 1 s, silently (owner 2026-12-03). Summary rows, the End row, clipped spans, instants
-after a line's end and other missions' docks have no cell. At the Space Center, in a normal flight
+after a line's end and other missions' docks have no cell. A quiet placed part's row (section 3,
+R1) is the kerbal's row, so its jump watches the kerbal, never the part; when the camera watches
+the part itself (`[` / `]` can land on it while it is flying), its line draws no row, so the current
+mark falls back to that Part placed row (`MissionProfileRow.FoldedLineId`, read by
+`RewatchJumpRows.FindCurrentRowKey`); a kerbal line whose lone
+`EVA` phase row is left out (R3) marks its header as the current row until one of its events has
+passed. At the Space Center, in a normal flight
 or watch, and in a rewatch of another mission the window is exactly as sections 2 to 6 describe.
 The rules are pure (`Missions/RewatchJumpRows.cs`), the press goes to the rewatch session through
 `RewatchHooks` and runs from its next Update; the warp itself is `docs/dev/design-mission-rewatch.md`
@@ -1547,7 +1579,8 @@ section 10): every flight flown after it ships carries real figures.
   rebuilt on change (rows before -> after), closed, closed for a deleted tree.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
   inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
-  4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), and `mergedPiecesLeft=N` (section 5).
+  4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
+  `quietParts=N lonePhasesDropped=N` (section 3, R1 and R3).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
@@ -1926,7 +1959,10 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
 - Lines: chain holes, ParentContinues and its inference, switch continuation, supersede bridge with
   the re-flown event at the rewind UT, own ship absorbed at a dock and resumed at undock (and the
   partner absorbed case), per-interval include clipping, debris dropped, cross-tree partner named.
-- EVA lines: short EVA collapse, EVA in space, surface EVA, jetpack hop, part placed.
+- EVA lines: short EVA collapse, EVA in space, surface EVA, jetpack hop, part placed; R1 (a quiet
+  placed part is one row on the kerbal's line, a part that moved or was destroyed keeps its line)
+  and R3 (a space EVA's lone `EVA` phase row left out, `On the surface (EVA)` kept), and the fixture
+  sweep's check that neither rule leaves a row behind.
 - Builder: row order and depth, collapse keys stable across a rebuild, location never equal to the
   label, hover sentences, empty state, title.
 - Log assertions on the summary, the per-line line and the rate-limited unclassified line.

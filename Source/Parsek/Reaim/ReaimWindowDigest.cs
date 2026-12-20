@@ -51,6 +51,8 @@ namespace Parsek.Reaim
             h = Mix(h, plan.ArrivalRestitchEligible);
             h = Mix(h, plan.OrbitArrivalTurnEligible);
             h = Mix(h, plan.OrbitArrivalTurnDecline);
+            h = Mix(h, plan.LandingTurnEligible);
+            h = Mix(h, plan.LandingTurnDecline);
 
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);

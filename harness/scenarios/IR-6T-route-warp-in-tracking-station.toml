@@ -15,12 +15,14 @@ tier = "operator"
 #
 # THE RULE UNDER TEST is IR-6's, logistics design 10.7 AS BUILT: ParsekScenario is a
 # TRACKSTATION scenario too, its Update drives RouteTickClock (one tick per second of game
-# time) and each tick fires at most once, for the newest owed dock cycle. So in the Tracking
-# Station as at the Space Center:
-#   * a warp whose frames advance less than one loop period delivers EVERY cycle it crosses,
-#     one by one (phases A and B: no `warp jump=` line);
-#   * a warp whose frames advance more than a period collapses the cycles a frame spans into
-#     one fire (phase C: a `warp jump=` line, every fire BLOCKED);
+# time, every frame while a catch-up backlog is open) and warp flies EVERY run that came due,
+# oldest first (warp catch-up step 2b, owner ruling 2026-12-16). So in the Tracking Station as
+# at the Space Center:
+#   * a warp whose frames advance less than one loop period flies one run per tick (phases A
+#     and B: no `Route catch-up: flew N window(s)` line with N >= 2);
+#   * a warp whose frames advance more than a period flies every run a frame spans in that
+#     one tick (phase C: catch-up summaries with N >= 2, every run BLOCKED, and the read-back
+#     counts every crossed cycle: skipped = cursor - 1); the retired `warp jump=` never prints;
 #   * cargo is conserved: the tank ends at its start fill plus one manifest per delivery, and a
 #     full destination blocks the cycle whole.
 #
@@ -36,8 +38,8 @@ tier = "operator"
 # unloaded path:
 #   Phase A  Tracking Station  WarpToUT 1048  maxRate 10      -> cycle-0, tank 200 -> 297.6
 #   Phase B  Tracking Station  WarpToUT 1100  maxRate 10      -> cycle-1, tank 297.6 -> 395.2
-#   Phase C  Tracking Station  WarpToUT 60000 maxRate 100000  -> every fire BLOCKED, frames of
-#            200+ s at 10000x collapse several periods into one fire (IR-6's sizing: the auto
+#   Phase C  Tracking Station  WarpToUT 60000 maxRate 100000  -> every run BLOCKED, frames of
+#            200+ s at 10000x fly several runs in one tick (IR-6's sizing: the auto
 #            ladder takes 10000x only while more than 25000 s remain).
 #
 # PRE-REGISTERED READINGS (check these first if the first flight reds):
@@ -48,12 +50,17 @@ tier = "operator"
 #   - no fire at all in phases A / B: the route does not tick in the Tracking Station (a
 #     product finding: read the `TryActivate` line and the route read-back at `ir6t-ts`).
 #   - `readvesselresources ... match=false`: the unloaded write and the proto read disagree.
-#   - no `warp jump=` in phase C: the Tracking Station ladder never reached 10000x (driver).
+#   - no N >= 2 catch-up summary in phase C: the Tracking Station ladder never reached 10000x
+#     (driver).
+#   - phase C read-back short of skipped=1178 cursor=1179 (cycle-k docks at ~1029.4 + 50 k):
+#     a run that came due was not flown (product defect).
+# STEP 2b RE-PIN 2026-12-19 (not yet flown under it): `warp jump=` rows became the catch-up
+# summary and the phase C read-back pins every crossed cycle.
 #
 # STATUS: AUTHORED 2026-11-23 (test-gap list batch 4, branch `b4-career`), flown the same day. Todo
 # TEST-GAPS-BATCH4-CAREER. Operator by the calibration discipline until its first green flight.
 # =====================================================================================
-description = "IR-6's Tracking Station half: on rover-route-recorded (Tracking Station intro marked done, endpoint set so two deliveries fit) the rover route is created and activated in flight, the save is reloaded straight into the Tracking Station, and real warp runs there: 10x past one crossing (one unloaded delivery, tank 297.6), 10x past the next (tank 395.2), then 100000x across hundreds of periods (every fire BLOCKED DestinationFull, frames collapse into `warp jump=` fires). Gates the route ticking in the Tracking Station, one delivery per crossed cycle at moderate warp, the collapse rule at high warp, and the tank conserved at 395.2."
+description = "IR-6's Tracking Station half: on rover-route-recorded (Tracking Station intro marked done, endpoint set so two deliveries fit) the rover route is created and activated in flight, the save is reloaded straight into the Tracking Station, and real warp runs there: 10x past one crossing (one unloaded delivery, tank 297.6), 10x past the next (tank 395.2), then 100000x across hundreds of periods (every run BLOCKED DestinationFull, frames longer than a period fly several owed runs in one tick). Gates the route ticking in the Tracking Station, one delivery per crossed cycle at moderate warp, every owed run flown at high warp (skipped=1178 cursor=1179), and the tank conserved at 395.2."
 instanceProfile = "stock-minimal"
 tags = ["IR-6T", "logistics", "route", "warp", "tracking-station", "timeline-ops",
         "recorded-fixture", "flown"]
@@ -144,10 +151,10 @@ required = [
   "(?s)MISSIONMARK label=ir6t-a-warped (?:(?!MISSIONMARK label=ir6t-b-warped ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=unloaded",
   "(?s)MISSIONMARK label=ir6t-b-warped (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6T Rover Supply' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
   "(?s)MISSIONMARK label=ir6t-b-warped (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[12][0-9]{3} [^\\r\\n]*match=true",
-  # PHASE C: every fire blocked, frames that span several periods collapsing into one fire.
+  # PHASE C: every run blocked, frames that span several periods flying several runs in one tick.
   "(?s)MISSIONMARK label=ir6t-b-warped (?:(?!MISSIONMARK label=ir6t-long-warped ).)*LoopRoute: route \\S+ cycle=cycle-[0-9]+ BLOCKED kind=DestinationFull reason=\\S+ ",
-  "(?s)MISSIONMARK label=ir6t-b-warped (?:(?!MISSIONMARK label=ir6t-long-warped ).)*LoopRoute: route \\S+ warp jump=(?:[2-9]|[1-9][0-9]+) ",
-  "(?s)MISSIONMARK label=ir6t-long-warped (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6T Rover Supply' status=Active completed=2 skipped=[1-9][0-9]* cursor=[0-9]+ [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=ir6t-b-warped (?:(?!MISSIONMARK label=ir6t-long-warped ).)*Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window\\(s\\) ",
+  "(?s)MISSIONMARK label=ir6t-long-warped (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6T Rover Supply' status=Active completed=2 (?:skipped=1178 cursor=1179|skipped=1179 cursor=1180) [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
   "(?s)MISSIONMARK label=ir6t-long-warped (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[12][0-9]{3} [^\\r\\n]*match=true",
 ]
 forbidden = [
@@ -158,8 +165,10 @@ forbidden = [
   "warptout refused",
   # Every delivery happens in the Tracking Station: none before its mark.
   "(?s)MISSIONMARK label=ir6t-activated (?:(?!MISSIONMARK label=ir6t-ts ).)*Delivery write: route=",
-  # No collapse at moderate warp: phases A and B deliver each cycle on its own tick.
-  "(?s)MISSIONMARK label=ir6t-ts (?:(?!MISSIONMARK label=ir6t-b-warped ).)*LoopRoute: route \\S+ warp jump=",
+  # Moderate warp: phases A and B fly each run on its own tick, never two in one.
+  "(?s)MISSIONMARK label=ir6t-ts (?:(?!MISSIONMARK label=ir6t-b-warped ).)*Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+  # The retired collapse line (before warp catch-up step 2b) must not come back.
+  "LoopRoute: route \\S+ warp jump=",
   # Phase A delivers once, phase B once, phase C never.
   "(?s)MISSIONMARK label=ir6t-ts (?:(?!MISSIONMARK label=ir6t-a-warped ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir6t-a-warped ).)*Delivery write: route=",
   "(?s)MISSIONMARK label=ir6t-a-warped (?:(?!MISSIONMARK label=ir6t-b-warped ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir6t-b-warped ).)*Delivery write: route=",

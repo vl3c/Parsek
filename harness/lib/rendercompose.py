@@ -88,6 +88,13 @@ version did not move:
   time), never from re-running the hold formula, so the comparison is not circular.
 - ``CLOCK_EVENT.detailD`` (decision 3) - the resolved descent head on a
   ``descent-phase`` event, which is what makes RC-DESCENT's head clauses evaluable.
+- ``CLOCK_EVENT.detailE`` (W1 landings A3, later than the decisions file) - the
+  capture shift a ``descent-phase`` event's triggerUT / entryUT were timed off. A
+  heliocentric parking-path unit applies each window's OWN shift (0 on a window
+  that falls back faithful), so the plan unit's one ``captureShiftSeconds`` is not
+  the trigger's input there; RC-DESCENT leg 2 recomputes from ``detailE`` when it
+  is present and from the plan unit's build shift when it is absent. Not part of
+  the writer's debounce key.
 - ``DWELL.openLoopUT`` / ``DWELL.closeLoopUT`` (decision 4) - the dwell's own
   interval on the RECORDED clock, which is the only clock a loiter cut lives on, so
   RC-CUT's containment clause becomes evaluable.
@@ -981,6 +988,10 @@ class ClockEvent:
     # kinds that measure one. `descent-phase` carries the RESOLVED descent head UT
     # there. NaN = the key was absent = not measured, never "measured zero".
     detail_d: float = NAN
+    # The OPTIONAL fifth numeric slot. `descent-phase` carries the capture shift its
+    # triggerUT / entryUT were timed off (the window's APPLIED shift on a parking-path
+    # unit). NaN = absent, and RC-DESCENT leg 2 then uses the plan unit's build shift.
+    detail_e: float = NAN
 
 
 @dataclass(frozen=True)
@@ -1363,7 +1374,8 @@ def parse_render_manifest(text: Optional[str]) -> ManifestSnapshot:
                     ut=_num(child, "ut"),
                     detail_a=_num(child, "detailA"), detail_b=_num(child, "detailB"),
                     detail_c=_num(child, "detailC"), detail_s=_text(child, "detailS"),
-                    detail_d=_num(child, "detailD")))
+                    detail_d=_num(child, "detailD"),
+                    detail_e=_num(child, "detailE")))
             elif name == "LINE_BRANCH":
                 line_branches.append(LineBranch(
                     pid=_int(child, "pid"), rec_id=_text(child, "recId"),
@@ -3163,15 +3175,21 @@ def _rule_descent(ctx: _Ctx) -> None:
             ctx.uneval(UNEVAL_DESCENT_PRIMITIVES_ABSENT)
             continue
         t_rot = unit.destination_body_rotation_period_seconds
+        # The capture shift this window was timed off: the event's own detailE when the
+        # writer stamped one (a parking-path unit applies each window's own shift, 0 on a
+        # window that fell back faithful), else the plan unit's one build shift (older
+        # manifests, and units whose every window applies the build value).
+        capture_shift = (e.detail_e if _finite(e.detail_e)
+                         else unit.capture_shift_seconds)
         needed = (unit.phase_anchor_ut, unit.cadence_seconds, unit.span_start_ut,
-                  unit.recorded_deorbit_ut, t_rot, unit.capture_shift_seconds)
+                  unit.recorded_deorbit_ut, t_rot, capture_shift)
         if not all(_finite(v) for v in needed) or t_rot <= 0.0:
             ctx.uneval(UNEVAL_DESCENT_PRIMITIVES_ABSENT)
             continue
         _conic, entry_ut, trigger_ut = compute_descent_timing(
             int(e.cycle_index), unit.phase_anchor_ut, unit.cadence_seconds,
             unit.span_start_ut, unit.recorded_deorbit_ut, t_rot,
-            unit.capture_shift_seconds, unit.loiter_cuts)
+            capture_shift, unit.loiter_cuts)
         if _finite(e.detail_a) and _finite(trigger_ut):
             if abs(e.detail_a - trigger_ut) > CLOCK_RECOMPUTE_TOLERANCE_SECONDS:
                 ctx.add(RULE_DESCENT, LEVEL_FAIL,

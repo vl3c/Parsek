@@ -1902,6 +1902,23 @@ namespace Parsek.Logistics
                 mission.RouteOriginUndockUT = route.RecordedOriginUndockUT;
             }
 
+            // A route that ends at an orbital station (todo ROUTES-FINISH-1-0-6 C3): the loop-unit
+            // build counts only that station as the mission's rendezvous and locks the timing to
+            // it, so the route is timed to its destination and holds while it is moved.
+            RouteDestinationStation destination = ResolveDestinationStation(route);
+            if (destination.Found)
+            {
+                mission.RouteDestinationStationPid = destination.StationPid;
+                mission.RouteDestinationStationGuid = destination.StationGuid;
+                mission.RouteDestinationDockUT = destination.DockUT;
+            }
+
+            // A route between two orbiting stations runs the station ladder (lock plan 4.6): its
+            // chain starts at the route's base, or at one derived from its cursors on the first
+            // ladder build (an existing route switches at once, owner ruling Q5).
+            if (originStation && destination.Found)
+                CopyLadderChain(route, mission, currentUT);
+
             mission.LoopPlayback = true;
             mission.LoopIntervalSeconds = route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
@@ -1918,11 +1935,155 @@ namespace Parsek.Logistics
                 $"autoExcludedKeys={autoExcludedCount.ToString(ic)} " +
                 $"stationLegKeys={stationLegKeys.ToString(ic)} hiddenPartRecordings={hiddenPartRecordings.ToString(ic)} " +
                 $"originStation={(originStation ? route.Origin.VesselPersistentId.ToString(ic) : "none")} " +
+                $"destinationStation={(destination.Found ? destination.StationPid.ToString(ic) : "none")} " +
+                (destination.Found
+                    ? $"destinationStop={destination.StopIndex.ToString(ic)} dockUT={destination.DockUT.ToString("R", ic)} "
+                    : "") +
                 $"loopInterval={route.DispatchInterval.ToString("R", ic)} " +
                 $"loopAnchorUT={route.LoopAnchorUT.ToString("R", ic)} " +
                 $"currentUT={currentUT.ToString("R", ic)} (render phase owned by loop clock, anchor floored to spanEnd)",
                 5.0);
             return mission;
+        }
+
+        /// <summary>
+        /// Copies the route's station ladder chain base into its backing mission
+        /// (<see cref="RouteLadderChain.ResolveForBuild"/>), and the announced next launch when
+        /// the route's own base is used (a derived base has no announcement of its own). A
+        /// stored base later than <paramref name="currentUT"/> is dropped with one rate-limited
+        /// Warn; the derived rule applies then.
+        /// </summary>
+        internal static void CopyLadderChain(Route route, Mission mission, double currentUT)
+        {
+            if (route == null || mission == null)
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            StationLadderBase b = RouteLadderChain.ResolveForBuild(
+                route, currentUT, out RouteLadderChain.BaseSource source, out bool dropped);
+            if (dropped)
+                ParsekLog.WarnRateLimited(Tag, "ladder-base-future-" + route.Id,
+                    $"Route ladder base: route {RouteIds.Short(route.Id)} stored base " +
+                    RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung, route.LadderBaseLaps, route.LadderBaseUT) +
+                    $" is later than ut={currentUT.ToString("R", ic)}; dropped, the build derives one from the cursors",
+                    30.0);
+            mission.RouteLadderBase = b;
+            mission.RouteLadderBaseDeferred = source == RouteLadderChain.BaseSource.Deferred;
+            mission.RouteLadderNextSet = false;
+            mission.RouteLadderNext = default;
+            if (source == RouteLadderChain.BaseSource.Route && route.HasLadderNext)
+            {
+                mission.RouteLadderNextSet = true;
+                mission.RouteLadderNext = new StationCommittedLaunch
+                {
+                    LaunchUT = route.LadderNextUT,
+                    ShiftRevs = route.LadderNextLaps,
+                    Cycle = route.LadderNextCycle,
+                    Rung = route.LadderNextRung,
+                    GridOriginUT = double.NaN,
+                    GridOriginKnown = false,
+                };
+            }
+            if (source != RouteLadderChain.BaseSource.Route && source != RouteLadderChain.BaseSource.None)
+                ParsekLog.VerboseRateLimited(Tag, "ladder-base-derived-" + route.Id + "|" + source + "|" + (b.Set ? b.Cycle.ToString(ic) : "-"),
+                    $"Route ladder base: route {RouteIds.Short(route.Id)} derived source={source} " +
+                    $"base=[{b}] consumed={RouteLadderChain.ConsumedCursor(route).ToString(ic)} " +
+                    $"stamped={(route.HasBackingClock ? "yes" : "no")} at ut={currentUT.ToString("R", ic)}",
+                    5.0);
+        }
+
+        /// <summary>The station a supply route is locked to (<see cref="ResolveDestinationStation"/>).</summary>
+        internal struct RouteDestinationStation
+        {
+            public bool Found;
+            /// <summary>The index in <see cref="Route.Stops"/> of the destination stop.</summary>
+            public int StopIndex;
+            public uint StationPid;
+            public string StationGuid;
+            /// <summary>The recorded dock with the station that is the route's meeting: the stop's
+            /// own dock UT, else the route-level dock UT of a single-stop route.</summary>
+            public double DockUT;
+        }
+
+        /// <summary>
+        /// The stop a supply route is timed to (todo ROUTES-FINISH-1-0-6 C3), or -1. The ONE place
+        /// the choice lives (lock plan section 3, R-4, on the open Q1's recommended answer: each
+        /// leg of a route with several stations is timed on its own, so the launch is timed by the
+        /// first leg): the FIRST orbital stop (a vessel, not on the surface, pid set) that is not
+        /// the start station, so a run A-B-C is timed to B and a round trip A-B-A to B. A surface
+        /// stop is skipped (a station after it is still the destination). The stops are the built
+        /// route's, so a trimmed route's are its kept stops. If Q1 is ruled otherwise, this one
+        /// function changes. Pure apart from the link rows <see cref="VesselLaunchIdentity"/> reads.
+        /// </summary>
+        internal static int ChooseDestinationStopIndex(Route route)
+        {
+            if (route?.Stops == null)
+                return -1;
+            for (int i = 0; i < route.Stops.Count; i++)
+            {
+                RouteStop stop = route.Stops[i];
+                if (stop == null)
+                    continue;
+                if (stop.Endpoint.IsSurface || stop.Endpoint.VesselPersistentId == 0)
+                    continue; // not a station
+                if (IsStartStation(route, stop.Endpoint))
+                    continue; // a return to the start station is not the destination
+                return i;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// The station a supply route is locked to: the stop
+        /// <see cref="ChooseDestinationStopIndex"/> names, when a finite recorded dock UT names the
+        /// meeting (the stop's <see cref="RouteStop.RecordedDockUT"/>, the visit's first dock, else
+        /// <see cref="Route.RecordedDockUT"/> for a single-stop route). Not found (today's rule
+        /// for the backing mission) for a route with no orbital stop other than the start station,
+        /// or whose chosen stop has no dock UT (the walk does not fall through to a later stop). Pure apart from the link rows <see cref="VesselLaunchIdentity"/> reads.
+        /// </summary>
+        internal static RouteDestinationStation ResolveDestinationStation(Route route)
+        {
+            var none = new RouteDestinationStation { StopIndex = -1, DockUT = double.NaN };
+            int index = ChooseDestinationStopIndex(route);
+            if (index < 0)
+                return none;
+            RouteStop stop = route.Stops[index];
+            if (stop.Endpoint.IsSurface || stop.Endpoint.VesselPersistentId == 0)
+                return none;
+            double dockUT = IsFiniteDockUT(stop.RecordedDockUT)
+                ? stop.RecordedDockUT
+                : route.Stops.Count == 1 && IsFiniteDockUT(route.RecordedDockUT)
+                    ? route.RecordedDockUT
+                    : double.NaN;
+            if (double.IsNaN(dockUT))
+                return none;
+            return new RouteDestinationStation
+            {
+                Found = true,
+                StopIndex = index,
+                StationPid = stop.Endpoint.VesselPersistentId,
+                StationGuid = stop.Endpoint.LaunchGuid,
+                DockUT = dockUT,
+            };
+        }
+
+        private static bool IsFiniteDockUT(double ut)
+        {
+            return ut >= 0.0 && !double.IsNaN(ut) && !double.IsInfinity(ut);
+        }
+
+        // The route's start station: a vessel origin (not the Space Center, not a harvest, not on
+        // the surface, pid set) that names the same vessel as the endpoint (the stop rule: the same
+        // pid with a guid that does not conclusively differ, links allowed, or the same identity by
+        // guid).
+        private static bool IsStartStation(Route route, RouteEndpoint endpoint)
+        {
+            if (route.IsKscOrigin || route.IsHarvestOrigin || route.Origin.IsSurface
+                || route.Origin.VesselPersistentId == 0 || endpoint.VesselPersistentId == 0)
+                return false;
+            if (endpoint.VesselPersistentId == route.Origin.VesselPersistentId
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(route.Origin.LaunchGuid, endpoint.LaunchGuid))
+                return true;
+            return VesselLaunchIdentity.GuidsPositivelySameIdentity(route.Origin.LaunchGuid, endpoint.LaunchGuid);
         }
 
         /// <summary>

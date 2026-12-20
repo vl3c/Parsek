@@ -533,6 +533,7 @@ namespace Parsek.Tests
         public void EveryCommittedFixture_BuildsWithoutThrow_TilesAndMatchesTheTabRows()
         {
             int fixtures = 0, missions = 0, unclassified = 0, inferred = 0, burns = 0, estimated = 0;
+            int quietParts = 0, lonePhases = 0;
             var problems = new List<string>();
             foreach (string fixture in FixturesWithTrees())
             {
@@ -584,6 +585,28 @@ namespace Parsek.Tests
                                 ": phases span {0:F2}..{1:F2}, line {2:F2}..{3:F2}", l.Plan.Phases[0].StartUT,
                                 l.Plan.Phases[l.Plan.Phases.Count - 1].EndUT, l.Plan.StartUT, l.Plan.EndUT));
                     }
+                    // Rules R1 / R3 (design section 3): a quiet placed part draws no row of its
+                    // own line, and a kerbal line's lone bare EVA phase draws no phase row.
+                    var placedParts = new HashSet<string>(MissionProfileLineBuilder.All(b.Profile.Lines)
+                        .SelectMany(pl => pl.Anchors)
+                        .Where(a => a.Kind == ProfileEventKind.PartPlaced && !string.IsNullOrEmpty(a.Ref))
+                        .Select(a => a.Ref), StringComparer.Ordinal);
+                    foreach (MissionProfileLine l in MissionProfileLineBuilder.All(b.Profile.Lines))
+                    {
+                        if (!l.IsDrawn || l.Plan == null) continue;
+                        if (placedParts.Contains(l.LineId ?? "") && MissionProfileBuilder.IsQuietPlacedPart(l))
+                        {
+                            quietParts++;
+                            if (b.Profile.Rows.Any(r => r.LineId == l.LineId))
+                                problems.Add(fixture + "/" + l.LineId + ": a quiet placed part drew rows of its own line");
+                        }
+                        if (MissionProfileBuilder.LoneGenericEvaPhase(l) != null)
+                        {
+                            lonePhases++;
+                            if (b.Profile.Rows.Any(r => r.LineId == l.LineId && r.Kind == MissionProfileRowKind.Phase))
+                                problems.Add(fixture + "/" + l.LineId + ": a lone EVA phase drew a phase row");
+                        }
+                    }
                     foreach (MissionProfileLine l in MissionProfileLineBuilder.All(b.Profile.Lines))
                         if (l.Plan != null)
                             foreach (ProfilePhase ph in l.Plan.Phases)
@@ -597,8 +620,8 @@ namespace Parsek.Tests
                 }
             }
             output.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "fixtures={0} missions={1} burns={2} dvEstimated={3} inferred={4} unclassified={5}",
-                fixtures, missions, burns, estimated, inferred, unclassified));
+                "fixtures={0} missions={1} burns={2} dvEstimated={3} inferred={4} unclassified={5} quietParts={6} lonePhases={7}",
+                fixtures, missions, burns, estimated, inferred, unclassified, quietParts, lonePhases));
             foreach (string p in problems) output.WriteLine(p);
             Assert.Empty(problems);
         }

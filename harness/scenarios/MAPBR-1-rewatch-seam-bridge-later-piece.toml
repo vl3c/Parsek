@@ -19,7 +19,7 @@ id = "MAPBR-1-rewatch-seam-bridge-later-piece"
 #
 # STEPS: the flight, Space Center, Rewatch op=start, the map view, then op=jump to=next
 # four times (the next moments ahead on the watched line; MRW-5 measured the first as the
-# stage separation at 49.6; a jump arrives at 1x 10 s before its row) and 40 s at 1x after
+# stage separation at 49.6; a jump arrives at 1x 5 s before its row) and 40 s at 1x after
 # each, so the ghost rides the deorbit burn in map view.
 #
 # WHAT IT PROVES: the head-leg candidate came from a later member
