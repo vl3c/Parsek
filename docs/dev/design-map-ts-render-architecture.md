@@ -1273,6 +1273,18 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   applied after the loop with its own reason. The same Vessel keeps its pid, row selection, map
   focus and target. The split-vs-unsplit parity table (`ChainSplitParityTests`)
   pins equal icon count and position for a crash, a landing, an orbit and a transfer.
+- One map vessel per ship, past the end (todos TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS,
+  TS-GHOST-OF-TERMINATED-VESSEL). The player-level rule: a finished flight keeps a ghost on the map
+  only while its ship would still be sitting where the flight left it. The ghost goes when a later
+  recording flies the ship on (the next piece of its chain, the merged ship after a dock or a
+  boarding, the same ship after an undock, an EVA or a later Fly / Switch-To), at the moment that
+  recording starts, and from the moment the player terminated or recovered the ship. A ship parked
+  in orbit and flown again later keeps its ghost in between, and a rewind to before a Terminate
+  shows it again. The one decision is `TryDecideVesselGonePastEnd`, read by the terminal fallback
+  gate, the `oneOwnerPerChain` block and the Tracking Station refresh removal: the same-launch
+  lookup, then `TryResolveStructuralSuccessor` (`chain-continued` / `branch-continued`), then the
+  earliest removal row (`EffectiveState.EarliestVesselRemovalRowUTLive`, `vessel-removed`). A loop
+  replay is exempt.
 - The Tracking Station `Placed -> terminal orbit` hand-off switches in place
   (`TryApplyTerminalOrbitInPlace`: the seed orbit applied to the same vessel, its conic bounds
   cleared), falling back to `placed-to-terminal-orbit` when no seed resolves.

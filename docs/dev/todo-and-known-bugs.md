@@ -21,6 +21,22 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS~~: the Tracking Station kept a ghost of every ship whose recording ended at a dock, an undock or an EVA, for good [FILED and FIXED 2026-12-20, from the owner's Steam play session (save 42, UT 149661667: 13 ghosts where one ship was flying); branch `ts-finished-ghosts` (1.0.6); xUnit `MapPresenceSourcePhaseTests`; lane TSG-1; map, Tracking Station, medium]
+
+- Seen: 9 of the 13 ghosts. Eight recordings (#307, #312, #333, #337, #341, #355, #357, #360: Minmus 8 and Minmus 9 ships) ended at a branch point whose child recording flies on from the same moment; one (#121, Mun 4) is a chain piece whose next piece has a new vessel PID. Not new: the 2026-12-13 and 2026-12-17 logs show the same leftovers.
+- Cause: the past-end rule of TS-GHOSTS-OF-FINISHED-CHAIN-LEGS (`TryDecideSuccessorTookOverPastEnd`) knew only a later piece of the same chain with the same vessel PID and launch guid, or a superseding continuation. A recording that ends at a branch point has no later chain piece, and a merged ship or a ship Parsek put back can carry another PID.
+- Fix: `TryResolveStructuralSuccessor` reads the flight's own structure after the old lookup: a later branch-0 piece of the same chain whatever its PID; a child of the branch point the recording ends at that flies the vessel on (`RecordingTree.ChildFliesVesselOn`), or any child when it ended Docked or Boarded. The vessel hands over when that successor starts, so a ship left in orbit and flown again later keeps its ghost through the gap. A successor a rewind took off the timeline does not count. Skip reason `branch-continued`; a loop replay is exempt, as before. CommNet's gap hold keeps its own lookup.
+
+---
+
+## ~~TS-GHOST-OF-TERMINATED-VESSEL~~: a vessel the player terminated in the Tracking Station came back there as a ghost [FILED and FIXED 2026-12-20, same session and save as TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS; branch `ts-finished-ghosts` (1.0.6); xUnit `MapPresenceSourcePhaseTests`; lane TSG-1; map, Tracking Station, medium]
+
+- Seen: 3 of the 13 ghosts (#130 Duna 1, #137 and #205 Eve 1 and Eve 2 fly-bys), each with a `VesselTerminated` row at UT about 27756060.
+- Cause: the row stops the real vessel from being spawned again (`IsTerminatedByLedgerRowLive`), and nothing told the map: an orbiting recording with no real vessel past its end gets its terminal-orbit ghost.
+- Fix: `TryDecideVesselRemovedPastEnd` over `EffectiveState.EarliestVesselRemovalRowUTLive`: from the UT of the earliest Terminate or Recover row on, the recording keeps no map ghost (`vessel-removed`). Between its end and that moment, after a rewind, it keeps it, because the vessel was there.
+
+---
+
 ## ~~TECH-TREE-REFRESH-CONTRACT-FREEZE~~: the game froze 10 to 32 s when time warp ended, after several techs were researched in one sitting [FILED and FIXED 2026-12-20, found in the owner's Steam play session of 2026-12-20 (main 455485ae3e, save "Parsek C1"; logs on the owner's PC, `logs/survey/2026-12-20/`); branch `tech-tree-freeze` (1.0.6); in-game cell `RnDTreeRedrawLeavesSingleLinks` (lane H45), xUnit `CommittedTechUnlockPatchTests`; career, performance, high]
 
 - Seen: `Frame gap` of 10.97 s at 18:59:07 and 32.09 s at 19:07:03, both as warp came down. Each stall of about 10.7 s is one stock part test contract being offered (four of them); the same offer takes 0 to 0.25 s in about 50 earlier logs.

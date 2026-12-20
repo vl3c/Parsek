@@ -4958,6 +4958,16 @@
         "2026-11-23T22:05:38Z": 79.0
       }
     },
+    "TSG-1-finished-ships-leave-ts": {
+      "last": 259.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 259.0,
+      "p95": 259.0,
+      "samples": {
+        "2026-12-20T19:45:59Z": 259.0
+      }
+    },
     "V1-map-dwell-mun-orbit": {
       "last": 1440.0,
       "lastVsP50": 0.704,

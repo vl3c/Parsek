@@ -174,6 +174,8 @@ namespace Parsek.Tests
         [InlineData("before-activation", true)]
         [InlineData(GhostMapPresence.TrackingStationGhostSkipChainContinued, true)]
         [InlineData(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded, true)]
+        [InlineData(GhostMapPresence.TrackingStationGhostSkipBranchContinued, true)]
+        [InlineData(GhostMapPresence.TrackingStationGhostSkipVesselRemoved, true)]
         [InlineData(GhostMapPresence.TrackingStationGhostSkipBodyFixedPrimaryUnavailable, true)]
         [InlineData(GhostMapPresence.TrackingStationGhostSkipActiveReFlyRelativeLookahead, true)]
         [InlineData(GhostMapPresence.TrackingStationGhostSkipActiveReFlyRelativeUpdate, true)]

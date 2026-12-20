@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
+  or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.
