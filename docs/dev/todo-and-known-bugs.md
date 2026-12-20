@@ -21,6 +21,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## POSTWALK-REP-IGNORES-CONVERTER-TAKE: a milestone's reputation check warns when Fundraising Campaign takes part of its reputation [FILED 2026-12-20 from the owner's Steam play session of 2026-12-20 22:37-23:19 (save Parsek C1, build 93b9583758; collected `logs/survey/2026-12-20/2026-12-20_2320_steam-play-2234build` on the owner's PC); OPEN; diagnostic Warn only, the reputation pool is right; ledger, low]
+
+- Seen: `Earnings reconciliation (post-walk, rep): MilestoneAchievement id=Moho/Escape expected=2.0, observed=1.4 across 1 event(s) keyed 'Progression' within 0.1s of ut=199312197.7`. The walk applied the milestone's 2.0 (effective 1.99) and, at the same UT, the strategy's `RepPenalty` row (nominal 0.50, effective -0.61), so the pool is right; the same window's funds leg matched after the converter fold (`grossed the observed NET credit 24724.6 ... yield=532.6 -> 24192`).
+- Cause: POSTWALK-FUNDS-IGNORES-CONVERTER-YIELD extended the converter fold to funds legs only. `PostWalkActionReconciler.TryClassifyConverterLeg` knows science and funds legs, and both `ComputeConverterFold` call sites run only for `ScienceChanged` / `FundsChanged`, so a reputation leg whose award stock netted down by the converter's take compares the configured gross against the net change.
+- Fix: classify the converter's reputation take (the strategy-sourced reputation debit row at the award's moment) as a take on `ReputationChanged` legs and run the fold for them too, under the same attribution rule (only when the take sits within 0.1 s of the row's moment and nothing else is ambiguous); the hidden-timeline probe folds the same way. xUnit beside `PostWalkConverterFundsFoldTests`.
+
+---
+
 ## ~~TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS~~: the Tracking Station kept a ghost of every ship whose recording ended at a dock, an undock or an EVA, for good [FILED and FIXED 2026-12-20, from the owner's Steam play session (save 42, UT 149661667: 13 ghosts where one ship was flying); branch `ts-finished-ghosts` (1.0.6); xUnit `MapPresenceSourcePhaseTests`; lane TSG-1; map, Tracking Station, medium]
 
 - Seen: 9 of the 13 ghosts. Eight recordings (#307, #312, #333, #337, #341, #355, #357, #360: Minmus 8 and Minmus 9 ships) ended at a branch point whose child recording flies on from the same moment; one (#121, Mun 4) is a chain piece whose next piece has a new vessel PID. Not new: the 2026-12-13 and 2026-12-17 logs show the same leftovers.
