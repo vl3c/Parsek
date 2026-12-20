@@ -652,6 +652,11 @@ namespace Parsek.Logistics
         /// routes carry null for both (see the class remarks). Returns <c>false</c>
         /// for those rather than approximating with the uniform formula.</para>
         ///
+        /// <para><b>Held units.</b> A unit carrying a hold or launch-alignment argument
+        /// (<see cref="CarriesHoldArgs"/>) plays its dock later or earlier than the uniform
+        /// instant by its per-window hold, so its countdown reads the window instant off the
+        /// drawn clock (<see cref="TryComputeSecondsToNextHeldDockCrossing"/>).</para>
+        ///
         /// <para>Pure: no logging (the orchestrator-side accessor owns the
         /// rate-limited per-route summary, mirroring
         /// <see cref="IsDockCrossing"/> / <see cref="ComputeDockCycleIndex"/>).</para>
@@ -699,6 +704,14 @@ namespace Parsek.Logistics
             if (span <= 0.0)
                 return false;
 
+            // A unit with a hold or launch-alignment argument (an arrival hold W_N, the
+            // launch hold's advance, an arrival turn) moves its dock inside each cycle, so
+            // the uniform formula is off by up to a hold. It reads the clock the ghost is
+            // drawn on through the window-instant bisection instead.
+            if (!IsClosedFormDockInstantUnit(unit))
+                return TryComputeSecondsToNextHeldDockCrossing(
+                    unit, nowUT, recordedDockUT, lastObservedLoopCycleIndex, out seconds);
+
             // SAME cadence clamp as TryComputeSpanLoopUT (edge 14): the span clock
             // clamps the cadence to MinCycleDuration internally, so the dock-UT
             // spacing must use the identical clamped value or the countdown drifts.
@@ -736,6 +749,55 @@ namespace Parsek.Logistics
 
             seconds = nextDockUT - nowUT;
             return true;
+        }
+
+        /// <summary>Bracket widenings the held countdown tries past its first guess.</summary>
+        internal const int HeldCountdownMaxBracketWidenings = 4;
+
+        /// <summary>
+        /// The countdown of <see cref="TryComputeSecondsToNextDockCrossing"/> for a unit that
+        /// carries a hold or launch-alignment argument: the next cycle is the one after the
+        /// dock cycle index at <paramref name="nowUT"/> (never one already delivered), and its
+        /// instant is the first UT whose <see cref="DockCycleIndexAt"/> reaches it
+        /// (<see cref="TryGetDockInstant"/>, bisected on the drawn clock), bracketed from now
+        /// to the uniform instant plus one cadence, widened by a cadence at a time. Pure.
+        /// </summary>
+        internal static bool TryComputeSecondsToNextHeldDockCrossing(
+            GhostPlaybackLogic.LoopUnit unit,
+            double nowUT,
+            double recordedDockUT,
+            long lastObservedLoopCycleIndex,
+            out double seconds)
+        {
+            seconds = 0.0;
+            double cadence = Math.Max(unit.CadenceSeconds, LoopTiming.MinCycleDuration);
+            if (cadence <= 0.0 || double.IsNaN(nowUT) || double.IsInfinity(nowUT))
+                return false;
+
+            long current = DockCycleIndexAt(unit, recordedDockUT, nowUT);
+            long k = current + 1;
+            long minCycle = lastObservedLoopCycleIndex + 1;
+            if (minCycle < 0)
+                minCycle = 0;
+            if (k < minCycle)
+                k = minCycle;
+
+            double hiUT = Math.Max(nowUT, ComputeClosedFormDockInstant(unit, recordedDockUT, k)) + cadence;
+            for (int i = 0; i <= HeldCountdownMaxBracketWidenings; i++)
+            {
+                if (DockCycleIndexAt(unit, recordedDockUT, hiUT) >= k)
+                {
+                    if (!TryGetDockInstant(unit, recordedDockUT, k, nowUT, hiUT,
+                            out double instant, out _, out _))
+                        return false;
+                    if (!(instant > nowUT))
+                        return false;
+                    seconds = instant - nowUT;
+                    return true;
+                }
+                hiUT += cadence;
+            }
+            return false;
         }
 
         // ==================================================================
