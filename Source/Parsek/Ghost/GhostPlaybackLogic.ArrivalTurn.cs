@@ -24,7 +24,9 @@ namespace Parsek
         /// unit is rebuilt whenever the committed set changes and a reference would read as a hold
         /// change on every rebuild.</para>
         ///
-        /// <para>No production unit carries one yet: the builder passes null, so every clock is
+        /// <para>Only a landing-turn unit carries one (W1 landings PR E1,
+        /// <c>MissionLoopUnitBuilder.BuildLandingArrivalTurnSource</c>, answering from the re-aim
+        /// resolver's cached window entry); every other unit carries null, so its clock is
         /// byte-identical. The answer is supplied at construction; a null answer, a 0, a NaN or an
         /// infinite angle is "no turn" and the hold is returned bit-equal.</para>
         /// </summary>

@@ -28,7 +28,7 @@ namespace Parsek.Reaim
     /// (<see cref="ReaimSegmentAssembler.RotateLanForParkRephase"/>) turns its states by +D about
     /// that pole, which is <see cref="RotateAboutPole"/>. Nothing here reads the game.
     /// </summary>
-    internal static class OrbitArrivalTurn
+    internal static partial class OrbitArrivalTurn
     {
         /// <summary>Shell solves per window (the first one already closes the position gap;
         /// later passes only tidy the velocity bearing). Fixed: no convergence test.</summary>

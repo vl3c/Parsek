@@ -237,8 +237,9 @@ namespace Parsek
             /// <summary>
             /// The per-window arrival turn source (W1 landings PR C): the one object every clock
             /// reader of this unit asks for psi_N, so the hold each reader adds
-            /// (<see cref="ApplyArrivalTurnToHold"/>) is the same. Null on every unit today (no
-            /// turn, every clock byte-identical); never persisted.
+            /// (<see cref="ApplyArrivalTurnToHold"/>) is the same. Set only on a landing-turn unit
+            /// (<c>MissionLoopUnitBuilder.BuildLandingArrivalTurnSource</c>); null on every other unit
+            /// (no turn, every clock byte-identical); never persisted.
             /// </summary>
             internal ArrivalTurnSource ArrivalTurnSource { get; }
 
