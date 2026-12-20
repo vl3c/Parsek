@@ -128,6 +128,17 @@ namespace Parsek.Reaim
         // Read only on the BuilderOverrideForTesting path; null => 0.
         internal Func<string, long, double> RestitchRotationOverrideForTesting;
 
+        // Test-only: the arrival turn psi the override builder's window carries (member, window) ->
+        // deg, i.e. what BuildWindowSegments' shell solve would put in OrbitArrivalTurnDeg. Read only
+        // on the BuilderOverrideForTesting path; null => 0.
+        internal Func<string, long, double> ArrivalTurnOverrideForTesting;
+
+        /// <summary>True when this window's build solves the arrival shell for a LANDING (the plan
+        /// was stamped landing-turn eligible and not orbit-turn eligible; the two are exclusive by
+        /// construction, the orbit turn declines every landing). Pure.</summary>
+        internal static bool ShouldSolveLandingTurn(ReaimMissionPlan plan)
+            => plan.LandingTurnEligible && !plan.OrbitArrivalTurnEligible;
+
         /// <summary>
         /// Called when the committed set / missions change and the loop units are rebuilt. Keeps
         /// every cached window: the key carries the digest of everything a build reads, so an edited
@@ -490,6 +501,8 @@ namespace Parsek.Reaim
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds);
                         if (RestitchRotationOverrideForTesting != null)
                             arrivalRestitchRotationDeg = RestitchRotationOverrideForTesting(memberId, window);
+                        if (ArrivalTurnOverrideForTesting != null)
+                            orbitArrivalTurnDeg = ArrivalTurnOverrideForTesting(memberId, window);
                     }
                     else
                     {
@@ -845,11 +858,17 @@ namespace Parsek.Reaim
             // the ghost does not jump one SOI radius at the seam. The centre synthesis above still ran
             // unchanged (its tilt / geometry lines and its fallbacks are untouched); a window that
             // cannot line up keeps that centre conic, today's look, with one Info line naming why.
-            string arriveDecline = plan.OrbitArrivalTurnEligible
+            // The LANDING turn (OrbitArrivalTurn.DecideLandingEligibility, W1 landings PR E1) solves
+            // the same shell on a looped direct landing that holds at the SOI edge: the conics turn
+            // here, and the clock reads the same angle back from this window's entry
+            // (GhostPlaybackLogic.ArrivalTurnSource) to wait psi / 360 of a target day longer, so
+            // the body-fixed descent replays on its recorded spot. A declined window gives 0 to both.
+            bool landingTurn = ShouldSolveLandingTurn(plan);
+            string arriveDecline = plan.OrbitArrivalTurnEligible || landingTurn
                 ? null
                 : (string.IsNullOrEmpty(plan.OrbitArrivalTurnDecline) ? "ineligible" : plan.OrbitArrivalTurnDecline);
             double arrivalTurnDeg = 0.0;
-            if (plan.OrbitArrivalTurnEligible)
+            if (plan.OrbitArrivalTurnEligible || landingTurn)
             {
                 arriveDecline = TrySolveOrbitArrivalShell(
                     memberId, windowIndex, plan, launchBody, targetBody, departureUT, usedTofSeconds,
@@ -860,14 +879,21 @@ namespace Parsek.Reaim
                     transferOrbit = shellOrbit;
                     soiEntryUT = departureUT + usedTofSeconds; // the shell endpoint IS the SOI entry
                     ParsekLog.Verbose("ReaimPlayback",
-                        $"member={memberId} window={windowIndex} orbit-arrival turn engaged: {arriveDetail}");
+                        $"member={memberId} window={windowIndex} " +
+                        (landingTurn ? "landing turn engaged" : "orbit-arrival turn engaged") +
+                        $": {arriveDetail}");
                 }
                 else
                 {
                     arrivalTurnDeg = 0.0;
-                    ParsekLog.Info("Reaim",
-                        $"orbit-arrival turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
-                        $"reason={arriveDecline} ({arriveDetail ?? "<none>"}) - today's arrival look this window");
+                    if (landingTurn)
+                        ParsekLog.Info("Reaim",
+                            $"landing turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
+                            $"reason={arriveDecline} ({arriveDetail ?? "<none>"}) - today's landing look this window");
+                    else
+                        ParsekLog.Info("Reaim",
+                            $"orbit-arrival turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
+                            $"reason={arriveDecline} ({arriveDetail ?? "<none>"}) - today's arrival look this window");
                 }
             }
             bool arrivalTurned = arriveDecline == null;
