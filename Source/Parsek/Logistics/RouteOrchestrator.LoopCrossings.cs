@@ -144,8 +144,10 @@ namespace Parsek.Logistics
             // W1 landings PR M: a looped landing whose arrival hold did not fit its cadence now
             // flies every k-th window. Cursors counted on another clock (a route saved before the
             // reserve, or a unit whose reserve changed) are carried to this one before anything
-            // reads them, so the route neither stalls nor owes a window twice.
-            ReconcileCursorClock(route, unit);
+            // reads them, so the route neither stalls nor owes a window twice. Cursors with no
+            // stamp on a lattice unit (a 1.0.5 save) are clamped into this clock's current
+            // cycle here too, before the basis transition and the crossing read them.
+            ReconcileCursorClock(route, unit, currentUT);
 
             // The resolve just read the backing mission's station (on a rebuild): one screen
             // message when the route enters or leaves its station hold (RouteStationOrbitGate).
@@ -687,15 +689,18 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Stamps the clock <paramref name="unit"/> runs as the one <paramref name="route"/>'s
-        /// cursors count (W1 landings PR M): its cadence and phase anchor when the landing room
-        /// reserve raised it, nothing (cleared) on an unreserved unit, whose clock is what an
-        /// absent stamp already means.
+        /// cursors count: its cadence and phase anchor on a reserved unit (W1 landings PR M) and
+        /// on every lattice unit (no relaunch schedule), whose cycle index is
+        /// <c>(UT - anchor) / cadence</c>, so a later change of that clock (a destination station
+        /// moved and back, todo ROUTES-FINISH-1-0-6 C3) can be carried over. Cleared on an
+        /// unreserved scheduled unit, whose index counts its launch list, not a lattice: its
+        /// cursors keep today's rule (they count whatever clock the unit runs).
         /// </summary>
         internal static void StampCursorClock(Route route, GhostPlaybackLogic.LoopUnit unit)
         {
             if (route == null)
                 return;
-            if (unit.IsCadenceReserved)
+            if (IsStampableClock(unit))
             {
                 route.BackingCadenceSeconds = unit.CadenceSeconds;
                 route.BackingPhaseAnchorUT = unit.PhaseAnchorUT;
@@ -706,10 +711,35 @@ namespace Parsek.Logistics
             }
         }
 
+        /// <summary>True when a route's cursors on <paramref name="unit"/> are stamped with its
+        /// clock: a reserved unit, or an unscheduled one with a finite positive cadence and a
+        /// finite anchor. Pure.</summary>
+        internal static bool IsStampableClock(GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (unit.IsCadenceReserved)
+                return true;
+            return unit.RelaunchSchedule == null
+                && !double.IsNaN(unit.CadenceSeconds) && !double.IsInfinity(unit.CadenceSeconds)
+                && unit.CadenceSeconds > 0.0
+                && !double.IsNaN(unit.PhaseAnchorUT) && !double.IsInfinity(unit.PhaseAnchorUT);
+        }
+
         /// <summary>
         /// Carries the route's loop cursors onto the clock <paramref name="unit"/> runs (W1 landings
-        /// PR M). The cursors count <see cref="Route.BackingCadenceSeconds"/> when stamped, else
-        /// the unit's unreserved clock (every route saved before the landing room reserve). When
+        /// PR M; any clock change since todo ROUTES-FINISH-1-0-6 C3, where a destination station
+        /// moved off its orbit drops the station lock and the unit runs its plain clock until the
+        /// station is back). The cursors count <see cref="Route.BackingCadenceSeconds"/> when
+        /// stamped, else the unit's unreserved clock on a reserved unit (every route saved before
+        /// the landing room reserve). A route with no stamp on an unreserved lattice unit (a
+        /// route saved before the stamp, or reset) counted an unknown clock: a two-station route
+        /// of 1.0.5 ran a clock of its own, not the destination station's period it is now
+        /// locked to, and takes the new timing at once (owner ruling Q5). Its cursors are clamped
+        /// into the load clock's current cycle (<see cref="ClampUnstampedCursorsToLoadClock"/>,
+        /// at <paramref name="currentUT"/>) and the clock is stamped, so the route neither stalls
+        /// nor owes more than the current window; a save already counted on this clock is inside
+        /// that range and keeps its cursors. Without a usable <paramref name="currentUT"/> (NaN,
+        /// a cold-load UT &lt;= 0, before the phase anchor) nothing is stamped and the next tick
+        /// tries again; a scheduled unit is never stamped (today's rule). When
         /// that clock's cadence is not the unit's, every consumed cursor (the route's and each
         /// stop's) converts through <see cref="RouteLoopClock.ConvertCursorBetweenClocks"/>, the
         /// window modulo anchor resets (as the basis rebase does, so the next owed window adopts
@@ -719,7 +749,8 @@ namespace Parsek.Logistics
         /// Idempotent: a second call finds the stamp equal and changes nothing. Returns true when
         /// the cursors were converted.
         /// </summary>
-        internal static bool ReconcileCursorClock(Route route, GhostPlaybackLogic.LoopUnit unit)
+        internal static bool ReconcileCursorClock(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT = double.NaN)
         {
             if (route == null || !route.IsLoopRoute)
                 return false;
@@ -744,7 +775,17 @@ namespace Parsek.Logistics
             }
             else
             {
-                return false; // the cursors count this unreserved clock: every route before PR M
+                // No stamp on an unreserved unit: the clock the cursors counted is unknown (a
+                // route saved before the stamp, or reset). A scheduled unit keeps today's rule
+                // (no stamp); a lattice unit has its cursors clamped into this clock's current
+                // cycle, then stamped, so a later change of the clock converts.
+                if (!IsStampableClock(unit))
+                {
+                    StampCursorClock(route, unit);
+                    return false;
+                }
+                ClampUnstampedCursorsToLoadClock(route, unit, currentUT);
+                return false;
             }
 
             if (RouteLoopClock.SameLoopCadence(fromCadence, toCadence))
@@ -787,6 +828,124 @@ namespace Parsek.Logistics
             else
                 ParsekLog.Verbose(Tag, line);
             return true;
+        }
+
+        /// <summary>
+        /// The first stamp of a route whose cursors carry no clock (todo ROUTES-FINISH-1-0-6 C3,
+        /// review of PR #3323): a 1.0.5 save's cursors were counted on whatever clock its unit
+        /// ran then, and a two-station route now runs the destination station's period instead
+        /// (owner ruling Q5: existing routes take the new timing at once). Read verbatim on the
+        /// new clock, a cursor counted on a shorter one stalls the route for as many windows as
+        /// it is ahead, and one counted on a longer one is far behind and owes every window in
+        /// between. So every consumed cursor (the route's <see cref="Route.LastObservedLoopCycleIndex"/>
+        /// and each stop's <see cref="RouteStop.LastFiredCycleIndex"/>; -1 stays -1) is clamped
+        /// into <c>[newest - 1, newest]</c>, where <c>newest</c> is the newest cycle of
+        /// <paramref name="unit"/>'s clock whose dock (on a multi-stop route its FIRST window,
+        /// as the cursor seed reads it, so a clamp never splits a cycle) has passed at
+        /// <paramref name="currentUT"/>: the route owes at most the current window and then
+        /// delivers each later window once. A save already counted on this clock is inside that
+        /// range and keeps its cursors. When a clamp moves a cursor the window modulo anchor
+        /// resets too (it counted the same clock), and one Info line names it; otherwise one
+        /// Verbose line. The unit's clock is then stamped, so a correctly stamped route is never
+        /// clamped again. Nothing is stamped while the dock cycle is unknown (NaN UT, the
+        /// cold-load UT &lt;= 0, before the phase anchor): the next tick tries again. Returns
+        /// true when the clock was stamped.
+        /// </summary>
+        internal static bool ClampUnstampedCursorsToLoadClock(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (route == null || route.HasBackingClock || !IsStampableClock(unit))
+                return false;
+            if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
+                || !RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out _, out _))
+            {
+                ParsekLog.VerboseRateLimited(Tag, "cursor-clock-unknown-" + route.Id,
+                    $"Route cursor clock: route {ShortIdForLog(route)} no stamp and no dock cycle yet " +
+                    $"at ut={currentUT.ToString("R", IC)} (cadence={unit.CadenceSeconds.ToString("R", IC)} " +
+                    $"anchor={unit.PhaseAnchorUT.ToString("R", IC)}) - stamp deferred", 5.0);
+                return false;
+            }
+
+            long newest = NewestPassedCycleDockIndex(route, unit, currentUT, out bool inSpan);
+            long lo = Math.Max(-1L, newest - 1);
+            long hi = Math.Max(-1L, newest);
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            long prevAnchor = route.WindowAnchorCycleIndex;
+            int moved = 0;
+            if (inSpan)
+            {
+                route.LastObservedLoopCycleIndex = ClampCursor(route.LastObservedLoopCycleIndex, lo, hi, ref moved);
+                int stopCount = route.Stops?.Count ?? 0;
+                for (int i = 0; i < stopCount; i++)
+                {
+                    RouteStop s = route.Stops[i];
+                    if (s == null)
+                        continue;
+                    s.LastFiredCycleIndex = ClampCursor(s.LastFiredCycleIndex, lo, hi, ref moved);
+                }
+                if (moved > 0)
+                    route.WindowAnchorCycleIndex = -1;
+            }
+            StampCursorClock(route, unit);
+
+            string line =
+                $"Route cursor clock: route {ShortIdForLog(route)} cursors stamped with the unit's clock " +
+                $"cadence={unit.CadenceSeconds.ToString("R", IC)} anchor={unit.PhaseAnchorUT.ToString("R", IC)} " +
+                $"(no stamp: clamped into the current cycle) dockCycle={newest.ToString(IC)} " +
+                $"lastObserved {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"windowAnchor {prevAnchor.ToString(IC)}->{route.WindowAnchorCycleIndex.ToString(IC)} " +
+                $"stops={(route.Stops?.Count ?? 0).ToString(IC)} cursorsClamped={moved.ToString(IC)} " +
+                $"at ut={currentUT.ToString("R", IC)}";
+            if (moved > 0)
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.Verbose(Tag, line);
+            return true;
+        }
+
+        /// <summary>Clamps one consumed cursor into [lo, hi]; -1 (never fired) stays. Pure.</summary>
+        private static long ClampCursor(long cursor, long lo, long hi, ref int moved)
+        {
+            if (cursor < 0)
+                return cursor;
+            long clamped = cursor < lo ? lo : (cursor > hi ? hi : cursor);
+            if (clamped != cursor)
+                moved++;
+            return clamped;
+        }
+
+        /// <summary>
+        /// The newest cycle of <paramref name="unit"/>'s clock whose dock has passed at
+        /// <paramref name="ut"/>: the route's own dock on a single-stop route, the FIRST in-span
+        /// stop dock on a multi-stop one (a cycle is owed or consumed whole from its first
+        /// window). -1 before the first such dock, or when no dock lies in the span
+        /// (<paramref name="inSpan"/> false). Shared with <see cref="SeedPendingCursors"/>. Pure.
+        /// </summary>
+        internal static long NewestPassedCycleDockIndex(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double ut, out bool inSpan)
+        {
+            inSpan = false;
+            if (route == null)
+                return -1L;
+            if (route.Stops == null || route.Stops.Count <= 1)
+            {
+                if (!RouteLoopClock.IsDockUTInSpan(unit, route.RecordedDockUT))
+                    return -1L;
+                inSpan = true;
+                return RouteLoopClock.DockCycleIndexAt(unit, route.RecordedDockUT, ut);
+            }
+            double firstDockUT = double.PositiveInfinity;
+            for (int i = 0; i < route.Stops.Count; i++)
+            {
+                RouteStop s = route.Stops[i];
+                if (s != null && RouteLoopClock.IsDockUTInSpan(unit, s.RecordedDockUT)
+                    && s.RecordedDockUT < firstDockUT)
+                    firstDockUT = s.RecordedDockUT;
+            }
+            if (double.IsPositiveInfinity(firstDockUT))
+                return -1L;
+            inSpan = true;
+            return RouteLoopClock.DockCycleIndexAt(unit, firstDockUT, ut);
         }
 
         /// <summary>

@@ -136,8 +136,9 @@ namespace Parsek.Tests
         // Today: the tug's approach is anchored in-tree to Station A's piece all the way to the B
         // dock, so the extraction emits one period-only VesselOrbital on A; the lock finds A from
         // that section, then the foreign B dock makes it MultipleStations with no live read, and
-        // the extraction is left as it was. Plan step 1a flips this cell (route mode: Locked on B,
-        // dock-sourced, A anchors ignored).
+        // the extraction is left as it was. Step 1a keeps this cell as it is: it is the rule of
+        // every mission that is not a route (no focus). The route-mode flip (Locked on B,
+        // dock-sourced, A anchors ignored) is RouteFocus_StartStationAnchorsOnly_LockedOnTheDestinationDock.
         [Fact]
         public void Lsd5StartStationAnchorsOnly_MultipleStations_PeriodOnlyLockOnTheStartStation()
         {
@@ -187,8 +188,9 @@ namespace Parsek.Tests
         // The same flight with the tug's long approach section anchored to Station B instead (the
         // shape of a flight whose approach left A's range): two distinct foreign identities, the
         // extraction rejects the rendezvous, the lock falls to the B dock, reads it live, and
-        // refuses the dock-sourced constraint for the rejected rendezvous. Plan step 1a flips
-        // this cell (route mode: A ignored, Locked on B).
+        // refuses the dock-sourced constraint for the rejected rendezvous. Step 1a keeps this
+        // cell for a mission that is not a route; the route-mode flip (A ignored, Locked on B) is
+        // RouteFocus_AnchorsOnBothStations_StartStationIgnored_LockedOnTheDestination.
         [Fact]
         public void Lsd5AnchorsOnBothStations_UnsupportedRendezvous_DestinationReadButNotLocked()
         {
@@ -230,8 +232,10 @@ namespace Parsek.Tests
 
         // The tug's second visit to B (640.41 .. 958.55) ends at a dock with two parents (the tug
         // and B's own in-tree recording, since the first visit put B in the tree): FindForeignDocks
-        // drops it, so no lock or approach plan can find the destination dock today. Plan step 1a
-        // picks the Dock branch point by the stop's dock UT in route mode, same-tree or not.
+        // drops it, so no lock or approach plan can find the destination dock today. Step 1a keeps
+        // this cell for a mission that is not a route; in route mode the lock picks the Dock branch
+        // point by the stop's dock UT, same-tree or not
+        // (RouteFocus_DestinationDockedEarlierInTheTree_LockedAtTheDockFoundByUT).
         [Fact]
         public void DestinationDockedEarlierInTheTree_TwoParentDock_NotForeign()
         {
@@ -351,7 +355,8 @@ namespace Parsek.Tests
 
         // Today an anchor whose recording is not in the committed set rejects the whole
         // rendezvous inside the resolve loop, whichever order it comes in, before any test of
-        // which vessel it is. Plan step 1a: in route mode such an anchor is ignored and counted.
+        // which vessel it is. Step 1a keeps this for a mission that is not a route; in route mode
+        // such an anchor is ignored and counted (RouteFocus_AnchorThatFailsToResolve_SkippedAndCounted).
         [Fact]
         public void AnchorThatFailsToResolve_RejectsTheRendezvous_BeforeAnyIdentityTest()
         {
@@ -414,6 +419,692 @@ namespace Parsek.Tests
             Assert.Equal(Support.UnsupportedRendezvous, x.Support);
             Assert.Contains("not in the committed set", x.UnsupportedReason);
             Assert.Empty(VesselOrbitals(x));
+        }
+
+        // ==== Step 1a: route mode (the backing mission names its destination) ================
+
+        private static StationLockFocus FocusOnB(Loaded f, double dockUT)
+        {
+            BranchPoint bp = f.Tree.BranchPoints.Single(b => b.Type == BranchPointType.Dock
+                && Math.Abs(b.UT - dockUT) < 1e-3);
+            return new StationLockFocus { StationPid = StationBPid, StationGuid = bp.TargetVesselGuid, DockUT = dockUT };
+        }
+
+        private static ConstraintExtraction Extract(Loaded f,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, StationLockFocus focus)
+            => MissionPeriodicity.ExtractConstraints(null, windows, f.Committed, f.Source, focus);
+
+        private static void MoveStation(Loaded f, uint pid, double dSmaMeters)
+        {
+            StationLiveOrbit o = f.Source.Live[pid];
+            o.Elements.semiMajorAxis += dSmaMeters;
+            f.Source.Live[pid] = o;
+        }
+
+        // catches (C3, the `_1933` shape): a route whose recording holds only start-station
+        // anchors not locked to its destination. With the focus the A anchors are ignored (no
+        // constraint from them), the lock finds the B dock by the stop's dock UT, reads it live and
+        // adds a locked dock-sourced constraint on B whose phase reference is the dock.
+        [Fact]
+        public void RouteFocus_StartStationAnchorsOnly_LockedOnTheDestinationDock()
+        {
+            Loaded f = Load();
+            var windows = LegWindow(f, TugToB);
+            StationLockFocus focus = FocusOnB(f, FirstBDockUT);
+
+            ConstraintExtraction x = Extract(f, windows, focus);
+
+            Assert.True(x.RendezvousFocusApplied);
+            Assert.Equal(Support.Supported, x.Support);
+            Assert.Empty(VesselOrbitals(x));
+            Assert.True(x.RendezvousFocusIgnoredAnchors >= 1, "the A anchors were not counted");
+            Assert.Equal(0, x.RendezvousFocusUnresolvedAnchors);
+
+            StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, focus);
+            output.WriteLine("state=" + r.State + " reason=" + r.Reason + " miss=" + r.Match.MissDistanceMeters
+                + " speedFrom=" + r.Meeting.VelocitySource);
+
+            Assert.Equal(StationLockState.Locked, r.State);
+            Assert.True(r.RouteFocus);
+            Assert.True(r.DockSourced);
+            Assert.Equal(StationMeetingOrigin.DockBranchPoint, r.Candidate.Origin);
+            Assert.Equal(StationBPid, r.Candidate.StationPid);
+            Assert.Equal(FirstBDock, r.Candidate.BranchPointId);
+            Assert.True(r.LiveRead);
+            Assert.Equal(StationOrbitClass.Match, r.Match.Class);
+            Assert.Equal(0, r.IgnoredDockCount);
+            PhaseConstraint onB = Assert.Single(VesselOrbitals(x));
+            Assert.Equal(StationBPid, onB.AnchorVesselPid);
+            Assert.True(onB.StationLocked);
+            Assert.Equal(FirstBDockUT - x.UT0, onB.PhaseOffsetSeconds, 6);
+        }
+
+        // catches (C3, the `_1815` shape): anchors on both stations rejecting the rendezvous of a
+        // route. With the focus A's anchor is ignored, B's emits the constraint, and the lock
+        // meets B on the approach section anchored foreign to B that reaches the 633.95 dock.
+        [Fact]
+        public void RouteFocus_AnchorsOnBothStations_StartStationIgnored_LockedOnTheDestination()
+        {
+            Loaded f = Load();
+            Recording tug = f.Committed[IndexOf(f, TugToB)];
+            int last = tug.TrackSections.FindLastIndex(s => s.referenceFrame == ReferenceFrame.Relative);
+            TrackSection approach = tug.TrackSections[last];
+            approach.anchorRecordingId = null;
+            approach.anchorVesselId = StationBPid;
+            tug.TrackSections[last] = approach;
+            var windows = LegWindow(f, TugToB);
+            StationLockFocus focus = FocusOnB(f, FirstBDockUT);
+
+            ConstraintExtraction x = Extract(f, windows, focus);
+
+            Assert.Equal(Support.Supported, x.Support);
+            Assert.True(x.RendezvousFocusIgnoredAnchors >= 1);
+            Assert.Equal(StationBPid, Assert.Single(VesselOrbitals(x)).AnchorVesselPid);
+
+            StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, focus);
+            output.WriteLine("state=" + r.State + " origin=" + r.Candidate.Origin + " ut=" + r.Candidate.UT
+                + " reason=" + r.Reason);
+
+            // The focus meets B on the approach run that reaches the B dock (the run rule of the
+            // approach plan), reads it live, and names the dock. The relabelled section's frames
+            // are still the A-relative offsets the recorder wrote, so the live class depends on
+            // geometry the relabel does not carry: the cell pins the decision, not the class (the
+            // fixture's own dock-sourced lock is Locked, the cell above).
+            Assert.True(r.RouteFocus);
+            Assert.Equal(StationMeetingOrigin.RelativeSection, r.Candidate.Origin);
+            Assert.Equal(approach.startUT, r.Candidate.UT, 6);
+            Assert.Equal(StationBPid, r.Candidate.StationPid);
+            Assert.Equal(FirstBDock, r.Candidate.BranchPointId);
+            Assert.True(r.LiveRead);
+            Assert.Contains(r.State, new[] { StationLockState.Locked, StationLockState.NotMatched });
+            PhaseConstraint onB = Assert.Single(VesselOrbitals(x));
+            Assert.Equal(StationBPid, onB.AnchorVesselPid);
+            Assert.Equal(r.State == StationLockState.Locked, onB.StationLocked);
+        }
+
+        // catches (review P1): an in-tree destination dock invisible to a route's lock. The second
+        // B visit ends at a two-parent dock; the focus finds it by the dock UT, reads the station's
+        // velocity from the docked stack or B's own in-tree recording, and moves the emitted
+        // constraint's phase reference from the first anchored instant (640.43) to the dock.
+        [Fact]
+        public void RouteFocus_DestinationDockedEarlierInTheTree_LockedAtTheDockFoundByUT()
+        {
+            Loaded f = Load();
+            var windows = LegWindow(f, TugBackToB);
+            BranchPoint second = f.Tree.BranchPoints.Single(b => b.Id == SecondBDock);
+            string stationPiece = second.ParentRecordingIds.Single(id => id != TugBackToB);
+            StationLockFocus focus = FocusOnB(f, SecondBDockUT);
+
+            ConstraintExtraction x = Extract(f, windows, focus);
+            PhaseConstraint before = Assert.Single(VesselOrbitals(x));
+            Assert.InRange(before.PhaseOffsetSeconds + x.UT0, 640.42, 640.44);
+
+            StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, focus);
+            output.WriteLine("state=" + r.State + " miss=" + r.Match.MissDistanceMeters + " speedFrom="
+                + r.Meeting.VelocitySource + " stationRec=" + r.Candidate.StationRecording?.RecordingId);
+
+            Assert.Equal(StationLockState.Locked, r.State);
+            Assert.True(r.DockSourced);
+            Assert.Equal(StationMeetingOrigin.DockBranchPoint, r.Candidate.Origin);
+            Assert.Equal(SecondBDock, r.Candidate.BranchPointId);
+            Assert.Equal(SecondBDockUT, r.Candidate.UT, 6);
+            Assert.Equal(TugBackToB, r.Candidate.Carrier.RecordingId);
+            Assert.Equal(stationPiece, r.Candidate.StationRecording?.RecordingId);
+            Assert.True(r.Meeting.HasVelocity, "no station velocity at the in-tree dock");
+            Assert.Equal(StationOrbitClass.Match, r.Match.Class);
+            PhaseConstraint after = Assert.Single(VesselOrbitals(x));
+            Assert.True(after.StationLocked);
+            Assert.Equal(SecondBDockUT - x.UT0, after.PhaseOffsetSeconds, 6);
+        }
+
+        // catches: a route that visits one station twice meeting it at the first dock with it. The
+        // dock UT the route names chooses the visit, over the whole run's windows.
+        [Fact]
+        public void RouteFocus_StationVisitedTwice_TheDockUTChoosesTheVisit()
+        {
+            Loaded f = Load();
+            int a = IndexOf(f, TugToB), b = IndexOf(f, TugBackToB);
+            var both = D.Windows(
+                (a, f.Committed[a].StartUT, f.Committed[a].EndUT),
+                (b, f.Committed[b].StartUT, f.Committed[b].EndUT));
+
+            foreach (var want in new[] { (FirstBDockUT, FirstBDock), (SecondBDockUT, SecondBDock) })
+            {
+                StationLockFocus focus = FocusOnB(f, want.Item1);
+                Assert.True(StationMeetingDiagnostic.TryFindFocusedStation(
+                    f.Tree, both, f.Committed, focus, out StationMeetingCandidate c, out StationMeetingCandidate dock,
+                    out int ignored, out string reason), reason);
+                Assert.Equal(want.Item2, dock.BranchPointId);
+                Assert.Equal(want.Item2, c.BranchPointId);
+                Assert.Equal(0, ignored);
+
+                ConstraintExtraction x = Extract(f, both, focus);
+                StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, both, f.Committed, f.Source, f.Source, focus);
+                Assert.Equal(StationLockState.Locked, r.State);
+                Assert.Equal(want.Item2, r.Candidate.BranchPointId);
+                Assert.Equal(want.Item1 - x.UT0, Assert.Single(VesselOrbitals(x)).PhaseOffsetSeconds, 6);
+            }
+
+            // A dock UT more than a second from every dock finds none: no station, no reading.
+            StationLockFocus off = FocusOnB(f, FirstBDockUT);
+            off.DockUT = FirstBDockUT + 2.0;
+            ConstraintExtraction xo = Extract(f, both, off);
+            StationLockResult ro = StationPhaseLock.Apply(ref xo, f.Tree, both, f.Committed, f.Source, f.Source, off);
+            Assert.Equal(StationLockState.NoStation, ro.State);
+            Assert.False(ro.HaveCandidate);
+            Assert.Contains("route destination dock not in the windows", ro.Reason);
+        }
+
+        // catches (review P1, the single-parent form): the same-tree claim hiding the dock from a
+        // route; the focus finds it and reads the station from the claimed recording.
+        [Fact]
+        public void RouteFocus_ClaimedSingleParentDock_FoundByUT()
+        {
+            RecordingTree tree = D.DockTree(D.StationElements(), out List<Recording> committed);
+            Recording s = D.Leg("s", D.StationPid, 50.0, 150.0, D.StationGuid);
+            s.ChainId = "S";
+            tree.Recordings["s"] = s;
+            committed.Add(s);
+            var windows = D.Windows((0, 100.0, D.DockUT));
+            var focus = new StationLockFocus { StationPid = D.StationPid, StationGuid = D.StationGuid, DockUT = D.DockUT };
+            ConstraintExtraction x = new ConstraintExtraction
+            {
+                Constraints = new List<PhaseConstraint>(),
+                Support = Support.Supported,
+                LaunchBodyName = "Kerbin",
+                UT0 = 100.0,
+            };
+            var src = new D.StationBodies { Station = D.LiveStation(D.StationElements()) };
+
+            StationLockResult r = StationPhaseLock.Apply(ref x, tree, windows, committed, src, src, focus);
+
+            Assert.Equal(StationLockState.Locked, r.State);
+            Assert.Equal("bp1", r.Candidate.BranchPointId);
+            Assert.Equal("s", r.Candidate.StationRecording?.RecordingId);
+            Assert.Equal(1, src.StationReads);
+            PhaseConstraint c = Assert.Single(x.Constraints);
+            Assert.Equal(D.DockUT - 100.0, c.PhaseOffsetSeconds, 6);
+        }
+
+        // catches (review P2): an anchor that does not resolve rejecting a route's rendezvous. With
+        // the focus it is skipped and counted, whichever order it comes in; an anchor of another
+        // vessel is ignored; a focus on another vessel leaves no foreign anchor.
+        [Fact]
+        public void RouteFocus_AnchorThatFailsToResolve_SkippedAndCounted()
+        {
+            var focus = new StationLockFocus { StationPid = StationBPid, DockUT = 400.0 };
+            MissionPeriodicity.VesselOrbitalClassification Run(
+                Dictionary<string, MissionPeriodicity.VesselAnchorInfo> anchors, StationLockFocus fo,
+                out MissionPeriodicity.RendezvousFocusTally tally, out PhaseConstraint c)
+                => MissionPeriodicity.ClassifyVesselOrbitalConstraint(
+                    anchors, "Kerbin", 100.0, 111, null, new OneStationBodies(), new List<Recording>(),
+                    new List<PhaseConstraint>(), fo, out c, out _, out _, out tally);
+
+            foreach (bool unresolvedFirst in new[] { false, true })
+            {
+                var anchors = new Dictionary<string, MissionPeriodicity.VesselAnchorInfo>();
+                if (unresolvedFirst) anchors["o:tug|rec:gone"] = Unresolvable(200.0);
+                anchors["o:tug|pid:b"] = ForeignB(300.0);
+                if (!unresolvedFirst) anchors["o:tug|rec:gone"] = Unresolvable(200.0);
+                Assert.Equal(MissionPeriodicity.VesselOrbitalClassification.Emitted,
+                    Run(anchors, focus, out var tally, out PhaseConstraint c));
+                Assert.Equal(1, tally.Unresolved);
+                Assert.Equal(0, tally.Ignored);
+                Assert.Equal(StationBPid, c.AnchorVesselPid);
+                Assert.Equal(200.0, c.PhaseOffsetSeconds, 6);
+            }
+
+            var withA = new Dictionary<string, MissionPeriodicity.VesselAnchorInfo>
+            {
+                ["o:tug|pid:a"] = new MissionPeriodicity.VesselAnchorInfo
+                {
+                    SectionPid = StationAPid, EarliestUT = 150.0, OwnerPid = 111, OwnerRecordingId = "tug",
+                },
+                ["o:tug|pid:b"] = ForeignB(300.0),
+                ["o:p|pid:self"] = new MissionPeriodicity.VesselAnchorInfo
+                {
+                    SectionPid = 111, EarliestUT = 250.0, OwnerPid = 0, OwnerRecordingId = "p",
+                },
+            };
+            Assert.Equal(MissionPeriodicity.VesselOrbitalClassification.Emitted, Run(withA, focus, out var t2, out PhaseConstraint c2));
+            Assert.Equal(1, t2.Ignored);
+            Assert.Equal(1, t2.Unresolved);
+            Assert.Equal(new[] { StationAPid.ToString() }, t2.IgnoredPids);
+            Assert.Equal(300.0 - 100.0, c2.PhaseOffsetSeconds, 6);
+
+            var onA = new StationLockFocus { StationPid = StationAPid + 7, DockUT = 400.0 };
+            Assert.Equal(MissionPeriodicity.VesselOrbitalClassification.NoForeignAnchor,
+                Run(withA, onA, out var t3, out _));
+            Assert.Equal(2, t3.Ignored);
+        }
+
+        // catches (review P2 through the extraction): the route with an unresolvable anchor stays
+        // Supported with its destination constraint.
+        [Fact]
+        public void RouteFocus_AnchorThatFailsToResolve_ThroughTheExtraction_Supported()
+        {
+            Loaded f = Load();
+            Recording tug = f.Committed[IndexOf(f, TugToB)];
+            int firstRel = tug.TrackSections.FindIndex(t => t.referenceFrame == ReferenceFrame.Relative);
+            for (int i = 0; i < tug.TrackSections.Count; i++)
+            {
+                TrackSection s = tug.TrackSections[i];
+                if (s.referenceFrame != ReferenceFrame.Relative)
+                    continue;
+                s.anchorRecordingId = i == firstRel ? "gone-recording" : null;
+                s.anchorVesselId = s.anchorRecordingId == null ? StationBPid : 0u;
+                tug.TrackSections[i] = s;
+            }
+            var windows = LegWindow(f, TugToB);
+
+            ConstraintExtraction x = Extract(f, windows, FocusOnB(f, FirstBDockUT));
+
+            Assert.Equal(Support.Supported, x.Support);
+            Assert.Equal(1, x.RendezvousFocusUnresolvedAnchors);
+            Assert.Equal(0, x.RendezvousFocusIgnoredAnchors);
+            Assert.Equal(StationBPid, Assert.Single(VesselOrbitals(x)).AnchorVesselPid);
+        }
+
+        // ---- The reading and the hold -----------------------------------------------------
+
+        private static Parsek.Logistics.Route TwoStationRoute()
+        {
+            return new Parsek.Logistics.Route
+            {
+                Id = "route-ab", Name = "A to B", Status = Parsek.Logistics.RouteStatus.Active,
+                Origin = new RouteEndpoint { VesselPersistentId = StationAPid },
+                BackingMissionTreeId = TreeId,
+                RecordedOriginUndockUT = 471.57,
+                RecordedDockUT = FirstBDockUT,
+                Stops = new List<Parsek.Logistics.RouteStop>
+                {
+                    new Parsek.Logistics.RouteStop { Endpoint = new RouteEndpoint { VesselPersistentId = StationBPid } },
+                },
+            };
+        }
+
+        // catches (C3 hold): a moved destination not holding a two-station route. Today (no focus)
+        // the `_1933` reading names the START station with no live read, so a moved B never holds
+        // the route; with the route's backing mission (its destination named by BuildMission) the
+        // reading names B with a live read, a moved B holds the route at stop 0, and B back
+        // releases it. A moved A still holds it first, through the origin reading.
+        [Fact]
+        public void RouteFocus_DestinationMoved_ReadingNotMatched_RouteHoldsOnTheDestinationStop()
+        {
+            StationLoopCancel.ResetForTesting();
+            try
+            {
+                Loaded f = Load();
+                var windows = LegWindow(f, TugToB);
+                Parsek.Logistics.Route route = TwoStationRoute();
+                Mission mission = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
+                StationLockFocus focus = StationPhaseLock.RouteFocusFor(mission);
+                Assert.True(focus.IsSet);
+                Assert.Equal(StationBPid, focus.StationPid);
+                Assert.Equal(FirstBDockUT, focus.DockUT);
+                Assert.Equal(StationAPid, mission.RouteOriginStationPid);
+                string mid = mission.Id;
+
+                StationLockResult Read(StationLockFocus fo)
+                {
+                    ConstraintExtraction x = Extract(f, windows, fo);
+                    StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, fo);
+                    StationLoopCancel.Observe(mission, r, f.Committed);
+                    return r;
+                }
+
+                // Today's rule (no focus), B moved: the reading names A and the route runs.
+                MoveStation(f, StationBPid, 5000.0);
+                StationLockResult today = Read(StationLockFocus.None);
+                Assert.Equal(StationLockState.MultipleStations, today.State);
+                Assert.True(StationLoopCancel.TryGetRouteBackingReading(mid, out StationLoopReading r0));
+                Assert.Equal(StationAPid, r0.StationPid);
+                Assert.False(r0.NotMatched);
+                Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
+
+                // Route mode, B moved: the reading names B, not matched; the route holds at stop 0.
+                StationLockResult moved = Read(focus);
+                Assert.Equal(StationLockState.NotMatched, moved.State);
+                Assert.True(StationLoopCancel.TryGetRouteBackingReading(mid, out StationLoopReading r1));
+                Assert.Equal(StationBPid, r1.StationPid);
+                Assert.True(r1.NotMatched);
+                Assert.Equal(StationOrbitClass.Moved, r1.Class);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string detail, out int stop, out _));
+                Assert.Equal(0, stop);
+                Assert.StartsWith("stop-0-endpoint-station-off-orbit:Moved", detail);
+
+                // B back: matched, the route runs.
+                MoveStation(f, StationBPid, -5000.0);
+                Assert.Equal(StationLockState.Locked, Read(focus).State);
+                Assert.True(StationLoopCancel.TryGetRouteBackingReading(mid, out StationLoopReading r2));
+                Assert.False(r2.NotMatched);
+                Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
+
+                // A moved: the origin reading holds the route first, the destination unchanged.
+                MoveStation(f, StationAPid, 5000.0);
+                StationLockResult origin = StationOriginLock.Read(mission, f.Tree, f.Source);
+                StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
+                Assert.Equal(StationLockState.NotMatched, origin.State);
+                Assert.Equal(StationLockState.Locked, Read(focus).State);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string originDetail, out int originStop, out _));
+                Assert.Equal(-1, originStop);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.IsOriginStationHold(originDetail));
+            }
+            finally
+            {
+                StationLoopCancel.ResetForTesting();
+            }
+        }
+
+        // catches (lock plan R-4): a route A to B to C timed to its LAST station. The launch is
+        // timed by the first leg (the open Q1's recommended answer, each leg on its own), so the
+        // backing mission's destination is B (stop 0, its dock UT) and C is not focused. A moved
+        // B holds the route at stop 0 and B back releases it; a moved A holds it first through
+        // the origin reading; a not-matched reading that names C maps to C's stop 1. C itself
+        // has no reading of its own until lock plan step 6 (one reading per station), so this
+        // cell pins the stations that hold today.
+        [Fact]
+        public void RouteFocus_ThreeStations_TimedToTheFirstLegStation_StationsStillHold()
+        {
+            const uint StationCPid = 2710519999u;
+            StationLoopCancel.ResetForTesting();
+            try
+            {
+                Loaded f = Load();
+                var windows = LegWindow(f, TugToB);
+                Parsek.Logistics.Route route = TwoStationRoute();
+                route.Id = "route-abc";
+                route.Name = "A to B to C";
+                route.Stops = new List<Parsek.Logistics.RouteStop>
+                {
+                    new Parsek.Logistics.RouteStop
+                    {
+                        Endpoint = new RouteEndpoint { VesselPersistentId = StationBPid },
+                        RecordedDockUT = FirstBDockUT,
+                    },
+                    new Parsek.Logistics.RouteStop
+                    {
+                        Endpoint = new RouteEndpoint { VesselPersistentId = StationCPid },
+                        RecordedDockUT = 900.0,
+                    },
+                };
+
+                Assert.Equal(0, Parsek.Logistics.RouteBackingMission.ChooseDestinationStopIndex(route));
+                Mission mission = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
+                Assert.Equal(StationBPid, mission.RouteDestinationStationPid);
+                Assert.Equal(FirstBDockUT, mission.RouteDestinationDockUT);
+                StationLockFocus focus = StationPhaseLock.RouteFocusFor(mission);
+                Assert.True(focus.IsSet);
+                Assert.Equal(StationBPid, focus.StationPid);
+                string mid = mission.Id;
+
+                StationLockResult Read()
+                {
+                    ConstraintExtraction x = Extract(f, windows, focus);
+                    StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, focus);
+                    StationLoopCancel.Observe(mission, r, f.Committed);
+                    return r;
+                }
+
+                Assert.Equal(StationLockState.Locked, Read().State);
+                Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
+
+                MoveStation(f, StationBPid, 5000.0);
+                Assert.Equal(StationLockState.NotMatched, Read().State);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string detail, out int stop, out _));
+                Assert.Equal(0, stop);
+                Assert.StartsWith("stop-0-endpoint-station-off-orbit:Moved", detail);
+
+                MoveStation(f, StationBPid, -5000.0);
+                Assert.Equal(StationLockState.Locked, Read().State);
+                Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
+
+                MoveStation(f, StationAPid, 5000.0);
+                StationLockResult origin = StationOriginLock.Read(mission, f.Tree, f.Source);
+                StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
+                Assert.Equal(StationLockState.NotMatched, origin.State);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string originDetail, out int originStop, out _));
+                Assert.Equal(-1, originStop);
+                Assert.True(Parsek.Logistics.RouteStationOrbitGate.IsOriginStationHold(originDetail));
+
+                Assert.Equal(1, Parsek.Logistics.RouteStationOrbitGate.FindHeldStop(route, StationCPid, null));
+            }
+            finally
+            {
+                StationLoopCancel.ResetForTesting();
+            }
+        }
+
+        // ---- A cross-parent route keeps today's extraction and lock ------------------------
+
+        private const uint KerbinStationPid = 5151u;
+        private const uint DunaStationPid = 6262u;
+        private const double DunaDockUT = 2200.0;
+
+        // Kerbin and Duna around the Sun (Duna is not a child of Kerbin), the Kerbin station in
+        // a closed Kerbin orbit, the Duna station in a closed Duna orbit, and no live station
+        // geometry (a read finds no vessel).
+        private sealed class CrossParentBodies : IBodyInfo, IStationGeometrySource
+        {
+            public double RotationPeriod(string b) => b == "Kerbin" ? 21549.425 : b == "Duna" ? 65517.86 : double.NaN;
+            public double OrbitPeriod(string b) => b == "Kerbin" ? 9203544.6 : b == "Duna" ? 17315400.0 : double.NaN;
+            public string ReferenceBodyName(string b) => b == "Kerbin" || b == "Duna" ? "Sun" : null;
+            public double SoiRadius(string b) => b == "Kerbin" ? 84159286.0 : b == "Duna" ? 47921949.0 : double.NaN;
+            public double OrbitalVelocity(string b) => b == "Kerbin" ? 9284.5 : b == "Duna" ? 7915.0 : double.NaN;
+            public double GravParameter(string b) => b == "Kerbin" ? StationMeetingPointTests.KerbinMu : double.NaN;
+            public double Radius(string b) => StationMeetingPointTests.KerbinRadius;
+
+            public bool TryGetVesselOrbit(uint pid, string g, out double p, out string body)
+            {
+                p = pid == KerbinStationPid ? 2000.0 : pid == DunaStationPid ? 3000.0 : double.NaN;
+                body = pid == KerbinStationPid ? "Kerbin" : pid == DunaStationPid ? "Duna" : null;
+                return body != null;
+            }
+
+            public TrajectoryMath.BoundaryFrame.BodyRotation? BodyRotationOf(string bodyName) => StationMeetingPointTests.Bodies(bodyName);
+            public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid) => default(StationLiveOrbit);
+        }
+
+        private static Recording CrossParentLeg(string id, double start, double end, string body,
+            SegmentEnvironment env, ReferenceFrame frame)
+        {
+            var rec = new Recording
+            {
+                RecordingId = id, VesselName = "Tug", IsDebris = false, ChainId = "C",
+                ExplicitStartUT = start, ExplicitEndUT = end, StartBodyName = body, SegmentBodyName = body,
+            };
+            var seg = new OrbitSegment { startUT = start, endUT = end, bodyName = body, semiMajorAxis = 700000 };
+            if (frame == ReferenceFrame.OrbitalCheckpoint)
+                rec.OrbitSegments.Add(seg);
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = env, referenceFrame = frame,
+                source = frame == ReferenceFrame.OrbitalCheckpoint ? TrackSectionSource.Checkpoint : TrackSectionSource.Active,
+                startUT = start, endUT = end,
+                frames = frame == ReferenceFrame.OrbitalCheckpoint
+                    ? new List<TrajectoryPoint>()
+                    : new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = start, bodyName = body, rotation = UnityEngine.Quaternion.identity },
+                        new TrajectoryPoint { ut = end, bodyName = body, rotation = UnityEngine.Quaternion.identity },
+                    },
+                checkpoints = frame == ReferenceFrame.OrbitalCheckpoint
+                    ? new List<OrbitSegment> { seg }
+                    : new List<OrbitSegment>(),
+            });
+            return rec;
+        }
+
+        // A two-station route from a Kerbin station to a Duna station (the `_1933` shape across
+        // parents): the tug's Kerbin leg is anchored to the Kerbin station only (it undocks from
+        // it), the transfer reaches Duna, and the Duna leg docks with the Duna station at 2200,
+        // which no recording of the tree claims (the merged child carries the station's pid).
+        private static RecordingTree CrossParentRouteTree(out List<Recording> committed)
+        {
+            Recording ascent = CrossParentLeg("s", 1000, 1100, "Kerbin", SegmentEnvironment.Atmospheric, ReferenceFrame.Absolute);
+            Recording kerbin = CrossParentLeg("o", 1100, 1600, "Kerbin", SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint);
+            kerbin.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Relative,
+                source = TrackSectionSource.Active, startUT = 1150, endUT = 1250, anchorVesselId = KerbinStationPid,
+                frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment>(),
+            });
+            Recording duna = CrossParentLeg("a", 1600, DunaDockUT, "Duna", SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint);
+            Recording docked = CrossParentLeg("b", DunaDockUT, 2300, "Duna", SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint);
+            docked.ChainId = null;
+            docked.VesselPersistentId = DunaStationPid;
+            ascent.ChainIndex = 0;
+            kerbin.ChainIndex = 1;
+            duna.ChainIndex = 2;
+            var tree = new RecordingTree { Id = "t-cross-parent", RootRecordingId = "s" };
+            foreach (Recording r in new[] { ascent, kerbin, duna, docked })
+                tree.Recordings[r.RecordingId] = r;
+            tree.BranchPoints.Add(D.Dock("bp-duna", "a", "b", DunaDockUT, DunaStationPid));
+            committed = new List<Recording> { ascent, kerbin, duna, docked };
+            return tree;
+        }
+
+        private static string DescribeExtraction(ConstraintExtraction x)
+            => "support=" + x.Support + " reason=" + (x.UnsupportedReason ?? "-")
+                + " applied=" + x.RendezvousFocusApplied
+                + " ignored=" + x.RendezvousFocusIgnoredAnchors + " unresolved=" + x.RendezvousFocusUnresolvedAnchors
+                + " constraints=[" + string.Join("; ", x.Constraints.Select(c => c.Kind + "(" + c.BodyName + ")"
+                    + " P=" + c.PeriodSeconds.ToString("R") + " off=" + c.PhaseOffsetSeconds.ToString("R")
+                    + " pid=" + c.AnchorVesselPid + " parent=" + c.RelativeToParent)) + "]";
+
+        // catches (review of C3 step 1a): the destination focus reaching a cross-parent route. The
+        // re-aim arrival hold owns a mission whose orbit body is not a child of the launch body,
+        // so its extraction stays today's: the focus is not applied, the start station's anchor
+        // still emits its constraint (no anchor ignored), and the extraction is the one built with
+        // no focus.
+        [Fact]
+        public void RouteFocus_CrossParentDestination_ExtractionKeepsTodaysRules()
+        {
+            RecordingTree tree = CrossParentRouteTree(out List<Recording> committed);
+            var structure = MissionStructureBuilder.Build(tree);
+            var view = MissionThroughLineBuilder.Build(structure);
+            var compRoots = MissionCompositionBuilder.Build(structure);
+            var bodies = new CrossParentBodies();
+            var focus = new StationLockFocus { StationPid = DunaStationPid, DockUT = DunaDockUT };
+
+            ConstraintExtraction focused = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
+                view, compRoots, committed, new HashSet<string>(), bodies, -1.0, focus);
+            ConstraintExtraction plain = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
+                view, compRoots, committed, new HashSet<string>(), bodies, -1.0, StationLockFocus.None);
+            output.WriteLine("focused: " + DescribeExtraction(focused));
+            output.WriteLine("plain:   " + DescribeExtraction(plain));
+
+            Assert.Equal(Support.UnsupportedCrossParent, plain.Support);
+            Assert.False(focused.RendezvousFocusApplied);
+            Assert.Equal(0, focused.RendezvousFocusIgnoredAnchors);
+            Assert.Equal(KerbinStationPid, Assert.Single(VesselOrbitals(focused)).AnchorVesselPid);
+            Assert.Equal(DescribeExtraction(plain), DescribeExtraction(focused));
+        }
+
+        // catches (review of C3 step 1a): a cross-parent route's lock focused on its destination
+        // while its extraction is not. Through the builder, a route backing mission (id suffix
+        // `-backing`) naming the Duna station keeps today's lock: it meets the start station on
+        // its anchored section (MultipleStations with the foreign Duna dock), so the route
+        // reading names the start station, and the decision line says the focus was not applied.
+        [Fact]
+        public void RouteFocus_CrossParentDestination_BuilderLockUnfocused()
+        {
+            var lines = new List<string>();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.ResetRateLimitsForTesting();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            StationLoopCancel.ResetForTesting();
+            try
+            {
+                RecordingTree tree = CrossParentRouteTree(out List<Recording> committed);
+                var mission = new Mission("route-duna" + StationLoopCancel.RouteBackingIdSuffix, tree.Id, "Kerbin to Duna")
+                {
+                    LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 1000.0,
+                    RouteDestinationStationPid = DunaStationPid, RouteDestinationDockUT = DunaDockUT,
+                };
+                Assert.True(StationPhaseLock.RouteFocusFor(mission).IsSet);
+
+                MissionLoopUnitBuilder.Build(new List<Mission> { mission }, new[] { tree }, committed, 30.0,
+                    new CrossParentBodies());
+                foreach (string l in lines.Where(l => l.Contains("Route destination lock")))
+                    output.WriteLine(l);
+
+                Assert.True(StationLoopCancel.TryGetRouteBackingReading(mission.Id, out StationLoopReading reading));
+                Assert.Equal(KerbinStationPid, reading.StationPid);
+                string decision = Assert.Single(lines, l => l.Contains("Route destination lock:"));
+                Assert.Contains("(not applied: cross-parent", decision);
+                Assert.Contains("lock=MultipleStations", decision);
+            }
+            finally
+            {
+                StationLoopCancel.ResetForTesting();
+                ParsekLog.ResetTestOverrides();
+                ParsekLog.SuppressLogging = true;
+                MissionLoopUnitBuilder.SuppressLogging = true;
+            }
+        }
+
+        // ---- Which missions are focused ---------------------------------------------------
+
+        // catches: the focus reaching a mission that is not a route's backing mission, or a route
+        // mission without a finite dock UT, and the signature not naming a route's destination.
+        [Fact]
+        public void Focus_OnlyARouteBackingMissionWithADestination()
+        {
+            Parsek.Logistics.Route route = TwoStationRoute();
+            Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
+            Assert.True(StationPhaseLock.RouteFocusFor(backing).IsSet);
+
+            Mission player = new Mission("m1", TreeId, "Loopy")
+            {
+                RouteDestinationStationPid = StationBPid,
+                RouteDestinationDockUT = FirstBDockUT,
+            };
+            Assert.False(StationPhaseLock.RouteFocusFor(player).IsSet);
+
+            Mission noDock = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
+            noDock.RouteDestinationDockUT = double.NaN;
+            Assert.False(StationPhaseLock.RouteFocusFor(noDock).IsSet);
+            Assert.False(StationPhaseLock.RouteFocusFor(null).IsSet);
+        }
+
+        // catches: a looped mission that is not a route changing at all. The whole fixture tree
+        // looped as a player mission builds the same unit and signature with or without
+        // destination fields (they are read only on a route's backing mission), and the route's
+        // backing mission signature names its destination.
+        [Fact]
+        public void PlayerMission_DestinationFieldsIgnored_UnitAndSignatureUnchanged()
+        {
+            Loaded f = Load();
+            var trees = new[] { f.Tree };
+            Mission Plain() => new Mission("m1", TreeId, "Loopy")
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 1000.0,
+            };
+            Mission withFields = Plain();
+            withFields.RouteDestinationStationPid = StationBPid;
+            withFields.RouteDestinationDockUT = FirstBDockUT;
+
+            string Describe(GhostPlaybackLogic.LoopUnitSet set) => string.Join(";", set.UnitsByOwner.Values.Select(u =>
+                u.OwnerIndex + ":" + u.SpanStartUT.ToString("R") + "-" + u.SpanEndUT.ToString("R") + "/"
+                + u.CadenceSeconds.ToString("R") + "@" + u.PhaseAnchorUT.ToString("R") + " sched="
+                + (u.RelaunchSchedule != null) + " plan=" + (u.StationApproach != null)));
+
+            string plain = Describe(MissionLoopUnitBuilder.Build(new List<Mission> { Plain() }, trees, f.Committed, 30.0, f.Source));
+            StationLockMemo.ResetForTesting();
+            string fields = Describe(MissionLoopUnitBuilder.Build(new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
+            output.WriteLine(plain);
+            Assert.Equal(plain, fields);
+            Assert.Equal(
+                MissionLoopUnitBuilder.BuildSignature(new List<Mission> { Plain() }, trees, f.Committed, 30.0, f.Source),
+                MissionLoopUnitBuilder.BuildSignature(new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
+            Assert.DoesNotContain("RD:", MissionLoopUnitBuilder.BuildSignature(
+                new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
+
+            Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(TwoStationRoute(), 1000.0);
+            Assert.Contains("RD:" + StationBPid + "@", MissionLoopUnitBuilder.BuildSignature(
+                new List<Mission> { backing }, trees, f.Committed, 30.0, f.Source));
         }
 
         // ---- A lone orbit-start constraint builds no relaunch schedule ---------------------

@@ -341,6 +341,9 @@ namespace Parsek.Tests.Logistics
             var route = BuildReaimRoute(
                 cadenceMultiplier: 2, lastObserved: 0, windowAnchor: 0,
                 markerEngaged: true, completedCycles: 1);
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildReaimUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildReaimUnit());
             InstallRealPathRowEmitter();
@@ -435,8 +438,12 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(2, Delivered().Count); // the window DID fire
             Assert.True(route.ReaimWindowBasisEngaged);
+            // The flat cursor is first carried onto the synodic clock (3999 -> 399, the cursor
+            // clock conversion), then the Engage re-baseline owes exactly the current window.
+            Assert.Contains(logLines, l => l.Contains("Route cursor clock:")
+                && l.Contains("lastObserved 3999->399"));
             Assert.Contains(logLines, l => l.Contains("ENGAGED")
-                && l.Contains("3999->400") && l.Contains("window space"));
+                && l.Contains("399->400") && l.Contains("window space"));
             Assert.Equal(401L, route.LastObservedLoopCycleIndex);
             Assert.Equal(401L, route.WindowAnchorCycleIndex); // re-anchored at the fire
         }
@@ -619,6 +626,9 @@ namespace Parsek.Tests.Logistics
                 },
             };
             route.RecordedDockUT = 1200.0; // route-level pair keys the LAST dock
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildReaimUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildReaimUnit());
             InstallRealPathRowEmitter();
@@ -681,6 +691,9 @@ namespace Parsek.Tests.Logistics
                 },
             };
             route.RecordedDockUT = 1200.0; // route-level pair keys the LAST dock
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildReaimUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildReaimUnit());
             InstallRealPathRowEmitter();

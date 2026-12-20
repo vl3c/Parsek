@@ -471,6 +471,9 @@ namespace Parsek.Tests.Logistics
                 lastObservedLoopCycleIndex: 0, stop0LastFired: 0, stop1LastFired: 0);
             route.CompletedCycles = 1;
             RouteStore.AddRoute(route);
+            // Saved by this build: the cursors carry their clock (a stampless route is an
+            // older save and is clamped into the current cycle).
+            RouteOrchestrator.StampCursorClock(route, BuildUnit());
             InstallUnitResolver(BuildUnit()); // span 400, anchor 1000
             InstallRealPathRowEmitter();
             var env = new EligibleEnv();
@@ -507,6 +510,9 @@ namespace Parsek.Tests.Logistics
                 lastObservedLoopCycleIndex: 0, stop0LastFired: 0, stop1LastFired: 0);
             route.CompletedCycles = 1;
             RouteStore.AddRoute(route);
+            // Saved by this build: the cursors carry their clock (a stampless route is an
+            // older save and is clamped into the current cycle).
+            RouteOrchestrator.StampCursorClock(route, BuildUnit());
             InstallUnitResolver(BuildUnit());
             InstallRealPathRowEmitter();
             var env = new EligibleEnv();
