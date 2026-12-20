@@ -56,6 +56,17 @@ namespace Parsek
 
         private GUIStyle ghostLabelStyle;
 
+        // Chains whose map stand-in waits for the vessel to exist (todo
+        // CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN): filled by FilterAndGhostChains, emptied by
+        // CreateDueChainMapStandIns once the clock reaches each chain's GhostStartUT.
+        private readonly HashSet<uint> deferredChainMapStandInPids = new HashSet<uint>();
+        private readonly List<uint> deferredChainMapStandInScratch = new List<uint>();
+
+        /// <summary>Test seam replacing the live map stand-in build (null = the live build).</summary>
+        internal static Action<GhostChain, Recording> CreateChainMapStandInForTesting;
+
+        internal const string ChainMapStandInBeforeVesselBorn = "before-vessel-born";
+
         /// <summary>
         /// Evaluates ghost chains from committed trees and ghosts claimed vessels.
         /// Called during OnFlightReady after initialization/migration but before
@@ -65,6 +76,7 @@ namespace Parsek
         internal void EvaluateAndApplyGhostChains()
         {
             host.ghostChainEvaluationCount++;
+            deferredChainMapStandInPids.Clear();
             var trees = RecordingStore.CommittedTrees;
             if (trees == null || trees.Count == 0)
             {
@@ -162,6 +174,7 @@ namespace Parsek
             activeChains = new Dictionary<uint, GhostChain>();
             int ghostedCount = 0;
             exemptCount = 0;
+            deferredChainMapStandInPids.Clear();
             // A live Re-Fly session's vessel is never despawned, however far ahead a committed
             // claim on it lies (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER). Its chain stays
             // active; only the despawn is withheld. A live vessel on a claimed pid that is
@@ -201,17 +214,18 @@ namespace Parsek
                 Recording tipRecording = string.IsNullOrEmpty(chain.TipRecordingId)
                     ? null
                     : ParsekFlightPlaybackHost.FindTipRecordingById(chain.TipRecordingId);
-                if (ShouldCreateGhostMapVesselForChainTip(tipRecording))
-                    GhostMapPresence.CreateGhostVessel(chain, tipRecording);
-
                 // Every vessel the chain holds back (its key and the claims folded into it),
                 // and only those that exist in the scene. Tree recordings may reference vessels
                 // that were never spawned (e.g., synthetic test data or vessels in a different
                 // SOI/scene).
                 notHeld.Clear();
+                List<uint> heldPids = ParsekFlight.SelectChainPidsToGhost(
+                    pid, chain, LiveVesselGuidOrNull, freshRolloutPid, notHeld);
+                if (ShouldCreateGhostMapVesselForChainTip(tipRecording))
+                    CreateOrDeferChainMapStandIn(pid, chain, tipRecording, currentUT,
+                        AnyClaimedVesselInScene(heldPids));
                 List<uint> claimPids = VesselGhoster.RemoveChainGhostExemptions(
-                    ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull, freshRolloutPid, notHeld),
-                    pid, chain, reFlyVesselPid, ref exemptCount);
+                    heldPids, pid, chain, reFlyVesselPid, ref exemptCount);
                 for (int n = 0; n < notHeld.Count; n++)
                 {
                     uint otherPid = notHeld[n].Key;
@@ -255,6 +269,125 @@ namespace Parsek
                 }
             }
             return ghostedCount;
+        }
+
+        /// <summary>
+        /// Pure: why a chain's map stand-in (the ghost map vessel on the tip's terminal orbit)
+        /// must wait, or null when it may be built now. It waits while the clock is before the
+        /// chain's <see cref="GhostChain.GhostStartUT"/> (the first claim: for a vessel born
+        /// inside a mission, by an undock or a staging, the moment it comes into being) and no
+        /// vessel the chain holds back is in the scene: before then the vessel does not exist,
+        /// so it has no icon. A claimed vessel in the scene (a station a later mission docks
+        /// to) is despawned by the feed and the stand-in stands in for it from the load on.
+        /// </summary>
+        internal static string ResolveChainMapStandInDeferReason(
+            GhostChain chain, double currentUT, bool claimedVesselInScene)
+        {
+            if (chain == null || claimedVesselInScene)
+                return null;
+            return currentUT < chain.GhostStartUT ? ChainMapStandInBeforeVesselBorn : null;
+        }
+
+        private static bool AnyClaimedVesselInScene(List<uint> heldPids)
+        {
+            if (heldPids == null)
+                return false;
+            for (int i = 0; i < heldPids.Count; i++)
+            {
+                if (VesselGhoster.ClaimedVesselInScene(heldPids[i]))
+                    return true;
+            }
+            return false;
+        }
+
+        private void CreateOrDeferChainMapStandIn(
+            uint chainPid, GhostChain chain, Recording tipRecording, double currentUT, bool claimedVesselInScene)
+        {
+            string reason = ResolveChainMapStandInDeferReason(chain, currentUT, claimedVesselInScene);
+            if (reason == null)
+            {
+                CreateChainMapStandIn(chain, tipRecording);
+                return;
+            }
+            deferredChainMapStandInPids.Add(chainPid);
+            ParsekLog.Info("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                "Chain map stand-in deferred: chain={0} vessel=\"{1}\" tip={2} reason={3} ut={4:F1} " +
+                "ghostStartUT={5:F1} spawnUT={6:F1} - the vessel does not exist yet and no claimed vessel is in the scene",
+                chainPid, tipRecording != null ? tipRecording.VesselName : "(none)",
+                chain.TipRecordingId ?? "(none)", reason, currentUT, chain.GhostStartUT, chain.SpawnUT));
+        }
+
+        private static void CreateChainMapStandIn(GhostChain chain, Recording tipRecording)
+        {
+            if (CreateChainMapStandInForTesting != null)
+            {
+                CreateChainMapStandInForTesting(chain, tipRecording);
+                return;
+            }
+            GhostMapPresence.CreateGhostVessel(chain, tipRecording);
+        }
+
+        /// <summary>Chains whose map stand-in is still waiting for its vessel to exist.</summary>
+        internal int DeferredChainMapStandInCount => deferredChainMapStandInPids.Count;
+
+        /// <summary>
+        /// Builds each deferred chain map stand-in once the clock reaches the chain's
+        /// <see cref="GhostChain.GhostStartUT"/>, while the chain is still active and its tip spawn
+        /// is still ahead; a chain that left the active set or whose spawn UT passed is dropped
+        /// (the tip spawn, or its blocked tip's held ghost, takes over). Runs every flight frame
+        /// from the timeline playback, before the engine's spawns; a no-op when nothing waits.
+        /// </summary>
+        internal void CreateDueChainMapStandIns(double currentUT)
+        {
+            if (deferredChainMapStandInPids.Count == 0)
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            deferredChainMapStandInScratch.Clear();
+            foreach (uint chainPid in deferredChainMapStandInPids)
+            {
+                GhostChain chain;
+                if (host.activeGhostChains == null
+                    || !host.activeGhostChains.TryGetValue(chainPid, out chain)
+                    || chain == null || chain.IsTerminated)
+                {
+                    deferredChainMapStandInScratch.Add(chainPid);
+                    ParsekLog.Verbose("Ghoster", string.Format(ic,
+                        "Chain map stand-in dropped: chain={0} reason=chain-inactive ut={1:F1}", chainPid, currentUT));
+                    continue;
+                }
+                if (!GhostChainWalker.ShouldGhostChainAtUT(chain, currentUT))
+                {
+                    deferredChainMapStandInScratch.Add(chainPid);
+                    ParsekLog.Info("Ghoster", string.Format(ic,
+                        "Chain map stand-in dropped: chain={0} reason=past-spawn ut={1:F1} ghostStartUT={2:F1} spawnUT={3:F1}",
+                        chainPid, currentUT, chain.GhostStartUT, chain.SpawnUT));
+                    continue;
+                }
+                // The claimed vessel is not looked up here: one not in the scene at the load
+                // comes into being only through the recording the chain replays, after GhostStartUT.
+                if (ResolveChainMapStandInDeferReason(chain, currentUT, false) != null)
+                    continue;
+                deferredChainMapStandInScratch.Add(chainPid);
+                Recording tipRecording = string.IsNullOrEmpty(chain.TipRecordingId)
+                    ? null
+                    : ParsekFlightPlaybackHost.FindTipRecordingById(chain.TipRecordingId);
+                if (!ShouldCreateGhostMapVesselForChainTip(tipRecording))
+                {
+                    ParsekLog.Verbose("Ghoster", string.Format(ic,
+                        "Chain map stand-in dropped: chain={0} reason=tip-ineligible tip={1} ut={2:F1}",
+                        chainPid, chain.TipRecordingId ?? "(none)", currentUT));
+                    continue;
+                }
+                ParsekLog.Info("Ghoster", string.Format(ic,
+                    "Chain map stand-in due: chain={0} vessel=\"{1}\" tip={2} ut={3:F1} ghostStartUT={4:F1} " +
+                    "spawnUT={5:F1} - the vessel exists now",
+                    chainPid, tipRecording.VesselName ?? "(none)", chain.TipRecordingId, currentUT,
+                    chain.GhostStartUT, chain.SpawnUT));
+                CreateChainMapStandIn(chain, tipRecording);
+            }
+            for (int i = 0; i < deferredChainMapStandInScratch.Count; i++)
+                deferredChainMapStandInPids.Remove(deferredChainMapStandInScratch[i]);
+            deferredChainMapStandInScratch.Clear();
         }
 
         /// <summary>
