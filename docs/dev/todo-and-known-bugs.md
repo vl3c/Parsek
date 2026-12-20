@@ -624,11 +624,25 @@ Seen while proving step 2: three optimizer rules no fixture sweep catches when b
 
 ---
 
-## SPLIT-RULE-MUTATIONS-UNCAUGHT: three optimizer rules may have no test that fails when they break [FILED 2026-12-17 from TEST-SUITE-SLOW-FIXTURE-SWEEPS step 2; OPEN; tests, optimizer, low]
+## SLOW-TEST-RESTORE-ATTEMPT-SOURCE-READ: one source-scan test can run past the 10 s CI budget because it reads every mod source file from disk itself [FILED 2026-12-20 from PR #3361's CI; OPEN; tests, low]
+
+- What happens: `RestoreAttemptIrreversibleTailsTests.ScopedSwitchSegmentDiscardCallers_PassTheLedgerPreservations` took 10.96 s in `tests (xUnit)` (run 50632342214, attempt 1, a docs-only PR) and the 10 s budget step failed the job. It is not on `scripts/slow-tests-allowlist.txt`. The re-run passed, so it sits near the limit and can red any PR on a slow runner.
+- Cause: the test walks every `.cs` file under `Source/Parsek` and calls `SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path))` (`Source/Parsek.Tests/RestoreAttemptIrreversibleTailsTests.cs`, the only file loop of the test), so it pays the whole disk read that `SourceTextCache` already holds for the other source gates.
+- Fix: read through `SourceTextCache.ReadAllText`. The strip and mask of each file stays in the test's time, so measure it after the change; if it is still near the limit, skip a file whose raw text does not name `TryDiscardActiveSwitchSegmentAttempt` before stripping it (the test only looks at that name). Do not pin it on the allowlist instead.
+
+---
+
+## ~~SPLIT-RULE-MUTATIONS-UNCAUGHT~~: three optimizer rules may have no test that fails when they break [FILED 2026-12-17 from TEST-SUITE-SLOW-FIXTURE-SWEEPS step 2; FIXED 2026-12-20, tests only (no test added: each rule already had a behaviour cell), branch `split-rule-mutation-pins`; tests, optimizer, low]
 
 With any one of three changes planted in the mod (`BriefTouchdownMaxSeconds = 0`, `MaxMergeSplitRounds = 1`, the `WouldSplitRulesCutJoin` refusal removed from `CanAutoMerge`) the 19 fixture sweep classes stayed green, on the code before and after the step 2 sharing alike. The rest of the suite was not run against them, so whether any test covers those rules is open.
 
 Fix: plant each change, run the optimizer test classes (and the whole suite once on CI); where nothing goes red, add a cell that pins the rule.
+
+Result (2026-12-20, main `267bd50cae`, Windows .NET Framework host): each change was planted alone in the working tree, never committed, built, run against the optimizer classes (`Optimizer*`, `RecordingOptimizer*`, `CommittedListOptimizer*`, `SplitRule*`, `EccentricOrbitOptimizerInvariantTests`, `ReFlyMergeOptimizerSplitTests`, `Bug601ReFlyPostMergeSplitPreservationTests`; 1,034 cases, all green unplanted), then reverted. `SplitRuleFrozenProofTests.FrozenMembers_SourceHashesEqualThePins` reds on any edit of `RecordingOptimizer.SplitRules.cs` and is a hash gate, so it is not counted below. Every change already reds a behaviour cell, so no cell was added: the catching cells are synthetic optimizer unit cells, which the step 2 proof (the fixture sweep classes only) did not run.
+
+- `BriefTouchdownMaxSeconds = 0` (ruling Q8): `OptimizerSplitRulesV2Tests.BriefTouchdown_IsAGraze_ARealStopStillSplits` reds (a 10 s touchdown between air runs stays one row under version 2, and a 60 s stop still cuts).
+- `MaxMergeSplitRounds = 1` (review B7): `OptimizerSplitRulesV2Tests.SplitThenJoinableNeighbour_SettlesInOnePass(version: 1)` reds (a split leaves an air half the merge phase joins to the next piece; a second `RunOptimizationPass` must change nothing). The version-2 case stays green by design: its reentry row keeps a different role and never joins.
+- `WouldSplitRulesCutJoin` refusal removed (review B2): `OptimizerSplitRulesV2Tests.CanAutoMerge_RefusesAJoinTheSplitRulesWouldCutAgain` (refusal and its `the split rules would cut the join again` line), `OptimizerBurnCutsTests.CanAutoMerge_RefusesTheRowsOfAKindCut_AndAJoinTheVersionThreeRulesWouldCutAgain` and `OptimizerBurnCutsTests.CanAutoMerge_AJoinThatStartsInSpace_IsAlsoJudgedAsStartingAtTheAtmosphereExit` red.
 
 ---
 
