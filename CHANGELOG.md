@@ -38,6 +38,8 @@ Not released yet.
 
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **A rewatch's career updates in flight cost less:** they no longer write their long log
+  detail. (REWATCH-ATMO-ENTRY-RECALC)
 
 ### Missions and Re-Fly
 

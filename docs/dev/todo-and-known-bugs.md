@@ -21,6 +21,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## REWATCH-ATMO-ENTRY-RECALC: a rewatch hitched about 0.25 s at the returning capsule's atmosphere entry, from a whole-ledger walk [FILED 2026-12-19, finding F4 of the owner's Steam play session of 2026-12-19 (Duna 4 rewatch, save 40; `logs/steam-playtest-2026-12-19/2026-12-19_2214_steam-duna-save40-rewatch/analysis/freezes.md` on the owner's PC), owner option A; PARTLY FIXED on branch `rewatch-atmo-entry-recalc` (1.0.6); xUnit `CrewRowCrossingTests`; not flown; career, ledger, rewatch, performance, low]
+
+- What happened: at 22:10:12.446 the flight clock reached two `KerbalAssignment` rows at the capsule's chain seam (about 70 km) and walked the whole ledger (`reason=flight-clock`, 1437 actions, 212 ms, about 3000 Verbose lines).
+- Fix 2 (this commit), rewatch visits only: the flight clock's walks (a crossed row, a warp exit, a crew hold release) run with their per-row Verbose lines off (`ParsekFlight.RunFlightClockLedgerWalk`, `ParsekLog.VerboseQuietScope` / `EnterVerboseQuiet`; Info, Warn and Error still write) and one `Mission Rewatch visit: ledger walk reason=... in X ms` line each. The walk, its sub-steps and its result are unchanged. Outside a rewatch the lines stay: the offline ledger audit reads them.
+- Open: why the walk ran at all (fix 1).
+
+---
+
 ## ~~LEDGER-RECOVERY-RECALC-PER-SUBJECT~~: recovering a ship that brought back a lot of science froze the Space Center for about 13 s [FILED and FIXED 2026-12-19, found in the owner's Steam play session of 2026-12-19 (Duna 4, a long crewed Duna landing mission, save 40), branch `claude/duna-recovery-recalc` (1.0.6); xUnit `LiveRecalcBatchTests`; not flown; career, ledger, performance, medium]
 
 - What happened: the recovery of the returned ship booked about 60 science subjects. Each subject's ledger door (`LedgerOrchestrator.TryRecordKscScienceSubject`) ended with a full recalculate-and-patch of the whole ledger (`RecalculateAndPatchForLiveTimelineEvent`), and so did the payout, the crew experience and the recovery's other rows: 64 walks of 116 to 395 ms each on a career of about 1400 rows, all inside the one stock recovery call, so the game hung for about 13 s before the recovery dialog showed.

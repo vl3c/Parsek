@@ -34,7 +34,11 @@ namespace Parsek.Tests
             CareerSaveFixture.Reset();
         }
 
-        public void Dispose() => CareerSaveFixture.Reset();
+        public void Dispose()
+        {
+            ParsekFlight.RewatchVisitForLedgerWalksOverrideForTesting = null;
+            CareerSaveFixture.Reset();
+        }
 
         // ---- a small career ----
 
@@ -472,6 +476,83 @@ namespace Parsek.Tests
                 accept.DeadlineUT = cell.Item1;
                 Assert.Equal(cell.Item2, Why(accept, assignment, ahead) == "contract deadline");
             }
+        }
+
+        // ---- the same walks inside a Mission Rewatch visit, with their Verbose lines off ----
+
+        private static List<string> FlyRewatch(bool inVisit, Action career, double[] clocks, List<string> lines)
+        {
+            ParsekFlight.RewatchVisitForLedgerWalksOverrideForTesting = () => inVisit;
+            CareerSaveFixture.Reset();
+            career();
+            var run = new FlightClockRun { ThroughFlightWrapper = true };
+            run.LoadAt(clocks[0]);
+            if (lines != null)
+            {
+                ParsekLog.TestSinkForTesting = line => lines.Add(line);
+                ParsekLog.VerboseOverrideForTesting = true;
+            }
+            var digests = new List<string>();
+            for (int i = 1; i < clocks.Length; i++)
+            {
+                run.Frame(clocks[i]);
+                // The warp exit's walk, through the flight scene's own wrapper.
+                ParsekFlight.RecalculateLedgerAfterWarpExit(clocks[i],
+                    ut => LedgerOrchestrator.RecalculateAndPatchForTimeJump(ut));
+                digests.Add(clocks[i] + " " + Digest(run.Career()));
+            }
+            ParsekLog.TestSinkForTesting = null;
+            return digests;
+        }
+
+        [Fact]
+        public void InARewatchVisit_TheFlightClockWalks_LeaveTheSameCareer_WithTheirVerboseLinesOff()
+        {
+            Action career = () => Career(() =>
+            {
+                Funds(150.0, 500f);
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Funds(250.0, 300f);
+                Flight("b", Bill, 350.0, 600.0, KerbalEndState.Recovered);
+            });
+            double[] clocks = { 50, 100, 160, 260, 300, 350, 700 };
+            var normalLines = new List<string>();
+            var quietLines = new List<string>();
+            List<string> normal = FlyRewatch(false, career, clocks, normalLines);
+            List<string> quiet = FlyRewatch(true, career, clocks, quietLines);
+            Assert.Equal(normal, quiet);
+
+            Assert.Contains(normalLines, l => l.Contains("[VERBOSE][Funds]"));
+            Assert.DoesNotContain(quietLines, l => l.Contains("[VERBOSE][Funds]"));
+            // The headline Info lines and one summary per walk still write.
+            Assert.Contains(quietLines, l => l.Contains("[INFO][LedgerOrchestrator] Flight clock reached a committed ledger row"));
+            Assert.Contains(quietLines, l => l.Contains("[INFO][LedgerOrchestrator] Warp exit ledger recalculation complete"));
+            Assert.Contains(quietLines, l => l.Contains("Mission Rewatch visit: ledger walk reason=flight-clock ran with its per-row Verbose lines off"));
+            Assert.Contains(quietLines, l => l.Contains("Mission Rewatch visit: ledger walk reason=time-jump ran with its per-row Verbose lines off"));
+            Assert.Contains(quietLines, l => l.Contains("Mission Rewatch visit: ledger walk reason=flight-reservation-release"));
+            Assert.DoesNotContain(normalLines, l => l.Contains("Mission Rewatch visit:"));
+            Assert.True(quietLines.Count * 2 < normalLines.Count,
+                "quiet=" + quietLines.Count + " normal=" + normalLines.Count);
+        }
+
+        [Fact]
+        public void TheQuietScope_DropsVerboseOnly_AndNests()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            using (ParsekLog.VerboseQuietScope())
+            {
+                ParsekLog.EnterVerboseQuiet();
+                ParsekLog.Verbose("T", "inner verbose");
+                ParsekLog.ExitVerboseQuiet();
+                ParsekLog.Verbose("T", "outer verbose");
+                ParsekLog.VerboseRateLimited("T", "key", "rate limited verbose");
+                ParsekLog.Info("T", "info");
+                ParsekLog.Warn("T", "warn");
+            }
+            ParsekLog.Verbose("T", "after");
+            Assert.Equal(new[] { "[Parsek][INFO][T] info", "[Parsek][WARN][T] warn", "[Parsek][VERBOSE][T] after" }, lines);
         }
 
         [Fact]
