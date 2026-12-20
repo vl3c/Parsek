@@ -1,0 +1,193 @@
+schema = 1
+id = "LSD-8-route-ladder-warp-vs-jump"
+tier = "operator"
+# =====================================================================================
+# LSD-8: THE STATION LADDER UNDER WARP AND UNDER ONE LONG JUMP GIVES THE SAME RUNS (an
+# IR-6-style warp lane for a route between two orbiting stations; todo ROUTES-FINISH-1-0-6
+# C3, docs/dev/plans/plan-route-destination-lock.md rev 4 step 3 and 4.6 (the chain, the
+# rolling base, the warp catch-up's direct dock instant), plan-routes-1-0-6.md T2.3).
+#
+# Authored 2026-12-20 on branch `claude/route-ladder-3`. NEVER FLOWN (tag `pending-flight`).
+#
+# THE HOST. The plan named `station-pair-lko` (LSD-5's host), but that save carries no
+# committed recorded route flight between its two stations, so it has no route to run; this
+# lane uses `bdock-redock-transfer-recorded` (LSD-6's host, the same near-equal-lap pair
+# shape: A 1956.82 s, B 1957.13 s, in step as recorded: rung 1 every A lap for the first runs).
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A, seal, create "LSD8 Ore Run", activate (about UT 3960),
+#      warp 50x to UT 4000, SaveGame `lsd8-start` (no launch yet: the route stores no base).
+#   2. PHASE 1, rails warp: WarpToUT 9000 at 50x. The route tick runs at 1 Hz game time, one
+#      window a tick: cycles 0, 1, 2 FIRED one by one at their docks.
+#   3. PHASE 2, one jump: a player's load of `lsd8-start`, then ONE TimeJump of exactly three
+#      Station A laps (`${ld.ut+5870.46}`, 3 x 1956.82), past the same three docks; the
+#      catch-up flies the three owed windows in one tick (`Route catch-up: flew 3 window(s)`).
+#      A TimeJump moves the clock with the loaded, focused Station A frozen (LSD-6's flight:
+#      A read (jump mod T_S) seconds behind after it), so a jump of whole A laps leaves A in
+#      its own phase; the seam steps between the mark and the jump leave it a fraction of a
+#      second off at most.
+#   Both phases must give the same cycle ids, the same rungs (1), the same base and next
+#   launch, and the same cargo (A 15, B 180).
+#
+# THE NUMBERS, derived (the headless cell
+# `RouteStationLadderFixtureTests.LaneLsd8_WarpAndOneJump_SameCyclesAndRungs` builds the same
+# route, activated at 4000; the chain is the same for any activation in (2428.43, 4385.25]):
+#   The chain: rung 1 at 4385.25, 6342.08, 8298.90, 10255.72 (B's error -0.75, -1.06, -1.36,
+#        -1.67 s against its 5.24 s tolerance), docks (+162.38) 4547.63, 6504.46, 8461.28,
+#        10418.10; the cadence is A's period 1956.82 s, 3 laps 5870.46 s.
+#   The A lag: the cell shifts A by -1 s and +1 s and every launch moves by the same amount and
+#        stays rung 1, so the pins take +-3 s on the rung-1 UTs (B stays inside its tolerance
+#        for any A error under 3.5 s on these four laps).
+#   Phase 1 ends at 9000 with cycles 0, 1, 2 flown (cycle 3 docks at 10418.10) and the base at
+#        cycle 2 (8298.90), next cycle 3 at 10255.72, on rung 1.
+#   Phase 2: the jump lands at about 9871 (the load's UT, about 4000, + 5870.46), past the
+#        dock of cycle 2 and before cycle 3's launch (10255.72): three owed windows, the first
+#        at 4547.63 and the last at 8461.28, nothing held or carried, and the same base and
+#        next launch.
+#   Ore: three runs of 45 each time: A 15, B 180, A + B = 195; the reload puts back 150 / 45.
+#   Recordings: the fixture's 10; this lane records nothing.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here): the catch-up flies all three windows in one
+# tick (LSD-6's 8008 -> 12000 jump did: `flew 3 window(s) ... held=0 carried=0 budget=ok`);
+# A stays within +-3 s of the save's phase at 1x and across the jump (read `station ladder
+# schedule: ... biasS=` in both phases).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RDK-0's recorded flight is the host (RDK-1's route); no flight here.
+#   2 explicit-UT waits only (WarpToUT 4000 / 9000, TimeJump to the mark + 5870.46, a 1x
+#     WarpToUT to the mark + 5875).
+#   3 minimal dwells: 4 s at 1x after the jump for the catch-up tick.
+#   4 phase 1 is the warp under test (5000 game s at 50x, about 100 s wall); phase 2 is one
+#     instant jump; one reload.
+#   5 no coast lead needed (no burn, no approach).
+#   6 fail fast: a seam lane; retry once.
+#   7 tight windows: recordings 10..10, Ore pinned by `expect` reads in both phases, the cycle
+#     ids, rungs and base / next launch pinned in both phases.
+#   8 tier operator until the first green flight (expected wall about 4 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-8 the station ladder under warp and under one jump (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), never flown: on bdock-redock-transfer-recorded the route from Station A to Station B is activated and saved at 4000; rails warp at 50x to 9000 flies cycles 0, 1, 2 one per tick on rung 1 (docks 4547.63, 6504.46, 8461.28), base cycle 2, next cycle 3 at 10255.72, A 15, B 180; a player's load of the save and one TimeJump of three Station A laps flies the same three windows in one tick with the same cycles, rungs, base, next launch and Ore."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-ladder", "destination-station", "warp", "time-jump",
+        "LSD-8", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD8 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "activate", route = "LSD8 Ore Run" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "4000", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "SaveGame",            args = { name = "lsd8-start" },                          expect = "OK", budget = 120 },
+  # PHASE 1: rails warp across three runs.
+  { cmd = "MissionMark",         args = { label = "lsd8-warp" },                          expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "9000", maxRate = "50" },                  expect = "OK", budget = 400 },
+  { cmd = "MissionMark",         args = { label = "lsd8-warped" },                        expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "w1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "w1b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  # PHASE 2: the same save, one jump of three Station A laps.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "lsd8-start", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "j0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "j0b", expect = "OK" },
+  # The jump is timed from this mark, with no step between them, so A is left at most one
+  # seam round trip out of its phase.
+  { cmd = "MissionMark",         args = { label = "lsd8-loaded" }, label = "ld",          expect = "OK" },
+  { cmd = "TimeJump",            args = { ut = "${ld.ut+5870.46}" },                      expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "${ld.ut+5875}", maxRate = "1" },          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd8-jumped" },                        expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:195", tolerance = "0.01" }, label = "jr", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "j1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "j1b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's committed tree (derived); this lane records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.routes]
+# REPORT-ONLY, derived (the produced save is phase 2's): one route, Active, three runs.
+gating                = false
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 3, max = 3 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD8 Ore Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD8 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "Route destination lock: mission='[^'\\r\\n]*' tree=[0-9a-f]{32} focus pid=2710513000 dockUT=633\\.95 ignoredAnchors=[0-9]+ unresolvedAnchors=0 ignoredDocks=0 lock=Locked source=(?:dock|relative) bp=[^ \\r\\n]+ meetingUT=[0-9.]+",
+  # PHASE 1: three runs one per tick on rung 1, at the rung-1 docks.
+  "(?s)MISSIONMARK label=lsd8-warp (?:(?!MISSIONMARK label=lsd8-warped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=454[4-9]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd8-warp (?:(?!MISSIONMARK label=lsd8-warped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd8-warp (?:(?!MISSIONMARK label=lsd8-warped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=846[0-4]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd8-warp (?:(?!MISSIONMARK label=lsd8-warped ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=2 rung=1 laps=0 ut=829[5-9]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=3 rung=1 laps=0 ut=1025[2-8]\\.[0-9]+ consumed=[0-9]+ at ut=8[2-9][0-9]{2}",
+  "(?s)MISSIONMARK label=lsd8-warped (?:(?!MISSIONMARK label=lsd8-loaded ).)*?readvesselresources expect resource=Ore expected=15\\.0000 actual=1[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=180\\.0000 actual=1(?:79|80)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=lsd8-warped (?:(?!MISSIONMARK label=lsd8-loaded ).)*?listhandles route index=0 id=\\S+ name='LSD8 Ore Run' status=Active completed=3 skipped=0 ",
+  # PHASE 2: the reload puts the cargo back; one jump flies the same three windows at once.
+  "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd8-start (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=150\\.0000 actual=1(?:49|50)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 actual=4[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=lsd8-loaded (?:(?!MISSIONMARK label=lsd8-jumped ).)*?Route catch-up: flew 3 window\\(s\\) for 1 route\\(s\\) ut=98[5-9][0-9][0-9.]* first=454[4-9]\\.[0-9]+ last=846[0-4]\\.[0-9]+ held=0 carried=0 budget=ok ",
+  "(?s)MISSIONMARK label=lsd8-loaded (?:(?!MISSIONMARK label=lsd8-jumped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=454[4-9]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd8-loaded (?:(?!MISSIONMARK label=lsd8-jumped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd8-loaded (?:(?!MISSIONMARK label=lsd8-jumped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=846[0-4]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd8-loaded (?:(?!MISSIONMARK label=lsd8-jumped ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=2 rung=1 laps=0 ut=829[5-9]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=3 rung=1 laps=0 ut=1025[2-8]\\.[0-9]+ consumed=[0-9]+ at ut=98[5-9][0-9]",
+  "(?s)MISSIONMARK label=lsd8-jumped (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=195\\.0000 actual=19[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=lsd8-jumped (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=15\\.0000 actual=1[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=180\\.0000 actual=1(?:79|80)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=lsd8-jumped (?:(?!MISSIONMARK label=).)*?listhandles route index=0 id=\\S+ name='LSD8 Ore Run' status=Active completed=3 skipped=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "timejump refused",
+  "warptout refused",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "RouteHeld: route ",
+  "station-off-orbit",
+  "Station route reading changed: [^\\r\\n]* notMatched=true ",
+  # Every run of both phases is rung 1 (the stations stay in step).
+  "Route station ladder: [^\\r\\n]* rung=4 ",
+  "station ladder schedule: [^\\r\\n]* firstRung=4 ",
+  # Phase 1 is one window per tick.
+  "(?s)MISSIONMARK label=lsd8-warp (?:(?!MISSIONMARK label=lsd8-warped ).)*?Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+  # Cycle 3 docks at 10418.10, after both phases.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-3 FIRED",
+]
+
+[runtime]
+# Two LoadGames (300 s each), a seal, a route create, 5000 game s of rails warp at 50x, one
+# jump, 5 s at 1x, nine reads and two saves.
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
