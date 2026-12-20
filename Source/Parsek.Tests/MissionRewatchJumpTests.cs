@@ -754,6 +754,31 @@ namespace Parsek.Tests
             Assert.True(r.Instant);
         }
 
+        // catches: the ease wait checking only that the lower rung fits, not the live rate: mid-ease
+        // the live rate is still near the rung above, and one tick of it overshoots a near target.
+        [Fact]
+        public void Tick_TheEaseWait_IsBoundedByOneTickAtTheLiveRate()
+        {
+            // At 10000x easing down from 100000x (live 91000x): 5000 s left wants 1000x, and one
+            // tick at the live rate (1820 s) still leaves it, so the step waits for the ease.
+            RewatchJumpTickInputs i = Inputs(0, 5000.0, 6, 6, 6);
+            i.CurrentRate = 91000f;
+            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(i.NowUT, i.TargetUT, i.SeamUT, i.Rates, i.CeilingIndex, i.TickRealS));
+            Assert.True(RewatchJumpDrive.EaseWaitKeepsTheStep(i, 5));
+            RewatchJumpTickResult r = RewatchJumpDrive.DecideTick(i);
+            Assert.Equal(RewatchJumpStep.Hold, r.Step);
+            Assert.Equal("ease-running", r.Reason);
+            // 1000 s left also wants 1000x, but a tick at 91000x would leave too little: the
+            // step is the instant one, no wait.
+            i.TargetUT = 1000.0;
+            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(i.NowUT, i.TargetUT, i.SeamUT, i.Rates, i.CeilingIndex, i.TickRealS));
+            Assert.False(RewatchJumpDrive.EaseWaitKeepsTheStep(i, 5));
+            r = RewatchJumpDrive.DecideTick(i);
+            Assert.Equal(RewatchJumpStep.SetRate, r.Step);
+            Assert.Equal(5, r.RateIndex);
+            Assert.True(r.Instant);
+        }
+
         [Fact]
         public void StartMessage_NamesTheRowTheBodyAndTheClock()
         {
@@ -1066,6 +1091,105 @@ namespace Parsek.Tests
             Assert.Equal("warp-to", RewatchJumpWarpControlPatch.SourceFor("WarpTo"));
             Assert.Equal("alarm-app-warp", RewatchJumpWarpControlPatch.SourceFor("OnWarpTo"));
             Assert.Equal("unknown", RewatchJumpWarpControlPatch.SourceFor(null));
+        }
+
+        // catches (review of PR 3346): a retarget mid-ease holding for the ease because the lower
+        // rung fits, while the live rate is still near the rung above; the next frame overshoots.
+        [Fact]
+        public void Session_ARetargetMidEase_StepsDownInstantly_AndArrives()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "r", TargetUT = 2e6, RowUT = 2e6 }));
+            for (int f = 0; f < 100000 && !(requests.Count == 2 && requests[0] == 7 && requests[1] == 6); f++)
+                Frame();
+            Assert.Equal(new[] { 7, 6 }, requests.ToArray());
+            for (int f = 0; f < 5; f++)
+                Frame();
+            Assert.True(LiveRate() > 50000.0, "the ease from 100000x into 10000x still runs");
+            double target = ut + 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "n", TargetUT = target, RowUT = target }));
+            for (int f = 0; f < 100000 && RewatchSession.LastJumpOutcome == RewatchJumpOutcome.Running; f++)
+                Frame();
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            Assert.True(Math.Abs(RewatchSession.LastJumpErrorSeconds) < RewatchJumpDrive.ArrivalToleranceSeconds,
+                "error " + RewatchSession.LastJumpErrorSeconds);
+            Assert.True(instants[2], "the first step after the retarget is the instant one");
+        }
+
+        // catches: a jump pressed while the player's own stock step-down still eases (live rate
+        // near the rung above) waiting for that ease and overshooting a near row.
+        [Fact]
+        public void Session_AJumpPressedDuringThePlayersOwnEase_Arrives()
+        {
+            Watching();
+            ut = 1000.0;
+            // The player had 100000x and stepped down to 10000x on stock's gauge: stock eases.
+            warpIndex = 6;
+            easeTo = 6;
+            easeFrom = Rails[7];
+            easeStart = realNow;
+            for (int f = 0; f < 5; f++)
+                Frame();
+            Assert.True(LiveRate() > 50000.0, "the player's ease still runs");
+            double target = ut + 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "n", TargetUT = target, RowUT = target }));
+            Frame();
+            for (int f = 0; f < 100000 && RewatchSession.LastJumpOutcome == RewatchJumpOutcome.Running; f++)
+                Frame();
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            Assert.True(Math.Abs(RewatchSession.LastJumpErrorSeconds) < RewatchJumpDrive.ArrivalToleranceSeconds,
+                "error " + RewatchSession.LastJumpErrorSeconds);
+            Assert.Equal(5, requests[0]);
+            Assert.True(instants[0]);
+        }
+
+        // catches (review of PR 3346): a jump started while a stock warp-to runs (the map's Warp
+        // Here, a maneuver node's Warp): stock's autoWarpTo re-raises the rate every physics tick
+        // and the jump's slowdown never holds. The jump cancels it at its start and its retarget.
+        [Fact]
+        public void Session_ARunningStockWarpTo_IsCancelledAtStartAndRetarget()
+        {
+            Watching();
+            ut = 1000.0;
+            bool engaged = true;
+            int calls = 0;
+            RewatchSession.CancelAutoWarpForTesting = () =>
+            {
+                calls++;
+                bool was = engaged;
+                engaged = false;
+                return was;
+            };
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "r", TargetUT = 2e6, RowUT = 2e6 }));
+            Frame();
+            Assert.Equal(1, calls);
+            Assert.False(engaged);
+            Assert.Contains(logLines, l => l.Contains("Jump: cancelled a running stock warp-to at the jump's start"));
+            engaged = true;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "n", TargetUT = 1e6, RowUT = 1e6 }));
+            Frame();
+            Assert.Equal(2, calls);
+            Assert.False(engaged);
+            Assert.Contains(logLines, l => l.Contains("Jump: cancelled a running stock warp-to at the jump's retarget"));
+            Assert.Equal(RewatchJumpOutcome.Running, RewatchSession.LastJumpOutcome);
+            // No warp-to running: nothing is logged.
+            int cancelLines = logLines.Count(l => l.Contains("cancelled a running stock warp-to"));
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "m", TargetUT = 9e5, RowUT = 9e5 }));
+            Frame();
+            Assert.Equal(3, calls);
+            Assert.Equal(cancelLines, logLines.Count(l => l.Contains("cancelled a running stock warp-to")));
+        }
+
+        // catches: a gauge click stock refuses (warp locked, or high warp off) stopping the jump.
+        [Fact]
+        public void WarpControlPatch_ARefusedGaugeClick_DoesNotCount()
+        {
+            Assert.True(RewatchJumpWarpControlPatch.CountsAsPlayerWarpControl("gauge-3", true, true));
+            Assert.False(RewatchJumpWarpControlPatch.CountsAsPlayerWarpControl("gauge-3", false, true));
+            Assert.False(RewatchJumpWarpControlPatch.CountsAsPlayerWarpControl("gauge-0", true, false));
+            Assert.True(RewatchJumpWarpControlPatch.CountsAsPlayerWarpControl("warp-to", false, false));
+            Assert.True(RewatchJumpWarpControlPatch.CountsAsPlayerWarpControl("alarm-app-warp", false, false));
         }
 
         // catches: a rate an alarm or a stock limit changed ending the jump (owner 2026-12-19), the

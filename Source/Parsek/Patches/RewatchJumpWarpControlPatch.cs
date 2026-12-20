@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using KSP.UI;
 
@@ -60,6 +61,34 @@ namespace Parsek
             return methodName;
         }
 
+        /// <summary>
+        /// Whether a gauge click reaches stock's rate change: stock's private
+        /// <c>UITimeWarpController.CanSetHighRate</c> (decompiled, UITimeWarpController.cs 246)
+        /// returns before <c>CancelAutoWarp</c> / <c>SetRate</c> unless the TIMEWARP control is
+        /// unlocked and the game allows high warp. A click stock refuses changes nothing, so it
+        /// does not stop the jump. Other sources always count.
+        /// </summary>
+        internal static bool CountsAsPlayerWarpControl(string source, bool timeWarpUnlocked, bool canTimeWarpHigh)
+        {
+            if (source == null || !source.StartsWith("gauge-", StringComparison.Ordinal))
+                return true;
+            return timeWarpUnlocked && canTimeWarpHigh;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadTimeWarpUnlocked()
+        {
+            return InputLockManager.IsUnlocked(ControlTypes.TIMEWARP);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadCanTimeWarpHigh()
+        {
+            Game game = HighLogic.CurrentGame;
+            return game == null || game.Parameters == null || game.Parameters.Flight == null
+                || game.Parameters.Flight.CanTimeWarpHigh;
+        }
+
         static void Prefix(MethodBase __originalMethod)
         {
             if (ParsekGameModeGate.CheckInert("RewatchJumpWarpControlPatch.Prefix")) return; // S9 game-mode gate
@@ -67,7 +96,15 @@ namespace Parsek
             {
                 if (!RewatchSession.IsJumpRunning)
                     return;
-                RewatchSession.NotePlayerWarpControl(SourceFor(__originalMethod != null ? __originalMethod.Name : null));
+                string source = SourceFor(__originalMethod != null ? __originalMethod.Name : null);
+                bool gauge = source.StartsWith("gauge-", StringComparison.Ordinal);
+                if (gauge && !CountsAsPlayerWarpControl(source, ReadTimeWarpUnlocked(), ReadCanTimeWarpHigh()))
+                {
+                    ParsekLog.VerboseRateLimited("Rewatch", "jump-gauge-click-refused",
+                        "Jump: stock refuses the warp gauge click source=" + source + ", the jump goes on", 5.0);
+                    return;
+                }
+                RewatchSession.NotePlayerWarpControl(source);
             }
             catch (Exception ex)
             {

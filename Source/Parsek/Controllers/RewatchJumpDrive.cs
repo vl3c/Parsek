@@ -304,9 +304,13 @@ namespace Parsek
                 return r;
             // A planned one-rung step waits while the ease into the current rung still runs:
             // stock's next ease starts from its previous TARGET, so a step taken now would be
-            // instant (the rungs above HoldMaxRate have no hold to absorb the ease's end).
+            // instant (the rungs above HoldMaxRate have no hold to absorb the ease's end). It
+            // waits only while one more tick at the LIVE rate, which mid-ease is still near the
+            // rung above, leaves the lower rung's whole descent in time; otherwise (a retarget or
+            // a fresh press close ahead) the step is the instant one below.
             if (desired == i.CurrentRateIndex - 1 && !r.Moved
-                && WarpLadder.IsEasingDownInto(i.CurrentRateIndex, i.CurrentRate, i.Rates))
+                && WarpLadder.IsEasingDownInto(i.CurrentRateIndex, i.CurrentRate, i.Rates)
+                && EaseWaitKeepsTheStep(i, desired))
             {
                 r.Reason = "ease-running";
                 return r;
@@ -321,6 +325,22 @@ namespace Parsek
             if (r.Instant)
                 r.RateIndex = WarpLadder.InstantStepDownIndex(desired, i.CurrentRate, i.Rates);
             return r;
+        }
+
+        /// <summary>
+        /// The rung the plan would pick one tick later at the live rate still allows
+        /// <paramref name="desired"/>: a wait for the running ease costs no more than its budget.
+        /// </summary>
+        internal static bool EaseWaitKeepsTheStep(RewatchJumpTickInputs i, int desired)
+        {
+            double tick = i.TickRealS > 0.0 && !double.IsInfinity(i.TickRealS) ? i.TickRealS : WarpLadder.DefaultTickRealS;
+            double advance = Math.Max(0.0, (double)i.CurrentRate) * tick;
+            if (double.IsNaN(advance))
+                return false;
+            double capAhead = i.CapAhead ? Math.Max(0.0, i.CapSecondsAhead - advance) : double.NaN;
+            int later = SelectRateIndex(i.NowUT + advance, i.TargetUT, i.SeamUT, capAhead, i.Rates, i.CeilingIndex,
+                i.TickRealS);
+            return later >= desired;
         }
 
         /// <summary>

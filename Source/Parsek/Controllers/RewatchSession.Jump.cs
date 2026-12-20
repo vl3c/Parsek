@@ -61,6 +61,8 @@ namespace Parsek
         internal static Func<IList<float>> WarpRatesForTesting;
         /// <summary>Test seam: a rate request (index, instant), which also moves the test's warp (null = the game's).</summary>
         internal static Action<int, bool> SetWarpRateForTesting;
+        /// <summary>Test seam: cancels a running stock warp-to and answers whether one ran (null = the game's).</summary>
+        internal static Func<bool> CancelAutoWarpForTesting;
         /// <summary>Test seam: the screen message of a jump start (null = the game's).</summary>
         internal static Action<string> JumpMessageForTesting;
         /// <summary>Test seam: the chain seams of the rewatched mission (null = read from the committed recordings).</summary>
@@ -246,6 +248,7 @@ namespace Parsek
                 jumpLastRateEventReal = double.NaN;
             }
             jumpPlayerWarpControl = null;
+            CancelStockAutoWarp(retarget);
             jumpCurrentSeam = double.NaN;
             jumpSeams.Clear();
             IList<double> seams = JumpSeamsForTesting != null ? JumpSeamsForTesting() : CollectChainSeams(missionTreeId);
@@ -450,6 +453,7 @@ namespace Parsek
             WarpKeyPressedForTesting = null;
             WarpRatesForTesting = null;
             SetWarpRateForTesting = null;
+            CancelAutoWarpForTesting = null;
             LowWarpModeForTesting = null;
             JumpMessageForTesting = null;
             JumpSeamsForTesting = null;
@@ -594,6 +598,39 @@ namespace Parsek
             catch (Exception)
             {
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Ends a running stock warp-to (the map's Warp Here, a maneuver node's or an alarm's
+        /// warp) before the jump drives the rate, as stock's own gauge buttons do
+        /// (decompiled <c>UITimeWarpController.ClickTimewarpN</c>: <c>CancelAutoWarp()</c> then
+        /// <c>SetRate</c>). Left running, stock's <c>autoWarpTo</c> coroutine re-raises the rate
+        /// every physics tick while it sits below its own pick (TimeWarp.cs 2258, 2286, 2323),
+        /// so the jump's slowdown would never hold. <c>CancelAutoWarp</c> (TimeWarp.cs 2187)
+        /// acts only while <c>autoWarpEngaged</c> and, with no rate argument, leaves the rate.
+        /// </summary>
+        private static void CancelStockAutoWarp(bool retarget)
+        {
+            bool cancelled = CancelAutoWarpForTesting != null ? CancelAutoWarpForTesting() : CancelStockAutoWarpCore();
+            if (cancelled)
+                ParsekLog.Info(Tag, "Jump: cancelled a running stock warp-to at the jump's "
+                    + (retarget ? "retarget" : "start") + " ut=" + NowUT().ToString("F1", ic));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool CancelStockAutoWarpCore()
+        {
+            try
+            {
+                TimeWarp warp = TimeWarp.fetch;
+                return warp != null && warp.CancelAutoWarp();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "jump-cancelautowarp-threw", "Jump: time warp CancelAutoWarp threw "
+                    + ex.GetType().Name + ": " + ex.Message, 5.0);
+                return false;
             }
         }
 
