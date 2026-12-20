@@ -609,13 +609,14 @@ namespace Parsek
         /// </summary>
         internal static GhostPartEventOutcome ApplyEvaStateWithOutcome(
             GhostPlaybackState state, PartEventType type, bool allowTransientEffects = true,
-            double eventUT = double.NaN, double currentUT = double.NaN)
+            double eventUT = double.NaN, double currentUT = double.NaN,
+            double trajectoryStartUT = double.NaN)
         {
             bool thrustStartEdge;
             if (!TryUpdateEvaFlags(state, type, out thrustStartEdge))
                 return GhostPartEventOutcome.UnhandledEventType;
             bool puffBurst = TryClaimEvaJetpackPuffBurst(
-                state, thrustStartEdge, allowTransientEffects, eventUT, currentUT);
+                state, thrustStartEdge, allowTransientEffects, eventUT, currentUT, trajectoryStartUT);
             ReconcileEvaJetpackPlume(state, puffBurst);
             return GhostPartEventOutcome.Applied;
         }
@@ -626,6 +627,15 @@ namespace Parsek
         /// restart, a jump, a high-warp frame), and those starts are history.
         /// </summary>
         internal const double EvaJetpackPuffBurstMaxEventAgeSeconds = 1.0;
+
+        /// <summary>
+        /// A thrust start this close to (or before) its trajectory's start UT is a CONTINUATION,
+        /// not a fresh start: a chain piece that begins while the kerbal is already thrusting
+        /// (promotion, a seam) restarts its debounce at the piece start and so records a Started
+        /// in its first frames, and the seam handover resets the thrust flag while the plume
+        /// carries on. Puffing there would add a burst in the middle of a held thrust.
+        /// </summary>
+        internal const double EvaJetpackPuffBurstSeamWindowSeconds = 0.1;
 
         /// <summary>
         /// The jetpack puff burst gate (todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE). A recorded burst
@@ -645,20 +655,30 @@ namespace Parsek
         /// catch-up walk does not stack every past burst into one fat puff;</description></item>
         /// <item><description>no burst yet in this walk (<paramref name="lastBurstWalkUT"/> is the
         /// playback UT of the walk that last puffed), so many starts consumed in one frame make
-        /// at most one puff.</description></item>
+        /// at most one puff;</description></item>
+        /// <item><description>not a continuation at the trajectory's start
+        /// (<see cref="EvaJetpackPuffBurstSeamWindowSeconds"/>).</description></item>
         /// </list>
-        /// NaN UTs (no walk context) pass the freshness and once-per-walk checks.
+        /// NaN UTs (no walk context) pass the UT checks.
         /// </summary>
         internal static bool ShouldEmitEvaJetpackPuffBurst(
             bool thrustStartEdge, bool deployed, bool ragdoll, bool allowTransientEffects,
-            bool fxSuppressed, double eventUT, double currentUT, double lastBurstWalkUT)
+            bool fxSuppressed, double eventUT, double currentUT, double lastBurstWalkUT,
+            double trajectoryStartUT = double.NaN)
         {
             if (!thrustStartEdge || !deployed || ragdoll) return false;
             if (!allowTransientEffects || fxSuppressed) return false;
             if (currentUT - eventUT > EvaJetpackPuffBurstMaxEventAgeSeconds) return false;
             if (currentUT == lastBurstWalkUT) return false;
+            if (IsEvaThrustStartAtTrajectoryStart(eventUT, trajectoryStartUT)) return false;
             return true;
         }
+
+        /// <summary>True when a thrust start lies within
+        /// <see cref="EvaJetpackPuffBurstSeamWindowSeconds"/> after (or before) the trajectory's
+        /// start; false when either UT is unknown.</summary>
+        internal static bool IsEvaThrustStartAtTrajectoryStart(double eventUT, double trajectoryStartUT)
+            => eventUT - trajectoryStartUT <= EvaJetpackPuffBurstSeamWindowSeconds;
 
         /// <summary>
         /// Applies <see cref="ShouldEmitEvaJetpackPuffBurst"/> to the ghost's state and, on a yes,
@@ -667,12 +687,13 @@ namespace Parsek
         /// </summary>
         internal static bool TryClaimEvaJetpackPuffBurst(
             GhostPlaybackState state, bool thrustStartEdge, bool allowTransientEffects,
-            double eventUT, double currentUT)
+            double eventUT, double currentUT, double trajectoryStartUT = double.NaN)
         {
             if (state == null) return false;
             bool yes = ShouldEmitEvaJetpackPuffBurst(
                 thrustStartEdge, state.evaJetpackDeployed, state.evaRagdoll, allowTransientEffects,
-                state.visualFxSuppressed, eventUT, currentUT, state.evaJetpackPuffBurstWalkUT);
+                state.visualFxSuppressed, eventUT, currentUT, state.evaJetpackPuffBurstWalkUT,
+                trajectoryStartUT);
             if (thrustStartEdge && !yes)
             {
                 ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst-skipped",
@@ -680,7 +701,9 @@ namespace Parsek
                     "' deployed=" + state.evaJetpackDeployed + " ragdoll=" + state.evaRagdoll +
                     " transient=" + allowTransientEffects + " fxSuppressed=" + state.visualFxSuppressed +
                     " age=" + (currentUT - eventUT).ToString("F2", CultureInfo.InvariantCulture) +
-                    " sameWalk=" + (currentUT == state.evaJetpackPuffBurstWalkUT) + ")", 5.0);
+                    " sameWalk=" + (currentUT == state.evaJetpackPuffBurstWalkUT) +
+                    " atTrajectoryStart=" + IsEvaThrustStartAtTrajectoryStart(eventUT, trajectoryStartUT) +
+                    ")", 5.0);
             }
             if (yes) state.evaJetpackPuffBurstWalkUT = currentUT;
             return yes;
@@ -706,16 +729,10 @@ namespace Parsek
         /// UnityEngine.Object ECall xUnit cannot host. Same pure-decision / Unity-applier division
         /// the rest of this file uses.
         /// </summary>
-        internal static bool TryUpdateEvaFlags(GhostPlaybackState state, PartEventType type)
-        {
-            bool thrustStartEdge;
-            return TryUpdateEvaFlags(state, type, out thrustStartEdge);
-        }
-
-        /// <summary>
-        /// The flag fold, also reporting the THRUST START EDGE: a ThrustStarted that found the
-        /// thrust flag false. A repeated ThrustStarted (a seed followed by the recorded start) is
-        /// not an edge, so it never asks for a second puff burst.
+        ///
+        /// It also reports the THRUST START EDGE: a ThrustStarted that found the thrust flag
+        /// false. A repeated ThrustStarted (a seed followed by the recorded start) is not an edge,
+        /// so it never asks for a second puff burst.
         /// </summary>
         internal static bool TryUpdateEvaFlags(
             GhostPlaybackState state, PartEventType type, out bool thrustStartEdge)

@@ -56,10 +56,17 @@ namespace Parsek
             // seed shows the open canopy at once.
             state.parachuteGrowthFloorUT = ResolveParachuteGrowthFloorUT(rec);
 
+            // The trajectory's start UT, read once per walk that consumes an event (the jetpack
+            // puff burst skips a thrust start at a piece's start: a continuation, not a start).
+            double trajectoryStartUT = double.NaN;
             while (evtIdx < rec.PartEvents.Count && rec.PartEvents[evtIdx].ut <= currentUT)
             {
                 var evt = rec.PartEvents[evtIdx];
-                if (tally == null) tally = new GhostPartEventApplyTally();
+                if (tally == null)
+                {
+                    tally = new GhostPartEventApplyTally();
+                    trajectoryStartUT = rec.StartUT;
+                }
                 ApplyOnePartEvent(
                     tally,
                     state,
@@ -72,7 +79,8 @@ namespace Parsek
                     ref visibilityChanged,
                     ref needsReentryMeshRebuild,
                     ref audioPowerTouched,
-                    ref placedTargetPartIds);
+                    ref placedTargetPartIds,
+                    trajectoryStartUT);
                 ApplyNozzleGlowEvent(state, evt);
                 if (IsParachutePartEvent(evt.eventType))
                     state.parachuteEventsApplied = true;
@@ -153,7 +161,8 @@ namespace Parsek
             ref bool visibilityChanged,
             ref bool needsReentryMeshRebuild,
             ref bool audioPowerTouched,
-            ref HashSet<uint> placedTargetPartIds)
+            ref HashSet<uint> placedTargetPartIds,
+            double trajectoryStartUT = double.NaN)
         {
             switch (evt.eventType)
             {
@@ -354,7 +363,8 @@ namespace Parsek
                         GhostPartEventSurface.Eva,
                         evt.partPersistentId,
                         ApplyEvaStateWithOutcome(
-                            state, evt.eventType, allowTransientEffects, evt.ut, currentUT));
+                            state, evt.eventType, allowTransientEffects, evt.ut, currentUT,
+                            trajectoryStartUT));
                     break;
                 case PartEventType.ThermalAnimationHot:
                     tally.Record(

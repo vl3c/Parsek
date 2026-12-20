@@ -1403,13 +1403,13 @@ namespace Parsek.Tests
         {
             var state = new GhostPlaybackState();
 
-            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackDeployed));
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackDeployed, out _));
             Assert.True(state.evaJetpackDeployed);
 
-            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStarted));
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStarted, out _));
             Assert.True(state.evaJetpackThrusting);
 
-            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaRagdollStarted));
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaRagdollStarted, out _));
             Assert.True(state.evaRagdoll);
 
             // With all three set, the gate is CLOSED by the ragdoll — the combination that exists
@@ -1417,16 +1417,16 @@ namespace Parsek.Tests
             Assert.False(GhostPlaybackLogic.ShouldEmitEvaJetpackPlume(
                 state.evaJetpackDeployed, state.evaJetpackThrusting, state.evaRagdoll));
 
-            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaRagdollEnded));
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaRagdollEnded, out _));
             Assert.False(state.evaRagdoll);
             // He is up again, pack out, still thrusting: NOW it emits.
             Assert.True(GhostPlaybackLogic.ShouldEmitEvaJetpackPlume(
                 state.evaJetpackDeployed, state.evaJetpackThrusting, state.evaRagdoll));
 
-            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStopped));
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStopped, out _));
             Assert.False(state.evaJetpackThrusting);
 
-            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackStowed));
+            Assert.True(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackStowed, out _));
             Assert.False(state.evaJetpackDeployed);
 
             Assert.False(GhostPlaybackLogic.ShouldEmitEvaJetpackPlume(
@@ -1624,13 +1624,69 @@ namespace Parsek.Tests
                 edge, deployed, ragdoll, transient, fxSuppressed, eventUT, currentUT, lastWalkUT));
         }
 
+        [Theory]
+        // eventUT, trajectoryStartUT -> burst
+        [InlineData(100.0, 100.0, false)]    // a start at the piece's start: a continuation
+        [InlineData(100.06, 100.0, false)]   // the first frames of a piece (backdated restart)
+        [InlineData(99.98, 100.0, false)]    // just before the recorded start
+        [InlineData(100.2, 100.0, true)]     // a real start inside the piece
+        [InlineData(100.0, double.NaN, true)] // start unknown: no seam rule
+        public void ShouldEmitEvaJetpackPuffBurst_SkipsAStartAtTheTrajectoryStart(
+            double eventUT, double trajectoryStartUT, bool expected)
+        {
+            Assert.Equal(expected, GhostPlaybackLogic.ShouldEmitEvaJetpackPuffBurst(
+                true, true, false, true, false, eventUT, eventUT + 0.02, double.NaN,
+                trajectoryStartUT));
+        }
+
+        [Fact]
+        public void ASeamHandoverDuringAHeldThrust_DoesNotPuffAgain()
+        {
+            // The seam: the next piece's state starts with the thrust flag reset (the handover
+            // table's Reset) while the plume carries on, and the piece's walk replays its own
+            // Started at (or a frame after) the seam UT. That is the held thrust going on, not a
+            // new burst. A real tap later in the same piece still puffs.
+            const double seamUT = 2000.0;
+            var to = new GhostPlaybackState();
+            bool edge;
+            GhostPlaybackLogic.TryUpdateEvaFlags(to, PartEventType.EvaJetpackDeployed, out edge);
+            GhostPlaybackLogic.TryUpdateEvaFlags(to, PartEventType.EvaJetpackThrustStarted, out edge);
+            Assert.True(edge);
+            Assert.False(GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst(
+                to, edge, true, seamUT + 0.02, seamUT + 0.04, seamUT));
+
+            GhostPlaybackLogic.TryUpdateEvaFlags(to, PartEventType.EvaJetpackThrustStopped, out edge);
+            GhostPlaybackLogic.TryUpdateEvaFlags(to, PartEventType.EvaJetpackThrustStarted, out edge);
+            Assert.True(GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst(
+                to, edge, true, seamUT + 5.0, seamUT + 5.02, seamUT));
+        }
+
+        [Fact]
+        public void TheFrameVisualsSetFxSuppressionBeforeThePartEventWalk()
+        {
+            // Source pin: the puff gate reads state.visualFxSuppressed during the walk, so
+            // ApplyFrameVisuals and the hidden prime must write it before ApplyPartStateForFrame.
+            string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackEngine.InRangeRender.cs"));
+            int frame = text.IndexOf("private void ApplyFrameVisuals(", StringComparison.Ordinal);
+            Assert.True(frame > 0);
+            int write = text.IndexOf("state.visualFxSuppressed = suppressVisualFx;", frame, StringComparison.Ordinal);
+            int walk = text.IndexOf("ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects);", frame, StringComparison.Ordinal);
+            Assert.True(write > 0 && walk > 0 && write < walk, "write=" + write + " walk=" + walk);
+
+            int prime = text.IndexOf("internal static int PrimeHiddenPartStateAtUT(", StringComparison.Ordinal);
+            int primeWrite = text.IndexOf("state.visualFxSuppressed = visualPolicy.suppressVisualFx;", prime, StringComparison.Ordinal);
+            int primeWalk = text.IndexOf("ApplyPartStateForFrame(index, traj, state, ut, visualPolicy.allowTransientEffects);", prime, StringComparison.Ordinal);
+            Assert.True(prime > 0 && primeWrite > prime && primeWrite < primeWalk);
+        }
+
         [Fact]
         public void TenStartStopPairsInOneWalk_PuffAtMostOnce()
         {
             // A high-warp frame (or a jump landing inside a busy EVA) consumes many bursts in one
             // walk: one puff, not ten stacked into one fat cloud.
             var state = new GhostPlaybackState();
-            GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackDeployed);
+            GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackDeployed, out _);
             const double currentUT = 500.0;
             int claims = 0;
             for (int i = 0; i < 10; i++)
@@ -1641,7 +1697,7 @@ namespace Parsek.Tests
                 Assert.True(edge);
                 if (GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst(state, edge, true, ut, currentUT))
                     claims++;
-                GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStopped);
+                GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStopped, out _);
             }
             Assert.Equal(1, claims);
             Assert.Equal(currentUT, state.evaJetpackPuffBurstWalkUT);
@@ -1659,7 +1715,7 @@ namespace Parsek.Tests
             // A ghost built (or a loop restarted, or a jump landing) well after its bursts: every
             // start is more than a second behind the playback UT.
             var state = new GhostPlaybackState();
-            GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackDeployed);
+            GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackDeployed, out _);
             const double currentUT = 900.0;
             for (int i = 0; i < 10; i++)
             {
@@ -1667,7 +1723,7 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStarted, out edge);
                 Assert.False(GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst(
                     state, edge, true, 100.0 + i * 10.0, currentUT));
-                GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStopped);
+                GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EvaJetpackThrustStopped, out _);
             }
             Assert.True(double.IsNaN(state.evaJetpackPuffBurstWalkUT));
         }
@@ -1716,6 +1772,7 @@ namespace Parsek.Tests
             Assert.Equal(0.7f, GhostVisualBuilder.EvaJetpackPlumeStartAlpha);
             Assert.Equal(80, GhostVisualBuilder.EvaJetpackPlumeMaxParticles);
             Assert.Equal(1.0, GhostPlaybackLogic.EvaJetpackPuffBurstMaxEventAgeSeconds);
+            Assert.Equal(0.1, GhostPlaybackLogic.EvaJetpackPuffBurstSeamWindowSeconds);
             // The cap holds the steady state (rate x lifetime) plus one burst.
             Assert.True(GhostVisualBuilder.EvaJetpackPlumeMaxParticles >=
                 GhostVisualBuilder.EvaJetpackPlumeEmissionRate * GhostVisualBuilder.EvaJetpackPlumeLifetime
@@ -1729,7 +1786,8 @@ namespace Parsek.Tests
             // event's UT and the playback UT, which the puff burst's catch-up checks need.
             string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
                 RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackLogic.PartEvents.cs"));
-            Assert.Contains("state, evt.eventType, allowTransientEffects, evt.ut, currentUT)", text);
+            Assert.Contains("state, evt.eventType, allowTransientEffects, evt.ut, currentUT,", text);
+            Assert.Contains("trajectoryStartUT = rec.StartUT;", text);
         }
 
         [Fact]
@@ -1831,12 +1889,12 @@ namespace Parsek.Tests
         public void TryUpdateEvaFlags_IgnoresNonEvaEventTypesAndANullState()
         {
             var state = new GhostPlaybackState();
-            Assert.False(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EngineIgnited));
+            Assert.False(GhostPlaybackLogic.TryUpdateEvaFlags(state, PartEventType.EngineIgnited, out _));
             Assert.False(state.evaJetpackDeployed);
             Assert.False(state.evaJetpackThrusting);
             Assert.False(state.evaRagdoll);
 
-            Assert.False(GhostPlaybackLogic.TryUpdateEvaFlags(null, PartEventType.EvaJetpackDeployed));
+            Assert.False(GhostPlaybackLogic.TryUpdateEvaFlags(null, PartEventType.EvaJetpackDeployed, out _));
         }
 
         #endregion
