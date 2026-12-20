@@ -773,6 +773,7 @@ namespace Parsek.Tests
             Assert.Equal(250.123456789, action.UT);
             Assert.Equal((float)250.123456789, action.StartUT);
             Assert.Equal(400.0f, action.EndUT);
+            Assert.True(action.ScienceCaptureDated);
             Assert.Contains(logLines, l => l.Contains("ConvertScienceSubjects: converted=1")
                 && l.Contains("captureDated=1, endAnchored=0"));
         }
@@ -788,6 +789,7 @@ namespace Parsek.Tests
             var action = Assert.Single(GameStateEventConverter.ConvertScienceSubjects(subjects, "rec", 100.0, 400.0));
 
             Assert.Equal(400.0, action.UT);
+            Assert.False(action.ScienceCaptureDated);
             Assert.Contains(logLines, l => l.Contains("ConvertScienceSubjects: converted=1")
                 && l.Contains("captureDated=0, endAnchored=1"));
         }

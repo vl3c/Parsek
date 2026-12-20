@@ -2815,6 +2815,78 @@ namespace Parsek.Tests
                 l.Contains("expected=5.5, observed=5.5"));
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void PostWalk_ScienceEarning_CaptureDatedRowsAtLateCareerUt_SecondsApart_KeepPlainWindows(bool captureDated)
+        {
+            // POSTWALK-SCIENCE-WINDOW-FLOAT-SPAN, the owner's Moho 2 career: at UT 1.99e8 one
+            // float step is 16 s, so two capture-dated rows 7 s apart both store a collapsed
+            // span. Read as end-anchored, the later row's window widened back over the earlier
+            // transmission (expected=65.7, observed=94.9 across 2 events). A capture-dated row
+            // keeps the plain window at its UT. The unflagged case pins the legacy shape the
+            // flag fixes (a row from before the key keeps it).
+            const double temperatureUt = 199309706.8;
+            const double seismicUt = 199309713.8;
+            const string recId = "rec_moho_late_career";
+
+            var events = new List<GameStateEvent>
+            {
+                MakeKeyedScienceChanged(temperatureUt, 1000.0, 1029.2, "ScienceTransmission", recordingId: recId),
+                MakeKeyedScienceChanged(seismicUt, 1029.2, 1094.9, "ScienceTransmission", recordingId: recId)
+            };
+            var temperature = new GameAction
+            {
+                UT = temperatureUt,
+                Type = GameActionType.ScienceEarning,
+                RecordingId = recId,
+                SubjectId = "temperatureScan@MohoSrfLandedWesternLowlands",
+                Effective = true,
+                ScienceAwarded = 29.2f,
+                EffectiveScience = 29.2f,
+                Method = ScienceMethod.Transmitted,
+                StartUT = (float)temperatureUt,
+                EndUT = (float)temperatureUt,
+                ScienceCaptureDated = captureDated
+            };
+            var seismic = new GameAction
+            {
+                UT = seismicUt,
+                Type = GameActionType.ScienceEarning,
+                RecordingId = recId,
+                SubjectId = "seismicScan@MohoSrfLandedWesternLowlands",
+                Effective = true,
+                ScienceAwarded = 65.7f,
+                EffectiveScience = 65.7f,
+                Method = ScienceMethod.Transmitted,
+                StartUT = (float)seismicUt,
+                EndUT = (float)seismicUt,
+                ScienceCaptureDated = captureDated
+            };
+            Assert.Equal(seismic.StartUT, temperature.EndUT);
+
+            LedgerOrchestrator.ReconcilePostWalk(
+                events, new List<GameAction> { temperature, seismic }, utCutoff: null);
+
+            if (captureDated)
+            {
+                Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (post-walk, sci)"));
+                Assert.Contains(logLines, l =>
+                    l.Contains("Post-walk match: ScienceEarning sci") &&
+                    l.Contains("expected=65.7, observed=65.7"));
+                Assert.Contains(logLines, l =>
+                    l.Contains("Post-walk science window:") &&
+                    l.Contains("capture-dated") &&
+                    l.Contains(recId));
+            }
+            else
+            {
+                Assert.Contains(logLines, l =>
+                    l.Contains("Earnings reconciliation (post-walk, sci)") &&
+                    l.Contains("expected=65.7, observed=94.9"));
+            }
+        }
+
         [Fact]
         public void PostWalk_ScienceEarning_AndMilestoneAchievement_SameUtNeighborhood_DoNotCrossCoalesce()
         {
