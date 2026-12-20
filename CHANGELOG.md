@@ -115,6 +115,8 @@ Not released yet.
   flight is merged. (REP-CURVE-ROUNDING-LEAK-TOAST)
 - **A kerbal who stood still before boarding no longer stays reserved after the ship is recovered,**
   and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
+- **Science a landed ship transmits while standing still now survives a rewind,** also when debris
+  it dropped is still in orbit. (SCIENCE-AFTER-TAIL-TRIM-LOST)
 
 ### Rewind
 
@@ -158,6 +160,8 @@ Not released yet.
   (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
 - **Recovering a ship that brings back a lot of science no longer freezes the game for seconds;**
   its results are booked in one go. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
+- **No more freezes of 10 seconds or more when time warp ends** after you researched several
+  techs in one sitting. (TECH-TREE-REFRESH-CONTRACT-FREEZE)
 
 ---
 

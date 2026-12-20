@@ -248,5 +248,49 @@ namespace Parsek.Tests
 
             Assert.Equal(new[] { LaterNode, NodeAtT }, ids);
         }
+
+        // ---------------- the open R&D tree redraw (TECH-TREE-REFRESH-CONTRACT-FREEZE) ----------------
+
+        private static ProtoRDNode TreeNode(string techId) =>
+            new ProtoRDNode { tech = techId == null ? null : new ProtoTechNode { techID = techId } };
+
+        [Fact]
+        public void CountRepeatedTechNodes_CountsEveryNodePastTheFirstOfItsId()
+        {
+            Assert.Equal(0, KspStatePatcher.CountRepeatedTechNodes(null));
+            Assert.Equal(0, KspStatePatcher.CountRepeatedTechNodes(
+                new[] { TreeNode("start"), TreeNode("basicRocketry"), TreeNode(null), TreeNode(null), null }));
+            Assert.Equal(3, KspStatePatcher.CountRepeatedTechNodes(
+                new[]
+                {
+                    TreeNode("start"), TreeNode("basicRocketry"),
+                    TreeNode("start"), TreeNode("basicRocketry"), TreeNode("start")
+                }));
+        }
+
+        /// <summary>
+        /// A stock redraw of the open tree repeats stock's static node list, so only
+        /// <c>KspStatePatcher.RefreshTechTreeUi</c>, which reloads the list after it, may call it.
+        /// The one in-game cell that pins the stock behaviour is exempt.
+        /// </summary>
+        [Fact]
+        public void OnlyTheReloadingWrapper_CallsTheStockTreeRedraw()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek"));
+            var callers = new List<string>();
+            foreach (string path in System.IO.Directory.GetFiles(root, "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                string rel = path.Substring(root.Length + 1).Replace('\\', '/');
+                if (rel.StartsWith("bin/") || rel.StartsWith("obj/") || rel.StartsWith("InGameTests/"))
+                    continue;
+                int calls = System.Text.RegularExpressions.Regex.Matches(
+                    SourceTextCache.ReadAllText(path), @"ResearchAndDevelopment\.RefreshTechTreeUI\(").Count;
+                for (int i = 0; i < calls; i++)
+                    callers.Add(rel);
+            }
+
+            Assert.Equal(new[] { "GameActions/KspStatePatcher.Tech.cs" }, callers);
+        }
     }
 }

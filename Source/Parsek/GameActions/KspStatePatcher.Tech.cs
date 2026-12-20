@@ -834,7 +834,16 @@ namespace Parsek
                 "but future nodes cannot be removed from the proto dictionary until this is resolved.");
         }
 
-        private static void RefreshTechTreeUi()
+        /// <summary>
+        /// Redraws an open R&amp;D tree, then undoes what the stock redraw leaves behind. With R&amp;D
+        /// open, stock <c>RDTechTree.SpawnTechTreeNodes</c> loads the tree config into its static
+        /// node list again without clearing it, so every parent-to-child link of the first set
+        /// gains one more copy per redraw. Stock part test contracts walk those links with no
+        /// visited set, so the walk multiplies with the tree depth: after five redraws one
+        /// contract offer froze the game for over 10 s, until a restart (todo
+        /// TECH-TREE-REFRESH-CONTRACT-FREEZE). Every Parsek redraw goes through here.
+        /// </summary>
+        internal static void RefreshTechTreeUi()
         {
             try
             {
@@ -843,8 +852,57 @@ namespace Parsek
             catch (Exception ex)
             {
                 ParsekLog.Warn(Tag,
-                    $"PatchTechTree: RefreshTechTreeUI threw: {ex.Message}");
+                    $"PatchTechTree: RefreshTechTreeUI threw: {ex.Message} at {ex.StackTrace}");
             }
+
+            // On its own: a redraw that threw partway can have repeated the list already.
+            try
+            {
+                ReloadRepeatedTechTreeNodes();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    $"RefreshTechTreeUi: reload of the stock tech tree list threw: {ex.Message}");
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void ReloadRepeatedTechTreeNodes()
+        {
+            if (AssetBase.RnDTechTree == null || HighLogic.CurrentGame == null)
+                return;
+            int repeated = CountRepeatedTechNodes(AssetBase.RnDTechTree.GetTreeNodes());
+            if (repeated == 0)
+                return;
+
+            // The static reload clears the list first. Its nodes take their state from the live
+            // proto tech nodes, so no unlock changes.
+            KSP.UI.Screens.RDTechTree.ReLoad(
+                HighLogic.CurrentGame.Parameters.Career.TechTreeUrl, loadFromDatabase: true);
+            ProtoRDNode[] reloaded = AssetBase.RnDTechTree.GetTreeNodes();
+            ParsekLog.Info(Tag,
+                "RefreshTechTreeUi: reloaded the stock tech tree list after the redraw repeated it: " +
+                $"repeatedNodes={repeated.ToString(IC)}, " +
+                $"nodes={(reloaded != null ? reloaded.Length : 0).ToString(IC)}, " +
+                $"stillRepeated={CountRepeatedTechNodes(reloaded).ToString(IC)}");
+        }
+
+        /// <summary>Pure: how many tree nodes name a tech id an earlier node already named.</summary>
+        internal static int CountRepeatedTechNodes(IReadOnlyList<ProtoRDNode> nodes)
+        {
+            if (nodes == null)
+                return 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            int repeated = 0;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                string techId = nodes[i]?.tech?.techID;
+                if (!string.IsNullOrEmpty(techId) && !seen.Add(techId))
+                    repeated++;
+            }
+            return repeated;
         }
 
         // ---------------- committed tech unlocks on a cutoff-less walk ----------------
@@ -965,6 +1023,7 @@ namespace Parsek
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var madeAvailableIds = new List<string>();
             int alreadyAvailable = 0;
+            int liveUnlocks = 0;
             foreach (var tech in AssetBase.RnDTechTree.GetTreeTechs())
             {
                 if (tech == null || string.IsNullOrEmpty(tech.techID) || !wanted.Contains(tech.techID))
@@ -980,6 +1039,8 @@ namespace Parsek
                     continue;
                 }
 
+                if (!protoAvailable)
+                    liveUnlocks++;
                 proto = EnsureAvailableProtoTechNode(tech, proto, out _, out _);
                 ResearchAndDevelopment.Instance.SetTechState(techId, proto);
                 tech.state = RDTech.State.Available;
@@ -1002,13 +1063,17 @@ namespace Parsek
             }
             else
             {
-                RefreshTechTreeUi();
+                // A node the player has just researched is already live and already drawn by
+                // stock; only its static tree entry lagged, which nothing on screen reads.
+                if (liveUnlocks > 0)
+                    RefreshTechTreeUi();
                 string clockLabel = liveUT.HasValue ? liveUT.Value.ToString("R", IC) : "null";
                 ParsekLog.Info(Tag,
                     $"PatchCommittedTechUnlocks: madeAvailable={madeAvailableIds.Count.ToString(IC)}, " +
                     $"alreadyAvailable={alreadyAvailable.ToString(IC)}, " +
                     $"missing={missingIds.Count.ToString(IC)}, liveUT={clockLabel}, " +
-                    $"madeAvailableIds=[{ComposeBoundedIdentitySample(madeAvailableIds, IdentitySampleCap)}]");
+                    $"madeAvailableIds=[{ComposeBoundedIdentitySample(madeAvailableIds, IdentitySampleCap)}], " +
+                    $"liveUnlocks={liveUnlocks.ToString(IC)}");
 
                 if (LedgerTrace.IsEnabled)
                 {

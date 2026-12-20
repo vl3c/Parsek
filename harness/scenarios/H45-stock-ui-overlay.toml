@@ -259,7 +259,9 @@ count = { min = 2, max = 2 }
 #    (`InGameTests/StockUiFacilityRebuildTests.cs`) added. It needs a facility at stock level 0
 #    on this host and skips otherwise, so the split was regexed until its
 #    first flight; pinned WHOLE off `2026-11-23_2124` (13 passed, 0 skipped, as predicted).
-required  = ["BATCH_COMPLETE v1 total=13 passed=13 failed=0 skipped=0 category=StockUiOverlay scene=SPACECENTER"]
+#  - 2026-12-20 (todo TECH-TREE-REFRESH-CONTRACT-FREEZE): total=14, the R&D redraw cell
+#    `RnDTreeRedrawLeavesSingleLinks` (`InGameTests/StockUiStockDecorationTests.cs`) added.
+required  = ["BATCH_COMPLETE v1 total=14 passed=14 failed=0 skipped=0 category=StockUiOverlay scene=SPACECENTER"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]
