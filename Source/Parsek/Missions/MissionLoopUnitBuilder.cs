@@ -475,10 +475,13 @@ namespace Parsek
                 // orbital station reads that station against the orbit it was on at the recorded
                 // undock, beside the destination lock and independent of it. Read only; changes no
                 // timing (StationOriginLock).
+                StationLockResult originLock = default;
+                bool originRead = false;
                 if (StationOriginLock.HasOriginStation(mission))
                 {
-                    StationLockResult originLock = StationOriginLock.Read(
+                    originLock = StationOriginLock.Read(
                         mission, tree, bodyInfo as IStationGeometrySource);
+                    originRead = true;
                     StationLockMemo.Remember(StationOriginLock.MemoKey(mission.Id), originLock);
                     StationLoopCancel.ObserveRouteBackingOrigin(mission, originLock, committed);
                 }
@@ -521,9 +524,16 @@ namespace Parsek
                 referenceUT = Math.Max(referenceUT, firstPlayEndUT);
                 solution = MissionPeriodicity.Solve(
                     extraction.Constraints, extraction.Support, extraction.UT0, referenceUT, bodyInfo);
-                if (solution.ShouldPhaseLock
-                    && !double.IsNaN(solution.NextWindowUT)
-                    && !double.IsNaN(solution.P) && solution.P > 0.0)
+                // The station ladder (lock plan section 4, step 2b): a supply route between two
+                // orbiting stations whose destination is locked and whose start station reads
+                // Match is timed by both stations, launch by launch. Ahead of the Solve gate:
+                // Solve may collapse two stations on equal laps into one constraint, which the
+                // ladder never does. Any other shape keeps the paths below.
+                phaseLocked = TryApplyStationLadder(
+                    routeFocus.IsSet, originRead, mission, tree, extraction, originLock, referenceUT,
+                    bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
+                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
+                if (!phaseLocked && SolveLocksPhase(solution))
                 {
                     phaseAnchorUT = solution.NextWindowUT;
                     effectiveCadence = QuantizeCadenceToMultipleOfP(cadence, solution.P);
@@ -1080,6 +1090,115 @@ namespace Parsek
             if (!loneStation && MissionPeriodicity.IsLoneStationConstraint(constraints))
                 LogLoneStationRouteSkip(mission, tree, stationLock);
             return loneStation;
+        }
+
+        /// <summary>
+        /// True when <see cref="MissionPeriodicity.Solve"/> asks for a phase lock and gave a
+        /// usable next window and period (the Solve gate of the mission unit build). Pure.
+        /// </summary>
+        internal static bool SolveLocksPhase(in PeriodicitySolution solution)
+            => solution.ShouldPhaseLock
+                && !double.IsNaN(solution.NextWindowUT)
+                && !double.IsNaN(solution.P) && solution.P > 0.0;
+
+        /// <summary>
+        /// The <c>LB:</c> signature token of a route's backing mission (lock plan 4.6 item 5):
+        /// <see cref="StationLadder.BaseToken"/> of its chain base (<c>-</c> with none) and
+        /// <c>?</c> while the base is deferred. Pure.
+        /// </summary>
+        internal static string LadderBaseSignatureToken(Mission m)
+        {
+            if (m == null)
+                return "-";
+            if (m.RouteLadderBaseDeferred)
+                return "?";
+            StationLadderBase b = m.RouteLadderBase;
+            if (!b.Set)
+                return "-";
+            return StationLadder.BaseToken(b.Cycle);
+        }
+
+        /// <summary>
+        /// The station ladder of a supply route between two orbiting stations (lock plan 4.1 and
+        /// 4.6): on a copy of the focused extraction, marks the destination and appends the
+        /// start station (<see cref="StationLadder.TryApplyLadderRoles"/>), then builds the
+        /// ladder schedule from the route's chain base (<see cref="Mission.RouteLadderBase"/>),
+        /// the commitment the last build of this session published or else the route's
+        /// announced launch (<see cref="Mission.RouteLadderNext"/>), and the mission id as its
+        /// tag. On success the unit runs that schedule: its first launch is the phase anchor and
+        /// the cadence is the spacing (at least the span). False, with one rate-limited Verbose
+        /// line naming why, leaves every output untouched (the destination lock alone, today's
+        /// shape). A route whose cursors need a base that cannot be derived yet
+        /// (<see cref="Mission.RouteLadderBaseDeferred"/>) is not put on the ladder this build.
+        /// Only a route-focused unit (<paramref name="destinationLocked"/>) whose start station
+        /// was read (<paramref name="originRead"/>) is tried; any other unit returns false at
+        /// once, with no line.
+        /// </summary>
+        private static bool TryApplyStationLadder(
+            bool destinationLocked, bool originRead, Mission mission, RecordingTree tree, ConstraintExtraction extraction,
+            in StationLockResult originLock, double referenceUT, IBodyInfo bodyInfo,
+            double cadence, double span, TransitedBodyRotationMode transitedBodyRotationMode,
+            ref MissionRelaunchSchedule relaunchSchedule, ref double phaseAnchorUT,
+            ref double effectiveCadence, ref double effectiveOverlapCadence)
+        {
+            if (!destinationLocked || !originRead)
+                return false;
+            var ic = CultureInfo.InvariantCulture;
+            string reason;
+            if (mission.RouteLadderBaseDeferred)
+            {
+                reason = "base deferred (no usable UT for the route's cursors yet)";
+            }
+            else
+            {
+                ConstraintExtraction ladderExtraction = extraction;
+                ladderExtraction.Constraints = extraction.Constraints != null
+                    ? new List<PhaseConstraint>(extraction.Constraints)
+                    : null;
+                if (StationLadder.TryApplyLadderRoles(ref ladderExtraction, originLock, out reason))
+                {
+                    double minSpacing = cadence;
+                    IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, minSpacing);
+                    string pinSource = pins != null ? "session" : "none";
+                    if (pins == null && mission.RouteLadderNextSet)
+                    {
+                        pins = new[] { mission.RouteLadderNext };
+                        pinSource = "route";
+                    }
+                    if (MissionPeriodicity.TryBuildRelaunchSchedule(
+                            ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
+                            referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
+                            ladderExtraction.LaunchBodyName, transitedBodyRotationMode, null, pins, false,
+                            mission.RouteLadderBase, mission.Id)
+                        && sched.IsStationLadder)
+                    {
+                        StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
+                        relaunchSchedule = sched;
+                        phaseAnchorUT = sched.FirstLaunchUT;
+                        effectiveCadence = double.IsNaN(sched.MinIntervalSeconds)
+                            ? Math.Max(span, cadence)
+                            : Math.Max(span, sched.MinIntervalSeconds);
+                        effectiveOverlapCadence = effectiveCadence;
+                        if (!SuppressLogging)
+                            ParsekLog.InfoRateLimited("Mission", "station-ladder-applied|" + mission.Id + "|" + mission.RouteLadderBase,
+                                $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} station ladder: " +
+                                $"base=[{mission.RouteLadderBase}] pins={pinSource} " +
+                                $"firstCycle={sched.LadderFirstCycle.ToString(ic)} " +
+                                $"firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
+                                $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s " +
+                                $"cadence={effectiveCadence.ToString("F2", ic)}s " +
+                                $"kept={sched.CommittedLaunchesKept.ToString(ic)}",
+                                60.0);
+                        return true;
+                    }
+                    reason = "the ladder schedule did not build";
+                }
+            }
+            if (!SuppressLogging)
+                ParsekLog.VerboseRateLimited("Mission", "station-ladder-skip|" + mission.Id,
+                    $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} no station ladder: {reason}",
+                    10.0);
+            return false;
         }
 
         /// <summary>
@@ -2667,6 +2786,11 @@ namespace Parsek
                             StationLockFocus routeFocus = StationPhaseLock.RouteFocusFor(m);
                             if (routeFocus.IsSet)
                                 sb.Append("RD:").Append(routeFocus.StationPid.ToString(ic)).Append('@');
+                            // A two-station route's ladder chain base (lock plan 4.6 item 5): the
+                            // unit rebuilds when the base is set, cleared or deferred, and every
+                            // 4096 cycles, re-based near now.
+                            if (routeFocus.IsSet && StationOriginLock.HasOriginStation(m))
+                                sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
                         }
                     }
                 }

@@ -470,6 +470,7 @@ namespace Parsek.Logistics
             to.CursorSeedPending = from.CursorSeedPending;
             to.BackingCadenceSeconds = from.BackingCadenceSeconds;
             to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;
+            to.CopyLadderBaseFrom(from);
         }
 
         /// <summary>Resets the route's own derived caches (the auto-exclude set, the

@@ -98,6 +98,10 @@ namespace Parsek.Logistics
         /// <summary>Bisection on <see cref="RouteLoopClock.TryGetRouteLoopState"/>, the
         /// clock the ghost is drawn on, for every other unit.</summary>
         Bisection = 2,
+
+        /// <summary>The direct form of a station ladder unit (lock plan 4.6 item 6): the cycle's
+        /// ladder launch plus the recorded dock offset, checked against the drawn clock.</summary>
+        Ladder = 3,
     }
 
     /// <summary>
@@ -839,6 +843,39 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// True when a window's instant has the station ladder's direct form (lock plan 4.6
+        /// item 6): a ladder schedule with no loiter cut, no hold or launch-alignment argument
+        /// and no descent trigger. Pure.
+        /// </summary>
+        internal static bool IsLadderDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
+        {
+            return unit.RelaunchSchedule != null
+                && unit.RelaunchSchedule.IsStationLadder
+                && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
+                && !unit.HasDescentTrigger
+                && !CarriesHoldArgs(unit);
+        }
+
+        /// <summary>
+        /// The direct instant of cycle <paramref name="cycle"/>'s dock on a station ladder unit:
+        /// the cycle's ladder launch plus <c>recordedDockUT - SpanStartUT</c> (the scheduled span
+        /// clock runs one game second per second from a launch). False when the chain has no
+        /// launch for the cycle or the launch flies extra laps (rung 2 is not built: its run is
+        /// longer by the laps, so the bisection reads it). Pure.
+        /// </summary>
+        internal static bool TryComputeLadderDockInstant(
+            GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long cycle, out double instant)
+        {
+            instant = double.NaN;
+            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
+            if (schedule == null || !schedule.IsStationLadder
+                || !schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch) || launch.Laps != 0)
+                return false;
+            instant = launch.LaunchUT + (recordedDockUT - unit.SpanStartUT);
+            return !double.IsNaN(instant) && !double.IsInfinity(instant);
+        }
+
+        /// <summary>
         /// The closed-form instant of cycle <paramref name="cycle"/>'s dock on a flat unit:
         /// <c>PhaseAnchorUT + cycle * clampedCadence + (recordedDockUT - SpanStartUT)</c>, the
         /// arithmetic <see cref="TryComputeSecondsToNextDockCrossing"/> uses, with the cadence
@@ -923,6 +960,39 @@ namespace Parsek.Logistics
                 method = DockInstantMethod.ClosedForm;
                 refusal = DockInstantRefusal.None;
                 return true;
+            }
+
+            if (IsLadderDockInstantUnit(unit)
+                && TryComputeLadderDockInstant(unit, recordedDockUT, cycle, out double ladderInstant))
+            {
+                if (ladderInstant > hiUT)
+                {
+                    refusal = DockInstantRefusal.NotReachedByHigh;
+                    return false;
+                }
+                if (ladderInstant <= loUT)
+                {
+                    refusal = DockInstantRefusal.ReachedAtOrBeforeLow;
+                    return false;
+                }
+                // The drawn clock must agree: the dock reached at the instant (or half a
+                // tolerance after it, for the rounding of launch + offset) and not one tolerance
+                // before it. A unit where it does not falls back to the bisection.
+                double reachedAt = ladderInstant;
+                if (DockCycleIndexAt(unit, recordedDockUT, reachedAt) < cycle)
+                    reachedAt = ladderInstant + 0.5 * DockInstantToleranceSeconds;
+                if (reachedAt <= hiUT
+                    && DockCycleIndexAt(unit, recordedDockUT, reachedAt) >= cycle
+                    && DockCycleIndexAt(unit, recordedDockUT, ladderInstant - DockInstantToleranceSeconds) < cycle)
+                {
+                    ut = reachedAt;
+                    method = DockInstantMethod.Ladder;
+                    refusal = DockInstantRefusal.None;
+                    return true;
+                }
+                ParsekLog.WarnRateLimited("Route", "ladder-dock-instant-mismatch",
+                    $"RouteLoopClock: ladder dock instant {ladderInstant.ToString("R", IC)} of cycle " +
+                    $"{cycle.ToString(IC)} disagrees with the drawn clock; bisecting", 30.0);
             }
 
             if (double.IsInfinity(loUT))

@@ -269,6 +269,8 @@ Trim a route while it is Paused and no run is under way; the **Trim...** button 
 
 A route that starts docked at a station in orbit stops while that station is moved off the orbit it was on when you undocked from it, with a message naming the station, and runs again by itself when the station is back, as a route's destination station already does.
 
+A route from one station in orbit to another is timed by both stations. Each run launches when the two stations line up the way they did in your flight, if that happens within the next 2 days; otherwise it launches at once, timed to reach the destination station where it is. The countdown and the next-launch date in the Logistics window show the launch it picked. A route made before 1.0.6 switches to this timing by itself, keeping a run that is already on its way.
+
 Drills and refineries work only while their vessel is loaded (near the ship you fly); Parsek does not run them while you are away. When you come back, stock KSP catches up the production of the time you were away, as far as its inputs and tank space allow. So a route that starts at a refinery depot waits ("origin is out of LiquidFuel") until the refinery has made the full amount, then delivers. Visit the refinery now and then, or use a mod that runs converters in the background. A route that starts at the mining site does not wait: each run replays the mining you recorded.
 
 See `docs/parsek-logistics-supply-routes-design.md` for the full feature design.

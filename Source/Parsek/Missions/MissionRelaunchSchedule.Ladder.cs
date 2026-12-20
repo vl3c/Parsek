@@ -34,6 +34,13 @@ namespace Parsek
         /// <summary>The launches the ladder has resolved so far (diagnostic).</summary>
         internal int LadderResolvedCount => ladderLaunches.Count;
 
+        /// <summary>The base the chain was built from (lock plan 4.6 item 4): the route's base,
+        /// or none when the chain starts at the floor. What a route records before the chain's
+        /// first launch has passed, so a virtual base survives a save.</summary>
+        internal StationLadderBase LadderBuiltBase => ladder != null ? ladderBuiltBase : default;
+
+        private StationLadderBase ladderBuiltBase;
+
         internal MissionRelaunchSchedule(
             StationLadderInput ladderInput, double floorUT, double minSpacingSeconds,
             StationLadderBase ladderBase, IReadOnlyList<StationCommittedLaunch> committed)
@@ -60,6 +67,7 @@ namespace Parsek
                 || double.IsNaN(floorUT) || double.IsInfinity(floorUT))
                 return;
 
+            ladderBuiltBase = ladderBase;
             if (!LadderInstallFirst(ladderBase))
                 return;
             FirstLaunchUT = ladderLaunches[0].LaunchUT;
