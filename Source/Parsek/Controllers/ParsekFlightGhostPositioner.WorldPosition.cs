@@ -165,17 +165,31 @@ namespace Parsek
                     }
                     else if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint
                         && section.frames != null
-                        && section.frames.Count > 0
-                        && TryResolvePointWorldPosition(
-                            section.frames,
-                            ref cachedIndex,
-                            playbackUT,
-                            out worldPos))
+                        && section.frames.Count > 0)
                     {
-                        LogCheckpointPointPlayback(traj, sectionIdx, section, playbackUT, worldPos);
-                        worldPos = TurnLoopWorldPositionBack(state, playbackUT, section.frames[0].bodyName,
-                            worldPos);
-                        return true;
+                        // The draw's own decision (TryInterpolateAndPositionCheckpointSection):
+                        // the conic whenever it covers the UT, the frames only in a segment gap,
+                        // so the watch camera, the LOD distance and CommNet read where the ghost
+                        // is drawn.
+                        if (TryResolveCheckpointSectionOrbitPoint(
+                                index, sectionIdx, section, playbackUT,
+                                WorldPositionLoopTurnBack(state, playbackUT), traj.RecordingId,
+                                out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint))
+                        {
+                            worldPos = checkpointOrbitPoint.PlacedPos;
+                            return true;
+                        }
+                        if (TryResolvePointWorldPosition(
+                                section.frames,
+                                ref cachedIndex,
+                                playbackUT,
+                                out worldPos))
+                        {
+                            LogCheckpointPointPlayback(traj, sectionIdx, section, playbackUT, worldPos);
+                            worldPos = TurnLoopWorldPositionBack(state, playbackUT, section.frames[0].bodyName,
+                                worldPos);
+                            return true;
+                        }
                     }
                     else if (ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
                         traj.TrackSections,

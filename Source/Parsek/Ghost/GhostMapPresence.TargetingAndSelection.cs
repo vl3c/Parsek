@@ -643,7 +643,8 @@ namespace Parsek
             }
             if (handoffState.WasNavigationTarget && FlightGlobals.fetch != null)
             {
-                FlightGlobals.fetch.SetVesselTarget(spawned);
+                using (ParsekNavTargetScope.Begin())
+                    FlightGlobals.fetch.SetVesselTarget(spawned);
                 ParsekLog.Info(Tag, string.Format(ic,
                     "Flight spawn handoff restored nav target from ghostPid={0} to spawnedPid={1} reason={2}",
                     handoffState.GhostPid, spawnedPid, reason));
@@ -698,7 +699,8 @@ namespace Parsek
 
             if (handoffState.WasNavigationTarget && FlightGlobals.fetch != null)
             {
-                FlightGlobals.fetch.SetVesselTarget(spawned);
+                using (ParsekNavTargetScope.Begin())
+                    FlightGlobals.fetch.SetVesselTarget(spawned);
                 ParsekLog.Info(Tag,
                     string.Format(ic,
                         "Tracking-station handoff restored nav target from ghostPid={0} to spawnedPid={1} reason={2}",

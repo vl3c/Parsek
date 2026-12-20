@@ -879,6 +879,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "psub-pad": True,
         "psub-splashed": True,
         "eva2-lko-crewed": True,
+        # `eva2-lko-crewed` retitled plus one ledger sidecar (a contract completed on
+        # time; harness/tools/build_eva2_lko_contract_done.py, the L15 host). Inherits
+        # the node; a ledger sidecar is not a LEDGER node.
+        "eva2-lko-contract-done": True,
         "eva3-pad-3crew": True,
         # `eva3-pad-3crew` plus a crewless rover clone parked 153 m off the pad, the
         # vessel list reordered to [Kerbal X, asteroid, rover] (harness/tools/
@@ -3194,6 +3198,52 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "cead1f22d40443f48d1bd955ad072257",
                              "efe1ab5e2fbd48dd868c724f3ab56344",
                              "f9caa140787248f3b67d48dfcf494c7b"],
+            "schemaGeneration": 4,
+        },
+        # --- THE W1 LANDINGS: STOCK COPIES OF THE OPERATOR'S PL MISSIONS ---
+        # PROVENANCE: built by tools/build_stock_landing_copy.py from the
+        # operator's own "Eve 3 - PL" / "Duna 3 - PL" trees (his Steam career,
+        # staged read-only as local fixtures eve3-pl / duna3-pl) over the
+        # fresh-sandbox template: one committed tree each, no vessel, no ledger.
+        # Two ReStock+ parts mapped to stock (restock-fuel-tank-0625-3 ->
+        # miniFuelTank, restock-reactionwheel-radial-1 -> sasModule); the
+        # builder's --check re-verifies the copy. Chain continuations reuse the
+        # head's _vessel.craft, so the sidecar floor is the committed count.
+        "eve3-landing-stock": {
+            "trees": 1, "committedTrees": 1, "recordings": 9,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 2, "Landed": 1, "Orbiting": 1},
+            "branchPoints": {"JointBreak": 4},
+            "minAuthoritativeSidecars": 22,
+            "recordingIds": ["339541bd066047c0955593b9ebf6dca3",
+                             "3ebaf8b476d442609e4fd002578a92e9",
+                             "4a6e08ca5e2e4bdb94f52761f97d3ab7",
+                             "51e1b077c9a64b8f9eabb5edd10bd9fe",
+                             "56492f04e4b641cb94b08d480e8ae802",
+                             "7d6926bcde53417e82a7a060dff06dac",
+                             "8c759132b94146388cd0ac3205e6e638",
+                             "bde90954f4634d28aba674f29b608fd3",
+                             "e3402a0961264fe5a4c10d39ede81b79"],
+            "schemaGeneration": 4,
+        },
+        "duna3-landing-stock": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 4, "Landed": 1},
+            "branchPoints": {"JointBreak": 4},
+            "minAuthoritativeSidecars": 25,
+            "recordingIds": ["27c66011e6b944829bd024e3975f9b01",
+                             "331ba2934d6a491c847003410e4b1baf",
+                             "683c99abe14442dd8269951245f6e66f",
+                             "7ff6f1bc408f40ffa45dab036975e038",
+                             "94ec405ab82745f391520af7c1b30428",
+                             "b413c510ecbd439582a8e54cffc49533",
+                             "b4d7ac0cf0da4dbab567f5e399288ad9",
+                             "b6c01573d8874b4eb8e123a6693a9542",
+                             "c8c907a66120419a9afaa55ab5f507ca",
+                             "df77e350f78143209bd507497cd4dce2"],
             "schemaGeneration": 4,
         },
         # --- THE HELIOCENTRIC-PARKING DEPARTURE ---------------------------

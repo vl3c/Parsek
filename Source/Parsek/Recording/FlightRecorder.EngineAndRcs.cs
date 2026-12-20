@@ -622,15 +622,6 @@ namespace Parsek
             return frameCount == threshold;
         }
 
-        /// <summary>
-        /// Returns true when the RCS frame count is at or above the debounce threshold,
-        /// meaning the activation was sustained and is being recorded.
-        /// </summary>
-        internal static bool IsRcsRecordingSustained(int frameCount, int threshold)
-        {
-            return frameCount >= threshold;
-        }
-
         internal static void CheckRcsTransition(
             ulong key, uint pid, int moduleIndex, string partName,
             bool active, float power,

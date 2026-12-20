@@ -272,8 +272,8 @@ namespace Parsek
         /// on another branch holds the warp at 1x until the watch is on the pick's line and the
         /// settle ran (<see cref="RewatchJumpFollow.StartSettleRealSeconds"/> unpaused, at most
         /// <see cref="RewatchJumpFollow.SettleDeadlineRealSeconds"/> from the press); a warp key
-        /// or a rate raised meanwhile stops the jump the way it does during the warp; a follow
-        /// that stops releases it.
+        /// or a stock warp control meanwhile stops the jump the way it does during the warp, a
+        /// rate raised by anything else goes back to 1x; a follow that stops releases it.
         /// </summary>
         private static bool JumpFollowHoldsDrive()
         {
@@ -284,7 +284,14 @@ namespace Parsek
             }
             if (ReadWarpKeyPressed())
             {
-                EndJumpCancelled("warp-key");
+                EndJumpCancelled(RewatchJumpDrive.CancelWarpKey);
+                return true;
+            }
+            string control = ConsumePlayerWarpControl();
+            if (control != null)
+            {
+                ParsekLog.Info(Tag, "Jump: stopped by the player's stock warp control source=" + control + " (during the settle)");
+                EndJumpCancelled(RewatchJumpDrive.CancelWarpControl);
                 return true;
             }
             int rateIndex;
@@ -292,7 +299,12 @@ namespace Parsek
             ReadWarp(out rateIndex, out rate);
             if (rateIndex > 0)
             {
-                EndJumpCancelled("rate-changed");
+                // Not the player's (a key or a stock warp control stops the jump above): the
+                // settle runs at 1x, so the rate goes back.
+                ParsekLog.InfoRateLimited(Tag, "jump-follow-settle-rate-moved", string.Format(ic,
+                    "Jump follow settle: the rate moved without the player rateIndex={0} rate={1}; back to 1x",
+                    rateIndex, rate.ToString("0.##", ic)), 5.0);
+                SetWarpRate(0, true);
                 return true;
             }
             double sincePress = RealNow() - followBeginReal;

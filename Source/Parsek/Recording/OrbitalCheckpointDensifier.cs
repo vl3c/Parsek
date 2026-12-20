@@ -33,7 +33,7 @@ namespace Parsek
         internal const double MinDensifyDurationSeconds = 600.0;
         internal const double TrueAnomalyStepDegrees = 5.0;
         internal const int MaxAddedPointsPerSection = 360;
-        internal const string PolicyDescription = "trueAnomalyStep=5deg minDuration=600s maxAdded=360 endpoints=true";
+        internal const string PolicyDescription = "trueAnomalyStep=5deg minDuration=600s maxAdded=360 endpoints=true lonFrame=sampleUT";
 
         private const double TwoPi = 2.0 * Math.PI;
         private const double DuplicateUtTolerance = 0.001;
@@ -495,6 +495,48 @@ namespace Parsek
             return bodyRadius > 0.0 && gravParameter > 0.0;
         }
 
+        /// <summary>
+        /// The body-fixed latitude / longitude / altitude of <paramref name="segment"/>'s conic at
+        /// <paramref name="ut"/>, lowered with the body's rotation of THAT instant (CLAUDE.md
+        /// "Orbit frames"): the conic is propagated in the segment's stored element frame
+        /// (<c>TwoBodyOrbit.TryCreateFromSegmentStoredFrame</c>, z = the body's polar axis) and its
+        /// longitude becomes <c>inertial longitude - rotationAngle(ut)</c>
+        /// (<see cref="TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed"/>), so a frame
+        /// raised back through the rotation of its own UT lies on its conic. Not every reader
+        /// raises it that way: the flight checkpoint positioner raises the two frames around the
+        /// playback UT with the body's CURRENT rotation (<c>GetWorldSurfacePosition</c>) and lerps
+        /// between them, and a loop copy raises with the current rotation too, so a drawn point is
+        /// off its conic by up to one sample step of body rotation (open in the todo). A live
+        /// <c>Orbit.getPositionAtUT</c> + <c>CelestialBody.GetLongitude</c> reads the body's
+        /// current rotation at the LOWERING (the moment the recorder stopped), which turned every
+        /// densified frame about the spin axis by the whole rotation between its UT and the stop
+        /// (todo COAST-CHECKPOINT-FRAME-ROTATION-RECORDER). Latitude and altitude do not depend on
+        /// the rotation. Altitude below sea level is clamped to 0. Pure: no Unity or KSP call.
+        /// </summary>
+        internal static bool TryLowerCheckpointSampleToBodyFixed(
+            OrbitSegment segment,
+            double ut,
+            in TrajectoryMath.BoundaryFrame.BodyRotation body,
+            out double latitude,
+            out double longitude,
+            out double altitude)
+        {
+            latitude = longitude = altitude = double.NaN;
+            if (!TrajectoryMath.BoundaryFrame.IsUsable(body))
+                return false;
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    segment, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
+                return false;
+
+            Vector3d relativePosition = orbit.GetPositionAtUT(ut);
+            if (!TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                    relativePosition, body, ut, out latitude, out longitude, out altitude))
+                return false;
+            if (altitude < 0.0)
+                altitude = 0.0;
+            return true;
+        }
+
         private static bool TryBuildKspOrbitalCheckpointPoint(
             OrbitSegment segment,
             double ut,
@@ -509,6 +551,23 @@ namespace Parsek
 
             try
             {
+                TrajectoryMath.BoundaryFrame.BodyRotation rotation = ReadBodyRotationCore(body);
+                if (!TryLowerCheckpointSampleToBodyFixed(
+                        segment, ut, rotation, out double latitude, out double longitude, out double altitude))
+                {
+                    // Every sample of a section on that body fails the same way, so one line per
+                    // body per interval, not one per sample (the suffix counts the ones held back).
+                    ParsekLog.WarnRateLimited("Recorder",
+                        "checkpoint-densify-lowering-failed|" + (segment.bodyName ?? "(null)"),
+                        string.Format(ic,
+                            "OrbitalCheckpoint densify sample failed: body={0} UT={1:F1} err=stored-frame-lowering-failed rotates={2} rotationPeriod={3:R}",
+                            segment.bodyName ?? "(null)",
+                            ut,
+                            rotation.Rotates,
+                            rotation.RotationPeriod));
+                    return false;
+                }
+
                 var orbit = new Orbit(
                     segment.inclination,
                     segment.eccentricity,
@@ -519,16 +578,9 @@ namespace Parsek
                     segment.epoch,
                     body);
 
-                Vector3d worldPos = orbit.getPositionAtUT(ut);
-                if (!IsFinite(worldPos))
-                    return false;
-
-                double latitude = body.GetLatitude(worldPos);
-                double longitude = body.GetLongitude(worldPos);
-                double altitude = body.GetAltitude(worldPos);
-                if (altitude < 0.0)
-                    altitude = 0.0;
-
+                // Unchanged by the same-instant lowering: still stock's Zup orbital velocity,
+                // not the world (Y-up) vector a packed boundary sample carries (open in todo
+                // COAST-CHECKPOINT-FRAME-ROTATION-RECORDER).
                 Vector3 velocity = orbit.getOrbitalVelocityAtUT(ut);
                 point = new TrajectoryPoint
                 {
@@ -544,7 +596,7 @@ namespace Parsek
                     funds = Funding.Instance != null ? Funding.Instance.Funds : 0.0,
                     science = ResearchAndDevelopment.Instance != null ? ResearchAndDevelopment.Instance.Science : 0f,
                     reputation = Reputation.Instance != null ? Reputation.CurrentRep : 0f,
-                    // Phase 7: orbital checkpoints are exo-atmospheric — never SurfaceMobile.
+                    // Phase 7: orbital checkpoints are exo-atmospheric - never SurfaceMobile.
                     recordedGroundClearance = double.NaN
                 };
                 return true;
@@ -561,6 +613,26 @@ namespace Parsek
             }
         }
 
+        // The same read as AnchorPropagator.ReadBodyRotationCore (and the Missions copy in
+        // FlightGlobalsBodyInfo.StationGeometry). Calling AnchorPropagator from here would add a
+        // new backward Recording -> Rendering pair (model -> features), which the pinned layer
+        // ratchet (scripts/arch/layer_pins.toml) refuses, and the shared home below both,
+        // Trajectory, is a headless module where a CelestialBody read is a pinned leak.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static TrajectoryMath.BoundaryFrame.BodyRotation ReadBodyRotationCore(CelestialBody body)
+        {
+            return new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = body.bodyName,
+                Radius = body.Radius,
+                GravParameter = body.gravParameter,
+                RotationPeriod = body.rotationPeriod,
+                InitialRotationDeg = body.initialRotation,
+                Rotates = body.rotates,
+                FixedRotationAngleDeg = body.rotationAngle,
+            };
+        }
+
         private static CelestialBody FindBody(string bodyName)
         {
             if (string.IsNullOrEmpty(bodyName))
@@ -571,12 +643,6 @@ namespace Parsek
             return FlightGlobals.Bodies != null
                 ? FlightGlobals.Bodies.Find(b => b != null && b.name == bodyName)
                 : null;
-        }
-
-        private static bool IsFinite(Vector3d value)
-        {
-            return !(double.IsNaN(value.x) || double.IsNaN(value.y) || double.IsNaN(value.z)
-                || double.IsInfinity(value.x) || double.IsInfinity(value.y) || double.IsInfinity(value.z));
         }
     }
 }

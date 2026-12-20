@@ -210,7 +210,14 @@ count = { min = 0, max = 0 }
 # first five cells are live-proven as below; the sixth is pinned whole because a stock
 # install always loads a rover wheel and landing gear with a busted mesh (the same
 # reachability argument the other five carried), and its first flight is owed.
-required  = ["BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=PartEventFidelity scene=FLIGHT"]
+# 2026-12-20: total / passed are now 7 for the jetpack puff burst cell
+# (EvaJetpackPuffBurstShowsASameFrameBurst, todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE): a
+# thrust Started and Stopped applied in one frame on an active kerbalEVA ghost must leave
+# live particles, right after the stop and one frame later. It needs the same fixture the
+# plume cell resolved on every flight ('kerbalEVA' plus the additive shader), so it is
+# pinned whole too; its first flight is owed. It also logs the stock kerbalEVA prefab's
+# particle systems (`S4 stock kerbal FX`), report-only, for the puff's stock comparison.
+required  = ["BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=PartEventFidelity scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

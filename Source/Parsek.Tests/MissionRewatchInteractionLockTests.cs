@@ -143,6 +143,72 @@ namespace Parsek.Tests
             Assert.Equal(expected, RewatchInteractionGate.ShouldSkipHatchFrame(blocks));
         }
 
+        // catches: a player's target on a real vessel left live in the visit (a part double-click
+        // or the map's Set as Target), or the lock refusing what must still run: clearing the
+        // target (a destroyed ghost's target is cleared with null), a ghost or a body, Parsek's own
+        // hand-over of a ghost's target to its spawned vessel, or anything outside the visit.
+        [Theory]
+        [InlineData(true, false, true, false, true)]
+        [InlineData(true, true, true, false, false)]
+        [InlineData(true, false, false, false, false)]
+        [InlineData(true, false, true, true, false)]
+        [InlineData(false, false, true, false, false)]
+        [InlineData(false, true, false, false, false)]
+        public void Target_RefusedOnlyForAPlayersRealVesselInTheVisit(bool blocks, bool targetIsNull,
+            bool targetIsRealVessel, bool parsekOwnChange, bool expected)
+        {
+            Assert.Equal(expected, RewatchInteractionGate.ShouldRefuseTarget(blocks, targetIsNull,
+                targetIsRealVessel, parsekOwnChange));
+        }
+
+        // catches: a real part lighting up under the mouse in the visit, or the hover blocked
+        // outside it.
+        [Theory]
+        [InlineData(true, false, true)]
+        [InlineData(true, true, false)]
+        [InlineData(false, false, false)]
+        public void PartHover_SkippedOnlyInTheVisit(bool blocks, bool partIsNull, bool expected)
+        {
+            Assert.Equal(expected, RewatchInteractionGate.ShouldSkipPartHover(blocks, partIsNull));
+        }
+
+        // catches: the scope left open after the hand-over (every later player target would pass)
+        // or a double dispose closing an outer scope.
+        [Fact]
+        public void ParsekNavTargetScope_OpenOnlyInsideTheHandle_Nests()
+        {
+            Assert.False(ParsekNavTargetScope.IsOpen);
+            ParsekNavTargetScope.Handle outer = ParsekNavTargetScope.Begin();
+            using (ParsekNavTargetScope.Begin())
+                Assert.True(ParsekNavTargetScope.IsOpen);
+            Assert.True(ParsekNavTargetScope.IsOpen);
+            outer.Dispose();
+            Assert.False(ParsekNavTargetScope.IsOpen);
+            outer.Dispose();
+            Assert.False(ParsekNavTargetScope.IsOpen);
+            using (ParsekNavTargetScope.Begin()) { }
+            Assert.False(ParsekNavTargetScope.IsOpen);
+        }
+
+        // catches: a refused target or hover with no part (a whole-vessel target) sharing one rate
+        // key across vessels, or a hover logged at Info like a click.
+        [Fact]
+        public void RefusedTargetAndHover_LogPerVessel_HoverAtVerbose()
+        {
+            ParsekLog.VerboseOverrideForTesting = true;
+            RewatchInteractionGate.LogRefused(RewatchInteractionGate.SurfaceTarget, 0u, "(vessel)", 501u, "Seismometer");
+            RewatchInteractionGate.LogRefused(RewatchInteractionGate.SurfaceTarget, 0u, "(vessel)", 502u, "Go-ob");
+            RewatchInteractionGate.LogRefused(RewatchInteractionGate.SurfaceTarget, 0u, "(vessel)", 501u, "Seismometer");
+            RewatchInteractionGate.LogRefused(RewatchInteractionGate.SurfacePartHighlight, 9001u, "sensorBarometer", 501u, "Seismometer");
+            List<string> refused = logLines.Where(l => l.Contains("Interaction refused")).ToList();
+            Assert.Equal(3, refused.Count);
+            Assert.Contains(refused, l => l.Contains("[INFO]") && l.Contains(
+                "surface=target part=(vessel) pid=0 vessel=\"Seismometer\" vesselPid=501"));
+            Assert.Contains(refused, l => l.Contains("[INFO]") && l.Contains("surface=target") && l.Contains("vesselPid=502"));
+            Assert.Contains(refused, l => l.Contains("[VERBOSE]") && l.Contains("surface=part-highlight part=sensorBarometer pid=9001"));
+            Assert.Empty(screenMessages);
+        }
+
         // catches: a refused click posting a screen message (owner ruling D5: silent), a line with
         // no part identity, or a line per frame instead of one per part.
         [Fact]
@@ -212,6 +278,13 @@ namespace Parsek.Tests
                 new[] { typeof(Part), typeof(bool), typeof(bool) }));
             Assert.NotNull(AccessTools.DeclaredMethod(typeof(CrewHatchController), "LateUpdate", Type.EmptyTypes));
             Assert.NotNull(AccessTools.DeclaredMethod(typeof(CrewHatchController), "DespawnUIs", Type.EmptyTypes));
+            Assert.NotNull(AccessTools.DeclaredMethod(typeof(FlightGlobals), nameof(FlightGlobals.SetVesselTarget),
+                new[] { typeof(ITargetable), typeof(bool) }));
+            Assert.Single(typeof(FlightGlobals).GetMethods(System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.DeclaredOnly).Where(m => m.Name == "SetVesselTarget"));
+            Assert.NotNull(AccessTools.DeclaredMethod(typeof(Part), "OnMouseIsOver", Type.EmptyTypes));
+            Assert.NotNull(AccessTools.DeclaredMethod(typeof(Part), "OnMouseHasExited", Type.EmptyTypes));
         }
 
         [Fact]
@@ -221,11 +294,42 @@ namespace Parsek.Tests
             Assert.Contains("[HarmonyPatch(typeof(UIPartActionController), \"SelectPart\",", src);
             Assert.Contains("[HarmonyPatch(typeof(CrewHatchController), nameof(CrewHatchController.SpawnCrewDialog),", src);
             Assert.Contains("[HarmonyPatch(typeof(CrewHatchController), \"LateUpdate\")]", src);
+            Assert.Contains("[HarmonyPatch(typeof(FlightGlobals), nameof(FlightGlobals.SetVesselTarget))]", src);
+            Assert.Contains("[HarmonyPatch(typeof(Part), \"OnMouseIsOver\")]", src);
+            Assert.Contains("ParsekNavTargetScope.IsOpen", src);
             foreach (string patch in new[] { "RewatchPartMenuBlockPatch", "RewatchCrewHatchDialogBlockPatch",
-                "RewatchCrewHatchHoverBlockPatch" })
+                "RewatchCrewHatchHoverBlockPatch", "RewatchTargetBlockPatch", "RewatchPartHighlightBlockPatch" })
                 Assert.Contains("ParsekGameModeGate.CheckInert(\"" + patch + ".Prefix\")) return true;", src);
             Assert.Contains("return RewatchHooks.CallBlocksVesselInteraction();", src);
             Assert.DoesNotContain("ScreenMessage", SourceScanText.StripCommentsAndMaskLiterals(src));
+        }
+
+        // catches: Parsek's own target hand-over to a spawned vessel refused by the lock in a
+        // rewatch (a ghost targeted before its end spawn would lose its target), because a site
+        // left the scope out. Every non-null SetVesselTarget call outside the patches and the
+        // ghost target request (a ghost, which the lock passes) must open the scope.
+        [Fact]
+        public void Wiring_ParsekOwnHandOversOpenTheScope()
+        {
+            foreach (string[] file in new[]
+            {
+                new[] { "Controllers", "ParsekFlightSpawnHost.cs" },
+                new[] { "Ghost", "GhostMapPresence.TargetingAndSelection.cs" },
+            })
+            {
+                string src = SourceScanText.StripCommentsAndMaskLiterals(ReadSource(file[0], file[1]));
+                string[] lines = src.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string line = lines[i];
+                    if (!line.Contains("SetVesselTarget(spawned"))
+                        continue;
+                    string prev = i > 0 ? lines[i - 1] : string.Empty;
+                    Assert.True(prev.Contains("using (ParsekNavTargetScope.Begin())"),
+                        file[1] + " line " + (i + 1) + " hands the target over outside the scope: " + line.Trim());
+                }
+                Assert.Contains("ParsekNavTargetScope.Begin()", src);
+            }
         }
 
         // catches: a part menu opened before the drone adoption left standing in the visit.

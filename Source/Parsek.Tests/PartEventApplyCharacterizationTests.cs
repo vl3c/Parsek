@@ -346,7 +346,9 @@ namespace Parsek.Tests
 
             // The transient Decoupled arm logs one DecoupleFx decision ("Joint break draws nothing",
             // reason=no-snapshot: the fake ghost carries no snapshot) before the native refusal.
-            AssertGolden("ABCC85030917442C", 447);
+            // The EvaJetpackThrustStarted arm logs one "EVA jetpack puff burst skipped" line in each
+            // pass (a thrust start edge with the pack stowed, todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE).
+            AssertGolden("79DB605CB42A6191", 449);
         }
 
         private static readonly HashSet<PartEventType> PinnedApartFromTheDigest =

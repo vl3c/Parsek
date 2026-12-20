@@ -22,15 +22,20 @@ namespace Parsek
 
         // ------------------------------------------------------------------ hovers
 
-        private static string LineHover(ProfileRowContext ctx, MissionProfileLine line)
+        // lonePhase: the line's one bare EVA phase whose row rule R3 left out (section 3); the
+        // header then counts no phase row and carries that phase's hover extras.
+        private static string LineHover(ProfileRowContext ctx, MissionProfileLine line, ProfilePhase lonePhase = null)
         {
             PhasePlan plan = line.Plan;
             var sb = new StringBuilder();
             sb.Append(line.IsPerson ? "EVA: " + line.Name : line.Name ?? "").Append(": ");
             if (line.ParentLineId == null) sb.Append("launched");
             else sb.Append(StartWord(line.StartEvent)).Append(" at ").Append(StructureTimeFormatter.FormatElapsed(plan.StartUT - ctx.MissionStart));
-            int phases = CountPhases(plan.Phases);
-            sb.Append("; ").Append(phases.ToString(Ic)).Append(phases == 1 ? " phase" : " phases");
+            if (lonePhase == null)
+            {
+                int phases = CountPhases(plan.Phases);
+                sb.Append("; ").Append(phases.ToString(Ic)).Append(phases == 1 ? " phase" : " phases");
+            }
             string outcome = ProfileLabels.Outcome(plan.Terminal, plan.EndBody);
             if (!string.IsNullOrEmpty(outcome)) sb.Append("; ends ").Append(outcome);
             sb.Append('.');
@@ -38,7 +43,29 @@ namespace Parsek
             if (!string.IsNullOrEmpty(aboard)) sb.Append(" Aboard: ").Append(aboard).Append('.');
             if (line.Reflown) sb.Append(' ').Append(ReflownSentence(ctx, line.ReflownUT));
             if (line.ExcludedSpans.Count > 0) sb.Append(' ').Append(ExcludedSentence);
+            if (lonePhase != null) AppendPhaseExtras(sb, lonePhase);
             return sb.ToString();
+        }
+
+        // The counts and the predicted-time sentence of a phase's hover (PhaseHover), for a
+        // header that stands in for a phase row left out.
+        internal static void AppendPhaseExtras(StringBuilder sb, ProfilePhase p)
+        {
+            int burns = 0, evas = 0, flags = 0;
+            foreach (ProfileEvent e in p.Events)
+            {
+                if (e.Kind == ProfileEventKind.Burn) burns += e.MergedBurns;
+                if (e.Kind == ProfileEventKind.Eva) evas++;
+                if (e.Kind == ProfileEventKind.FlagPlanted) flags++;
+            }
+            var parts = new List<string>();
+            if (burns > 0) parts.Add(burns.ToString(Ic) + (burns == 1 ? " burn" : " burns"));
+            if (evas > 0) parts.Add(evas.ToString(Ic) + (evas == 1 ? " EVA" : " EVAs"));
+            if (flags > 0) parts.Add(flags.ToString(Ic) + (flags == 1 ? " flag planted" : " flags planted"));
+            if (parts.Count > 0) sb.Append(' ').Append(char.ToUpperInvariant(parts[0][0])).Append(parts[0].Substring(1))
+                .Append(parts.Count > 1 ? ", " + string.Join(", ", parts.GetRange(1, parts.Count - 1).ToArray()) : "").Append('.');
+            if (p.PredictedSeconds > 0)
+                sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence : PredictedTailSentence(p.PredictedSeconds));
         }
 
         private static string StartWord(string startEvent)

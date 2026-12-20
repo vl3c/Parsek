@@ -28,6 +28,12 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
+- **A ghost kerbal's jetpack now shows a clear puff for every burst of 0.2 s or more,** also
+  under time warp up to 10x; shorter taps are not recorded. (GHOST-EVA-JETPACK-PUFFS-INVISIBLE)
+- **Ghosts coasting on rails no longer jump to the end of their coast,** which also moved the
+  watch camera and made planets look out of place. (COAST-CHECKPOINT-SINGLE-FRAME-HOLD)
+- **Long orbits you record now keep their true place around a spinning planet** when replayed,
+  instead of being turned around it. (COAST-CHECKPOINT-FRAME-ROTATION-RECORDER)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
@@ -36,8 +42,20 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch's `>>>` warp starts at full speed, slows faster and stops 5 s before the moment**
+  (30 s before a touchdown or dock); only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
+  as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
+- **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
+  instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
+- **A ghost kerbal on a slope near your ship keeps its recorded height above the exact ground,**
+  not a nearby spot's height, so it drifts less above or into the ground. (REWATCH-EVA-GHOST-HOVER)
+- **Real ships can no longer be targeted or lit up under the mouse in a rewatch,** like their part
+  menus, which were already locked. (REWATCH-REAL-VESSEL-TARGETABLE)
+- **The watch camera now stays with the ship when it undocks a piece without controls,** even
+  when KSP keeps that piece as the original vessel.
 
 ### Missions and Re-Fly
 
@@ -53,6 +71,8 @@ Not released yet.
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
+- **The Mission Profile shows a placed ground part as one "Part placed" row,** and drops the bare
+  "EVA" row under a spacewalk's line. (PROFILE-QUIET-REPEAT-ROWS)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its

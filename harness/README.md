@@ -3137,6 +3137,59 @@ Two consequences worth knowing BEFORE asking for such a lane:
   COPIED OUT of `results/` - the per-run `_contact.html` / `index.html` survive
   pruning, but they then point at images that are gone.
 
+### Stock copies of an operator-local mission (`tools/build_stock_landing_copy.py`)
+
+A local fixture never leaves the operator's PC. When a lane needs one of HIS
+missions on every machine (the W1 landings plan: "Eve 3 - PL", "Duna 3 - PL" from
+his Steam install), the builder cuts a committable STOCK copy out of it: the
+committed stock template's `persistent.sfs` (default `fixtures/saves/fresh-sandbox`:
+GAME header, roster, scenarios, no vessel) with a ParsekScenario node holding ONE
+committed tree, its MISSION row, the supersede rows and folders inside that tree,
+and that tree's sidecars (`.prec`, `_vessel.craft`, `_ghost.craft`) and nothing
+else: no other tree or vessel, no ledger or `GameState/`, no rewind point, crew
+reservation, vessel-name decision or log. On the operator's PC:
+
+```
+python tools/stage_local_fixture.py --from "<Steam KSP>/saves/<save>" --as eve3-pl --no-quicksaves
+python tools/build_stock_landing_copy.py --from eve3-pl --mission "Eve 3 - PL" --as eve3-landing-stock
+python tools/build_stock_landing_copy.py --as eve3-landing-stock --check
+```
+
+It refuses, listing every reason at once and writing nothing: a selector naming no
+committed tree or more than one; a tree with no or several MISSION rows or a
+`foreignDockLink`; a value naming another tree's recording; a non-stock body; a
+part name not in the stock part list with no `--map-part OLD=NEW` (a map target
+must be stock too; a `--keep-string` never waves a part through); a crew name the
+template roster lacks with no `--map-crew OLD=NEW` onto a roster kerbal (crew names
+come from the template only, as in `build_duna_one_recorded.py`); a non-Squad flag;
+a sidecar whose bytes match neither the hash the save names nor a `_versions/`
+copy, a missing `.prec`, an unknown sidecar layout; any `.prec` string-table entry
+it cannot classify as a stock body, a stock part, a tree recording id, a roster
+kerbal, a stock flag or `unknown` (a vessel or site name the operator wants kept is
+passed with `--keep-string`, a rename with `--map-value OLD=NEW`); a template that
+carries a vessel. It changes only: non-stock `MODULE` nodes of every snapshot PART
+and non-stock `VESSELMODULES` children are dropped; mapped values are rewritten
+(tree, snapshots, `.prec` string table, `part=<name> pid=<n>` details); `rewindSave
+= parsek_rw_*` and BRANCH_POINT `rewindPointId` are cleared; a re-encoded
+sidecar's hash key follows its new bytes; Title / Description and the UT. Binary
+sidecars are decoded (PSN0 snapshots; PSK0 `.prec` layouts 1 and 2, of which only
+the string table is rewritten) and re-encoded with zlib level 9, so the same input
+gives the same bytes; a sidecar that needs no edit is copied byte for byte.
+
+Where "stock" comes from: part names from the committed generated
+`docs/dev/research/stock-tech-tree-part-unlocks.md` (read from the Squad and
+SquadExpansion part configs by `tools/list_tech_unlocks.py`; the ksp-refs clone
+carries no part configs), or straight from a `--gamedata <KSP>/GameData` the
+builder scans the same way; PartModule / VesselModule names from the lists in
+`lib/stocklandingcopy.py`, derived from KSP 1.12.5's Assembly-CSharp.dll
+(`--print-stock-modules <dll>` re-derives them with ikdasm and prints any
+difference; the matching cell in `lib/test_stocklandingcopy.py` runs only with
+`PARSEK_SLC_DERIVE_MODULES=1`, about 30 s).
+
+A session never commits an output (the source is only on the operator's PC).
+Committing one means adding its name to `test_saveparse`'s pinned fixture set and
+an entry to `fixtures/saves/README.md` in the same commit.
+
 ### Per-spec live endpoint state (`[[fixture.liveState]]`)
 
 One fixture, many endpoint states. A SUPPLY ROUTE replays a recorded run against

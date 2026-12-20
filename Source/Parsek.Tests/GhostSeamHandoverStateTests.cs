@@ -102,6 +102,7 @@ namespace Parsek.Tests
             { "evaRagdoll", Decision.Reset },
             { "evaJetpackPlumeInfo", Decision.Carry },
             { "evaJetpackPlumeUnavailable", Decision.Carry },
+            { "evaJetpackPuffBurstWalkUT", Decision.Reset },
             { "heatInfos", Decision.Carry },
             { "nozzleGlows", Decision.Derive },
             { "nozzlePoses", Decision.Derive },

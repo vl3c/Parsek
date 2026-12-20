@@ -309,8 +309,8 @@ required = [
   # seam's SetTarget as the player's, keeps it, and drops the restore onto B's ghost.
   "(?s)MISSIONMARK label=fw22-near-map .*?Restored map focus to watched ghost 'Ghost: Kerbal X' \\(recIndex=[0-9]+\\).*?mapcamera applied focus=Mun .*?Map focus is the player's now: move=Player focus='Mun' .*?Auto-following: #[0-9]+ \"Kerbal X\" -> #([0-9]+) \"Kerbal X\".*?Map focus stays the player's across the hand-over to recIndex=\\1\\D.*?Map focus restore to watched ghost 'Ghost: Kerbal X' dropped: the player focused something else \\(recIndex=\\1\\).*?MISSIONMARK label=fw22-near-done ",
   # The read-backs: no stock focus change after the Mun up to the dump, and the next load's read
-  # of the live target is no vessel.
-  "(?s)MISSIONMARK label=fw22-near-map .*?\\[PlanetariumCamera\\]: Focus: Mun(?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?Continuation coast HandOver: (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?MISSIONMARK label=fw22-near-done (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?dumpmapgeometry ok label=fw22-near-map-focus (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?Planetarium camera retarget not needed before rewind: camera=True target='\\(not a vessel\\)'",
+  # of the live target is no vessel (the reason names the scene change, FLIGHT here, since #3326).
+  "(?s)MISSIONMARK label=fw22-near-map .*?\\[PlanetariumCamera\\]: Focus: Mun(?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?Continuation coast HandOver: (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?MISSIONMARK label=fw22-near-done (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?dumpmapgeometry ok label=fw22-near-map-focus (?:(?!\\[PlanetariumCamera\\]: Focus: ).)*?Planetarium camera retarget not needed before scene-change-FLIGHT: camera=True target='\\(not a vessel\\)'",
   # ---- act 2: far watch ----
   "loadgame focus pid=1365670035 idx=[0-9]+ name='Kerbal X Debris' ",
   "MISSIONMARK label=fw22-far-reloaded-count-2-a-[0-9a-f]+-false-0-b-[0-9a-f]+-false-0-end ",

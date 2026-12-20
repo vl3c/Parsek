@@ -29,6 +29,12 @@ namespace Parsek
         internal bool Paused;
         /// <summary>A stock time warp key (increase, decrease, stop) went down this frame.</summary>
         internal bool WarpKeyPressed;
+        /// <summary>
+        /// The player used one of stock's warp controls since the last tick (the warp gauge's
+        /// buttons, a "Warp to" of the map or a maneuver node, the alarm app's warp; seen by
+        /// <c>RewatchJumpWarpControlPatch</c>).
+        /// </summary>
+        internal bool PlayerWarpControl;
         internal int CurrentRateIndex;
         /// <summary>The live warp rate (inside an eased change it lags the rung).</summary>
         internal float CurrentRate;
@@ -36,6 +42,15 @@ namespace Parsek
         internal int LastAppliedIndex;
         /// <summary>The jump's last request (-1 before the first).</summary>
         internal int LastRequestedIndex;
+        /// <summary>
+        /// The rate moved without the player since the jump's last request (stock's limits, an
+        /// alarm, another Parsek step) and the jump has not asked its rung again since.
+        /// </summary>
+        internal bool ReaskPending;
+        /// <summary>Real seconds now (unscaled).</summary>
+        internal double RealNow;
+        /// <summary>Real seconds of the jump's last request or of the last rate move it saw (NaN: none).</summary>
+        internal double LastRateEventReal;
         internal double NowUT;
         internal double TargetUT;
         /// <summary>The next chain seam still to clear (<see cref="RewatchJumpDrive.NextSeamUT"/>), or NaN.</summary>
@@ -62,6 +77,8 @@ namespace Parsek
         internal int RateIndex;
         internal bool Instant;
         internal string Reason;
+        /// <summary>The rate index differs from the one the jump last applied, and no player input moved it.</summary>
+        internal bool Moved;
     }
 
     /// <summary>
@@ -72,8 +89,9 @@ namespace Parsek
     /// settling <see cref="RewatchDecisions.WarpStepSettleRealSeconds"/>, every change silent),
     /// slowing to <see cref="SeamRateCap"/> across every chain seam of the mission so the far
     /// watch's hand-over to the next piece (the watched successor's warp-hide exemption) sees the
-    /// seam, and 1x at the target. A stock
-    /// warp key or a rate the jump did not set cancels it; the rate is then the player's.
+    /// seam, and 1x at the target. Only the player's own warp input (a stock warp key or one of
+    /// stock's warp controls) cancels it, and the rate is then the player's; a rate stock or an
+    /// alarm changes is planned around (owner, 2026-12-19).
     /// </summary>
     internal static class RewatchJumpDrive
     {
@@ -94,6 +112,42 @@ namespace Parsek
         /// the cap (1.2 real seconds at 100x), not inside the last ease into it.
         /// </summary>
         internal const double SeamLeadSeconds = 120.0;
+        /// <summary>
+        /// The highest rung of a jump's slowdown that still holds
+        /// <see cref="RewatchDecisions.WarpStepSettleRealSeconds"/> (owner, 2026-12-19, from the
+        /// stock warp-to comparison): a rung above it eases straight on into the next, as stock's
+        /// alarm clock steps its warp down; 1000x and below, where the watched scene renders and
+        /// the far watch hands over, keep the settle of the owner's 2026-12-03 ruling.
+        /// </summary>
+        internal const double HoldMaxRate = 1000.0;
+        /// <summary>
+        /// Real seconds the rate must stay where stock or an alarm moved it before the jump asks
+        /// its rung again (once); a request stock grants lower stays granted until the plan changes.
+        /// </summary>
+        internal const double ReaskRealSeconds = 1.0;
+        /// <summary>
+        /// The fastest rung a jump climbs to (owner, 2026-12-19). Stock's own rails ladder tops at
+        /// 100000x; a warp mod's (BetterTimeWarp: 1e6, 1e7) goes on, and one frame at 1e7 covers
+        /// several orbits of a small moon (Ike's 65,518 s), so the bodies strobe. Stock's warp-to
+        /// picks the highest rung that still takes over 2.5 real s for the whole trip (decompiled
+        /// <c>TimeWarp.getMaxWarpRateForTravel</c>), which for the 26 Ms Duna flyby is 1e6.
+        /// </summary>
+        internal const double MaxJumpRate = 1e6;
+
+        /// <summary>
+        /// The highest rung index whose rate is at most <see cref="MaxJumpRate"/> (by rate, not by
+        /// index: ladders differ); 0 for a ladder with no such rung.
+        /// </summary>
+        internal static int CeilingIndexFor(IList<float> rates)
+        {
+            int ceiling = 0;
+            if (rates == null)
+                return ceiling;
+            for (int k = 0; k < rates.Count; k++)
+                if (rates[k] > 0.0 && rates[k] <= MaxJumpRate)
+                    ceiling = k;
+            return ceiling;
+        }
 
         /// <summary>
         /// The first seam not yet cleared: the smallest seam UT whose pass window
@@ -143,7 +197,8 @@ namespace Parsek
             if (double.IsNaN(capSecondsAhead) || rates == null)
                 return index;
             int cap = WarpLadder.SteppedRateIndex(capSecondsAhead, rates, ceilingIndex, WatchWarpCap.CapIndex(rates),
-                RewatchDecisions.WarpStepSettleRealSeconds, RewatchDecisions.WarpStepEaseRealSeconds, tickRealS);
+                RewatchDecisions.WarpStepSettleRealSeconds, RewatchDecisions.WarpStepEaseRealSeconds, tickRealS,
+                HoldMaxRate);
             return cap < index ? cap : index;
         }
 
@@ -152,7 +207,8 @@ namespace Parsek
         {
             double dwell = RewatchDecisions.WarpStepSettleRealSeconds;
             double ease = RewatchDecisions.WarpStepEaseRealSeconds;
-            int index = WarpLadder.SteppedRateIndex(targetUT - nowUT, rates, ceilingIndex, 0, dwell, ease, tickRealS);
+            int index = WarpLadder.SteppedRateIndex(targetUT - nowUT, rates, ceilingIndex, 0, dwell, ease, tickRealS,
+                HoldMaxRate);
             if (double.IsNaN(seamUT) || rates == null)
                 return index;
             int capFloor = 0;
@@ -160,15 +216,20 @@ namespace Parsek
                 if (rates[k] > 0.0 && rates[k] <= SeamRateCap)
                     capFloor = k;
             int seamCap = WarpLadder.SteppedRateIndex(seamUT - SeamLeadSeconds - nowUT, rates, ceilingIndex, capFloor,
-                dwell, ease, tickRealS);
+                dwell, ease, tickRealS, HoldMaxRate);
             return seamCap < index ? seamCap : index;
         }
 
         /// <summary>
-        /// One Update of a running jump: leave when the visit left Watching, a warp key went down
-        /// or the rate moved without the jump; wait while paused; at the target, 1x then Arrived;
-        /// otherwise request the ladder's rung when it differs from the last request (a rung stock
-        /// clamped is not asked again every frame).
+        /// One Update of a running jump: leave when the visit left Watching or the player used a
+        /// warp key or one of stock's warp controls; wait while paused; at the target, 1x then
+        /// Arrived; otherwise the ladder's rung. A rate that moved without the player
+        /// (<see cref="RewatchJumpTickResult.Moved"/>: stock's limits, an alarm) is planned from:
+        /// above the plan it steps down at once, below it the rung is asked again once, after
+        /// <see cref="ReaskRealSeconds"/> of quiet. A rung stock granted lower than asked stays
+        /// until the plan changes (each request fires stock's rate-changed event). A step up is
+        /// instant (owner, 2026-12-19: start at the top rate at once); a planned one-rung step
+        /// down eases and waits for the previous ease to finish.
         /// </summary>
         internal static RewatchJumpTickResult DecideTick(RewatchJumpTickInputs i)
         {
@@ -177,8 +238,9 @@ namespace Parsek
                 return Cancel("state-" + (i.StateName ?? "unknown"));
             if (i.WarpKeyPressed)
                 return Cancel("warp-key");
-            if (i.LastAppliedIndex >= 0 && i.CurrentRateIndex != i.LastAppliedIndex)
-                return Cancel("rate-changed");
+            if (i.PlayerWarpControl)
+                return Cancel("warp-control");
+            r.Moved = i.LastAppliedIndex >= 0 && i.CurrentRateIndex != i.LastAppliedIndex;
             if (i.Paused)
             {
                 r.Step = RewatchJumpStep.Paused;
@@ -214,33 +276,87 @@ namespace Parsek
                 i.CapAhead ? i.CapSecondsAhead : double.NaN, i.Rates, i.CeilingIndex, i.TickRealS);
             if (desired == i.CurrentRateIndex)
                 return r;
+            if (desired > i.CurrentRateIndex)
+            {
+                // The same rung asked again: only once after a move, after a quiet second; a
+                // request stock granted lower is the steady state.
+                if (desired == i.LastRequestedIndex)
+                {
+                    bool moved = r.Moved || i.ReaskPending;
+                    if (!moved)
+                    {
+                        r.Reason = "granted-lower";
+                        return r;
+                    }
+                    bool quiet = double.IsNaN(i.LastRateEventReal) || i.RealNow - i.LastRateEventReal >= ReaskRealSeconds;
+                    if (r.Moved || !quiet)
+                    {
+                        r.Reason = "reask-wait";
+                        return r;
+                    }
+                }
+                r.Step = RewatchJumpStep.SetRate;
+                r.RateIndex = desired;
+                r.Instant = true;
+                return r;
+            }
             if (desired == i.LastRequestedIndex && i.CurrentRateIndex == i.LastAppliedIndex)
                 return r;
+            // A planned one-rung step waits while the ease into the current rung still runs:
+            // stock's next ease starts from its previous TARGET, so a step taken now would be
+            // instant (the rungs above HoldMaxRate have no hold to absorb the ease's end). It
+            // waits only while one more tick at the LIVE rate, which mid-ease is still near the
+            // rung above, leaves the lower rung's whole descent in time; otherwise (a retarget or
+            // a fresh press close ahead) the step is the instant one below.
+            if (desired == i.CurrentRateIndex - 1 && !r.Moved
+                && WarpLadder.IsEasingDownInto(i.CurrentRateIndex, i.CurrentRate, i.Rates)
+                && EaseWaitKeepsTheStep(i, desired))
+            {
+                r.Reason = "ease-running";
+                return r;
+            }
             r.Step = RewatchJumpStep.SetRate;
             r.RateIndex = desired;
-            // A step is stock's eased change (WarpStepEaseRealSeconds), up as well as down: the
-            // stepped slowdown plans each ramp's game time. A step down is eased only as a planned
-            // one-rung step from a settled rate: stock's ease starts from its previous target rate,
-            // so a step down while the climb still eases would first jump back up to the top rung.
-            r.Instant = desired < i.CurrentRateIndex
-                && !WarpLadder.CanEaseStepDown(i.CurrentRateIndex, desired, i.CurrentRate, i.Rates);
-            // An instant step down from a climb still easing goes no higher than the live rate.
+            // A planned step down is stock's eased change (WarpStepEaseRealSeconds): the stepped
+            // slowdown plans each ramp's game time. It is eased only as a one-rung step from a
+            // settled rate: stock's ease starts from its previous target rate.
+            r.Instant = !WarpLadder.CanEaseStepDown(i.CurrentRateIndex, desired, i.CurrentRate, i.Rates);
+            // An instant step down from a rate still easing goes no higher than the live rate.
             if (r.Instant)
                 r.RateIndex = WarpLadder.InstantStepDownIndex(desired, i.CurrentRate, i.Rates);
             return r;
         }
 
         /// <summary>
-        /// Whether a cancel leaves the warp rate where it is. Only when the player or stock moved
-        /// the rate (a warp key, a rate the jump did not set): that rate is the player's. Every
-        /// other stop (the row's `x`, a retarget that cannot start, the visit leaving Watching)
-        /// drops the rate the jump set back to 1x, so the clock never keeps running at a rate
-        /// nobody chose.
+        /// The rung the plan would pick one tick later at the live rate still allows
+        /// <paramref name="desired"/>: a wait for the running ease costs no more than its budget.
+        /// </summary>
+        internal static bool EaseWaitKeepsTheStep(RewatchJumpTickInputs i, int desired)
+        {
+            double tick = i.TickRealS > 0.0 && !double.IsInfinity(i.TickRealS) ? i.TickRealS : WarpLadder.DefaultTickRealS;
+            double advance = Math.Max(0.0, (double)i.CurrentRate) * tick;
+            if (double.IsNaN(advance))
+                return false;
+            double capAhead = i.CapAhead ? Math.Max(0.0, i.CapSecondsAhead - advance) : double.NaN;
+            int later = SelectRateIndex(i.NowUT + advance, i.TargetUT, i.SeamUT, capAhead, i.Rates, i.CeilingIndex,
+                i.TickRealS);
+            return later >= desired;
+        }
+
+        /// <summary>
+        /// Whether a cancel leaves the warp rate where it is. Only when the player moved the rate
+        /// (a warp key, a stock warp control): that rate is the player's. Every other stop (the
+        /// row's `x`, a retarget that cannot start, the visit leaving Watching, the watched
+        /// end-spawn drop) drops the rate the jump set back to 1x, so the clock never keeps
+        /// running at a rate nobody chose.
         /// </summary>
         internal static bool CancelKeepsRate(string reason)
         {
-            return reason == "warp-key" || reason == "rate-changed";
+            return reason == CancelWarpKey || reason == CancelWarpControl;
         }
+
+        internal const string CancelWarpKey = "warp-key";
+        internal const string CancelWarpControl = "warp-control";
 
         private static RewatchJumpTickResult Cancel(string reason)
         {
