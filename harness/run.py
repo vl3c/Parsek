@@ -194,6 +194,8 @@ RP_SIDECAR_BY_PRESET = {
     "chain-tip-recovery": None,
     # CI-9's chain-tip-dock tree: one committed two-recording tree, no RP.
     "chain-tip-dock": None,
+    # CSB-1's chain-born-later tree: one committed two-recording tree, no RP.
+    "chain-born-later": None,
     # LS-1's launch-site-claim tree: one committed two-recording tree, no RP.
     "launch-site-claim": None,
     # RS-1's substitute: one committed tree APPENDED to a recorded host, no RP.

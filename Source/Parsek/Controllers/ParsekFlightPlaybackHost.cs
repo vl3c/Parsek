@@ -2172,6 +2172,8 @@ namespace Parsek
 
             // Chain ghost positioning (independent of engine)
             PositionChainGhosts(currentUT);
+            // A chain map stand-in deferred until its vessel exists (GhostStartUT).
+            host.SpawnHost.CreateDueChainMapStandIns(currentUT);
             // Held-back vessels before their first claim, drawn from the despawn snapshot.
             UpdateClaimedVesselHoldGhosts(currentUT);
 

@@ -563,6 +563,14 @@ toolbarControl = "scene: created in Start, destroyed in OnDestroy"
 restoringActiveTree = "scene: cleared in OnDestroy"
 
 [[type]]
+name = "Parsek.TimeJumpManager"
+reason = "the time jump's record of its last clock set, read only by the map render tracer"
+[type.fields]
+LastClockSetFrame = "scene: the frame the last jump set the clock; stamped by every jump path, cleared by ForgetLastClockSet on every scene switch (ParsekScenario.OnGameSceneSwitchClearEscrow, the event on which the map render probe drops its samples)"
+LastClockSetPreJumpUT = "scene: the clock before the last jump; stamped and cleared with LastClockSetFrame"
+LastClockSetUT = "scene: the clock the last jump left; stamped and cleared with LastClockSetFrame"
+
+[[type]]
 name = "Parsek.GhostAudioCensus"
 default = "scene"
 reason = "the running audio census sequence and its per-scene count, dropped by ResetForScene from ParsekFlight.Start"

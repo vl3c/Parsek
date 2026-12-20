@@ -648,7 +648,11 @@ section records only how it hangs off the station lock.
   unit build: `LiveApproach` when the carrier's recording has a run of Relative sections
   anchored to the locked station that reaches the dock (the recorder cuts one approach into
   pieces at a burn; the meeting is the run's first start, `FindApproachRun`; the dock and the
-  sections match the station by the lock's own link-aware rule), `TimingOnly` when it has none (every recording
+  sections match the station by the lock's own link-aware rule); else `LiveApproach` with a
+  re-anchored run when the carrier's last Relative run to the dock is anchored to another
+  vessel and the recording has the station's pose on that anchor at the dock (a supply
+  route's tug that flew from Station A to Station B; rendering design 7.10.1, "re-anchored
+  approach"); `TimingOnly` when it has neither (every recording
   committed before step 4, owner decision: old recordings get timing only) or when the
   guids show a different launch of the station. No plan for a unit with no station lock.
 - **Skew.** The carrier's playback clock is skewed by up to 0.05 s per second (the

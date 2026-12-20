@@ -860,6 +860,25 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   orbital arc; comparing a raw-world delta against body-centered orbital speed
   false-positives smooth fast coasts at high warp (the body's own world motion dominates).
   SOI-crossing frames suppressed via `bodyChanged`.
+- The `icon-jump` expected motion is the conic's maximum speed times the clock span the step's
+  two positions cover (pure `MapRenderTrace.ResolveIconStepDeltaUT`), normally the clock advance
+  since the previous sample. A time jump sets the clock in `Update`, but every on-rails position
+  (each ghost's `CoMD`, every body) was computed by the fixed update before it and stays at the
+  pre-jump clock until the next one, so a previous sample taken on or after the jump frame that
+  still read the clock the jump left shows its icon at the pre-jump clock; the step from it is
+  measured from `TimeJumpManager.LastClockSetPreJumpUT` (every jump path stamps it with
+  `LastClockSetUT` and `LastClockSetFrame`; Verbose `icon-teleport step measured across a time
+  jump:`). The previous sample must also sit at most `TimeJumpStepSpanFrameWindow` (8) frames
+  after the jump frame: Unity runs a fixed update once 0.02 s of game time has gathered, so a
+  later sample has seen one (up to 400 fps at 1x) and a clock that still equals the jump's target
+  is a coincidence (a load to the same UT). Every scene switch also clears the jump record
+  (`TimeJumpManager.ForgetLastClockSet`, from the scenario's `onGameSceneSwitchRequested`
+  handler, the event on which the probe drops its per-pid samples), so no jump outlives its
+  scene. Without the span a 120 s jump read as a 1.4 Mm teleport in 0.02 s (todo
+  V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP). The check stays live across the jump. Note that the
+  floating-origin skip mutes this check on every fixed update while the active vessel flies in
+  physics above Krakensbane's threshold (stock shifts the origin each step through
+  `FloatingOrigin.SetOutOfFrameOffset`); it is live while the active vessel is packed.
 - The frame an icon's suppression lifts: the delta (and the off-orbit angle) compare against a
   hidden position the player never saw, so both checks skip it. Where the icon SITS is judged
   instead when the drive did not place it on that very frame (drive record at freshness 0):

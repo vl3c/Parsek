@@ -17,8 +17,13 @@ tier = "operator"
 # move, 8300.26 after the restore, A 15 / B 180). Its two reds were spec pins: the rampStart pin
 # (471.61 in flight, below) and `recordings.count 11 > max 10` (the reload restored the tree
 # for the focused Station A and promoted it into a new segment; the drive now stops and
-# discards that clone after the reload, as it does after the first load). Re-pinned; the first
-# green flight is owed (tag `pending-flight`).
+# discards that clone after the reload, as it does after the first load). Re-pinned, and again
+# for the approach re-anchored onto B (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION: the run is
+# recorded against Station A's recording, so the plan was timing only and the ship docked 1.6 km
+# off B on rung 1; now `mode=LiveApproach ... reanchoredFrames=724` and `dock reached: ...
+# ghostToStation=` under 10 m): flown green `2026-12-20_1540_LSD-10-route-ladder-timing` (PR #3368
+# at 0b86cec9d9), three docks `mode=LiveApproach` at 0.68 / 0.76 / 0.67 m (was 336.81 / 367.99 /
+# 406.93 m), 45 Ore each.
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (LSD-6's host): Station A (pid 2710512000) 150
 # Ore, Station B (pid 2710513000) 45 Ore, save UT 3900.37; the route from A to B (RDK-1's
@@ -125,7 +130,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 4 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-10 the station ladder's timing half (todo ROUTES-FINISH-1-0-6 C3 and B6, lock plan step 3), first flight red on spec pins and re-pinned, first green flight owed: on bdock-redock-transfer-recorded with no time jump the route from Station A to Station B launches on rung 1 at 4385.25 with its TimingOnly approach plan on B's dock, docks at 4547.63 with Station B loaded (dock reached, Delivery write path=loaded); a save and a player's load at 5600 keep cycle 1 at 6342.08; Station B moved 30 degrees ahead at 6600 puts cycle 2 on rung 4 at 8137.16, put back at 7000 the kept rung-4 launch follows B's grid to 8300.26 and docks at 8462.64; A 15, B 180."
+description = "LSD-10 the station ladder's timing half (todo ROUTES-FINISH-1-0-6 C3 and B6, lock plan step 3), live-proven, re-flown green with the approach re-anchored onto B (2026-12-20_1540, docks 0.67 to 0.76 m): on bdock-redock-transfer-recorded with no time jump the route from Station A to Station B launches on rung 1 at 4385.25 with its approach re-anchored onto B's dock (LiveApproach), docks at 4547.63 at B's port with Station B loaded (dock reached under 10 m, Delivery write path=loaded); a save and a player's load at 5600 keep cycle 1 at 6342.08; Station B moved 30 degrees ahead at 6600 puts cycle 2 on rung 4 at 8137.16, put back at 7000 the kept rung-4 launch follows B's grid to 8300.26 and docks at 8462.64; A 15, B 180."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "dock", "save-load",
         "LSD-10", "pending-flight"]
@@ -228,12 +233,12 @@ required = [
   "Route destination lock: mission='[^'\\r\\n]*' tree=[0-9a-f]{32} focus pid=2710513000 dockUT=633\\.95 ignoredAnchors=[0-9]+ unresolvedAnchors=0 ignoredDocks=0 lock=Locked source=(?:dock|relative) bp=[^ \\r\\n]+ meetingUT=[0-9.]+",
   "Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false class=Match [^\\r\\n]* lock=Locked -> the route runs",
   # 1. THE APPROACH PLAN on the destination's dock (lock plan gap 9).
-  "station approach plan: mode=TimingOnly station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=[0-9a-f]{32} rampStart=471\\.[56][0-9] meeting=633\\.95 handOverEnd=n/a dock=633\\.95 section=-?[0-9]+ dockBp=fea94d8cf31448db849c46a6805a4ff3 ",
+  "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=1902b5ead92b41f38d67f75aae94e4ee rampStart=471\\.[56][0-9] meeting=527\\.99 handOverEnd=580\\.97 dock=633\\.95 section=2 dockBp=fea94d8cf31448db849c46a6805a4ff3 hiddenAfterDock=\\[[^\\]\\r\\n]*\\] reanchoredFrom=recording 4d13592ffc0c48978029999056e44069 via docked stack 191b0849fc54442691d5d79e13b1d535 reanchoredFrames=724",
   # 2. RUNG 1 from the activation: cycle 0 at 4385.25 on A's grid.
   "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=-?[0-9]+\\.[0-9]{2}s tolD=5\\.2[0-9]s strict=1 cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=438[2-8]\\.[0-9]{2} firstRung=1 ",
   "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=0 rung=1 laps=0 ut=438[2-8]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ consumed=-1 at ut=4[3-5][0-9]{2}",
   # B6: Station B loaded at the dock, the route ship at its dock, the cargo in the same run.
-  "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=633\\.95 ",
+  "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) [^\\r\\n]* path=loaded ",
   "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=454[4-9]\\.[0-9]+",
   "(?s)MISSIONMARK label=lsd10-docked0 (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=105\\.0000 actual=10[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=90\\.0000 actual=(?:89|90)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
@@ -261,6 +266,8 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # The approach is re-anchored onto B: never a timing-only plan on the run's dock.
+  "station approach plan: mode=TimingOnly station=2710513000 ",
   "setvesselorbit rejected",
   "routecommand rejected",
   "routecommand refused",

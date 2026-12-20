@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
+  (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
 - **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
@@ -26,6 +28,8 @@ Not released yet.
   where it landed and comes back after a rewind. (REMNANT-AFTER-UNDOCK-SEALED-DESTROYED)
 - **Ghost orbits in the map view and the Tracking Station no longer show Ap, Pe, AN and DN
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
+- **The map line ahead of a landing ghost now meets the end of its incoming orbit,** with no bend
+  or break between them. (MAP-FORWARD-ONESIDED-LEG-ROTATED)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
 - **A ghost kerbal's jetpack now shows a clear puff for every burst of 0.2 s or more,** also
@@ -132,6 +136,8 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **A supply route between orbiting stations launches when both line up as flown within 2 days,**
   else at once timed to its first stop, and pauses while that stop is moved. (ROUTES-FINISH-1-0-6)
+- **A route ship flying from one station to another now docks at the destination's port,** not
+  a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
 - **A route from the pad to a station that waits for its station to line up now shows when it looks
   again** in its Next column, instead of "No run scheduled".
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a

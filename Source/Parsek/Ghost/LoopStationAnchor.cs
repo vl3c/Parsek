@@ -114,6 +114,22 @@ namespace Parsek
         internal double SectionEndUT = double.NaN;
         internal string DockBranchPointId;
 
+        /// <summary>
+        /// A re-anchored approach (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION): the carrier's
+        /// approach run is recorded relative to ANOTHER vessel (the start station a route ship
+        /// undocked from), so the plan carries the run's frames turned into the station's own
+        /// anchor-local frame (<see cref="LoopStationAnchor.ReanchorFrames"/>), sorted by UT. The
+        /// hand-over then blends the ordinary draw (relative to the other vessel) onto the live
+        /// station through these frames. Null on every other plan (the run's own frames are
+        /// anchored to the station).
+        /// </summary>
+        internal List<TrajectoryPoint> ReanchoredFrames;
+        /// <summary>What the run was recorded against, for the log (re-anchored plans only).</summary>
+        internal string ReanchoredFrom;
+
+        /// <summary>True when the plan carries <see cref="ReanchoredFrames"/>.</summary>
+        internal bool IsReanchored => ReanchoredFrames != null && ReanchoredFrames.Count > 0;
+
         /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
         internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
         /// <summary>Members that descend from the dock (the merged ship + station and everything
@@ -156,7 +172,11 @@ namespace Parsek
                 && SameInstant(HandOverEndUT, other.HandOverEndUT)
                 && SameInstant(DockUT, other.DockUT)
                 && SameInstant(SectionStartUT, other.SectionStartUT)
-                && SameInstant(SectionEndUT, other.SectionEndUT);
+                && SameInstant(SectionEndUT, other.SectionEndUT)
+                && IsReanchored == other.IsReanchored
+                && (!IsReanchored
+                    || (ReanchoredFrames.Count == other.ReanchoredFrames.Count
+                        && string.Equals(ReanchoredFrom, other.ReanchoredFrom, StringComparison.Ordinal)));
         }
 
         private const double SameInstantSeconds = 1e-6;
@@ -183,7 +203,11 @@ namespace Parsek
                 + " section=" + SectionIndex.ToString(ic)
                 + (RunLastSectionIndex > SectionIndex ? ".." + RunLastSectionIndex.ToString(ic) : "")
                 + " dockBp=" + (DockBranchPointId ?? "-")
-                + " hiddenAfterDock=[" + JoinIndices(HiddenAfterDockMembers) + "]";
+                + " hiddenAfterDock=[" + JoinIndices(HiddenAfterDockMembers) + "]"
+                + (IsReanchored
+                    ? " reanchoredFrom=" + (ReanchoredFrom ?? "?")
+                        + " reanchoredFrames=" + ReanchoredFrames.Count.ToString(CultureInfo.InvariantCulture)
+                    : "");
         }
 
         private static string Fmt(double v)
@@ -231,8 +255,14 @@ namespace Parsek
         /// <summary>The plan's dock instant (recorded UT): a live frame past the section's end
         /// is still drawn against the station up to here.</summary>
         internal double DockUT;
+        /// <summary>The plan's <see cref="LoopStationApproachPlan.ReanchoredFrames"/> (null on a
+        /// plan whose run is anchored to the station itself).</summary>
+        internal List<TrajectoryPoint> ReanchoredFrames;
 
         internal bool IsActive => Stretch != StationApproachStretch.None;
+
+        /// <summary>True when the frame carries re-anchored frames.</summary>
+        internal bool IsReanchored => ReanchoredFrames != null && ReanchoredFrames.Count > 0;
 
         /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
         internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
@@ -287,6 +317,18 @@ namespace Parsek
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
             in LoopStationApproachFrame frame, int sectionIndex, TrackSection section,
             out StationApproachMeasure measure);
+
+        /// <summary>
+        /// A re-anchored plan's hand-over or final frame (todo
+        /// ROUTE-APPROACH-ANCHORED-TO-START-STATION): the ghost is already drawn by the ordinary
+        /// chain (against the vessel the run was recorded on); blends it toward the live station
+        /// pose applied to <paramref name="frame"/>'s re-anchored frames at its PositionUT by its
+        /// Weight. False when the frame carries no re-anchored frames. When the station does not
+        /// resolve the ordinary draw stays and <paramref name="measure"/>.StationLive is false.
+        /// </summary>
+        bool TryBlendReanchoredStationApproach(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+            in LoopStationApproachFrame frame, out StationApproachMeasure measure);
 
         /// <summary>Measures the ghost against the live station (a lead or timing-only frame).
         /// False when the station does not resolve.</summary>
@@ -411,6 +453,78 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A re-anchored approach run (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION) is split in
+        /// three equal parts between its start (never before the carrier's window) and the dock:
+        /// the first is drawn as recorded against the other vessel (the lead stretch), the second
+        /// blends onto the live station (the hand-over, never under
+        /// <see cref="MinHandOverSeconds"/>), the third is drawn on the live station (final). A
+        /// route ship that undocks from one station and docks at another nearby flies its whole
+        /// trip inside the docking-approach distance, so the range rule
+        /// (<see cref="ComputeHandOverEndUT"/>) would leave it 20 s to cross the whole gap between
+        /// where the two live stations are and where the recording had them.
+        /// </summary>
+        internal const double ReanchoredStretchFraction = 1.0 / 3.0;
+
+        /// <summary>
+        /// The meeting instant and hand-over end of a re-anchored run that starts at
+        /// <paramref name="runStartUT"/> (clamped to <paramref name="windowStartUT"/>) and docks at
+        /// <paramref name="dockUT"/> (<see cref="ReanchoredStretchFraction"/>). False when the run
+        /// does not end after it starts or a time is not finite. Pure.
+        /// </summary>
+        internal static bool ComputeReanchoredStretches(
+            double runStartUT, double windowStartUT, double dockUT,
+            out double meetingUT, out double handOverEndUT)
+        {
+            meetingUT = double.NaN;
+            handOverEndUT = double.NaN;
+            if (double.IsNaN(runStartUT) || double.IsInfinity(runStartUT)
+                || double.IsNaN(dockUT) || double.IsInfinity(dockUT))
+                return false;
+            double start = !double.IsNaN(windowStartUT) && windowStartUT > runStartUT ? windowStartUT : runStartUT;
+            double span = dockUT - start;
+            if (!(span > 0.0))
+                return false;
+            meetingUT = start + span * ReanchoredStretchFraction;
+            handOverEndUT = Math.Min(dockUT, meetingUT + Math.Max(MinHandOverSeconds, span * ReanchoredStretchFraction));
+            return true;
+        }
+
+        /// <summary>
+        /// The approach run's anchor-local frames (recorded against another vessel X) turned into
+        /// the station's anchor-local frame, given the station's pose in X's frame at the dock
+        /// (<paramref name="stationOffset"/> = Inverse(X.rotation) * (station - X),
+        /// <paramref name="stationRotation"/> = Inverse(X.rotation) * station.rotation): each
+        /// offset becomes Inverse(stationRotation) * (offset - stationOffset) and each rotation
+        /// Inverse(stationRotation) * rotation, the recorder's own frame contract with X standing
+        /// in for the world. Exact at the dock; before it the station is taken to keep that pose
+        /// in X's frame (two stations coasting side by side barely move against each other over
+        /// one approach, and the error shrinks to nothing at the dock). Every other field of a
+        /// frame is kept. Pure.
+        /// </summary>
+        internal static List<TrajectoryPoint> ReanchorFrames(
+            List<TrajectoryPoint> runFrames, Vector3d stationOffset, Quaternion stationRotation)
+        {
+            var result = new List<TrajectoryPoint>(runFrames != null ? runFrames.Count : 0);
+            if (runFrames == null)
+                return result;
+            Quaternion station = TrajectoryMath.PureNormalize(TrajectoryMath.SanitizeQuaternion(stationRotation));
+            for (int i = 0; i < runFrames.Count; i++)
+            {
+                TrajectoryPoint p = runFrames[i];
+                Vector3d local = TrajectoryMath.ComputeRelativeLocalOffset(
+                    new Vector3d(p.latitude, p.longitude, p.altitude), stationOffset, station);
+                Quaternion rot = TrajectoryMath.ComputeRelativeLocalRotation(
+                    TrajectoryMath.SanitizeQuaternion(p.rotation), station);
+                p.latitude = local.x;
+                p.longitude = local.y;
+                p.altitude = local.z;
+                p.rotation = rot;
+                result.Add(p);
+            }
+            return result;
+        }
+
+        /// <summary>
         /// The frame at loop time <paramref name="loopUT"/> for a launch whose stored leftover is
         /// <paramref name="leftoverSeconds"/> (positive = the ghost is late: it is drawn ahead).
         /// <see cref="StationApproachStretch.None"/> (skew 0, PositionUT = loopUT) when there is no
@@ -458,6 +572,7 @@ namespace Parsek
             frame.SectionIndex = plan.SectionIndex;
             frame.LastSectionIndex = plan.RunLastSectionIndex;
             frame.DockUT = plan.DockUT;
+            frame.ReanchoredFrames = plan.ReanchoredFrames;
 
             double lead = e - a;
             double l = ClampLeftoverToRate(leftoverSeconds, lead, out bool clamped);

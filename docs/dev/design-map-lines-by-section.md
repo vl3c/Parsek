@@ -1016,7 +1016,8 @@ and geometric gates changed; the window, adjacency, clip and intervening-leg rul
 - Where the seam is measured. `DecideSeamBridges` arms a bridge for every adjacent conic and runs no
   geometric gate: it runs before the legs draw and cannot know where a leg will be drawn. The draw
   (`TryDrawSeamBridge`) measures the seam on the leg's DRAWN end (its fresh `scratchScaledSpace`,
-  conic-anchored when the anchor took the leg, body-fixed at the live rotation otherwise) through
+  conic-anchored when the anchor took the leg, body-fixed otherwise, turned to its seam when it is
+  a forward leg after an orbit: see "As built (forward seam turn)" below) through
   the pure `MeasureDrawnSeam`. The decide pass used to read the leg end through
   `GetWorldSurfacePosition` at the body's current rotation, while an anchored future leg is drawn at
   its own UT on its conic: for Mun 6 (a future leg 4040 s ahead on Kerbin) the angle read Kerbin's
@@ -1048,6 +1049,49 @@ and geometric gates changed; the window, adjacency, clip and intervening-leg rul
   length monotonic and bounded, join walk, the Mun 6 measurement and a source gate on where the seam
   is measured), the reworked `GhostTrajectoryPolylineBuildTests.SeamBridge*` cells and
   `MapGroupStep7Tests.TrimArcUnderBridge_TrimsToTheJoinIndex`.
+
+As built (forward seam turn, todo MAP-FORWARD-ONESIDED-LEG-ROTATED, 2026-12-20): a forward leg
+with an orbit before it and none after it (a descent after an incoming hyperbola, a reentry after a
+suborbital coast) is not taken by the conic anchor (one-sided, `TryAnchorLegToConicSeam`) and was
+drawn body-fixed at the live rotation. The orbit before it is inertial and ends where the ship was at
+the seam, so the leg's start sat omega * (seam - head) around the body from it, and the bridge
+spanned that turn as a bend (the second Duna rewatch: 10 to 26 deg, 52 to 552 km on the Kerbin
+approach) or was refused and the line broke. Frames: the conic is the inertial side; a body-fixed
+point at longitude lon is drawn at world azimuth lon + theta(t) with theta growing with time (the stock
+bodies turn prograde, eastward), so drawing it at the head's rotation puts it where it was at the
+head, not where it is at the seam.
+
+- Which legs turn (`ResolveForwardLegSeamUT`, pure): the forward pass walks the run's legs in time
+  order, the head leg included, and carries one state (`ForwardSeamCarry`). A leg with a conic of
+  its own recording on both sides is the anchor's (no turn). A leg on the previous leg's body with
+  no conic of the run between them continues its stretch and takes its seam, so the reentry piece
+  after a descent turns with it and the two still meet. A leg that starts where a same-body conic of
+  the run ends (within `BridgeMaxSeamGapSeconds`, the bridge's adjacency; the run's conics, because a
+  deorbit opens its own chain piece) takes its own start as the seam. Anything else (a launch ascent,
+  a stretch with no orbit before it) has none. A skipped member breaks the stretch.
+- How much (`ForwardLegSeamSpinSeconds`, `SeamTurnedLongitude`): `seam - head` seconds of the body's
+  spin while the seam is ahead of the head, added eastward to each point's drawn longitude
+  (`BodyFixedLongitudeAtUT` with the seam as basis and the head as clock, the same rule the two-sided
+  anchor's inertial recapture uses per point). The whole stretch turns rigidly: it keeps its body-fixed
+  shape and its landing site, placed where the site will be when the ship reaches the seam. The turn is
+  exactly 0 once the head reaches the seam (the leg is then the head's own, drawn at the live rotation
+  like the ghost on it), so nothing jumps at the crossing. The head, not the live clock: in a looped
+  replay the leg and its conic are drawn for the head (the loop turn-back and the turned map tail);
+  the two coincide outside a loop.
+- Only forward legs turn (`PendingLegDraw.seamSpinSeconds`, set at the one forward enqueue; every other
+  leg passes 0 and draws byte-identically). An anchored leg ignores it (the anchor recaptures from the
+  raw points).
+- The mirror, not changed: a leg with an orbit after it and none before (an ascent, a deorbit burn the
+  head is on) stays at the live rotation, glued to the ghost and the ground it stands on; its END is
+  then omega * (end - head) from the next conic's start and the bridge spans that (lane MAPBR-1 read
+  10.4 to 10.1 deg, 124 to 120 km on the B4 deorbit leg). Turning it rigidly to its end seam would only
+  move the gap to the ghost; the open item is todo MAP-HEAD-LEG-END-BEFORE-ORBIT.
+- Logs: `Forward leg turned to its seam: rec= leg= [start,end] body= seamUT= headUT= spinS= turnDeg=`
+  (rate-limited per recording), and every seam bridge skip and draw line ends with `seamTurnDeg=`, the
+  turn of the leg as it was measured.
+- Cells: `ForwardSeamTurnTests` (the gap is 0 at any head before the seam in an independent frame
+  model, the Duna 2.40 deg / 52 km reading reproduced and closed, the turn exactly 0 at and past the
+  seam, the sign, which legs turn and the source gate on the wiring). Lane: MAPBR-1's extended tokens.
 
 ### 3.7 Group edges: the hand-over
 

@@ -218,10 +218,14 @@ namespace Parsek.Display
             bool requireConicAnchor = false,
             double clipFromUT = double.NaN, double clipToUT = double.NaN,
             double turnBackSeconds = 0.0,
-            LoopTurnBack turnBack = default(LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack),
+            double seamSpinSeconds = 0.0)
         {
             int m = leg.PointCount;
             if (m < 2) return false;
+            // A forward leg after an orbit is drawn in the planet's rotation at its seam
+            // (ForwardLegSeamSpinSeconds; 0 for every other leg, so they draw byte-identically).
+            double rotationPeriod = body.rotationPeriod;
 
             // Inflate this leg's own VectorLine lazily. One line PER
             // leg: a single shared line drawn once per leg via
@@ -291,7 +295,11 @@ namespace Parsek.Display
                 for (int i = 0; i < m; i++)
                 {
                     Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i], LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body), leg.alts[i]);
+                        leg.lats[i],
+                        SeamTurnedLongitude(
+                            LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
+                            seamSpinSeconds, rotationPeriod),
+                        leg.alts[i]);
                     Vector3d rel = world - bodyPos;
                     leg.scratchScaledSpace[i] = bodyCentreScaled + (Vector3)(rel * invScale);
                     if (parityRel != null)
@@ -317,7 +325,11 @@ namespace Parsek.Display
                 for (int i = 0; i < m; i++)
                 {
                     Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i], LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body), leg.alts[i]);
+                        leg.lats[i],
+                        SeamTurnedLongitude(
+                            LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
+                            seamSpinSeconds, rotationPeriod),
+                        leg.alts[i]);
                     leg.scratchScaledSpace[i] =
                         (Vector3)ScaledSpace.LocalToScaledSpace(world);
                 }
@@ -334,6 +346,8 @@ namespace Parsek.Display
             // body-fixed points (the caller's fresh body-fixed head is already on the line). Written back
             // into the cached leg via the same struct write-back as lastDrawnFrame below.
             leg.wasAnchored = anchored;
+            // The anchor recaptures from the raw points, so an anchored leg carries no seam turn.
+            leg.drawnSeamTurnDeg = anchored ? 0f : (float)SeamTurnDegrees(seamSpinSeconds, rotationPeriod);
 
             // RUN-LEG body-fixed hide (playtest-5 rule, 2026-06-09): a persistent run leg (icon NOT on
             // it, requireConicAnchor=true) that could not be anchored to the inertial conic seam would

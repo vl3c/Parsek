@@ -30,6 +30,21 @@ the classifier (W3a); (e) decide whether W2 (self-overlap, a large map-render bu
 1.0.6 or later. Items (a), (c) design and (d) need no new mathematics; (b) is textbook
 patched-conic work.
 
+## Status 2026-12-20
+
+Every weakness below is 1.0.6 work by the owner's word of 2026-12-20; the order is
+`docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md`, track S. Where each stands:
+
+- W1: orbit arrivals done (#3315); looped landings mostly done (#3324, #3333, #3335, #3340, #3348,
+  #3350, #3352, #3354, #3355, #3357), dropped stages turning with the ship in PR #3358, the rest of
+  the landing build plan open (step S2); the departure restitch not designed (S3).
+- W2: ruled 2026-12-20, build the overlapping copies in 1.0.6 (every window); step S7.
+- W3: open, the moon launch first (S5); the fly-by set is in `FLYBY-SEAM-CENSUS-MISSES-JUMPS`.
+- W4: open, one design pass with the supply route waits (S6, routes R7).
+- W5: done, #3308 (20 of 20 Moho and Eeloo windows on the planet).
+- W6, W7: open (S8). W8: open (S9). W9: the supply route station ladder (routes track).
+- W10: the route warp catch-up (routes step R5). W11, W12: open (S10). W13: open (S11).
+
 ---
 
 ## Weaknesses, highest player impact first

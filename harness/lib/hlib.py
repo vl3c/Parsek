@@ -402,6 +402,21 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # refuses a target save at another UT.
                                         # No RP. Consumer: CI-9-chain-tip-dock.
                                         "chain-tip-dock",
+                                        # chain-born-later: chain-tip-dock's
+                                        # shape on the same host, with the
+                                        # claimed vessel (its own derived pid
+                                        # and launch guid, absent from the
+                                        # save) BORN 30 s after the save UT:
+                                        # a parentless background recording
+                                        # with an engine ignite / shutdown and
+                                        # a 120 s orbit tail ~700 m ahead of
+                                        # the focused Kerbal X, ending
+                                        # Orbiting. `--filter
+                                        # InjectChainBornLater`; the injector
+                                        # refuses a target save at another UT.
+                                        # No RP. Consumer:
+                                        # CSB-1-chain-stand-in-waits-for-birth.
+                                        "chain-born-later",
                                         # launch-site-claim: ONE committed
                                         # two-recording tree on pad-runway-pair:
                                         # a Destroyed root ended before the
@@ -1298,7 +1313,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:561"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:566"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1334,7 +1349,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # It moved 757 -> 793 on 2026-12-10: the RunFrame pid copy (CopyFramePids) of the
     # same todo landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:840"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2761"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2791"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
