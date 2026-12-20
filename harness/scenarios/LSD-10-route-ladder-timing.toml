@@ -39,10 +39,13 @@ tier = "operator"
 #      path=loaded`, the FIRED run. A 105, B 90.
 #   3. Warp 50x to 5600, SaveGame `lsd10-mid`, a player's load of it (`playerLoad=true`, a
 #      cold load: the route comes back from the file with its ladder base and announced
-#      launch): cycle 1 is still announced at 6342.08 on rung 1.
+#      launch): cycle 1 is still announced at 6342.08 on rung 1. The announcement is pinned
+#      before the save (its line is InfoRateLimited and its text does not change at the load,
+#      so the post-load copy is suppressed: second flight 2026-12-20_1031); after the load the
+#      base line `next cycle=2` and cycle 1 FIRED at runUT 650x show the launch was kept.
 #   4. Warp 50x to 6600 (cycle 1 FIRED at its dock 6504.46: A 60, B 135), then `SetVesselOrbit
 #      op=phase dDeg=30` on Station B: cycle 2 moves to rung 4 at 8137.16; 1x to 6610.
-#   5. Warp 50x to 7000, `op=restore`, 1x to 7010: the announced rung-4 launch follows B's grid
+#   5. Warp 50x to 7000 (the seam reads 6999.9 or 7000.0), `op=restore`, 1x to 7010: the announced rung-4 launch follows B's grid
 #      back to 8300.26 (plan 4.6 item 3: a kept commitment stays on its rung).
 #   6. Warp 50x to 8460, 1x to 8465: cycle 2 FIRED at its dock 8462.64. A 15, B 180.
 #
@@ -236,7 +239,7 @@ required = [
   "(?s)MISSIONMARK label=lsd10-docked0 (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=105\\.0000 actual=10[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=90\\.0000 actual=(?:89|90)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
   # 3. THE LOAD keeps the announced launch: the route's base and next launch pin the chain.
   "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd10-mid (?:(?!MISSIONMARK label=lsd10-move ).)*?station ladder schedule: [^\\r\\n]* base=\\[cycle=0 rung=1 laps=0 ut=438[2-8]\\.[0-9]+\\] firstCycle=0 firstLaunch=438[2-8]\\.[0-9]{2} firstRung=1 ",
-  "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd10-mid (?:(?!MISSIONMARK label=lsd10-move ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=1 due=454[4-9]\\.[0-9]{2} rung=1 extraLaps=0 [^\\r\\n]* launchUT=634[0-5]\\.[0-9]{2} from=commitment",
+  "(?s)MISSIONMARK label=lsd10-docked0 (?:(?!MISSIONMARK label=lsd10-save ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=1 due=454[4-9]\\.[0-9]{2} rung=1 extraLaps=0 [^\\r\\n]* launchUT=634[0-5]\\.[0-9]{2} from=commitment",
   # 4. Cycle 1 flies; its launch moves the base to cycle 1, cycle 2 announced on rung 1.
   "(?s)MISSIONMARK label=lsd10-loaded (?:(?!MISSIONMARK label=lsd10-move ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=1 laps=0 ut=829[5-9]\\.[0-9]+ consumed=[01] ",
   "(?s)MISSIONMARK label=lsd10-loaded (?:(?!MISSIONMARK label=lsd10-move ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=650[1-7]\\.[0-9]+",
@@ -247,9 +250,9 @@ required = [
   "(?s)MISSIONMARK label=lsd10-move (?:(?!MISSIONMARK label=lsd10-restore ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=2 due=650[1-7]\\.[0-9]{2} rung=4 extraLaps=0 [^\\r\\n]* launchUT=813[67]\\.[0-9]{2} from=scan",
   "(?s)MISSIONMARK label=lsd10-move (?:(?!MISSIONMARK label=lsd10-restore ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=4 laps=0 ut=813[67]\\.[0-9]+ consumed=1 at ut=6[67][0-9]{2}",
   # 5. The restore: the kept rung-4 launch follows B's grid back to 8300.26.
-  "(?s)MISSIONMARK label=lsd10-restore (?:(?!MISSIONMARK label=lsd10-back ).)*?setvesselorbit applied: op=restore pid=2710513000 vessel='Station B' body=Kerbin ut=70[0-9]{2}\\.[0-9] [^\\r\\n]*smaAfter=6997[0-9]{2}\\.[0-9] [^\\r\\n]*memory=restored",
+  "(?s)MISSIONMARK label=lsd10-restore (?:(?!MISSIONMARK label=lsd10-back ).)*?setvesselorbit applied: op=restore pid=2710513000 vessel='Station B' body=Kerbin ut=(?:699[89]|70[0-9]{2})\\.[0-9] [^\\r\\n]*smaAfter=6997[0-9]{2}\\.[0-9] [^\\r\\n]*memory=restored",
   "(?s)MISSIONMARK label=lsd10-restore (?:(?!MISSIONMARK label=lsd10-ran ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=2 due=650[1-7]\\.[0-9]{2} rung=4 extraLaps=0 [^\\r\\n]* launchUT=830[01]\\.[0-9]{2} from=commitment",
-  "(?s)MISSIONMARK label=lsd10-restore (?:(?!MISSIONMARK label=lsd10-ran ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=4 laps=0 ut=830[01]\\.[0-9]+ consumed=1 at ut=70[0-9]{2}",
+  "(?s)MISSIONMARK label=lsd10-restore (?:(?!MISSIONMARK label=lsd10-ran ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=4 laps=0 ut=830[01]\\.[0-9]+ consumed=1 at ut=(?:699[89]|70[0-9]{2})",
   # 6. Cycle 2 docks at 8462.64 (rung 1 would dock at 8461.28).
   "(?s)MISSIONMARK label=lsd10-back (?:(?!MISSIONMARK label=lsd10-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=8462\\.[5-7][0-9]*",
   "(?s)MISSIONMARK label=lsd10-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=195\\.0000 actual=19[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",

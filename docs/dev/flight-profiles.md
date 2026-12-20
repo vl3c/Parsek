@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 180 |
 | seam-only lanes | 687 |
-| LIVE-PROVEN date in status row | 745 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 747 |
+| no LIVE-PROVEN date | 120 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -105,7 +105,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 1 | - | - | 1 | - | - | 1 |
 | LS | 2 | - | 2 | - | - | - | 2 |
-| LSD | 9 | - | - | 9 | - | 1 | 6 |
+| LSD | 9 | - | - | 9 | - | 1 | 8 |
 | LT | 5 | - | 5 | - | - | - | 4 |
 | LX | 2 | - | - | 2 | - | - | 2 |
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
@@ -429,7 +429,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 578 | 148 | 505 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +127 |
+| Kerbin | 578 | 148 | 507 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +127 |
 | Mun | 95 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, MRW 4, TP 4, SOI 3 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1803,12 +1803,12 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | LSD-0-station-meeting-reading | operator | bdock-recorded | seam | - | - | - | LIVE-PROVEN 2026-12-12 |
 | LSD-1-looped-dock-live-station | operator | bdock-relative-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
-| LSD-10-route-ladder-timing | operator | bdock-redock-transfer-recorded | seam | Kerbin | reload, save, warp | - | AUTHORED 2026-12-20 on branch claude/rout... |
+| LSD-10-route-ladder-timing | operator | bdock-redock-transfer-recorded | seam | Kerbin | reload, save, warp | - | SECOND FLIGHT 2026-12-20_1031 PARSEK-FAIL... |
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
 | LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
 | LSD-6-route-destination-lock | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
-| LSD-7-route-stations-out-of-step | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp | - | AUTHORED 2026-12-20 on branch claude/rout... |
-| LSD-8-route-ladder-warp-vs-jump | operator | bdock-redock-transfer-recorded | seam | Kerbin | reload, save, warp, time-jump | - | AUTHORED 2026-12-20 on branch claude/rout... |
+| LSD-7-route-stations-out-of-step | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-20 |
+| LSD-8-route-ladder-warp-vs-jump | operator | bdock-redock-transfer-recorded | seam | Kerbin | reload, save, warp, time-jump | - | LIVE-PROVEN 2026-12-20 |
 | LSD-9-lone-station-loop | operator | bdock-redock-transfer-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-20 |
 
 ### LT (5)

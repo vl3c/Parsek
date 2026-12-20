@@ -845,6 +845,24 @@ namespace Parsek.Tests
             Assert.False(GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 634.0).StartStation.IsSet);
         }
 
+        // catches: the zone distance, far-watch follow and playback position read judging a
+        // rung-4 carrier beside the live start station (357 km off on LSD-7) while its mesh
+        // docks at B: the world-position read must carry the same start station as the draw,
+        // with and without loop bodies.
+        [Fact]
+        public void StartStationPhase_RidesTheWorldPositionRead()
+        {
+            var state = new GhostPlaybackState();
+            GhostPlaybackLogic.StampLoopTurnBack(state, null, 4000.0);
+            state.startStationPhase = new StartStationPhase(F.StationAPid, -0.04, 1956.82);
+            LoopTurnBack t = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 633.9);
+            Assert.Equal(F.StationAPid, t.StartStation.Pid);
+            Assert.False(t.IsActive);
+            GhostPlaybackLogic.StampLoopTurnBack(state, null, 4001.0);
+            Assert.False(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 634.0).StartStation.IsSet);
+            Assert.False(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 634.0).StartStation.IsSet);
+        }
+
         // catches: LSD-8's two passes (rails warp, then one time jump of three whole Station A
         // laps from the same save) reading different chains. From a 4000 floor cycles 0 to 3
         // are rung 1 (4385.25 .. 10255.72); a jump that is not exactly three A laps leaves the

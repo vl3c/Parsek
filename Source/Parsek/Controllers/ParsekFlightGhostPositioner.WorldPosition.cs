@@ -275,13 +275,20 @@ namespace Parsek
 
         /// <summary>The loop turn-back a world-position read of <paramref name="state"/> at
         /// <paramref name="playbackUT"/> uses (default outside a loop). Pure over the state; it
-        /// does not write the state's placement offset.</summary>
-        private static LoopTurnBack WorldPositionLoopTurnBack(GhostPlaybackState state, double playbackUT)
+        /// does not write the state's placement offset. It carries the station ladder carrier's
+        /// start station like the draw does (<see cref="GhostPlaybackLogic.BeginLoopTurnBackPlacement"/>),
+        /// so the zone distance, the far-watch follow and the playback position read judge the
+        /// ghost where it is drawn, not beside the live start station.</summary>
+        internal static LoopTurnBack WorldPositionLoopTurnBack(GhostPlaybackState state, double playbackUT)
         {
-            if (state == null || state.loopTurnBackBodies == null
-                || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT))
+            if (state == null)
                 return default(LoopTurnBack);
-            return new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
+            LoopTurnBack turnBack = state.loopTurnBackBodies == null
+                || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT)
+                ? default(LoopTurnBack)
+                : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
+            turnBack.StartStation = state.startStationPhase;
+            return turnBack;
         }
 
         private static Vector3d TurnWorldPositionAboutBody(string bodyName, double shift, Vector3d worldPos)
