@@ -1679,9 +1679,9 @@ namespace Parsek
         internal bool IsChainSeamSuccessorAtFrame(Recording rec, double currentUT)
         {
             // Cheap call-site early-outs for the standalone-recording majority. GetChainPredecessorIndex
-            // performs the same checks before its O(N) scan, but the function call itself is the cost
-            // we save here — this runs once per committed recording per frame inside ComputePlaybackFlags
-            // (200+ recording saves spent most of that budget on entry/exit of the helper).
+            // performs the same checks (inside the flags pass it answers from the pass's chain index,
+            // elsewhere by a walk of the committed list); this runs once per committed recording per
+            // frame inside ComputePlaybackFlags.
             if (rec == null) return false;
             if (string.IsNullOrEmpty(rec.ChainId)) return false;
             if (rec.ChainBranch != 0) return false;
@@ -1745,14 +1745,37 @@ namespace Parsek
         /// before the engine's update loop. Eliminates per-recording RecordingStore queries
         /// from the hot path (was O(n^2), now O(n)). Returns <see cref="cachedFlags"/>, valid until
         /// the next pass; a steady pass allocates nothing (PlaybackFlagsPassAllocationTests).
+        /// Every committed-list chain query the pass makes, its own and the spawn gate's inside
+        /// <see cref="GhostPlaybackLogic.ShouldSpawnAtRecordingEnd"/>, answers from one
+        /// <see cref="CommittedChainIndex"/> built at the start of the pass (todo
+        /// PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC); the scope closes here whatever the pass does.
         /// </summary>
         private TrajectoryPlaybackFlags[] ComputePlaybackFlags(
             IReadOnlyList<Recording> committed,
             double currentUT,
             ReFlySessionMarker activeReFlyMarker)
         {
+            try
+            {
+                return ComputePlaybackFlagsInChainScope(committed, currentUT, activeReFlyMarker);
+            }
+            finally
+            {
+                CommittedChainIndexScope.End();
+            }
+        }
+
+        private TrajectoryPlaybackFlags[] ComputePlaybackFlagsInChainScope(
+            IReadOnlyList<Recording> committed,
+            double currentUT,
+            ReFlySessionMarker activeReFlyMarker)
+        {
             var passTimer = playbackFlagsPassTimer;
             passTimer.BeginPass(committed.Count);
+            // The chain queries read RecordingStore.CommittedRecordings (the list passed here in
+            // play), so the index is built from that list. Nothing in this synchronous pass changes
+            // the list or a recording's chain fields, loop flag, split rule version or trajectory.
+            CommittedChainIndexScope.Begin(RecordingStore.CommittedRecordings, RecordingStore.StateVersion);
             if (cachedFlags == null || cachedFlags.Length != committed.Count)
                 cachedFlags = new TrajectoryPlaybackFlags[committed.Count];
             TrajectoryPlaybackFlags[] flags = cachedFlags;
