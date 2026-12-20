@@ -39,6 +39,15 @@ a census reads.
 The leaf name is also the RUN SAVE NAME inside the KSP instance, so it follows the same
 filename-safe rule `validate_spec` applies to `runSaveName`.
 
+## A stock copy of one mission
+
+`harness/tools/build_stock_landing_copy.py --from <leaf> --mission "<name>" --as <out>`
+cuts one committed mission tree out of a staged local fixture onto a committed stock
+template, refusing every non-stock part, body, flag, crew name or `.prec` string it
+cannot account for (`harness/README.md` -> "Stock copies of an operator-local
+mission"). Its output goes under `fixtures/saves/` and is the only part of a local
+fixture that may ever be committed.
+
 ## What holds with the fixture absent
 
 Every committed test suite. `hlib.is_local_fixture_template` classifies such a template
