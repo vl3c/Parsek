@@ -457,8 +457,10 @@ namespace Parsek
             if (!descentMember
                 && decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
             {
-                bool wrapEngaged = GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(unit, i, spanLoopUT);
-                spanLoopUT = GhostPlaybackLogic.ClampTransferMemberHeadToLoiterGap(unit, i, spanLoopUT);
+                bool wrapEngaged = GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(
+                    unit, i, spanLoopUT, unitCycle);
+                spanLoopUT = GhostPlaybackLogic.ClampTransferMemberHeadToLoiterGap(
+                    unit, i, spanLoopUT, unitCycle);
                 if (wrapEngaged)
                 {
                     var lwdic = System.Globalization.CultureInfo.InvariantCulture;
@@ -467,7 +469,8 @@ namespace Parsek
                         spanLoopUT.ToString("R", lwdic) + " within Tpark=" +
                         unit.LoiterPeriodSeconds.ToString("R", lwdic) +
                         " (parking conic circling, parkingConicEnd=" +
-                        unit.ParkingConicEndUT.ToString("R", lwdic) + ")", 5.0);
+                        GhostPlaybackLogic.ResolveDescentParkingConicEndUT(unit, unitCycle).ToString("R", lwdic)
+                        + ")", 5.0);
                 }
             }
 
@@ -879,7 +882,10 @@ namespace Parsek
                     + " win=[" + memberStartUT.ToString("R", dic) + "," + memberEndUT.ToString("R", dic) + "]"
                     + " deorbit=" + unit.RecordedDeorbitUT.ToString("R", dic)
                     + " end=" + unit.DescentEndUT.ToString("R", dic)
-                    + " cs=" + unit.CaptureShiftSeconds.ToString("R", dic),
+                    + " cs=" + GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, unitCycle).ToString("R", dic)
+                    + (unit.DescentCaptureShiftSource != null
+                        ? " csBuild=" + unit.CaptureShiftSeconds.ToString("R", dic)
+                        : string.Empty),
                 5.0);
 
             // NOTE: the always-on per-cycle lifecycle trace (DescentRenderTrace.Note -> DESCENT

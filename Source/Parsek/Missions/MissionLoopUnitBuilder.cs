@@ -740,7 +740,12 @@ namespace Parsek
                 // Only a landing-turn unit carries one (every clock reader forwards it); a null
                 // source keeps every hold, launch advance and countdown as it was.
                 arrivalTurnSource: BuildLandingArrivalTurnSource(
-                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys));
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys),
+                // Only an engaged parking-path descent unit carries one: its trigger and loiter
+                // clamps read each window's applied capture shift (W1 landings PR A3).
+                descentCaptureShiftSource: BuildDescentCaptureShiftSource(
+                    mission.Name, committed, transferMemberIndex, descentMemberIndices,
+                    descentCaptureShift, reaimPlan, reaimSchedule, reaimMemberKeys));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -805,6 +810,63 @@ namespace Parsek
                     && decision.Reaimed
                     ? decision.OrbitArrivalTurnDeg
                     : 0.0);
+        }
+
+        /// <summary>
+        /// The per-window capture shift source of an engaged PARKING-path descent unit (W1 landings
+        /// PR A3, todo REAIM-PARKING-CAPTURE-SHIFT-PER-WINDOW, review R4): on that path the resolver
+        /// moves the capture conics by each window's own shift (0 when the window falls back
+        /// faithful), so the trigger reads that window's resolver entry instead of the one
+        /// geometric value <paramref name="buildShiftSeconds"/>. Null (the build value, today's
+        /// clock) on the direct path, where PR A's fence owns the shift, and for every unit with no
+        /// engaged descent, no re-aim plan or no transfer member key. An ineligible transfer member
+        /// is never re-aimed, so every window answers faithful. Pure apart from the resolver's cache.
+        /// </summary>
+        internal static GhostPlaybackLogic.DescentCaptureShiftSource BuildDescentCaptureShiftSource(
+            string missionName,
+            IReadOnlyList<Recording> committed,
+            int transferMemberIndex,
+            int[] descentMemberIndices,
+            double buildShiftSeconds,
+            ReaimMissionPlan? reaimPlan,
+            ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys)
+        {
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue
+                || descentMemberIndices == null || descentMemberIndices.Length == 0
+                || double.IsNaN(buildShiftSeconds))
+                return null;
+            if (ReaimSegmentAssembler.DepartsFromLaunchBodyCenter(reaimPlan.Value.DepartedFromHeliocentricPark))
+                return null;
+            if (committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
+                return null;
+            Recording tm = committed[transferMemberIndex];
+            if (tm == null || string.IsNullOrEmpty(tm.RecordingId) || reaimMemberKeys == null
+                || !reaimMemberKeys.TryGetValue(tm.RecordingId, out Parsek.Reaim.ReaimMemberKey key))
+                return null;
+            IReadOnlyList<OrbitSegment> segments = tm.OrbitSegments;
+            ReaimMissionPlan plan = reaimPlan.Value;
+            ReaimWindowPlanner.ReaimWindowSchedule schedule = reaimSchedule.Value;
+            if (!SuppressLogging)
+                ParsekLog.Verbose("ReaimDescent",
+                    $"MissionLoopUnit: mission='{missionName}' descent trigger reads each window's applied " +
+                    $"capture shift path=parking member={tm.RecordingId} eligible={key.Eligible} " +
+                    $"buildShift={buildShiftSeconds.ToString("R", CultureInfo.InvariantCulture)}s " +
+                    "(a faithful window times its descent off the unshifted conic)");
+            return new GhostPlaybackLogic.DescentCaptureShiftSource(tm.RecordingId, buildShiftSeconds,
+                window =>
+                {
+                    var shift = default(GhostPlaybackLogic.DescentWindowShift);
+                    if (Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+                            key, segments, plan, schedule, window,
+                            out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
+                        && decision.Reaimed)
+                    {
+                        shift.Reaimed = true;
+                        shift.Seconds = decision.CaptureShiftSeconds;
+                    }
+                    return shift;
+                });
         }
 
         private static void TryReserveLandingHoldRoom(
