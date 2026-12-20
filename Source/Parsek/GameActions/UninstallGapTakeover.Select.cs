@@ -54,6 +54,26 @@ namespace Parsek
         }
 
         /// <summary>
+        /// One contract stock holds accepted at the reinstall (Active, or finished Completed,
+        /// Failed, DeadlineExpired or Cancelled): what its accept paid and which of its
+        /// parameters stock holds Complete (todo GAP-DUP-CONTRACT-ADVANCE).
+        /// </summary>
+        internal struct AcceptedContract
+        {
+            public string Guid;
+            /// <summary>Stock's <c>DateAccepted</c>; 0 or NaN when unknown.</summary>
+            public double DateAccepted;
+            /// <summary>Stock's <c>FundsAdvance</c>: stock's accept pays it and never zeroes it.</summary>
+            public double FundsAdvance;
+            /// <summary>
+            /// The ids of the parameters stock holds Complete, in the form the parameter reward
+            /// capture writes (<c>ContractParameterRewardCapturePatch.ResolveParameterId</c>).
+            /// Stock zeroes a parameter's rewards when it pays them, so only the ids are read.
+            /// </summary>
+            public List<string> CompletedParameterIds;
+        }
+
+        /// <summary>
         /// One reward stock paid in the gap for a result a committed row dated after the last
         /// Parsek save also pays (owner ruling 8): the gap's copy is removed at the reinstall.
         /// Reputation is nominal (before stock's curve).
@@ -326,6 +346,192 @@ namespace Parsek
                 });
             }
             return result;
+        }
+
+        /// <summary>
+        /// Pure (owner ruling 8, todo GAP-DUP-CONTRACT-ADVANCE): the advance and the parameter
+        /// rewards stock paid in the gap for a contract whose accept or parameter a committed
+        /// row dated after the last Parsek save also pays.
+        /// <list type="bullet">
+        /// <item>Advance: stock accepted the contract in the gap (its <c>DateAccepted</c> is after
+        /// the last Parsek save, or unknown) and a later committed
+        /// <see cref="GameActionType.ContractAccept"/> row of it pays an advance. Stock's own
+        /// <c>FundsAdvance</c> is removed (what stock paid).</item>
+        /// <item>Parameter: stock holds the parameter Complete and a later committed
+        /// <see cref="GameActionType.ContractParameterComplete"/> row of it pays a reward. Stock
+        /// zeroes a parameter's rewards when it pays them, so the committed row's amounts are
+        /// removed (the same contract parameter's reward). Not when the takeover files the
+        /// contract's gap outcome at ResumeUT (owner ruling 9: the ledger holds it Active there
+        /// and stock no longer holds it current) and the row is dated after ResumeUT: the walk
+        /// counts no parameter after the contract's first outcome, so that row pays
+        /// nothing. Nor when an effective row at or before the last Parsek save already
+        /// credits the parameter (stock paid it before the gap), or any outcome row of the
+        /// contract is dated before the committed row (the walk does not pay it).</item>
+        /// </list>
+        /// </summary>
+        internal static List<DuplicateReward> SelectContractAcceptDuplicateRewards(
+            GapTakeoverRecord gap,
+            IReadOnlyList<GameAction> effectiveActions,
+            IReadOnlyList<AcceptedContract> stockAccepted,
+            IReadOnlyCollection<string> stockCurrentIds)
+        {
+            var result = new List<DuplicateReward>();
+            if (gap == null || effectiveActions == null || stockAccepted == null)
+                return result;
+            ContractRowFacts facts = CollectContractRowFacts(gap, effectiveActions);
+            if (facts.LaterAccepts.Count == 0 && facts.LaterParameters.Count == 0)
+                return result;
+            HashSet<string> outcomeAtResume = ContractsWithOutcomeAtResume(gap, effectiveActions, stockCurrentIds);
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var sorted = new List<AcceptedContract>(stockAccepted);
+            sorted.Sort((x, y) => string.CompareOrdinal(x.Guid, y.Guid));
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                AcceptedContract c = sorted[i];
+                if (string.IsNullOrEmpty(c.Guid) || !seen.Add(c.Guid))
+                    continue;
+                AddAdvanceRemoval(gap, c, facts, result);
+                AddParameterRemovals(gap, c, facts, outcomeAtResume.Contains(c.Guid), result);
+            }
+            return result;
+        }
+
+        /// <summary>What the effective ledger says about contract rows, for the gap accept removal.</summary>
+        private sealed class ContractRowFacts
+        {
+            /// <summary>Contracts a later committed accept row with a nonzero advance names.</summary>
+            public readonly HashSet<string> LaterAccepts = new HashSet<string>(StringComparer.Ordinal);
+            /// <summary>The earliest later committed rewarded parameter row per (contract, parameter).</summary>
+            public readonly Dictionary<string, GameAction> LaterParameters =
+                new Dictionary<string, GameAction>(StringComparer.Ordinal);
+            /// <summary>(contract, parameter) a row at or before the last Parsek save credits.</summary>
+            public readonly HashSet<string> CreditedBefore = new HashSet<string>(StringComparer.Ordinal);
+            /// <summary>The earliest outcome (complete, fail, cancel) row's UT per contract.</summary>
+            public readonly Dictionary<string, double> FirstOutcomeUT =
+                new Dictionary<string, double>(StringComparer.Ordinal);
+        }
+
+        private static ContractRowFacts CollectContractRowFacts(
+            GapTakeoverRecord gap, IReadOnlyList<GameAction> effectiveActions)
+        {
+            var facts = new ContractRowFacts();
+            for (int i = 0; i < effectiveActions.Count; i++)
+            {
+                GameAction a = effectiveActions[i];
+                if (a == null || string.IsNullOrEmpty(a.ContractId))
+                    continue;
+                if (a.Type == GameActionType.ContractComplete || a.Type == GameActionType.ContractFail
+                    || a.Type == GameActionType.ContractCancel)
+                {
+                    double ut;
+                    if (!facts.FirstOutcomeUT.TryGetValue(a.ContractId, out ut) || a.UT < ut)
+                        facts.FirstOutcomeUT[a.ContractId] = a.UT;
+                }
+                else if (a.Type == GameActionType.ContractParameterComplete
+                    && !string.IsNullOrEmpty(a.ContractParameterId))
+                {
+                    NoteParameterRow(gap, a, facts);
+                }
+                else if (a.Type == GameActionType.ContractAccept && a.AdvanceFunds != 0f
+                    && IsLaterCommittedRow(gap, a))
+                {
+                    facts.LaterAccepts.Add(a.ContractId);
+                }
+            }
+            return facts;
+        }
+
+        private static void NoteParameterRow(GapTakeoverRecord gap, GameAction a, ContractRowFacts facts)
+        {
+            string key = ParameterKey(a.ContractId, a.ContractParameterId);
+            if (a.UT <= gap.LastParsekSaveUT)
+            {
+                facts.CreditedBefore.Add(key);
+                return;
+            }
+            if (!IsLaterCommittedRow(gap, a)
+                || (a.FundsReward == 0f && a.ScienceReward == 0f && a.RepReward == 0f))
+                return;
+            GameAction earlier;
+            if (!facts.LaterParameters.TryGetValue(key, out earlier) || a.UT < earlier.UT)
+                facts.LaterParameters[key] = a;
+        }
+
+        /// <summary>
+        /// Contracts the ledger holds Active at ResumeUT that stock no longer holds current:
+        /// the takeover files their gap outcome at ResumeUT (owner ruling 9).
+        /// </summary>
+        private static HashSet<string> ContractsWithOutcomeAtResume(
+            GapTakeoverRecord gap, IReadOnlyList<GameAction> effectiveActions,
+            IReadOnlyCollection<string> stockCurrentIds)
+        {
+            var current = new HashSet<string>(StringComparer.Ordinal);
+            if (stockCurrentIds != null)
+                foreach (string id in stockCurrentIds)
+                    if (!string.IsNullOrEmpty(id))
+                        current.Add(id);
+            var outcomeAtResume = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in LedgerActiveContractsAtResume(effectiveActions, gap).Keys)
+                if (!current.Contains(id))
+                    outcomeAtResume.Add(id);
+            return outcomeAtResume;
+        }
+
+        private static void AddAdvanceRemoval(
+            GapTakeoverRecord gap, AcceptedContract c, ContractRowFacts facts, List<DuplicateReward> into)
+        {
+            bool acceptedInGap = double.IsNaN(c.DateAccepted) || c.DateAccepted <= 0.0
+                || c.DateAccepted > gap.LastParsekSaveUT;
+            if (!acceptedInGap || !facts.LaterAccepts.Contains(c.Guid) || c.FundsAdvance == 0.0
+                || double.IsNaN(c.FundsAdvance) || double.IsInfinity(c.FundsAdvance))
+                return;
+            into.Add(new DuplicateReward
+            {
+                Category = GapTakeoverRecord.Contracts,
+                Identity = c.Guid + "/advance",
+                Funds = c.FundsAdvance,
+            });
+        }
+
+        private static void AddParameterRemovals(
+            GapTakeoverRecord gap, AcceptedContract c, ContractRowFacts facts, bool outcomeAtResume,
+            List<DuplicateReward> into)
+        {
+            if (c.CompletedParameterIds == null)
+                return;
+            var paramIds = new List<string>(c.CompletedParameterIds);
+            paramIds.Sort(StringComparer.Ordinal);
+            var seenParams = new HashSet<string>(StringComparer.Ordinal);
+            double outcomeUT;
+            bool hasOutcome = facts.FirstOutcomeUT.TryGetValue(c.Guid, out outcomeUT);
+            for (int p = 0; p < paramIds.Count; p++)
+            {
+                string pid = paramIds[p];
+                if (string.IsNullOrEmpty(pid) || !seenParams.Add(pid))
+                    continue;
+                string key = ParameterKey(c.Guid, pid);
+                GameAction row;
+                if (!facts.LaterParameters.TryGetValue(key, out row) || facts.CreditedBefore.Contains(key))
+                    continue;
+                // The walk pays no parameter row after the contract's first outcome: the one
+                // the takeover files at ResumeUT (ruling 9) or any outcome row before it.
+                if ((outcomeAtResume && row.UT > gap.ResumeUT) || (hasOutcome && row.UT > outcomeUT))
+                    continue;
+                into.Add(new DuplicateReward
+                {
+                    Category = GapTakeoverRecord.Contracts,
+                    Identity = c.Guid + "/" + pid,
+                    Funds = row.FundsReward,
+                    Science = row.ScienceReward,
+                    Reputation = row.RepReward,
+                });
+            }
+        }
+
+        private static string ParameterKey(string contractId, string parameterId)
+        {
+            return contractId + "\n" + parameterId;
         }
 
         private static GameAction BuildOutcomeRow(GameAction accept, FinishedState state)

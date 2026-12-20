@@ -151,6 +151,23 @@ reward stock paid in the gap for N result(s) the timeline pays (owner ruling 8) 
 line per category counting the duplicates (`... the timeline's version counts, the gap's copy is not
 taken over [and what stock charged for it stays spent]`), which replaced the old Verbose Q2 count.
 
+The same removal covers a contract stock accepted in the gap (todo GAP-DUP-CONTRACT-ADVANCE). Stock
+pays the advance at the accept (`Contract.AwardAdvance`, the amount stays in `FundsAdvance`) and a
+parameter's reward at its completion (`ContractParameter.AwardCompletion`, which zeroes the amounts
+after paying). When a committed row dated after the last Parsek save accepts the same contract with a
+nonzero advance and stock's accept date is after that save (or unknown), stock's `FundsAdvance` is
+removed (`<guid>/advance`); when a committed parameter row dated after the last Parsek save completes a
+parameter stock completed in the gap, that row's own funds, science and reputation are removed
+(`<guid>/<parameter id>`), unless the takeover files the contract's outcome at ResumeUT and the row is
+dated after it: the walk counts no parameter row after a contract's first outcome (ruling 9), so that
+row pays nothing and nothing is removed for it. Nothing is removed either for a parameter an effective
+row at or before the last Parsek save already credits (stock paid it before the gap) or when an
+outcome row of the contract is dated before the committed parameter row (the walk does not pay that
+row). `UninstallGapTakeover.SelectContractAcceptDuplicateRewards`
+over stock's accepted contracts (Active and finished, `ContractSystem.Contracts` and
+`ContractsFinished`); an unreadable list removes nothing and holds nothing back. The amounts join the
+contracts category's removal line above.
+
 **Owner ruling 9 (V, 2026-12-18 17:30Z, final): the gap's state is kept now.** When the gap
 researched a tech node, upgraded a facility, completed, failed or cancelled a contract, or changed a
 strategy that a committed row dated AFTER the reinstall (after ResumeUT) also does, the takeover files
@@ -269,9 +286,8 @@ key), and the harness builder cells.
 - **R1 (closed, owner ruling 8):** the double pay is real in both cases (a) and (b) and is removed
   where the amount is known (section 2.1).
 - Ruling 8 leftovers (each filed as a small todo item): a contract's advance stock paid at a gap
-  accept of the same contract a committed row accepts, and its parameter rewards, are not removed
-  (todo GAP-DUP-CONTRACT-ADVANCE; parameter rows dated after a kept gap completion pay nothing,
-  ruling 9); the hold of a contract, tech node or facility level until the timeline's row (todo
+  accept of the same contract a committed row accepts, and its parameter rewards, are removed since
+  todo GAP-DUP-CONTRACT-ADVANCE (section 2.1); the hold of a contract, tech node or facility level until the timeline's row (todo
   GAP-DUP-STOCK-HOLDS-UNTIL-ROW) is gone with ruling 9, except for a contract stock accepted and
   finished inside the gap that the timeline accepts after the reinstall (no gap outcome is filed for
   it, the timeline's accept and ending count, its gap reward removed); the reputation removal reads the curve at the live reputation, an
