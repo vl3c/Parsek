@@ -88,8 +88,10 @@ namespace Parsek
             if (!tree.Recordings.TryGetValue(recordingId, out treeRec)) return;
 
             bool hasChute = p.FindModuleImplementing<ModuleParachute>() != null;
-            var evtType = FlightRecorder.ClassifyPartDeath(
-                p.persistentId, hasChute, state.parachuteStates);
+            bool hasRealChute = PartStatePoller.FindRealChuteModule(p) != null;
+            var evtType = FlightRecorder.ClassifyPartDeathWithRealChute(
+                p.persistentId, hasChute, state.parachuteStates,
+                hasRealChute, state.realChuteCanopyStates);
 
             treeRec.PartEvents.Add(FlightRecorder.BuildDestroyedPartEvent(
                 p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));

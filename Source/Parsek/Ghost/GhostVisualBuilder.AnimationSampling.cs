@@ -70,14 +70,50 @@ namespace Parsek
         private static CanopySample SampleCanopyStates(Part prefab, ModuleParachute chute)
         {
             string key = prefab.partInfo?.name ?? prefab.name;
-            if (canopyCache.TryGetValue(key, out var cached))
-                return cached;
-
             string semiAnim = chute.semiDeployedAnimation;
             string fullAnim = chute.fullyDeployedAnimation;
 
             string deployedAnimName = !string.IsNullOrEmpty(fullAnim) ? fullAnim
                 : !string.IsNullOrEmpty(semiAnim) ? semiAnim : null;
+            float deploySpeed = deployedAnimName == fullAnim
+                ? chute.deploymentSpeed : chute.semiDeploymentSpeed;
+            return SampleCanopyStatesCore(prefab, key, chute.canopyName, semiAnim, deployedAnimName,
+                chute.semiDeploymentSpeed, deploySpeed, realChute: false);
+        }
+
+        /// <summary>
+        /// The RealChute form of <see cref="SampleCanopyStates(Part, ModuleParachute)"/>: one
+        /// canopy of a RealChuteModule, by its canopy and clip names. RealChute plays each clip
+        /// over a number of SECONDS the craft sets, so the curves are sampled at speed 1 (their
+        /// duration is the clip length) and the builder re-times its own copy. Cached per part,
+        /// canopy index and names.
+        /// </summary>
+        private static CanopySample SampleRealChuteCanopyStates(
+            Part prefab, int canopyIndex, RealChuteCanopyNames names)
+        {
+            string key = (prefab.partInfo?.name ?? prefab.name) + "|realchute|"
+                + canopyIndex.ToString(CultureInfo.InvariantCulture) + "|" + names.canopyName + "|"
+                + names.preDeploymentAnimation + "|" + names.deploymentAnimation;
+            string deployedAnimName = !string.IsNullOrEmpty(names.deploymentAnimation) ? names.deploymentAnimation
+                : !string.IsNullOrEmpty(names.preDeploymentAnimation) ? names.preDeploymentAnimation : null;
+            return SampleCanopyStatesCore(prefab, key, names.canopyName, names.preDeploymentAnimation,
+                deployedAnimName, 1f, 1f, realChute: true);
+        }
+
+        /// <summary>
+        /// The clip sampler both chute kinds share. A stock chute reads its clips off the
+        /// model's first Animation (as it always has). A RealChute canopy reads each clip off
+        /// the Animation that holds it (a two-canopy part keeps each canopy's clips on its own
+        /// model), activates the clone's canopy first (RealChute deactivates a packed canopy on
+        /// the prefab, and its own Initialize activates it to bind the clips) and clamps each
+        /// state, as RealChute's InitiateAnimation does.
+        /// </summary>
+        private static CanopySample SampleCanopyStatesCore(
+            Part prefab, string key, string canopyName, string semiAnim, string deployedAnimName,
+            float semiSpeed, float deploySpeed, bool realChute)
+        {
+            if (canopyCache.TryGetValue(key, out var cached))
+                return cached;
 
             var result = new CanopySample
             {
@@ -92,8 +128,6 @@ namespace Parsek
             };
             bool deployedSampled = false;
 
-            string canopyName = chute.canopyName;
-
             if (!string.IsNullOrEmpty(semiAnim) || !string.IsNullOrEmpty(deployedAnimName))
             {
                 Transform prefabModel = prefab.transform.Find("model") ?? prefab.transform;
@@ -101,11 +135,17 @@ namespace Parsek
 
                 try
                 {
-                    Animation anim = tempClone.GetComponentInChildren<Animation>(true);
-                    if (anim != null)
+                    Animation firstAnim = tempClone.GetComponentInChildren<Animation>(true);
+                    Animation semiAnimation = realChute
+                        ? FindAnimationHoldingClip(tempClone, semiAnim) ?? firstAnim : firstAnim;
+                    Animation deployAnimation = realChute
+                        ? FindAnimationHoldingClip(tempClone, deployedAnimName) ?? firstAnim : firstAnim;
+                    if (firstAnim != null)
                     {
                         Transform cloneCanopy = !string.IsNullOrEmpty(canopyName)
                             ? FindTransformRecursive(tempClone.transform, canopyName) : null;
+                        if (realChute && cloneCanopy != null && !cloneCanopy.gameObject.activeSelf)
+                            cloneCanopy.gameObject.SetActive(true);
                         List<Transform> boneTransforms = null;
                         List<int[]> bonePaths = null;
                         Vector3[] restPos = null, semiPos = null, deployedPos = null;
@@ -122,31 +162,33 @@ namespace Parsek
                             semiPos = new Vector3[n]; semiRot = new Quaternion[n]; semiScale = new Vector3[n];
                             deployedPos = new Vector3[n]; deployedRot = new Quaternion[n]; deployedScale = new Vector3[n];
                             ReadLocalPoses(boneTransforms, restPos, restRot, restScale);
+                            result.restScale = cloneCanopy.localScale;
                         }
 
                         // Sample semi-deployed state: semiDeployedAnimation@time=1 (streamer)
                         Vector3[][] semiCurvePos = null, deployedCurvePos = null;
                         Quaternion[][] semiCurveRot = null, deployedCurveRot = null;
                         Vector3[][] semiCurveScale = null, deployedCurveScale = null;
-                        if (!string.IsNullOrEmpty(semiAnim))
+                        if (!string.IsNullOrEmpty(semiAnim) && semiAnimation != null)
                         {
-                            AnimationState semiState = anim[semiAnim];
+                            AnimationState semiState = semiAnimation[semiAnim];
                             if (semiState != null)
                             {
-                                anim.Stop();
+                                semiAnimation.Stop();
                                 semiState.enabled = true;
                                 semiState.speed = 0f;
                                 semiState.normalizedTime = 0f;
                                 semiState.weight = 1f;
-                                anim.Play(semiAnim);
+                                if (realChute) semiState.wrapMode = WrapMode.ClampForever;
+                                semiAnimation.Play(semiAnim);
                                 // The clip along its length first (it ends at time 1, where the
                                 // end-pose reads below expect it), as stock plays it from the event.
-                                result.semiCurve = SampleCanopyStageCurve(anim, semiState,
-                                    GhostPlaybackLogic.CanopyStageSeconds(semiState.length, chute.semiDeploymentSpeed),
+                                result.semiCurve = SampleCanopyStageCurve(semiAnimation, semiState,
+                                    GhostPlaybackLogic.CanopyStageSeconds(semiState.length, semiSpeed),
                                     tempClone.transform, cloneCanopy, boneTransforms,
                                     out semiCurvePos, out semiCurveRot, out semiCurveScale);
                                 semiState.normalizedTime = 1f;
-                                anim.Sample();
+                                semiAnimation.Sample();
 
                                 if (cloneCanopy != null && cloneCanopy.localScale.magnitude > 0.01f)
                                 {
@@ -164,27 +206,26 @@ namespace Parsek
                         }
 
                         // Sample deployed state: fullyDeployedAnimation@time=1 (dome)
-                        if (!string.IsNullOrEmpty(deployedAnimName))
+                        if (!string.IsNullOrEmpty(deployedAnimName) && deployAnimation != null)
                         {
-                            anim.Stop();
-                            AnimationState deployState = anim[deployedAnimName];
+                            deployAnimation.Stop();
+                            AnimationState deployState = deployAnimation[deployedAnimName];
                             if (deployState != null)
                             {
                                 deployState.enabled = true;
                                 deployState.speed = 0f;
                                 deployState.normalizedTime = 0f;
                                 deployState.weight = 1f;
-                                anim.Play(deployedAnimName);
+                                if (realChute) deployState.wrapMode = WrapMode.ClampForever;
+                                deployAnimation.Play(deployedAnimName);
                                 // Played after the semi clip, as stock does: what the full clip
                                 // does not animate keeps the semi clip's end, as on the real part.
-                                float deploySpeed = deployedAnimName == fullAnim
-                                    ? chute.deploymentSpeed : chute.semiDeploymentSpeed;
-                                result.deployedCurve = SampleCanopyStageCurve(anim, deployState,
+                                result.deployedCurve = SampleCanopyStageCurve(deployAnimation, deployState,
                                     GhostPlaybackLogic.CanopyStageSeconds(deployState.length, deploySpeed),
                                     tempClone.transform, cloneCanopy, boneTransforms,
                                     out deployedCurvePos, out deployedCurveRot, out deployedCurveScale);
                                 deployState.normalizedTime = 1f;
-                                anim.Sample();
+                                deployAnimation.Sample();
 
                                 if (cloneCanopy != null)
                                 {
@@ -235,6 +276,19 @@ namespace Parsek
 
             canopyCache[key] = result;
             return result;
+        }
+
+        /// <summary>The first Animation under <paramref name="root"/> that holds <paramref name="clip"/>, or null.</summary>
+        private static Animation FindAnimationHoldingClip(GameObject root, string clip)
+        {
+            if (root == null || string.IsNullOrEmpty(clip)) return null;
+            Animation[] animations = root.GetComponentsInChildren<Animation>(true);
+            for (int i = 0; i < animations.Length; i++)
+            {
+                if (animations[i] != null && animations[i][clip] != null)
+                    return animations[i];
+            }
+            return null;
         }
 
         /// <summary>

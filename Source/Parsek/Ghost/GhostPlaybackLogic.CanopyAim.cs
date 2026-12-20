@@ -245,15 +245,35 @@ namespace Parsek
             Vector3 velocity = state != null ? state.lastInterpolatedSurfaceVelocity : Vector3.zero;
             bool gravityKnown = TryReadGravityUp(state, canopy.position, out Vector3 gravityUp);
 
-            CanopyAimSource source = ResolveCanopyAimForward(velocity, velocityKnown,
-                gravityUp, gravityKnown, partUp, info.invertCanopy, out Vector3 aim);
-            Vector3 upHint = ResolveCanopyAimUpHint(partForward, partPos,
-                state?.ghost != null ? state.ghost.transform.position : partPos, info.symmetryCount);
-            Quaternion target = Quaternion.LookRotation(aim, upHint);
-            float clipTime = info.growthStage == CanopyPoseStage.Deployed ? info.growthProgress : 1f;
-            float spread = ResolveCanopySpreadDeg(info.spreadAngleDeg, info.symmetryCount, info.canopyAimStage, clipTime);
-            if (spread > 0f)
-                target = target * Quaternion.Euler(spread, 0f, 0f);
+            Quaternion target;
+            CanopyAimSource source;
+            if (info.isRealChute)
+            {
+                // RealChute (Parachute.FollowDragDirection): its dragVector (against the
+                // velocity), plus the forced tilt while several canopies of the part are open,
+                // looked along with the canopy's own up; reverseOrientation flips it.
+                source = ResolveCanopyAimForward(velocity, velocityKnown,
+                    gravityUp, gravityKnown, partUp, true, out Vector3 drag);
+                Vector3 orient = RealChuteGhostSpecReader.ForcedTiltApplies(info.realChuteCanopiesOnPart,
+                        CountOpenRealChuteCanopies(state, info.partPersistentId))
+                    ? RealChuteGhostSpecReader.ForcedVector(canopy.position, partPos, info.forcedOrientationDeg)
+                    : Vector3.zero;
+                if (!RealChuteGhostSpecReader.TryResolveAimForward(drag, orient, !info.invertCanopy, out Vector3 forward))
+                    forward = info.invertCanopy ? drag : -drag;
+                target = Quaternion.LookRotation(forward, canopy.up);
+            }
+            else
+            {
+                source = ResolveCanopyAimForward(velocity, velocityKnown,
+                    gravityUp, gravityKnown, partUp, info.invertCanopy, out Vector3 aim);
+                Vector3 upHint = ResolveCanopyAimUpHint(partForward, partPos,
+                    state?.ghost != null ? state.ghost.transform.position : partPos, info.symmetryCount);
+                target = Quaternion.LookRotation(aim, upHint);
+                float clipTime = info.growthStage == CanopyPoseStage.Deployed ? info.growthProgress : 1f;
+                float spread = ResolveCanopySpreadDeg(info.spreadAngleDeg, info.symmetryCount, info.canopyAimStage, clipTime);
+                if (spread > 0f)
+                    target = target * Quaternion.Euler(spread, 0f, 0f);
+            }
 
             Quaternion applied;
             if (step == CanopyAimStep.Step) applied = Quaternion.RotateTowards(info.canopyAimWorldRot, target, maxStepDeg);
@@ -265,6 +285,24 @@ namespace Parsek
             info.canopyAimUT = ut;
             info.canopyAimLastSource = source;
             return source;
+        }
+
+        /// <summary>
+        /// RealChute's <c>ManyDeployed</c> count for one part: its canopies the ghost shows open
+        /// (pre-deployed, low-deployed or deployed; RealChute's <c>IsDeployed</c>).
+        /// </summary>
+        internal static int CountOpenRealChuteCanopies(GhostPlaybackState state, uint partPersistentId)
+        {
+            if (state?.parachuteInfos == null) return 0;
+            int open = 0;
+            foreach (var kvp in state.parachuteInfos)
+            {
+                ParachuteGhostInfo other = kvp.Value;
+                if (other != null && other.isRealChute && other.partPersistentId == partPersistentId
+                    && other.shownStage != CanopyPoseStage.Stowed)
+                    open++;
+            }
+            return open;
         }
 
         /// <summary>

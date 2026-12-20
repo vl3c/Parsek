@@ -158,6 +158,14 @@ namespace Parsek
         {
             double settle = double.IsNaN(floorSeconds) || floorSeconds < 0.0 ? 0.0 : floorSeconds;
             if (info == null) return settle;
+            if (info.isRealChute)
+            {
+                // A RealChute deploy from packed plays both clips back to back.
+                double both = 0.0;
+                if (IsUsableGrowthCurve(info.semiGrowth)) both += info.semiGrowth.durationSeconds;
+                if (IsUsableGrowthCurve(info.deployedGrowth)) both += info.deployedGrowth.durationSeconds;
+                return Math.Max(settle, both);
+            }
             if (IsUsableGrowthCurve(info.semiGrowth)) settle = Math.Max(settle, info.semiGrowth.durationSeconds);
             if (IsUsableGrowthCurve(info.deployedGrowth)) settle = Math.Max(settle, info.deployedGrowth.durationSeconds);
             return settle;
@@ -171,7 +179,7 @@ namespace Parsek
             return null;
         }
 
-        private static bool IsUsableGrowthCurve(CanopyGrowthCurve curve)
+        internal static bool IsUsableGrowthCurve(CanopyGrowthCurve curve)
             => curve != null && curve.scale != null && curve.scale.Length >= 2
                && !float.IsNaN(curve.durationSeconds) && curve.durationSeconds > 0f;
 
@@ -193,6 +201,7 @@ namespace Parsek
             info.growthStage = stage;
             info.growthStartUT = eventUT;
             info.growthProgress = 0f;
+            info.chainedDeployedStartUT = double.NaN;
             // Rate-limited per part and stage: a prime or scrub re-walks the events and re-arms
             // the same stage at the same UT.
             ParsekLog.VerboseRateLimited("GhostVisual",
@@ -212,6 +221,7 @@ namespace Parsek
             info.growthStage = CanopyPoseStage.Stowed;
             info.growthStartUT = double.NaN;
             info.growthProgress = 1f;
+            info.chainedDeployedStartUT = double.NaN;
         }
 
         /// <summary>
@@ -223,10 +233,37 @@ namespace Parsek
             if (info == null || info.growthStage == CanopyPoseStage.Stowed)
                 return false;
             CanopyPoseStage stage = info.growthStage;
+            // A RealChute deploy chained after the pre-deployment clip: once its UT comes, the
+            // full clip takes over from that UT (or, with no full clip, its end shows).
+            if (ShouldStartChainedDeployedStage(stage, info.chainedDeployedStartUT, ut))
+            {
+                double chainedStart = info.chainedDeployedStartUT;
+                info.chainedDeployedStartUT = double.NaN;
+                if (!IsUsableGrowthCurve(info.deployedGrowth))
+                {
+                    if (info.canopyTransform != null)
+                        WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
+                    StopCanopyGrowth(info);
+                    return false;
+                }
+                info.growthStage = CanopyPoseStage.Deployed;
+                info.growthStartUT = chainedStart;
+                stage = CanopyPoseStage.Deployed;
+            }
             CanopyGrowthCurve curve = GrowthCurveFor(info, stage);
             float progress = IsUsableGrowthCurve(curve)
                 ? CanopyStageProgressAt(ut, info.growthStartUT, curve.durationSeconds, out _)
                 : 1f;
+            if (progress >= 1f && stage == CanopyPoseStage.SemiDeployed
+                && !double.IsNaN(info.chainedDeployedStartUT))
+            {
+                // The pre-deployment clip has ended but the chained full clip has not begun
+                // (a gap the caller's UT has not crossed yet): hold the clip's end.
+                if (info.canopyTransform != null)
+                    WriteCanopyStageEndPose(info, CanopyPoseStage.SemiDeployed);
+                info.growthProgress = 1f;
+                return true;
+            }
             if (progress >= 1f)
             {
                 if (info.canopyTransform != null)
@@ -238,6 +275,58 @@ namespace Parsek
             if (info.canopyTransform != null)
                 WriteCanopyGrowthPose(info, curve, stage, progress);
             return true;
+        }
+
+        /// <summary>
+        /// Whether a semi stage with a chained RealChute deploy hands over to the full clip at
+        /// <paramref name="ut"/> (pure).
+        /// </summary>
+        internal static bool ShouldStartChainedDeployedStage(CanopyPoseStage growthStage,
+            double chainedDeployedStartUT, double ut)
+        {
+            return growthStage == CanopyPoseStage.SemiDeployed
+                && !double.IsNaN(chainedDeployedStartUT) && !double.IsInfinity(chainedDeployedStartUT)
+                && !double.IsNaN(ut) && ut >= chainedDeployedStartUT;
+        }
+
+        /// <summary>How a RealChute canopy opens on a recorded ParachuteDeployed event.</summary>
+        internal enum RealChuteDeployPlan
+        {
+            /// <summary>The full clip from the event (or its end for a seed or baseline).</summary>
+            DeployedNow,
+            /// <summary>From packed: the pre-deployment clip from the event, the full clip after it (RealChute's LowDeploy).</summary>
+            SemiThenDeployed,
+            /// <summary>During the pre-deployment clip: the full clip once that clip ends (RealChute's Deploy while the pre clip plays).</summary>
+            ChainAfterSemi
+        }
+
+        /// <summary>
+        /// RealChute's deploy order (<c>Parachute.LowDeploy</c> / <c>Deploy</c> /
+        /// <c>UpdateParachute</c>): the full clip never starts while the pre-deployment clip
+        /// plays, and a canopy opened straight from packed plays the pre clip first. Pure.
+        /// <paramref name="deployedStartUT"/> is the UT the full clip starts (the event UT for
+        /// <see cref="RealChuteDeployPlan.DeployedNow"/>).
+        /// </summary>
+        internal static RealChuteDeployPlan ResolveRealChuteDeployPlan(
+            CanopyPoseStage shownStage, bool growFromEvent, bool semiUsable,
+            CanopyPoseStage growthStage, double growthStartUT, float semiSeconds,
+            double eventUT, out double deployedStartUT)
+        {
+            deployedStartUT = eventUT;
+            if (!growFromEvent || !semiUsable || float.IsNaN(semiSeconds) || !(semiSeconds > 0f))
+                return RealChuteDeployPlan.DeployedNow;
+            if (shownStage == CanopyPoseStage.Stowed)
+            {
+                deployedStartUT = eventUT + semiSeconds;
+                return RealChuteDeployPlan.SemiThenDeployed;
+            }
+            if (shownStage == CanopyPoseStage.SemiDeployed && growthStage == CanopyPoseStage.SemiDeployed
+                && !double.IsNaN(growthStartUT) && growthStartUT + semiSeconds > eventUT)
+            {
+                deployedStartUT = growthStartUT + semiSeconds;
+                return RealChuteDeployPlan.ChainAfterSemi;
+            }
+            return RealChuteDeployPlan.DeployedNow;
         }
 
         /// <summary>

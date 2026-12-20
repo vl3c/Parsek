@@ -1,4 +1,4 @@
-# In-game test category inventory (all 168 categories)
+# In-game test category inventory (all 169 categories)
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -193,6 +193,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `QuickloadResume` | 3 | 1 | 0 | 0 | 2 | 1 | H65-quickload-resume-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2014`: PASS attempt 1, 63 s wall, every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=QuickloadResume scene=FLIGHT` pinned whole. EXECUTED 3 of 3, i.e. the WHOLE category on the isolated path. KSP's stock PROGRAMMATIC quickload backend over `gs1-two-stage-pad`: the `DontDestroyOnLoad` bridge surviving a real quicksave / quickload on a disposable slot, and a mid-recording F5/F9 resuming the SAME `activeRecordingId`. The R6 wave's ONLY partly-batch-disabled member - ordinary executes 1, isolated executes 3 - so it is declared in `PARTLY_BATCH_DISABLED_IDS`; while interim its `passed=` was a FLOOR OF 2, since the plain `[1-9][0-9]*` spelling would accept `passed=1`, the exact line a run that lost the isolated arg prints, and the measured literal 3 now clears that ceiling by construction. Its baseline-slot literal is 2, not the category total 3: only two of the three declarations carry the restore flag. Claims nothing beyond D14 - D9 `rewind-to-launch` names Parsek's own rewind machinery, not KSP's F5/F9) | A |
 | `ReFlyWorldPreservation` | 6 | 6 | 0 | 0 | 0 | 6 | S4.2 | A |
 | `ReStockCompat` | 11 | 11 | 0 | 0 | 0 | 11 | MC-2-restock-compat (`modded-compat` instance profile, LIVE-PROVEN 2026-08-04 run `2026-08-04_2011`, PASS attempt 1, tally pinned WHOLE at `total=9 passed=8 failed=0 skipped=1`; two ghost-geometry members added 2026-11-21 (todo RESTOCK-GHOST-SKIRT-AND-CHUTE), pin now `total=11 passed=10 failed=0 skipped=1`; the one skip is `ReStockAloneNormalScanNonEmpty`'s inverse gate, which Waterfall's presence on that profile closes by design. This row read `-` until 2026-09-06 and was simply stale - the spec has driven the category since 2026-08-04) | B |
+| `RealChuteGhostVisual` | 5 | 5 | 0 | 0 | 0 | 5 | NOT DRIVEN (todo REALCHUTE-SUPPORT, 2026-12-20). Five FLIGHT cells over RealChute parts built through the real ghost pipeline from a one-part snapshot carrying the RealChute module: RC_cone_double builds one packed canopy per RealChute canopy (hidden, cap on); its two canopies open, cut and repack on their own events (the canopy index as moduleIndex); RC_stack's deploy from packed plays the pre-deployment clip, then the full clip; RC_cone_double's case takes the ProceduralChute size the snapshot names; a RealChute-patched stock chute builds and opens. Every cell self-skips without RealChute. Its own category so no pinned `BATCH_COMPLETE` tally moves. The host is the `modded-compat` profile once it carries RealChute (no lane yet). Bucket **C** until a lane drives it | C |
 | `RecordedSignals` | 3 | 3 | 1 | 1 | 0 | 2 | H33 | A |
 | `Recording` | 1 | 0 | 1 | 0 | 0 | 0 | LT-2-long-tail-spacecenter (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at SPACECENTER with zero skips) | A |
 | `RecordingFinalization` | 3 | 3 | 0 | 0 | 0 | 0 | H19 | A |
@@ -262,9 +263,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-20: **168 categories / 802 declarations**.
+Totals, re-derived from the table on 2026-12-20: **169 categories / 807 declarations**.
 Buckets **A 130 categories (475 declarations)**, **B 32 categories (314 declarations)**,
-**C 6 categories (13 declarations)**: on 2026-12-20 todo TECH-TREE-REFRESH-CONTRACT-FREEZE
+**C 7 categories (18 declarations)**: on 2026-12-20 todo REALCHUTE-SUPPORT added the FLIGHT
+category `RealChuteGhostVisual` 5 in **C** (no lane yet; C 6 -> 7 categories, 13 -> 18
+declarations), 168 -> 169 categories, 802 -> 807 declarations. Before it, on 2026-12-20 todo TECH-TREE-REFRESH-CONTRACT-FREEZE
 added `StockUiOverlay`'s fourteenth cell, SPACECENTER (lane H45; A 474 -> 475 declarations),
 801 -> 802 declarations. Before it, on 2026-12-20 todo REAIM-LANDING-DROPPED-STAGE-TURN added
 `Periodicity`'s seventeenth cell, FLIGHT (lane M2 scene-skips it; B 313 -> 314 declarations),

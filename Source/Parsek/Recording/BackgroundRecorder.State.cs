@@ -60,6 +60,8 @@ namespace Parsek
             // parachuteStates: 0=stowed/active, 1=semi, 2=deployed, 3=cut — see
             // FlightRecorder.ClassifyParachuteState, the single source of that encoding.
             public Dictionary<uint, int> parachuteStates = new Dictionary<uint, int>();
+            // The same states per RealChute canopy, keyed FlightRecorder.EncodeEngineKey(pid, canopy).
+            public Dictionary<ulong, int> realChuteCanopyStates = new Dictionary<ulong, int>();
             public HashSet<uint> jettisonedShrouds = new HashSet<uint>();
             public Dictionary<ulong, string> jettisonNameRawCache = new Dictionary<ulong, string>();
             public Dictionary<ulong, string[]> parsedJettisonNamesCache = new Dictionary<ulong, string[]>();

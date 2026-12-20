@@ -90,6 +90,23 @@ namespace Parsek
         public double growthStartUT = double.NaN;
         // The last progress the growth wrote (0..1), read by the aim's spread ease; 1 when settled.
         public float growthProgress = 1f;
+
+        // RealChute: one info per canopy of a RealChuteModule, keyed (pid, canopyIndex) on the
+        // playback state, the canopy index being the recorded events' moduleIndex. A stock chute
+        // is canopy 0 with isRealChute false.
+        public int canopyIndex;
+        public bool isRealChute;
+        // The part's canopy count (RealChute's ManyDeployed tilt needs more than one) and the
+        // canopy's forcedOrientation (deg).
+        public int realChuteCanopiesOnPart;
+        public float forcedOrientationDeg;
+        // The stage the canopy shows now (Stowed after a cut, repack or re-stow): a RealChute
+        // deploy reads it to play the pre-deployment clip first when the canopy was packed.
+        public CanopyPoseStage shownStage;
+        // RealChute plays the full clip only once the pre-deployment clip has finished
+        // (Parachute.UpdateParachute), so a deploy during, or straight from packed, chains the
+        // Deployed stage after the SemiDeployed one: the UT it starts (NaN when none pending).
+        public double chainedDeployedStartUT = double.NaN;
     }
 
     /// <summary>
@@ -194,6 +211,9 @@ namespace Parsek
         // sdPos / dPos when deployedInModelFrame); null when the stage was not sampled.
         public CanopyGrowthCurve semiCurve;
         public CanopyGrowthCurve deployedCurve;
+        // The canopy root's local scale on the unplayed clone (its rest scale), read to tell a
+        // clip that animates the root's scale from one that leaves it (RealChute's rescale).
+        public Vector3 restScale;
     }
 
     internal struct KspEmitterRef

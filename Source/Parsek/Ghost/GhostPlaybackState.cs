@@ -104,7 +104,9 @@ namespace Parsek
         internal double lastDecoupleBurstUT = double.NaN;
         internal int lastDecoupleBurstFrame = -1;
         public HashSet<uint> logicalPartIds;
-        public Dictionary<uint, ParachuteGhostInfo> parachuteInfos;
+        // Keyed FlightRecorder.EncodeEngineKey(pid, canopy index): a stock chute is canopy 0, a
+        // RealChute part one entry per canopy. Read through GhostPlaybackLogic.TryGetParachuteInfo.
+        public Dictionary<ulong, ParachuteGhostInfo> parachuteInfos;
         // The first UT of the trajectory the part events walk, where the recorder writes its
         // start seeds: a chute event at or before it shows the stage's end, a later one grows
         // (GhostPlaybackLogic.CanopyGrowth.cs). Set by ApplyPartEvents; NaN: every event grows.

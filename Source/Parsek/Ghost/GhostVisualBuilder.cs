@@ -184,7 +184,7 @@ namespace Parsek
                     {
                         AccumulateAttitudeAxisContribution(build.attitudeAxes, partNode, ap.partPrefab);
                         int meshCount = 0;
-                        ParachuteGhostInfo parachuteInfo;
+                        List<ParachuteGhostInfo> partParachuteInfos;
                         JettisonGhostInfo jettisonInfo;
                         List<EngineGhostInfo> partEngineInfos;
                         DeployableGhostInfo deployableInfo;
@@ -199,7 +199,7 @@ namespace Parsek
                         CompoundPartGhostInfo compoundPartInfo;
                         GhostAppliedSkin appliedSkin;
                         bool partVisualAdded = AddPartVisuals(build.visualsRoot, partNode, ap.partPrefab,
-                            persistentId, partName, out meshCount, out parachuteInfo, out jettisonInfo,
+                            persistentId, partName, out meshCount, out partParachuteInfos, out jettisonInfo,
                             out partEngineInfos, out deployableInfo, out wheelDamageInfo,
                             out heatInfo, out lightInfo, out fairingInfo,
                             out partRcsInfos, out partRoboticInfos, out partSynthesizedMotionInfos,
@@ -211,8 +211,8 @@ namespace Parsek
                             build.skippedMesh++;
                         build.addedAnyVisual = build.addedAnyVisual || partVisualAdded;
 
-                        if (parachuteInfo != null)
-                            build.parachuteInfos.Add(parachuteInfo);
+                        if (partParachuteInfos != null)
+                            build.parachuteInfos.AddRange(partParachuteInfos);
                         if (jettisonInfo != null)
                         {
                             ResolveJettisonCarrierPid(jettisonInfo, build.partNodes);
@@ -1067,7 +1067,7 @@ namespace Parsek
 
         private static bool AddPartVisuals(Transform root, ConfigNode partNode, Part prefab,
             uint persistentId, string partName, out int meshCount,
-            out ParachuteGhostInfo parachuteInfo, out JettisonGhostInfo jettisonInfo,
+            out List<ParachuteGhostInfo> parachuteInfos, out JettisonGhostInfo jettisonInfo,
             out List<EngineGhostInfo> engineInfos, out DeployableGhostInfo deployableInfo,
             out WheelDamageGhostInfo wheelDamageInfo,
             out HeatGhostInfo heatInfo,
@@ -1082,7 +1082,7 @@ namespace Parsek
             meshCount = 0;
             appliedSkin = null;
             synthesizedMotionInfos = null;
-            parachuteInfo = null;
+            parachuteInfos = null;
             jettisonInfo = null;
             engineInfos = null;
             deployableInfo = null;
@@ -1364,11 +1364,20 @@ namespace Parsek
                 cloneMap, persistentId, partName);
 
             // Detect parachute parts via cloneMap (after cloneMap is fully populated)
-            parachuteInfo = TryBuildParachuteInfo(prefab, partName, persistentId,
+            ParachuteGhostInfo parachuteInfo = TryBuildParachuteInfo(prefab, partName, persistentId,
                 cloneMap, modelRoot, partRoot.transform, ref meshCount, ref added);
             if (parachuteInfo != null)
+            {
                 parachuteInfo.symmetryCount = GhostPlaybackLogic.StockParachuteSymmetryCount(
                     partNode != null ? partNode.GetValues("sym").Length : 0);
+                parachuteInfos = new List<ParachuteGhostInfo> { parachuteInfo };
+            }
+            else
+            {
+                // A RealChute part: one info per canopy (its events' moduleIndex).
+                parachuteInfos = TryBuildRealChuteInfos(prefab, partNode, partName, persistentId,
+                    cloneMap, partRoot.transform);
+            }
 
             // Detect jettison parts (shrouds/fairings) via cloneMap.
             jettisonInfo = ResolveJettisonTransforms(

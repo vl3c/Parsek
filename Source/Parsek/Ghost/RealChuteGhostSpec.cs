@@ -1,0 +1,377 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// One RealChute canopy as the ghost builds it: where its meshes and clips are on the part
+    /// prefab, how fast RealChute plays them, how it aims and sizes the canopy, and the state
+    /// the snapshot saved. Built by <see cref="RealChuteGhostSpecReader.Read"/>.
+    /// </summary>
+    internal sealed class RealChuteCanopySpec
+    {
+        /// <summary>The canopy's index in the module's canopy list (PartEvent.moduleIndex).</summary>
+        public int index;
+
+        /// <summary>
+        /// Name sets to try on the prefab, first match wins: the part config's own names (the
+        /// prefab's model), then the snapshot's (a flight may have renamed them).
+        /// </summary>
+        public List<RealChuteCanopyNames> nameCandidates = new List<RealChuteCanopyNames>();
+
+        /// <summary>
+        /// RealChute's <c>preDeploymentSpeed</c> / <c>deploymentSpeed</c>: the SECONDS each clip
+        /// takes (<c>Part.PlayAnimation(clip, 1 / x)</c> sets the clip's <c>normalizedSpeed</c>).
+        /// </summary>
+        public float preDeploymentSeconds = 2f;
+        public float deploymentSeconds = 6f;
+
+        /// <summary>Tilt (deg) of each canopy away from the part when several are open.</summary>
+        public float forcedOrientationDeg;
+
+        /// <summary>RealChute's <c>maxRotation</c> (deg/s), read for the log only (see <see cref="RealChuteGhostSpecReader.AimRateDegPerSec"/>).</summary>
+        public float maxRotationDegPerSec = 90f;
+
+        public float deployedDiameter = 25f;
+        public float referenceDiameter = -1f;
+        public int canopyCount = 1;
+
+        /// <summary>The canopy's persisted <c>depState</c>, upper-cased; null when absent.</summary>
+        public string depState;
+    }
+
+    /// <summary>The transform and clip names one RealChute canopy uses.</summary>
+    internal sealed class RealChuteCanopyNames
+    {
+        public string canopyName;
+        public string capName;
+        public string preDeploymentAnimation;
+        public string deploymentAnimation;
+        public string source;
+    }
+
+    /// <summary>What the ghost reads of a part's RealChute modules.</summary>
+    internal sealed class RealChuteGhostSpec
+    {
+        public List<RealChuteCanopySpec> canopies = new List<RealChuteCanopySpec>();
+
+        /// <summary>RealChuteModule's config field <c>reverseOrientation</c>.</summary>
+        public bool reverseOrientation;
+
+        /// <summary>The part has RealChute's <c>ProceduralChute</c> module (its canopy templates).</summary>
+        public bool hasProceduralChute;
+
+        /// <summary>ProceduralChute's config <c>textureLibrary</c> (empty when none).</summary>
+        public string textureLibrary = string.Empty;
+
+        /// <summary>ProceduralChute's persisted <c>size</c> index into the config's SIZE nodes.</summary>
+        public int sizeIndex = -1;
+
+        /// <summary>ProceduralChute's persisted <c>originalSize</c> (the model root's scale at first edit).</summary>
+        public Vector3 originalSize;
+        public bool originalSizeRead;
+
+        /// <summary>The config's SIZE nodes' <c>size</c> vectors, in order.</summary>
+        public List<Vector3> sizes = new List<Vector3>();
+    }
+
+    /// <summary>
+    /// Pure reads of RealChute (github.com/StupidChris/RealChute, <c>Parachute.cs</c>,
+    /// <c>RealChuteModule.cs</c>, <c>ProceduralChute.cs</c>, <c>ChuteTemplate.cs</c>,
+    /// <c>RCUtils.cs</c>) for the ghost: ConfigNode reads of the part config and the snapshot
+    /// PART node, and RealChute's own sizing formulas. No reflection, no live module.
+    /// </summary>
+    internal static class RealChuteGhostSpecReader
+    {
+        internal const string ProceduralChuteModuleName = "ProceduralChute";
+
+        /// <summary>
+        /// Reads a part's RealChute canopies: names and clip names from the part config's
+        /// <c>RealChuteModule</c> (the prefab's), RealChute's field defaults where a node leaves
+        /// one out, then each snapshot canopy's numbers and state over them (the editor tunes
+        /// diameters and speeds per craft). Null when neither node carries a RealChuteModule.
+        /// </summary>
+        internal static RealChuteGhostSpec Read(ConfigNode partConfig, ConfigNode snapshotPartNode)
+        {
+            ConfigNode configModule = FindModule(partConfig, ParachuteProtoModuleRead.RealChuteModuleName);
+            ConfigNode snapshotModule = FindModule(snapshotPartNode, ParachuteProtoModuleRead.RealChuteModuleName);
+            if (configModule == null && snapshotModule == null)
+                return null;
+
+            ConfigNode[] configCanopies = configModule != null
+                ? configModule.GetNodes(ParachuteProtoModuleRead.RealChuteCanopyNodeName) : new ConfigNode[0];
+            ConfigNode[] snapshotCanopies = snapshotModule != null
+                ? snapshotModule.GetNodes(ParachuteProtoModuleRead.RealChuteCanopyNodeName) : new ConfigNode[0];
+
+            var spec = new RealChuteGhostSpec();
+            spec.reverseOrientation = ReadBool(snapshotModule, "reverseOrientation")
+                ?? ReadBool(configModule, "reverseOrientation") ?? false;
+
+            int count = Math.Max(configCanopies.Length, snapshotCanopies.Length);
+            for (int i = 0; i < count && i <= 255; i++)
+            {
+                ConfigNode cfg = i < configCanopies.Length ? configCanopies[i] : null;
+                ConfigNode snap = i < snapshotCanopies.Length ? snapshotCanopies[i] : null;
+                var canopy = new RealChuteCanopySpec { index = i };
+                if (cfg != null) canopy.nameCandidates.Add(ReadNames(cfg, "config"));
+                if (snap != null)
+                {
+                    RealChuteCanopyNames snapNames = ReadNames(snap, "snapshot");
+                    if (!SameNames(canopy.nameCandidates, snapNames))
+                        canopy.nameCandidates.Add(snapNames);
+                    string baseName = snap.GetValue("baseParachuteName");
+                    if (!string.IsNullOrEmpty(baseName) && baseName != snapNames.canopyName)
+                    {
+                        canopy.nameCandidates.Add(new RealChuteCanopyNames
+                        {
+                            canopyName = baseName,
+                            capName = snapNames.capName,
+                            preDeploymentAnimation = snapNames.preDeploymentAnimation,
+                            deploymentAnimation = snapNames.deploymentAnimation,
+                            source = "snapshot-base"
+                        });
+                    }
+                }
+                ApplyNumbers(canopy, cfg);
+                ApplyNumbers(canopy, snap);
+                string depState = snap?.GetValue("depState");
+                canopy.depState = string.IsNullOrEmpty(depState) ? null : depState.Trim().ToUpperInvariant();
+                spec.canopies.Add(canopy);
+            }
+
+            ConfigNode configProcedural = FindModule(partConfig, ProceduralChuteModuleName);
+            ConfigNode snapshotProcedural = FindModule(snapshotPartNode, ProceduralChuteModuleName);
+            spec.hasProceduralChute = configProcedural != null || snapshotProcedural != null;
+            spec.textureLibrary = (configProcedural?.GetValue("textureLibrary") ?? string.Empty).Trim();
+            if (configProcedural != null)
+            {
+                ConfigNode[] sizeNodes = configProcedural.GetNodes("SIZE");
+                for (int i = 0; i < sizeNodes.Length; i++)
+                {
+                    // SizeNode's default size is Vector3.one when the node names none.
+                    Vector3 size = TryParseVector3(sizeNodes[i].GetValue("size"), out Vector3 v) ? v : Vector3.one;
+                    spec.sizes.Add(size);
+                }
+            }
+            if (snapshotProcedural != null)
+            {
+                if (int.TryParse(snapshotProcedural.GetValue("size"), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out int sizeIndex))
+                    spec.sizeIndex = sizeIndex;
+                spec.originalSizeRead = TryParseVector3(snapshotProcedural.GetValue("originalSize"), out spec.originalSize);
+            }
+            return spec;
+        }
+
+        private static RealChuteCanopyNames ReadNames(ConfigNode node, string source)
+        {
+            // RealChute's Parachute field defaults (Parachute.cs "Fields").
+            return new RealChuteCanopyNames
+            {
+                canopyName = NonEmpty(node.GetValue("parachuteName"), "parachute"),
+                capName = NonEmpty(node.GetValue("capName"), "cap"),
+                preDeploymentAnimation = NonEmpty(node.GetValue("preDeploymentAnimation"), "semiDeploy"),
+                deploymentAnimation = NonEmpty(node.GetValue("deploymentAnimation"), "fullyDeploy"),
+                source = source
+            };
+        }
+
+        private static bool SameNames(List<RealChuteCanopyNames> list, RealChuteCanopyNames names)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                RealChuteCanopyNames n = list[i];
+                if (n.canopyName == names.canopyName && n.capName == names.capName
+                    && n.preDeploymentAnimation == names.preDeploymentAnimation
+                    && n.deploymentAnimation == names.deploymentAnimation)
+                    return true;
+            }
+            return false;
+        }
+
+        private static void ApplyNumbers(RealChuteCanopySpec canopy, ConfigNode node)
+        {
+            if (node == null) return;
+            canopy.preDeploymentSeconds = ReadFloat(node, "preDeploymentSpeed") ?? canopy.preDeploymentSeconds;
+            canopy.deploymentSeconds = ReadFloat(node, "deploymentSpeed") ?? canopy.deploymentSeconds;
+            canopy.forcedOrientationDeg = ReadFloat(node, "forcedOrientation") ?? canopy.forcedOrientationDeg;
+            canopy.maxRotationDegPerSec = ReadFloat(node, "maxRotation") ?? canopy.maxRotationDegPerSec;
+            canopy.deployedDiameter = ReadFloat(node, "deployedDiameter") ?? canopy.deployedDiameter;
+            canopy.referenceDiameter = ReadFloat(node, "referenceDiameter") ?? canopy.referenceDiameter;
+            if (int.TryParse(node.GetValue("canopyCount"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int c))
+                canopy.canopyCount = c;
+        }
+
+        /// <summary>
+        /// RealChute's canopy rescale from the module's own numbers
+        /// (<c>ChuteTemplate.TryUpdateCanopyScaleFromModule</c> / <c>UpdateCanopyScale</c>):
+        /// <c>GetDiameter(DeployedArea / canopyCount) / referenceDiameter</c>, in RealChute's own
+        /// float arithmetic (<c>RCUtils.GetArea</c> / <c>GetDiameter</c>). NaN when RealChute would
+        /// not rescale (<c>referenceDiameter &lt;= 0</c> or <c>canopyCount &lt;= 0</c>).
+        /// </summary>
+        internal static float CanopyScale(float deployedDiameter, int canopyCount, float referenceDiameter)
+        {
+            if (referenceDiameter <= 0f || canopyCount <= 0 || float.IsNaN(referenceDiameter))
+                return float.NaN;
+            float deployedArea = GetArea(deployedDiameter);
+            return GetDiameter(deployedArea / canopyCount) / referenceDiameter;
+        }
+
+        /// <summary>RCUtils.GetArea: <c>(float)((PI * d * d) / 4d)</c>.</summary>
+        internal static float GetArea(float diameter) => (float)((Math.PI * diameter * diameter) / 4d);
+
+        /// <summary>RCUtils.GetDiameter: <c>(float)(Sqrt(area / PI) * 2d)</c>.</summary>
+        internal static float GetDiameter(float area) => (float)(Math.Sqrt(area / Math.PI) * 2d);
+
+        /// <summary>
+        /// Whether RealChute rescales this canopy from the module numbers: only a part with a
+        /// <c>ProceduralChute</c> (which owns the canopy templates) and NO texture library, whose
+        /// canopy is RealChute's <c>referenceDiameter</c> rescale (ReStock's patched chutes). A
+        /// part with a texture library swaps the canopy for the library model in flight
+        /// (<c>ChuteTemplate.UpdateCanopy</c>), which the ghost does not do yet, so it keeps the
+        /// prefab canopy at its own size.
+        /// </summary>
+        internal static bool UsesModuleCanopyScale(bool hasProceduralChute, bool textureLibraryFound,
+            float referenceDiameter, int canopyCount)
+        {
+            return hasProceduralChute && !textureLibraryFound
+                && referenceDiameter > 0f && canopyCount > 0;
+        }
+
+        /// <summary>
+        /// RealChute's case size (<c>ProceduralChute.UpdateScale</c>): the part's model root
+        /// scale is <c>Scale(originalSize, SIZE[size].size)</c>, applied only when the config has
+        /// more than one SIZE. False when RealChute would leave the root alone, the size index is
+        /// out of range, or <c>originalSize</c> is unread or zero (a part never initiated).
+        /// </summary>
+        internal static bool TryResolveCaseScale(RealChuteGhostSpec spec, out Vector3 scale)
+        {
+            scale = Vector3.one;
+            if (spec == null || spec.sizes == null || spec.sizes.Count <= 1) return false;
+            if (spec.sizeIndex < 0 || spec.sizeIndex >= spec.sizes.Count) return false;
+            if (!spec.originalSizeRead) return false;
+            Vector3 o = spec.originalSize;
+            if (o.x == 0f && o.y == 0f && o.z == 0f) return false;
+            Vector3 s = spec.sizes[spec.sizeIndex];
+            scale = new Vector3(o.x * s.x, o.y * s.y, o.z * s.z);
+            return true;
+        }
+
+        /// <summary>
+        /// The seconds one RealChute clip plays for: RealChute sets the clip's
+        /// <c>normalizedSpeed</c> to <c>1 / seconds</c>, so the whole clip takes that many
+        /// seconds whatever its length, capped at <paramref name="maxSeconds"/> (the ghost's
+        /// stage cap). NaN (snap) for a value that is not a positive number.
+        /// </summary>
+        internal static float StageSeconds(float seconds, float maxSeconds)
+        {
+            if (float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds <= 0f)
+                return float.NaN;
+            return Math.Min(seconds, maxSeconds);
+        }
+
+        /// <summary>
+        /// The ghost's aim rate for a RealChute canopy: 0 (snap to the airflow every frame).
+        /// RealChute's <c>Parachute.FollowDragDirection</c> rate-limits by <c>maxRotation</c> only
+        /// while <c>lastRotation</c> is set, and that field is assigned only inside the limited
+        /// branch itself (and cleared by <c>Repack</c>), so the limit never engages: the live
+        /// canopy points along the airflow every tick.
+        /// </summary>
+        internal static float AimRateDegPerSec(float maxRotationDegPerSec) => 0f;
+
+        /// <summary>
+        /// RealChute's tilt vector for one canopy (<c>Parachute.ForcedVector</c>): the direction
+        /// from the part to the canopy's anchor times <c>tan(forcedOrientation)</c>, added to the
+        /// drag direction when more than one canopy of the part is open
+        /// (<c>RealChuteModule.ManyDeployed</c>, only for a part with several canopies). Zero when
+        /// the anchor sits on the part's origin.
+        /// </summary>
+        internal static Vector3 ForcedVector(Vector3 canopyAnchorWorld, Vector3 partWorld, float forcedOrientationDeg)
+        {
+            Vector3 follow = canopyAnchorWorld - partWorld;
+            float m = (float)Math.Sqrt((double)follow.x * follow.x + (double)follow.y * follow.y + (double)follow.z * follow.z);
+            if (!(m > 1e-6f)) return Vector3.zero;
+            float length = (float)Math.Tan(forcedOrientationDeg * (Math.PI / 180.0));
+            return new Vector3(follow.x / m * length, follow.y / m * length, follow.z / m * length);
+        }
+
+        /// <summary>
+        /// The world forward RealChute aims a canopy along (<c>Parachute.FollowDragDirection</c>):
+        /// <c>LookRotation(±normalize(dragVector + orient))</c>, minus when the module sets
+        /// <c>reverseOrientation</c>. <paramref name="dragDirection"/> is RealChute's
+        /// <c>dragVector</c> (the unit vector against the part's velocity). False when the sum
+        /// is zero (RealChute then leaves the canopy as it is).
+        /// </summary>
+        internal static bool TryResolveAimForward(Vector3 dragDirection, Vector3 orient, bool reverseOrientation,
+            out Vector3 forward)
+        {
+            Vector3 follow = new Vector3(dragDirection.x + orient.x, dragDirection.y + orient.y, dragDirection.z + orient.z);
+            double sq = (double)follow.x * follow.x + (double)follow.y * follow.y + (double)follow.z * follow.z;
+            if (!(sq > 0.0) || double.IsInfinity(sq))
+            {
+                forward = Vector3.zero;
+                return false;
+            }
+            float inv = (float)(1.0 / Math.Sqrt(sq)) * (reverseOrientation ? -1f : 1f);
+            forward = new Vector3(follow.x * inv, follow.y * inv, follow.z * inv);
+            return true;
+        }
+
+        /// <summary>Whether the forced tilt applies: a part with several canopies, more than one of them open.</summary>
+        internal static bool ForcedTiltApplies(int canopiesOnPart, int openCanopiesOnPart)
+            => canopiesOnPart > 1 && openCanopiesOnPart > 1;
+
+        private static ConfigNode FindModule(ConfigNode partNode, string moduleName)
+        {
+            if (partNode == null) return null;
+            ConfigNode[] modules = partNode.GetNodes("MODULE");
+            for (int i = 0; i < modules.Length; i++)
+            {
+                if (string.Equals(modules[i].GetValue("name"), moduleName, StringComparison.Ordinal))
+                    return modules[i];
+            }
+            return null;
+        }
+
+        private static string NonEmpty(string value, string fallback)
+            => string.IsNullOrEmpty(value) ? fallback : value.Trim();
+
+        private static float? ReadFloat(ConfigNode node, string key)
+        {
+            string raw = node?.GetValue(key);
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (!float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float v)
+                || float.IsNaN(v) || float.IsInfinity(v))
+                return null;
+            return v;
+        }
+
+        private static bool? ReadBool(ConfigNode node, string key)
+        {
+            string raw = node?.GetValue(key);
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (bool.TryParse(raw.Trim(), out bool v)) return v;
+            return null;
+        }
+
+        /// <summary>KSP's persisted Vector3 form: <c>x,y,z</c> (invariant culture).</summary>
+        internal static bool TryParseVector3(string raw, out Vector3 value)
+        {
+            value = Vector3.zero;
+            if (string.IsNullOrEmpty(raw)) return false;
+            string[] parts = raw.Split(',');
+            if (parts.Length != 3) return false;
+            float[] f = new float[3];
+            for (int i = 0; i < 3; i++)
+            {
+                if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i])
+                    || float.IsNaN(f[i]) || float.IsInfinity(f[i]))
+                    return false;
+            }
+            value = new Vector3(f[0], f[1], f[2]);
+            return true;
+        }
+    }
+}

@@ -279,6 +279,10 @@ namespace Parsek
                     case PartEventType.ParachuteRepacked:
                         parachuteStates[key] = BuildTransientState(
                             evt, active: false, value: 0f, seedEventType: evt.eventType);
+                        // A destroyed part takes every canopy with it: a RealChute part's other
+                        // canopies (keyed by their own index) must not seed an open canopy later.
+                        if (evt.eventType == PartEventType.ParachuteDestroyed)
+                            DropOtherCanopyStates(parachuteStates, evt.partPersistentId, key);
                         break;
                     case PartEventType.EvaJetpackDeployed:
                         evaJetpackStates[key] = BuildTransientState(
@@ -705,14 +709,36 @@ namespace Parsek
             }
         }
 
+        /// <summary>Removes every parachute state of <paramref name="pid"/> except <paramref name="keep"/>.</summary>
+        private static void DropOtherCanopyStates(
+            Dictionary<ulong, TransientPartState> states, uint pid, ulong keep)
+        {
+            if (states == null || states.Count == 0) return;
+            List<ulong> drop = null;
+            foreach (var kvp in states)
+            {
+                if (kvp.Key == keep) continue;
+                FlightRecorder.DecodeEngineKey(kvp.Key, out uint keyPid, out _);
+                if (keyPid != pid) continue;
+                if (drop == null) drop = new List<ulong>();
+                drop.Add(kvp.Key);
+            }
+            if (drop == null) return;
+            for (int i = 0; i < drop.Count; i++)
+                states.Remove(drop[i]);
+        }
+
         private static ulong TransientVisualStateKey(PartEvent evt)
         {
             // Robotics are module-scoped like engines/RCS (one part can carry several
             // servos, each with its own robotic ordinal), not pid-collapsed like the
-            // deployable / light / parachute families.
+            // deployable / light families. Parachutes are canopy-scoped: a RealChute part
+            // carries several canopies, each event naming its canopy in moduleIndex (a stock
+            // chute's is always 0, so its key orders exactly as the bare pid did).
             if (IsEngineVisualStateEvent(evt.eventType)
                 || IsRcsVisualStateEvent(evt.eventType)
-                || IsRoboticVisualStateEvent(evt.eventType))
+                || IsRoboticVisualStateEvent(evt.eventType)
+                || GhostPlaybackLogic.IsParachutePartEvent(evt.eventType))
                 return FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);
 
             return evt.partPersistentId;

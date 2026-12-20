@@ -151,10 +151,53 @@ namespace Parsek
             return PartEventType.ParachuteCut;
         }
 
+        /// <summary>
+        /// The per-canopy twin of <see cref="CheckParachuteTransition"/> for a RealChute module,
+        /// whose part can carry several canopies that open and cut independently (RealChute's
+        /// RC_cone_double: a main and a drogue). The map is keyed
+        /// <see cref="EncodeEngineKey"/>(pid, canopy index) and holds only non-Stowed canopies;
+        /// the transition table is the stock one (<see cref="ClassifyParachuteTransitionEvent"/>).
+        /// The event carries the canopy index as <c>moduleIndex</c>, which playback routes to that
+        /// canopy. An unknown state (<see cref="ParachuteStateUnknown"/>) changes nothing.
+        /// </summary>
+        internal static PartEvent? CheckRealChuteCanopyTransition(
+            uint partPersistentId, int canopyIndex, string partName, int newState,
+            Dictionary<ulong, int> stateMap, double ut)
+        {
+            if (stateMap == null || newState == ParachuteStateUnknown || canopyIndex < 0 || canopyIndex > 255)
+                return null;
+            ulong key = EncodeEngineKey(partPersistentId, canopyIndex);
+            int oldState;
+            if (!stateMap.TryGetValue(key, out oldState))
+                oldState = ParachuteStateStowed;
+            if (newState == oldState)
+                return null;
+
+            if (newState != ParachuteStateStowed)
+                stateMap[key] = newState;
+            else
+                stateMap.Remove(key);
+
+            PartEventType? eventType = ClassifyParachuteTransitionEvent(oldState, newState);
+            if (!eventType.HasValue)
+                return null;
+
+            return new PartEvent
+            {
+                ut = ut,
+                partPersistentId = partPersistentId,
+                eventType = eventType.Value,
+                partName = partName,
+                moduleIndex = canopyIndex
+            };
+        }
+
         private void CheckParachuteState(Vessel v)
         {
             if (v == null || v.parts == null) return;
-            PartStatePoller.PollParachutes(v, parachuteStates, Planetarium.GetUniversalTime(), ActivePollSink);
+            double ut = Planetarium.GetUniversalTime();
+            PartStatePoller.PollParachutes(v, parachuteStates, ut, ActivePollSink);
+            PartStatePoller.PollRealChuteCanopies(v, realChuteCanopyStates, ut, ActivePollSink);
         }
 
         internal static PartEvent? CheckJettisonTransition(

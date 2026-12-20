@@ -127,15 +127,15 @@ namespace Parsek.Tests
 
             Assert.Contains("PartEvents.Add(BuildDestroyedPartEvent(\n                p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));",
                 Body(fr, "private void OnPartDie(Part p)").Replace("\r\n", "\n"));
-            Assert.Contains("var evtType = ClassifyPartDeath(p.persistentId, hasChute, parachuteStates);",
-                Body(fr, "private void OnPartDie(Part p)"));
+            Assert.Contains("var evtType = ClassifyPartDeathWithRealChute(\n                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates);",
+                Body(fr, "private void OnPartDie(Part p)").Replace("\r\n", "\n"));
             Assert.Contains("PartEvents.Add(BuildDecoupledPartEvent(",
                 Body(fr, "internal void RecordJointBreakDecoupledEvent("));
             Assert.Contains("PartEvents.Add(BuildDecoupledPartEvent(partPid, partName, ut));",
                 Body(fr, "internal int RecordFallbackDecoupleEvent("));
 
             string bgDie = Body(bg, "internal void OnBackgroundPartDie(");
-            Assert.Contains("FlightRecorder.ClassifyPartDeath(", bgDie);
+            Assert.Contains("FlightRecorder.ClassifyPartDeathWithRealChute(", bgDie);
             Assert.Contains("treeRec.PartEvents.Add(FlightRecorder.BuildDestroyedPartEvent(", bgDie);
             Assert.Contains("treeRec.PartEvents.Add(FlightRecorder.BuildDecoupledPartEvent(",
                 Body(bg, "internal void OnBackgroundPartJointBreak("));

@@ -44,6 +44,10 @@ namespace Parsek
 
         internal bool hasChute;
 
+        /// <summary>The part carries a RealChute <c>RealChuteModule</c>: its canopies are tracked
+        /// per canopy in <see cref="PartTrackingSets.realChuteCanopyStates"/>.</summary>
+        internal bool hasRealChute;
+
         /// <summary>A ModuleDeployablePart of any kind (its broken state is tracked).</summary>
         internal bool hasDeployable;
 

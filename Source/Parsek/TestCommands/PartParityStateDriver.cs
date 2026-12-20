@@ -845,6 +845,7 @@ namespace Parsek.TestCommands
             PartParityStateRun.PollScratch x = run.Scratch;
             PartParityPollSink sink = run.Sink;
             PartStatePoller.PollParachutes(v, s.parachuteStates, ut, sink);
+            PartStatePoller.PollRealChuteCanopies(v, s.realChuteCanopyStates, ut, sink);
             PartStatePoller.PollJettisons(v, s.jettisonedShrouds, x.JettisonNameRaw, x.JettisonNameParsed, ut, sink);
             PartStatePoller.PollDeployables(v, s.brokenDeployables, s.extendedDeployables, ut, sink);
             PartStatePoller.PollLights(v, s.lightsOn, s.blinkingLights, s.lightBlinkRates, x.LightBuffer, ut, sink);
@@ -1260,7 +1261,7 @@ namespace Parsek.TestCommands
                 return GhostPlaybackLogic.ClampDeployableClipSeconds(d.clipLengthSeconds);
             // A chute grows each stage from its event over stock's clip time, so the event route
             // is primed after the longer stage has opened.
-            if (state?.parachuteInfos != null && state.parachuteInfos.TryGetValue(pid, out ParachuteGhostInfo pc) && pc != null)
+            if (state?.parachuteInfos != null && GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid, 0, out ParachuteGhostInfo pc) && pc != null)
                 return GhostPlaybackLogic.ParachuteSettleSeconds(pc, GhostPlaybackLogic.ClampDeployableClipSeconds(0f));
             return GhostPlaybackLogic.ClampDeployableClipSeconds(0f);
         }
@@ -1290,7 +1291,7 @@ namespace Parsek.TestCommands
                         g.On = false;
                     break;
                 case PartParityStateRules.FamilyParachute:
-                    if (state.parachuteInfos != null && state.parachuteInfos.TryGetValue(pid, out ParachuteGhostInfo pc) && pc != null)
+                    if (state.parachuteInfos != null && GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid, 0, out ParachuteGhostInfo pc) && pc != null)
                     {
                         g.HasInfo = true;
                         g.PoseSampled = pc.canopyTransform != null && (opt.State != PartParityStateRules.StateSemi || pc.semiDeployedSampled);

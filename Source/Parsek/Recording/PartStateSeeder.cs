@@ -51,6 +51,7 @@ namespace Parsek
                 SeedFairings(p, sets, logTag);
                 SeedJettisons(p, v, sets, logTag);
                 SeedParachutes(p, sets, logTag);
+                SeedRealChuteCanopies(p, sets, logTag);
                 if (!SeedDeployables(p, sets, logTag)) poselessDeployables++;
                 SeedLights(p, sets, seedColorChangerLights, logTag);
                 SeedGear(p, sets, logTag);
@@ -80,7 +81,7 @@ namespace Parsek
 
             ParsekLog.Verbose(logTag,
                 $"Initial state seeding complete: fairings={sets.deployedFairings.Count} shrouds={sets.jettisonedShrouds.Count} " +
-                $"parachutes={sets.parachuteStates.Count} deployables={sets.extendedDeployables.Count} " +
+                $"parachutes={sets.parachuteStates.Count} realChuteCanopies={(sets.realChuteCanopyStates != null ? sets.realChuteCanopyStates.Count : 0)} deployables={sets.extendedDeployables.Count} " +
                 $"brokenDeployables={sets.brokenDeployables.Count} lights={sets.lightsOn.Count} " +
                 $"blinks={sets.blinkingLights.Count} gear={sets.deployedGear.Count} cargo={sets.openCargoBays.Count} " +
                 $"ladders={sets.deployedLadders.Count} animGroups={sets.deployedAnimationGroups.Count} " +
@@ -156,6 +157,47 @@ namespace Parsek
                 ParsekLog.Verbose(logTag,
                     $"Seeded non-stowed parachute: '{p.partInfo?.name}' pid={p.persistentId} state={chuteState}");
             }
+        }
+
+        /// <summary>
+        /// The per-canopy twin of <see cref="SeedParachutes"/> for a RealChute module: each canopy
+        /// not stowed primes its entry, so the first poll emits nothing for a canopy already open
+        /// at recording start (the seed event below shows it) and a canopy already cut still
+        /// reads a later repack. A module whose canopies cannot be read seeds nothing (the poll
+        /// warns).
+        /// </summary>
+        private static void SeedRealChuteCanopies(Part p, PartTrackingSets sets, string logTag)
+        {
+            if (sets.realChuteCanopyStates == null) return;
+            PartModule module = PartStatePoller.FindRealChuteModule(p);
+            if (module == null) return;
+            var states = new List<string>();
+            if (!RealChuteLiveRead.TryReadCanopyStates(module, states, out _)) return;
+            int seeded = SeedRealChuteCanopyStates(p.persistentId, states, sets.realChuteCanopyStates);
+            if (seeded > 0)
+                ParsekLog.Verbose(logTag,
+                    $"Seeded {seeded} non-stowed RealChute canopy(ies): '{p.partInfo?.name}' pid={p.persistentId}");
+        }
+
+        /// <summary>
+        /// Pure: writes each canopy state that is not Stowed (and is known) into
+        /// <paramref name="map"/> under (pid, canopy index). Returns the count written.
+        /// </summary>
+        internal static int SeedRealChuteCanopyStates(
+            uint pid, List<string> canopyDepStates, Dictionary<ulong, int> map)
+        {
+            if (canopyDepStates == null || map == null) return 0;
+            int seeded = 0;
+            for (int c = 0; c < canopyDepStates.Count && c <= 255; c++)
+            {
+                int state = FlightRecorder.ClassifyRealChuteCanopyState(canopyDepStates[c]);
+                if (state == FlightRecorder.ParachuteStateUnknown
+                    || state == FlightRecorder.ParachuteStateStowed)
+                    continue;
+                map[FlightRecorder.EncodeEngineKey(pid, c)] = state;
+                seeded++;
+            }
+            return seeded;
         }
 
         /// <summary>
@@ -716,6 +758,35 @@ namespace Parsek
                 }
             }
 
+            // realChuteCanopyStates: the same rule per canopy, the canopy index as moduleIndex.
+            if (sets.realChuteCanopyStates != null && sets.realChuteCanopyStates.Count > 0)
+            {
+                var canopyKeys = new List<ulong>(sets.realChuteCanopyStates.Keys);
+                canopyKeys.Sort();
+                for (int k = 0; k < canopyKeys.Count; k++)
+                {
+                    int chuteState = sets.realChuteCanopyStates[canopyKeys[k]];
+                    PartEventType eventType;
+                    if (chuteState == FlightRecorder.ParachuteStateDeployed)
+                        eventType = PartEventType.ParachuteDeployed;
+                    else if (chuteState == FlightRecorder.ParachuteStateSemiDeployed)
+                        eventType = PartEventType.ParachuteSemiDeployed;
+                    else
+                        continue;
+                    FlightRecorder.DecodeEngineKey(canopyKeys[k], out uint pid, out int canopy);
+                    events.Add(new PartEvent
+                    {
+                        ut = startUT,
+                        partPersistentId = pid,
+                        eventType = eventType,
+                        partName = NameFor(pid),
+                        value = 0f,
+                        moduleIndex = canopy
+                    });
+                    ParsekLog.Verbose(logTag, $"Seed event: {eventType} pid={pid} canopy={canopy} part='{NameFor(pid)}' (RealChute)");
+                }
+            }
+
             // --- ulong-keyed deployable sets (all emit DeployableExtended with decoded moduleIndex) ---
 
             void EmitDeployableFromUlongSet(HashSet<ulong> set, string source)
@@ -1096,6 +1167,11 @@ namespace Parsek
         public HashSet<uint> deployedFairings = new HashSet<uint>();
         public HashSet<uint> jettisonedShrouds = new HashSet<uint>();
         public Dictionary<uint, int> parachuteStates = new Dictionary<uint, int>();
+        /// <summary>
+        /// The <see cref="parachuteStates"/> encoding per RealChute canopy, keyed
+        /// <see cref="FlightRecorder.EncodeEngineKey"/>(pid, canopy index); only non-Stowed canopies.
+        /// </summary>
+        public Dictionary<ulong, int> realChuteCanopyStates = new Dictionary<ulong, int>();
         public HashSet<uint> extendedDeployables = new HashSet<uint>();
         /// <summary>S6: pids whose ModuleDeployablePart is BROKEN. Disjoint from extendedDeployables.</summary>
         public HashSet<uint> brokenDeployables = new HashSet<uint>();

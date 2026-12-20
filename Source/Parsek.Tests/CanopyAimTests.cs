@@ -204,9 +204,9 @@ namespace Parsek.Tests
         public void UpdateWithNoGhost_IsANoOp()
         {
             var state = new GhostPlaybackState();
-            state.parachuteInfos = new System.Collections.Generic.Dictionary<uint, ParachuteGhostInfo>
+            state.parachuteInfos = new System.Collections.Generic.Dictionary<ulong, ParachuteGhostInfo>
             {
-                { 1u, new ParachuteGhostInfo { canopyAimStage = CanopyPoseStage.Deployed } }
+                { GhostPlaybackLogic.ParachuteInfoKey(1u, 0), new ParachuteGhostInfo { canopyAimStage = CanopyPoseStage.Deployed } }
             };
             GhostPlaybackLogic.UpdateParachuteCanopyAim(state, 1.0);
             GhostPlaybackLogic.UpdateParachuteCanopyAim(null, 1.0);
