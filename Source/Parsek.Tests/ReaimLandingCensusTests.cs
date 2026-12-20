@@ -172,5 +172,96 @@ namespace Parsek.Tests
             };
             Assert.True(expected.SequenceEqual(rows), "whole-loiter census changed:\n" + string.Join("\n", rows));
         }
+
+        /// <summary>
+        /// W1 landings PR C: no committed unit carries an arrival turn source yet, and every clock
+        /// reader of every committed looped unit (the span clock, the dual-clock frame, the route
+        /// delivery clock, the Tracking Station sample, the loop falls, the Missions T- and the first
+        /// launch instant) reads the same bits it read before the source was plumbed through. The
+        /// pinned digest was computed by this cell, less its two reads of the source, on the parent
+        /// commit (origin/main 98a302537), with every reading rounded to the millisecond.
+        /// </summary>
+        [Fact]
+        public void EveryCommittedLoopUnit_ClockReadings_AreByteIdenticalWithTheTurnPlumbing()
+        {
+            ulong digest = 14695981039346656037UL;
+            int units = 0;
+            void Mix(double v)
+            {
+                // Millisecond rounding keeps the pin stable across the mono and .NET Framework
+                // maths libraries (last-digit differences in the planners' trig) while any real
+                // clock change (a hold, a turn, a shifted window) still moves the digest.
+                if (!double.IsNaN(v) && !double.IsInfinity(v))
+                    v = Math.Round(v, 3, MidpointRounding.AwayFromZero);
+                ulong bits = (ulong)BitConverter.DoubleToInt64Bits(v);
+                for (int b = 0; b < 8; b++)
+                {
+                    digest ^= (bits >> (8 * b)) & 0xFF;
+                    digest *= 1099511628211UL;
+                }
+            }
+            double B(bool v) => v ? 1.0 : 0.0;
+            foreach (string fx in FixtureCorpus.FixturesWithTrees())
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+                OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fx));
+                var trees = RecordingStore.CommittedTrees.ToList();
+                var committed = RecordingStore.CommittedRecordings.ToList();
+                foreach (RecordingTree tree in trees)
+                {
+                    var mission = new Mission("m-" + tree.Id, tree.Id, fx)
+                    {
+                        LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0
+                    };
+                    if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
+                            new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
+                            false, out GhostPlaybackLogic.LoopUnit unit))
+                        continue;
+                    Assert.Null(unit.ArrivalTurnSource);
+                    units++;
+                    var set = new GhostPlaybackLogic.LoopUnitSet(
+                        new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
+                        unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+                    double cadence = unit.CadenceSeconds > 0.0 ? unit.CadenceSeconds : 1.0;
+                    Mix(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(unit));
+                    for (long k = -1; k <= 20; k++)
+                    {
+                        Mix(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(unit, Math.Max(0, k), out double fall)
+                            ? fall : -1.0);
+                        foreach (double frac in new[] { 0.0, 0.13, 0.37, 0.61, 0.89, 0.99 })
+                        {
+                            double ut = unit.PhaseAnchorUT + (k + frac) * cadence;
+                            Mix(B(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out long c)));
+                            Mix(loopUT); Mix(c);
+                            GhostPlaybackLogic.SpanLoopFrame f = GhostPlaybackLogic.ComputeSpanLoopFrame(
+                                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                                unit.RelaunchSchedule, unit.LoiterCuts,
+                                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
+                                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
+                                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                            Mix(B(f.Resolved)); Mix(f.LoopUT); Mix(f.CycleIndex); Mix(B(f.IsInInterCycleTail));
+                            Mix(B(f.HasSecondary)); Mix(f.HasSecondary ? f.SecondaryLoopUT : 0.0);
+                            Mix(f.HasSecondary ? f.SecondaryCycleIndex : 0);
+                            Mix(B(Parsek.Logistics.RouteLoopClock.TryGetRouteLoopState(
+                                unit, ut, out double rLoop, out long rc, out bool rTail)));
+                            Mix(rLoop); Mix(rc); Mix(B(rTail));
+                            Mix(MissionsWindowUI.ComputeNextRelaunchUT(unit, ut));
+                            foreach (int i in unit.MemberIndices)
+                            {
+                                if (i < 0 || i >= committed.Count)
+                                    continue;
+                                Mix(GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                                    i, committed[i].StartUT, committed[i].EndUT, ut, set, out bool hidden));
+                                Mix(B(hidden));
+                            }
+                        }
+                    }
+                }
+            }
+            string got = units.ToString(CultureInfo.InvariantCulture) + " units digest="
+                + digest.ToString("x16", CultureInfo.InvariantCulture);
+            Assert.Equal("125 units digest=321ca96b8dcd85a0", got);
+        }
     }
 }
