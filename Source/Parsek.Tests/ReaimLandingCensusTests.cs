@@ -19,7 +19,10 @@ namespace Parsek.Tests
     /// here. No committed unit is landing-turn eligible: the one direct planet landing
     /// (duna-one) passes Ike on the way in (moon-pass, today's look by owner ruling), duna-park
     /// departs from a solar parking orbit, the Duna-Ike, Eve-Gilly and Jool-moon lines end on a
-    /// moon or in orbit and the interbody route ends docked (not-landing).
+    /// moon or in orbit and the interbody route ends docked (not-landing), and the stock Eve
+    /// landing copy (eve3-landing-stock) leaves debris in orbit at Eve
+    /// (debris-in-orbit-at-target). The stock Duna landing copy (duna3-landing-stock) builds
+    /// no re-aimed unit, so it is not listed.
     /// The one committed direct-path trigger unit is the interbody route's dock to its Duna
     /// depot (5-revolution parking orbit, cut): no station hold applies (review F1, the dock
     /// hold is PR A2's), so the fence keeps today's trigger and says so.
