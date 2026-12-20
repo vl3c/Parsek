@@ -115,8 +115,8 @@ Not released yet.
   flight is merged. (REP-CURVE-ROUNDING-LEAK-TOAST)
 - **A kerbal who stood still before boarding no longer stays reserved after the ship is recovered,**
   and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
-- **Science a landed ship transmits while standing still now survives a rewind,** also when debris
-  it dropped is still in orbit. (SCIENCE-AFTER-TAIL-TRIM-LOST)
+- **Science a landed ship transmits while standing still is always booked to its experiment,** also
+  when debris the ship dropped is still in orbit. (SCIENCE-AFTER-TAIL-TRIM-LOST)
 
 ### Rewind
 

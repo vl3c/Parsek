@@ -31,9 +31,9 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ## ~~SCIENCE-AFTER-TAIL-TRIM-LOST~~: science transmitted by a landed ship after its recording's trimmed end was not booked when debris it had dropped was still recorded [FILED and FIXED 2026-12-20, found in the owner's Steam play session of 2026-12-20 (Moho 2); branch `tech-tree-freeze` (1.0.6); xUnit `TaggedScienceOwnerUnitsTests`, `PendingScienceSubjectsClearTests`; career, ledger, medium]
 
-- Seen: the commit of "Moho 2 - PL" booked 3 of its 4 transmissions. `temperatureScan@MohoInSpaceLow` (+23.4, capture UT 199309749.8) came 30 s after the surface row's end 199309719.5, which `TrimBoringTail` had moved earlier because the ship stood still. `Tree science routing` sent it to `b3f026e6`, a debris piece in Moho orbit that covered that moment, and the converter then skipped it as another recording's (`skippedCrossRecording=1`). The science stayed in the stock pool (`GUARDED DRAWDOWN`), but no ledger row holds it, so a rewind would lose it.
+- Seen: the commit of "Moho 2 - PL" booked 3 of its 4 transmissions. `temperatureScan@MohoInSpaceLow` (+23.4, capture UT 199309749.8) came 30 s after the surface row's end 199309719.5, which `TrimBoringTail` had moved earlier because the ship stood still. `Tree science routing` sent it to `b3f026e6`, a debris piece in Moho orbit that covered that moment, and the converter then skipped it as another recording's (`skippedCrossRecording=1`). The pool amount was not lost: the drawdown guard kept it and filed it as an untagged `StockPoolAdjustment` row (23.367). What was lost is the experiment: no `ScienceEarning` row names the subject or the flight, so after a rewind the same experiment would pay in full again, and a Re-Fly of that flight would not take the science back.
 - Fix: `ResolveTaggedScienceOwnerRecordingId` keeps the tag when the covering recording is another vessel's (both pids known and different). The re-route stays for the same vessel or an unknown pid: the stale capture it guards against belongs to a re-flown copy of the same vessel.
-- The 23.4 science of that save is not given back by this fix: the row was never written.
+- A save made before the fix keeps the adjustment row as it is; nothing turns it into a science row.
 
 ---
 
