@@ -65,6 +65,22 @@ namespace Parsek
         internal static int SteppedRateIndex(double remainingGameS, IList<float> rates, int ceilingIndex,
             int floorIndex, double holdRealS, double rampRealS, double tickRealS)
         {
+            return SteppedRateIndex(remainingGameS, rates, ceilingIndex, floorIndex, holdRealS, rampRealS, tickRealS,
+                double.PositiveInfinity);
+        }
+
+        /// <summary>
+        /// <see cref="SteppedRateIndex(double, IList{float}, int, int, double, double, double)"/> with
+        /// the hold only on rungs at or under <paramref name="holdMaxRate"/>: a rung above it eases
+        /// straight on into the next one, as stock's alarm clock steps its warp down (decompiled
+        /// <c>AlarmClockScenario.HandleWarpActions</c> / <c>WarpTransitionCalculator.UTTo1Times</c>:
+        /// one 1 s ease per rung, no dwell). Positive infinity holds every rung. A rung above the
+        /// threshold also budgets the ease's per-tick overshoot (half a physics tick of its rate
+        /// drop), which the hold absorbs on the other rungs.
+        /// </summary>
+        internal static int SteppedRateIndex(double remainingGameS, IList<float> rates, int ceilingIndex,
+            int floorIndex, double holdRealS, double rampRealS, double tickRealS, double holdMaxRate)
+        {
             if (rates == null || rates.Count == 0) return 0;
             int top = Math.Min(ceilingIndex, rates.Count - 1);
             if (top <= 0) return 0;
@@ -83,10 +99,17 @@ namespace Parsek
                 if (rate <= 0.0) continue;
                 // The step from this rung into the one below it.
                 below += (rate + lower) / 2.0 * ramp;
+                // A rung with no hold after its ease has nothing to absorb the ease's overshoot:
+                // stock sets the lerped rate once per physics tick and the tick then runs at it
+                // (decompiled TimeWarp.FixedUpdate), a left sum over a falling rate that covers
+                // half a tick of the rate drop more than the linear lerp.
+                if (rate > holdMaxRate && ramp > 0.0)
+                    below += (rate - lower) * DefaultTickRealS / 2.0;
                 if (remainingGameS - rate * tick < below) break;
                 best = k;
-                // Above the floor every rung holds before the next step.
-                below += rate * hold;
+                // Above the floor a rung holds before the next step, up to the hold's top rate.
+                if (rate <= holdMaxRate)
+                    below += rate * hold;
                 lower = rate;
             }
             return best;
@@ -112,6 +135,20 @@ namespace Parsek
             if (!(rung > 0.0) || double.IsNaN(liveRate))
                 return false;
             return Math.Abs(liveRate - rung) <= rung * SettledRateTolerance;
+        }
+
+        /// <summary>
+        /// Whether an eased step down into <paramref name="currentIndex"/> still runs: the live
+        /// rate is above the rung by more than <see cref="SettledRateTolerance"/> (stock lerps
+        /// from its previous target for 1 s, decompiled <c>TimeWarp.FixedUpdate</c>). The next
+        /// planned one-rung step waits for it, so every eased step starts from a settled rung.
+        /// </summary>
+        internal static bool IsEasingDownInto(int currentIndex, double liveRate, IList<float> rates)
+        {
+            if (rates == null || currentIndex < 0 || currentIndex >= rates.Count || double.IsNaN(liveRate))
+                return false;
+            double rung = rates[currentIndex];
+            return rung > 0.0 && liveRate > rung * (1.0 + SettledRateTolerance);
         }
 
         /// <summary>The live rate is settled on its rung within this fraction of the rung's rate.</summary>
