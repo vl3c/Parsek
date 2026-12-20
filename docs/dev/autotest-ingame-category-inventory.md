@@ -175,7 +175,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `OrbitSpawnClearance` | 4 | 2 | 0 | 0 | 2 | 4 | OSC-1-orbit-spawn-clearance-lko (ISOLATED, authored 2026-11-22 and LIVE-PROVEN the same day: first flight `2026-11-22_1141`, PASS attempt 1, 82 s, `total=4 passed=4 failed=0 skipped=0` - every cell ran and passed - pinned whole. PROMOTED to bucket **A** (A3) by that flight, on the promotion rule below). Category authored 2026-11-21 (todo SPAWN-ORBITAL-WALKBACK-NOT-WHERE-IT-SPAWNS / SPAWN-RESTING-ON-ROCK, and ABANDONED-STAGE-REPLAY). Four FLIGHT cells. One reads the single-point collision branch EX-2 reached until it moved to the widened `single-point-hold-wide` preset that day (an Orbiting one-point recording with no terminal orbit, ending under the active vessel, stays blocked with `VesselSpawned` false and never runs the orbit search; batchable). Two cover the orbit-route spawn clearance: a spawn on the active vessel's own orbit point moves along that orbit to a clear spot (batchable), and a spawn inside a live PotatoRoid is pushed out with the rock's velocity and a probe spawned there co-moves with it (isolated only: it spawns two vessels). The fourth (isolated only, abandoned-stage replay) checks the spawn gate's live lookup reads a vessel stock just destroyed as gone (`SpawnGateLiveLookup_AVesselJustDestroyedIsGone`). All four self-skip without the context they need (an unpacked active vessel with colliders; the two orbit cells an orbiting one). Its own category so no pinned `BATCH_COMPLETE` tally moves. | A |
 | `Optimizer` | 3 | 0 | 3 | 0 | 0 | 3 | LT-2-long-tail-spacecenter (MULTI, flown 2026-09-07, executes the whole category at SPACECENTER with zero skips. Its cells mutate the live store and skip whenever a committed recording is present, which is why that lane injects NOTHING. 2 -> 3 on 2026-09-22 (register item C2): `OnRailsBoundarySeam_SuppressesSplit_InGame`, the D3 `boundary-seam` cell; the re-pin's runs are in autotest-status.md) | A |
 | `PartEventFX` | 6 | 6 | 0 | 0 | 0 | 6 | LT-5-long-tail-playback-flight (MULTI, authored 2026-09-07 and LIVE-PROVEN the same day: first flight `2026-09-07_2037`, PASS attempt 1, 72 s wall, every verifier PASS or REPORT, both per-category lines matched verbatim. Predicted on the 2026-09-07 second census (scratch CEN-3, run `2026-09-07_2008`) at 1 of 6 - `LightInfosValid` - over the playing `part-showcase` corpus. The FIRST execution of any cell in this category anywhere; the five skips want an active ghost whose engine / chute / fairing / decoupler FX resolve at the batch UT, which the static showcase ghosts do not give, so this is a SLICE at 1 of 6: the promotion rule below does NOT fire on a green flight that drove only part of the category, and the bucket stays **B**) | B |
-| `PartEventFidelity` | 6 | 6 | 0 | 0 | 0 | 5 | H37 (sixth cell, wheel damage, added 2026-11-07 and not yet flown) | A |
+| `PartEventFidelity` | 7 | 7 | 0 | 0 | 0 | 7 | H37 (sixth cell, wheel damage, added 2026-11-07; seventh, the jetpack puff burst, added 2026-12-20 and not yet flown) | A |
 | `PartEventTiming` | 2 | 2 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips; its deployable cell asserted the retired pre-S2 snap on the census and is re-pinned to the shipped animated contract) | A |
 | `PartParity` | 2 | 0 | 0 | 0 | 2 | 2 | NOT DRIVEN (2026-11-21, P2 of the part ghost parity tool, `design-part-ghost-parity.md`; the second cell 2026-11-22, P6 S3). Two FLIGHT cells, `AllowBatchExecution = false` (it spawns and removes one-part vessels around the active vessel and skips unless that vessel is in a stable orbit): a Ctrl+Shift+T entry that resets `parsek-partparity/ingame/` and runs one sweep step over the eight controls plus the first five stock parts; `SweepStateAcceptanceSet` runs one `states=all` step per P6 acceptance part (`parsek-partparity/ingame-state-<n>/`, the nine orbit-state controls on the first). The lanes drive the same engine through the `PartParitySweep` seam verb, not `RunTests`, so no batch tally exists to pin | C |
 | `Periodicity` | 16 | 1 | 12 | 0 | 3 | 6 | M2 (14th cell, the re-aim eccentric loop windows, added 2026-12-18; 15th cell, the orbit-arrival turn on five Duna windows, added 2026-12-19; 16th cell, the landing turn on five Duna windows through the live resolver build, added 2026-12-20; the last two not yet flown; todos REAIM-ECCENTRIC-FIXED-VINF-SEARCH, REAIM-SOI-EDGE-ARRIVAL-JUMP, REAIM-LANDING-ARRIVAL-TURN) | B |
@@ -262,9 +262,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-20: **168 categories / 799 declarations**.
-Buckets **A 130 categories (473 declarations)**, **B 32 categories (313 declarations)**,
-**C 6 categories (13 declarations)**: on 2026-12-19 todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD added
+Totals, re-derived from the table on 2026-12-20: **168 categories / 800 declarations**.
+Buckets **A 130 categories (474 declarations)**, **B 32 categories (313 declarations)**,
+**C 6 categories (13 declarations)**: on 2026-12-20 todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE
+added `PartEventFidelity`'s seventh cell, FLIGHT (lane H37; A 473 -> 474 declarations), 799 ->
+800 declarations. Before it, on 2026-12-19 todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD added
 the FLIGHT category `CheckpointPlacement` 6 in **A** (lane CKP-1; A 129 -> 130 categories, 467 -> 473
 declarations), 167 -> 168 categories, 793 -> 799 declarations, landed after the next two. Before it, on 2026-12-20 the rewatch targeting and hover lock added
 `MissionRewatch`'s third and fourth cells, FLIGHT (no lane yet; C 11 -> 13 declarations), 791 -> 793
@@ -773,7 +775,7 @@ neither Breaking Ground robotics nor deployable prefabs whose clips separate sto
 from deploy; the 2026-08-11 flight measured `total=7 passed=7 failed=0 skipped=0` and
 disproved both, so that pin is whole too.
 
-`PartEventFidelity` (6 declarations since 2026-11-07, wired as `H37-part-event-fidelity`) is the live
+`PartEventFidelity` (7 declarations since 2026-12-20, wired as `H37-part-event-fidelity`) is the live
 half of P8, and it arrived with its driver on the same ground as the two above. Four
 of its cells cover the wave's new signals - a broken deployable's subtree hide plus
 its repair un-hide and loop-cycle re-show, the converter running loop's motion and

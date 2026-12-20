@@ -1926,9 +1926,44 @@ namespace Parsek
 
         /// <summary>
         /// S4: the puff's steady emission rate. A jetpack has no throttle a player can set, so
-        /// there is one rate rather than a power curve.
+        /// there is one rate rather than a power curve. Stock's kerbal jet emitters
+        /// (<c>fx_gasJet_*</c> on the <c>kerbalEVA</c> prefab, measured by lane H37's
+        /// <c>S4 stock kerbal FX</c> lines) each emit 150/s; a burst fires about two of them at
+        /// once, and the ghost has one cone, so it emits two jets' worth.
         /// </summary>
-        internal const float EvaJetpackPlumeEmissionRate = 45f;
+        internal const float EvaJetpackPlumeEmissionRate = 300f;
+
+        /// <summary>
+        /// Particles emitted at once on every thrust START edge (<c>ParticleSystem.Emit</c>), so a
+        /// burst of a frame or two, or one whose Started and Stopped land in the same frame at
+        /// warp, still shows one puff. Stock's own jetpack FXGroups latch on for the frame the
+        /// input is held (<c>KerbalEVA.updateJetpackEffects</c>, every Update), so a stock tap
+        /// shows too.
+        /// </summary>
+        internal const int EvaJetpackPuffBurstCount = 8;
+
+        /// <summary>Smallest start size of one puff particle, metres: stock's jet emitters
+        /// start at 0.08 to 0.1 m (lane H37, <c>S4 stock kerbal FX</c>).</summary>
+        internal const float EvaJetpackPlumeStartSizeMin = 0.08f;
+
+        /// <summary>Largest start size of one puff particle, metres (stock: 0.1).</summary>
+        internal const float EvaJetpackPlumeStartSizeMax = 0.1f;
+
+        /// <summary>Lifetime of one puff particle, seconds: stock's jet emitters live 0.2 s.</summary>
+        internal const float EvaJetpackPlumeLifetime = 0.2f;
+
+        /// <summary>
+        /// Start alpha of one puff particle. Parsek's own value: neither the decompiled
+        /// <c>KerbalEVA</c> / <c>FXGroup</c> code nor the H37 lines give stock's jet material or
+        /// colour, so this is not a stock match.
+        /// </summary>
+        internal const float EvaJetpackPlumeStartAlpha = 0.7f;
+
+        /// <summary>
+        /// Particle cap: the steady rate times the lifetime (60) plus a burst's worth of room,
+        /// rounded up.
+        /// </summary>
+        internal const int EvaJetpackPlumeMaxParticles = 80;
 
         /// <summary>Pure: the vessel name a replayed flag is planted under.</summary>
         internal static string FlagVesselNameOf(FlagEvent evt)

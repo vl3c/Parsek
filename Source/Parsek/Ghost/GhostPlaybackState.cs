@@ -182,6 +182,11 @@ namespace Parsek
         internal EvaJetpackPlumeInfo evaJetpackPlumeInfo;
         /// <summary>True once a plume build was attempted and failed, so it is never re-tried.</summary>
         internal bool evaJetpackPlumeUnavailable;
+        /// <summary>
+        /// Playback UT of the part-event walk that last emitted a jetpack puff burst, so many
+        /// thrust starts consumed in one walk puff once (GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst).
+        /// </summary>
+        internal double evaJetpackPuffBurstWalkUT = double.NaN;
         public Dictionary<uint, HeatGhostInfo> heatInfos;
         // Every heat info's nozzle glows, flat; null when the ghost has none.
         internal List<NozzleGlowInfo> nozzleGlows;
@@ -381,6 +386,7 @@ namespace Parsek
             // S4: same contract as launchDustInfo (DestroyEvaJetpackPlume).
             evaJetpackPlumeInfo = null;
             evaJetpackPlumeUnavailable = false;
+            evaJetpackPuffBurstWalkUT = double.NaN;
             evaJetpackDeployed = false;
             evaJetpackThrusting = false;
             evaRagdoll = false;

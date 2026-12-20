@@ -692,9 +692,9 @@ namespace Parsek
             state.partEventIndex = 0;
             state.loopPartMaskCursor = -1;
             var visualPolicy = HiddenPrimeVisualPolicy();
+            state.visualFxSuppressed = visualPolicy.suppressVisualFx;
             if (!visualPolicy.skipPartEvents)
                 ApplyPartStateForFrame(index, traj, state, ut, visualPolicy.allowTransientEffects);
-            state.visualFxSuppressed = visualPolicy.suppressVisualFx;
             if (visualPolicy.suppressVisualFx)
                 StopVisualFxForFrame(state, index);
             GhostPlaybackLogic.UpdateAudioAtmosphere(state);
@@ -712,6 +712,11 @@ namespace Parsek
         {
             state.audioPaused = ghostAudioPaused;
 
+            // Set before the part events, so a gate the walk reads (the jetpack puff burst) sees
+            // THIS frame's suppression, not the last frame's. Nothing else in the walk reads it.
+            bool priorVisualFxSuppressed = state.visualFxSuppressed;
+            state.visualFxSuppressed = suppressVisualFx;
+
             // P9 Y6: the water splash before the part events, so a part destroyed on its water
             // entry this frame splashes first (stock fires the splash before its crash check).
             UpdateGhostSplash(index, traj, state, ut, suppressVisualFx, allowTransientEffects);
@@ -722,9 +727,6 @@ namespace Parsek
                 ApplyLoopUnitPartMask(index, state);
                 // Flag events are applied earlier in RenderInRangeGhost, before zone check (#249).
             }
-
-            bool priorVisualFxSuppressed = state.visualFxSuppressed;
-            state.visualFxSuppressed = suppressVisualFx;
 
             if (suppressVisualFx)
             {
