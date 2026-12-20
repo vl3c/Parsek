@@ -453,8 +453,8 @@ namespace Parsek.Tests
             RouteOrchestrator.Tick(4210.0, env);           // locked clock, before its anchor
             SetStation(f, route, moved: true);
             RouteOrchestrator.Tick(4225.0, env);           // plain clock, before its first dock
-            RouteOrchestrator.Tick(8000.0, env);           // plain window 12: held
-            Assert.Equal(1, route.SkippedCycles);
+            RouteOrchestrator.Tick(8000.0, env);           // plain windows 0..12 owed (warp catch-up), each held
+            Assert.Equal(13, route.SkippedCycles);
             Assert.Single(RowsOf(route, RouteEventType.RouteHeld));
             Assert.Empty(DeliveryUTsOf(route));
 
@@ -473,7 +473,7 @@ namespace Parsek.Tests
             RouteOrchestrator.Tick(12551.0, env);          // window 4
             Assert.Equal(new[] { 8551.0, 12000.0, 12551.0 }, DeliveryUTsOf(route));
             Assert.Equal(3, route.CompletedCycles);
-            Assert.Equal(1, route.SkippedCycles);
+            Assert.Equal(13, route.SkippedCycles);
             Assert.Equal(3, deliveries);
             Assert.Equal(3, originDebits);
             Assert.Contains(logLines, l => l.Contains("Route cursor clock:")

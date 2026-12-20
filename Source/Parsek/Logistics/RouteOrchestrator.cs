@@ -26,9 +26,10 @@ namespace Parsek.Logistics
         internal const double WaitRetryIntervalSec = 30.0;
 
         /// <summary>
-        /// Cap on the number of catch-up cycles processed in a single tick when
-        /// the route is behind schedule (long unfocused warp). Prevents pathological
-        /// per-tick work explosions on resume.
+        /// Cap on the evaluator passes of the NON-LOOP legacy path in a single tick. Loop
+        /// routes no longer use it: the tick's run queue bounds their catch-up with
+        /// <see cref="CatchUpMaxWindowsPerTick"/> and a time budget, and carries the rest over
+        /// (plan-route-warp-catch-up.md 4.4).
         /// </summary>
         internal const int MaxCatchUpCyclesPerTick = 32;
 
@@ -627,7 +628,12 @@ namespace Parsek.Logistics
 
             var routes = RouteStore.CommittedRoutes;
             if (routes == null || routes.Count == 0)
+            {
+                // No route owes a window: a backlog or a time jump's raised budget left
+                // open by routes since deleted ends here.
+                CloseCatchUpBacklogWithNoRoutes(currentUT);
                 return;
+            }
 
             // Snapshot the route list to avoid mid-iteration mutation if AddRoute
             // fires (Apply* methods do not call AddRoute today, but the Logistics window's
@@ -660,6 +666,12 @@ namespace Parsek.Logistics
             int skipped = 0;
             int errored = 0;
 
+            // Warp catch-up (plan-route-warp-catch-up.md 4.3): every loop route is prepared
+            // once (status gate, unit, basis, seed) in tick order, then ONE queue flies the
+            // windows they owe across all of them in time order, so a run reads the state
+            // every earlier run of every route left. The non-loop legacy path keeps its own
+            // per-route catch-up.
+            int loopRuns = 0;
             for (int i = 0; i < snapshot.Length; i++)
             {
                 Route route = snapshot[i];
@@ -668,8 +680,19 @@ namespace Parsek.Logistics
 
                 try
                 {
-                    ProcessOneRoute(route, currentUT, env,
-                        ref dispatched, ref transitioned, ref skipped);
+                    if (route.IsLoopRoute)
+                    {
+                        LoopRouteRun run = RentLoopRouteRun(loopRuns);
+                        if (PrepareLoopRoute(route, currentUT, i, run, ref skipped))
+                            loopRuns++;
+                        else
+                            run.Clear();
+                    }
+                    else
+                    {
+                        ProcessOneRoute(route, currentUT, env,
+                            ref dispatched, ref transitioned, ref skipped);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -678,6 +701,9 @@ namespace Parsek.Logistics
                         $"Tick: route {ShortIdForLog(route)} threw {ex.GetType().Name}: {ex.Message}");
                 }
             }
+
+            RunLoopRouteQueue(loopRuns, currentUT, env,
+                ref dispatched, ref transitioned, ref skipped, ref errored);
 
             ParsekLog.VerboseRateLimitedComposed(Tag, TickSummaryLogKey,
                 () => $"Tick: ut={currentUT.ToString("R", IC)} " +
@@ -789,19 +815,16 @@ namespace Parsek.Logistics
             Route route, double currentUT, IRouteRuntimeEnvironment env,
             ref int dispatched, ref int transitioned, ref int skipped)
         {
-            // ============================================================
-            // Loop-route branch (plan Phase 4). Every v0 route is a loop-route
-            // (IsLoopRoute true whenever a backing-mission tree is set). The
-            // loop-clock crossing detector owns the dispatch phase, so a
-            // loop-route NEVER reaches the legacy Dispatch / InTransit /
-            // InTransitComplete state machine or the PendingDeliveryUT fire gate
-            // below. A confirmed crossing emits the FULL per-cycle transaction
-            // (origin debit + delivery) under one cycleId via EmitLoopCycle.
-            // ============================================================
+            // Every v0 route is a loop route (IsLoopRoute true whenever a backing-mission
+            // tree is set). Loop routes run through the tick's run queue (PrepareLoopRoute
+            // and RunLoopRouteQueue) and NEVER reach the legacy Dispatch / InTransit /
+            // InTransitComplete state machine or the PendingDeliveryUT fire gate below.
             if (route.IsLoopRoute)
             {
-                ProcessLoopRoute(route, currentUT, env,
-                    ref dispatched, ref transitioned, ref skipped);
+                ParsekLog.Warn(Tag,
+                    $"ProcessOneRoute: loop route {ShortIdForLog(route)} reached the legacy path - " +
+                    "skipped (loop routes run through the tick's run queue)");
+                skipped++;
                 return;
             }
 
@@ -890,7 +913,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Test seam for the route's backing-mission <see cref="GhostPlaybackLogic.LoopUnit"/>.
-        /// Production leaves this null and <see cref="ProcessLoopRoute"/> builds
+        /// Production leaves this null and <see cref="PrepareLoopRoute"/> builds
         /// the unit from live KSP state (<see cref="RecordingStore"/> + the LOCKED
         /// <c>MissionLoopUnitBuilder.TryBuildLoopUnitForSelection</c> entry point,
         /// behind the M-MIS-11 signature-gated per-route cache); xUnit assigns a

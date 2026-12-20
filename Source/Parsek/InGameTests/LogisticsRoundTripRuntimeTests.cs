@@ -20,7 +20,7 @@ namespace Parsek.InGameTests
     /// bypass, the gate-ordered-last rule, and the codec sparse round-trip; these
     /// tests pin the part only live KSP can exercise: the chain constraint driving
     /// the REAL production <see cref="RouteOrchestrator.Tick(double)"/> ->
-    /// <see cref="RouteOrchestrator.ProcessLoopRoute"/> -> <c>EmitLoopCycle</c> ->
+    /// <c>RouteOrchestrator.Tick</c>'s run queue -> <c>EmitLoopCycle</c> ->
     /// <c>ApplyDelivery</c> path against a LIVE delivery endpoint vessel, the
     /// dispatch-time alternation advance (<c>AdvancePartnerAlternationOnDispatch</c>)
     /// + the <see cref="RouteStore.TryGetRoute"/> partner resolution, and a real
@@ -103,7 +103,7 @@ namespace Parsek.InGameTests
             AllowBatchExecution = false,
             RestoreBatchFlightBaselineAfterExecution = true,
             BatchSkipReason = IsolatedOnlyBatchSkipReason,
-            Description = "Round-trip linking (5.4): two linked one-way DELIVERY routes A (dock phase 1300) and B (dock phase 1700, linked to A) with DIFFERENT recorded dock phases alternate across SEPARATE ticks through the production RouteOrchestrator.Tick -> ProcessLoopRoute -> EmitLoopCycle path. Tick 1 (UT 1300) reaches ONLY A's dock: A (the seed) dispatches + completes its cycle (CompletedCycles 0->1) while B is NOT due (its dock phase is not reached) and, at the evaluator level, B would HOLD WaitingForPartner naming A. Tick 2 (UT 1700) reaches B's dock: B becomes eligible (A completed a cycle), dispatches + completes, and consumes A's cycle (LastConsumedPartnerCycle -> 1). At most one of the pair advances per tick (the one-transport-in-flight guarantee). Asserts CompletedCycles progression + the WaitingForPartner hold; this is the REAL cross-tick alternation, not a same-tick co-dispatch artifact")]
+            Description = "Round-trip linking (5.4): two linked one-way DELIVERY routes A (dock phase 1300) and B (dock phase 1700, linked to A) with DIFFERENT recorded dock phases alternate across SEPARATE ticks through the production RouteOrchestrator.Tick -> the loop-route run queue -> EmitLoopCycle path. Tick 1 (UT 1300) reaches ONLY A's dock: A (the seed) dispatches + completes its cycle (CompletedCycles 0->1) while B is NOT due (its dock phase is not reached) and, at the evaluator level, B would HOLD WaitingForPartner naming A. Tick 2 (UT 1700) reaches B's dock: B becomes eligible (A completed a cycle), dispatches + completes, and consumes A's cycle (LastConsumedPartnerCycle -> 1). At most one of the pair advances per tick (the one-transport-in-flight guarantee). Asserts CompletedCycles progression + the WaitingForPartner hold; this is the REAL cross-tick alternation, not a same-tick co-dispatch artifact")]
         public IEnumerator RoundTrip_StaggeredDocks_AlternatesAcrossTicks()
         {
             IEnumerator unpackWait = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
@@ -668,7 +668,7 @@ namespace Parsek.InGameTests
         /// CostManifest) delivering <paramref name="deliveryAmount"/> LiquidFuel
         /// onto <paramref name="endpoint"/> at its recorded dock phase
         /// <paramref name="dockUT"/>, linked to <paramref name="linkedRouteId"/>.
-        /// Single-stop, so it fires through the scalar ProcessLoopRoute ->
+        /// Single-stop, so it fires through the scalar the loop-route run queue ->
         /// EmitLoopCycle -> ApplyDelivery path (the same path the C1 xUnit suite
         /// drives), where AdvancePartnerAlternationOnDispatch runs on a genuine
         /// fire. Harvest origin isolates the chain constraint from funds /

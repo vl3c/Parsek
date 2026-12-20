@@ -322,41 +322,35 @@ namespace Parsek.Tests
             return new Landing { Loaded = u, TouchdownUT = td };
         }
 
-        // catches: a landing the arrival hold refuses (a destination cut the trim cannot re-time)
-        // keeping the doubled cadence the reserve gave it: it would fly every second window, lose
-        // its pad alignment and still land off the spot. The reserve is undone once the final hold
-        // is not applied, so the unit is today's: pad-aligned on the synodic cadence, no launch
-        // hold, the same clock the plain Moho landing carries as its unreserved one.
+        // catches: the capture ellipse then a one-revolution lower orbit losing its every-second-
+        // window reserve. The plain hold refuses its destination cut; the whole-loiter retry
+        // (REAIM-LANDING-HOLD-EVERY-LANDING) then holds it with the destination loiter kept whole,
+        // so the hold applies, the reserve stays (the room rule counts the loiter whole too) and
+        // the undo does not fire. The undo itself is pinned by UndoReserve_RestoresTodaysUnit.
         [Fact]
-        public void Moho_LandingWithNoHold_KeepsTodaysCadence()
+        public void Moho_EllipseThenLowOrbit_TakesWholeLoiterHold_AndKeepsTheReserve()
         {
             Landing plain = BuildLanding("moho-orbit-recorded");
             double baseCadence = plain.Unit.UnreservedCadenceSeconds;
-            double baseAnchor = plain.Unit.UnreservedPhaseAnchorUT;
 
             MissionLoopUnitBuilder.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RecordingStore.SuppressLogging = true;
             Landing l = BuildLandingAfterEllipseThenLowOrbit("moho-orbit-recorded");
             GhostPlaybackLogic.LoopUnit unit = l.Unit;
-            output.WriteLine("no-hold cadence=" + unit.CadenceSeconds.ToString("R", IC)
+            output.WriteLine("whole-loiter cadence=" + unit.CadenceSeconds.ToString("R", IC)
                 + " base=" + baseCadence.ToString("R", IC)
                 + " hold=" + unit.ArrivalHoldSeconds.ToString("R", IC)
                 + " cuts=" + (unit.LoiterCuts?.Count ?? 0).ToString(IC));
 
-            Assert.False(unit.ArrivalHoldSeconds > 0.0, "the arrival hold refuses this landing");
-            Assert.True(unit.LoiterCuts != null
+            Assert.True(unit.ArrivalHoldSeconds > 0.0, "the whole-loiter retry holds this landing");
+            Assert.False(unit.LoiterCuts != null
                 && unit.LoiterCuts.Any(c => c.EndUT > l.Loaded.Plan.RecordedArrivalUT),
-                "the capture ellipse keeps its destination cut");
-            Assert.False(unit.IsCadenceReserved, "reserved with no hold to make room for");
-            Assert.True(double.IsNaN(unit.UnreservedCadenceSeconds));
-            Assert.True(double.IsNaN(unit.UnreservedPhaseAnchorUT));
-            Assert.Equal(baseCadence, unit.CadenceSeconds);
-            Assert.Equal(baseCadence, l.Loaded.Schedule.CadenceSeconds);
-            Assert.Equal(baseAnchor, unit.PhaseAnchorUT);
-            Assert.False(unit.LaunchHoldEngaged, "today's unit is pad-aligned, no launch hold");
-            Assert.Contains(logLines, x => x.Contains("[Reaim]")
-                && x.Contains("landing cadence reserve UNDONE") && x.Contains("reason=no-arrival-hold"));
+                "the destination loiter is kept whole");
+            Assert.True(unit.IsCadenceReserved, "the reserve stays: the hold applies");
+            Assert.Equal(baseCadence, unit.UnreservedCadenceSeconds);
+            Assert.True(unit.CadenceSeconds > baseCadence * 1.5, "flies every k-th window, k >= 2");
+            Assert.DoesNotContain(logLines, x => x.Contains("landing cadence reserve UNDONE"));
         }
 
         // catches: the undo leaving any reserved value behind: the reserved cadence or anchor, the

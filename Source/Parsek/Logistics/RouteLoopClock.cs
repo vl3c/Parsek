@@ -643,7 +643,9 @@ namespace Parsek.Logistics
         /// (<see cref="GhostPlaybackLogic.LoopUnit.LoiterCuts"/>) is a future
         /// inter-body / re-aim loop whose dock UTs are non-uniform; v0 same-body
         /// routes carry null for both (see the class remarks). Returns <c>false</c>
-        /// for those rather than approximating with the uniform formula.</para>
+        /// for those rather than approximating with the uniform formula. A unit with
+        /// a hold or launch-alignment argument (<see cref="CarriesHoldArgs"/>) counts down to
+        /// its window's drawn instant (<see cref="TryComputeSecondsToNextDockInstant"/>).</para>
         ///
         /// <para>Pure: no logging (the orchestrator-side accessor owns the
         /// rate-limited per-route summary, mirroring
@@ -692,6 +694,13 @@ namespace Parsek.Logistics
             if (span <= 0.0)
                 return false;
 
+            // A hold or launch-alignment argument moves the dock off the uniform arithmetic
+            // (an arrival hold before the dock delays it by the hold): count down to the
+            // window's instant on the drawn clock instead, the one the run queue fires at.
+            if (CarriesHoldArgs(unit))
+                return TryComputeSecondsToNextDockInstant(
+                    unit, nowUT, recordedDockUT, lastObservedLoopCycleIndex, out seconds);
+
             // SAME cadence clamp as TryComputeSpanLoopUT (edge 14): the span clock
             // clamps the cadence to MinCycleDuration internally, so the dock-UT
             // spacing must use the identical clamped value or the countdown drifts.
@@ -728,6 +737,51 @@ namespace Parsek.Logistics
                 nextDockUT += cadence;
 
             seconds = nextDockUT - nowUT;
+            return true;
+        }
+
+        /// <summary>Most doublings of the countdown's forward bracket (cadence x 2^20).</summary>
+        internal const int CountdownBracketMaxDoublings = 20;
+
+        /// <summary>
+        /// The countdown on a unit whose dock instant is not the uniform arithmetic (a hold or
+        /// launch-alignment argument): the next cycle after both the clock's current dock cycle
+        /// and <paramref name="lastObservedLoopCycleIndex"/>, its instant found by bisection
+        /// (<see cref="TryBisectDockInstant"/>) over a forward bracket from
+        /// <paramref name="nowUT"/> that doubles from one cadence until the clock has reached
+        /// that cycle. The same instant the run queue fires the window at. Pure.
+        /// </summary>
+        internal static bool TryComputeSecondsToNextDockInstant(
+            GhostPlaybackLogic.LoopUnit unit,
+            double nowUT,
+            double recordedDockUT,
+            long lastObservedLoopCycleIndex,
+            out double seconds)
+        {
+            seconds = 0.0;
+            if (!IsDockUTInSpan(unit, recordedDockUT))
+                return false;
+            long atNow = DockCycleIndexAt(unit, recordedDockUT, nowUT);
+            long cycle = Math.Max(atNow + 1, Math.Max(lastObservedLoopCycleIndex + 1, 0L));
+            double step = Math.Max(unit.CadenceSeconds, LoopTiming.MinCycleDuration);
+            if (!(step > 0.0) || double.IsInfinity(step))
+                return false;
+            double lo = nowUT;
+            double hi = nowUT + step;
+            int doublings = 0;
+            while (DockCycleIndexAt(unit, recordedDockUT, hi) < cycle)
+            {
+                if (++doublings > CountdownBracketMaxDoublings)
+                    return false;
+                lo = hi;
+                step *= 2.0;
+                hi = nowUT + step;
+            }
+            if (!TryBisectDockInstant(unit, recordedDockUT, cycle, lo, hi, out double instant, out _))
+                return false;
+            if (!(instant > nowUT))
+                return false;
+            seconds = instant - nowUT;
             return true;
         }
 
@@ -989,39 +1043,6 @@ namespace Parsek.Logistics
             if (m < 0)
                 m += nResidual;
             return m == 0;
-        }
-
-        /// <summary>
-        /// Sentinel returned by <see cref="ComputeHighestDeliverableWindow"/>
-        /// when no deliverable window lies in the owed range.
-        /// </summary>
-        internal const long NoDeliverableWindow = long.MinValue;
-
-        /// <summary>
-        /// (M5 D5) The warp rule under the residual modulo: the HIGHEST
-        /// deliverable window index in <c>(lastObserved, dockCycleIndex]</c>, or
-        /// <see cref="NoDeliverableWindow"/> when none is. The caller fires ONCE
-        /// for the returned window and snaps its marker to
-        /// <paramref name="dockCycleIndex"/> either way (never replaying skipped
-        /// cycles), so a warp tick that jumps K&gt;1 windows keeps the existing
-        /// fire-once-snap-forward semantics and the modulo can never pick a
-        /// non-deliverable window. An UNSET anchor (&lt; 0) makes the newest
-        /// window (<paramref name="dockCycleIndex"/>) deliverable (D3 anchor
-        /// adoption at the caller). Pure: no logging.
-        /// </summary>
-        internal static long ComputeHighestDeliverableWindow(
-            long lastObserved, long dockCycleIndex, long anchor, int nResidual)
-        {
-            if (dockCycleIndex <= lastObserved)
-                return NoDeliverableWindow; // nothing owed at all
-            if (nResidual <= 1 || anchor < 0)
-                return dockCycleIndex; // modulo off / every window / adoption
-            // Highest w <= dockCycleIndex with w ≡ anchor (mod nResidual).
-            long m = (dockCycleIndex - anchor) % nResidual;
-            if (m < 0)
-                m += nResidual;
-            long w = dockCycleIndex - m;
-            return w > lastObserved ? w : NoDeliverableWindow;
         }
 
         /// <summary>
