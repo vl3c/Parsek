@@ -720,7 +720,10 @@ namespace Parsek
                 transferMemberSegments,
                 reaimMemberKeys,
                 unreservedCadenceSeconds,
-                unreservedPhaseAnchorUT);
+                unreservedPhaseAnchorUT,
+                // No arrival turn yet (W1 landings PR C): every clock reader forwards the unit's
+                // source, and a null source keeps every hold, launch advance and countdown as it was.
+                arrivalTurnSource: null);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,

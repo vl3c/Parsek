@@ -188,7 +188,8 @@ namespace Parsek
                 IReadOnlyList<OrbitSegment> transferMemberSegments = null,
                 IReadOnlyDictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys = null,
                 double unreservedCadenceSeconds = double.NaN,
-                double unreservedPhaseAnchorUT = double.NaN)
+                double unreservedPhaseAnchorUT = double.NaN,
+                ArrivalTurnSource arrivalTurnSource = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -230,7 +231,16 @@ namespace Parsek
                 this.reaimMemberKeys = reaimMemberKeys;
                 UnreservedCadenceSeconds = unreservedCadenceSeconds;
                 UnreservedPhaseAnchorUT = unreservedPhaseAnchorUT;
+                ArrivalTurnSource = arrivalTurnSource;
             }
+
+            /// <summary>
+            /// The per-window arrival turn source (W1 landings PR C): the one object every clock
+            /// reader of this unit asks for psi_N, so the hold each reader adds
+            /// (<see cref="ApplyArrivalTurnToHold"/>) is the same. Null on every unit today (no
+            /// turn, every clock byte-identical); never persisted.
+            /// </summary>
+            internal ArrivalTurnSource ArrivalTurnSource { get; }
 
             /// <summary>
             /// The cadence this unit would run without the landing room reserve (W1 landings PR M,
@@ -919,7 +929,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
                 out bool launchesBeforeAnchor, unit.ArrivalHoldAtUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             return launchesBeforeAnchor ? unit.PhaseAnchorUT - advance : unit.PhaseAnchorUT;
         }
 
@@ -1081,6 +1091,7 @@ namespace Parsek
             double phaseAnchorUT, double spanStartUT, IReadOnlyList<LoopCut> loiterCuts,
             double arrivalHoldAtUT,
             double jointSecondaryPeriod, double jointSecondaryTolerance, int jointMaxWholeHoldPeriods,
+            ArrivalTurnSource arrivalTurnSource,
             out bool jointValid)
         {
             jointValid = !double.IsNaN(jointSecondaryPeriod)
@@ -1088,8 +1099,13 @@ namespace Parsek
                 && jointSecondaryPeriod > 0.0
                 && jointMaxWholeHoldPeriods > 0
                 && !double.IsNaN(arrivalHoldAtUT);
+            // The window's arrival turn (W1 landings PR C) lengthens the single-period rotation hold
+            // only: W'_N = (W_N + psi_N / 360 * T_rot) mod T_rot. A joint hold aligns a station period,
+            // which a turned landing never carries, so the joint dispatch below reads no turn.
             if (!jointValid)
-                return ComputePerLoopArrivalHoldSeconds(w0, cycleIndex, cadence, alignPeriod);
+                return ApplyArrivalTurnToHold(
+                    ComputePerLoopArrivalHoldSeconds(w0, cycleIndex, cadence, alignPeriod),
+                    arrivalTurnSource, cycleIndex, alignPeriod);
 
             double entryOffset0 = phaseAnchorUT
                 + (CompressSpanUT(arrivalHoldAtUT, loiterCuts) - spanStartUT) - arrivalHoldAtUT;
@@ -1228,7 +1244,8 @@ namespace Parsek
             double arrivalHoldAtUT = double.NaN,
             double arrivalJointSecondaryPeriod = double.NaN,
             double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0)
+            int arrivalJointMaxWholeHoldPeriods = 0,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             double delta = ComputePerLoopLaunchAdvanceSeconds(
                 phaseAnchorUT, spanStartUT, win, cadence, launchBodyRotationPeriod);
@@ -1249,7 +1266,7 @@ namespace Parsek
                     w, win - 1, cadence, arrivalAlignPeriod,
                     phaseAnchorUT, spanStartUT, loiterCuts, arrivalHoldAtUT,
                     arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                    arrivalJointMaxWholeHoldPeriods, out _);
+                    arrivalJointMaxWholeHoldPeriods, arrivalTurnSource, out _);
             }
             if (w > 0.0 && compressedSpan + w > cadence)
                 w = Math.Max(0.0, cadence - compressedSpan);
@@ -1291,7 +1308,8 @@ namespace Parsek
             double arrivalHoldAtUT = double.NaN,
             double arrivalJointSecondaryPeriod = double.NaN,
             double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0)
+            int arrivalJointMaxWholeHoldPeriods = 0,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             double rawDelta = ComputePerLoopLaunchAdvanceSeconds(
                 phaseAnchorUT, spanStartUT, win, cadence, launchBodyRotationPeriod);
@@ -1302,7 +1320,7 @@ namespace Parsek
                 phaseAnchorUT, spanStartUT, spanEndUT, cadence, win,
                 launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalAlignPeriod,
                 arrivalHoldAtUT, arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods);
+                arrivalJointMaxWholeHoldPeriods, arrivalTurnSource);
 
             // Boundary overlap engages ONLY when the cap actually bites (the residual-seam loops): then use the
             // full raw delta so the launch realigns; otherwise the value equals the capped advance (byte-identical
@@ -1336,14 +1354,15 @@ namespace Parsek
             double arrivalHoldAtUT = double.NaN,
             double arrivalJointSecondaryPeriod = double.NaN,
             double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0)
+            int arrivalJointMaxWholeHoldPeriods = 0,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             launchesBeforeAnchor = false;
             double advance = ComputeBoundaryOverlapAdvanceSeconds(
                 phaseAnchorUT, spanStartUT, spanEndUT, cadence, 0,
                 launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalAlignPeriod,
                 arrivalHoldAtUT, arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods);
+                arrivalJointMaxWholeHoldPeriods, arrivalTurnSource);
             if (!(advance > 0.0))
                 return 0.0;
             double room = phaseAnchorUT - spanEndUT;
@@ -1506,7 +1525,8 @@ namespace Parsek
             double soiExitAtUT = double.NaN,
             double arrivalJointSecondaryPeriod = double.NaN,
             double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0)
+            int arrivalJointMaxWholeHoldPeriods = 0,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             // PRIMARY-ONLY wrapper (docs/dev/plan-launch-boundary-overlap.md 2.1): returns only the continuing
             // instance N (the long-lived through-line the camera follows). The OPTIONAL boundary-overlap secondary
@@ -1519,7 +1539,7 @@ namespace Parsek
                 currentUT, phaseAnchorUT, spanStartUT, spanEndUT, cadenceSeconds,
                 schedule, loiterCuts, arrivalHoldSeconds, arrivalHoldAtUT, arrivalHoldAlignPeriod,
                 launchBodyRotationPeriod, launchHoldEngaged, soiExitAtUT,
-                arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance, arrivalJointMaxWholeHoldPeriods);
+                arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance, arrivalJointMaxWholeHoldPeriods, arrivalTurnSource);
             loopUT = frame.LoopUT;
             cycleIndex = frame.CycleIndex;
             isInInterCycleTail = frame.IsInInterCycleTail;
@@ -1556,7 +1576,8 @@ namespace Parsek
             double soiExitAtUT = double.NaN,
             double arrivalJointSecondaryPeriod = double.NaN,
             double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0)
+            int arrivalJointMaxWholeHoldPeriods = 0,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             double loopUT = spanStartUT;
             long cycleIndex = 0;
@@ -1591,7 +1612,7 @@ namespace Parsek
                     phaseAnchorUT, spanStartUT, spanEndUT, cycleDuration,
                     launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalHoldAlignPeriod,
                     out firstLaunchesBeforeAnchor, arrivalHoldAtUT, arrivalJointSecondaryPeriod,
-                    arrivalJointSecondaryTolerance, arrivalJointMaxWholeHoldPeriods)
+                    arrivalJointSecondaryTolerance, arrivalJointMaxWholeHoldPeriods, arrivalTurnSource)
                 : 0.0;
             if (currentUT < phaseAnchorUT
                 && !(firstLaunchesBeforeAnchor && currentUT >= phaseAnchorUT - firstLaunchAdvance))
@@ -1638,7 +1659,7 @@ namespace Parsek
                 launchHoldEngaged, phaseAnchorUT, spanStartUT, spanEndUT, cycleDuration, cycleIndex,
                 launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalHoldAlignPeriod,
                 arrivalHoldAtUT, arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods, out rawLaunchAdvance, out cappedLaunchAdvance);
+                arrivalJointMaxWholeHoldPeriods, out rawLaunchAdvance, out cappedLaunchAdvance, arrivalTurnSource);
             // Instance 0 borrows from before the anchor, not from a previous cycle: its advance is the floored
             // first-instance advance, the same value its pre-anchor launch used, so the anchor is continuous.
             bool firstInstanceFloored = false;
@@ -1658,7 +1679,7 @@ namespace Parsek
                 span, cycleDuration, cycleIndex, phaseAnchorUT, spanStartUT, loiterCuts,
                 arrivalHoldSeconds, arrivalHoldAtUT, arrivalHoldAlignPeriod,
                 arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance, arrivalJointMaxWholeHoldPeriods,
-                out compressedSpan, out hold);
+                out compressedSpan, out hold, arrivalTurnSource);
 
             // The SOI-exit repay boundary in compressed-span phase (from spanStart): where the delta_N coast
             // hold is inserted so the SOI-exit-and-onward timeline returns to baseline. Mirrors how the arrival
@@ -1679,7 +1700,7 @@ namespace Parsek
                 launchHoldEngaged, phaseAnchorUT, spanStartUT, spanEndUT, cycleDuration, cycleIndex + 1,
                 launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalHoldAlignPeriod,
                 arrivalHoldAtUT, arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods, out rawAdvNext, out cappedAdvNext);
+                arrivalJointMaxWholeHoldPeriods, out rawAdvNext, out cappedAdvNext, arrivalTurnSource);
             // Whether the boundary overlap ENGAGES for the next instance N+1 (the cap bit for it -> full raw delta).
             // The secondary is emitted ONLY when this is true (the residual-seam loops); on already-aligned loops
             // advNext == cappedAdvNext so this is false and there is NO secondary (byte-identical to today).
@@ -1758,7 +1779,8 @@ namespace Parsek
                     rawLaunchAdvance, cappedLaunchAdvance, effectiveLaunchAdvance, boundaryOverlapEngagedA,
                     rawAdvNext, cappedAdvNext, advNext, boundaryOverlapEngagedNext,
                     hasSecondary, secondaryLoopUT, secondaryCycleIndex,
-                    firstInstanceFloored: firstInstanceFloored && cycleIndex == 0);
+                    firstInstanceFloored: firstInstanceFloored && cycleIndex == 0,
+                    arrivalTurnSource: arrivalTurnSource);
 
             double holdPhasePos = hold > 0.0 ? CompressSpanUT(arrivalHoldAtUT, loiterCuts) - spanStartUT : double.NaN;
             double effectiveSpan = compressedSpan + effectiveLaunchAdvance + hold;
@@ -1822,7 +1844,8 @@ namespace Parsek
             double arrivalJointSecondaryTolerance,
             int arrivalJointMaxWholeHoldPeriods,
             out double rawAdvance,
-            out double cappedAdvance)
+            out double cappedAdvance,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             rawAdvance = launchHoldEngaged
                 ? ComputePerLoopLaunchAdvanceSeconds(phaseAnchorUT, spanStartUT, window, cycleDuration, launchBodyRotationPeriod)
@@ -1832,14 +1855,14 @@ namespace Parsek
                     phaseAnchorUT, spanStartUT, spanEndUT, cycleDuration, window,
                     launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalHoldAlignPeriod,
                     arrivalHoldAtUT, arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                    arrivalJointMaxWholeHoldPeriods)
+                    arrivalJointMaxWholeHoldPeriods, arrivalTurnSource)
                 : 0.0;
             return launchHoldEngaged
                 ? ComputeBoundaryOverlapAdvanceSeconds(
                     phaseAnchorUT, spanStartUT, spanEndUT, cycleDuration, window,
                     launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalHoldAlignPeriod,
                     arrivalHoldAtUT, arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                    arrivalJointMaxWholeHoldPeriods)
+                    arrivalJointMaxWholeHoldPeriods, arrivalTurnSource)
                 : 0.0;
         }
 
@@ -1862,7 +1885,8 @@ namespace Parsek
             double arrivalJointSecondaryTolerance,
             int arrivalJointMaxWholeHoldPeriods,
             out double compressedSpan,
-            out double hold)
+            out double hold,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             // Loiter compression (docs/dev/plans/reaim-loiter-compression.md section 5): when a re-aim unit
             // carries whole-period loiter cuts, the loop's ACTIVE duration is the COMPRESSED span
@@ -1896,7 +1920,7 @@ namespace Parsek
                     hold, cycleIndex, cycleDuration, arrivalHoldAlignPeriod,
                     phaseAnchorUT, spanStartUT, loiterCuts, arrivalHoldAtUT,
                     arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                    arrivalJointMaxWholeHoldPeriods);
+                    arrivalJointMaxWholeHoldPeriods, arrivalTurnSource);
             // Defense-in-depth: never let the holds push the active span past the cadence (a mid-span cycle
             // wrap would silently truncate the in-SOI replay). No current caller can trip this for the common
             // re-aim case (the SOI-exit repay nets to zero with the earlier launch, so the SOI-exit-and-onward
@@ -1956,7 +1980,8 @@ namespace Parsek
             bool hasSecondary,
             double secondaryLoopUT,
             long secondaryCycleIndex,
-            bool firstInstanceFloored = false)
+            bool firstInstanceFloored = false,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             double tSid = Math.Abs(launchBodyRotationPeriod);
             if (!double.IsNaN(tSid) && !double.IsInfinity(tSid) && tSid > 0.0)
@@ -1976,9 +2001,13 @@ namespace Parsek
                 {
                     // Diagnostic slack only; the single-period value is a lower bound on the joint
                     // hold, so a joint unit's reported slack may read slightly high here. The
-                    // authoritative clamp above already used the real (joint) hold.
+                    // authoritative clamp above already used the real (joint) hold. It reads the same
+                    // resolved single-period hold the clock does, the window's arrival turn included.
                     double wPrev = (arrivalHoldSeconds > 0.0 && !double.IsInfinity(arrivalHoldSeconds))
-                        ? ComputePerLoopArrivalHoldSeconds(arrivalHoldSeconds, cycleIndex - 1, cycleDuration, arrivalHoldAlignPeriod)
+                        ? ResolvePerLoopArrivalHold(
+                            arrivalHoldSeconds, cycleIndex - 1, cycleDuration, arrivalHoldAlignPeriod,
+                            phaseAnchorUT, spanStartUT, null, double.NaN,
+                            double.NaN, double.NaN, 0, arrivalTurnSource, out _)
                         : 0.0;
                     if (wPrev > 0.0 && compressedSpan + wPrev > cycleDuration)
                         wPrev = Math.Max(0.0, cycleDuration - compressedSpan);
@@ -2311,7 +2340,8 @@ namespace Parsek
             double arrivalHoldAtUT,
             double arrivalJointSecondaryPeriod,
             double arrivalJointSecondaryTolerance,
-            int arrivalJointMaxWholeHoldPeriods)
+            int arrivalJointMaxWholeHoldPeriods,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             double w0 = hold;
             // JOINT dispatch (D8 landing+station, post-M4c SolveArrivalWindow wiring): a unit
@@ -2325,7 +2355,7 @@ namespace Parsek
                 w0, cycleIndex, cycleDuration, arrivalHoldAlignPeriod,
                 phaseAnchorUT, spanStartUT, loiterCuts, arrivalHoldAtUT,
                 arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods, out bool jointValid);
+                arrivalJointMaxWholeHoldPeriods, arrivalTurnSource, out bool jointValid);
             if (jointValid)
             {
                 // Never silent: the defensive bounded-best fallback (build gate guarantees a hit,
@@ -2614,7 +2644,8 @@ namespace Parsek
             double soiExitAtUT = double.NaN,
             double arrivalJointSecondaryPeriod = double.NaN,
             double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0)
+            int arrivalJointMaxWholeHoldPeriods = 0,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             spanLoopUT = spanStartUT;
             unitCycle = 0;
@@ -2626,7 +2657,7 @@ namespace Parsek
                     arrivalHoldSeconds, arrivalHoldAtUT, arrivalHoldAlignPeriod,
                     launchBodyRotationPeriod, launchHoldEngaged, soiExitAtUT,
                     arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                    arrivalJointMaxWholeHoldPeriods))
+                    arrivalJointMaxWholeHoldPeriods, arrivalTurnSource))
                 return UnitMemberRenderDecision.SpanClockUnresolved;
 
             // Inter-cycle tail (the "wait" between cycles when cadence > span): render nothing. Under the
@@ -2767,7 +2798,7 @@ namespace Parsek
                 unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds,
                 unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
 
             // A fall past the timing span is drawn through the wait between cycles and cut at the next
             // relaunch (one copy on this seam). Inert on a unit with no fall.
@@ -3129,7 +3160,7 @@ namespace Parsek
                 unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
                 unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
                 unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             if (decision == UnitMemberRenderDecision.SpanClockUnresolved)
                 return false; // the loop has not started this frame
 
@@ -3176,7 +3207,7 @@ namespace Parsek
                 unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
                 unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
                 unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             if (decision == UnitMemberRenderDecision.SpanClockUnresolved)
                 return false;
 
@@ -3298,7 +3329,7 @@ namespace Parsek
                 unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
                 unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
                 unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             if (decision == UnitMemberRenderDecision.SpanClockUnresolved)
                 return false; // the loop has not started this frame
 
@@ -3517,7 +3548,7 @@ namespace Parsek
                 unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
                 unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
                 unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             if (decision == UnitMemberRenderDecision.SpanClockUnresolved)
                 return false;
 
@@ -3556,7 +3587,7 @@ namespace Parsek
                 unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
                 unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
                 unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             if (decision == UnitMemberRenderDecision.SpanClockUnresolved)
                 return false;
 
@@ -3611,7 +3642,7 @@ namespace Parsek
                 unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
                 unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
                 unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             return decision != UnitMemberRenderDecision.SpanClockUnresolved;
         }
 
@@ -3645,7 +3676,7 @@ namespace Parsek
                 unit.RelaunchSchedule, unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
                 unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
                 unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             if (decision == UnitMemberRenderDecision.SpanClockUnresolved)
                 return false;
 
@@ -3727,7 +3758,8 @@ namespace Parsek
             double soiExitAtUT = double.NaN,
             double arrivalJointSecondaryPeriod = double.NaN,
             double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0)
+            int arrivalJointMaxWholeHoldPeriods = 0,
+            ArrivalTurnSource arrivalTurnSource = null)
         {
             secondaryLoopUT = spanStartUT;
             secondaryCycleIndex = 0;
@@ -3737,7 +3769,7 @@ namespace Parsek
                 schedule, loiterCuts, arrivalHoldSeconds, arrivalHoldAtUT, arrivalHoldAlignPeriod,
                 launchBodyRotationPeriod, launchHoldEngaged, soiExitAtUT,
                 arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods);
+                arrivalJointMaxWholeHoldPeriods, arrivalTurnSource);
 
             if (!frame.Resolved || !frame.HasSecondary)
                 return BoundaryOverlapSecondaryDecision.NoSecondary;
@@ -3806,7 +3838,7 @@ namespace Parsek
                 unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds,
                 unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
 
             if (secDecision == BoundaryOverlapSecondaryDecision.Render)
             {
@@ -4020,7 +4052,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
         }
 
         /// <summary>

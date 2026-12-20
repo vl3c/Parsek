@@ -210,7 +210,7 @@ namespace Parsek
                     unit.RecordedSoiExitUT,
                     unit.ArrivalJointSecondaryPeriodSeconds,
                     unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods))
+                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource))
             {
                 return false;
             }
@@ -336,7 +336,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
 
             // Cycle-wrap / camera-handoff diagnostics + watch retarget: the first member of the unit
             // to run this frame observes the unit-wide transition and acts once (rate-limited per
@@ -983,7 +983,7 @@ namespace Parsek
                     unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                     unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                     unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods);
+                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             }
             return boundarySecondaryDecision;
         }

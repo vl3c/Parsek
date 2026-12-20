@@ -277,8 +277,9 @@ namespace Parsek.Logistics
         /// from its backing-mission <paramref name="unit"/>. Pass-through to
         /// <see cref="GhostPlaybackLogic.TryComputeSpanLoopUT"/> threading EVERY
         /// optional argument the unit carries - the relaunch schedule, the loiter
-        /// cuts AND the nine hold / launch-alignment arguments the RENDER side
-        /// passes from the same <see cref="GhostPlaybackLogic.LoopUnit"/>.
+        /// cuts AND the ten hold / launch-alignment arguments (the arrival turn source
+        /// among them) the RENDER side passes from the same
+        /// <see cref="GhostPlaybackLogic.LoopUnit"/>.
         ///
         /// <para>ONE UNIT, ONE CLOCK, and that is the contract this method exists to
         /// hold. The span clock FREEZES <paramref name="loopUT"/> for the duration of
@@ -298,7 +299,7 @@ namespace Parsek.Logistics
         /// shared forwarding helper: the span clock's optional surface is hand-copied at
         /// four call sites (<c>GhostPlaybackEngine</c> twice, <c>ReaimPlaybackResolver</c>
         /// with a deliberate <c>schedule: null</c>, and this method), and the wiring
-        /// suite's own render call is a fifth hand-written replica - so a 12th optional
+        /// suite's own render call is a fifth hand-written replica - so a 13th optional
         /// left at its default HERE would default identically THERE and every equality
         /// would still pass. <c>RouteLoopClockHoldArgWiringTests</c>'
         /// <c>SpanClockOptionalArguments_AreExactlyTheForwardedSet</c> pins
@@ -335,7 +336,8 @@ namespace Parsek.Logistics
             // THE WHOLE OPTIONAL SURFACE, not a subset. Phase 6 threaded the relaunch
             // schedule + the loiter cuts; the nine hold / launch-alignment arguments
             // below kept their defaults and made this a second clock on any unit that
-            // carried one. All eleven now come from the unit, so this is the same call
+            // carried one. All twelve (the arrival turn source too) now come from the
+            // unit, so this is the same call
             // the render side makes. Consumed read-only.
             bool ok = GhostPlaybackLogic.TryComputeSpanLoopUT(
                 currentUT,
@@ -356,7 +358,8 @@ namespace Parsek.Logistics
                 soiExitAtUT: unit.RecordedSoiExitUT,
                 arrivalJointSecondaryPeriod: unit.ArrivalJointSecondaryPeriodSeconds,
                 arrivalJointSecondaryTolerance: unit.ArrivalJointSecondaryToleranceSeconds,
-                arrivalJointMaxWholeHoldPeriods: unit.ArrivalJointMaxWholeHoldPeriods);
+                arrivalJointMaxWholeHoldPeriods: unit.ArrivalJointMaxWholeHoldPeriods,
+                arrivalTurnSource: unit.ArrivalTurnSource);
             if (!ok || !unit.HasDescentTrigger)
                 return ok;
 
@@ -446,12 +449,15 @@ namespace Parsek.Logistics
                 || !double.IsNaN(unit.RecordedSoiExitUT)
                 || !double.IsNaN(unit.ArrivalJointSecondaryPeriodSeconds)
                 || !double.IsNaN(unit.ArrivalJointSecondaryToleranceSeconds)
-                || unit.ArrivalJointMaxWholeHoldPeriods != 0;
+                || unit.ArrivalJointMaxWholeHoldPeriods != 0
+                || unit.ArrivalTurnSource != null;
         }
 
         /// <summary>
-        /// The nine hold / launch-alignment arguments <see cref="TryGetRouteLoopState"/>
-        /// forwards, in the order the span clock declares them. Pure and
+        /// The ten hold / launch-alignment arguments <see cref="TryGetRouteLoopState"/>
+        /// forwards, in the order the span clock declares them. The arrival turn source is
+        /// described by its text token (member id and plan digest), never by reference, so a
+        /// rebuilt unit with the same source reads as no change. Pure and
         /// InvariantCulture (a unit test reads it), so an operator reading a KSP.log can
         /// see WHICH clock the delivery side ran without inferring it from the unit.
         /// </summary>
@@ -466,7 +472,8 @@ namespace Parsek.Logistics
                 + " arrivalJointSecondaryPeriod=" + unit.ArrivalJointSecondaryPeriodSeconds.ToString("R", IC)
                 + " arrivalJointSecondaryTolerance=" + unit.ArrivalJointSecondaryToleranceSeconds.ToString("R", IC)
                 + " arrivalJointMaxWholeHoldPeriods="
-                + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC);
+                + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC)
+                + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none");
         }
 
         /// <summary>

@@ -471,18 +471,30 @@ namespace Parsek.MapRender
                 foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit> kv in units.UnitsByOwner)
                 {
                     GhostPlaybackLogic.LoopUnit unit = kv.Value;
-                    GhostPlaybackLogic.SpanLoopFrame frame = GhostPlaybackLogic.ComputeSpanLoopFrame(
-                        ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                        unit.RelaunchSchedule, unit.LoiterCuts,
-                        unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                        unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                        unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                        unit.ArrivalJointMaxWholeHoldPeriods);
+                    GhostPlaybackLogic.SpanLoopFrame frame = ComputeUnitClockFrame(in unit, ut);
                     if (!frame.Resolved)
                         continue;
                     ObserveUnitFrame(unit.OwnerIndex, ut, in frame);
                 }
             }
+        }
+
+        /// <summary>
+        /// The span-loop frame the manifest samples for <paramref name="unit"/> at
+        /// <paramref name="ut"/>: the production clock with every optional argument off the unit,
+        /// the arrival turn source included, so the manifest records the clock the ghost is drawn
+        /// on. Pure.
+        /// </summary>
+        internal static GhostPlaybackLogic.SpanLoopFrame ComputeUnitClockFrame(
+            in GhostPlaybackLogic.LoopUnit unit, double ut)
+        {
+            return GhostPlaybackLogic.ComputeSpanLoopFrame(
+                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                unit.RelaunchSchedule, unit.LoiterCuts,
+                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
+                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
+                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
         }
 
         /// <summary>
