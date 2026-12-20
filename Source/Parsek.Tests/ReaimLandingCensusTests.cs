@@ -20,8 +20,9 @@ namespace Parsek.Tests
     /// (duna-one) passes Ike on the way in (moon-pass, today's look by owner ruling), duna-park
     /// departs from a solar parking orbit, the Duna-Ike, Eve-Gilly and Jool-moon lines end on a
     /// moon or in orbit and the interbody route ends docked (not-landing), and the stock Eve
-    /// landing copy (eve3-landing-stock) leaves debris in orbit at Eve
-    /// (debris-in-orbit-at-target). The stock Duna landing copy (duna3-landing-stock) builds
+    /// landing copy (eve3-landing-stock) drops two stages at Eve that this census load leaves
+    /// unlinked (debris-unlinked; with the optimizer's loop-sync links, as the game loads it,
+    /// both stages turn with the ship, see LandingTurnTests.DroppedStage). The stock Duna landing copy (duna3-landing-stock) builds
     /// no re-aimed unit, so it is not listed.
     /// The one committed direct-path trigger unit is the interbody route's dock to its Duna
     /// depot (5-revolution parking orbit, cut): no station hold applies (review F1, the dock
