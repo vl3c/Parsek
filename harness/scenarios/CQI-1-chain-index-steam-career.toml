@@ -38,9 +38,9 @@ id = "CQI-1-chain-index-steam-career"
 # (local fixture).
 # =====================================================================================
 tier = "operator"
-description = "Playback flags pass on the owner's Steam career (operator-local fixture steam-c1, steam-mirror; 539 recordings, 349 at split rule version 4): launch the Jumping Flea without recording, sit 150 s at 1x and warp an hour on the pad; every pass answers its chain queries from one index (Chain query index line, walkFallbacks=0) and no pass is slow."
+description = "LIVE-PROVEN 2026-12-20. Playback flags pass on the owner's Steam career (operator-local fixture steam-c1, steam-mirror; 539 recordings, 349 at split rule version 4): launch the Jumping Flea without recording, sit 150 s at 1x and warp an hour on the pad; every pass answers its chain queries from one index (Chain query index line, walkFallbacks=0) and no pass is slow."
 instanceProfile = "steam-mirror"
-tags = ["CQI-1", "playback", "performance", "chain", "career", "steam-mirror", "operator-local-fixture"]
+tags = ["CQI-1", "playback", "performance", "chain", "career", "steam-mirror", "operator-local-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/steam-c1"
