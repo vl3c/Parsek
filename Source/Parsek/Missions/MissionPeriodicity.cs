@@ -857,7 +857,8 @@ namespace Parsek
         // dominant period (malformed body data) that would otherwise generate astronomically many
         // launches. Far above any realistic within-tolerance launch count over a long game. On hit,
         // the resolver logs a rate-limited Warn and parks at the last cached launch (graceful, no
-        // crash, no unbounded CPU); realistic configs never approach it.
+        // crash, no unbounded CPU); realistic configs never approach it. The lone station grid
+        // (TryBuildLoneStationSchedule) caches no launch list and is not bound by it.
         internal const int MaxScheduleSteps = 8192;
 
         // Two periods within this relative tolerance are treated as equal (tidal-collapse): such
@@ -1571,6 +1572,11 @@ namespace Parsek
         /// first-play floor (max of the loop reference and spanEndUT); the first scheduled launch is at
         /// or after it. Pure apart from the degenerate-period Warn. See
         /// docs/dev/plans/zero-drift-reschedule.md sections 2/4.
+        /// <para><paramref name="loneStation"/> (lock plan gap 5, owner ruling Q6): when true
+        /// and the only constraint is a locked station (<see cref="IsLoneStationConstraint"/>),
+        /// the schedule is <see cref="TryBuildLoneStationSchedule"/>'s. False (the default)
+        /// keeps today's rule: a lone constraint builds no schedule. The loop-unit builder sets
+        /// it for every looped mission that is not a supply route's backing mission.</para>
         /// </summary>
         internal static bool TryBuildRelaunchSchedule(
             IReadOnlyList<PhaseConstraint> constraints,
@@ -1583,13 +1589,20 @@ namespace Parsek
             string launchBodyName = null,
             TransitedBodyRotationMode mode = TransitedBodyRotationMode.Tight,
             PhasingKnobInput knobInput = null,
-            IReadOnlyList<StationCommittedLaunch> committedLaunches = null)
+            IReadOnlyList<StationCommittedLaunch> committedLaunches = null,
+            bool loneStation = false)
         {
             schedule = null;
             if (support != Support.Supported)
                 return false;
             if (double.IsNaN(ut0) || double.IsNaN(floorUT))
                 return false;
+            // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
+            // that is the mission's only constraint builds a schedule anchored on that station,
+            // ahead of the two-constraint guards below, so no other input reaches this branch.
+            if (loneStation && IsLoneStationConstraint(constraints))
+                return TryBuildLoneStationSchedule(
+                    constraints[0], ut0, floorUT, out schedule, minSpacingSeconds, committedLaunches);
             int rawCount = constraints?.Count ?? 0;
             if (rawCount < 2)
                 return false; // need at least two constraints to drift
@@ -1696,6 +1709,88 @@ namespace Parsek
                 return false; // could not resolve a first launch (degenerate)
 
             schedule = candidate;
+            return true;
+        }
+
+        /// <summary>
+        /// True when <paramref name="constraints"/> is exactly one locked station
+        /// (<see cref="ConstraintKind.VesselOrbital"/> with <see cref="PhaseConstraint.StationLocked"/>)
+        /// with a finite positive period and a finite bias: the shape of a looped mission that
+        /// starts in orbit and meets one station (no pad, no other body). Pure.
+        /// </summary>
+        internal static bool IsLoneStationConstraint(IReadOnlyList<PhaseConstraint> constraints)
+        {
+            if (constraints == null || constraints.Count != 1)
+                return false;
+            PhaseConstraint c = constraints[0];
+            if (c.Kind != ConstraintKind.VesselOrbital || !c.StationLocked)
+                return false;
+            double p = c.PeriodSeconds;
+            if (double.IsNaN(p) || double.IsInfinity(p) || p <= 0.0)
+                return false;
+            double bias = c.LivePhaseBiasSeconds;
+            return !double.IsNaN(bias) && !double.IsInfinity(bias);
+        }
+
+        /// <summary>
+        /// The lone-station schedule (docs/dev/plans/plan-route-destination-lock.md gap 5: rung 4
+        /// of the ladder, "timed to the destination only", and owner ruling Q6): the locked
+        /// station is the only pinned anchor, so launch k is at <c>UT0 - bias + k * T</c> with
+        /// the live station exactly at its recorded meeting phase (leftover 0 at every launch).
+        /// A run comes due at the floor (the first launch) or at the previous launch plus the
+        /// relaunch spacing, and flies at the first station window at or after that (no other
+        /// constraint, so every window is admissible and the schedule is never pending; the
+        /// owner's cap ruling R-1 reads the same: no wait beyond the station's next pass). The
+        /// commitment (<see cref="StationLaunchCommitment"/>) keeps announced launches while they
+        /// stay on the grid. No phasing knob: it needs a shiftable constraint and there is none.
+        /// The launches are uniform past the build's prefix, so the schedule resolves them in
+        /// closed form and is not bound by <see cref="MaxScheduleSteps"/>.
+        /// Pure apart from one Verbose line.
+        /// </summary>
+        internal static bool TryBuildLoneStationSchedule(
+            PhaseConstraint station,
+            double ut0,
+            double floorUT,
+            out MissionRelaunchSchedule schedule,
+            double minSpacingSeconds = 0.0,
+            IReadOnlyList<StationCommittedLaunch> committedLaunches = null)
+        {
+            schedule = null;
+            if (!IsLoneStationConstraint(new[] { station }))
+                return false;
+            if (double.IsNaN(ut0) || double.IsInfinity(ut0) || double.IsNaN(floorUT) || double.IsInfinity(floorUT))
+                return false;
+            double period = station.PeriodSeconds;
+            double bias = station.LivePhaseBiasSeconds;
+            var stationLock = new StationLockScheduleInput
+            {
+                AnchorBiasSeconds = bias,
+                OtherBiases = null,
+                ShiftBiases = null,
+                StationPeriodSeconds = period,
+                StationRelativeBiasSeconds = 0.0,
+                StationGroup = StationScheduleGroup.Anchor,
+                StationIndex = -1,
+            };
+            var candidate = new MissionRelaunchSchedule(
+                ut0 - bias, period, System.Array.Empty<double>(), System.Array.Empty<double>(), floorUT,
+                ScheduleLookaheadMultiples, minSpacingSeconds, null, stationLock, committedLaunches);
+            if (double.IsNaN(candidate.FirstLaunchUT))
+                return false; // degenerate (cannot happen for a valid period: every window admits)
+            schedule = candidate;
+            if (!SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                double firstLeftover = candidate.TryGetStationLeftoverSeconds(0, out double lo) ? lo : double.NaN;
+                ParsekLog.Verbose("MissionPeriodicity",
+                    $"lone station schedule: station={station.AnchorVesselPid.ToString(ic)} " +
+                    $"T={period.ToString("F2", ic)}s bias={bias.ToString("F2", ic)}s " +
+                    $"gridUT0={(ut0 - bias).ToString("F2", ic)} floor={floorUT.ToString("F2", ic)} " +
+                    $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s " +
+                    $"firstLaunch={candidate.FirstLaunchUT.ToString("F2", ic)} " +
+                    $"leftover={firstLeftover.ToString("F2", ic)}s " +
+                    $"kept={candidate.CommittedLaunchesKept.ToString(ic)}");
+            }
             return true;
         }
 
@@ -3227,6 +3322,20 @@ namespace Parsek
         private readonly List<StationCommittedLaunch> resolvedStationLaunches =
             new List<StationCommittedLaunch>();
 
+        // The lone station grid (MissionPeriodicity.TryBuildLoneStationSchedule): the station is
+        // the anchor and the only constraint, so every window admits and each launch after the
+        // build's prefix (the first launch and the launches kept from the previous build) is the
+        // first window at or after the previous one plus the spacing: a constant step of
+        // loneStepK windows. Those launches are computed in closed form (LoneLaunchUT), never
+        // cached, so the schedule has no length cap (a cached one stopped after
+        // MaxScheduleSteps launches, about 1.7 Kerbin years of one launch per lap).
+        private readonly bool loneGrid;
+        private long loneStepK;
+
+        // The largest launch index the closed form resolves: far past any game (2^40 launches)
+        // and small enough that k * anchorPeriod stays exact in a long.
+        private const long MaxLoneLaunchIndex = 1L << 40;
+
         /// <summary>The first scheduled relaunch UT (= the unit's phase anchor). NaN if none could
         /// be resolved (degenerate inputs), or, for a station-locked schedule, while no admissible
         /// launch has been found yet (<see cref="IsPendingNoLaunch"/>).</summary>
@@ -3235,9 +3344,22 @@ namespace Parsek
         /// <summary>True when the schedule carries a locked station (step 3).</summary>
         internal bool IsStationLocked => stationLock != null;
 
+        /// <summary>True when the locked station is the schedule's only constraint and its
+        /// anchor (<see cref="MissionPeriodicity.TryBuildLoneStationSchedule"/>): every launch
+        /// meets the station exactly.</summary>
+        internal bool IsLoneStation => loneGrid;
+
+        /// <summary>The relaunch spacing the schedule throttles to (seconds, at least 0).</summary>
+        internal double MinSpacingSeconds => minSpacing;
+
         /// <summary>The launches this station-locked schedule has resolved so far, in order (it
         /// grows as the schedule extends). The builder publishes it as the mission's commitment
-        /// (<see cref="StationLaunchCommitment"/>); empty for every other schedule.</summary>
+        /// (<see cref="StationLaunchCommitment"/>); empty for every other schedule. A lone
+        /// station schedule (<see cref="IsLoneStation"/>) resolves its prefix at the build (the
+        /// first launch and the launches it kept from the previous build) and every later launch
+        /// in closed form, so its list stays that prefix: each later launch follows from the last
+        /// one by the same spacing rule, which the next build (same spacing, or no commitment is
+        /// handed over) applies the same way.</summary>
         internal List<StationCommittedLaunch> ResolvedStationLaunches => resolvedStationLaunches;
 
         /// <summary>How many of the previous build's launches this schedule kept (diagnostic).</summary>
@@ -3317,6 +3439,9 @@ namespace Parsek
             this.lookaheadMultiples = lookaheadMultiples;
             this.minSpacing = (double.IsNaN(minSpacingSeconds) || minSpacingSeconds < 0.0) ? 0.0 : minSpacingSeconds;
             this.knob = knobConfig;
+            this.loneGrid = stationLock != null
+                && stationLock.StationGroup == StationScheduleGroup.Anchor
+                && this.otherPeriods.Length == 0 && knobConfig == null;
             FirstLaunchUT = double.NaN;
             MinIntervalSeconds = double.NaN;
             MaxIntervalSeconds = double.NaN;
@@ -3336,7 +3461,8 @@ namespace Parsek
             {
                 // Station-locked: no admissible launch in the first window leaves the first
                 // launch pending ("no launch scheduled yet"); the probe below then measures nothing.
-                if (!TryResolveFirstLaunchStrict(double.NaN))
+                // The lone grid always admits its first window, then resolves its prefix.
+                if (!(loneGrid ? TryResolveLoneGridPrefix() : TryResolveFirstLaunchStrict(double.NaN)))
                 {
                     AverageIntervalSeconds = double.NaN;
                     return;
@@ -3360,9 +3486,11 @@ namespace Parsek
             double maxInterval = double.NegativeInfinity;
             for (int i = 0; i < MinIntervalProbeLaunches; i++)
             {
-                if (!ExtendOnce())
+                if (!loneGrid && !ExtendOnce())
                     break;
-                double interval = launches[launches.Count - 1] - launches[launches.Count - 2];
+                double interval = loneGrid
+                    ? LoneLaunchUT(i + 1) - LoneLaunchUT(i)
+                    : launches[launches.Count - 1] - launches[launches.Count - 2];
                 if (interval < minInterval)
                     minInterval = interval;
                 if (interval > maxInterval)
@@ -3374,9 +3502,82 @@ namespace Parsek
             MaxIntervalSeconds = double.IsNegativeInfinity(maxInterval) ? anchorPeriod : maxInterval;
             // Mean = (L_last - L_0) / (N - 1) over the cached prefix. Falls back to the anchor period
             // when only one launch (no gap to average).
-            AverageIntervalSeconds = launches.Count >= 2
-                ? (launches[launches.Count - 1] - launches[0]) / (launches.Count - 1)
-                : anchorPeriod;
+            if (loneGrid)
+                AverageIntervalSeconds = (LoneLaunchUT(MinIntervalProbeLaunches) - LoneLaunchUT(0))
+                    / MinIntervalProbeLaunches;
+            else
+                AverageIntervalSeconds = launches.Count >= 2
+                    ? (launches[launches.Count - 1] - launches[0]) / (launches.Count - 1)
+                    : anchorPeriod;
+        }
+
+        // The lone grid's prefix: the first launch, then the previous build's launches in order
+        // while the station still admits each one (the commitment; the first one released is
+        // replaced by the fresh pick and ends the prefix). Every later launch is the constant
+        // step from the prefix's last one, taken from the same throttle expression ExtendOnce
+        // uses, so the closed form equals the launches the cached walk resolved. False when no
+        // first launch resolves (degenerate; a valid period always admits one).
+        private bool TryResolveLoneGridPrefix()
+        {
+            if (!TryResolveFirstLaunchStrict(double.NaN))
+                return false;
+            while (committedLaunches != null && !commitmentReleased
+                && launches.Count < committedLaunches.Count)
+            {
+                if (!ExtendOnce())
+                    break;
+            }
+            loneStepK = Math.Max(lastK + 1, ThrottleK(launches[launches.Count - 1], minSpacing)) - lastK;
+            return true;
+        }
+
+        // The first anchor multiple at or after lastLaunchUT + spacing (snapped to the grid).
+        private long ThrottleK(double lastLaunchUT, double spacing)
+        {
+            return (long)Math.Ceiling((lastLaunchUT + spacing - ut0) / anchorPeriod - 1e-9);
+        }
+
+        // Lone grid launch n: the cached prefix, else the constant step from its last launch.
+        // Callers keep n within [0, MaxLoneLaunchIndex].
+        private double LoneLaunchUT(long n)
+        {
+            int baseIndex = launches.Count - 1;
+            if (n <= baseIndex)
+                return launches[(int)n];
+            long k = lastK + (n - baseIndex) * loneStepK;
+            return ut0 + k * anchorPeriod;
+        }
+
+        // Lone grid: the index of the largest launch at or before currentUT (at or after the
+        // first launch by the caller's check). False past MaxLoneLaunchIndex or for a
+        // non-finite UT.
+        private bool TryFindLoneActiveIndex(double currentUT, out long index)
+        {
+            index = 0;
+            int baseIndex = launches.Count - 1;
+            if (currentUT < launches[baseIndex])
+            {
+                int lo = 0, hi = baseIndex, idx = 0;
+                while (lo <= hi)
+                {
+                    int mid = lo + ((hi - lo) >> 1);
+                    if (launches[mid] <= currentUT) { idx = mid; lo = mid + 1; }
+                    else hi = mid - 1;
+                }
+                index = idx;
+                return true;
+            }
+            double estimate = Math.Floor((currentUT - launches[baseIndex]) / (loneStepK * anchorPeriod));
+            if (double.IsNaN(estimate) || estimate >= MaxLoneLaunchIndex - baseIndex - 1)
+                return false;
+            long n = baseIndex + (long)estimate;
+            // The estimate is exact up to rounding: settle it on the launches themselves.
+            while (n > baseIndex && LoneLaunchUT(n) > currentUT)
+                n--;
+            while (LoneLaunchUT(n + 1) <= currentUT)
+                n++;
+            index = n;
+            return true;
         }
 
         // Appends one more launch after the cached tail, honoring the player throttle: the next
@@ -3413,8 +3614,7 @@ namespace Parsek
                 if (!double.IsNaN(effSpanLast) && effSpanLast > spacing)
                     spacing = effSpanLast;
             }
-            long throttleK = (long)Math.Ceiling(
-                (launches[launches.Count - 1] + spacing - ut0) / anchorPeriod - 1e-9);
+            long throttleK = ThrottleK(launches[launches.Count - 1], spacing);
             long kStart = Math.Max(lastK + 1, throttleK);
             long k;
             double resid;
@@ -3712,6 +3912,12 @@ namespace Parsek
         internal bool TryGetStationLeftoverSeconds(long cycleIndex, out double leftoverSeconds)
         {
             leftoverSeconds = double.NaN;
+            if (loneGrid && cycleIndex >= stationLeftovers.Count && launches.Count > 0
+                && cycleIndex <= MaxLoneLaunchIndex)
+            {
+                leftoverSeconds = 0.0; // the station is the anchor: met exactly at every launch
+                return true;
+            }
             if (stationLock == null || cycleIndex < 0 || cycleIndex >= stationLeftovers.Count)
                 return false;
             leftoverSeconds = stationLeftovers[(int)cycleIndex];
@@ -3875,6 +4081,14 @@ namespace Parsek
                 TryResolveFirstLaunchStrict(currentUT);
             if (double.IsNaN(FirstLaunchUT) || double.IsNaN(currentUT) || currentUT < FirstLaunchUT)
                 return false;
+            if (loneGrid)
+            {
+                if (!TryFindLoneActiveIndex(currentUT, out long loneIndex))
+                    return false;
+                launchUT = LoneLaunchUT(loneIndex);
+                cycleIndex = loneIndex;
+                return true;
+            }
             while (launches[launches.Count - 1] <= currentUT)
                 if (!ExtendOnce(currentUT))
                     break;
@@ -3894,11 +4108,19 @@ namespace Parsek
         /// <summary>
         /// The UT of launch <paramref name="cycleIndex"/> (the index
         /// <see cref="TryResolveActiveLaunch"/> returns). False past the launches resolved so far;
-        /// every launch at or before a UT already resolved is cached.
+        /// every launch at or before a UT already resolved is cached. A lone station schedule
+        /// resolves every index (closed form).
         /// </summary>
         internal bool TryGetLaunchUT(long cycleIndex, out double launchUT)
         {
             launchUT = double.NaN;
+            if (loneGrid && cycleIndex >= launches.Count && launches.Count > 0)
+            {
+                if (cycleIndex > MaxLoneLaunchIndex)
+                    return false;
+                launchUT = LoneLaunchUT(cycleIndex);
+                return true;
+            }
             if (cycleIndex < 0 || cycleIndex >= launches.Count)
                 return false;
             launchUT = launches[(int)cycleIndex];
@@ -3911,7 +4133,8 @@ namespace Parsek
         /// safety cap was reached (so the UI shows "not aligned" rather than a past target / a
         /// negative countdown) - this only happens for a pathological short anchor period that the
         /// builder's overlap gate already rejects, so realistic schedules always return a future UT.
-        /// Drives the UI "Time to launch" countdown and the "Warp to..." target.
+        /// A lone station schedule has no cap (closed form). Drives the UI "Time to launch"
+        /// countdown and the "Warp to..." target.
         /// </summary>
         internal double NextLaunchAfter(double currentUT)
         {
@@ -3921,6 +4144,9 @@ namespace Parsek
                 return double.NaN;
             if (double.IsNaN(currentUT) || currentUT < FirstLaunchUT)
                 return FirstLaunchUT;
+            if (loneGrid)
+                return TryFindLoneActiveIndex(currentUT, out long loneIndex)
+                    ? LoneLaunchUT(loneIndex + 1) : double.NaN;
             while (launches[launches.Count - 1] <= currentUT)
                 if (!ExtendOnce(currentUT))
                     break;

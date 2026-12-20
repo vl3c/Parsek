@@ -1107,14 +1107,166 @@ namespace Parsek.Tests
                 new List<Mission> { backing }, trees, f.Committed, 30.0, f.Source));
         }
 
-        // ---- A lone orbit-start constraint builds no relaunch schedule ---------------------
+        // ---- The Q6 host (lock plan step 2a): one station leg of the fixture as a player mission --
 
-        // An orbit-start route has no pad constraint, so even a correct destination lock is its
-        // only constraint, and TryBuildRelaunchSchedule needs two: no schedule, locked or not, so
-        // no station approach plan. Plan step 2 adds the lone-locked-station branch and flips the
-        // locked half of this cell; the unlocked half stays.
+        // Every selectable composition interval key of the fixture tree.
+        private static List<string> AllIntervalKeys(RecordingTree tree)
+        {
+            var keys = new List<string>();
+            void Walk(MissionCompositionNode n)
+            {
+                if (n.IsSelectable && !string.IsNullOrEmpty(n.HeadLegId) && !keys.Contains(n.HeadLegId))
+                    keys.Add(n.HeadLegId);
+                foreach (MissionCompositionNode c in n.Children)
+                    Walk(c);
+            }
+            foreach (MissionCompositionNode root in MissionCompositionBuilder.Build(MissionStructureBuilder.Build(tree)))
+                Walk(root);
+            return keys;
+        }
+
+        private static Mission Q6Mission(Loaded f, string id = "q6")
+        {
+            var m = new Mission(id, TreeId, "Q6 tug")
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 4000.0,
+            };
+            foreach (string key in AllIntervalKeys(f.Tree))
+                if (key != TugBackToB)
+                    m.ExcludedIntervalKeys.Add(key);
+            return m;
+        }
+
+        // catches: the Q6 shape (a looped player mission that starts in orbit and meets one
+        // station) not taking the lone station schedule, or a supply route's backing mission
+        // taking it in step 2a. The fixture's tug leg 640.41 .. 958.55 (undock from Station B,
+        // dock with B again) as the mission's one included interval locks Station B as its only
+        // constraint (Match, the relative source of DestinationDockedEarlierInTheTree_TwoParentDock_NotForeign);
+        // before step 2a the unit was the station-period lattice (cadence 1957.13, no schedule).
+        // The route's backing mission over the same fixture keeps that lattice: its cursors count
+        // it until the route ladder (step 2b).
         [Fact]
-        public void OneOrbitStartConstraint_BuildsNoRelaunchSchedule()
+        public void Q6Host_OneStationLegAsAPlayerMission_TakesTheLoneStationSchedule_RouteDoesNot()
+        {
+            Loaded f = Load();
+            var trees = new[] { f.Tree };
+            Mission q6 = Q6Mission(f);
+            Assert.Equal(AllIntervalKeys(f.Tree).Count - 1, q6.ExcludedIntervalKeys.Count);
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { q6 }, trees, f.Committed, 30.0, f.Source);
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(set.UnitsByOwner.Values);
+            Assert.Equal(new[] { IndexOf(f, TugBackToB) }, unit.MemberIndices);
+            Assert.Equal(640.41, unit.SpanStartUT, 2);
+            Assert.Equal(958.55, unit.SpanEndUT, 2);
+            MissionRelaunchSchedule sched = unit.RelaunchSchedule;
+            Assert.NotNull(sched);
+            Assert.True(sched.IsStationLocked);
+            Assert.True(sched.IsLoneStation);
+            Assert.False(sched.IsPendingNoLaunch);
+            Assert.True(sched.FirstLaunchUT >= 4000.0);
+            Assert.Equal(sched.FirstLaunchUT, unit.PhaseAnchorUT);
+            for (long i = 0; i < 4; i++)
+            {
+                double next = sched.NextLaunchAfter(i == 0 ? double.NaN : sched.FirstLaunchUT + (i - 1) * 1957.0 + 1.0);
+                Assert.False(double.IsNaN(next));
+            }
+            for (long i = 0; i < 4; i++)
+            {
+                Assert.True(sched.TryGetStationLeftoverSeconds(i, out double leftover));
+                Assert.Equal(0.0, leftover);
+            }
+            Assert.Contains("2710513000=Match@", StationLockMemo.SignatureToken(q6.Id, f.Source));
+            // The timing is the lattice's own (same first launch, one launch per station lap at
+            // this span), now as a station-locked schedule with leftover 0.
+            Assert.Equal(1957.13, unit.CadenceSeconds, 2);
+            Assert.Equal(4554.84, sched.FirstLaunchUT, 2);
+            Assert.Contains(lines, l => l.Contains("[INFO][Mission]")
+                && l.Contains("tree=" + TreeId + " lone station schedule: station=2710513000 period=1957.13s")
+                && l.Contains("firstLaunch=4554.84 leftover=0.00s source=relative"));
+            // No approach plan yet: the leg's dock with B (958.55) has two parents (B was in the
+            // tree since the first visit), and the plan builder reads foreign docks only. Plan gap
+            // 9 (step 3: the lock's chosen dock) flips this.
+            Assert.Null(unit.StationApproach);
+            Assert.Contains(lines, l => l.Contains("[StationApproach]") && l.Contains("mission='Q6 tug'")
+                && l.Contains("no station approach: no Dock branch point with station pid=2710513000 in a member window"));
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+
+            // The route's backing mission over the same fixture: still the station-period
+            // lattice (no schedule) in step 2a.
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(TwoStationRoute(), 4000.0);
+            GhostPlaybackLogic.LoopUnitSet routeSet = MissionLoopUnitBuilder.Build(
+                new List<Mission> { backing }, trees, f.Committed, 30.0, f.Source);
+            foreach (GhostPlaybackLogic.LoopUnit u in routeSet.UnitsByOwner.Values)
+                Assert.Null(u.RelaunchSchedule);
+            Assert.NotEmpty(routeSet.UnitsByOwner);
+        }
+
+        // catches: lane LSD-9's two seam selects drifting from the Q6 mission the cell above
+        // reads. The lane runs `UiAction op=select window=missions key=none` (every vessel row's
+        // own interval keys excluded, `MissionVesselRowBuilder.ApplyVesselInclusion`) and then
+        // `key=leg:<tug leg> include=true` (the interval checkbox's body); the leg must be one
+        // row's interval key (the seam resolves the row by it), and the two writes must leave the
+        // same excluded set the Q6 cell builds, so the lane's mission is that cell's mission.
+        [Fact]
+        public void LaneLsd9Keys_NoneThenTheTugLeg_LeaveTheQ6MissionsKeys()
+        {
+            Loaded f = Load();
+            MissionStructure structure = MissionStructureBuilder.Build(f.Tree);
+            var partnerSet = new HashSet<string>(StringComparer.Ordinal);
+            Dictionary<string, string> names = MissionVesselNaming.Build(
+                f.Tree, structure, MissionVesselNaming.LaunchIndex.Build(new[] { f.Tree }),
+                id => null, out MissionVesselNaming.Tally _, null, partnerSet);
+            MissionThroughLineView view = MissionThroughLineBuilder.Build(structure);
+            List<MissionVesselRow> rows = MissionVesselRowBuilder.BuildForMission(
+                MissionCompositionBuilder.Build(structure), structure, view, names, partnerSet);
+
+            var rowKeys = new List<string>();
+            void Collect(List<MissionVesselRow> list)
+            {
+                foreach (MissionVesselRow row in list)
+                {
+                    rowKeys.AddRange(MissionVesselRowBuilder.IntervalKeys(row));
+                    Collect(row.Children);
+                }
+            }
+            Collect(rows);
+            Assert.Contains(TugBackToB, rowKeys);
+
+            var lane = new Mission("lsd9", TreeId, "Q6 tug");
+            void ExcludeAll(List<MissionVesselRow> list)
+            {
+                foreach (MissionVesselRow row in list)
+                {
+                    MissionVesselRowBuilder.ApplyVesselInclusion(row, false, lane.ExcludedIntervalKeys);
+                    ExcludeAll(row.Children);
+                }
+            }
+            ExcludeAll(rows);
+            Assert.True(MissionsWindowUI.ApplyIntervalInclusion(lane, TugBackToB, true));
+
+            Mission q6 = Q6Mission(f);
+            Assert.Equal(q6.ExcludedIntervalKeys.OrderBy(k => k, StringComparer.Ordinal),
+                lane.ExcludedIntervalKeys.OrderBy(k => k, StringComparer.Ordinal));
+        }
+
+        // ---- A lone orbit-start constraint: the lone station schedule (lock plan step 2a) ------
+
+        // An orbit-start mission has no pad constraint, so a locked station is its only
+        // constraint. Before step 2a TryBuildRelaunchSchedule needed two constraints and built
+        // nothing here; step 2a (plan gap 5, rung 4, owner ruling Q6) builds the lone station
+        // schedule for it: anchored on the live station, leftover 0. The flag is the builder's
+        // (a looped mission that is not a supply route); without it, and for an unlocked
+        // station, there is still no schedule, today's rule.
+        [Fact]
+        public void OneOrbitStartConstraint_LockedBuildsTheLoneStationSchedule_UnlockedNone()
         {
             var unlocked = new PhaseConstraint
             {
@@ -1127,13 +1279,28 @@ namespace Parsek.Tests
             locked.StationToleranceSeconds = 5.0;
             var bodies = new OneStationBodies();
 
-            foreach (PhaseConstraint c in new[] { unlocked, locked })
+            foreach (bool flag in new[] { false, true })
             {
                 Assert.False(MissionPeriodicity.TryBuildRelaunchSchedule(
-                    new List<PhaseConstraint> { c }, Support.Supported, 100.0, 100.0, bodies,
-                    out MissionRelaunchSchedule schedule, minSpacingSeconds: 600.0, launchBodyName: "Kerbin"));
-                Assert.Null(schedule);
+                    new List<PhaseConstraint> { unlocked }, Support.Supported, 100.0, 100.0, bodies,
+                    out MissionRelaunchSchedule none, minSpacingSeconds: 600.0, launchBodyName: "Kerbin",
+                    loneStation: flag));
+                Assert.Null(none);
             }
+            Assert.False(MissionPeriodicity.TryBuildRelaunchSchedule(
+                new List<PhaseConstraint> { locked }, Support.Supported, 100.0, 100.0, bodies,
+                out MissionRelaunchSchedule routeShape, minSpacingSeconds: 600.0, launchBodyName: "Kerbin"));
+            Assert.Null(routeShape);
+
+            Assert.True(MissionPeriodicity.TryBuildRelaunchSchedule(
+                new List<PhaseConstraint> { locked }, Support.Supported, 100.0, 100.0, bodies,
+                out MissionRelaunchSchedule schedule, minSpacingSeconds: 600.0, launchBodyName: "Kerbin",
+                loneStation: true));
+            Assert.True(schedule.IsStationLocked);
+            Assert.True(schedule.IsLoneStation);
+            Assert.Equal(100.0 - 37.5 + 2000.0, schedule.FirstLaunchUT, 9);
+            Assert.True(schedule.TryGetStationLeftoverSeconds(0, out double leftover));
+            Assert.Equal(0.0, leftover);
 
             // Without a station-locked schedule the approach plan refuses, whatever the lock says.
             var lockResult = new StationLockResult
