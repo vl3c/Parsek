@@ -100,7 +100,7 @@ namespace Parsek
         private static void InstallJumpHooks()
         {
             RewatchHooks.InstallJump(ReadJumpFacts, RequestJump, RequestCancelJump);
-            RewatchHooks.InstallJumpFollow(IsJumpFollowWarpExempt);
+            RewatchHooks.InstallJumpFollow(IsJumpFollowWarpExempt, () => followActive);
         }
 
         /// <summary>The Profile window's facts for a tree: only the rewatched mission's window shows the cells.</summary>

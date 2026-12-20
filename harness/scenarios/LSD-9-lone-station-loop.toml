@@ -1,0 +1,182 @@
+schema = 1
+id = "LSD-9-lone-station-loop"
+tier = "operator"
+# =====================================================================================
+# LSD-9: A LOOPED PLAYER MISSION THAT STARTS IN ORBIT AND DOCKS WITH ONE STATION IS TIMED
+# TO THAT STATION BY THE LONE STATION SCHEDULE (owner ruling Q6 of 2026-12-19, todo
+# ROUTES-FINISH-1-0-6 C3; docs/dev/plans/plan-route-destination-lock.md step 2a, the
+# "Q6 lane" of its section 9).
+#
+# LIVE-PROVEN 2026-12-20 (`2026-12-20_0128`, re-flown `2026-12-20_0155`). Authored 2026-12-20 on branch `claude/route-ladder-2a`. Every pattern was
+# dry-checked against a line rendered from its C# format string (the build's own lines
+# captured headless over this fixture by xUnit
+# `RouteDestinationLockTests.Q6Host_OneStationLegAsAPlayerMission_TakesTheLoneStationSchedule_RouteDoesNot`,
+# the seam lines from their format strings with the values derived here), none measured.
+#
+# THE FIXTURE: `bdock-redock-transfer-recorded` (RDK-0's `2026-12-18_2039` PASS, the host of
+# RDK-1 and LSD-6). Station A (pid 2710512000), Station B (pid 2710513000) and the tug, all on
+# the LABX orbit near each other, save UT 3900.37. One committed tree of 10 recordings (tree
+# 78573ea3346d4deea0750c6db983ed67). The tug leg 7377d37224ef4c5c8e2ccf53568d9649 (UT 640.41
+# to 958.55) undocks from Station B and docks with B again.
+#
+# THE MISSION (the Q6 shape): the tree's own mission with every interval excluded but that
+# one tug leg. Its only constraint is Station B, locked (class Match, bias -0.18 s, the
+# relative source: B was in the tree since the first visit, so the dock at 958.55 has two
+# parents). Before step 2a that unit was the station-period lattice (no schedule); since 2a
+# it builds the lone station schedule: Station B the only pinned anchor, leftover 0. Its
+# timing is the lattice's own (first launch 4554.84, one launch per station lap, cadence
+# 1957.13), so what this lane proves is the SCHEDULE (`scheduled=yes`, `zeroDrift=yes`, the
+# lone line with the measured leftover) and that the runs fly on the station's windows, not
+# a new timing. A supply route's backing mission over the same fixture keeps the lattice
+# until the route ladder (step 2b); xUnit pins that half.
+#
+# THE KEYS: `UiAction op=select key=none` excludes every vessel row's own interval keys (10:
+# the four tug rows' 3 + 5 + 1 + 1), then `key=leg:7377d...` includes the one leg back (9
+# excluded). xUnit `RouteDestinationLockTests.LaneLsd9Keys_NoneThenTheTugLeg_LeaveTheQ6MissionsKeys`
+# runs the same two writes over the same rows and checks they leave the Q6 cell's mission.
+# The selects run BEFORE the loop is armed, so MissionConfig's own build (and every build
+# after it) is already the one-leg unit and its `phaseAnchorUt` is the schedule's first
+# launch.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A (LSD-6's boot: B is loaded, not active, and read Match
+#      there on `2026-12-20_0001`), StopRecording, DiscardTree, the two settings.
+#   2. The Missions tab in Advanced (the interval controls), the two selects.
+#   3. MissionConfig loop=true unit=auto (the auto overlap interval, 30 s, under the span:
+#      relaunch spacing = the span 318.14 s).
+#   4. StartLoopPlayback (label slpa): the schedule's first launch, about UT 4554.84, reached
+#      by a forward jump (15 s lead), then a warp through cycle 0 to relaunch + 330 (the span
+#      is 318.14 s).
+#   5. StartLoopPlayback again (label slpb): the next launch strictly after now, one station
+#      lap later (about 6511.97), and a short warp into cycle 1.
+#
+# THE NUMBERS, derived (xUnit, not flown): span [640.41153320278556, 958.55153320249622],
+#   cadence 1957.12547809651, bias -0.18 s, first launch 4554.8424826958, the next ones
+#   6511.968, 8469.093, 10426.219. The setup ends far before 4554 (LSD-6 reached UT 4200 with
+#   a longer setup), so the floor (the arm UT, about 3905) sits before the first window and
+#   the first launch is 4554.84 whatever the arm UT. The patterns allow +-1 s on each launch
+#   (the live bias of a loaded station).
+#
+# FIRST-FLIGHT WATCH ITEMS (not pinned): no station approach plan on this host (the
+# `[StationApproach] ... no station approach: no Dock branch point with station
+# pid=2710513000 in a member window` line is expected until lock plan step 3, gap 9, gives
+# the plan the lock's own dock), so the ghost is drawn by the recorded relative anchor, not
+# closed on the live station; whether the tug ghost is seen at all next to Station A; the
+# forward jumps keep Station B's reading Match (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS:
+# a forbidden `Station loop cancelled:` line would show it).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RDK-0's recorded flight is the host; no flight here.
+#   2 explicit-UT waits only (two StartLoopPlayback jumps to the schedule's own launches,
+#     WarpToUT relative to their reported relaunch UT).
+#   3 minimal dwells: 330 s of game time through cycle 0 and 30 s into cycle 1, at up to 50x
+#     (the stations sit at 92 to 107 km, under Kerbin's 120 km floor for 100x).
+#   4 the long waits are the instant StartLoopPlayback jumps.
+#   5 no coast lead needed (no burn).
+#   6 fail fast: a seam lane; retry once.
+#   7 tight windows: excluded 10 then 9, members 1, the span to the fixture's bytes, launches
+#     to +-1 s, recordings 10..10.
+#   8 tier operator until the first green flight (expected wall about 2 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-9 (todo ROUTES-FINISH-1-0-6 C3, lock plan step 2a, owner ruling Q6), LIVE-PROVEN 2026-12-20: on bdock-redock-transfer-recorded the tree's mission trimmed to its one tug leg (undock from Station B, dock with B again) is looped; its only constraint is Station B, so it builds the lone station schedule (scheduled=yes, zeroDrift=yes, leftover 0.00 s at the first launch) and runs on Station B's windows: the first launch about UT 4554.84, the next one station lap (1957.13 s) later."
+instanceProfile = "stock-minimal"
+tags = ["missions", "loop", "station-phase-lock", "lone-station", "dock", "LSD-9",
+        "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },        expect = "OK" },
+  # 2. The Missions tab in Advanced; the mission trimmed to the one tug leg.
+  { cmd = "UiAction",          args = { op = "complexity", mode = "advanced" },           expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                   expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "missions" },               expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "select", window = "missions", key = "none" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "select", window = "missions", key = "leg:7377d37224ef4c5c8e2ccf53568d9649", include = "true" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "missions" },              expect = "OK" },
+  # 3. Loop it: the build is the lone station schedule.
+  { cmd = "MissionConfig",     args = { tree = "78573ea3346d4deea0750c6db983ed67", loop = "true", unit = "auto" }, label = "mc", expect = "OK" },
+  # 4. The first launch, on Station B's window, and cycle 0 through.
+  { cmd = "MissionMark",       args = { label = "lsd9-first" },                           expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "78573ea3346d4deea0750c6db983ed67" }, label = "slpa", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${slpa.relaunchUt+330}", maxRate = "50" },  expect = "OK", budget = 180 },
+  # 5. The next launch: one station lap later.
+  { cmd = "MissionMark",       args = { label = "lsd9-next" },                            expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "78573ea3346d4deea0750c6db983ed67" }, label = "slpb", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${slpb.relaunchUt+30}", maxRate = "50" },   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lsd9-end" },                             expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# CLAIM-IS-NOT-GATE: each value rides a REQUIRED token below: `leg-trim` the select lines,
+# `station-phase-lock` the seeded Match reading and the lone line, `zero-drift-schedule`
+# `scheduled=yes` / `zeroDrift=yes`.
+D11 = ["leg-trim", "station-phase-lock", "zero-drift-schedule"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's committed tree (derived); this lane records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  # 2. THE KEYS: every row's keys excluded (10), the tug leg included back (9 excluded).
+  "uiaction select window=missions mission=[^ \\r\\n]+ key=none include=false changed=10 excluded=10 links=0 frames=[0-9]+",
+  "\\[Parsek\\]\\[INFO\\]\\[Mission\\] Mission '[^'\\r\\n]*' interval '7377d37224ef4c5c8e2ccf53568d9649' included=True",
+  "uiaction select window=missions mission=[^ \\r\\n]+ key=leg:7377d37224ef4c5c8e2ccf53568d9649 include=true changed=1 excluded=9 links=0 frames=[0-9]+",
+  # 3. THE SCHEDULE: Station B read Match and locked, the one-member unit, the lone station
+  # schedule (measured leftover 0.00 s at the first launch), scheduled and zero-drift.
+  "missionconfig applied: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 loop=True [^\\r\\n]*unitBuilt=True phaseAnchorUt=455[3-5]\\.[0-9]+ ",
+  "Station loop seeded: mission='[^'\\r\\n]*' station=2710513000 cancelled=false class=Match [^\\r\\n]* lock=Locked",
+  "\\[Parsek\\]\\[INFO\\]\\[Mission\\] MissionLoopUnit: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 lone station schedule: station=2710513000 period=1957\\.1[0-9]s bias=-?[0-9]+\\.[0-9]{2}s spacing=318\\.14s firstLaunch=455[3-5]\\.[0-9]{2} leftover=-?0\\.00s source=relative",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[MissionPeriodicity\\] lone station schedule: station=2710513000 T=1957\\.1[0-9]s [^\\r\\n]*firstLaunch=455[3-5]\\.[0-9]{2} leftover=-?0\\.00s ",
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 members=1 foreignMembers=0 skipped=[0-9]+ span=\\[640\\.411[0-9]*,958\\.551[0-9]*\\] [^\\r\\n]* unit=Auto cadence=1957\\.1[0-9]* [^\\r\\n]* scheduled=yes phaseAnchor=455[3-5]\\.[0-9]+",
+  "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 anchor [0-9.E+]+->455[3-5]\\.[0-9]+ P=1957\\.1[0-9]* method=single-vessel-orbital [^\\r\\n]* zeroDrift=yes firstLaunch=455[3-5]\\.[0-9]+ ",
+  # 4. THE FIRST LAUNCH on Station B's window (the schedule's first launch).
+  "(?s)MISSIONMARK label=lsd9-first (?:(?!MISSIONMARK label=lsd9-next ).)*?startloopplayback initiated: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 relaunchUt=455[3-5]\\.[0-9]+ nowUt=",
+  "(?s)MISSIONMARK label=lsd9-first (?:(?!MISSIONMARK label=lsd9-next ).)*?startloopplayback complete: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 relaunchUt=455[3-5]\\.[0-9]+ ",
+  # 5. THE NEXT LAUNCH one station lap (1957.13 s) later.
+  "(?s)MISSIONMARK label=lsd9-next (?:(?!MISSIONMARK label=lsd9-end ).)*?startloopplayback initiated: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 relaunchUt=651[0-3]\\.[0-9]+ nowUt=48[0-9]{2}\\.",
+  "(?s)MISSIONMARK label=lsd9-next (?:(?!MISSIONMARK label=lsd9-end ).)*?startloopplayback complete: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 relaunchUt=651[0-3]\\.[0-9]+ ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "uiaction rejected reason=",
+  "uiaction error reason=",
+  "missionconfig rejected",
+  "missionconfig error",
+  "startloopplayback rejected",
+  "startloopplayback error",
+  "warptout refused",
+  "already owned by another looping unit",
+  # A player mission never takes the route skip; the schedule is never pending; Station B
+  # never stops the loop.
+  "a supply route keeps the station-period cadence",
+  "station lock: no admissible launch",
+  "Station loop cancelled:",
+  # The one-leg unit without its schedule (the lattice before step 2a).
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 members=1 [^\\r\\n]* scheduled=no ",
+]
+
+[runtime]
+# One LoadGame (300 s), nine UI / config steps, two loop jumps and about 360 s of game time
+# at up to 50x.
+budgetSeconds = 900
+
+[retry]
+policy = "once"

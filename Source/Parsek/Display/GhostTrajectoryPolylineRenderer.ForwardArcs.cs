@@ -865,14 +865,19 @@ namespace Parsek.Display
         /// ends at/before the shifted conic end. Pure; xUnit-testable without Unity.
         /// </summary>
         internal static double ClampChainDataEndForDescentTransfer(
-            double chainDataEndUT, int recordingIndex, GhostPlaybackLogic.LoopUnitSet loopUnits)
+            double chainDataEndUT, int recordingIndex, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            double liveUT = double.NaN)
         {
             if (loopUnits != null
                 && loopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit)
                 && unit.HasDescentTrigger && recordingIndex == unit.TransferMemberIndex
                 && !double.IsNaN(unit.RecordedDeorbitUT) && !double.IsNaN(unit.CaptureShiftSeconds))
             {
-                double shiftedConicEndUT = unit.RecordedDeorbitUT + unit.CaptureShiftSeconds;
+                // The window's own applied shift (W1 landings PR A3): a faithful parking-path window
+                // draws the recorded conic, so it is not clipped. liveUT NaN keeps the build value.
+                double shiftedConicEndUT = unit.RecordedDeorbitUT
+                    + GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(
+                        unit, GhostPlaybackLogic.ResolveDescentShiftCycleAt(unit, liveUT));
                 if (shiftedConicEndUT < unit.RecordedDeorbitUT && chainDataEndUT > shiftedConicEndUT)
                     return shiftedConicEndUT;
             }

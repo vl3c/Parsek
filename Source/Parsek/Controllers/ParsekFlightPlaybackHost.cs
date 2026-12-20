@@ -1679,9 +1679,9 @@ namespace Parsek
         internal bool IsChainSeamSuccessorAtFrame(Recording rec, double currentUT)
         {
             // Cheap call-site early-outs for the standalone-recording majority. GetChainPredecessorIndex
-            // performs the same checks before its O(N) scan, but the function call itself is the cost
-            // we save here — this runs once per committed recording per frame inside ComputePlaybackFlags
-            // (200+ recording saves spent most of that budget on entry/exit of the helper).
+            // performs the same checks (inside the flags pass it answers from the pass's chain index,
+            // elsewhere by a walk of the committed list); this runs once per committed recording per
+            // frame inside ComputePlaybackFlags.
             if (rec == null) return false;
             if (string.IsNullOrEmpty(rec.ChainId)) return false;
             if (rec.ChainBranch != 0) return false;
@@ -1745,14 +1745,37 @@ namespace Parsek
         /// before the engine's update loop. Eliminates per-recording RecordingStore queries
         /// from the hot path (was O(n^2), now O(n)). Returns <see cref="cachedFlags"/>, valid until
         /// the next pass; a steady pass allocates nothing (PlaybackFlagsPassAllocationTests).
+        /// Every committed-list chain query the pass makes, its own and the spawn gate's inside
+        /// <see cref="GhostPlaybackLogic.ShouldSpawnAtRecordingEnd"/>, answers from one
+        /// <see cref="CommittedChainIndex"/> built at the start of the pass (todo
+        /// PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC); the scope closes here whatever the pass does.
         /// </summary>
         private TrajectoryPlaybackFlags[] ComputePlaybackFlags(
             IReadOnlyList<Recording> committed,
             double currentUT,
             ReFlySessionMarker activeReFlyMarker)
         {
+            try
+            {
+                return ComputePlaybackFlagsInChainScope(committed, currentUT, activeReFlyMarker);
+            }
+            finally
+            {
+                CommittedChainIndexScope.End();
+            }
+        }
+
+        private TrajectoryPlaybackFlags[] ComputePlaybackFlagsInChainScope(
+            IReadOnlyList<Recording> committed,
+            double currentUT,
+            ReFlySessionMarker activeReFlyMarker)
+        {
             var passTimer = playbackFlagsPassTimer;
             passTimer.BeginPass(committed.Count);
+            // The chain queries read RecordingStore.CommittedRecordings (the list passed here in
+            // play), so the index is built from that list. Nothing in this synchronous pass changes
+            // the list or a recording's chain fields, loop flag, split rule version or trajectory.
+            CommittedChainIndexScope.Begin(RecordingStore.CommittedRecordings, RecordingStore.StateVersion);
             if (cachedFlags == null || cachedFlags.Length != committed.Count)
                 cachedFlags = new TrajectoryPlaybackFlags[committed.Count];
             TrajectoryPlaybackFlags[] flags = cachedFlags;
@@ -2500,7 +2523,36 @@ namespace Parsek
                 if (index < 0)
                     return false;
             }
-            return host.Positioner.TryResolvePlaybackWorldPosition(index, committed[index], null, ut, out worldPos);
+            return host.Positioner.TryResolvePlaybackWorldPosition(index, PlaybackTrajectoryFor(index, committed[index]), null, ut, out worldPos);
+        }
+
+        /// <summary>
+        /// The trajectory the engine plays for committed index <paramref name="index"/> this
+        /// frame: the re-aimed window transfer a re-aim loop member was handed by
+        /// <see cref="SubstituteReaimTrajectories"/>, else <paramref name="rec"/> itself. A
+        /// resolve-only reader (far watch, ghost CommNet) must read the same one, or it resolves
+        /// the recorded transfer under the engine's orbit cache key and lands millions of km from
+        /// the drawn ghost (todo REAIM-STALE-ORBIT-CACHE-SEAM-JUMP).
+        /// </summary>
+        internal IPlaybackTrajectory PlaybackTrajectoryFor(int index, Recording rec)
+        {
+            if (rec == null || index < 0 || index >= cachedTrajectories.Count)
+                return rec;
+            return SelectPlaybackTrajectory(cachedTrajectories[index], rec);
+        }
+
+        /// <summary>
+        /// Pure pick for <see cref="PlaybackTrajectoryFor"/>: the engine's entry only when it is
+        /// the same recording (the list is rebuilt from the committed list every frame, so a stale
+        /// index between a mutation and the next rebuild falls back to the recording).
+        /// </summary>
+        internal static IPlaybackTrajectory SelectPlaybackTrajectory(IPlaybackTrajectory engineEntry, Recording rec)
+        {
+            if (rec == null)
+                return engineEntry;
+            if (engineEntry == null || engineEntry.RecordingId != rec.RecordingId)
+                return rec;
+            return engineEntry;
         }
 
         // Replaces each re-aim loop unit member's heliocentric leg in cachedTrajectories with the
@@ -3697,6 +3749,7 @@ namespace Parsek
                 string id = heldOrbitGhostReleaseScratch[i];
                 if (host.orbitCache != null)
                     host.orbitCache.Remove(heldOrbitGhosts[id].OrbitCacheKey);
+                host.orbitCacheSources?.Remove(heldOrbitGhosts[id].OrbitCacheKey);
                 heldOrbitGhosts.Remove(id);
                 ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Held ghost released from its end orbit: id={0} ut={1:F1}", id, currentUT));
@@ -4013,6 +4066,8 @@ namespace Parsek
                 return;
             if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit && host.orbitCache != null)
                 host.orbitCache.Remove(watchedHoldGhost.OrbitCacheKey);
+            if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit)
+                host.orbitCacheSources?.Remove(watchedHoldGhost.OrbitCacheKey);
             if (watchedHoldGhost.Placement != WatchedHoldPlacement.None)
                 ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Watched hold ghost released: id={0} ut={1:F1} reason={2}",

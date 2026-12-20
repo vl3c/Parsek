@@ -92,7 +92,7 @@ namespace Parsek
                         RouteEvent debit = null;
                         if (!string.IsNullOrEmpty(a.RouteCycleId))
                             debitByRun.TryGetValue(a.RouteCycleId, out debit);
-                        step = Row(a.UT, StructureStepKind.Launch,
+                        step = Row(a.HistoryUT, StructureStepKind.Launch,
                             RunPrefix(runOrdinal, a.RouteCycleId) + (a.RouteSendOnce ? "Sent once" : "Sent")
                                 + SentCostSuffix(debit),
                             Or(originPlace), Or(originVessel));
@@ -103,7 +103,7 @@ namespace Parsek
                         string vessel = (a.RouteOriginVesselPid != 0u && vesselByPid != null
                                 ? vesselByPid(a.RouteOriginVesselPid) : null)
                             ?? (stopVessel != null ? stopVessel(a.RouteStopIndex) : null);
-                        step = Row(a.UT, StructureStepKind.Dock,
+                        step = Row(a.HistoryUT, StructureStepKind.Dock,
                             RunPrefix(runOrdinal, a.RouteCycleId) + "Picked up "
                                 + Amounts(null, a.RouteResourceManifest, a.RouteInventoryManifest)
                                 + (a.RouteRequestedResourceManifest != null
@@ -113,7 +113,7 @@ namespace Parsek
                         break;
                     }
                     case RouteEventType.RouteCargoDelivered:
-                        step = Row(a.UT, StructureStepKind.Dock,
+                        step = Row(a.HistoryUT, StructureStepKind.Dock,
                             RunPrefix(runOrdinal, a.RouteCycleId) + "Delivered "
                                 + Amounts(a.RouteRequestedResourceManifest, a.RouteResourceManifest,
                                     a.RouteInventoryManifest),
@@ -124,7 +124,7 @@ namespace Parsek
                     {
                         HeldPlace(a, originPlace, originVessel, vesselByPid,
                             out string heldPlace, out string heldVessel);
-                        step = Row(a.UT, StructureStepKind.Terminal,
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal,
                             LogisticsHoldPresentation.FormatHistoryHeldRow(
                                 LogisticsHoldPresentation.DescribeHoldForHistory(
                                     a.RouteHoldKind, HeldDetailForDisplay(a, routeName),
@@ -133,29 +133,29 @@ namespace Parsek
                         break;
                     }
                     case RouteEventType.RoutePaused:
-                        step = Row(a.UT, StructureStepKind.Terminal, PausedLabel(a.RouteEndpointReason),
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal, PausedLabel(a.RouteEndpointReason),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     case RouteEventType.RouteResumed:
-                        step = Row(a.UT, StructureStepKind.Terminal, ResumedLabel(a.RouteEndpointReason),
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal, ResumedLabel(a.RouteEndpointReason),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     case RouteEventType.RouteDepotConfigurationUpdated:
-                        step = Row(a.UT, StructureStepKind.Terminal,
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal,
                             RouteDepotConfigurationChange.FormatHistoryRow(
                                 a.RouteDepotPartsAdded, a.RouteDepotPartsRemoved, a.RouteDepotCapacityDelta,
                                 a.RouteDepotInventorySlotDelta, a.RouteDepotInventoryVolumeDelta),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     case RouteEventType.RouteEndpointLost:
-                        step = Row(a.UT, StructureStepKind.Terminal,
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal,
                             a.RouteEndpointReason != null
                                 && a.RouteEndpointReason.StartsWith("origin-", StringComparison.Ordinal)
                                 ? "Stopped: origin lost" : "Stopped: destination lost",
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     case RouteEventType.RouteTrimmed:
-                        step = Row(a.UT, StructureStepKind.Terminal, TrimmedLabel(a.RouteTrimFrom, a.RouteTrimTo),
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal, TrimmedLabel(a.RouteTrimFrom, a.RouteTrimTo),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     default:

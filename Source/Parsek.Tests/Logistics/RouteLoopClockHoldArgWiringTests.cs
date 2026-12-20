@@ -132,7 +132,8 @@ namespace Parsek.Tests.Logistics
                 unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds,
                 unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointMaxWholeHoldPeriods,
+                unit.ArrivalTurnSource);
         }
 
         /// <summary>The PRE-FIX call: schedule + loiter cuts only, every hold argument
@@ -323,7 +324,7 @@ namespace Parsek.Tests.Logistics
                     "arrivalHoldSeconds=200.5 arrivalHoldAtUT=600.25 arrivalHoldAlignPeriod=NaN "
                     + "launchBodyRotationPeriod=NaN launchHoldEngaged=1 soiExitAtUT=NaN "
                     + "arrivalJointSecondaryPeriod=NaN arrivalJointSecondaryTolerance=NaN "
-                    + "arrivalJointMaxWholeHoldPeriods=3",
+                    + "arrivalJointMaxWholeHoldPeriods=3 arrivalTurnSource=none",
                     described);
             }
             finally
@@ -336,7 +337,7 @@ namespace Parsek.Tests.Logistics
         // 4. COMPLETENESS - the gate the equalities CANNOT be
         // ==================================================================
 
-        // catches: a TWELFTH optional argument on the span clock, defaulted at every
+        // catches: a THIRTEENTH optional argument on the span clock, defaulted at every
         // forwarding site.
         //
         // WHY THE EQUALITY CELLS DO NOT CATCH THAT. There is no shared forwarding helper:
@@ -348,7 +349,7 @@ namespace Parsek.Tests.Logistics
         // and the render clock have silently stopped being the unit's whole surface. This
         // cell is the completeness half: it reads the span clock's signature by reflection
         // and pins the optional-parameter NAMES against the set this file's contract says is
-        // forwarded - the schedule, the loiter cuts, and exactly the nine tokens
+        // forwarded - the schedule, the loiter cuts, and exactly the ten tokens
         // DescribeHoldArgs emits (the token names are the parameter names, deliberately, so
         // the log line and the signature cannot drift apart either).
         //
@@ -371,7 +372,8 @@ namespace Parsek.Tests.Logistics
             }
 
             // The two structural arguments Phase 6 already threaded, then the nine hold /
-            // launch-alignment ones, in the order the span clock declares them.
+            // launch-alignment ones and the arrival turn source (W1 landings PR C), in the
+            // order the span clock declares them.
             var expected = new System.Collections.Generic.List<string>
             {
                 "schedule",
@@ -385,10 +387,11 @@ namespace Parsek.Tests.Logistics
                 "arrivalJointSecondaryPeriod",
                 "arrivalJointSecondaryTolerance",
                 "arrivalJointMaxWholeHoldPeriods",
+                "arrivalTurnSource",
             };
             Assert.Equal(expected, optionalNames);
 
-            // And the nine hold tokens the log line emits ARE those nine parameter names,
+            // And the ten hold tokens the log line emits ARE those ten parameter names,
             // so DescribeHoldArgs cannot describe a clock the seam does not run.
             string[] pairs = RouteLoopClock.DescribeHoldArgs(BuildUnit(
                 HoldSpanStart, HoldSpanEnd, HoldCadence, HoldAnchor)).Split(' ');

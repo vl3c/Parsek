@@ -89,8 +89,8 @@ namespace Parsek
     /// </summary>
     internal static class RewatchJumpRows
     {
-        /// <summary>A jump arrives this long before an ordinary moment (owner, the 10 s countdown).</summary>
-        internal const double LeadSeconds = 10.0;
+        /// <summary>A jump arrives this long before an ordinary moment (owner 2026-12-19: 5 s, down from 10 s).</summary>
+        internal const double LeadSeconds = 5.0;
         /// <summary>A touchdown, splashdown or dock arrives this long before (the approach is the show).</summary>
         internal const double ArrivalLeadSeconds = 30.0;
         /// <summary>A target closer than this to the clock is no jump: the row reads Already passed.</summary>
@@ -99,7 +99,7 @@ namespace Parsek
         internal const string CellAheadLabel = ">>>";
         // "1x", not a bare "x": pressing it drops the warp to 1x (owner, 2026-12-10).
         internal const string CellTargetLabel = "1x";
-        internal const string AheadTooltip = "Warp to this moment (arrives 10 s before it)";
+        internal const string AheadTooltip = "Warp to this moment (arrives 5 s before it)";
         internal const string AheadArrivalTooltip = "Warp to this moment (arrives 30 s before it)";
         internal const string TargetTooltip = "Warping here now. Press to stop the warp";
         internal const string PassedTooltip = "Already passed. Time only moves forward in a rewatch";

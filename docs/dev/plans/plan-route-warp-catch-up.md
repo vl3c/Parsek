@@ -1,5 +1,8 @@
 # Plan: a time warp delivers every supply route run that came due
 
+Status 2026-12-19 (step 2b): the run queue in the tick BUILT on branch `claude/route-warp-catch-up-2b`
+(Appendix C, "Step 2b as built"): warp and Parsek's time jump fly every owed run; the open points of
+Appendix B are decided there. Steps 3 (run-length rows), 4 (History summaries) and 5 (lanes) are owed.
 Status 2026-12-19 (step 2a): the cursor reset audit and the flag at every kind-2 site BUILT on branch
 `claude/route-warp-catch-up-2a` (Appendix B), inert until step 2b reads the flag.
 Status 2026-12-19 (later): step 1 (5) BUILT on branch `claude/route-warp-catch-up-step1`, not merged; the
@@ -372,6 +375,20 @@ route); it gets the full review.
 - A chain lane (route A feeds the depot route B starts from) only if the fuzzer leaves a doubt; no
   committed host has two linked depots today.
 
+- Lanes whose Parsek time jump or warp crosses several runs of an ACTIVE route now fly every run
+  (R7) where they pinned one fire: re-read and re-pin with their next flight. From the specs
+  (2026-12-19 grep of `RouteCommand` activate followed by `TimeJump` / `WarpToUT`): IR-1 and IR-2
+  (forbid `BLOCKED kind=DestinationFull` and pin `skipped=0` after a jump of about 12 periods: under
+  2b the first run delivers and the rest hold DestinationFull), H59, V27M, RCN-1, RS-1, RSF-1,
+  GUI-20, IR-12, LSD-5 (the jump to 10000) and H58 / H79 / IR-13 (Activate after the jump re-anchors,
+  so likely unchanged). Send-once lanes (RVR-2, RVR-7, RVR-16) fly the OLDEST owed run instead of
+  the newest and then pause: the same cargo, a lower cycle number; their patterns are regexes.
+  The log literals the lanes match were dry-checked against the C# with Python `re` (Appendix C):
+  every line a spec matches keeps its old text, new fields only after it, except the retired
+  `warp jump=` / `firing ONCE` / `highest deliverable window` lines (IR-6 / IR-6T re-pinned) and
+  lines no spec matches (the multi-stop `firedWindows=` wording, the `DOCK CROSSING confirmed`
+  fields).
+
 ## 7. Risks
 
 1. Lag after a very long jump: a time jump of months with very short routes leaves a backlog that
@@ -473,12 +490,30 @@ Cursor resets:
 | `RouteCadence.cs:301` `ApplyMultiplier`, windowed (ReaimWindows) | cursors re-baselined to the current dock cycle, anchor kept | 2 (already re-baselined) | set (:320, `cadence-change-windowed`); the seed moves nothing |
 | `RouteRewindClassifier.cs:148` `ResetCycleStateForRewind` | cursors -1, anchor kept | 2 | set, loop routes only (:163, `rewind-reset`); not counted in its return |
 | `RouteLoadReconcile.cs:433` `RestoreLoopPositionFromSave` | the save's cursors, anchor and flag together (:410, :436) | restore | the save's own; a route not restored (missing, clock changed (anchor goes back to the save's, cursors stay -1), save newer than the cutoff) keeps the rewind reset's flag |
-| `RouteOrchestrator.LoopCrossings.cs:1088` `ApplyWindowBasisTransition` (Engage, its -1 floor, Decline) | cursors re-baselined into the other index space, anchor kept | 2 (already re-baselined) | set (:1096, `basis-engage` / `basis-decline`); the seed moves nothing after a Decline or a single-stop Engage, and after a multi-stop Engage raises a stop whose dock this cycle has not passed by one cycle (Engage owes that stop's previous window, the seed owes the cycle whole; step 2b picks one) |
+| `RouteOrchestrator.LoopCrossings.cs:1088` `ApplyWindowBasisTransition` (Engage, its -1 floor, Decline) | cursors re-baselined into the other index space, anchor kept | 2 (already re-baselined) | set (:1096, `basis-engage` / `basis-decline`); the seed moves nothing after a Decline or a single-stop Engage, and after a multi-stop Engage raises a stop whose dock this cycle has not passed by one cycle (Engage owes that stop's previous window, the seed owes the cycle whole; step 2b picks one) Step 2b: the seed wins, the cycle is owed whole (Appendix C) |
 | `RouteRewindClassifier.cs:673` `ResetToFreshForMaterialize` | cursors -1, anchor -1, status Paused | 1 (no anchor; Activate / Send once restart) | cleared (:676) |
 | `RouteBuilder.cs:604` creation | cursor -1, anchor = creation | 1 | default false |
 | `RouteTrimService.Apply.cs:459` | copies cursors, anchor and flag together (Paused route, no run under way) | copy | copied |
 | `RouteOrchestrator.OwedWindows.cs:267-296` `SeedPendingCursors` | the seed itself | - | clears |
 | `RouteOrchestrator.LoopCrossings.cs:314, 360, 403, 686-689, 785-788, 890, 920` | the tick's fire and snap advances | not a reset | untouched (step 2b rewrites them) |
+
+The station ladder base (lock plan `plan-route-destination-lock.md` 4.6 item 4, step 2b part 2,
+branch `claude/route-ladder-2b-wire`): a two-station route's cursors count the ladder chain's
+absolute cycles from a base the route stores (`Route.LadderBase*`, `Route.LadderNext*`), so every
+site above that moves the cursors names it too:
+
+| Site (file:line) | What it does to the base |
+|---|---|
+| `RouteOrchestrator.cs:320` `RestartLoopObservation` (Activate, Send once from Paused, endpoint rescan) | cleared with the cursors |
+| `RouteCadence.cs:353` `ApplyMultiplier`, unwindowed | cleared |
+| `RouteCadence.cs:321` `ApplyMultiplier`, windowed | cleared (the windowed unit is no ladder) |
+| `RouteRewindClassifier.cs:160` `ResetCycleStateForRewind` | cleared |
+| `RouteLoadReconcile.cs:442` `RestoreLoopPositionFromSave` | the save's, with its cursors |
+| `RouteRewindClassifier.cs:681` `ResetToFreshForMaterialize` | cleared |
+| `RouteTrimService.Apply.cs:473` | the scratch route's (none: cleared) |
+| `RouteCodec.cs:494` load | a half-written or invalid point dropped |
+| `RouteOrchestrator.LoopCrossings.cs:778` `ReconcileCursorClock` | cleared when the unit is no ladder (one Info line); recorded on a ladder unit (`RecordLadderBase`) |
+| `RouteOrchestrator.OwedWindows.cs` `SeedPendingCursors`, `RouteOrchestrator.LoopCrossings.cs` `ApplyWindowBasisTransition` | untouched: the seed raises cursors inside the chain the base already numbers; a windowed unit is never a ladder, so the next tick clears the base there |
 
 Ways back to a ghost-driving status (the eight `TransitionTo(RouteStatus.Active` sites, and one
 more the plan's count missed: `RouteStore.cs:1763` `TransitionTo(next)` in `RevalidateSources`):
@@ -498,15 +533,109 @@ Left unmarked on purpose: the tick's pre-anchor / degenerate early return
 (`RouteOrchestrator.LoopCrossings.cs:136`). Before the phase anchor every cycle from 0 is really
 owed (the anchor sits at the press), so a seed there would drop the runs of a warp that starts right
 after Activate. A degenerate span that later recovers would leave stale cursors; step 2b decides
-whether that case can arise.
+whether that case can arise. Step 2b: a degenerate span (zero or broken) counts as a stretch with no loop unit, so it
+sets the flag after the same 60 game-second grace (Appendix C); the pre-anchor return stays unmarked.
 
 Open points for step 2b:
 - Send once on a route paused mid-run sets the flag, but `SeedPendingCursors` raises every cursor
   to the newest first-window cycle minus one, which would drop the rest of the run under way (debited
   at its dispatch). The seed must let that cycle finish first (today's tick finishes it at the next
   crossings), or this site needs its own rule.
+  DECIDED in step 2b (Appendix C, item 1 and 2): the seed waits while a run is under way.
 - The no-unit tick sets the flag on the first frame a route has no unit. If the unit is missing for
   a frame after every load (the mission not built yet), the seed would then drop a backlog owed
   across a save and load; check how often the no-unit return fires on a load before wiring the seed.
+  DECIDED in step 2b (Appendix C, item 4): the flag is set only after 60 game-seconds without a unit.
 - Instant docks' O8 re-baseline (section "A1 x A4") joins the kind-2 list and calls
   `MarkCursorSeedPending`.
+
+## Appendix C. Step 2b as built (2026-12-19)
+
+Branch `claude/route-warp-catch-up-2b` (task T1.2b of `plan-routes-1-0-6.md`). Files under
+`Source/Parsek/Logistics/` unless named.
+
+The tick (`RouteOrchestrator.Tick` -> `PrepareLoopRoute` per loop route -> `RunLoopRouteQueue`,
+`RouteOrchestrator.CatchUp.cs` and `RouteOrchestrator.LoopCrossings.cs`):
+- Preparation per ghost-driving loop route: resolve the loop unit (none: `NoteNoLoopUnit`), the hold
+  observation, the clock arguments, the window basis and its transition, then the seed
+  (`TrySeedPendingCursors`). The route enters the queue with its first owed window
+  (`NextOwedWindow`), or not at all.
+- The queue flies the earliest window across all routes (its dock instant; ties in the tick's route
+  order), one at a time: `FlySingleStopWindow` (one run) or `FlyMultiStopWindow` (one stop window:
+  the dispatch at the carrier stop, a delivery at each later stop, the cycle closed at the last).
+  After each window the route's next owed window is read again (after a seed if one is pending);
+  a window that left the route not ghost-driving (an armed pause consumed, EndpointLost) drops the
+  route for the tick with one Info line (`left ghost-driving`).
+- Rows: written at the tick UT as before, with the run's instant in the additive `runUT` key
+  (`RouteEvent.RunUT`, `HistoryUT` falls back to `UT`; `RouteEventLog.BeginRunStamp` /
+  `EndRunStamp` bracket one window). The Route History lists a run at `HistoryUT`.
+- Budget: 64 windows or 4 ms per tick (the clock is checked only after a window is flown, so a tick
+  always flies one), 4096 windows or 250 ms after a Parsek time jump (`NoteTimeJump`, called by
+  `TimeJumpManager` after the jump) until that backlog drains. While a backlog is open
+  `ParsekScenario.Update` ticks every frame (`RouteOrchestrator.CurrentTickIntervalSec` = 0). One
+  summary line per tick (`Route catch-up: flew N window(s) for M route(s) ... held= carried=
+  budget=`), rate-limited to one line per 5 s: Info when it flew more than one window, Verbose
+  otherwise; each run keeps its own FIRED / BLOCKED line. A tick that finds no committed route
+  closes an open backlog and a time jump's raised budget.
+- Deleted: the single-stop `warp jump=` collapse, D5 (`RouteLoopClock.ComputeHighestDeliverableWindow`)
+  and the multi-stop M5-1 retarget and catch-up passes. A multi-stop route never stops in the middle
+  of a cycle except where 1x does (EndpointLost at the first window leaves the later windows to the
+  next tick that finds the route running again).
+- `RouteLoopClock.TryComputeSecondsToNextDockCrossing` on a unit that carries hold args counts to
+  the drawn dock instant (`TryComputeSecondsToNextDockInstant`, bisection on the drawn clock) instead
+  of the flat phase.
+- Session state reset at every routes load (`RouteStore.LoadRoutesFrom` -> `ResetCatchUpSessionState`),
+  which also drops a test clock override. The elapsed-time test seam (`CatchUpElapsedMsForTesting`)
+  is null outside a test: `RouteStore.ResetForTesting`, which in-game tests call inside KSP, sets it
+  back to the live clock; the xUnit fixtures whose ticks fly several windows install the frozen
+  clock themselves (`FreezeCatchUpClockForTesting`), and the in-game tests whose one tick flies
+  several windows tick through `TickWithFrozenCatchUpClockForTesting`, which restores it after
+  the call.
+
+The open points of Appendix B, decided:
+1. Source recovered with a run under way (`RevalidateSources` restoring a ghost-driving status with
+   the flag set): the seed waits while `IsLoopCycleUnderWay` (a multi-stop cycle whose dispatch was
+   logged and whose stops disagree); the queue finishes the debited cycle, then seeds in the same
+   tick. Test: `RouteWarpCatchUpTests.SourceRecovered_WithARunUnderWay_FinishesTheRunThenSeeds`.
+2. Send once on a route paused mid-run: the same rule; the cycle under way finishes and its last
+   window honors the armed pause, so the route pauses after it. Test:
+   `SendOnce_PausedMidRun_FinishesThatRunAndPauses`.
+3. Multi-stop Basis Engage: the seed wins; the cycle whose dock the Engage re-baselined is owed
+   whole, applied the same tick after the basis transition. Test:
+   `BasisEngage_MultiStop_TheSeedWins_TheCycleIsOwedWhole` (the 2a cell
+   `RouteCursorResetKindTests.BasisEngage_MultiStop_TheSeedRaisesTheStopNotYetDocked` stays).
+4. A tick with no loop unit right after a load: the flag is set only after a stretch of 60
+   game-seconds with no unit (or a degenerate span); a unit that comes back sooner keeps the backlog.
+   Tests: `NoLoopUnitForAFrameAfterALoad_KeepsTheBacklog`, `NoLoopUnitForManyPeriods_OwesNoBacklog`,
+   `RouteCursorResetKindTests.NoLoopUnitTick_SetsTheSeedOnceAfterTheGrace_MovesNoCursor`.
+5. A 2a-build save with a long-set flag: the seed never lowers a cursor, and a 2a cursor lags the
+   current window by at most one, so nothing due is dropped and nothing is flown twice. Tests:
+   `FlagFromA2aSave_OverCurrentCursors_DropsNothing`, `FlagFromA2aSave_OverCursorsOneRunBehind_KeepsThatRun`.
+
+Other tests (section 5 step 2): `RouteWarpCatchUpTests` (destination full and dry source mid-warp,
+two routes interleaved, a linked round trip alternating in one big tick, 65 owed, a reload and saves
+between ticks, the time jump drain, Activate then ten periods, the kind-2 resets, `runUT` and the
+History, the hold-unit countdown), `RouteTimelineFuzzerTests.OneBigTick_WritesTheSameLogAsOneSecondTicks`
+and the chained fuzzer (route A feeding route B's depot) ordered by run instant,
+`RouteLoopDeliveryFireTests.WarpJump_FliesEveryOwedRun_NotTheDockAhead`,
+`RouteMultiStopFireTests.WarpPastCyclesAndWindows_FliesEveryWindowOfEveryCycle`,
+`RouteInterBodyFireTests` (each residual window decided on its own), `RouteTickScalingTests`.
+
+Not built here: the held-run verdict cache of 4.4 (each window runs its gates), the run-length rows
+(step 3) and the History summary rows (step 4); a long catch-up writes one row per run until step 3.
+
+Log literals the lanes match (dry-checked 2026-12-19 with Python `re` against a line built from the
+C# format, for every spec under `harness/scenarios`): `BLOCKED kind=... - no run, holdRow=`,
+`FIRED full cycle (dispatch+debit+delivered) at ut=...; snapped lastObserved=N completedCycles=N`,
+`cMin=N dispatch fired (carrierStopIndex=0)` and `SKIPPED by cadence modulo (N= anchor= basis=) -
+marker advanced, nothing emitted` keep their text and gain a trailing `runUT=`. The multi-stop
+`dispatch already logged - firing only the due window(s), no re-gate` (IR-12, RCN-1) keeps its text
+and gains a trailing `stop=N`; the single-stop `no dock crossing (dockCycleIdx=N) - ut=...` (V18T)
+keeps its text, `dockCycleIdx` the cycle whose dock most recently passed; the route event log's
+`Added event: ... ut=... total=N` (MINE-16, RVR-24, RVR-25) gains a trailing `runUT=` only on a row
+a run writes. xUnit cells hold the lane regexes (`RouteMultiStopFireTests.SecondWindow_DispatchAlreadyLoggedLine_MatchesTheLanePattern`,
+`RouteLoopDeliveryFireTests.PreDockTick_DoesNotFire_ThenFiresAtDockPhase`, the H34 cell in
+`RouteInterBodyFireTests`). `cMin=` now names the window's own cycle. Changed with no spec
+matching it: `DOCK CROSSING confirmed` (now `dockCycleIdx= runUT= instant= recordedDockUT=`). Gone:
+`warp jump=`, `firing ONCE`, `highest deliverable window`, `hit max catch-up passes`, the multi-stop
+`firedWindows=` wording.

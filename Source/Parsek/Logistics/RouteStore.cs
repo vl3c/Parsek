@@ -885,6 +885,9 @@ namespace Parsek.Logistics
             int prevPrompted = promptedCandidateTreeIds.Count;
             promptedCandidateTreeIds.Clear();
             StateFloorUT = double.NaN;
+            // The route tick's catch-up session state (backlog, no-unit stretches) belongs
+            // to the routes it ran over.
+            RouteOrchestrator.ResetCatchUpStateForTesting();
             ParsekLog.Verbose(Tag,
                 $"ResetForTesting prevCount={prevCount} prevEscrowRoutes={prevEscrowRoutes} " +
                 $"prevDismissedCandidates={prevDismissed} prevPromptedCandidates={prevPrompted}");
@@ -1352,6 +1355,9 @@ namespace Parsek.Logistics
             dismissedCandidateTreeIds.Clear();
             promptedCandidateTreeIds.Clear();
             StateFloorUT = ReadSavedRouteStateFloorUT(parent);
+            // The catch-up's session state belonged to the routes before the load; a loaded
+            // route's cursors say themselves which runs are owed.
+            RouteOrchestrator.ResetCatchUpSessionState("load");
             // The save's own route event log and retired route cargo replace memory's (none
             // in the node: empty), before any early return below.
             RetiredRouteCargoStore.LoadFrom(parent);

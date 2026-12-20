@@ -28,6 +28,8 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
+- **Long orbits you record now keep their true place around a spinning planet** when replayed,
+  instead of being turned around it. (COAST-CHECKPOINT-FRAME-ROTATION-RECORDER)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
@@ -36,11 +38,17 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch's `>>>` warp now stops 5 s before the moment instead of 10 s,** so there is less
+  waiting at 1x (touchdowns and docks keep their 30 s approach).
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **The watch camera now stays with the ship when it undocks a piece without controls,** even
+  when KSP keeps that piece as the original vessel.
 
 ### Missions and Re-Fly
 
+- **A looped mission to another planet no longer jumps millions of km at each planet after its
+  first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
@@ -57,10 +65,16 @@ Not released yet.
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
-- **A looped landing on another planet no longer starts down before its ship arrives;** a docking
-  after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
+- **A looped landing on another planet no longer starts down before its ship arrives,** also after
+  a park around the Sun; a docking after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
+- **More looped landings flown straight to another planet now wait at its edge and land on their
+  spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
+- **A looped mission that starts in orbit and docks with one station now launches on a schedule of
+  that station's passes,** meeting the station where it is on every run.
+- **Some looped landings flown straight to another planet no longer jump where they arrive;**
+  those that pass a moon or park around the Sun first look as before. (REAIM-LANDING-ARRIVAL-TURN)
 
 ### Installing Parsek into a running career
 
@@ -98,10 +112,14 @@ Not released yet.
 
 ### Supply routes
 
+- **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
+  each delivering or held as it would have been at its own time, not only the last one.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
+- **A supply route between orbiting stations launches when both line up as flown within 2 days,**
+  else at once timed to its first stop, and pauses while that stop is moved. (ROUTES-FINISH-1-0-6)
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a
   day early or late when the ship was not on screen. (REAIM-S4-DELIVERY-OFFSET-COLD-CACHE)
 - **Mining earlier in a ship's recording now still counts when you fly that ship on,** so a supply
@@ -116,6 +134,8 @@ Not released yet.
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+- **Flight runs faster in a big career with flights stored in many pieces.**
+  (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
 - **Recovering a ship that brings back a lot of science no longer freezes the game for seconds;**
   its results are booked in one go. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 

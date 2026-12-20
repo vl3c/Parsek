@@ -70,6 +70,19 @@ namespace Parsek.Reaim
         // stamp ran (null when it never ran). Diagnostic only.
         public string OrbitArrivalTurnDecline;
 
+        // Landing arrival turn (W1 landings PR E1, OrbitArrivalTurn.DecideLandingEligibility):
+        // stamped by MissionLoopUnitBuilder when a looped DIRECT landing may turn its arrival by
+        // psi_N and wait psi_N / 360 of a target day longer at the SOI edge, so the body-fixed
+        // descent lands on its recorded spot. When set, ReaimPlaybackResolver solves the SOI shell
+        // like an orbit arrival and the unit carries an ArrivalTurnSource reading the same window
+        // answer. Exclusive with OrbitArrivalTurnEligible (that one refuses a landing). Default
+        // false => today's look (the arrival hold alone, on the recorded spot).
+        public bool LandingTurnEligible;
+
+        // The first failing reason when LandingTurnEligible is false after the stamp ran (null
+        // when it never ran). Diagnostic only.
+        public string LandingTurnDecline;
+
         internal static ReaimMissionPlan Unsupported(string launchBody, string reason)
         {
             return new ReaimMissionPlan { Supported = false, LaunchBody = launchBody, Reason = reason };
