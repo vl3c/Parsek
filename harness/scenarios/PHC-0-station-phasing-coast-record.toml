@@ -8,11 +8,16 @@ tier = "operator"
 # section 4.3: rung 2 adds free whole laps to a coast recorded on rails with at least one
 # whole lap, n in [1 - R, +30], under the 43200 s cap).
 #
-# NOT YET GREEN (authored 2026-12-20, never flown). Every log pattern was dry-checked against
-# a line built from its C# format string with the values derived here (`re.search` on the
-# sample); the dock, transfer and undock lines are LSD-5's / RDK-0's measured shapes on the
-# same host. No C# change: the only new pieces are mission-library ones (mlib's
-# station_pair_dock section, "THE PHASING TRANSFER", and SET_SAS value 0.0 = SAS off).
+# LIVE-PROVEN 2026-12-20: `2026-12-20_1335_PHC-0-station-phasing-coast-record` PASS attempt 1
+# (1217 s wall, mission 925 s, 0 anomalies, analyzer red 0), harvested at once. No C# change:
+# the only new pieces are mission-library ones (mlib's station_pair_dock section, "THE PHASING
+# TRANSFER", and SET_SAS value 0.0 = SAS off).
+# MEASURED: the pre-phase shifts at UT 364.8 and 2836.2 (posDelta 15037.7 / 15130.6 m); dock A
+#   UT 2945.91, undock 2952.55; burn 1 26.64 s about UT 3050.0; the coast SMA 692185.95, one
+#   on-rails OrbitSegment UT 3067.13 to 7788.39 = 4721.26 s = 2.45 laps (wholeRevs 2); burn 2
+#   at UT 7850.28; the meet UT 7916.14 at 15225.5 m, B's dSma -15133.9 (B ends on SMA 684611.9,
+#   pe 77523, ap 91700); dock B UT 8394.93, undock 8400.37; parked reads 150 / 75 / 0; 7
+#   recordings; saved at UT 13100.
 #
 # THE HOST: `station-pair-lko` (harness/tools/build_station_pair_lko.py is the authority;
 # LSD-5's header has the details), all three vessels on one orbit O (SMA 699745.83, ECC
@@ -53,7 +58,7 @@ tier = "operator"
 #      orbits: A on O (period 1957.06 s), B on the arrival orbit (SMA about 684,900 m, period
 #      about 1895 s), and the coast between them recorded on rails, 2 whole laps.
 #
-# THE NUMBERS, derived (none measured):
+# THE NUMBERS, derived before the flight (the measured ones are above):
 #   Ore: A 225 -> 150; the tug 0 -> 75 -> 0; B 0 -> 75. A + B + tug = 225 at every read.
 #   The mission's game-time bound (mlib.spair_game_time_bound, phasing and stabilize on):
 #        UT 2855 + start 5 + 2 x (target 60 + dock 1500 + settle 5) + 2 x seam 60 + (switch
@@ -64,8 +69,7 @@ tier = "operator"
 #        about UT 7900, the meet about UT 8000, the B dock under 15 minutes).
 #   Recordings: the tug root, the A dock child, the A undock's two children, the B dock
 #        child, the B undock's two children: 7 (LSD-5's measured shape), names `LSD5 Tug`
-#        3, `Station A` 2, `Station B` 2. The window is 7..9 until the first flight (a
-#        split rule could cut the long tug leg; pin it to the measured value then).
+#        3, `Station A` 2, `Station B` 2. Measured 7 (no split rule cut the long tug leg).
 #   The ladder this fixture feeds (two-body numbers, T_S = 1957.06 s, T_D about 1894.5 s,
 #        the coast's lap 1925.68 s, so each extra lap moves the arrival about 31.3 s against
 #        D's lap): with D's tolerance at its 3-degree cap (15.79 s) rung 1 alone finds a
@@ -73,7 +77,7 @@ tier = "operator"
 #        admissible origin laps of 23, first launch about 7,000 s out, |n| about 22 on
 #        average); at a 6.5 s tolerance rung 2 still finds one 57 % of the time.
 #
-# FIRST-FLIGHT WATCH ITEMS: the kRPC AutoPilot holds the RCS tug prograde through both burns
+# WATCH ITEMS (all held on the first green flight): the kRPC AutoPilot holds the RCS tug prograde through both burns
 #   (the off-axis ore tank; the align and the burn pause on ap_error over 10 deg); burn 1's
 #   cut lands within the fine band (0.1 translation inside 600 m of SMA; stock ModuleRCS gives no
 #   thrust at a nozzle demand of 0.05 or less, its EPSILON); the rails warp
@@ -81,8 +85,8 @@ tier = "operator"
 #   lines in the mission log); MechJeb docks from 150 to 310 m inside 1500 s; Station B
 #   stays dominant at the dock (the switch step handles either way).
 #
-# HARVEST (the supervisor's step; snapshot first, never --force), from the run's own
-# snapshot:
+# HARVEST (DONE 2026-12-20 from the green run, no --force; to repeat it, snapshot first), from
+# the run's own snapshot:
 #   python harness/tools/harvest_bdock_station.py --save-dir harness/results/<runId>_save
 #       --target-name station-phasing-recorded --keep-parsek --expect-situation ORBITING
 # then, in the SAME commit as the fixture: add it to `test_saveparse`'s recorded-fixture
@@ -103,15 +107,16 @@ tier = "operator"
 #   5 no coast lead: the transfer stays in Kerbin's SOI.
 #   6 fail fast: every mission phase has a named give-up (a burn that never aligns, a tug
 #     closing on A, a missed meet window, a refused shift); retry once.
-#   7 tight windows: Ore pinned by `expect` reads; recordings 7..9 until measured.
-#   8 tier operator (expected wall about 25 to 40 min: two MechJeb docks, two 1x burns, the
-#     meet and three rails warps); longhaul if its p50 reads 1,800 s or more.
-#   9 flight_efficiency.py owed after the first green flight.
+#   7 tight windows: Ore pinned by `expect` reads; recordings 7 exactly (measured).
+#   8 tier operator (measured 1217 s wall: two MechJeb docks, two 1x burns, the meet and three
+#     rails warps; longhaul only if its p50 reads 1,800 s or more).
+#   9 flight_efficiency.py (run `_1335`): 82 s recoverable of 1217 s wall, in the 1x waits for the
+#     50 m separation from A (39 s) and for the meet (30 s), which warping would disturb.
 # =====================================================================================
-description = "PHC-0 (plan-routes-1-0-6 T5.0f): records the fixture station-phasing-recorded. Station B is phased ahead on the shared orbit by the seam; a tug docks with Station A and takes 75 Ore, undocks, flies an RCS transfer 15 km down with two whole laps on rails, the seam lowers Station B onto its orbit as it passes under, and the tug docks with B and delivers the 75 Ore; the tree is committed unsealed. Never flown."
+description = "PHC-0 (plan-routes-1-0-6 T5.0f): records the fixture station-phasing-recorded. Station B is phased ahead on the shared orbit by the seam; a tug docks with Station A and takes 75 Ore, undocks, flies an RCS transfer 15 km down with two whole laps on rails, the seam lowers Station B onto its orbit as it passes under, and the tug docks with B and delivers the 75 Ore; the tree is committed unsealed."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "phasing", "dock", "undock", "mechjeb", "rcs",
-        "warp-rails", "fixture-producer", "harvest", "PHC-0", "pending-flight"]
+        "warp-rails", "fixture-producer", "harvest", "PHC-0", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-pair-lko"
@@ -235,16 +240,16 @@ D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x", "warp-rails"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# LSD-5's measured 7 (derived); up to 9 until the first flight measures it.
-count = { min = 7, max = 9 }
+# Measured 2026-12-20: 7.
+count = { min = 7, max = 7 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY, derived: two docks, two undocks, one committed tree.
+# REPORT-ONLY, as measured: two docks, two undocks, one committed tree.
 gating            = false
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }
 branchPoints      = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
-recordingNames    = { "LSD5 Tug" = { min = 3, max = 5 }, "Station A" = { min = 2, max = 2 }, "Station B" = { min = 2, max = 2 } }
+recordingNames    = { "LSD5 Tug" = { min = 3, max = 3 }, "Station A" = { min = 2, max = 2 }, "Station B" = { min = 2, max = 2 } }
 
 [expectations.logContracts]
 required = [
