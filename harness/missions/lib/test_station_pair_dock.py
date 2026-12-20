@@ -862,7 +862,7 @@ class SPairPhasingMachineTests(unittest.TestCase):
         by_ut = dict(burns)
         self.assertEqual(by_ut[235.0], (0.0, -0.3, 0.0))     # burn 1 starts
         self.assertEqual(by_ut[237.0], (0.0, -0.3, 0.0))
-        self.assertEqual(by_ut[244.0], (0.0, -0.05, 0.0))    # inside the fine band
+        self.assertEqual(by_ut[244.0], (0.0, -0.1, 0.0))     # inside the fine band
         self.assertEqual(by_ut[245.0], mlib.ZERO_TRANSLATION)  # cut
 
     def test_the_align_turns_sas_off_and_points_prograde(self):

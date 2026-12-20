@@ -75,7 +75,8 @@ tier = "operator"
 #
 # FIRST-FLIGHT WATCH ITEMS: the kRPC AutoPilot holds the RCS tug prograde through both burns
 #   (the off-axis ore tank; the align and the burn pause on ap_error over 10 deg); burn 1's
-#   cut lands within the fine band (0.05 translation inside 600 m of SMA); the rails warp
+#   cut lands within the fine band (0.1 translation inside 600 m of SMA; stock ModuleRCS gives no
+#   thrust at a nozzle demand of 0.05 or less, its EPSILON); the rails warp
 #   ends within 1 s of its target; the meet's fire (the `gate xferMeetUt` / `xferShiftDSma`
 #   lines in the mission log); MechJeb docks from 150 to 310 m inside 1500 s; Station B
 #   stays dominant at the dock (the switch step handles either way).
@@ -200,7 +201,7 @@ phasingAlignErrorDegrees        = 3
 phasingAlignTimeoutSeconds      = 120
 phasingAlignLeadSeconds         = 60
 phasingBurnTranslation          = 0.3
-phasingFineTranslation          = 0.05
+phasingFineTranslation          = 0.1
 phasingFineBandMeters           = 600
 phasingBurnMaxApErrorDegrees    = 10
 phasingBurnTimeoutSeconds       = 180

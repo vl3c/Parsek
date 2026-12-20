@@ -21610,7 +21610,7 @@ class SPairParams:
     xfer_align_timeout: float = 120.0
     xfer_align_lead: float = 120.0
     xfer_burn_translation: float = 0.3
-    xfer_fine_translation: float = 0.05
+    xfer_fine_translation: float = 0.1
     xfer_fine_band: float = 600.0
     xfer_burn_max_ap_error: float = 10.0
     xfer_burn_timeout: float = 180.0
@@ -21664,7 +21664,7 @@ def spair_params_from_dict(params: Dict) -> SPairParams:
         xfer_align_timeout=float(params.get("phasingAlignTimeoutSeconds", 120)),
         xfer_align_lead=float(params.get("phasingAlignLeadSeconds", 120)),
         xfer_burn_translation=float(params.get("phasingBurnTranslation", 0.3)),
-        xfer_fine_translation=float(params.get("phasingFineTranslation", 0.05)),
+        xfer_fine_translation=float(params.get("phasingFineTranslation", 0.1)),
         xfer_fine_band=float(params.get("phasingFineBandMeters", 600)),
         xfer_burn_max_ap_error=float(params.get("phasingBurnMaxApErrorDegrees", 10)),
         xfer_burn_timeout=float(params.get("phasingBurnTimeoutSeconds", 180)),
