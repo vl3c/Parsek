@@ -21,6 +21,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-REAL-VESSEL-TARGETABLE~~: in a rewatch, real vessels lit up under the mouse and could be targeted with a double-click [FILED and FIXED 2026-12-19, found in the owner's Steam play test of 2026-12-19 (rewatch of Duna 4 - CL Test 1, save 40; analysis `logs/steam-playtest-2026-12-19/2026-12-19_2214_steam-duna-save40-rewatch/analysis/hover-parts.md` section 1), branch `rewatch-placed-part-ground` (1.0.6); xUnit `MissionRewatchInteractionLockTests`; in-game `MissionRewatch` (two new tests, no lane runs the category); not flown; rewatch, input, low]
+
+Seen: the placed science parts that turned real at their recordings' ends showed stock's green outline under the mouse and a double-click made one the navigation target, though the rewatch lock already refused their right-click menu (design-mission-rewatch.md 15).
+
+Cause: the interaction lock patched the part menu and the crew hatch only. Stock's hover highlight is the private `Part.OnMouseIsOver` (from the per-part mouse update, no input lock read) and the flight double-click calls `FlightGlobals.fetch.SetVesselTarget(targetable)`, which reads only the `TARGETING` input lock, not in the far watch's mask (KSP 1.12.5, decompiled).
+
+Fix: `RewatchTargetBlockPatch` (prefix on `FlightGlobals.SetVesselTarget`) refuses, in the visit's flight, a non-null target whose vessel is real (not a ghost map vessel, not the drone), so the double-click and the map's Set as Target do nothing; clearing the target, a body, a ghost and Parsek's own hand-over of a ghost's target to its spawned vessel (`ParsekNavTargetScope` around the four `SetVesselTarget(spawned)` calls) still run. `RewatchPartHighlightBlockPatch` (prefix on `Part.OnMouseIsOver`) skips the highlight in the visit. A refused target logs `Interaction refused surface=target ...` (Info, 5 s per part or vessel), a skipped hover the same line with `surface=part-highlight` (Verbose). The `TARGETING` input lock was not used because it would also refuse the player's ghost targets and Parsek's hand-over. Outside a rewatch nothing changes.
+
 ## ~~PLACED-PART-SPAWN-HOVERS~~: placed science parts turned real in a rewatch floated 0.15 to 0.5 m above the ground [FILED and FIXED 2026-12-19, found in the owner's Steam play test of 2026-12-19 (rewatch of Duna 4 - CL Test 1, save 40; analysis `logs/steam-playtest-2026-12-19/2026-12-19_2214_steam-duna-save40-rewatch/analysis/hover-parts.md` section 2), branch `rewatch-placed-part-ground` (1.0.6); xUnit `PlacedGroundPartSpawnAltitudeTests`, `PlacedPartSpawnPresetTests`; lane PLH-2 re-pinned, not flown; spawn, rewatch, medium]
 
 Seen: the ten parts Bob placed on Duna spawned real at their recordings' ends 0.15 to 0.50 m above where stock rests them (the original save's own vessel altitudes), and stayed there for the whole rewatch.

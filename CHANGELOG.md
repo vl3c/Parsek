@@ -40,6 +40,8 @@ Not released yet.
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 - **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
   instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
+- **Real ships can no longer be targeted or lit up under the mouse in a rewatch,** like their part
+  menus, which were already locked. (REWATCH-REAL-VESSEL-TARGETABLE)
 
 ### Missions and Re-Fly
 

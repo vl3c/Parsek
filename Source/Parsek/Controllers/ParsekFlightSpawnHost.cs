@@ -613,7 +613,10 @@ namespace Parsek
             {
                 Vessel spawned = FlightRecorder.FindVesselByPid(spawnedPid);
                 if (spawned != null)
-                    FlightGlobals.fetch?.SetVesselTarget(spawned);
+                {
+                    using (ParsekNavTargetScope.Begin())
+                        FlightGlobals.fetch?.SetVesselTarget(spawned);
+                }
             }
         }
 
@@ -628,7 +631,8 @@ namespace Parsek
             Vessel spawned = FlightRecorder.FindVesselByPid(spawnedPid);
             if (spawned == null || FlightGlobals.fetch == null)
                 return;
-            FlightGlobals.fetch.SetVesselTarget(spawned);
+            using (ParsekNavTargetScope.Begin())
+                FlightGlobals.fetch.SetVesselTarget(spawned);
             ParsekLog.Info("Flight",
                 $"Navigation target moved to replaced chain tip pid={spawnedPid}");
         }
