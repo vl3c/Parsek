@@ -990,7 +990,8 @@ namespace Parsek
                     "Flight clock reached a committed ledger row: reason=" + (reason ?? "flight-clock")
                     + " ut=" + currentUT.ToString("R", CultureInfo.InvariantCulture)
                     + " - recalculating");
-                LedgerOrchestrator.RecalculateAndPatchForClockAdvance(currentUT, reason);
+                RunFlightClockLedgerWalk(reason ?? "flight-clock",
+                    () => LedgerOrchestrator.RecalculateAndPatchForClockAdvance(currentUT, reason));
             }
             catch (Exception ex)
             {
@@ -1009,10 +1010,19 @@ namespace Parsek
         /// </summary>
         internal static bool ReleaseKerbalHoldsAtFlightClock(double currentUT)
         {
+            // Per frame: the allocation-free quiet pair and a cached start delegate, and only
+            // in a rewatch visit; the start line is written only when the release walks.
+            bool quiet = IsInRewatchVisitForLedgerWalks();
+            long start = quiet ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+            bool walked = false;
+            if (quiet)
+                ParsekLog.EnterVerboseQuiet();
             try
             {
-                return LedgerOrchestrator.RecalculateIfKerbalReservationReleaseDue(
-                    currentUT, "flight-reservation-release");
+                walked = LedgerOrchestrator.RecalculateIfKerbalReservationReleaseDue(
+                    currentUT, FlightReservationReleaseReason,
+                    quiet ? LogQuietReleaseWalkStart : null);
+                return walked;
             }
             catch (Exception ex)
             {
@@ -1022,6 +1032,84 @@ namespace Parsek
                     + " error=" + ex.GetType().Name + ": " + ex.Message);
                 return false;
             }
+            finally
+            {
+                if (quiet)
+                {
+                    ParsekLog.ExitVerboseQuiet();
+                    if (walked)
+                        LogQuietRewatchLedgerWalkEnd(FlightReservationReleaseReason, start);
+                }
+            }
+        }
+
+        /// <summary>Test seam for <see cref="IsInRewatchVisitForLedgerWalks"/>; null reads
+        /// <see cref="RewatchSession.IsInVisitFlight"/>.</summary>
+        internal static Func<bool> RewatchVisitForLedgerWalksOverrideForTesting;
+
+        internal static bool IsInRewatchVisitForLedgerWalks()
+        {
+            Func<bool> overrideForTesting = RewatchVisitForLedgerWalksOverrideForTesting;
+            return overrideForTesting != null ? overrideForTesting() : RewatchSession.IsInVisitFlight;
+        }
+
+        private const string FlightReservationReleaseReason = "flight-reservation-release";
+
+        private static readonly Action LogQuietReleaseWalkStart =
+            () => LogQuietRewatchLedgerWalkStart(FlightReservationReleaseReason);
+
+        /// <summary>
+        /// Runs one of the flight clock's ledger walks (a crossed row, a warp exit). Inside a
+        /// Mission Rewatch visit the walk is the same walk with the same result, but its
+        /// per-row Verbose lines (about 3000 a walk on a long career) are off: the visit's
+        /// career is thrown away by the return's restore and cold load, so no reader needs
+        /// them (todo REWATCH-ATMO-ENTRY-RECALC). In the 2026-12-19 play log a calm walk took
+        /// 26 to 30 ms with about 1300 such lines and 50 to 56 ms with about 3100, about 11 to
+        /// 17 us per extra line. Info, Warn and Error lines still write, and an Info line
+        /// before and after the walk bounds it for the offline ledger audit
+        /// (<c>ledgeraudit.split_patch_walks</c>), which otherwise reads the walk's Verbose
+        /// input summary and drawdown-guard lines as its boundaries.
+        /// </summary>
+        internal static void RunFlightClockLedgerWalk(string reason, Action walk)
+        {
+            if (walk == null)
+                return;
+            if (!IsInRewatchVisitForLedgerWalks())
+            {
+                walk();
+                return;
+            }
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            LogQuietRewatchLedgerWalkStart(reason);
+            try
+            {
+                using (ParsekLog.VerboseQuietScope())
+                    walk();
+            }
+            finally
+            {
+                LogQuietRewatchLedgerWalkEnd(reason, start);
+            }
+        }
+
+        internal const string QuietRewatchWalkStartPrefix = "Mission Rewatch visit: ledger walk starts reason=";
+        internal const string QuietRewatchWalkEndPrefix = "Mission Rewatch visit: ledger walk ended reason=";
+
+        private static void LogQuietRewatchLedgerWalkStart(string reason)
+        {
+            ParsekLog.Info("LedgerOrchestrator",
+                QuietRewatchWalkStartPrefix + (reason ?? "(none)")
+                + " with its per-row Verbose lines off");
+        }
+
+        private static void LogQuietRewatchLedgerWalkEnd(string reason, long startTimestamp)
+        {
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0
+                / System.Diagnostics.Stopwatch.Frequency;
+            ParsekLog.Info("LedgerOrchestrator",
+                QuietRewatchWalkEndPrefix + (reason ?? "(none)") + " in "
+                + ms.ToString("F1", CultureInfo.InvariantCulture)
+                + " ms (its per-row Verbose lines were off; same walk and result)");
         }
 
         /// <summary>
@@ -1072,7 +1160,7 @@ namespace Parsek
                 ParsekLog.Info("LedgerOrchestrator",
                     "Warp exit ledger recalculation started: cutoffUT="
                     + warpEndUT.ToString("R", CultureInfo.InvariantCulture));
-                recalculateAndPatchForTimeJump(warpEndUT);
+                RunFlightClockLedgerWalk("time-jump", () => recalculateAndPatchForTimeJump(warpEndUT));
                 ParsekLog.Info("LedgerOrchestrator",
                     "Warp exit ledger recalculation complete: cutoffUT="
                     + warpEndUT.ToString("R", CultureInfo.InvariantCulture));

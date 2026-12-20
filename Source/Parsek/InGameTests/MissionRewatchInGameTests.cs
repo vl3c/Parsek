@@ -57,6 +57,57 @@ namespace Parsek.InGameTests
                 + " openBefore=" + openBefore);
         }
 
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "In a rewatch visit, SetVesselTarget on a loaded real vessel (a part double-click, the map's Set as Target) leaves the navigation target unchanged, even past stock's TARGETING input lock")]
+        public void Target_OnARealVessel_RefusedInTheVisit()
+        {
+            Part part = RequireVisitAndRealPart(out Vessel owner);
+            FlightGlobals globals = FlightGlobals.fetch;
+            if (globals == null)
+                InGameAssert.Skip("needs the flight's FlightGlobals");
+            ITargetable before = globals.VesselTarget;
+            if (before != null && before.GetVessel() == owner)
+                InGameAssert.Skip("the real vessel is already the target: " + Describe(owner, part));
+            // overrideInputLock bypasses stock's own TARGETING lock check, so only Parsek's
+            // RewatchTargetBlockPatch can refuse this call: the test fails without it whatever
+            // input locks are held.
+            globals.SetVesselTarget(owner, overrideInputLock: true);
+            ITargetable after = globals.VesselTarget;
+            bool changed = !ReferenceEquals(after, before);
+            if (changed)
+            {
+                // Put the old target back through a path the lock lets through.
+                using (ParsekNavTargetScope.Begin())
+                    globals.SetVesselTarget(before, overrideInputLock: true);
+            }
+            InGameAssert.IsFalse(changed, "the player's target on a real vessel was taken in the rewatch visit: "
+                + Describe(owner, part));
+            ParsekLog.Info(Tag, "Target_OnARealVessel_RefusedInTheVisit ok vessel=" + Describe(owner, part)
+                + " targetBefore=" + (before != null ? before.GetName() : "(none)"));
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "In a rewatch visit, stock's mouse-over of a part of a loaded real vessel (Part.OnMouseIsOver) does not light the part up")]
+        public void PartHighlight_OnARealVessel_NotLitInTheVisit()
+        {
+            Part part = RequireVisitAndRealPart(out Vessel owner);
+            if (UnityEngine.Cursor.lockState == UnityEngine.CursorLockMode.Locked)
+                InGameAssert.Skip("the cursor is locked, so stock would not highlight either");
+            if (!GameSettings.INFLIGHT_HIGHLIGHT || part.highlightType != Part.HighlightType.OnMouseOver)
+                InGameAssert.Skip("stock would not highlight this part on mouse-over (INFLIGHT_HIGHLIGHT="
+                    + GameSettings.INFLIGHT_HIGHLIGHT + " highlightType=" + part.highlightType + ")");
+            if (part.HighlightActive)
+                InGameAssert.Skip("the part is already highlighted: " + Describe(owner, part));
+            System.Reflection.MethodInfo mouseOver = AccessTools.Method(typeof(Part), "OnMouseIsOver");
+            InGameAssert.IsTrue(mouseOver != null, "stock Part.OnMouseIsOver not found");
+            mouseOver.Invoke(part, null);
+            bool lit = part.HighlightActive;
+            if (lit)
+                part.SetHighlight(false, false);
+            InGameAssert.IsFalse(lit, "a real part lit up under the mouse in the rewatch visit: " + Describe(owner, part));
+            ParsekLog.Info(Tag, "PartHighlight_OnARealVessel_NotLitInTheVisit ok vessel=" + Describe(owner, part));
+        }
+
         private static Part RequireVisitAndRealPart(out Vessel owner)
         {
             owner = null;

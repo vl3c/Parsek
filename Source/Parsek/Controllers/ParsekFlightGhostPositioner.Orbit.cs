@@ -1007,14 +1007,24 @@ namespace Parsek
             GhostPlaybackState riderState, CelestialBody body, string bodyName, double drawnUT)
         {
             GhostPlaybackLogic.TailPlanetTurn turn = default(GhostPlaybackLogic.TailPlanetTurn);
-            if (riderState == null || riderState.landingTurnRiderBody == null || body == null)
+            if (body == null)
                 return turn;
-            double seconds = GhostPlaybackLogic.ResolveLandingRiderTurnSeconds(
-                riderState.landingTurnRiderBody, bodyName, drawnUT,
-                riderState.landingTurnRiderLiveUT, riderState.bodyFixedShiftSeconds);
+            double seconds = ResolveQueryLandingRiderTurnSeconds(riderState, bodyName, drawnUT);
             if (seconds != 0.0)
                 GhostPlaybackLogic.TryResolveTailPlanetTurn(body, seconds, out turn);
             return turn;
+        }
+
+        /// <summary>The seconds of <see cref="ResolveQueryLandingRiderTurn"/>: 0 for a null
+        /// state, an unstamped ghost and every other body.</summary>
+        private static double ResolveQueryLandingRiderTurnSeconds(
+            GhostPlaybackState riderState, string bodyName, double drawnUT)
+        {
+            if (riderState == null || riderState.landingTurnRiderBody == null)
+                return 0.0;
+            return GhostPlaybackLogic.ResolveLandingRiderTurnSeconds(
+                riderState.landingTurnRiderBody, bodyName, drawnUT,
+                riderState.landingTurnRiderLiveUT, riderState.bodyFixedShiftSeconds);
         }
 
         bool TryResolveOrbitWorldPosition(

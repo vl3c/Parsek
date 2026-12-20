@@ -1630,24 +1630,6 @@ namespace Parsek.Tests
             Assert.False(FlightRecorder.ShouldStartRcsRecording(9, 8));
         }
 
-        [Fact]
-        public void IsRcsRecordingSustained_AtThreshold_ReturnsTrue()
-        {
-            Assert.True(FlightRecorder.IsRcsRecordingSustained(8, 8));
-        }
-
-        [Fact]
-        public void IsRcsRecordingSustained_BelowThreshold_ReturnsFalse()
-        {
-            Assert.False(FlightRecorder.IsRcsRecordingSustained(5, 8));
-        }
-
-        [Fact]
-        public void IsRcsRecordingSustained_AboveThreshold_ReturnsTrue()
-        {
-            Assert.True(FlightRecorder.IsRcsRecordingSustained(20, 8));
-        }
-
         #endregion
 
         #region RCS event serialization

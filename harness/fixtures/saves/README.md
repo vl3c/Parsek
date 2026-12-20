@@ -825,6 +825,20 @@ the save. Every other file is copied verbatim. Built and drift-gated by
 after a re-forge of `eva-construct-pad`. Host of `SEAT-2-seat-occupant-survives-spawn` and
 `SEAT-3-foreign-seat-claim-rewind` (both authored 2026-10-24, never flown).
 
+## eva2-lko-contract-done (GAME Mode = SANDBOX, 2 VESSELS + 1 asteroid + pad debris, 0 recordings, derived from eva2-lko-crewed)
+
+`eva2-lko-crewed` with its `Title` restamped and ONE new sidecar,
+`Parsek/GameState/ledger.pgld`: contract `54865488-96c1-4414-b81b-3e421d4d4a93` accepted
+at UT 100 (`type = 5`, `deadlineAbsUT = 800`, advance 0, no penalty) and completed on time
+at UT 200 (`type = 6`, every reward 0), both below the save clock 421.19 (Reconcile prunes a
+contract row past it) and neither tagged with a recording. Built by
+`harness/tools/build_eva2_lko_contract_done.py`, byte-gated by
+`harness/lib/test_eva2_lko_contract_done.py`. Used by `L15-resolved-contract-deadline-passes`,
+which flies FW-22's record / commit / rewind prefix on it: the deadline 800 sits inside the
+crossing window FW-22 measured after its Rewind-to-Launch reload, `(408.91, 1147.52]`, so the
+flight clock passes the deadline of a contract the ledger resolved before the stretch
+(todo REWATCH-ATMO-ENTRY-RECALC). Sandbox: no pool and no stock contract moves.
+
 ## miner-rover-landed (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from fresh-sandbox)
 
 `fresh-sandbox`'s save plus V's real `Mining Rover RC` (the VESSEL node from his dev save `isru`,

@@ -602,6 +602,7 @@ reason = "the logger's switches"
 [type.fields]
 SuppressLogging = "scoped: SuppressLoggingScope sets it and its Dispose restores it; tests also set it directly"
 t_captureLines = "scoped: CaptureLinesScope sets it and its Dispose restores the previous list; ResetTestOverrides clears it"
+quietVerboseDepth = "scoped: VerboseQuietScope / EnterVerboseQuiet raise it and their Dispose / ExitVerboseQuiet in a finally lower it; ResetTestOverrides clears it"
 t_freeKeyBuffers = "process: this thread's spare key buffers (at most MaxPooledKeyBuffers of them); a buffer leaves the pool while a key is in it and its old characters are never read, so no load makes one wrong"
 
 [[type]]
@@ -996,6 +997,11 @@ reason = "the far-watch camera drone's ids and the player ship it stands in for 
 SwitchTokenHeld = "scoped: true only inside Parsek's own ForceSetActiveVessel call (BeginSwitch / EndSwitch in a try / finally)"
 
 [[type]]
+name = "Parsek.ParsekNavTargetScope"
+default = "scoped"
+reason = "the depth of Parsek's own navigation-target change (the target handed from a ghost to its spawned vessel), opened by Begin and closed by the handle's Dispose around one SetVesselTarget call; 0 between calls"
+
+[[type]]
 name = "Parsek.RewatchSession"
 default = "load-transition"
 reason = "the Mission Rewatch session (design-mission-rewatch.md 4): armed at the Space Center and carried across the rewind's load, the visit's flight start and the cold return; never written into a save; OnScenarioLoad ends it at the cold return and clears it on any other Cold load"
@@ -1014,6 +1020,7 @@ StartForTesting = "test-hook"
 WarpKeyPressedForTesting = "test-hook"
 WarpRatesForTesting = "test-hook"
 SetWarpRateForTesting = "test-hook"
+CancelAutoWarpForTesting = "test-hook"
 LowWarpModeForTesting = "test-hook"
 JumpMessageForTesting = "test-hook"
 JumpSeamsForTesting = "test-hook"

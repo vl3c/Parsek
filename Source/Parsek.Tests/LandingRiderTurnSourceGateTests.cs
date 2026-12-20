@@ -74,11 +74,19 @@ namespace Parsek.Tests
                     "lastOrbitPlacementTurn = planetTurn;",
                 }),
                 // The frameless checkpoint reports the drawn (turned) place and surface velocity.
-                ("bool TryInterpolateAndPositionCheckpointSectionWithOrbitRotation(", 1, new[]
+                ("bool TryPositionFramelessCheckpointSectionFromOrbit(", 1, new[]
                 {
                     "GhostPlaybackLogic.TailPlanetTurn checkpointTurn = lastOrbitPlacementTurn;",
                     "Vector3d orbitWorldPos = checkpointTurn.Apply(orbitBody.position, rawOrbitWorldPos);",
                     "checkpointTurn.ApplyVector(GhostSurfaceVelocity.FromOrbitVelocity( orbitVelocity, orbitBody.getRFrmVel(rawOrbitWorldPos)))",
+                }),
+                // The framed checkpoint drawn from its conic (draw and world-position query
+                // alike) takes the rider turn instead of the loop turn, never added to it.
+                ("bool TryComputeCheckpointOrbitPoint(", 1, new[]
+                {
+                    "double riderTurnSeconds = queryRiderState != null ? ResolveQueryLandingRiderTurnSeconds(queryRiderState, orbitBody.bodyName, playbackUT) : ActiveLandingRiderTurnSeconds(orbitBody.bodyName);",
+                    "if (riderTurned) turnSeconds = riderTurnSeconds;",
+                    "Vector3d orbitPos = planetTurn.Apply(orbitBody.position, rawOrbitPos);",
                 }),
                 // The continuation coast's end-attitude encode reads the raw conic: it runs from the
                 // host's held / coast paths, outside the engine's rider scope, and its placement
@@ -127,28 +135,23 @@ namespace Parsek.Tests
             Assert.Equal(1, Count(p, ".getRelativePositionAtUT("));
         }
 
-        /// <summary>Review C1: the framed checkpoint's position comes from its body-fixed frames and
-        /// is not turned; only the attitude decoded from the unturned conic is, and the LateUpdate
-        /// hold keeps the drawn pose body-fixed.</summary>
+        /// <summary>Review C1, after the framed checkpoint moved onto its conic (PR 3337): the
+        /// rider turn replaces the loop turn there, the attitude takes the point's own turn, and a
+        /// turned pose is held body-fixed for the re-apply.</summary>
         [Fact]
-        public void FramedCheckpoint_TurnsTheAttitudeOnly()
+        public void FramedCheckpoint_TakesTheRiderTurnOnce()
         {
             string p = Positioner();
-            int at = p.IndexOf("GhostPlaybackLogic.TailPlanetTurn attitudeTurn = default(GhostPlaybackLogic.TailPlanetTurn);",
-                StringComparison.Ordinal);
-            Assert.True(at >= 0, "the framed checkpoint's attitude turn is gone");
-            int end = p.IndexOf("interpResult = new InterpolationResult(", at, StringComparison.Ordinal);
-            Assert.True(end > at);
-            string branch = p.Substring(at, end - at);
-            Assert.Contains("double attitudeTurnSeconds = ActiveLandingRiderTurnSeconds(segment.bodyName);", branch);
-            Assert.Contains("attitudeTurn.Unapply(orbitBody.position, interpolatedPos)", branch);
-            Assert.Contains("TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(attitudeTurn.Rotation), ghost.transform.rotation)", branch);
-            Assert.Contains("ghost.transform.position = interpolatedPos;", branch);
-            Assert.Contains("ghost.transform.rotation = attitudeTurn.ApplyRotation(ghostRot);", branch);
-            Assert.Contains("if (attitudeTurn.Active) { RegisterBodyFixedPoseEntry(ghost, bodyBefore, interpolatedPos,", branch);
-            // A position turn here would turn the stage twice.
-            Assert.DoesNotContain("attitudeTurn.Apply(", branch);
-            Assert.DoesNotContain("lastOrbitPlacementTurn", branch);
+            string place = Body(p, "bool PlaceGhostAtCheckpointOrbitPoint(");
+            Assert.Contains("GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, cp.TurnSeconds, out planetTurn);", place);
+            Assert.Contains("Quaternion ghostRot = planetTurn.ApplyRotation(unturnedRot);", place);
+            Assert.Contains("ghost.transform.position = cp.PlacedPos;", place);
+            Assert.Contains("if (planetTurn.Active) { RegisterBodyFixedPoseEntry(ghost, orbitBody, cp.PlacedPos,", place);
+            // The point is already turned; a second turn here would turn the stage twice.
+            Assert.DoesNotContain("ActiveLandingRiderTurnSeconds", place);
+            Assert.DoesNotContain("lastOrbitPlacementTurn", place);
+            string query = Body(p, "internal bool TryResolvePlaybackWorldPosition(");
+            Assert.Contains("out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint, queryRiderState: state)", query);
         }
 
         /// <summary>Review C7: the mid-recording segment path reports the turned surface velocity.</summary>

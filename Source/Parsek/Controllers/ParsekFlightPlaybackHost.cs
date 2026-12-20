@@ -730,9 +730,9 @@ namespace Parsek
                 double floorClearance = ParsekFlight.ComputeTerrainClearance(distToVessel);
                 // A ghost placed from a sample recorded on the ground is drawn where it
                 // stood: inside the bubble it sits at the live terrain under it plus its
-                // recorded clearance (an EVA kerbal's origin is about 0.25 m above its
-                // feet, a deployed ground experiment's about 0), set both ways, so neither
-                // the floor nor the bucketed terrain cache leaves it off the ground.
+                // recorded clearance (a standing EVA kerbal, a part on the ground, a
+                // rover; up to GroundedGhostMaxSnapClearanceMeters), set both ways, so
+                // neither the floor nor the bucketed terrain cache leaves it off the ground.
                 double snapAlt = e.hasRecordedGroundClearance
                     ? ParsekFlight.ResolveGroundedGhostSnapAltitude(
                         terrainHeight, floorClearance, e.recordedGroundClearance)

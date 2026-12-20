@@ -213,6 +213,9 @@ Source/Parsek/Controllers/ParsekPlaybackPolicy.WatchedEndSpawnWarp.cs
 # The watch-end countdown's live half: it destroys the held ghost of the watched slot, an
 # index in the committed list (as WatchModeController.cs).
 Source/Parsek/Controllers/WatchModeController.EndCountdown.cs
+# The control-split follow: the watched slot and the carrier are indices in the raw
+# committed list (as WatchModeController.cs).
+Source/Parsek/Controllers/WatchModeController.ControlSplit.cs
 Source/Parsek/Controllers/ParsekTrackingStation.cs
 Source/Parsek/Diagnostics/DiagnosticsComputation.cs
 # FlightRecorder's partial-class split: the one raw read (BootstrapAvgBytesPerPoint, the
