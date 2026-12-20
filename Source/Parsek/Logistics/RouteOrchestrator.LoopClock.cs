@@ -130,8 +130,23 @@ namespace Parsek.Logistics
         internal static bool TryComputeSecondsToNextDispatchWindow(
             Route route, double nowUT, out double seconds,
             out RouteWindowBasis basis, out string targetBody)
+            => TryComputeSecondsToNextDispatchWindow(
+                route, nowUT, out seconds, out basis, out targetBody, out _);
+
+        /// <summary>
+        /// <see cref="TryComputeSecondsToNextDispatchWindow(Route, double, out double, out RouteWindowBasis, out string)"/>,
+        /// and, when it returns false because a station-locked schedule has found no admissible
+        /// launch yet (a pad + station route whose station is out of reach of every pad window
+        /// scanned so far, lock plan gap 7), the seconds until the schedule scans again in
+        /// <paramref name="secondsToRecheck"/> (else 0). The Logistics window shows that as its
+        /// existing recheck countdown instead of "No run scheduled" on an active route.
+        /// </summary>
+        internal static bool TryComputeSecondsToNextDispatchWindow(
+            Route route, double nowUT, out double seconds,
+            out RouteWindowBasis basis, out string targetBody, out double secondsToRecheck)
         {
             seconds = 0.0;
+            secondsToRecheck = 0.0;
             basis = RouteWindowBasis.FlatInterval;
             targetBody = null;
 
@@ -160,7 +175,22 @@ namespace Parsek.Logistics
                     // (the flat arithmetic is INVALID for a Scheduled index).
                     double next = unit.RelaunchSchedule.NextLaunchAfter(nowUT);
                     if (double.IsNaN(next) || next <= nowUT)
+                    {
+                        // No launch scheduled yet: the strict station search scans on as time
+                        // moves; its next scan is the recheck date.
+                        if (double.IsNaN(next)
+                            && unit.RelaunchSchedule.TryGetNoLaunchRecheckUT(nowUT, out double recheckUT))
+                        {
+                            secondsToRecheck = recheckUT - nowUT;
+                            ParsekLog.VerboseRateLimited(Tag, "next-window-" + route.Id,
+                                $"NextDispatchWindow: route {ShortIdForLog(route)} basis=ZeroDriftSchedule " +
+                                $"no launch scheduled yet (scanned to UT " +
+                                $"{unit.RelaunchSchedule.NoLaunchScannedUntilUT.ToString("R", IC)}); " +
+                                $"rechecks at {recheckUT.ToString("R", IC)} " +
+                                $"seconds={secondsToRecheck.ToString("R", IC)} at ut={nowUT.ToString("R", IC)}", 5.0);
+                        }
                         return false;
+                    }
                     seconds = next - nowUT;
                     ParsekLog.VerboseRateLimited(Tag, "next-window-" + route.Id,
                         $"NextDispatchWindow: route {ShortIdForLog(route)} basis=ZeroDriftSchedule " +

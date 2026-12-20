@@ -1,0 +1,288 @@
+schema = 1
+id = "LSD-10-route-ladder-timing"
+tier = "operator"
+# =====================================================================================
+# LSD-10: THE STATION LADDER'S TIMING HALF (LSD-6's timing half, with B6 as its first run): a
+# route between two orbiting stations launches on rung 1 when both line up, its approach plan
+# is on the destination's dock, the cargo lands at the visible dock, a save / load during a
+# wait keeps the announced launch, and the destination moved along its orbit during a wait and
+# back moves the next launch and then back to B's recorded window (todo ROUTES-FINISH-1-0-6
+# C3 and B6 (A2), docs/dev/plans/plan-route-destination-lock.md rev 4 step 3,
+# plan-routes-1-0-6.md T2.3 and T5.6).
+#
+# Authored 2026-12-20 on branch `claude/route-ladder-3` with its seam op `SetVesselOrbit
+# op=phase dDeg=<deg>`. A new id because LSD-6 is the hold half and stays as flown. FIRST
+# FLIGHT 2026-12-20 (PR 3356 at 9c45df3786): PARSEK-FAIL(expectations), not re-run; the route
+# behaved (cycles 0, 1, 2 FIRED at 4547.92 / 6504.49 / 8463.04, rung 4 at 8137.17 after the
+# move, 8300.26 after the restore, A 15 / B 180). Its two reds were spec pins: the rampStart pin
+# (471.61 in flight, below) and `recordings.count 11 > max 10` (the reload restored the tree
+# for the focused Station A and promoted it into a new segment; the drive now stops and
+# discards that clone after the reload, as it does after the first load). Re-pinned; the first
+# green flight is owed (tag `pending-flight`).
+#
+# THE FIXTURE: `bdock-redock-transfer-recorded` (LSD-6's host): Station A (pid 2710512000) 150
+# Ore, Station B (pid 2710513000) 45 Ore, save UT 3900.37; the route from A to B (RDK-1's
+# shape, one stop at B, net 45 Ore, the run ends at the first B dock 633.95).
+#
+# NO TIME JUMP. Every wait is rails warp (WarpToUT maxRate 50, the highest rate stock allows at
+# the stations' 92 to 107 km) or 1x. LSD-6's flight showed why: a TimeJump moves the clock
+# with the loaded, focused Station A frozen, so A reads (jump mod T_S) seconds behind after it
+# (its `biasS=-298.18s` after the 300 s jump to 4200, `-237.77s` on the re-flight); rails warp
+# propagates every vessel, so A keeps the save's phase (bias -0.04 s) and the stations stay in
+# step as recorded.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A, seal the tree, create "LSD10 Ore Run" (Paused), activate
+#      at once (about UT 3960; the floor of the chain is the activation UT).
+#   2. Warp 50x to 4546, 1x to 4549.5: cycle 0 (rung 1) docks at 4547.63 with Station B LOADED
+#      next to the player (B6): `dock reached:` on the route ship, `Delivery write: ...
+#      path=loaded`, the FIRED run. A 105, B 90.
+#   3. Warp 50x to 5600, SaveGame `lsd10-mid`, a player's load of it (`playerLoad=true`, a
+#      cold load: the route comes back from the file with its ladder base and announced
+#      launch): cycle 1 is still announced at 6342.08 on rung 1. The announcement is pinned
+#      before the save (its line is InfoRateLimited and its text does not change at the load,
+#      so the post-load copy is suppressed: second flight 2026-12-20_1031); after the load the
+#      base line `next cycle=2` and cycle 1 FIRED at runUT 650x show the launch was kept.
+#   4. Warp 50x to 6600 (cycle 1 FIRED at its dock 6504.46: A 60, B 135), then `SetVesselOrbit
+#      op=phase dDeg=30` on Station B: cycle 2 moves to rung 4 at 8137.16; 1x to 6610.
+#   5. Warp 50x to 7000 (the seam reads 6999.9 or 7000.0), `op=restore`, 1x to 7010: the announced rung-4 launch follows B's grid
+#      back to 8300.26 (plan 4.6 item 3: a kept commitment stays on its rung).
+#   6. Warp 50x to 8460, 1x to 8465: cycle 2 FIRED at its dock 8462.64. A 15, B 180.
+#
+# THE NUMBERS, derived (the headless cell
+# `RouteStationLadderFixtureTests.LaneLsd10_TimingHalf_SaveLoadKeepsTheLaunch_PhaseMoveAndBack`
+# builds the same route on the same fixture, activated at 3960, and prints every line pinned
+# here; none measured in flight):
+#   The ladder: A's period 1956.82 s (bias -0.04 s), B's 1957.13 s (bias -0.19 s), B's
+#        tolerance 5.24 s, the leg's launch-to-dock time 162.38 s, the lookahead 43200 s. On
+#        the save's reading both stations line up: rung 1 at 4385.25, 6342.08, 8298.90 (B's
+#        error -0.75 s, -1.06 s, -1.36 s), docks 4547.63, 6504.46, 8461.28; the chain is the
+#        same for any activation in (2428.43, 4385.25]. A is loaded and in physics at 1x, so
+#        its reading can move by a fraction of a second: the rung-1 pins take +-3 s (B stays
+#        inside its 5.24 s at every lap of this lane for any A error under 3.9 s).
+#   The base: cycle 0 launched, the tick records `base cycle=0 rung=1 ... next cycle=1 rung=1
+#        ... ut=6342.08 consumed=-1`; at cycle 1's launch `base cycle=1 ... next cycle=2 rung=1
+#        ... ut=8298.90 consumed=0`.
+#   The load (5600): a cold load clears the session commitments (`StationLaunchCommitment.
+#        ResetForLoad`, every OnLoad); the route's stored base (cycle 0 at 4385.25) and
+#        announced launch (cycle 1 at 6342.08, rung 1) pin the chain: `station ladder schedule:
+#        ... base=[cycle=0 rung=1 laps=0 ut=4385.25...] firstCycle=0 firstLaunch=4385.25
+#        firstRung=1`, `Route station ladder: ... cycle=1 due=4547.63 rung=1 ... launchUT=6342.08
+#        from=commitment`.
+#   The phase move (6600): B's period 1957.13 s, 30 degrees = 163.09 s ahead (`ahead=163.09s`),
+#        sma, ecc, pe 92566 m, ap 106956 m unchanged, the position moved 351 to 373 km along the
+#        arc; B reads Match and Locked with bias 162.90 s (`biasD=162.9`). No A launch of the
+#        lookahead has B within 5.24 s, so cycle 2 (due 6504.46 = cycle 1's launch + 162.38) is
+#        rung 4 at B's first grid point at or after the due: 8300.26 - 163.09 = 8137.16
+#        (`launchUT=8137.16 from=scan`, `next cycle=2 rung=4 laps=0 ut=8137.16...
+#        consumed=1`). B is on rails (about 2 km from A, packed; 1200 km after the move), so
+#        8137.16 is exact.
+#   The restore (7000): B back on its saved orbit. The announced rung-4 launch is a kept
+#        commitment: it maps to the nearest point of B's grid, 8137.16 + 163.09 = 8300.26,
+#        within the allowance (slack + the grid-origin change, 163.09 s), so cycle 2 stays rung 4
+#        at 8300.26 (`from=commitment`, `next cycle=2 rung=4 laps=0 ut=8300.26...`), not A's
+#        rung-1 8298.90; it docks at 8300.26 + 162.38 = 8462.64 (`runUT=8462.64`), the rung-1
+#        dock would be 8461.28. Every launch the moved build published (8) is kept that way, so
+#        cycle 3 would also be rung 4 (10257.38); this lane stops before it.
+#   Station B loaded at the first dock (B6): A and B lie on the LABX orbit near each other; a
+#        two-body propagation of both from the save puts them 3359 m apart at 3900.37, under
+#        stock's 2250 m orbital load range from about 4420 to 5300, 1757 m at 4547.63 (stock
+#        `VesselRanges` orbit: load 2250, unload 2500, pack 350, unpack 200), so B is loaded and
+#        packed at the dock and the delivery takes the loaded path.
+#   Ore: A 150 -> 105 -> 60 -> 15, B 45 -> 90 -> 135 -> 180 (capacity 225); A + B = 195.
+#   Recordings: the fixture's 10; this lane records nothing (StopRecording + DiscardTree after
+#        each LoadGame drop the committed-restore clone of Station A's tree; the committed
+#        tree and the route stay).
+#   The approach plan's rampStart: the ramp starts at the carrier's window start, the tug's
+#        first recorded sample 471.61 in flight; the headless cell reads the route's span
+#        floor, the undock 471.57, one 0.04 s sample earlier. Pinned 471.5x to 471.6x.
+#   The cadence after the restore (`station ladder: base=[cycle=2 rung=4 ...] ...
+#        cadence=1953.35s` in flight): the span clock's floor, Max(leg, the shortest launch
+#        interval over the 8 launches the build probes from the base). From cycle 2 on B's grid
+#        (8300.26) the 8 kept rung-4 commitments run 0.31 s a lap ahead of A's grid (B's lap
+#        1957.13 s against A's 1956.82 s), so the hand-back to A's rung-1 grid after the last
+#        kept one is about 1956.82 - 3.5 = 1953.3 s. It does not time any launch (the ladder
+#        does) and is not pinned.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here): B loaded at 4547.63 (the two-body distance
+# above is a model, not a reading); the route ship drawn next to the player at its dock (the
+# `dock reached:` line needs the ghost); A's reading at 1x stays within the +-3 s the rung-1
+# pins allow (read `station ladder schedule: ... biasS=`); 50x is allowed at the stations'
+# altitude.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RDK-0's recorded flight is the host (RDK-1's route); no flight here.
+#   2 explicit-UT waits only (WarpToUT 4546 / 4549.5 / 5600 / 6600 / 6610 / 7000 / 7010 / 8460
+#     / 8465).
+#   3 minimal dwells: 3.5 s, 10 s, 10 s and 5 s at 1x around the dock, the move, the restore
+#     and the last dock (the route tick runs at 1 Hz game time).
+#   4 the long waits are rails warp at 50x (about 4500 game s, 90 s wall); a TimeJump would
+#     freeze Station A (above); one reload.
+#   5 no coast lead needed (no burn, no approach).
+#   6 fail fast: a seam lane; retry once.
+#   7 tight windows: recordings 10..10, Ore pinned by `expect` reads, the move to its derived
+#     orbit, the launches on B's grid to the hundredth, the rung-1 launches to +-3 s.
+#   8 tier operator until the first green flight (expected wall about 4 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-10 the station ladder's timing half (todo ROUTES-FINISH-1-0-6 C3 and B6, lock plan step 3), first flight red on spec pins and re-pinned, first green flight owed: on bdock-redock-transfer-recorded with no time jump the route from Station A to Station B launches on rung 1 at 4385.25 with its TimingOnly approach plan on B's dock, docks at 4547.63 with Station B loaded (dock reached, Delivery write path=loaded); a save and a player's load at 5600 keep cycle 1 at 6342.08; Station B moved 30 degrees ahead at 6600 puts cycle 2 on rung 4 at 8137.16, put back at 7000 the kept rung-4 launch follows B's grid to 8300.26 and docks at 8462.64; A 15, B 180."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-ladder", "destination-station", "dock", "save-load",
+        "LSD-10", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # As recorded: A 150, B 45.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd10-create" },                       expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD10 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "activate", route = "LSD10 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd10-active" },                       expect = "OK" },
+  # 2: cycle 0 on rung 1, docking at 4547.63 with Station B loaded (B6).
+  { cmd = "WarpToUT",            args = { ut = "4546", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "4549.5", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd10-docked0" },                      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # 3: a save and a player's load during the wait for cycle 1.
+  { cmd = "WarpToUT",            args = { ut = "5600", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd10-save" },                         expect = "OK" },
+  { cmd = "SaveGame",            args = { name = "lsd10-mid" },                           expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "lsd10-mid", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  # The load restores the committed tree for the focused Station A as a new segment (an 11th
+  # recording in the first flight): drop that clone as after the first load.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "lsd10-loaded" },                       expect = "OK" },
+  # 4: cycle 1 flies, then Station B 30 degrees ahead during the wait for cycle 2.
+  { cmd = "WarpToUT",            args = { ut = "6600", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd10-move" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:60", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:135", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "phase", dDeg = "30" }, label = "ph", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "6610", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd10-moved" },                        expect = "OK" },
+  # 5: Station B put back.
+  { cmd = "WarpToUT",            args = { ut = "7000", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd10-restore" },                      expect = "OK" },
+  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "restore" }, label = "back", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "7010", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd10-back" },                         expect = "OK" },
+  # 6: cycle 2 flies on rung 4 at B's recorded window.
+  { cmd = "WarpToUT",            args = { ut = "8460", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "8465", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd10-ran" },                          expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:195", tolerance = "0.01" }, label = "rr", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "rra", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "rrb", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's committed tree (derived); this lane records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.routes]
+# REPORT-ONLY, derived: one route of one DockingPort stop at Station B, Active, three runs.
+gating                = false
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 3, max = 3 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  "Built route id=[^ \\r\\n]+ origin=midtree:pid=2710512000 originSurface=0 [^\\r\\n]* stops=1 stop-resources=1 ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD10 Ore Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD10 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "BuildMission: id=[^ \\r\\n]+ tree=[0-9a-f]{32} [^\\r\\n]*originStation=2710512000 destinationStation=2710513000 destinationStop=0 dockUT=633\\.95[0-9]* ",
+  "Route destination lock: mission='[^'\\r\\n]*' tree=[0-9a-f]{32} focus pid=2710513000 dockUT=633\\.95 ignoredAnchors=[0-9]+ unresolvedAnchors=0 ignoredDocks=0 lock=Locked source=(?:dock|relative) bp=[^ \\r\\n]+ meetingUT=[0-9.]+",
+  "Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false class=Match [^\\r\\n]* lock=Locked -> the route runs",
+  # 1. THE APPROACH PLAN on the destination's dock (lock plan gap 9).
+  "station approach plan: mode=TimingOnly station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=[0-9a-f]{32} rampStart=471\\.[56][0-9] meeting=633\\.95 handOverEnd=n/a dock=633\\.95 section=-?[0-9]+ dockBp=fea94d8cf31448db849c46a6805a4ff3 ",
+  # 2. RUNG 1 from the activation: cycle 0 at 4385.25 on A's grid.
+  "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=-?[0-9]+\\.[0-9]{2}s tolD=5\\.2[0-9]s strict=1 cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=438[2-8]\\.[0-9]{2} firstRung=1 ",
+  "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=0 rung=1 laps=0 ut=438[2-8]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ consumed=-1 at ut=4[3-5][0-9]{2}",
+  # B6: Station B loaded at the dock, the route ship at its dock, the cargo in the same run.
+  "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=633\\.95 ",
+  "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) [^\\r\\n]* path=loaded ",
+  "(?s)MISSIONMARK label=lsd10-active (?:(?!MISSIONMARK label=lsd10-docked0 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=454[4-9]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd10-docked0 (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=105\\.0000 actual=10[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=90\\.0000 actual=(?:89|90)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  # 3. THE LOAD keeps the announced launch: the route's base and next launch pin the chain.
+  "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd10-mid (?:(?!MISSIONMARK label=lsd10-move ).)*?station ladder schedule: [^\\r\\n]* base=\\[cycle=0 rung=1 laps=0 ut=438[2-8]\\.[0-9]+\\] firstCycle=0 firstLaunch=438[2-8]\\.[0-9]{2} firstRung=1 ",
+  "(?s)MISSIONMARK label=lsd10-docked0 (?:(?!MISSIONMARK label=lsd10-save ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=1 due=454[4-9]\\.[0-9]{2} rung=1 extraLaps=0 [^\\r\\n]* launchUT=634[0-5]\\.[0-9]{2} from=commitment",
+  # 4. Cycle 1 flies; its launch moves the base to cycle 1, cycle 2 announced on rung 1.
+  "(?s)MISSIONMARK label=lsd10-loaded (?:(?!MISSIONMARK label=lsd10-move ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=1 laps=0 ut=829[5-9]\\.[0-9]+ consumed=[01] ",
+  "(?s)MISSIONMARK label=lsd10-loaded (?:(?!MISSIONMARK label=lsd10-move ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd10-move (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=60\\.0000 actual=(?:59|60)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=135\\.0000 actual=13[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  # The move: 30 degrees along the same orbit; cycle 2 on rung 4 at B's shifted grid.
+  "(?s)MISSIONMARK label=lsd10-move (?:(?!MISSIONMARK label=lsd10-moved ).)*?setvesselorbit applied: op=phase pid=2710513000 vessel='Station B' body=Kerbin ut=66[0-9]{2}\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=0\\.0 dInc=0\\.000 smaBefore=6997[0-9]{2}\\.[0-9] smaAfter=6997[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.0102[0-9]{2} peAfter=925[0-9]{2} apAfter=1069[0-9]{2} posDelta=(?:3[56][0-9]{4}|37[0-4][0-9]{3})\\.[0-9] memory=new dDeg=30\\.000 ahead=163\\.09s",
+  "(?s)MISSIONMARK label=lsd10-move (?:(?!MISSIONMARK label=lsd10-restore ).)*?station ladder schedule: [^\\r\\n]* biasD=162\\.(?:8|9)[0-9]s [^\\r\\n]* base=\\[cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+\\] firstCycle=1 ",
+  "(?s)MISSIONMARK label=lsd10-move (?:(?!MISSIONMARK label=lsd10-restore ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=2 due=650[1-7]\\.[0-9]{2} rung=4 extraLaps=0 [^\\r\\n]* launchUT=813[67]\\.[0-9]{2} from=scan",
+  "(?s)MISSIONMARK label=lsd10-move (?:(?!MISSIONMARK label=lsd10-restore ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=4 laps=0 ut=813[67]\\.[0-9]+ consumed=1 at ut=6[67][0-9]{2}",
+  # 5. The restore: the kept rung-4 launch follows B's grid back to 8300.26.
+  "(?s)MISSIONMARK label=lsd10-restore (?:(?!MISSIONMARK label=lsd10-back ).)*?setvesselorbit applied: op=restore pid=2710513000 vessel='Station B' body=Kerbin ut=(?:699[89]|70[0-9]{2})\\.[0-9] [^\\r\\n]*smaAfter=6997[0-9]{2}\\.[0-9] [^\\r\\n]*memory=restored",
+  "(?s)MISSIONMARK label=lsd10-restore (?:(?!MISSIONMARK label=lsd10-ran ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=2 due=650[1-7]\\.[0-9]{2} rung=4 extraLaps=0 [^\\r\\n]* launchUT=830[01]\\.[0-9]{2} from=commitment",
+  "(?s)MISSIONMARK label=lsd10-restore (?:(?!MISSIONMARK label=lsd10-ran ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=4 laps=0 ut=830[01]\\.[0-9]+ consumed=1 at ut=(?:699[89]|70[0-9]{2})",
+  # 6. Cycle 2 docks at 8462.64 (rung 1 would dock at 8461.28).
+  "(?s)MISSIONMARK label=lsd10-back (?:(?!MISSIONMARK label=lsd10-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=8462\\.[5-7][0-9]*",
+  "(?s)MISSIONMARK label=lsd10-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=195\\.0000 actual=19[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=lsd10-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=15\\.0000 actual=1[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=180\\.0000 actual=1(?:79|80)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=lsd10-ran (?:(?!MISSIONMARK label=).)*?listhandles route index=0 id=\\S+ name='LSD10 Ore Run' status=Active completed=3 skipped=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "setvesselorbit rejected",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  # A phase move is not off the orbit: no hold, no blocked run.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "RouteHeld: route ",
+  "station-off-orbit",
+  "Station route reading changed: [^\\r\\n]* notMatched=true ",
+  "Route destination lock: [^\\r\\n]* lock=MultipleStations ",
+  # Rails warp flies one window per tick; nothing is owed in bulk.
+  "Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+  # No run between the move and the restore (cycle 2 launches at 8137.16 or later).
+  "(?s)MISSIONMARK label=lsd10-move (?:(?!MISSIONMARK label=lsd10-back ).)*?FIRED full cycle",
+  # Cycle 3 launches at 10257.38, after this lane.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-3 FIRED",
+]
+
+[runtime]
+# Two LoadGames (300 s each), a seal, a route create, about 4500 game s of rails warp at 50x,
+# about 30 s at 1x, two seam moves, eleven reads and two saves.
+budgetSeconds = 1500
+
+[retry]
+policy = "once"

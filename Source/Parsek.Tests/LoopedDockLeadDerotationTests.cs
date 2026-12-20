@@ -298,6 +298,8 @@ namespace Parsek.Tests
             Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
             double launch = unit.RelaunchSchedule.NextLaunchAfter(f.SaveUT);
             Assert.Equal(86587.75, launch, 2);
+            // A mission loop has no station ladder: its carrier reads the live station as it is.
+            Assert.False(GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, plan.CarrierIndex).IsSet);
             Recording carrier = f.Committed.First(r => r.RecordingId == plan.CarrierRecordingId);
             Assert.True(f.Source.Live.TryGetValue(PiecePid, out StationLiveOrbit stationOrbit));
             Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(

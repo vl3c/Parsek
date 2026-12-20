@@ -11585,6 +11585,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LSD-5-route-start-station-moved.toml": "tier=operator by the calibration discipline (authored 2026-12-13 on branch claude/route-trim-lanes-2, never flown, tag `pending-flight`), NOT debt; owner ruling R14, todo LOOPED-DOCK-LIVE-STATION plan step 7 (the origin half) on the new host station-pair-lko: a mid-tree docked origin route at Station A, one sent run, then the route activated and Station A moved off its orbit on rails by the seam (SetVesselOrbit op=shift, re-aimed 2026-12-19 from a Sepratron press that moved nothing, todo LSD5-SEPRATRON-NO-PUSH) and put back (op=restore), gating the origin reading Moved, the paused message and the blocked crossing with its RouteHeld row, then the resumed message; owed: the first flight",
         "LSD-6-route-destination-lock.toml": "tier=operator by the calibration discipline (authored 2026-12-19 on branch claude/route-destination-lock-1a, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 1a, the hold half) on bdock-redock-transfer-recorded: the route from Station A to Station B locked to its destination B, B moved 20 km up by the seam (SetVesselOrbit, PR #3319) and put back (op=restore), gating the destination reading Moved, the paused message, the blocked crossing at stop 0 with its RouteHeld row, the resumed message and a FIRED run; owed: the first flight",
         "LSD-9-lone-station-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-20 on branch claude/route-ladder-2a, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 2a, owner ruling Q6) on bdock-redock-transfer-recorded: the tree's mission trimmed to its one tug leg by two seam selects, looped, and timed to Station B by the lone station schedule (scheduled=yes, zeroDrift=yes, leftover 0.00 s), its first launch about UT 4554.84 and the next one station lap later; LIVE-PROVEN 2026-12-20 (`2026-12-20_0128`, first flight; re-flown `2026-12-20_0155`); owed: the ordinary promotion call",
+        "LSD-10-route-ladder-timing.toml": "tier=operator by the calibration discipline (authored 2026-12-20 on branch claude/route-ladder-3, first flight 2026-12-20 PARSEK-FAIL(expectations) on spec pins, re-pinned, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 and B6 (lock plan step 3, the timing half) on bdock-redock-transfer-recorded with rails warp only: rung 1 at 4385.25, the TimingOnly approach plan on B's dock, cycle 0 docking at 4547.63 with Station B loaded, a save and a player's load keeping cycle 1 at 6342.08, Station B moved 30 degrees along its orbit (SetVesselOrbit op=phase) putting cycle 2 on rung 4 at 8137.16 and, put back, at 8300.26; LIVE-PROVEN 2026-12-20 (`2026-12-20_1047`, third flight); owed: the ordinary promotion call",
+        "LSD-7-route-stations-out-of-step.toml": "tier=operator by the calibration discipline (authored 2026-12-20 on branch claude/route-ladder-3, first flight 2026-12-20 PARSEK-FAIL(expectations) on spec pins, re-pinned, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 3) on bdock-redock-transfer-recorded: Station B 30 degrees ahead on its own orbit before the activation, the reading Match and Locked, no hold, rung 4 from the first launch at 4222.91, a save and a player's load focused on Station B, one run docking at 4385.29 next to the player there; LIVE-PROVEN 2026-12-20 (`2026-12-20_1029`, second flight), re-pinned 2026-12-20 to fly from Station B after the third flight (`2026-12-20_1051`) red on the spec; owed: the re-flight, then the ordinary promotion call",
+        "LSD-8-route-ladder-warp-vs-jump.toml": "tier=operator by the calibration discipline (authored 2026-12-20 on branch claude/route-ladder-3, first flight 2026-12-20 PARSEK-FAIL(expectations) on spec pins, re-pinned, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 3) on bdock-redock-transfer-recorded: from one save, rails warp at 50x and one TimeJump of three Station A laps fly the same three rung-1 runs with the same base, next launch and Ore; LIVE-PROVEN 2026-12-20 (`2026-12-20_1035`, second flight); owed: the ordinary promotion call",
         "RDK-0-redock-transfer-record.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2039` PASS on its fifth flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5) on station-pair-lko: the fixture producer for bdock-redock-transfer-recorded, a tug that loads 75 Ore at Station A, delivers 75 to Station B, re-docks with B and takes 30 back (seam PartAction transfer amount=30); harvested into bdock-redock-transfer-recorded",
         "RDK-1-redock-route-net-delivery.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2053` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 1) on bdock-redock-transfer-recorded: one stop at Station B over both dock windows with netDelivery=[Ore:45], the run ending at the first dock, one FIRED send-once cycle",
         "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",
@@ -19992,12 +19995,22 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string OpKey = "%s";' % hlib.SETVESSELORBIT_OP_KEY, text)
         self.assertIn('internal const string DSmaKey = "%s";' % hlib.SETVESSELORBIT_DSMA_KEY, text)
         self.assertIn('internal const string DIncKey = "%s";' % hlib.SETVESSELORBIT_DINC_KEY, text)
-        self.assertEqual(("shift", "restore"), hlib.SETVESSELORBIT_OPS)
+        self.assertIn('internal const string DDegKey = "%s";' % hlib.SETVESSELORBIT_DDEG_KEY, text)
+        self.assertEqual(("shift", "restore", "phase"), hlib.SETVESSELORBIT_OPS)
         self.assertIn('internal const string ShiftOp = "shift";', text)
         self.assertIn('internal const string RestoreOp = "restore";', text)
+        self.assertIn('internal const string PhaseOp = "phase";', text)
         self.assertEqual((hlib.SETVESSELORBIT_PID_KEY, hlib.SETVESSELORBIT_OP_KEY,
-                          hlib.SETVESSELORBIT_DSMA_KEY, hlib.SETVESSELORBIT_DINC_KEY),
+                          hlib.SETVESSELORBIT_DSMA_KEY, hlib.SETVESSELORBIT_DINC_KEY,
+                          hlib.SETVESSELORBIT_DDEG_KEY),
                          hlib.SETVESSELORBIT_ARG_KEYS)
+        self.assertIn("internal const double MaxAbsDDegDegrees = %r;"
+                      % hlib.SETVESSELORBIT_MAX_ABS_DDEG, text)
+        # op=phase parses dDeg only on its own branch, and the applier computes the phase move
+        # through ComputePhase.
+        self.assertIn("if (!TryParseDelta(rawDDeg, MaxAbsDDegDegrees, out double d)) "
+                      "return DDegArgInvalidReason;", text)
+        self.assertIn("if (d == 0.0) return PhaseArgMissingReason;", text)
         self.assertIn("internal const double MaxAbsDSmaMeters = %r;"
                       % hlib.SETVESSELORBIT_MAX_ABS_DSMA, text)
         self.assertIn("internal const double MaxAbsDIncDegrees = %r;"
@@ -20020,6 +20033,9 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
                       "after.Lan,", applier)
         self.assertIn("target.orbitDriver.updateFromParameters();", applier)
         self.assertIn("OrbitPhysicsManager.HoldVesselUnpack(", applier)
+        self.assertIn("TestCommandSetVesselOrbit.ComputePhase(before, orbit.getMeanAnomalyAtUT(ut), ut,",
+                      applier)
+        self.assertIn("ArgOrNull(cmd, TestCommandSetVesselOrbit.DDegKey)", applier)
         # The pack comes before the orbit set.
         self.assertLess(applier.index("target.GoOnRails();"), applier.index("orbit.SetOrbit("))
 
@@ -20039,6 +20055,22 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"pid": "2710512000", "op": "shift", "dInc": "-1.5"}))
         self.assertEqual([], v(0, {"pid": "${a.pid}", "op": "shift", "dSma": 20000, "dInc": 0}))
         self.assertEqual([], v(0, {"pid": "2710512000", "op": "restore"}))
+        self.assertEqual([], v(0, {"pid": "2710513000", "op": "phase", "dDeg": "30"}))
+        self.assertEqual([], v(0, {"pid": "2710513000", "op": "phase", "dDeg": -180}))
+        self.assertEqual([], v(0, {"pid": "2710513000", "op": "phase", "dDeg": "${a.deg}"}))
+        self.assertIn("setvesselorbit-phase-arg-missing", v(0, {"pid": "1", "op": "phase"})[0])
+        self.assertIn("setvesselorbit-phase-arg-missing",
+                      v(0, {"pid": "1", "op": "phase", "dDeg": "0"})[0])
+        self.assertIn("setvesselorbit-ddeg-arg-invalid",
+                      v(0, {"pid": "1", "op": "phase", "dDeg": "180.5"})[0])
+        self.assertIn("setvesselorbit-ddeg-arg-invalid",
+                      v(0, {"pid": "1", "op": "phase", "dDeg": "ahead"})[0])
+        errs = v(0, {"pid": "1", "op": "phase", "dDeg": "30", "dSma": "5"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+        errs = v(0, {"pid": "1", "op": "shift", "dSma": "5", "dDeg": "30"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
         self.assertIn("setvesselorbit-pid-arg-missing", v(0, {"op": "restore"})[0])
         self.assertIn("setvesselorbit-pid-arg-invalid", v(0, {"pid": "0", "op": "restore"})[0])
         self.assertIn("setvesselorbit-pid-arg-invalid", v(0, {"pid": "A", "op": "restore"})[0])
