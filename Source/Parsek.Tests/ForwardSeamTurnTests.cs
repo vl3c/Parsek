@@ -277,7 +277,12 @@ namespace Parsek.Tests
                 "the seam carry walks every leg, the head leg included, before the forward gate");
             Assert.Contains("double legSeamSpin = ForwardLegSeamSpinSeconds(legSeamUT, headUT);", run);
             Assert.Contains("seamSpinSeconds = legSeamSpin,", run);
-            Assert.Contains("\"Forward leg turned to its seam: rec={0}", run);
+            // Per frame per turned leg, so the key and message are interpolated handlers built
+            // only when the line emits, never an eager concat / string.Format.
+            Assert.Contains("ParsekLog.VerboseRateLimited(DriverTag, $\"fwd-seam-turn.{member.rec.RecordingId}\",", run);
+            Assert.Contains("$\"Forward leg turned to its seam: rec={member.rec.RecordingId} leg={li} \" +", run);
+            Assert.Contains("$\"turnDeg={SeamTurnDegrees(legSeamSpin, legBody.rotationPeriod):F2}\",", run);
+            Assert.DoesNotContain("\"fwd-seam-turn.\" +", run);
             // The run's conics, not only the leg's own recording's (a deorbit opens a new piece).
             Assert.Contains("chainRunSeamSegsScratch.AddRange(memberPlayback);", run);
             // Exactly one enqueue sets the turn: the forward run leg.

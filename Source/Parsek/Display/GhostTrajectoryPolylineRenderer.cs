@@ -3787,13 +3787,14 @@ namespace Parsek.Display
                             if (!WillLegDraw(leg.PointCount, true)) continue;
                             double legSeamSpin = ForwardLegSeamSpinSeconds(legSeamUT, headUT);
                             if (legSeamSpin != 0.0)
-                                ParsekLog.VerboseRateLimited(DriverTag, "fwd-seam-turn." + member.rec.RecordingId,
-                                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                        "Forward leg turned to its seam: rec={0} leg={1} [{2:F1},{3:F1}] body={4} " +
-                                        "seamUT={5:F1} headUT={6:F1} spinS={7:F1} turnDeg={8:F2}",
-                                        member.rec.RecordingId, li, leg.startUT, leg.endUT, leg.bodyName,
-                                        legSeamUT, headUT, legSeamSpin,
-                                        SeamTurnDegrees(legSeamSpin, legBody.rotationPeriod)),
+                                // Per frame per turned leg: the interpolated key and message are
+                                // built only when the line emits.
+                                ParsekLog.VerboseRateLimited(DriverTag, $"fwd-seam-turn.{member.rec.RecordingId}",
+                                    System.Globalization.CultureInfo.InvariantCulture,
+                                    $"Forward leg turned to its seam: rec={member.rec.RecordingId} leg={li} " +
+                                    $"[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName} " +
+                                    $"seamUT={legSeamUT:F1} headUT={headUT:F1} spinS={legSeamSpin:F1} " +
+                                    $"turnDeg={SeamTurnDegrees(legSeamSpin, legBody.rotationPeriod):F2}",
                                     5.0);
                             pendingDraws.Add(new PendingLegDraw
                             {
