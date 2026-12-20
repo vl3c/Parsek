@@ -563,6 +563,13 @@ toolbarControl = "scene: created in Start, destroyed in OnDestroy"
 restoringActiveTree = "scene: cleared in OnDestroy"
 
 [[type]]
+name = "Parsek.GhostAudioCensus"
+default = "scene"
+reason = "the running audio census sequence and its per-scene count, dropped by ResetForScene from ParsekFlight.Start"
+[type.fields]
+sequenceId = "process: a counter naming each census sequence in the log"
+
+[[type]]
 name = "Parsek.MapMarkerRenderer"
 default = "scene"
 reason = "marker textures and icon tables, dropped by ResetForSceneChange"
