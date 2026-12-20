@@ -404,6 +404,44 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void NotifyLedgerTreeCommitted_TrimmedShipCoveredByItsDebris_CreditsTheShip()
+        {
+            // Todo SCIENCE-AFTER-TAIL-TRIM-LOST: captured after the landed ship's trimmed end,
+            // while a debris piece it dropped in orbit was still recorded.
+            SeedSubject(
+                "temperatureScan@MohoInSpaceLow",
+                23.4f,
+                captureUT: 250.0,
+                recordingId: "rec-ship",
+                reasonKey: "ScienceTransmission");
+
+            var ship = MakeRec("rec-ship", 100.0, 200.0);
+            ship.VesselPersistentId = 111;
+            var debris = MakeRec("rec-debris", 50.0, 400.0);
+            debris.VesselPersistentId = 222;
+            debris.IsDebris = true;
+            StageRecordings(ship, debris);
+
+            var tree = new RecordingTree
+            {
+                Id = "tree-trimmed-ship",
+                TreeName = "Trimmed Ship Tree",
+                RootRecordingId = ship.RecordingId,
+                ActiveRecordingId = ship.RecordingId
+            };
+            tree.Recordings[ship.RecordingId] = ship;
+            tree.Recordings[debris.RecordingId] = debris;
+
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+            GameAction row = Assert.Single(
+                Ledger.Actions, a => a.Type == GameActionType.ScienceEarning);
+            Assert.Equal("rec-ship", row.RecordingId);
+            Assert.Equal(250.0, row.UT);
+            Assert.Equal(23.4f, row.ScienceAwarded);
+        }
+
+        [Fact]
         public void NotifyLedgerTreeCommitted_TaggedSubjectBeyondAllWindows_KeepsTagAttribution_BugACredit()
         {
             // BUG-A regression guard: a tagged capture BEYOND every window (the

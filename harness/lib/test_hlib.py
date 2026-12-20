@@ -4341,7 +4341,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H42-claw-couple":           ("ClawCouple", 2, "FLIGHT"),
         "H43-terrain-clearance":     ("TerrainClearance", 6, "FLIGHT"),
         "H44-ghost-map-trackstation": ("GhostMap", 26, "TRACKSTATION"),
-        "H45-stock-ui-overlay":      ("StockUiOverlay", 13, "SPACECENTER"),
+        "H45-stock-ui-overlay":      ("StockUiOverlay", 14, "SPACECENTER"),
         "H46-settings":              ("Settings", 5, "FLIGHT"),
         "H71-resource-topbar-ksc":   ("ResourceTopBar", 2, "SPACECENTER"),
         # H34's driver over `gloops-airshow-career` (H34's host converted to CAREER by

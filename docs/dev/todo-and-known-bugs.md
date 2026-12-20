@@ -21,6 +21,30 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~TECH-TREE-REFRESH-CONTRACT-FREEZE~~: the game froze 10 to 32 s when time warp ended, after several techs were researched in one sitting [FILED and FIXED 2026-12-20, found in the owner's Steam play session of 2026-12-20 (main 455485ae3e, save "Parsek C1"; logs on the owner's PC, `logs/survey/2026-12-20/`); branch `tech-tree-freeze` (1.0.6); in-game cell `RnDTreeRedrawLeavesSingleLinks` (lane H45), xUnit `CommittedTechUnlockPatchTests`; career, performance, high]
+
+- Seen: `Frame gap` of 10.97 s at 18:59:07 and 32.09 s at 19:07:03, both as warp came down. Each stall of about 10.7 s is one stock part test contract being offered (four of them); the same offer takes 0 to 0.25 s in about 50 earlier logs.
+- Cause: with R&D open, stock `RDTechTree.SpawnTechTreeNodes` (run by `ResearchAndDevelopment.RefreshTechTreeUI`) loads the tree config into the static `rdNodes` list again without clearing it, and `LoadLinks` links the first set once more. `GetNextUnavailableNodes`, which `PartTest.Generate` calls, walks the children with no visited set, so its cost is about (redraws + 1) to the power of the tree depth. Parsek called the redraw after every tech the player researched (`PatchCommittedTechUnlocks`, because the static tree entry still read Unavailable). Replayed offline on that save's tree: 6 spawns and 33 techs give 10,643,773 calls (10.7 s seen), 3 spawns and 28 techs on 2026-12-19 gave 56,689 (0.06 s seen), an undamaged tree gives 133. It lasted until KSP was restarted.
+- Fix: every Parsek redraw goes through `KspStatePatcher.RefreshTechTreeUi`, which counts repeated tech ids after it and reloads the list with the stock static `RDTechTree.ReLoad` (it clears first, and takes node states from the live proto nodes), which also heals repeats left by anything else. `PatchCommittedTechUnlocks` no longer redraws when the node was already live and only its static entry lagged (`liveUnlocks=0` on its line). The gate `OnlyTheReloadingWrapper_CallsTheStockTreeRedraw` reds on a second direct caller.
+
+---
+
+## ~~SCIENCE-AFTER-TAIL-TRIM-LOST~~: science transmitted by a landed ship after its recording's trimmed end was not booked when debris it had dropped was still recorded [FILED and FIXED 2026-12-20, found in the owner's Steam play session of 2026-12-20 (Moho 2); branch `tech-tree-freeze` (1.0.6); xUnit `TaggedScienceOwnerUnitsTests`, `PendingScienceSubjectsClearTests`; career, ledger, medium]
+
+- Seen: the commit of "Moho 2 - PL" booked 3 of its 4 transmissions. `temperatureScan@MohoInSpaceLow` (+23.4, capture UT 199309749.8) came 30 s after the surface row's end 199309719.5, which `TrimBoringTail` had moved earlier because the ship stood still. `Tree science routing` sent it to `b3f026e6`, a debris piece in Moho orbit that covered that moment, and the converter then skipped it as another recording's (`skippedCrossRecording=1`). The pool amount was not lost: the drawdown guard kept it and filed it as an untagged `StockPoolAdjustment` row (23.367). What was lost is the experiment: no `ScienceEarning` row names the subject or the flight, so after a rewind the same experiment would pay in full again, and a Re-Fly of that flight would not take the science back.
+- Fix: `ResolveTaggedScienceOwnerRecordingId` keeps the tag when the covering recording is another vessel's (both pids known and different). The re-route stays for the same vessel or an unknown pid: the stale capture it guards against belongs to a re-flown copy of the same vessel.
+- A save made before the fix keeps the adjustment row as it is; nothing turns it into a science row.
+
+---
+
+## POSTWALK-SCIENCE-WINDOW-FLOAT-SPAN: in a late career the post-walk check logs a false science ERROR when two transmissions are a few seconds apart [FILED 2026-12-20 from the owner's Steam play session of 2026-12-20 (Moho 2); OPEN; diagnostic Warn + ERROR only, the science pool is right; low]
+
+- Seen: `seismicScan@MohoSrfLandedWesternLowlands expected=65.7, observed=94.9 across 2 event(s) ... within science window [199309704.0,199309713.8]`. The extra 29.2 is the temperature scan sent 7 s earlier, which has its own row.
+- Cause: a science row keeps its span in `float` fields (`GameAction.StartUT` / `EndUT`), and at UT 1.99e8 one float step is 16 s. The span collapses to one value, `TryGetScienceReconcileWindow` rebuilds a window one step wide, and `GetScienceReconcileAnchorTolerance` then takes a capture-dated row for an end-anchored one and widens its observed side.
+- Fix: not done. A row dated at its capture (`HasScienceCaptureIdentity` with a capture UT) should keep the plain 0.1 s window at its UT whatever its float span reads; check that identity survives a save and load first.
+
+---
+
 ## MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN: a long steady RCS burn is measured as part of a coast, so the orbit read there is 1 to 2 % off [FILED 2026-12-20 from lane PHC-0's fixture `station-phasing-recorded`, found by `MeasuredOrbitTests.FixtureGate_EveryMeasuredCoastAgreesWithTheCheckpointBesideIt`; OPEN; recording, Mission Profile, optimizer, low]
 
 - What happens: an RCS burn does not make a section `ExoPropulsive`, so it sits inside an `ExoBallistic` coast, and `MeasuredOrbit.SelectUsable` drops only the points within 2 s (`EdgeClearanceSeconds`) of a thrust EVENT. A steady firing writes events at its start, at a throttle change and at its stop only, so the points between them are used as coast. In recording `bb1348c6` the tug's first transfer burn (UT 3036.7 to 3063.3, events at 3024.67, 3039.55, 3039.91, 3059.87) leaves about 16 s of burning points (UT 3041.9 to 3057.9) in the pair, and the second (UT 7853.09 to 7871.57 with no event) about 14 s.
@@ -638,7 +662,7 @@ Live proof: MRW-8 `2026-12-17_1720` PASS attempt 1 (stock-minimal, DLL sha256 pr
 - b. ~~37 full ledger recalculations in one rewatch, 68 to 172 ms each, with about 17,000 Verbose `Reservation extended: ...` lines (`Crew/KerbalsModule.Walk.cs`).~~ Addressed 2026-12-18 under LEDGER-CLOCK-CROSSING-STALL (third part, PR #3301): one `Reservation extended` line per kerbal per walk with its row count, and the recalculations that remain cost about half; the next rewatch log shows the in-game milliseconds.
 - c. `UnfinishedFlights` log churn: the same lines rewritten on every pass with nothing changed.
 - d. Playback frame budget Warns during the rewatch.
-- e. Non-monotonic points dropped on load (a recording's trajectory read with samples out of time order).
+- e. Non-monotonic points dropped on load (a recording's trajectory read with samples out of time order). The owner's play log of 2026-12-20 still has it: 21 Warns, one point each, on loading 539 recordings.
 
 Not Parsek: the Parallax `ScatterData` NullReferenceExceptions in the same log belong to that mod.
 
@@ -1376,6 +1400,8 @@ Ranked candidates:
 Added on this branch (diagnostics only): the slowest iteration's `spawn` part is split into `endSpawn` (the end-spawn decision with the hydration) and `chain` (the ghost-chain suppression with its line), and carries `gc=+N`, the collections that ran inside that iteration (`PlaybackFlagsPassTimer`, one `GC.CollectionCount(0)` read per iteration); and `ParsekLog.Write` times each `Debug.Log` and follows one longer than 1 s with `Log write stalled: {s}s writing the line above ([LEVEL][Subsystem]) gc=+N ...`. Formats in `docs/dev/done/parsek-observability-design.md`. What the next freeze will show: a `Log write stalled` line right after the last line before the gap (candidate 2, or 1 if its `gc` is +1); or the frame gap's pass with `slowest=` near the gap and `gc=+1` on that iteration (candidate 1); `endSpawn=` holding the time with `gc=+0` (candidate 3); a long `chain=` with `gc=+0` and no stalled write would be new Parsek work to look at. No flight can force the freeze; the owner's next long play with a big career is the test.
 
 Found on the way (not the stall): the chain queries above walked the committed list once each per recording, so the pass was quadratic in chain pieces; fixed under PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC (one index per pass).
+
+Not this one (2026-12-20): the first two live `Frame gap` lines from the owner's play, 10.97 s and 32.09 s, were TECH-TREE-REFRESH-CONTRACT-FREEZE (flags pass 2.4 and 1.6 ms, so the new numbers ruled this pass out at once). The 2026-12-13 freeze is not explained by it: that log has no tech unlock, so the stock tree was not damaged, and its stop is between two lines of the flags pass. This entry stays open.
 
 Follow-up 2026-12-18 (branch `claude/project-thread-5g96ul-pc-flights`, PR #3311): the slow-pass Warn built its text and its rate-limit key before the rate limiter dropped it, so in a stall every slow frame allocated about 1.4 KB for nothing; it now claims its slot first (`PlaybackFlagsPassTimer.EndPassAt`) and a suppressed slow pass allocates nothing (`PlaybackStallDiagnosticsTests.SlowPassInsideTheInterval_AllocatesNothing_AndTheNextLineCountsIt`). Found from a red `PlaybackFlagsPassChainCostTests` on the PC runner (162 bytes per pass): a pass the wall clock made slow (preemption or another test's collection) wrote or built that Warn inside the measured window. The allocation cells (`PlaybackFlagsPassChainCostTests`, `PlaybackFlagsPassAllocationTests`) now read the counter around each pass and leave out a pass the timer measured as slow, whose bytes are the diagnostic's.
 

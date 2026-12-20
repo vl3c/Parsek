@@ -13,6 +13,7 @@ namespace Parsek
             public string ChainId;
             public double StartUT;
             public double EndUT;
+            public uint VesselPersistentId;
         }
 
         /// <param name="repSeedOriginOverride">
@@ -778,7 +779,8 @@ namespace Parsek
                         rec,
                         AdjustStartUtForChainGap(rec, rec.StartUT, chainEndUTs),
                         ResolveRewindPointUt),
-                    EndUT = rec.EndUT
+                    EndUT = rec.EndUT,
+                    VesselPersistentId = rec.VesselPersistentId
                 });
             }
 
@@ -814,7 +816,8 @@ namespace Parsek
         /// The tagged side of <see cref="ResolveTreePendingScienceOwnerRecordingId"/>, once
         /// the subject's tag names a window: keep the tag when the capture is implausible or
         /// inside the tagged window, when no window covers it, or when the covering window is
-        /// a chain sibling; otherwise re-route to the covering window (logged as a warning).
+        /// a chain sibling or another vessel's; otherwise re-route to the covering window
+        /// (logged as a warning).
         /// </summary>
         internal static string ResolveTaggedScienceOwnerRecordingId(
             PendingScienceSubject subject,
@@ -892,6 +895,23 @@ namespace Parsek
                 return tagged.RecordingId;
             }
 
+            // Other-vessel carve-out: the tail trim ends a landed ship's recording before a
+            // transmission it made while standing still, and debris it dropped in orbit, or a
+            // mothership, still covers that moment. That vessel did not do the science, and a
+            // re-route there loses it (the cross-recording check drops it). The stale leak the
+            // re-route is for is a re-flown copy of the SAME vessel.
+            uint coveringPid = FindScienceWindowVesselPid(windows, fallback);
+            if (tagged.VesselPersistentId != 0 && coveringPid != 0
+                && tagged.VesselPersistentId != coveringPid)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"Tree science routing: subject '{subject.subjectId}' tagged '{subjectRecordingId}' " +
+                    $"has captureUT={captureUtText} outside the tagged window {windowText}, but the " +
+                    $"covering window '{fallback}' is another vessel's (taggedPid={tagged.VesselPersistentId}, " +
+                    $"coveringPid={coveringPid}) - keeping tag attribution");
+                return tagged.RecordingId;
+            }
+
             ParsekLog.Warn(Tag,
                 $"Tree science routing: subject '{subject.subjectId}' tagged '{subjectRecordingId}' " +
                 $"has captureUT={captureUtText} outside the tagged window {windowText} — " +
@@ -915,6 +935,20 @@ namespace Parsek
                 }
             }
             return fallbackChainId;
+        }
+
+        /// <summary>
+        /// The vessel pid of the first window named <paramref name="recordingId"/>, or 0.
+        /// </summary>
+        private static uint FindScienceWindowVesselPid(
+            IReadOnlyList<RecordingScienceWindow> windows, string recordingId)
+        {
+            for (int i = 0; i < windows.Count; i++)
+            {
+                if (string.Equals(windows[i].RecordingId, recordingId, StringComparison.Ordinal))
+                    return windows[i].VesselPersistentId;
+            }
+            return 0;
         }
 
         private static string PickScienceWindowRecordingId(

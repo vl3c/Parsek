@@ -693,7 +693,7 @@ namespace Parsek.TestCommands
                 try
                 {
                     rnd.UnlockProtoTechNode(proto);
-                    ResearchAndDevelopment.RefreshTechTreeUI();
+                    KspStatePatcher.RefreshTechTreeUi();
                 }
                 catch (System.Exception ex)
                 {

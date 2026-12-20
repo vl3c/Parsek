@@ -967,7 +967,9 @@ accounted whatever DID happen.
 > Update (2026-10-28, lane RW-8, todo FREE-TECH-NODE-LOST-AFTER-REWIND). `gift-tech
 > node=<techId>` unlocks one tech node for free the way stock's point-of-interest tech gift
 > (`ProgressNode.AwardProgressRandomTech`) does: `ResearchAndDevelopment.UnlockProtoTechNode`,
-> then `ResearchAndDevelopment.RefreshTechTreeUI`. The gift's third call,
+> then `ResearchAndDevelopment.RefreshTechTreeUI` (since 2026-12-20 through
+> `KspStatePatcher.RefreshTechTreeUi`, which undoes the repeated tree nodes the stock redraw
+> leaves, todo TECH-TREE-REFRESH-CONTRACT-FREEZE). The gift's third call,
 > `FinePrint.ContractDefs.TechResearched`, is internal to stock and only refreshes the
 > contract generator, so the seam skips it. Stock picks the gift's node at random; the seam
 > names it, so a lane is deterministic. No science is charged, so there is no affordability check. The
