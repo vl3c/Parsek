@@ -2888,6 +2888,46 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void PostWalk_ScienceEarning_CaptureDatedKscRecoveryRow_MatchesItsUntaggedEvent()
+        {
+            // A KSC recovery subject converts with startUT == endUT == its capture UT and a
+            // real recording id, and stock's VesselRecovery ScienceChanged event is untagged.
+            // The capture-dated plain window applies to the observed side only: the scope
+            // check of the untagged event still reads a window that contains the row's UT,
+            // not the one-point float span (which misses a UT a float cannot hold exactly).
+            const double captureUt = 250.123456789;
+            const string recId = "rec_ksc_recovered";
+            Assert.NotEqual(captureUt, (double)(float)captureUt);
+
+            var events = new List<GameStateEvent>
+            {
+                MakeKeyedScienceChanged(captureUt, 100.0, 101.2, "VesselRecovery", recordingId: "")
+            };
+            var action = new GameAction
+            {
+                UT = captureUt,
+                Type = GameActionType.ScienceEarning,
+                RecordingId = recId,
+                SubjectId = "crewReport@KerbinSrfLandedLaunchPad",
+                Effective = true,
+                ScienceAwarded = 1.2f,
+                EffectiveScience = 1.2f,
+                Method = ScienceMethod.Recovered,
+                StartUT = (float)captureUt,
+                EndUT = (float)captureUt,
+                ScienceCaptureDated = true
+            };
+            EnsureVisibleRecording(recId);
+
+            LedgerOrchestrator.ReconcilePostWalk(events, new List<GameAction> { action }, utCutoff: null);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (post-walk, sci)"));
+            Assert.Contains(logLines, l =>
+                l.Contains("Post-walk match: ScienceEarning sci") &&
+                l.Contains("expected=1.2, observed=1.2"));
+        }
+
+        [Fact]
         public void PostWalk_ScienceEarning_AndMilestoneAchievement_SameUtNeighborhood_DoNotCrossCoalesce()
         {
             var events = new List<GameStateEvent>
