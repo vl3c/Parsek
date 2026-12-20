@@ -32,6 +32,17 @@ WHAT IT REFUSES (``CopyRefused``, every reason listed at once, nothing written):
     crew name, the ``unknown`` placeholder or a stock flag URL, or it is one of the
     operator's ``keep_strings``, or the copy is refused naming it;
   - a template that already carries a vessel;
+  - a value of the copied ParsekScenario node (the tree, its MISSION row, the kept
+    FOLDERS and supersede rows, every key at every depth) that does not classify
+    (``classify_tree_value``): it is a number, a bool, an id or content hash, an enum
+    token of its key (the C# members, ``_KEY_ENUMS`` / ``_NODE_KEY_ENUMS``), a stock
+    part under a part key, a template roster kerbal, a stock body, a stock biome
+    (``STOCK_BIOMES``), a stock science subject `<experiment>@<Body><Situation><Biome>`
+    (``classify_subject``), a stock resource, trait or launch site, a delta-v line, a
+    vessel situation text, the mission, tree or root vessel name or a name derived from
+    one (``is_mission_name``), or one of the operator's ``keep_strings`` (never for a
+    part or body key); a non-stock part under a part key is reported as a non-stock
+    part, and everything else at once in one reason;
   - a `.prec` with no readable `.prec.txt` mirror beside it (for a `.prec` the save
     names from `_versions/`, the retained `_versions/<id>.<hash>.prec.txt`), a mirror
     whose `recordingId` or `sidecarEpoch` is not the recording's, or a mirror value
@@ -612,6 +623,367 @@ def classify_mirror_value(key: str, value: str, stock_parts: frozenset, tree_ids
     return classify_prec_string(value, stock_parts, tree_ids, roster, keep_strings)
 
 
+# ---------------------------------------------------------------------------
+# Tree and mission values: every value of the copied ParsekScenario node, at every
+# depth, must classify, or the copy is refused (``classify_tree_value``).
+# ---------------------------------------------------------------------------
+
+# Biome names of the 17 stock bodies of KSP 1.12.5 (the BiomeMap attribute names, as the
+# KSP wiki "Biome" page lists them for 1.12). Transcribed: no repo file or ksp-refs
+# asset holds them, and the maps are compiled into the game's asset bundles. A stock
+# biome missing here refuses the copy (the safe direction); add it with its body.
+STOCK_BIOMES = {
+    "Sun": (),
+    "Moho": ("North Pole", "Northern Sinkhole Ridge", "Northern Sinkhole", "Highlands",
+             "Midlands", "Minor Craters", "Central Lowlands", "Western Lowlands",
+             "South Western Lowlands", "South Eastern Lowlands", "Canyon", "South Pole"),
+    "Eve": ("Poles", "Explodium Sea", "Lowlands", "Midlands", "Highlands", "Peaks",
+            "Impact Ejecta", "Shallows", "Crescent Bay", "Eastern Sea", "Western Sea",
+            "Akatsuki Lake", "Foothills", "Olympus"),
+    "Gilly": ("Lowlands", "Midlands", "Highlands"),
+    "Kerbin": ("Water", "Shores", "Grasslands", "Highlands", "Mountains", "Deserts",
+               "Badlands", "Tundra", "Ice Caps", "Northern Ice Shelf", "Southern Ice Shelf"),
+    "Mun": ("Canyons", "East Crater", "East Farside Crater", "Farside Basin", "Farside Crater",
+            "Highland Craters", "Highlands", "Midland Craters", "Midlands", "Northeast Basin",
+            "Northern Basin", "Northwest Crater", "Polar Crater", "Polar Lowlands", "Poles",
+            "Southwest Crater", "Twin Craters"),
+    "Minmus": ("Flats", "Great Flats", "Greater Flats", "Highlands", "Lesser Flats",
+               "Lowlands", "Midlands", "Poles", "Slopes"),
+    "Duna": ("Craters", "Eastern Canyon", "Highlands", "Lowlands", "Midland Canyon",
+             "Midland Sea", "Midlands", "Northeast Basin", "Northern Shelf", "Poles",
+             "Southern Basin", "Western Canyon"),
+    "Ike": ("Central Mountain Range", "Eastern Mountain Ridge", "Lowlands", "Midlands",
+            "Polar Lowlands", "South Eastern Mountain Range", "South Pole",
+            "Western Mountain Ridge"),
+    "Dres": ("Canyons", "Highlands", "Impact Craters", "Impact Ejecta", "Lowlands",
+             "Midlands", "Poles", "Ridges"),
+    "Jool": (),
+    "Laythe": ("Crater Bay", "Crater Island", "Crescent Bay", "Degrasse Sea", "Dunes",
+               "Peaks", "Poles", "Sagen Sea", "The Sagen Sea", "Shallows", "Shores"),
+    "Vall": ("Highlands", "Lowlands", "Midlands", "Mountains", "Northeast Basin",
+             "Northwest Basin", "Poles", "Southern Basin", "Southern Valleys"),
+    "Tylo": ("Gagarin Crater", "Grissom Crater", "Highlands", "Lowlands", "Mara",
+             "Midlands", "Minor Craters", "Tycho Crater"),
+    "Bop": ("Peaks", "Poles", "Ridges", "Slopes", "Valley"),
+    "Pol": ("Highlands", "Lowlands", "Midlands", "Poles"),
+    "Eeloo": ("Babbage Patch", "Craters", "Fragipan", "Glaciers", "Highlands",
+              "Ice Canyons", "Lowlands", "Midlands", "Mu Glaciers", "Poles",
+              "Southern Glaciers"),
+}
+
+# Kerbin's KSC mini biomes (stock `MiniBiome` tags of the space center buildings),
+# transcribed the same way. A subject spells them without spaces.
+KERBIN_KSC_BIOMES = (
+    "KSC", "LaunchPad", "Runway", "VAB", "SPH", "R&D", "Administration",
+    "AstronautComplex", "Crawlerway", "FlagPole", "MissionControl", "TrackingStation",
+    "VABMainBuilding", "VABPodMemorial", "VABRoundTank", "VABTanks", "SPHMainBuilding",
+    "SPHRoundTank", "SPHTanks", "SPHWaterTower", "R&DCentralBuilding", "R&DCornerLab",
+    "R&DMainBuilding", "R&DObservatory", "R&DSideLab", "R&DSmallLab", "R&DTanks",
+    "R&DWindTunnel", "TrackingStationDishEast", "TrackingStationDishNorth",
+    "TrackingStationDishSouth", "TrackingStationHub", "Astronaut Complex",
+    "Flag Pole", "Mission Control", "Tracking Station", "Launch Pad",
+)
+
+STOCK_BIOME_NAMES = frozenset(
+    b for names in STOCK_BIOMES.values() for b in names) | frozenset(KERBIN_KSC_BIOMES)
+
+# EXPERIMENT_DEFINITION ids of KSP 1.12.5's ScienceDefs (Squad, and the Breaking Ground
+# deployed experiments), plus `recovery`, the id stock gives a vessel recovery.
+# Transcribed; ROC (surface feature) subjects are not listed, so they refuse.
+STOCK_EXPERIMENTS = frozenset((
+    "crewReport", "evaReport", "mysteryGoo", "surfaceSample", "mobileMaterialsLab",
+    "temperatureScan", "barometerScan", "seismicScan", "gravityScan",
+    "atmosphereAnalysis", "asteroidSample", "cometSample_short",
+    "cometSample_intermediate", "cometSample_long", "cometSample_interstellar",
+    "infraredTelescope", "magnetometer", "evaScience", "deployedSeismicSensor",
+    "deployedGooObservation", "deployedWeatherReport", "deployedIONCollector", "recovery",
+))
+
+# `ExperimentSituations` as a subject spells them, and the recovery subject suffixes.
+SUBJECT_SITUATIONS = ("SrfLanded", "SrfSplashed", "FlyingLow", "FlyingHigh",
+                      "InSpaceLow", "InSpaceHigh")
+RECOVERY_SITUATIONS = frozenset(("Flew", "FlewBy", "SubOrbited", "Orbited", "Surfaced"))
+
+# Stock resource names (Squad/Resources/ResourcesGeneric.cfg of 1.12.5), transcribed.
+STOCK_RESOURCES = frozenset((
+    "LiquidFuel", "Oxidizer", "SolidFuel", "MonoPropellant", "XenonGas", "ElectricCharge",
+    "IntakeAir", "IntakeAtm", "Ore", "Ablator", "EVA Propellant",
+))
+
+# Stock launch sites as `FlightRecorder.HumanizeLaunchSiteName` writes them (the pad, the
+# runway and the Making History sites, underscores turned to spaces).
+STOCK_LAUNCH_SITES = frozenset((
+    "Launch Pad", "Runway", "Woomerang Launch Site", "Desert Launch Site",
+    "Desert Airfield",
+))
+
+STOCK_TRAITS = frozenset(("Pilot", "Engineer", "Scientist", "Tourist"))
+
+# Situation words `LiveVesselSnapshot.HumanizeSituation` writes (plus `EVA`, the start
+# situation of a kerbal's recording).
+SITUATION_WORDS = frozenset(("Prelaunch", "Landed", "Splashed", "Flying", "Sub-orbital",
+                             "Orbiting", "Escaping", "Docked", "EVA"))
+# The fixed `vesselSituation` texts `FlightRecorder.LiveSnapshot.cs` writes.
+VESSEL_SITUATION_FIXED = frozenset(("Destroyed", "Destroyed (snapshot kept)",
+                                    "Unknown (no active vessel)", "Unknown (snapshot failed)"))
+
+# Enum tokens by the key the C# writer emits them under. Each set is the C# member list
+# (`test_stocklandingcopy.EnumSourceSyncTests` reads the C# so they stay equal):
+# GhostSnapshotMode and LoopTimeUnit (Recording/Recording.cs), MergeState
+# (Rewind/MergeState.cs), ScienceDataMoveSide / ScienceDataMoveCause
+# (Recording/ScienceDataMove.cs), RecordingOptimizer.SegmentRoles
+# (Recording/RecordingOptimizer.SplitRules.cs), ControllerInfo's controller types
+# (Recording/ControllerInfo.cs). The phase and cause strings are the literals the
+# recorder assigns (`segmentPhase`; BRANCH_POINT causes).
+GHOST_SNAPSHOT_MODES = frozenset(("Unspecified", "Separate", "AliasVessel"))
+LOOP_TIME_UNITS = frozenset(("Sec", "Min", "Hour", "Auto"))
+MERGE_STATES = frozenset(("NotCommitted", "CommittedProvisional", "Immutable"))
+MOVE_SIDES = frozenset(("Left", "Arrived"))
+MOVE_CAUSES = frozenset(("Moved", "Transmitted", "ProcessedInLab", "LostWithPart",
+                         "Discarded", "ReturnedFromTransmitter", "Appeared", "RunIntoHolder",
+                         "WentWithPart"))
+SEGMENT_ROLES = frozenset(("ascent", "space", "aerobraking", "reentry", "approach",
+                           "surface", "atmosphere", "circularization", "orbit", "transfer",
+                           "injection", "deorbit", "descent"))
+SEGMENT_PHASES = frozenset(("atmo", "exo", "surface", "approach"))
+CONTROLLER_TYPES = frozenset(("CrewedPod", "ExternalSeat", "ProbeCore", "KerbalEVA"))
+BRANCH_CAUSES = frozenset(("DECOUPLE", "UNDOCK", "EVA", "BROKE_OFF", "CRASH", "OVERHEAT",
+                           "STRUCTURAL_FAILURE", "DOCK", "BOARD"))
+DELTAV_TRIGGERS = frozenset(("Start", "BurnStart", "BurnEnd", "Staging", "Separation",
+                             "Dock", "Undock", "Board", "Eva", "SwitchIn", "Resume", "End",
+                             "PreStaging"))
+DELTAV_STATUSES = frozenset(("Ok", "Unknown"))
+
+_KEY_ENUMS = {
+    "ghostSnapshotMode": GHOST_SNAPSHOT_MODES,
+    "loopTimeUnit": LOOP_TIME_UNITS,
+    "mergeState": MERGE_STATES,
+    "segmentRole": SEGMENT_ROLES,
+    "segmentPhase": SEGMENT_PHASES,
+    "startSituation": SITUATION_WORDS,
+    "splitCause": BRANCH_CAUSES,
+    "breakupCause": BRANCH_CAUSES,
+    "mergeCause": BRANCH_CAUSES,
+    "terminalCause": BRANCH_CAUSES,
+}
+_NODE_KEY_ENUMS = {
+    ("MOVE", "side"): MOVE_SIDES,
+    ("MOVE", "cause"): MOVE_CAUSES,
+    ("CONTROLLER", "type"): CONTROLLER_TYPES,
+    ("TRAIT", "name"): STOCK_TRAITS,
+    ("RESOURCE", "name"): STOCK_RESOURCES,
+}
+# Keys that hold a part name (the stock part list after --map-part).
+TREE_PART_KEYS = frozenset((("CONTROLLER", "part"), ("MOVE", "part"), ("MOVE", "otherPart"),
+                            ("ITEM", "name")))
+# Keys that hold a kerbal name (the template roster after --map-crew).
+TREE_CREW_KEYS = frozenset((("", "evaCrewName"), ("ENTRY", "name"), ("RECOVERED_CREW", "kerbal"),
+                            ("MOVE", "kerbal"), ("MOVE", "otherKerbal")))
+# Keys that hold a vessel, tree, mission or folder name.
+# `recordingGroup` and the `autoGenerated*GroupName` keys are the folder names a save
+# before save format 2 stored by name (still read, never written).
+_NAME_KEYS = frozenset((("", "vesselName"), ("", "treeName"), ("", "autoAssignedStandaloneGroup"),
+                        ("", "recordingGroup"), ("", "autoGeneratedRootGroupName"),
+                        ("", "autoGeneratedDebrisGroupName"), ("", "autoGeneratedCrewGroupName"),
+                        ("MISSION", "name"), ("FOLDER", "name"), ("MOVE", "otherVessel"),
+                        ("FOREIGN_ANCHOR", "name")))
+_BIOME_KEYS = frozenset(("startBiome", "endBiome"))
+
+_NUMBER_LIST_RE = re.compile(
+    r"^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][-+]?[0-9]+)?"
+    r"(?:\s*,\s*[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][-+]?[0-9]+)?)+$")
+_VERSION_RE = re.compile(r"^[0-9]+(?:\.[0-9]+){1,3}$")
+_HASH_RE = re.compile(r"^(?:[0-9a-f]{16}|[0-9a-f]{64})$")
+# Parsek's prefixed ids (`rec_`, `sess_`, `rp_`, `act_`, `tomb_` + 32 hex).
+_PREFIXED_ID_RE = re.compile(r"^(?:rec|sess|rp|act|tomb)_[0-9a-f]{32}$")
+_NUMBER_WORDS = frozenset(("NaN", "Infinity", "-Infinity"))
+
+
+@dataclass
+class TreeValueContext:
+    """What a copied ParsekScenario value may name: the stock parts, the tree's own
+    recording ids, the template roster, the operator's kept strings and the bases of
+    the names the mission carries (``mission_names`` / ``is_mission_name``)."""
+
+    stock_parts: frozenset
+    tree_ids: Set[str]
+    roster: Set[str]
+    keep_strings: frozenset = frozenset()
+    names: frozenset = frozenset()
+
+
+# Stock `VesselType` names: a vessel that splits off is named `<name> <type>` by stock
+# (`Kerbal X Probe`, `Kerbal X Debris`).
+STOCK_VESSEL_TYPES = frozenset((
+    "Debris", "SpaceObject", "Unknown", "Probe", "Relay", "Rover", "Lander", "Ship",
+    "Plane", "Station", "Base", "EVA", "Flag", "DeployedScienceController",
+    "DeployedSciencePart", "DroppedPart", "DeployedGroundPart",
+))
+_FOLDER_NUMBER_RE = re.compile(r"^(.*) #([0-9]+)$")
+
+
+def mission_names(*bases: Optional[str]) -> frozenset:
+    """The bases a copy's names may grow from: the MISSION name, the tree name and the
+    root recording's vessel name (``is_mission_name`` adds the derived forms)."""
+    return frozenset(b for b in bases if b)
+
+
+def is_mission_name(v: str, bases: frozenset) -> bool:
+    """``v`` is a base, or a form Parsek or stock derives from one: a folder number
+    (`<base> #2`), a split-off vessel (`<base> Probe`, any stock vessel type), an auto
+    folder (`<base> / Debris`, `<base> / Crew`), or a split-off vessel of a split-off
+    vessel (`<base> Probe Debris`)."""
+    if v in bases:
+        return True
+    for sub in (" / Debris", " / Crew"):
+        if v.endswith(sub):
+            return is_mission_name(v[:-len(sub)], bases)
+    m = _FOLDER_NUMBER_RE.match(v)
+    if m and m.group(1) in bases:
+        return True
+    head, _sp, word = v.rpartition(" ")
+    return bool(head) and word in STOCK_VESSEL_TYPES and is_mission_name(head, bases)
+
+
+def _is_number(v: str) -> bool:
+    return bool(_NUMBER_RE.match(v)) or v in _NUMBER_WORDS
+
+
+def classify_subject(s: str) -> Optional[str]:
+    """`<experimentId>@<Body><Situation><Biome>` with a stock experiment, body, situation
+    and a biome of that body (spaces removed, as stock writes it), or None."""
+    exp, sep, rest = s.partition("@")
+    if not sep or exp not in STOCK_EXPERIMENTS:
+        return None
+    body = next((b for b in sorted(STOCK_BODIES, key=len, reverse=True) if rest.startswith(b)),
+                None)
+    if body is None:
+        return None
+    tail = rest[len(body):]
+    if exp == "recovery":
+        return "subject" if tail in RECOVERY_SITUATIONS else None
+    biomes = {b.replace(" ", "") for b in STOCK_BIOMES[body]}
+    if body == "Kerbin":
+        biomes.update(b.replace(" ", "") for b in KERBIN_KSC_BIOMES)
+    for sit in SUBJECT_SITUATIONS:
+        if tail.startswith(sit):
+            biome = tail[len(sit):]
+            return "subject" if biome == "" or biome in biomes else None
+    return None
+
+
+def _classify_deltav(v: str) -> Optional[str]:
+    """`DeltaVSnapshotCodec.FormatLine`: ut,trigger,Unknown or ut,trigger,Ok,vac,sl,act,stages
+    with stages `n:dv:t` joined by `;`."""
+    parts = v.split(",")
+    if len(parts) < 3 or not _is_number(parts[0]) or parts[1] not in DELTAV_TRIGGERS \
+            or parts[2] not in DELTAV_STATUSES:
+        return None
+    for p in parts[3:]:
+        for stage in p.split(";"):
+            if stage and not all(_is_number(x) for x in stage.split(":")):
+                return None
+    return "deltav"
+
+
+def _classify_vessel_situation(v: str) -> Optional[str]:
+    if v in VESSEL_SITUATION_FIXED:
+        return "situation"
+    word, _sp, body = v.rpartition(" ")
+    return "situation" if word in SITUATION_WORDS and body in STOCK_BODIES else None
+
+
+def classify_tree_value(node: str, key: str, value: str,
+                        ctx: TreeValueContext) -> Optional[str]:
+    """The class of one value of the copied ParsekScenario node (``node`` names the
+    node that holds it), or None when it is unclassified. Default-refuse: a value is a
+    number, a bool, an id or hash, an enum token of its key, or a name of one of the
+    stock / tree / roster classes, or it is one of the operator's kept strings (never
+    for a part or body key), or it is unclassified."""
+    v = value
+    if v == "":
+        return "empty"
+    if _is_number(v) or _NUMBER_LIST_RE.match(v) or _VERSION_RE.match(v):
+        return "number"
+    if v in _MIRROR_BOOLS:
+        return "bool"
+    kept = "kept" if v in ctx.keep_strings else None
+    nk = (node, key)
+    enum = _NODE_KEY_ENUMS.get(nk) or _KEY_ENUMS.get(key)
+    if enum is not None:
+        return "enum" if v in enum else kept
+    if nk in TREE_PART_KEYS:
+        return "part" if v in ctx.stock_parts else None
+    if nk in TREE_CREW_KEYS or ("", key) in TREE_CREW_KEYS:
+        return "crew" if v in ctx.roster else kept
+    if nk in _NAME_KEYS or ("", key) in _NAME_KEYS:
+        return "name" if is_mission_name(v, ctx.names) or v in ctx.roster else kept
+    if key in _BODY_KEYS or (node in ("TERMINAL_POSITION", "SURFACE_POSITION") and key == "body"):
+        return "body" if v in STOCK_BODIES else None
+    if key in _BIOME_KEYS:
+        return "biome" if v in STOCK_BIOME_NAMES else kept
+    if key == "subject":
+        return classify_subject(v) or kept
+    if key == "launchSiteName":
+        return "site" if v in STOCK_LAUNCH_SITES else kept
+    if key == "vesselSituation":
+        return _classify_vessel_situation(v) or kept
+    if node == "DELTAV" and key == "SNAPSHOT":
+        return _classify_deltav(v)
+    if _RECORDING_ID_RE.match(v) or _PREFIXED_ID_RE.match(v):
+        return "id"
+    if key.endswith("Hash") and _HASH_RE.match(v):
+        return "hash"
+    if v in STOCK_BODIES:
+        return "body"
+    if v in ctx.roster:
+        return "crew"
+    if v.startswith(STOCK_FLAG_PREFIX) and key == "flag":
+        return "flag"
+    return kept
+
+
+def unclassified_scenario_values(scn: LNode, ctx: TreeValueContext,
+                                 skip: Iterable[str] = ()) -> List[str]:
+    """Every value of a copied ParsekScenario node that does not classify, as sorted
+    unique `NODE key = value` texts; ``skip`` values are left out (the build reports a
+    non-stock part, body or crew name under its own reason)."""
+    skipped = set(skip)
+    bad: Set[str] = set()
+    for k, v, _i in scn.values:
+        if k == "name":
+            if v != "ParsekScenario":
+                bad.add("SCENARIO name = %s" % v)
+        elif classify_tree_value("SCENARIO", k, v, ctx) not in ("number", "empty"):
+            bad.add("SCENARIO %s = %s" % (k, v))
+    for child in scn.nodes:
+        for node in child.walk():
+            for k, v, _i in node.values:
+                if v in skipped:
+                    continue
+                if classify_tree_value(node.name, k, v, ctx) is None:
+                    bad.add("%s %s = %s" % (node.name, k, v))
+    return sorted(bad)
+
+
+def scenario_value_context(scn: LNode, stock_parts: frozenset, roster: Set[str],
+                           keep_strings: frozenset) -> TreeValueContext:
+    """The context of a copy's ParsekScenario node: its one tree and mission."""
+    trees = scn.nodes_named("RECORDING_TREE")
+    missions = scn.nodes_named("MISSION")
+    tree_ids: Set[str] = set()
+    bases: List[Optional[str]] = []
+    for t in trees:
+        recs = t.nodes_named("RECORDING")
+        tree_ids.update(r.value("recordingId") for r in recs if r.value("recordingId"))
+        bases.append(t.value("treeName"))
+        root = t.value("rootRecordingId")
+        bases += [r.value("vesselName") for r in recs if r.value("recordingId") == root]
+    bases += [m.value("name") for m in missions]
+    return TreeValueContext(stock_parts=stock_parts, tree_ids=tree_ids, roster=set(roster),
+                            keep_strings=keep_strings, names=mission_names(*bases))
+
+
 def map_mirror(text: str, value_map: Dict[str, str], part_map: Dict[str, str]) -> str:
     """The mirror with every mapped value rewritten; every other byte kept."""
     out = []
@@ -670,6 +1042,7 @@ class _Findings:
     crew_missing: Set[str] = field(default_factory=set)
     bodies: Set[str] = field(default_factory=set)
     prec_strings: Set[Tuple[str, str]] = field(default_factory=set)
+    tree_values: List[str] = field(default_factory=list)
     other: List[str] = field(default_factory=list)
     modules_dropped: Dict[str, int] = field(default_factory=dict)
     vessel_modules_dropped: Dict[str, int] = field(default_factory=dict)
@@ -684,6 +1057,10 @@ class _Findings:
                        + ", ".join(sorted(self.crew_missing)))
         if self.bodies:
             out.append("non-stock body name(s): " + ", ".join(sorted(self.bodies)))
+        if self.tree_values:
+            out.append("unclassified tree / mission value(s) (keep with --keep-string, or "
+                       "map with --map-value / --map-part / --map-crew): "
+                       + ", ".join(self.tree_values))
         if self.prec_strings:
             out.append("unclassified .prec string(s) (keep with --keep-string, or map): "
                        + ", ".join("%r in %s" % (s, rid) for rid, s in sorted(self.prec_strings)))
@@ -847,11 +1224,11 @@ def build_copy(source_sfs: str, read_sidecar: Callable[[str], Optional[bytes]],
             if k in _BODY_KEYS or (node.name == "TERMINAL_POSITION" and k == "body"):
                 if v and v not in STOCK_BODIES:
                     findings.bodies.add(v)
-            if node.name == "CONTROLLER" and k == "part":
+            if (node.name, k) in TREE_PART_KEYS and v:
                 findings.seen_parts.add(v)
                 if v not in opts.stock_parts and v not in opts.part_map:
                     findings.nonstock_parts.add(v)
-            if (k == "evaCrewName" or (node.name == "ENTRY" and k == "name")) and v:
+            if ((node.name, k) in TREE_CREW_KEYS or ("", k) in TREE_CREW_KEYS) and v:
                 if _map_value(v, value_map) not in roster:
                     findings.crew_missing.add(v)
             if v in value_map:
@@ -931,10 +1308,6 @@ def build_copy(source_sfs: str, read_sidecar: Callable[[str], Optional[bytes]],
         if kept in findings.seen_parts or kept in opts.part_map or m:
             findings.other.append("--keep-string %r names a part; map it with --map-part" % kept)
 
-    reasons = findings.reasons()
-    if reasons:
-        raise CopyRefused(reasons)
-
     # --- the ParsekScenario node -------------------------------------------------
     indent = s_lines[scn.head][:len(s_lines[scn.head]) - len(s_lines[scn.head].lstrip())]
     inner = indent + "\t"
@@ -953,6 +1326,17 @@ def build_copy(source_sfs: str, read_sidecar: Callable[[str], Optional[bytes]],
     block += supersedes
     block += _filtered_folders(scn, s_lines, tree_ids, inner)
     block.append(indent + "}")
+
+    # Every value the copied node carries classifies (``classify_tree_value``), read off
+    # the node as it is written, so a mapped value is judged by what it became.
+    out_scn = parse_lines(block, "copied ParsekScenario").nodes[0]
+    findings.tree_values.extend(unclassified_scenario_values(
+        out_scn, scenario_value_context(out_scn, opts.stock_parts, roster, opts.keep_strings),
+        skip=findings.nonstock_parts | findings.bodies | findings.crew_missing | other_ids))
+    reasons = findings.reasons()
+    if reasons:
+        raise CopyRefused(reasons)
+
     kept_nodes = {"RECORDING_TREE", "MISSION", "RECORDING_SUPERSEDES", "FOLDERS"}
     dropped_nodes = sorted({n.name for n in scn.nodes if n.name not in kept_nodes})
     dropped_trees = len([t for t in scn.nodes_named("RECORDING_TREE") if t is not tree])
@@ -1092,6 +1476,9 @@ def verify_copy(files: Dict[str, bytes], stock_parts: frozenset,
     if len(scns[0].nodes_named("MISSION")) != 1:
         problems.append("expected one MISSION row")
     roster = _roster_names(game)
+    for bad in unclassified_scenario_values(
+            scns[0], scenario_value_context(scns[0], stock_parts, roster, keep_strings)):
+        problems.append("persistent.sfs: unclassified tree / mission value " + bad)
     recs = trees[0].nodes_named("RECORDING")
     tree_ids = {r.value("recordingId") for r in recs}
     expected = set(["persistent.sfs", "persistent.loadmeta"])

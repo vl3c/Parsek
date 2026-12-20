@@ -673,6 +673,269 @@ class CodecTests(unittest.TestCase):
                     slc.encode_snapshot(header, text), rel))
 
 
+def _inject_tree_values(text, tree_id):
+    """``text`` with the reviewer's injection in the first committed RECORDING of
+    ``tree_id`` that carries a startBiome: a mod biome, and a SCIENCE_DATA MOVE naming a
+    mod experiment subject and two mod parts."""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if line.strip() != "RECORDING_TREE":
+            continue
+        end = _span(lines, i)
+        body = [l.strip() for l in lines[i:end + 1]]
+        if "id = " + tree_id not in body or "isActive = True" in body:
+            continue
+        for k in range(i, end):
+            if lines[k].strip().startswith("startBiome = "):
+                ind = lines[k][:len(lines[k]) - len(lines[k].lstrip())]
+                lines[k] = ind + "startBiome = KopernicusSecretBiome"
+                move = ["ut = 1", "side = Left", "cause = Moved", "pid = 1",
+                        "part = restockplus-secret-part", "midx = 0",
+                        "subject = dmagicSecretExp@MyPrivateBiome", "otherPart = OtherModPart"]
+                lines[k + 1:k + 1] = ([ind + "SCIENCE_DATA", ind + "{", ind + "\tMOVE", ind + "\t{"]
+                                      + [ind + "\t\t" + m for m in move] + [ind + "\t}", ind + "}"])
+                return "\n".join(lines)
+    raise AssertionError("no committed startBiome in tree %s" % tree_id)
+
+
+INJECTED = ("startBiome = KopernicusSecretBiome", "dmagicSecretExp@MyPrivateBiome",
+            "restockplus-secret-part", "OtherModPart")
+
+
+class TreeValueTests(unittest.TestCase):
+    """Every value of the copied tree and mission classifies, or the copy is refused and
+    `--check` reds (the review's injection: a mod science subject, two mod part names in a
+    MOVE and a mod biome passed both)."""
+
+    def setUp(self):
+        self.sfs, self.side = synthetic_source()
+
+    def test_the_reviewers_injection_is_refused_with_every_reason_at_once(self):
+        with self.assertRaises(slc.CopyRefused) as cm:
+            build(_inject_tree_values(self.sfs, MUN_TREE), self.side)
+        text = " | ".join(cm.exception.reasons)
+        for needle in INJECTED:
+            self.assertIn(needle, text)
+        parts = [r for r in cm.exception.reasons if r.startswith("non-stock part")]
+        self.assertEqual(1, len(parts))
+        self.assertIn("OtherModPart, restockplus-secret-part", parts[0])
+        values = [r for r in cm.exception.reasons if r.startswith("unclassified tree")]
+        self.assertEqual(1, len(values))
+        self.assertIn("MOVE subject = dmagicSecretExp@MyPrivateBiome", values[0])
+        self.assertIn("RECORDING startBiome = KopernicusSecretBiome", values[0])
+
+    def test_a_keep_string_waves_free_text_but_never_a_part(self):
+        sfs = _inject_tree_values(self.sfs, MUN_TREE)
+        keep = frozenset(("KopernicusSecretBiome", "dmagicSecretExp@MyPrivateBiome",
+                          "restockplus-secret-part", "OtherModPart"))
+        with self.assertRaises(slc.CopyRefused) as cm:
+            build(sfs, self.side, keep_strings=keep)
+        text = " | ".join(cm.exception.reasons)
+        self.assertIn("non-stock part", text)
+        self.assertNotIn("KopernicusSecretBiome", text)
+        self.assertNotIn("dmagicSecretExp", text)
+        keep = frozenset(("KopernicusSecretBiome", "dmagicSecretExp@MyPrivateBiome"))
+        res = build(sfs, self.side, keep_strings=keep,
+                    part_map={"restockplus-secret-part": "sensorBarometer",
+                              "OtherModPart": "ScienceBox"})
+        out = res.files["persistent.sfs"].decode("utf-8")
+        self.assertNotIn("restockplus-secret-part", out)
+        self.assertNotIn("OtherModPart", out)
+        self.assertEqual([], slc.verify_copy(res.files, STOCK_PARTS, keep))
+        self.assertTrue(slc.verify_copy(res.files, STOCK_PARTS))
+
+    def test_check_reads_every_tree_value(self):
+        res = build(self.sfs, self.side)
+        files = dict(res.files)
+        files["persistent.sfs"] = _inject_tree_values(
+            files["persistent.sfs"].decode("utf-8"), MUN_TREE).encode("utf-8")
+        problems = slc.verify_copy(files, STOCK_PARTS)
+        text = " | ".join(problems)
+        for needle in INJECTED:
+            self.assertIn(needle, text)
+        tmp = tempfile.mkdtemp(prefix="slc-")
+        try:
+            tool.write_files(os.path.join(tmp, "copy"), files)
+            self.assertEqual(1, _quiet(tool.main, ["--as", "copy", "--check", "--out-dir", tmp]))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_the_committed_stock_copies_classify_as_they_are(self):
+        for name in ("eve3-landing-stock", "duna3-landing-stock"):
+            files = tool.read_dir(os.path.join(SAVES, name))
+            self.assertEqual([], slc.verify_copy(files, STOCK_PARTS), name)
+            self.assertEqual(0, _quiet(tool.main, ["--as", name, "--check"]), name)
+
+
+def _ctx(**kw):
+    base = dict(stock_parts=STOCK_PARTS, tree_ids={"a" * 32}, roster={"Jebediah Kerman"},
+                keep_strings=frozenset(("plaque text",)),
+                names=slc.mission_names("Eve 3 - PL", "Kerbal X"))
+    base.update(kw)
+    return slc.TreeValueContext(**base)
+
+
+class TreeValueClassifierTests(unittest.TestCase):
+    """One cell per class of ``classify_tree_value``: what it accepts and a near miss."""
+
+    def assertClass(self, cls, node, key, value, ctx=None):
+        self.assertEqual(cls, slc.classify_tree_value(node, key, value, ctx or _ctx()),
+                         (node, key, value))
+
+    def test_numbers_bools_and_empties(self):
+        for v in ("12", "-3.5E-07", "NaN", "-Infinity", "7, 5, 8, 6", "1.0.5.0"):
+            self.assertClass("number", "RECORDING", "explicitStartUT", v)
+        self.assertClass("bool", "RECORDING", "hidden", "False")
+        self.assertClass("empty", "RECORDING", "rewindSave", "")
+        self.assertIsNone(slc.classify_tree_value("RECORDING", "x", "1.2.3.4.5.6", _ctx()))
+
+    def test_ids_and_hashes(self):
+        self.assertClass("id", "BRANCH_POINT", "id", "0123456789abcdef0123456789abcdef")
+        self.assertClass("id", "RECORDING", "creatingSessionId", "sess_" + "0" * 32)
+        self.assertClass("hash", "RECORDING", "precHash", "0123456789abcdef")
+        self.assertClass("hash", "ITEM", "identityHash", "f" * 64)
+        self.assertClass(None, "RECORDING", "precHash", "0123456789abcdeg")
+        self.assertClass(None, "RECORDING", "chainId", "modtag_" + "0" * 32)
+
+    def test_enum_tokens_by_key(self):
+        self.assertClass("enum", "RECORDING", "segmentRole", "reentry")
+        self.assertClass("enum", "RECORDING", "segmentPhase", "atmo")
+        self.assertClass("enum", "RECORDING", "startSituation", "Prelaunch")
+        self.assertClass("enum", "RECORDING", "ghostSnapshotMode", "Separate")
+        self.assertClass("enum", "MISSION", "loopTimeUnit", "Sec")
+        self.assertClass("enum", "RECORDING", "mergeState", "Immutable")
+        self.assertClass("enum", "BRANCH_POINT", "splitCause", "DECOUPLE")
+        self.assertClass("enum", "MOVE", "side", "Arrived")
+        self.assertClass("enum", "MOVE", "cause", "RunIntoHolder")
+        self.assertClass("enum", "CONTROLLER", "type", "ProbeCore")
+        self.assertClass("enum", "TRAIT", "name", "Pilot")
+        self.assertClass("enum", "RESOURCE", "name", "LiquidFuel")
+        # A token of another key, a body, or a mod resource is not the key's token.
+        self.assertClass(None, "RECORDING", "segmentRole", "Kerbin")
+        self.assertClass(None, "MOVE", "cause", "Left")
+        self.assertClass(None, "RESOURCE", "name", "LqdHydrogen")
+        self.assertClass("kept", "RECORDING", "segmentRole", "plaque text")
+
+    def test_part_keys_take_only_stock_parts(self):
+        for node, key in (("CONTROLLER", "part"), ("MOVE", "part"), ("MOVE", "otherPart"),
+                          ("ITEM", "name")):
+            self.assertClass("part", node, key, "probeCoreHex.v2")
+            self.assertClass(None, node, key, "restockplus-secret-part")
+            self.assertClass(None, node, key, "plaque text", _ctx(
+                keep_strings=frozenset(("plaque text",))))
+
+    def test_crew_keys_take_roster_kerbals(self):
+        for node, key in (("RECORDING", "evaCrewName"), ("ENTRY", "name"),
+                          ("RECOVERED_CREW", "kerbal"), ("MOVE", "otherKerbal")):
+            self.assertClass("crew", node, key, "Jebediah Kerman")
+            self.assertClass(None, node, key, "Valentina Kerman")
+
+    def test_names_grow_only_from_the_mission(self):
+        for v in ("Eve 3 - PL", "Eve 3 - PL Debris", "Eve 3 - PL / Debris", "Kerbal X #2 / Crew",
+                  "Kerbal X Probe", "Kerbal X Probe Debris", "Jebediah Kerman"):
+            self.assertClass("name", "RECORDING", "vesselName", v)
+        self.assertClass("name", "FOLDER", "name", "Eve 3 - PL / Debris")
+        self.assertClass("name", "FOREIGN_ANCHOR", "name", "Kerbal X Lander")
+        for v in ("Station A", "Kerbal X Probe Secret", "Kerbal X #two", "Eve 3"):
+            self.assertClass(None, "RECORDING", "vesselName", v)
+        self.assertClass("kept", "MISSION", "name", "plaque text")
+
+    def test_bodies_biomes_and_sites(self):
+        self.assertClass("body", "RECORDING", "startBodyName", "Eve")
+        self.assertClass("body", "TERMINAL_POSITION", "body", "Duna")
+        self.assertClass(None, "RECORDING", "tOrbBody", "Rald")
+        self.assertClass(None, "RECORDING", "tOrbBody", "plaque text")
+        for v in ("Midland Sea", "Shallows", "Water", "LaunchPad"):
+            self.assertClass("biome", "RECORDING", "endBiome", v)
+        self.assertClass(None, "RECORDING", "startBiome", "KopernicusSecretBiome")
+        self.assertClass("site", "RECORDING", "launchSiteName", "Launch Pad")
+        self.assertClass(None, "RECORDING", "launchSiteName", "KSC2 Pad")
+
+    def test_science_subjects(self):
+        for v in ("barometerScan@EveSrfLandedShallows", "barometerScan@SunInSpaceHigh",
+                  "barometerScan@DunaSrfLandedMidlandSea", "crewReport@KerbinSrfLandedLaunchPad",
+                  "gravityScan@MunInSpaceLowEastFarsideCrater", "recovery@KerbinFlew"):
+            self.assertClass("subject", "MOVE", "subject", v)
+        for v in ("dmagicSecretExp@MyPrivateBiome", "barometerScan@EveSrfLandedMidlandSea",
+                  "barometerScan@RaldSrfLandedShallows", "barometerScan@EveSrfFloating",
+                  "recovery@KerbinSrfLanded", "barometerScan"):
+            self.assertClass(None, "MOVE", "subject", v)
+
+    def test_structured_texts(self):
+        self.assertClass("deltav", "DELTAV", "SNAPSHOT",
+                         "39872050.08,BurnStart,Ok,5085.5,3930.1,3944.8,4:4258.7:183.1;3:826.7:124.0")
+        self.assertClass("deltav", "DELTAV", "SNAPSHOT", "100,End,Unknown")
+        self.assertClass(None, "DELTAV", "SNAPSHOT", "100,Warp,Ok,1,2,3,")
+        self.assertClass(None, "DELTAV", "SNAPSHOT", "100,End,Ok,1,2,3,4:x:5")
+        self.assertClass("situation", "RECORDING", "vesselSituation", "Landed Duna")
+        self.assertClass("situation", "RECORDING", "vesselSituation", "Destroyed (snapshot kept)")
+        self.assertClass(None, "RECORDING", "vesselSituation", "Landed Rald")
+
+    def test_anything_else_is_unclassified(self):
+        self.assertClass("body", "RECORDING", "someNewKey", "Eve")
+        self.assertClass("crew", "RECORDING", "someNewKey", "Jebediah Kerman")
+        self.assertClass("kept", "RECORDING", "someNewKey", "plaque text")
+        self.assertClass(None, "RECORDING", "someNewKey", "KopernicusSecretBiome")
+        self.assertClass(None, "RECORDING", "someNewKey", "Squad/Flags/default")
+        self.assertClass("flag", "RECORDING", "flag", "Squad/Flags/default")
+
+    def test_the_scenario_level_values(self):
+        lines = ["SCENARIO", "{", "\tname = ParsekScenario", "\tscene = 7, 5, 8, 6",
+                 "\tparsekWrittenBy = 1.0.5.0", "\tgameStateEventCount = 0", "}"]
+        scn = slc.parse_lines(lines, "t").nodes[0]
+        self.assertEqual([], slc.unclassified_scenario_values(scn, _ctx()))
+        lines[3] = "\tscene = Eve"
+        scn = slc.parse_lines(lines, "t").nodes[0]
+        self.assertEqual(["SCENARIO scene = Eve"], slc.unclassified_scenario_values(scn, _ctx()))
+
+
+def _strip_cs_comments(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def _cs(rel):
+    with open(os.path.join(REPO, "Source", "Parsek", *rel.split("/")), "r", encoding="utf-8") as fh:
+        return _strip_cs_comments(fh.read())
+
+
+def _cs_enum(rel, name):
+    m = re.search(r"\benum\s+%s\b[^{]*\{(.*?)\}" % name, _cs(rel), re.S)
+    assert m, (rel, name)
+    return frozenset(re.match(r"\s*(\w+)", part).group(1)
+                     for part in m.group(1).split(",") if part.strip())
+
+
+class EnumSourceSyncTests(unittest.TestCase):
+    """The enum token sets are the C# members the writer emits by name."""
+
+    def test_the_enum_sets_are_the_csharp_members(self):
+        self.assertEqual(slc.GHOST_SNAPSHOT_MODES, _cs_enum("Recording/Recording.cs", "GhostSnapshotMode"))
+        self.assertEqual(slc.LOOP_TIME_UNITS, _cs_enum("Recording/Recording.cs", "LoopTimeUnit"))
+        self.assertEqual(slc.MERGE_STATES, _cs_enum("Rewind/MergeState.cs", "MergeState"))
+        self.assertEqual(slc.MOVE_SIDES, _cs_enum("Recording/ScienceDataMove.cs", "ScienceDataMoveSide"))
+        self.assertEqual(slc.MOVE_CAUSES, _cs_enum("Recording/ScienceDataMove.cs", "ScienceDataMoveCause"))
+        self.assertEqual(slc.DELTAV_TRIGGERS, _cs_enum("Recording/DeltaVSnapshot.cs", "DeltaVTrigger"))
+        self.assertEqual(slc.DELTAV_STATUSES, _cs_enum("Recording/DeltaVSnapshot.cs", "DeltaVSnapshotStatus"))
+
+    def test_the_string_sets_are_the_csharp_literals(self):
+        roles = re.search(r"class SegmentRoles\s*\{(.*?)\}",
+                          _cs("Recording/RecordingOptimizer.SplitRules.cs"), re.S).group(1)
+        self.assertEqual(slc.SEGMENT_ROLES,
+                         frozenset(re.findall(r'const string \w+ = "([^"]+)"', roles)))
+        human = re.search(r"string HumanizeSituation\(.*?\n        \}",
+                          _cs("Recording/LiveVesselSnapshot.cs"), re.S).group(0)
+        self.assertEqual(slc.SITUATION_WORDS - {"EVA"},
+                         frozenset(re.findall(r'return "([^"]+)"', human)))
+        returns = re.findall(r"return ([^;]*);", _cs("Recording/ControllerInfo.cs"))
+        self.assertEqual(slc.CONTROLLER_TYPES,
+                         frozenset(t for r in returns for t in re.findall(r'"(\w+)"', r)))
+        sites = re.search(r"string HumanizeLaunchSiteName\(.*?\n        \}",
+                          _cs("Recording/FlightRecorder.StartRecording.cs"), re.S).group(0)
+        for site in re.findall(r'return "([^"]+)"', sites):
+            self.assertIn(site, slc.STOCK_LAUNCH_SITES)
+
+
 class StockDataTests(unittest.TestCase):
     def test_the_stock_part_list_is_the_generated_listing(self):
         self.assertGreater(len(STOCK_PARTS), 400)

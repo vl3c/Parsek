@@ -23,11 +23,12 @@ carries its `.prec.txt` readable mirror, with the same mappings applied.
 Every refusal, and every edit the copy makes, is documented in `harness/lib/
 stocklandingcopy.py`. In short it refuses non-stock parts with no `--map-part OLD=NEW`,
 crew the template roster lacks with no `--map-crew OLD=NEW`, non-stock bodies, a
-`.prec` string it cannot classify (pass `--keep-string TEXT` for free text the operator
-has read and accepts, such as a flag plaque), links into other trees, unresolvable
+`.prec` string or a tree / mission value it cannot classify (pass `--keep-string TEXT`
+for free text the operator has read and accepts, such as a flag plaque or a vessel
+name), links into other trees, unresolvable
 sidecars and a template that carries a vessel; it drops non-stock MODULE and vessel
 module nodes and asserts afterwards (`--check` re-runs the same assertions) that no
-non-stock part, module or crew name is left.
+non-stock part, module or crew name and no unclassified tree / mission value is left.
 
 The stock part list is `docs/dev/research/stock-tech-tree-part-unlocks.md` (generated
 by `list_tech_unlocks.py` from the Squad and SquadExpansion part configs); `--gamedata
@@ -228,7 +229,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--map-value", action="append", metavar="OLD=NEW",
                    help="any other exact value (a non-stock flag URL)")
     p.add_argument("--keep-string", action="append", metavar="TEXT",
-                   help="a .prec free-text string the operator accepts verbatim")
+                   help="a .prec string or tree value the operator accepts verbatim (pass "
+                        "the same ones to --check)")
     p.add_argument("--gamedata", help="read stock part names from <KSP>/GameData instead")
     p.add_argument("--out-dir", help=argparse.SUPPRESS)
     p.add_argument("--force", action="store_true")
