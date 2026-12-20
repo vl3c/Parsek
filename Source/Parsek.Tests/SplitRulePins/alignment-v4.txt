@@ -58,6 +58,14 @@ line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 sp
   edge 23009.3 Descent > SurfaceStay row
   off-edge 4897.3
   off-edge 22843.0
+# harness/fixtures/saves/station-phasing-recorded edges=4 on-row=4
+line d06a8384dbe646b18d9210de151a459f/4c24a4fd985a44aeb2f4094dd05d0981 rows=3 span=[2836.2,2962.5]
+  edge 2945.9 Orbit > Docked row
+  edge 2952.6 Docked > Orbit row
+line d06a8384dbe646b18d9210de151a459f/ba1a7766fdc94c03a7079440cf2caa2f rows=1 span=[8400.4,13100.0]
+line d06a8384dbe646b18d9210de151a459f/bb1348c6f8c54dc48471d47b4fe550af rows=3 span=[2952.6,13100.0]
+  edge 8394.9 Orbit > Docked row
+  edge 8400.4 Docked > Orbit row
 # Source/Parsek.Tests/Fixtures/FormatGolden/v2 edges=2 on-row=1
 line a10e0000000000000000000000000001/a10e0000000000000000000000000011 rows=3 span=[100.0,420.0]
   edge 140.0 Ascent > Circularization row

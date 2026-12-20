@@ -274,7 +274,7 @@ namespace Parsek.Tests
             }
             string got = units.ToString(CultureInfo.InvariantCulture) + " units digest="
                 + digest.ToString("x16", CultureInfo.InvariantCulture);
-            Assert.Equal("127 units digest=1c1ea60c1b2dc607", got);
+            Assert.Equal("128 units digest=aa385a8e9ddec6d3", got);
         }
     }
 }

@@ -126,3 +126,145 @@ min = 0.0
 required = false
 type = "number"
 min = 0.0
+
+# The phasing transfer (lane PHC-0): after the first undock the tug flies a two-burn RCS
+# transfer down from the first station's orbit to arrivalSmaMeters, coasting
+# phasingCoastLaps whole laps (plus the half lap between the burns) of the
+# phasingSmaMeters orbit on rails, and the seam lowers the second station (pid
+# secondStationPid, semi-major axis secondStationSmaMeters) onto the tug's orbit at the
+# closest approach, meetRadialOffsetMeters above the tug. Absent or false: leg 1's coast
+# targets the second station at once, as LSD-5 flies it. Lengths in metres, angles in
+# degrees, times in game seconds; bodyRadiusMeters / bodyGravParameter are the orbited
+# body's (Kerbin's by default).
+[params.phasingTransfer]
+required = false
+type = "bool"
+
+[params.phasingSmaMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.arrivalSmaMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingCoastLaps]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingMinSeparationMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingSeparationTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingGuardDistanceMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingAlignErrorDegrees]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingAlignTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingAlignLeadSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingBurnTranslation]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingFineTranslation]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingFineBandMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingBurnMaxApErrorDegrees]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingBurnTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingBurn2LateSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.phasingSettleSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.secondStationPid]
+required = false
+type = "string"
+
+[params.secondStationSmaMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.meetRadialOffsetMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.meetFireLeadSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.meetLateSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.meetMinSeparationMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.meetMaxSeparationMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.meetTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.bodyRadiusMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.bodyGravParameter]
+required = false
+type = "number"
+min = 0.0
