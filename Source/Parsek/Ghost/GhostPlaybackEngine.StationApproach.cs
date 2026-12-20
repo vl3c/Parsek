@@ -510,7 +510,11 @@ namespace Parsek
         /// so the ordinary chain draws it first (disarmed, so it takes the path it takes outside
         /// the approach and the ship leaves the hand-over from where the lead drew it), then the
         /// positioner blends that pose onto the live station through the plan's re-anchored
-        /// frames. Returns what the ordinary draw returned.
+        /// frames. Inside the approach where the ordinary draw finds no section (the run's last
+        /// piece may end up to 1 s before the dock, two pieces may have a gap of up to 1 s) the
+        /// blend still runs from the ghost's last drawn pose, so a final frame stays on the live
+        /// port. True when the ship was drawn (the ordinary draw, or the blend onto a live
+        /// station).
         /// </summary>
         private bool TryPositionReanchoredStationApproach(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT,
@@ -527,8 +531,6 @@ namespace Parsek
             {
                 stationApproachDrawActive = true;
             }
-            if (!drawn)
-                return false;
             var sap = positioner as IStationApproachPositioner;
             if (sap != null
                 && sap.TryBlendReanchoredStationApproach(
@@ -536,8 +538,17 @@ namespace Parsek
             {
                 stationApproachDrawMeasured = true;
                 stationApproachDrawMeasure = measure;
+                if (!drawn && measure.StationLive)
+                {
+                    ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "reanchored-hole-" + index.ToString(CultureInfo.InvariantCulture),
+                        "re-anchored approach drawn across a hole in its run: member=#" + index.ToString(CultureInfo.InvariantCulture)
+                        + " ut=" + playbackUT.ToString("F2", CultureInfo.InvariantCulture)
+                        + " weight=" + stationApproachDrawFrame.Weight.ToString("F3", CultureInfo.InvariantCulture)
+                        + " (blended from the last drawn pose)");
+                    return true;
+                }
             }
-            return true;
+            return drawn;
         }
 
         /// <summary>

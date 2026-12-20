@@ -125,12 +125,12 @@ namespace Parsek.Tests
             return plan;
         }
 
-        private static MockTrajectory InTreeAnchoredCarrier()
+        private static MockTrajectory InTreeAnchoredCarrier(double sectionEndUT = 1200.0)
         {
             MockTrajectory t = Traj("carrier", 1000.0, 1200.0);
             var frames = new List<TrajectoryPoint>();
             for (int k = 0; k <= 10; k++)
-                frames.Add(Offset(1000.0 + 20.0 * k, 50.0 + 10.0 * k, 0.0));
+                frames.Add(Offset(1000.0 + (sectionEndUT - 1000.0) * k / 10.0, 50.0 + 10.0 * k, 0.0));
             t.TrackSections = new List<TrackSection>
             {
                 new TrackSection
@@ -139,7 +139,7 @@ namespace Parsek.Tests
                     anchorVesselId = 2710512000u,
                     anchorRecordingId = "stationA",
                     startUT = 1000.0,
-                    endUT = 1200.0,
+                    endUT = sectionEndUT,
                     frames = frames,
                 },
             };
@@ -194,6 +194,31 @@ namespace Parsek.Tests
             Assert.Equal(0.0, positioner.ReanchoredDraws[positioner.ReanchoredDraws.Count - 1].Weight);
             Assert.True((positioner.DrawnPosition - positioner.OrdinaryPosition).magnitude < 1e-6,
                 positioner.DrawnPosition.ToString());
+        }
+
+        // Fails if: a re-anchored final frame past the run's last piece (it may end up to 1 s
+        // before the dock) falls back to the ordinary draw against the vessel the run was
+        // recorded on, leaving the live station's port in the last second before the dock.
+        [Fact]
+        public void Reanchored_PastTheRunsEnd_FinalFrameStaysOnTheLiveStationsPort()
+        {
+            var positioner = new FakeStationPositioner
+            {
+                LiveStationPosition = new Vector3d(500.0, 0.0, 0.0),
+                OrdinaryPosition = new Vector3d(-800.0, 0.0, 0.0),
+            };
+            LoopStationApproachPlan plan = ReanchoredEnginePlan();
+            plan.SectionEndUT = 1199.5;
+            Assert.True(UnitSet(BiasedSchedule(), plan).TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), plan));
+            MockTrajectory carrier = InTreeAnchoredCarrier(1199.5);
+
+            Assert.True(DrawCarrier(engine, carrier, unit, 1199.9, out LoopStationApproachFrame final));
+            Assert.Equal(StationApproachStretch.Final, final.Stretch);
+            Assert.Single(positioner.ReanchoredDraws);
+            Vector3d port = positioner.LiveStationPosition + PortOffset;
+            Assert.True((positioner.DrawnPosition - port).magnitude < 0.5,
+                "drawn " + positioner.DrawnPosition + " port " + port);
         }
     }
 }

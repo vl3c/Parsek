@@ -270,7 +270,10 @@ namespace Parsek
             lastSection = -1;
             frames = null;
             from = null;
-            if (tree == null || carrier?.TrackSections == null)
+            // A parent-anchored carrier draws its Relative sections body-fixed first and never
+            // reaches the engine's re-anchored route: it keeps the timing-only plan.
+            if (tree == null || carrier?.TrackSections == null
+                || !string.IsNullOrEmpty(carrier.ParentAnchorRecordingId))
                 return false;
             List<TrackSection> sections = carrier.TrackSections;
             int last = -1;

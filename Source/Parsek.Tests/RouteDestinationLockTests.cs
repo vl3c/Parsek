@@ -731,6 +731,22 @@ namespace Parsek.Tests
             Assert.StartsWith("docked stack ", source);
             Assert.False(StationApproachPlanBuilder.TryFindStationPoseOnAnchor(
                 f.Tree, r.Dock, carrier, run, 12345u, null, FirstBDockUT, out _, out _, out _));
+
+            // A parent-anchored carrier draws its sections body-fixed and never blends: it keeps
+            // the timing-only plan.
+            carrier.ParentAnchorRecordingId = StationAPiece;
+            try
+            {
+                LoopStationApproachPlan parented = StationApproachPlanBuilder.TryBuild(
+                    r, f.Tree, leg, f.Committed, schedule, out string parentedReason);
+                Assert.True(parented != null, parentedReason);
+                Assert.Equal(StationApproachMode.TimingOnly, parented.Mode);
+                Assert.False(parented.IsReanchored);
+            }
+            finally
+            {
+                carrier.ParentAnchorRecordingId = null;
+            }
         }
 
         private static Vector3d Pos(TrajectoryPoint p) => new Vector3d(p.latitude, p.longitude, p.altitude);
