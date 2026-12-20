@@ -393,7 +393,8 @@ namespace Parsek.Logistics
         /// raw clock can run up to |captureShift| ahead of the rendered descent or up to one
         /// destination day behind it, which is how far cargo used to drift from the ghost.
         /// Returns <paramref name="rawLoopUT"/> for every non-descent unit, a negative cycle, or
-        /// degenerate descent inputs (the renderer's own Inert collapse). Pure: no logging.
+        /// degenerate descent inputs (the renderer's own Inert collapse). Pure apart from the capture
+        /// shift source's once-per-window Verbose line.
         /// </summary>
         internal static double ResolveDescentDeliveryLoopUT(
             GhostPlaybackLogic.LoopUnit unit,
@@ -405,11 +406,14 @@ namespace Parsek.Logistics
             if (!unit.HasDescentTrigger || cycleIndex < 0)
                 return rawLoopUT;
 
+            // The window's applied capture shift, the one the drawn descent fires off (todo
+            // REAIM-PARKING-SHIFT-ROUTE-DELIVERY): a faithful parking-path window applies 0.
+            double captureShift = GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, cycleIndex);
             Parsek.Reaim.DescentTrigger.DescentHeadPhase phase =
                 Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead(
                     currentUT, cycleIndex, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
-                    unit.LoiterPeriodSeconds, unit.CaptureShiftSeconds, unit.LoiterCuts,
+                    unit.LoiterPeriodSeconds, captureShift, unit.LoiterCuts,
                     out _, siteAlignOffsetSeconds);
             if (phase == Parsek.Reaim.DescentTrigger.DescentHeadPhase.Inert)
                 return rawLoopUT;
@@ -417,7 +421,7 @@ namespace Parsek.Logistics
             Parsek.Reaim.DescentTrigger.ComputeDescentTiming(
                 cycleIndex, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DestinationBodyRotationPeriodSeconds,
-                unit.CaptureShiftSeconds, unit.LoiterCuts,
+                captureShift, unit.LoiterCuts,
                 out double conicEnd, out _, out double triggerUT, siteAlignOffsetSeconds);
             if (double.IsNaN(triggerUT) || double.IsNaN(conicEnd))
                 return rawLoopUT;

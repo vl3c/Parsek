@@ -146,6 +146,26 @@ namespace Parsek.Tests
             Assert.False(early.Render);
         }
 
+        /// <summary>A supply route on the unit delivers when the drawn descent touches down: on a
+        /// faithful window the route clock must not run the descent off the geometric shift
+        /// either (todo REAIM-PARKING-SHIFT-ROUTE-DELIVERY).</summary>
+        [Fact]
+        public void FaithfulWindow_RouteDeliveryClockReadsTheAppliedShift()
+        {
+            Fixture f = Load();
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = BuildFaithful;
+            Timing(f.Unit, Cycle, f.Unit.CaptureShiftSeconds, out _, out _, out double triggerBuild);
+            Timing(f.Unit, Cycle, 0.0, out _, out _, out double triggerFaithful);
+            double raw = f.Unit.RecordedDeorbitUT - 1000.0;
+
+            // At the geometric-shift trigger the faithful window has no descent yet: raw clock.
+            Assert.Equal(raw, Parsek.Logistics.RouteLoopClock.ResolveDescentDeliveryLoopUT(
+                f.Unit, triggerBuild + 1.0, raw, Cycle));
+            // After the unshifted trigger the route clock runs the descent from the deorbit point.
+            Assert.Equal(f.Unit.RecordedDeorbitUT + 1.0, Parsek.Logistics.RouteLoopClock.ResolveDescentDeliveryLoopUT(
+                f.Unit, triggerFaithful + 1.0, raw, Cycle), 3);
+        }
+
         /// <summary>A re-aimed window whose solved transfer lands two hours off the geometric
         /// estimate fires off ITS shifted conic, and the loiter clamp and the deorbit head read
         /// the same shift.</summary>
