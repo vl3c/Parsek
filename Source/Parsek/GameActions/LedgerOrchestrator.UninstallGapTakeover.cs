@@ -330,14 +330,7 @@ namespace Parsek
                         continue;
                 }
                 var parameterIds = new List<string>();
-                foreach (ContractParameter p in c.AllParameters)
-                {
-                    if (p == null || p.State != ParameterState.Complete)
-                        continue;
-                    string id = Parsek.Patches.ContractParameterRewardCapturePatch.ResolveParameterId(p);
-                    if (!string.IsNullOrEmpty(id))
-                        parameterIds.Add(id);
-                }
+                AddCompletedParameterIndexPaths(c, new List<int>(), parameterIds, 0);
                 result.Add(new UninstallGapTakeover.AcceptedContract
                 {
                     Guid = c.ContractGuid.ToString(),
@@ -345,6 +338,32 @@ namespace Parsek
                     FundsAdvance = c.FundsAdvance,
                     CompletedParameterIds = parameterIds,
                 });
+            }
+        }
+
+        /// <summary>
+        /// The index paths (the ledger's <c>ContractParameterId</c> form,
+        /// <see cref="GameStateRecorder.BuildContractParameterIndexPath"/>) of every Complete
+        /// parameter under <paramref name="host"/>, walked root first from the contract.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void AddCompletedParameterIndexPaths(
+            IContractParameterHost host, List<int> pathRootFirst, List<string> into, int depth)
+        {
+            if (host == null || depth > 32)
+                return;
+            int count = host.ParameterCount;
+            for (int i = 0; i < count; i++)
+            {
+                ContractParameter p = host.GetParameter(i);
+                if (p == null)
+                    continue;
+                pathRootFirst.Add(i);
+                if (p.State == ParameterState.Complete)
+                    into.Add(GameStateRecorder.BuildContractParameterIndexPath(pathRootFirst));
+                AddCompletedParameterIndexPaths(p, pathRootFirst, into, depth + 1);
+                pathRootFirst.RemoveAt(pathRootFirst.Count - 1);
             }
         }
 
