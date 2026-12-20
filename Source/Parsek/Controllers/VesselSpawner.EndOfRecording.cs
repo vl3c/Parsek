@@ -1404,15 +1404,7 @@ namespace Parsek
             if (rec == null || rec.VesselSnapshot == null)
                 return false;
             if (!string.IsNullOrEmpty(rec.EvaCrewName))
-            {
-                // An EVA kerbal who died in an uninstall gap stays dead too (owner ruling 8).
-                if (!IsSpawnRefusedForGapDeadCrew(new[] { rec.EvaCrewName }, "eva #" + index))
-                    return false;
-                rec.VesselSpawned = true;
-                rec.SpawnAbandoned = true;
-                SpawnWarpOutcomeWatch.NoteAbandonReason(rec, SpawnWarpOutcomeWatch.ReasonNoLivingCrew);
-                return true;
-            }
+                return TryAbandonEvaSpawnForGapDeadKerbal(rec, "eva #" + index);
             if (!ShouldBlockSpawnForDeadCrewInSnapshot(rec.VesselSnapshot, out List<string> snapshotCrew))
                 return false;
             rec.VesselSpawned = true;

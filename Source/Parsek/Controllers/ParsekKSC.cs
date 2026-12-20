@@ -3264,6 +3264,10 @@ namespace Parsek
                 }
             }
 
+            // An EVA kerbal who died in an uninstall gap stays dead (owner ruling 8).
+            if (isEva && VesselSpawner.TryAbandonEvaSpawnForGapDeadKerbal(rec, "KSC eva #" + recIdx))
+                return;
+
             if (!isEva
                 && VesselSpawner.ShouldBlockSpawnForDeadCrewInSnapshot(
                     spawnSnapshot,

@@ -446,10 +446,17 @@ Seen and fixed (log level and volume only; every decision is unchanged):
 
 ---
 
-## GAP-DUP-EVA-SPAWN-PATHS: a chain tip or Space Center spawn of an EVA recording of a kerbal who died in an uninstall gap is not refused [FILED 2026-12-18 from owner ruling 8 (MID-CAREER-REINSTALL-GAP); career, crew, low]
+## GAP-DEAD-KERBAL-SPAWN-LANE: no flight proves a kerbal who died in an uninstall gap stays off the committed flight's spawn [FILED 2026-12-20 from GAP-DUP-EVA-SPAWN-PATHS; autotest, crew, low]
+
+- What happens: owner ruling 8's spawn refusal for a gap-dead kerbal (`VesselSpawner.IsSpawnRefusedForGapDeadCrew`, on the snapshot crew check and on the end-of-recording, chain tip and Space Center EVA paths) is proven by unit tests only (`GapDuplicateSelectTests`, `GapDeadEvaSpawnPathTests`). MCI-3's fixture has no committed row after its last-save stamp, so no lane reaches it.
+- Fix (not built): a variant of `mci-reinstall-gap` with a committed crewed flight and an EVA recording dated after the stamp whose kerbal stock holds Dead, warped past their ends at the Space Center; gate on `Spawn refused (...)` naming him and no `Vessel spawned` for either.
+
+---
+
+## ~~GAP-DUP-EVA-SPAWN-PATHS~~: a chain tip or Space Center spawn of an EVA recording of a kerbal who died in an uninstall gap is not refused [FILED 2026-12-18 from owner ruling 8 (MID-CAREER-REINSTALL-GAP); DONE 2026-12-20; career, crew, low]
 
 - What happens: ruling 8 refuses every spawn of a snapshot carrying a kerbal who died in the gap and whom a later committed flight uses, and the end-of-recording spawn of his EVA recording (`VesselSpawner.IsSpawnRefusedForGapDeadCrew`). The chain tip guard (`TryAbandonChainTipForDeadCrew`) and the Space Center spawn skip their crew check for an EVA recording, so those two paths can still spawn him.
-- Fix (not built): run `IsSpawnRefusedForGapDeadCrew` over the EVA kerbal's name on both paths.
+- Fix (2026-12-20): one helper `VesselSpawner.TryAbandonEvaSpawnForGapDeadKerbal` runs `IsSpawnRefusedForGapDeadCrew` over the EVA kerbal's name and settles the recording abandoned (no-living-crew) on all three EVA spawn paths: the end of the recording (moved onto it), the chain tip guard `TryAbandonChainTipForDeadCrew` (an EVA tip is still exempt from the roster check) and the Space Center spawn `ParsekKSC.SpawnAtKscEnd`, before either spawn call. Tests: `GapDeadEvaSpawnPathTests` (chain tip and end of recording through the real guards, a living EVA kerbal and a non-EVA recording unchanged, the Space Center wiring before both spawn calls).
 
 ---
 

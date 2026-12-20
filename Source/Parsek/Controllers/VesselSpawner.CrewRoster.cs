@@ -171,16 +171,20 @@ namespace Parsek
         /// The chain-tip spawn's dead-crew guard (#170): reads the tip's spawn snapshot
         /// against the live roster with <see cref="ShouldBlockSpawnForDeadCrewInSnapshot"/>
         /// and settles the tip through <see cref="ApplyChainTipDeadCrewAbandon"/>. An EVA tip
-        /// is exempt, as on the end-of-recording path. Returns true when the tip was
-        /// abandoned and the caller must spawn nothing.
+        /// is exempt from the roster check, as on the end-of-recording path, but not from the
+        /// gap-death refusal (<see cref="TryAbandonEvaSpawnForGapDeadKerbal"/>). Returns true
+        /// when the tip was abandoned and the caller must spawn nothing.
         /// </summary>
         internal static bool TryAbandonChainTipForDeadCrew(
             Recording tipRecording,
             ConfigNode spawnSnapshot,
             string logContext)
         {
-            if (tipRecording == null || spawnSnapshot == null
-                || !string.IsNullOrEmpty(tipRecording.EvaCrewName))
+            if (tipRecording == null)
+                return false;
+            if (!string.IsNullOrEmpty(tipRecording.EvaCrewName))
+                return TryAbandonEvaSpawnForGapDeadKerbal(tipRecording, logContext ?? "chain tip eva");
+            if (spawnSnapshot == null)
                 return false;
             if (!ShouldBlockSpawnForDeadCrewInSnapshot(spawnSnapshot, out List<string> snapshotCrew))
                 return false;
@@ -239,6 +243,27 @@ namespace Parsek
             ParsekLog.Info("Spawner",
                 "Spawn refused (" + (context ?? "(none)") + "): " + string.Join(", ", dead.ToArray())
                 + " died while Parsek was uninstalled and stays dead; the committed flight only replays");
+            return true;
+        }
+
+        /// <summary>
+        /// Owner ruling 8 for an EVA recording (todo GAP-DUP-EVA-SPAWN-PATHS): the kerbal of an
+        /// EVA recording who died in an uninstall gap stays dead, so its spawn is settled as
+        /// abandoned (VesselSpawned + SpawnAbandoned, abandon reason no-living-crew) instead of
+        /// spawning him alive. The one rule for every EVA spawn path: the end of the recording,
+        /// a chain tip and the Space Center spawn. False (spawn on) for a non-EVA recording or a
+        /// kerbal not dead in a gap; the refusal's Info line comes from
+        /// <see cref="IsSpawnRefusedForGapDeadCrew"/>.
+        /// </summary>
+        internal static bool TryAbandonEvaSpawnForGapDeadKerbal(Recording rec, string context)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.EvaCrewName))
+                return false;
+            if (!IsSpawnRefusedForGapDeadCrew(new[] { rec.EvaCrewName }, context))
+                return false;
+            rec.VesselSpawned = true;
+            rec.SpawnAbandoned = true;
+            SpawnWarpOutcomeWatch.NoteAbandonReason(rec, SpawnWarpOutcomeWatch.ReasonNoLivingCrew);
             return true;
         }
 
