@@ -191,6 +191,39 @@ class ModdedRestockProfileTests(unittest.TestCase):
                              "modded-restock differs from modded-compat at %r" % key)
 
 
+class ModdedRealchuteProfileTests(unittest.TestCase):
+    """modded-realchute (todo REALCHUTE-SUPPORT, lane PP-16) is modded-restock plus
+    EXACTLY the pinned RealChute optional mod, appended after modded-restock's own
+    optional mods. Any other difference would make a RealChute parity verdict say
+    something about another install change, so the profiles are compared key for key
+    and can only drift on purpose."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_modded_realchute_adds_exactly_the_realchute_pin(self):
+        mr = self._load("modded-restock.toml")
+        rc = self._load("modded-realchute.toml")
+        self.assertEqual(mr["optionalMods"], rc["optionalMods"][:-1])
+        last = rc["optionalMods"][-1]
+        self.assertEqual("RealChute", last["name"])
+        self.assertEqual("realchute", last["pin"])
+        self.assertTrue(last["required"])
+        self.assertNotIn("RealChute", rc["devSourcedMods"])
+
+    def test_modded_realchute_matches_modded_restock_everywhere_else(self):
+        mr = self._load("modded-restock.toml")
+        rc = self._load("modded-realchute.toml")
+        self.assertEqual("modded-realchute", rc["name"])
+        self.assertEqual("automation/modded-realchute", rc["instanceDir"])
+        for key in set(mr) | set(rc):
+            if key in ("name", "instanceDir", "optionalMods"):
+                continue
+            self.assertEqual(mr.get(key), rc.get(key),
+                             "modded-realchute differs from modded-restock at %r" % key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus

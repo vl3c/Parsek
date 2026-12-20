@@ -27,6 +27,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-15 | modded-compat | `pp15` (motion) | yes |
 | PP-9 | modded-restock | `pp9` (effects) | no |
 | PP-10 | modded-restock | `pp10` (effects in the air) | no |
+| PP-16 | modded-realchute | `pp16` (RealChute canopies in the air over KSC) | no, never flown |
+| PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | no, never flown |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 
@@ -69,10 +71,11 @@ Why some lanes stay report-only (2026-12-11):
   `... write` re-pins a baseline (README "The part parity baseline").
 - `python tools/archive_results.py --from results` - back-fills the archive.
 
-Regenerating everything: `python tools/parity_regen.py run --provision`, about 271
+Regenerating everything: `python tools/parity_regen.py run --provision`, about 351
 minutes on one copy (stock-minimal about 171, modded-compat about 71, modded-restock
-about 29, from each lane's last measured wall; PP-12 is estimated from its budget, its
-rig measured about 22 minutes), about half with `--slots 2`.
+about 29, from each lane's last measured wall; modded-realchute about 80 and PP-12 are
+estimated from their budgets, PP-12's rig measured about 22 minutes), about half with
+`--slots 2`.
 
 ## Where outputs live
 

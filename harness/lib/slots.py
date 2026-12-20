@@ -38,6 +38,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-restock": 50060,
     "c1-career": 50080,
     "steam-mirror": 50100,
+    "modded-realchute": 50120,
 }
 
 # Copies a profile may have (ports for copy k must fit the profile's block).

@@ -203,3 +203,26 @@ version = "0.1.6.4"
 downloadUrl = "https://github.com/linuxgurugamer/PicoPort/releases/download/0.1.6.4/PicoPort-1.12.0-0.1.6.4.zip"
 sha256 = "e3f44c6c39229a16ef6a5d0a064cc45134b036dad3c1cd68502735e5939233d9"
 gamedataFolders = ["SHED"]
+
+[realchute]
+# RealChute 1.4.10.1 (ChrisViral, released 2026-11-16), the parachute mod the owner asked
+# Parsek to support (2026-12-20, todo REALCHUTE-SUPPORT): RealChuteModule (one or more
+# canopies per part) and ProceduralChute, its own parts RC_cone, RC_stack, RC_radial and
+# RC_cone_double, and the stock / ReStock chute patches. Pinned via the CKAN-meta record
+# KSP-CKAN/CKAN-meta/RealChute/RealChute-v1.4.10.1.ckan (URL, 2685540 bytes and sha256; it
+# depends ClickThroughBlocker + ToolbarController, both dev-sourced on the modded profiles as
+# 000_ClickThroughBlocker / 001_ToolbarControl; the patches also need ModuleManager). The
+# download of 2026-12-20 hashed to exactly the record's sha256. Zip layout confirmed at that
+# download: GameData/RealChute/ only (Agencies, Flags, Icons, Materials, Parts, Patches,
+# Plugins/RealChute.dll, Presets, Sounds, Subcategories, RealChute.version) plus a readme.
+# CKAN's RealChute package filters Patches out and its separate RealChuteForStock package
+# installs them; this pin installs the whole folder, Patches included, so the modded-realchute
+# install plays both packages: on a ReStock install RC_ReStockPatches.cfg turns
+# parachuteDrogue, parachuteLarge, parachuteSingle, parachuteRadial and radialDrogue into
+# RealChute parts (RC_StockPatches.cfg is gated on !ReStock).
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.10.1"
+downloadUrl = "https://github.com/ChrisViral/RealChute/releases/download/v1.4.10.1/RealChute_v1.4.10.1.zip"
+sha256 = "8204d2f98e2e73a9f525b4b613f211be9e329cb4a89d0259557859f1f0292070"
+gamedataFolders = ["RealChute"]

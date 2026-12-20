@@ -39,11 +39,12 @@ class PortTests(unittest.TestCase):
         # A moved base re-stamps every provisioned copy of that profile, so the
         # blocks are pinned value for value (modded-restock: design-part-ghost-parity.md
         # E.6, the next free 20-port block after modded-compat; c1-career the block
-        # after that; steam-mirror the next).
+        # after that; steam-mirror the next; modded-realchute the one after).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
-                          "c1-career": 50080, "steam-mirror": 50100})
+                          "c1-career": 50080, "steam-mirror": 50100,
+                          "modded-realchute": 50120})
         self.assertEqual(slots.krpc_ports("modded-restock", 1), (50060, 50061))
         self.assertEqual(slots.parse_slot_name("modded-restock-2"), ("modded-restock", 2))
         self.assertEqual(slots.krpc_ports("c1-career", 1), (50080, 50081))
@@ -51,6 +52,9 @@ class PortTests(unittest.TestCase):
         self.assertEqual(slots.krpc_ports("steam-mirror", 1), (50100, 50101))
         self.assertEqual(slots.krpc_ports("steam-mirror", 2), (50102, 50103))
         self.assertEqual(slots.parse_slot_name("steam-mirror-2"), ("steam-mirror", 2))
+        self.assertEqual(slots.krpc_ports("modded-realchute", 1), (50120, 50121))
+        self.assertEqual(slots.krpc_ports("modded-realchute", 2), (50122, 50123))
+        self.assertEqual(slots.parse_slot_name("modded-realchute-2"), ("modded-realchute", 2))
 
     def test_every_slot_of_every_profile_has_unique_ports(self):
         seen = {}
