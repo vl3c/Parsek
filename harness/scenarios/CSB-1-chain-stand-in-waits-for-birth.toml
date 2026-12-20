@@ -10,7 +10,8 @@ id = "CSB-1-chain-stand-in-waits-for-birth"
 # any visit earlier than that birth: a rewatch, or any plain rewind to before the undock.
 # `ParsekFlightSpawnHost.FilterAndGhostChains` built it whenever the clock was before the
 # chain's spawn UT, never asking whether the vessel existed yet. THE FIX: at the flight load
-# the stand-in is built only when a vessel the chain holds back is in the scene or the clock
+# the stand-in is built only when a vessel the chain holds back exists (in the scene, ghosted
+# or held out of the world by a rewind or Re-Fly hold) or the clock
 # has reached the chain's GhostStartUT; otherwise it is deferred (`Chain map stand-in
 # deferred: ... reason=before-vessel-born`), and the per-frame timeline playback builds it
 # once the clock reaches GhostStartUT (`Chain map stand-in due: ...`,

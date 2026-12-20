@@ -184,6 +184,7 @@ namespace Parsek
             uint reFlyVesselPid = ResolveReFlyVesselPid();
             uint freshRolloutPid = SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid;
             var notHeld = new List<KeyValuePair<uint, string>>();
+            HashSet<uint> heldOutOfScenePids = CollectHeldOutOfScenePids();
             foreach (var kvp in chains)
             {
                 uint pid = kvp.Key;
@@ -223,7 +224,10 @@ namespace Parsek
                     pid, chain, LiveVesselGuidOrNull, freshRolloutPid, notHeld);
                 if (ShouldCreateGhostMapVesselForChainTip(tipRecording))
                     CreateOrDeferChainMapStandIn(pid, chain, tipRecording, currentUT,
-                        AnyClaimedVesselInScene(heldPids));
+                        ResolveClaimedVesselExistsEvidence(
+                            heldPids, VesselGhoster.ClaimedVesselInScene,
+                            claimPid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(claimPid),
+                            heldOutOfScenePids));
                 List<uint> claimPids = VesselGhoster.RemoveChainGhostExemptions(
                     heldPids, pid, chain, reFlyVesselPid, ref exemptCount);
                 for (int n = 0; n < notHeld.Count; n++)
@@ -276,43 +280,108 @@ namespace Parsek
         /// must wait, or null when it may be built now. It waits while the clock is before the
         /// chain's <see cref="GhostChain.GhostStartUT"/> (the first claim: for a vessel born
         /// inside a mission, by an undock or a staging, the moment it comes into being) and no
-        /// vessel the chain holds back is in the scene: before then the vessel does not exist,
-        /// so it has no icon. A claimed vessel in the scene (a station a later mission docks
-        /// to) is despawned by the feed and the stand-in stands in for it from the load on.
+        /// vessel the chain holds back exists: before then the vessel does not exist, so it has
+        /// no icon. A claimed vessel that exists (in the scene, ghosted, or held out of the world
+        /// by a rewind or Re-Fly hold: a station a later mission docks to) has its stand-in from
+        /// the load on (<see cref="ResolveClaimedVesselExistsEvidence"/>).
         /// </summary>
         internal static string ResolveChainMapStandInDeferReason(
-            GhostChain chain, double currentUT, bool claimedVesselInScene)
+            GhostChain chain, double currentUT, bool claimedVesselExists)
         {
-            if (chain == null || claimedVesselInScene)
+            if (chain == null || claimedVesselExists)
                 return null;
             return currentUT < chain.GhostStartUT ? ChainMapStandInBeforeVesselBorn : null;
         }
 
-        private static bool AnyClaimedVesselInScene(List<uint> heldPids)
+        internal const string ClaimedVesselExistsInScene = "in-scene";
+        internal const string ClaimedVesselExistsGhosted = "ghosted";
+        internal const string ClaimedVesselExistsHeld = "held";
+
+        /// <summary>
+        /// Pure: the evidence that a vessel the chain holds back (<paramref name="claimPids"/>)
+        /// exists at this load, or null when none does. A claimed vessel exists when it is in
+        /// the scene (<see cref="ClaimedVesselExistsInScene"/>), when the ghoster already holds
+        /// it (<see cref="ClaimedVesselExistsGhosted"/>: an earlier feed or a Re-Fly invoke
+        /// despawned it), or when a rewind or Re-Fly hold took it out of the world before the
+        /// scene loaded (<see cref="ClaimedVesselExistsHeld"/>, <paramref name="heldOutOfScenePids"/>:
+        /// a plain rewind and the Discard Re-fly load remove every chain-claimed vessel from
+        /// flightState at OnLoad, and the flight load re-registers them with the ghoster only
+        /// after the chain feed). Only a pid in none of those is a vessel not born yet.
+        /// </summary>
+        internal static string ResolveClaimedVesselExistsEvidence(
+            IList<uint> claimPids, Func<uint, bool> inScene, Func<uint, bool> ghosted,
+            ICollection<uint> heldOutOfScenePids)
         {
-            if (heldPids == null)
-                return false;
-            for (int i = 0; i < heldPids.Count; i++)
+            if (claimPids == null)
+                return null;
+            for (int i = 0; i < claimPids.Count; i++)
             {
-                if (VesselGhoster.ClaimedVesselInScene(heldPids[i]))
-                    return true;
+                uint pid = claimPids[i];
+                if (pid == 0u)
+                    continue;
+                if (inScene != null && inScene(pid))
+                    return ClaimedVesselExistsInScene;
+                if (ghosted != null && ghosted(pid))
+                    return ClaimedVesselExistsGhosted;
+                if (heldOutOfScenePids != null && heldOutOfScenePids.Contains(pid))
+                    return ClaimedVesselExistsHeld;
             }
-            return false;
+            return null;
+        }
+
+        /// <summary>
+        /// The pids a hold keeps out of the world: the plain rewind's and the Discard Re-fly
+        /// load's (<see cref="RewindVesselHold.Holds"/>, installed at OnLoad), this flight's Re-Fly
+        /// invoke holds, and the ones the live Re-Fly session marker saved
+        /// (<see cref="ReFlySessionMarker.InvokeHolds"/>, which a reload re-takes only after the
+        /// chain feed).
+        /// </summary>
+        private HashSet<uint> CollectHeldOutOfScenePids()
+        {
+            var pids = new HashSet<uint>();
+            IReadOnlyList<RewindVesselHold.Hold> rewindHolds = RewindVesselHold.Holds;
+            if (rewindHolds != null)
+                for (int i = 0; i < rewindHolds.Count; i++)
+                {
+                    ReFlyHoldEntry entry = rewindHolds[i]?.Entry;
+                    if (entry != null && entry.Pid != 0u)
+                        pids.Add(entry.Pid);
+                }
+            if (host.reFlyInvokeHolds != null)
+                foreach (uint pid in host.reFlyInvokeHolds.Keys)
+                    if (pid != 0u)
+                        pids.Add(pid);
+            ReFlySessionMarker marker = SessionSuppressionState.ActiveMarker;
+            if (marker != null && marker.InvokeHolds != null)
+                for (int i = 0; i < marker.InvokeHolds.Count; i++)
+                {
+                    ReFlyHoldEntry entry = marker.InvokeHolds[i];
+                    if (entry != null && entry.Pid != 0u)
+                        pids.Add(entry.Pid);
+                }
+            return pids;
         }
 
         private void CreateOrDeferChainMapStandIn(
-            uint chainPid, GhostChain chain, Recording tipRecording, double currentUT, bool claimedVesselInScene)
+            uint chainPid, GhostChain chain, Recording tipRecording, double currentUT, string existsEvidence)
         {
-            string reason = ResolveChainMapStandInDeferReason(chain, currentUT, claimedVesselInScene);
+            string reason = ResolveChainMapStandInDeferReason(chain, currentUT, existsEvidence != null);
             if (reason == null)
             {
+                if (existsEvidence != null && existsEvidence != ClaimedVesselExistsInScene
+                    && currentUT < chain.GhostStartUT)
+                    ParsekLog.Verbose("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                        "Chain map stand-in built before the first claim: chain={0} evidence={1} ut={2:F1} " +
+                        "ghostStartUT={3:F1} - the claimed vessel exists out of the scene",
+                        chainPid, existsEvidence, currentUT, chain.GhostStartUT));
                 CreateChainMapStandIn(chain, tipRecording);
                 return;
             }
             deferredChainMapStandInPids.Add(chainPid);
             ParsekLog.Info("Ghoster", string.Format(CultureInfo.InvariantCulture,
                 "Chain map stand-in deferred: chain={0} vessel=\"{1}\" tip={2} reason={3} ut={4:F1} " +
-                "ghostStartUT={5:F1} spawnUT={6:F1} - the vessel does not exist yet and no claimed vessel is in the scene",
+                "ghostStartUT={5:F1} spawnUT={6:F1} - the vessel does not exist yet: no claimed vessel " +
+                "is in the scene, ghosted or held",
                 chainPid, tipRecording != null ? tipRecording.VesselName : "(none)",
                 chain.TipRecordingId ?? "(none)", reason, currentUT, chain.GhostStartUT, chain.SpawnUT));
         }

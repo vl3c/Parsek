@@ -36,6 +36,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetInstanceForTesting();
             SessionSuppressionState.ResetForTesting();
             VesselGhoster.ResolveClaimedVesselForTesting = null;
+            RewindVesselHold.ResetForTesting();
             ParsekFlightSpawnHost.CreateChainMapStandInForTesting =
                 (chain, tip) => created.Add(chain.OriginalVesselPid + "|" + (tip != null ? tip.RecordingId : "null"));
         }
@@ -44,6 +45,7 @@ namespace Parsek.Tests
         {
             ParsekFlightSpawnHost.CreateChainMapStandInForTesting = null;
             VesselGhoster.ResolveClaimedVesselForTesting = null;
+            RewindVesselHold.ResetForTesting();
             GhostPlaybackLogic.SetIsGhostedOverride(null);
             SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid = 0;
             SessionSuppressionState.ResetForTesting();
@@ -301,6 +303,162 @@ namespace Parsek.Tests
 
             Assert.Empty(created);
             Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
+        }
+
+        // ---------------------------------------------------------------- held out of the world
+
+        private static ReFlyHoldEntry HoldEntry(uint pid)
+        {
+            return new ReFlyHoldEntry
+            {
+                Pid = pid,
+                LaunchGuid = "0ca84f8005b34d658a54cb879e2fbfac",
+                FirstClaimUT = UndockUT,
+                Evidence = RewindVesselHold.EvidenceChain,
+            };
+        }
+
+        private static void HoldByRewind(uint pid)
+        {
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold>
+            {
+                new RewindVesselHold.Hold
+                {
+                    Entry = HoldEntry(pid),
+                    VesselName = "Duna 4 - CL Test 1 Lander",
+                    Snapshot = new ConfigNode("VESSEL"),
+                },
+            }, "test");
+        }
+
+        private static void NothingInScene()
+        {
+            VesselGhoster.ResolveClaimedVesselForTesting = pid => null;
+        }
+
+        [Fact]
+        public void Evidence_InSceneGhostedHeld_AndNone()
+        {
+            var pids = new List<uint> { Lander };
+            Func<uint, bool> no = pid => false;
+            Func<uint, bool> yes = pid => pid == Lander;
+            Assert.Equal(ParsekFlightSpawnHost.ClaimedVesselExistsInScene,
+                ParsekFlightSpawnHost.ResolveClaimedVesselExistsEvidence(pids, yes, no, null));
+            Assert.Equal(ParsekFlightSpawnHost.ClaimedVesselExistsGhosted,
+                ParsekFlightSpawnHost.ResolveClaimedVesselExistsEvidence(pids, no, yes, null));
+            Assert.Equal(ParsekFlightSpawnHost.ClaimedVesselExistsHeld,
+                ParsekFlightSpawnHost.ResolveClaimedVesselExistsEvidence(
+                    pids, no, no, new HashSet<uint> { Lander }));
+            Assert.Null(ParsekFlightSpawnHost.ResolveClaimedVesselExistsEvidence(
+                pids, no, no, new HashSet<uint> { 42u }));
+            Assert.Null(ParsekFlightSpawnHost.ResolveClaimedVesselExistsEvidence(null, yes, yes, null));
+        }
+
+        // catches: a station that existed at the rewind UT, which the plain rewind (or the
+        // Discard Re-fly load) took out of flightState at OnLoad because a later mission docks
+        // to it, losing its map icon until the dock.
+        [Fact]
+        public void Feed_RewindHeldVessel_NotInScene_BuildsStandInAtOnce()
+        {
+            CommitOrbitingTip();
+            NothingInScene();
+            HoldByRewind(Lander);
+            ParsekFlight flight = Flight(new VesselGhoster());
+
+            int ghosted = flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
+
+            Assert.Equal(0, ghosted);
+            Assert.True(active.ContainsKey(Lander));
+            Assert.Equal(new List<string> { Lander + "|" + TipId }, created);
+            Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
+            Assert.DoesNotContain(logLines, l => l.Contains("Chain map stand-in deferred"));
+            Assert.Contains(logLines, l => l.Contains("[Ghoster]")
+                && l.Contains("Chain map stand-in built before the first claim: chain=2747893727")
+                && l.Contains("evidence=held"));
+        }
+
+        // A Re-Fly invoke hold of this flight (the host's own set).
+        [Fact]
+        public void Feed_ReFlyInvokeHeldVessel_NotInScene_BuildsStandInAtOnce()
+        {
+            CommitOrbitingTip();
+            NothingInScene();
+            ParsekFlight flight = Flight(new VesselGhoster());
+            FieldInfo f = typeof(ParsekFlight).GetField("reFlyInvokeHolds",
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.NotNull(f);
+            f.SetValue(flight, new Dictionary<uint, ChainClaimedVessel>
+            {
+                { Lander, new ChainClaimedVessel { Pid = Lander, FirstClaimUT = UndockUT } },
+            });
+
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> _, out int _);
+
+            Assert.Single(created);
+            Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
+        }
+
+        // A reload mid Re-Fly: the session marker's saved invoke holds, re-taken after the feed.
+        [Fact]
+        public void Feed_ReFlyMarkerInvokeHold_NotInScene_BuildsStandInAtOnce()
+        {
+            CommitOrbitingTip();
+            NothingInScene();
+            var marker = new ReFlySessionMarker { SessionId = "sess_csb_hold" };
+            marker.InvokeHolds.Add(HoldEntry(Lander));
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario { ActiveReFlySessionMarker = marker });
+            ParsekFlight flight = Flight(new VesselGhoster());
+
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> _, out int _);
+
+            Assert.Single(created);
+            Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
+        }
+
+        // A hold of some other vessel does not make the chain's own vessel exist.
+        [Fact]
+        public void Feed_UnheldAbsentVessel_BeforeBirth_StillDefers()
+        {
+            CommitOrbitingTip();
+            NothingInScene();
+            HoldByRewind(42u);
+            ParsekFlight flight = Flight(new VesselGhoster());
+
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> _, out int _);
+
+            Assert.Empty(created);
+            Assert.Equal(1, flight.SpawnHost.DeferredChainMapStandInCount);
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in deferred: chain=2747893727")
+                && l.Contains("reason=before-vessel-born"));
+        }
+
+        // The re-evaluation after a commit: the first feed despawned the claimed vessel, so it is
+        // ghosted, not unborn; the stand-in is built again and no deferred line is written.
+        [Fact]
+        public void Feed_ReEvaluation_AfterFirstFeedDespawned_BuildsAgain_NoDeferredLine()
+        {
+            CommitOrbitingTip();
+            LanderInScene("0ca84f8005b34d658a54cb879e2fbfac");
+            var ghoster = new VesselGhoster();
+            ParsekFlight flight = Flight(ghoster);
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> _, out int _);
+            Assert.True(ghoster.IsGhosted(Lander));
+            NothingInScene();
+
+            int ghosted = flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> _, out int _);
+
+            Assert.Equal(0, ghosted);
+            Assert.Equal(2, created.Count);
+            Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
+            Assert.DoesNotContain(logLines, l => l.Contains("Chain map stand-in deferred"));
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in built before the first claim")
+                && l.Contains("evidence=ghosted"));
         }
 
         // ---------------------------------------------------------------- the lane's preset
