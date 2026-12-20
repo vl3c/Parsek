@@ -247,7 +247,9 @@ namespace Parsek
                         ResolveClaimedVesselExistsEvidence(
                             heldPids, VesselGhoster.ClaimedVesselInScene,
                             claimPid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(claimPid),
-                            heldOutOfScenePids));
+                            heldOutOfScenePids)
+                        ?? ResolveClaimedVesselRecordedEvidence(
+                            chain, heldPids, EffectiveState.ComputeERS(), currentUT));
                 List<uint> claimPids = VesselGhoster.RemoveChainGhostExemptions(
                     heldPids, pid, chain, reFlyVesselPid, ref exemptCount);
                 for (int n = 0; n < notHeld.Count; n++)
@@ -316,6 +318,7 @@ namespace Parsek
         internal const string ClaimedVesselExistsInScene = "in-scene";
         internal const string ClaimedVesselExistsGhosted = "ghosted";
         internal const string ClaimedVesselExistsHeld = "held";
+        internal const string ClaimedVesselExistsRecorded = "recorded";
 
         /// <summary>
         /// Pure: the evidence that a vessel the chain holds back (<paramref name="claimPids"/>)
@@ -346,6 +349,66 @@ namespace Parsek
                 if (heldOutOfScenePids != null && heldOutOfScenePids.Contains(pid))
                     return ClaimedVesselExistsHeld;
             }
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: <see cref="ClaimedVesselExistsRecorded"/> when a recording of a vessel the chain
+        /// holds back (<paramref name="claimPids"/>) started at or before
+        /// <paramref name="currentUT"/>, else null. Such a vessel was born before the clock,
+        /// wherever it is now: the Re-Fly save scrub removes another slot's vessel from the
+        /// save before the scene loads and no hold names it, yet it is in orbit until the
+        /// mission that claims it (todo CHAIN-STAND-IN-REFLY-SCRUBBED-VESSEL-UNBORN). A
+        /// recording counts as the vessel's when it carries the claimed pid and a launch guid
+        /// that does not conclusively differ from the claim's (the chain's
+        /// <see cref="GhostChain.LaunchGuid"/> for its own vessel, the claim's own guid for a
+        /// folded-in one): the pid alone is craft-baked. No link row is followed: an undock
+        /// gives the vessel a fresh guid, and before it the vessel was part of another ship,
+        /// whose icon is its own. A vessel born inside a mission (an undock or a staging at
+        /// <see cref="GhostChain.GhostStartUT"/>) has no recording that starts before its
+        /// birth, so it still waits. A recording with no span (no trajectory, no explicit
+        /// bounds: its start reads 0) proves nothing. <paramref name="recordings"/> is the
+        /// effective set.
+        /// </summary>
+        internal static string ResolveClaimedVesselRecordedEvidence(
+            GhostChain chain, IList<uint> claimPids, IReadOnlyList<Recording> recordings, double currentUT)
+        {
+            if (chain == null || claimPids == null || recordings == null)
+                return null;
+            for (int i = 0; i < claimPids.Count; i++)
+            {
+                uint pid = claimPids[i];
+                if (pid == 0u)
+                    continue;
+                string claimGuid = ClaimLaunchGuid(chain, pid);
+                for (int r = 0; r < recordings.Count; r++)
+                {
+                    Recording rec = recordings[r];
+                    if (rec == null || rec.VesselPersistentId != pid)
+                        continue;
+                    if (VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, claimGuid))
+                        continue;
+                    double startUT = rec.StartUT;
+                    if (double.IsNaN(startUT) || startUT > currentUT || !(rec.EndUT > startUT))
+                        continue;
+                    ParsekLog.Verbose("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                        "Chain claimed vessel recorded before now: pid={0} rec={1} startUT={2:F1} ut={3:F1} " +
+                        "ghostStartUT={4:F1}",
+                        pid, rec.RecordingId ?? "(none)", startUT, currentUT, chain.GhostStartUT));
+                    return ClaimedVesselExistsRecorded;
+                }
+            }
+            return null;
+        }
+
+        private static string ClaimLaunchGuid(GhostChain chain, uint pid)
+        {
+            if (pid == chain.OriginalVesselPid)
+                return chain.LaunchGuid;
+            if (chain.ClaimedVessels != null)
+                for (int i = 0; i < chain.ClaimedVessels.Count; i++)
+                    if (chain.ClaimedVessels[i].Pid == pid)
+                        return chain.ClaimedVessels[i].LaunchGuid;
             return null;
         }
 
@@ -392,7 +455,7 @@ namespace Parsek
                     && currentUT < chain.GhostStartUT)
                     ParsekLog.Verbose("Ghoster", string.Format(CultureInfo.InvariantCulture,
                         "Chain map stand-in built before the first claim: chain={0} evidence={1} ut={2:F1} " +
-                        "ghostStartUT={3:F1} - the claimed vessel exists out of the scene",
+                        "ghostStartUT={3:F1} - the claimed vessel exists, though not in the scene",
                         chainPid, existsEvidence, currentUT, chain.GhostStartUT));
                 CreateChainMapStandIn(chain, tipRecording);
                 builtChainMapStandInPids.Add(chainPid);
@@ -402,7 +465,7 @@ namespace Parsek
             ParsekLog.Info("Ghoster", string.Format(CultureInfo.InvariantCulture,
                 "Chain map stand-in deferred: chain={0} vessel=\"{1}\" tip={2} reason={3} ut={4:F1} " +
                 "ghostStartUT={5:F1} spawnUT={6:F1} - the vessel does not exist yet: no claimed vessel " +
-                "is in the scene, ghosted or held",
+                "is in the scene, ghosted, held or recorded before now",
                 chainPid, tipRecording != null ? tipRecording.VesselName : "(none)",
                 chain.TipRecordingId ?? "(none)", reason, currentUT, chain.GhostStartUT, chain.SpawnUT));
         }
