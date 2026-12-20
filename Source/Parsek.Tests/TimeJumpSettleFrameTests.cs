@@ -15,6 +15,185 @@ namespace Parsek.Tests
         public void Dispose()
         {
             MapRenderTrace.TimeJumpFrameOverrideForTesting = null;
+            MapRenderTrace.TimeJumpClocksOverrideForTesting = null;
+            TimeJumpManager.SetLastClockSetForTesting(int.MinValue, double.NaN, double.NaN);
+            ParsekLog.ResetTestOverrides();
+        }
+
+        // Lane V8F-eve-loop-faithful, the 120 s jump (todo V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP):
+        // the jump ran on frame 9024 from 31437000.06 to 31437120.0; the probe sampled frame 9024 at
+        // the new clock with every icon still at the old one, and frame 9025 at 31437120.02.
+        private const double V8FPreJumpUT = 31437000.06;
+        private const double V8FPostJumpUT = 31437120.0;
+        private const double V8FNextSampleUT = 31437120.02;
+        private const int V8FJumpFrame = 9024;
+        // The looped Kerbal X's heliocentric leg (sma 11588468599 m, ecc 0.1511, the Sun's mu).
+        private const double V8FSma = 11588468599.0;
+        private const double V8FEcc = 0.1511;
+        private const double SunMu = 1.1723328e18;
+        // The largest raise of the lane (pid 3473150535).
+        private const double V8FLargestDPos = 1389279.0;
+
+        [Fact]
+        public void ResolveIconStepDeltaUT_StepFromAJumpFrameSample_SpansTheWholeJump()
+        {
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT, V8FJumpFrame, V8FJumpFrame,
+                V8FPreJumpUT, V8FPostJumpUT, out bool spans);
+            Assert.True(spans);
+            Assert.Equal(V8FNextSampleUT - V8FPreJumpUT, delta, 6);
+        }
+
+        [Fact]
+        public void ResolveIconStepDeltaUT_NoFixedUpdateYet_SpansTheJumpFromALaterFrame()
+        {
+            // A frame with no fixed update after the jump keeps the clock (and every icon) where the
+            // jump left them; the first step after a fixed update still carries the whole jump.
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT, V8FJumpFrame + 1, V8FJumpFrame,
+                V8FPreJumpUT, V8FPostJumpUT, out bool spans);
+            Assert.True(spans);
+            Assert.Equal(V8FNextSampleUT - V8FPreJumpUT, delta, 6);
+        }
+
+        [Fact]
+        public void ResolveIconStepDeltaUT_LastFrameOfTheWindow_StillSpansTheJump()
+        {
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT,
+                V8FJumpFrame + MapRenderTrace.TimeJumpStepSpanFrameWindow, V8FJumpFrame,
+                V8FPreJumpUT, V8FPostJumpUT, out bool spans);
+            Assert.True(spans);
+            Assert.Equal(V8FNextSampleUT - V8FPreJumpUT, delta, 6);
+        }
+
+        [Theory]
+        // One frame past the window: a fixed update has run, the matching clock is a coincidence.
+        [InlineData(1)]
+        // A load whose clock equals an old jump's target, thousands of frames later.
+        [InlineData(50000)]
+        public void ResolveIconStepDeltaUT_SampleLongAfterTheJumpFrame_GetsNoWidenedSpan(int framesPastWindow)
+        {
+            int prevFrame = V8FJumpFrame + MapRenderTrace.TimeJumpStepSpanFrameWindow + framesPastWindow;
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT, prevFrame, V8FJumpFrame,
+                V8FPreJumpUT, V8FPostJumpUT, out bool spans);
+            Assert.False(spans);
+            Assert.Equal(V8FNextSampleUT - V8FPostJumpUT, delta, 6);
+        }
+
+        [Fact]
+        public void ResolveIconStepDeltaUT_PrevFrameNearIntMax_DoesNotOverflowIntoTheWindow()
+        {
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT, int.MaxValue, 0,
+                V8FPreJumpUT, V8FPostJumpUT, out bool spans);
+            Assert.False(spans);
+            Assert.Equal(V8FNextSampleUT - V8FPostJumpUT, delta, 6);
+        }
+
+        [Fact]
+        public void ForgetLastClockSet_ClearsTheJumpFrameAndClocks_AndLogsOnce()
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            TimeJumpManager.SetLastClockSetForTesting(V8FJumpFrame, V8FPreJumpUT, V8FPostJumpUT);
+
+            TimeJumpManager.ForgetLastClockSet("scene-switch");
+
+            Assert.Equal(int.MinValue, TimeJumpManager.LastClockSetFrame);
+            Assert.True(double.IsNaN(TimeJumpManager.LastClockSetPreJumpUT));
+            Assert.True(double.IsNaN(TimeJumpManager.LastClockSetUT));
+            Assert.Equal(int.MinValue, MapRenderTrace.LastTimeJumpFrame());
+            Assert.Contains(lines, l => l.Contains("[TimeJump]")
+                && l.Contains("Time-jump clock-set record cleared: reason=scene-switch frame=9024"));
+
+            // Nothing recorded: a second clear is silent.
+            int before = lines.Count;
+            TimeJumpManager.ForgetLastClockSet("scene-switch");
+            Assert.Equal(before, lines.Count);
+        }
+
+        [Fact]
+        public void SceneSwitch_ForgetsTheLastJump()
+        {
+            string source = SourceScanText.StripCSharpComments(
+                ReadParsekSource("Controllers/ParsekScenario.SceneTransitions.cs"));
+            string handler = MethodBody(source, "private void OnGameSceneSwitchClearEscrow(");
+            Assert.Contains("TimeJumpManager.ForgetLastClockSet(", handler);
+        }
+
+        [Theory]
+        // An ordinary step, no jump yet.
+        [InlineData(1000.02, true, 1000.0, 50, int.MinValue, double.NaN, double.NaN, 0.02)]
+        // The previous sample was taken before the jump frame.
+        [InlineData(V8FPostJumpUT, true, V8FPreJumpUT, V8FJumpFrame - 1, V8FJumpFrame, V8FPreJumpUT, V8FPostJumpUT, V8FPostJumpUT - V8FPreJumpUT)]
+        // A fixed update ran after the jump (the clock moved on): an ordinary step again.
+        [InlineData(V8FNextSampleUT + 0.02, true, V8FNextSampleUT, V8FJumpFrame + 1, V8FJumpFrame, V8FPreJumpUT, V8FPostJumpUT, 0.02)]
+        // A jump made after the probe ran in its frame: that sample kept its own (pre-jump) clock.
+        [InlineData(V8FNextSampleUT, true, V8FPreJumpUT, V8FJumpFrame, V8FJumpFrame, V8FPreJumpUT, V8FPostJumpUT, V8FNextSampleUT - V8FPreJumpUT)]
+        // No clocks recorded for the jump: the ordinary step.
+        [InlineData(V8FNextSampleUT, true, V8FPostJumpUT, V8FJumpFrame, V8FJumpFrame, double.NaN, double.NaN, V8FNextSampleUT - V8FPostJumpUT)]
+        // No previous sample.
+        [InlineData(V8FNextSampleUT, false, 0.0, int.MinValue, V8FJumpFrame, V8FPreJumpUT, V8FPostJumpUT, 0.0)]
+        public void ResolveIconStepDeltaUT_OtherSteps_KeepTheirOwnClockAdvance(
+            double currentUT, bool hasPrev, double prevUT, int prevFrame, int jumpFrame,
+            double preUT, double postUT, double expected)
+        {
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                currentUT, hasPrev, prevUT, prevFrame, jumpFrame, preUT, postUT, out bool spans);
+            Assert.False(spans);
+            Assert.Equal(expected, delta, 6);
+        }
+
+        [Fact]
+        public void V8FJumpStep_TheLaneRaiseWasTheJumpItself_AndARealTeleportStillRaises()
+        {
+            double maxSpeed = MapRenderTrace.ComputeMaxOrbitalSpeedMeters(V8FSma, V8FEcc, SunMu, 0.0);
+
+            // Before the fix the step was measured over 0.02 s: the lane's raise.
+            double oldExpected = maxSpeed * (V8FNextSampleUT - V8FPostJumpUT);
+            Assert.True(MapRenderTrace.IsIconJump(
+                V8FLargestDPos, oldExpected, V8FJumpFrame + 1, int.MinValue,
+                justReset: false, bodyChanged: false));
+
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT, V8FJumpFrame, V8FJumpFrame,
+                V8FPreJumpUT, V8FPostJumpUT, out _);
+            double expected = maxSpeed * delta;
+            Assert.False(MapRenderTrace.IsIconJump(
+                V8FLargestDPos, expected, V8FJumpFrame + 1, int.MinValue,
+                justReset: false, bodyChanged: false));
+
+            // An icon thrown off its orbit across the jump by more than the jump's own motion bound
+            // still raises on that step.
+            double realTeleport = expected * MapRenderTrace.ExpectedMotionMultiplier * 2.0;
+            Assert.True(MapRenderTrace.IsIconJump(
+                realTeleport, expected, V8FJumpFrame + 1, int.MinValue,
+                justReset: false, bodyChanged: false));
+        }
+
+        [Fact]
+        public void LastTimeJumpClocks_HonoursTheTestOverride()
+        {
+            MapRenderTrace.TimeJumpClocksOverrideForTesting = () => (10.0, 130.0);
+            MapRenderTrace.LastTimeJumpClocks(out double pre, out double post);
+            Assert.Equal(10.0, pre);
+            Assert.Equal(130.0, post);
+        }
+
+        [Fact]
+        public void Probe_MeasuresTheConicTeleportStepOverTheJumpSpan()
+        {
+            string source = SourceScanText.StripCSharpComments(ReadParsekSource("MapRender/MapRenderProbe.cs"));
+            int resolve = source.IndexOf("MapRenderTrace.ResolveIconStepDeltaUT(", StringComparison.Ordinal);
+            int expected = source.IndexOf("ComputeExpectedMotionMeters(conicMaxSpeed, deltaUT)", StringComparison.Ordinal);
+            int jump = source.IndexOf("MapRenderTrace.IsIconJump(", StringComparison.Ordinal);
+            Assert.True(resolve >= 0, "the conic teleport step no longer resolves its clock span");
+            Assert.True(expected > resolve, "the expected motion is no longer read from the resolved span");
+            Assert.True(jump > expected, "the jump predicate moved ahead of the resolved span");
+            Assert.Contains("prevSampleFrame[pid] = frame;", source);
         }
 
         [Theory]
@@ -44,6 +223,8 @@ namespace Parsek.Tests
 
             string helper = MethodBody(source, "private static void ArmTimeJumpLaunchAutoRecordSuppression(");
             Assert.Contains("LastClockSetFrame = Time.frameCount;", helper);
+            Assert.Contains("LastClockSetPreJumpUT = preJumpUT;", helper);
+            Assert.Contains("LastClockSetUT = Planetarium.GetUniversalTime();", helper);
 
             foreach (string signature in new[]
             {

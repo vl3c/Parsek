@@ -901,7 +901,7 @@ namespace Parsek
 
                 NotifyRecorder(recorder, t0, t1);
                 Planetarium.SetUniversalTime(t1);
-                ArmTimeJumpLaunchAutoRecordSuppression("placement");
+                ArmTimeJumpLaunchAutoRecordSuppression("placement", t0);
                 ConverterJumpPolicy.Apply(t0, t1, "placement");
                 // The ledger catches up in this frame, so a placement dropped before the next
                 // frame still leaves a complete plain forward jump.

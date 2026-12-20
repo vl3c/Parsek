@@ -235,6 +235,135 @@ namespace Parsek.Display
         }
 
         /// <summary>
+        /// The run state <see cref="ResolveForwardLegSeamUT"/> carries from one leg of the forward
+        /// run to the next (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): the previous leg's body, end and
+        /// seam, so a body-fixed stretch made of several legs (a descent leg, then the reentry leg of
+        /// the next chain piece) is turned as one piece.
+        /// </summary>
+        internal struct ForwardSeamCarry
+        {
+            public bool Has;
+            public string BodyName;
+            public double EndUT;
+            public double SeamUT;
+        }
+
+        /// <summary>The tolerance (s) of the forward seam's touch tests, the same as
+        /// <see cref="FindBracketingOrbitSegments"/>' bracket tolerance.</summary>
+        internal const double ForwardSeamTouchSeconds = 1.0;
+
+        /// <summary>
+        /// PURE (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): the seam UT a FORWARD leg (drawn ahead of
+        /// the ghost) is turned to, or NaN for none. A body-fixed stretch that starts where an orbit
+        /// ends (a descent after a hyperbola, a reentry after a suborbital coast) is drawn in the
+        /// planet's rotation at that seam, so its start meets the end of the inertial conic before
+        /// it; the stretch is every following leg on the same body with no conic between them, so
+        /// it turns as one piece. Rules, in order:
+        /// <list type="number">
+        /// <item>A leg with a conic of its own recording on both sides is the conic anchor's
+        /// (<see cref="TryAnchorLegToConicSeam"/> recaptures it from the raw points): NaN.</item>
+        /// <item>A leg on the previous leg's body with no conic of the run between them continues
+        /// the previous leg's stretch: its seam.</item>
+        /// <item>A leg that starts where a same-body conic of the run ends (within
+        /// <see cref="BridgeMaxSeamGapSeconds"/>, the seam bridge's adjacency): its own start.</item>
+        /// <item>Otherwise (a launch ascent off the pad, a stretch with no orbit before it): NaN, the
+        /// leg stays at the live rotation, glued to the ground the ghost stands on.</item>
+        /// </list>
+        /// <paramref name="ownSegs"/> is the leg's own recording's segments (the anchor's list);
+        /// <paramref name="runSegs"/> every segment of the run's members, recorded time.
+        /// </summary>
+        internal static double ResolveForwardLegSeamUT(
+            List<OrbitSegment> ownSegs, List<OrbitSegment> runSegs, string bodyName,
+            double legStartUT, double legEndUT, ref ForwardSeamCarry carry)
+        {
+            double seam = double.NaN;
+            FindBracketingOrbitSegments(
+                ownSegs, bodyName, legStartUT, legEndUT, out int beforeIdx, out int afterIdx);
+            if (beforeIdx >= 0 && afterIdx >= 0)
+            {
+                // the conic anchor's leg
+            }
+            else if (carry.Has
+                && string.Equals(carry.BodyName, bodyName, StringComparison.Ordinal)
+                && legStartUT >= carry.EndUT - ForwardSeamTouchSeconds
+                && !AnyConicBetween(runSegs, carry.EndUT, legStartUT))
+            {
+                seam = carry.SeamUT;
+            }
+            else if (ConicEndsAtLegStart(runSegs, bodyName, legStartUT))
+            {
+                seam = legStartUT;
+            }
+            carry = new ForwardSeamCarry
+            {
+                Has = true, BodyName = bodyName, EndUT = legEndUT, SeamUT = seam,
+            };
+            return seam;
+        }
+
+        private static bool AnyConicBetween(List<OrbitSegment> segs, double fromUT, double toUT)
+        {
+            if (segs == null) return false;
+            for (int i = 0; i < segs.Count; i++)
+            {
+                OrbitSegment s = segs[i];
+                if (s.endUT <= s.startUT) continue;
+                if (s.startUT >= fromUT - ForwardSeamTouchSeconds
+                    && s.endUT <= toUT + ForwardSeamTouchSeconds)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool ConicEndsAtLegStart(List<OrbitSegment> segs, string bodyName, double legStartUT)
+        {
+            if (segs == null) return false;
+            for (int i = 0; i < segs.Count; i++)
+            {
+                OrbitSegment s = segs[i];
+                if (s.endUT <= s.startUT) continue;
+                if (!string.Equals(s.bodyName, bodyName, StringComparison.Ordinal)) continue;
+                if (s.endUT <= legStartUT + ForwardSeamTouchSeconds
+                    && s.endUT >= legStartUT - BridgeMaxSeamGapSeconds)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// PURE: the seconds of the body's spin a forward leg is turned forward by, so it is drawn
+        /// in the rotation of its seam: <c>seamUT - headUT</c> while the seam is ahead of the head,
+        /// exactly 0 once the head reaches it (the leg is then the head's own, drawn at the live
+        /// rotation, so there is no jump at the crossing) and for no seam (NaN). The head, not the
+        /// live clock: in a looped replay the leg and its conic are drawn for the head (the loop
+        /// turn-back and the turned map tail), and the two coincide outside a loop.
+        /// </summary>
+        internal static double ForwardLegSeamSpinSeconds(double seamUT, double headUT)
+        {
+            if (double.IsNaN(seamUT) || double.IsInfinity(seamUT)
+                || double.IsNaN(headUT) || double.IsInfinity(headUT)
+                || seamUT <= headUT)
+                return 0.0;
+            return seamUT - headUT;
+        }
+
+        /// <summary>
+        /// PURE: the longitude a forward leg point is drawn at so it lands where it will be when the
+        /// planet has turned by <paramref name="seamSpinSeconds"/> (<see cref="BodyFixedLongitudeAtUT"/>
+        /// with the seam as the basis and the head as the live clock: eastward, the planet's prograde
+        /// spin). 0 s or a non-rotating body returns <paramref name="lonDeg"/> unchanged.
+        /// </summary>
+        internal static double SeamTurnedLongitude(double lonDeg, double seamSpinSeconds, double rotationPeriod)
+            => seamSpinSeconds == 0.0
+                ? lonDeg
+                : BodyFixedLongitudeAtUT(lonDeg, seamSpinSeconds, 0.0, rotationPeriod);
+
+        /// <summary>PURE: the degrees of spin <paramref name="seamSpinSeconds"/> is on a body of
+        /// <paramref name="rotationPeriod"/> (0 for a non-rotating body), for the logs.</summary>
+        internal static double SeamTurnDegrees(double seamSpinSeconds, double rotationPeriod)
+            => SeamTurnedLongitude(0.0, seamSpinSeconds, rotationPeriod);
+
+        /// <summary>
         /// PURE inverse of <see cref="BodyFixedLongitudeAtUT"/> (playtest-12 gap-fill): the RECORDED
         /// body-fixed longitude of a world point evaluated at <paramref name="sampleUT"/> but converted
         /// through the body's LIVE rotation (<c>CelestialBody.GetLongitude</c> uses the current spin).

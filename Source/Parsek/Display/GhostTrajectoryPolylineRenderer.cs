@@ -658,6 +658,13 @@ namespace Parsek.Display
             public bool wasAnchored;
 
             /// <summary>
+            /// The degrees of the body's spin the LAST draw of this leg turned it by to meet its
+            /// seam (<see cref="ForwardLegSeamSpinSeconds"/>; 0 for every leg but a forward leg
+            /// after an orbit). Stamped every draw in <c>TryDrawLeg</c>; the seam bridge logs it.
+            /// </summary>
+            public float drawnSeamTurnDeg;
+
+            /// <summary>
             /// Map-line mode (0=unbuilt, 1=3D Draw3D, 2=2D Draw) <see cref="vectorLine"/> was last built
             /// for. Bug 1: Vectrosity's in-place VectorObject3D&lt;-&gt;VectorObject2D swap leaves the 2D
             /// canvas Graphic non-rendering, so the line is rebuilt when this differs from the live mode
@@ -1404,6 +1411,10 @@ namespace Parsek.Display
                 // legs draw regardless (anchored when possible, body-fixed otherwise - the Duna landing
                 // descent), connected to the inertial run by the seam bridges.
                 public bool requireConicAnchor;
+                // A forward leg after an orbit (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): the seconds
+                // of the body's spin it is turned forward by, so it meets the conic's end
+                // (ForwardLegSeamSpinSeconds). 0 for every other leg.
+                public double seamSpinSeconds;
                 // Phase 5b: evaluate the orbit<->landing G1 tangent seam after this leg draws (the
                 // stitched descent member's seam-entry leg, owned draw, tracing on - the pure gate
                 // CrossMemberSeamStitcher.ShouldEvaluateTangentSeamAtDraw). The tangents exist only at
@@ -1626,6 +1637,9 @@ namespace Parsek.Display
             private readonly List<List<OrbitSegment>> chainRunMemberEffectiveScratch =
                 new List<List<OrbitSegment>>();
             private readonly List<OrbitSegment> chainRunConcatScratch = new List<OrbitSegment>();
+            // Every recorded segment of the run's members (plus their coast bridges), for the
+            // forward seam turn (ResolveForwardLegSeamUT): recorded time, uncoalesced.
+            private readonly List<OrbitSegment> chainRunSeamSegsScratch = new List<OrbitSegment>();
 
             // Chains whose run was already decided this frame: the run is computed ONCE per chain per
             // frame, by the first non-hidden member the walk reaches (for a looped chain that is
@@ -2602,7 +2616,8 @@ namespace Parsek.Display
                         : TryDrawLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex,
                             requireConicAnchor: p.requireConicAnchor,
-                            clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack);
+                            clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
+                            seamSpinSeconds: p.seamSpinSeconds);
                     if (legDrawn && p.hasClip) LogLegClipped(p, leg);
                     // Persist the lazily-inflated line + the lastDrawnFrame stamp back into the cached
                     // array (set.legs is the same array reference the dict holds).
@@ -3121,9 +3136,10 @@ namespace Parsek.Display
                     ParsekLog.VerboseRateLimited(DriverTag, "bridge-angle." + lineKey,
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
                             "Seam bridge skipped (angle too large): rec={0} leg={1} side={2} " +
-                            "angleDeg={3:F1} max={4:F1} measured=drawn anchored={5}",
+                            "angleDeg={3:F1} max={4:F1} measured=drawn anchored={5} seamTurnDeg={6:F2}",
                             bridge.legRecordingId, bridge.legIndex, sideName, angleDeg,
-                            BridgeMaxAngleRadians * (180.0 / System.Math.PI), leg.wasAnchored),
+                            BridgeMaxAngleRadians * (180.0 / System.Math.PI), leg.wasAnchored,
+                            leg.drawnSeamTurnDeg),
                         5.0);
                     return false;
                 }
@@ -3132,9 +3148,10 @@ namespace Parsek.Display
                     ParsekLog.VerboseRateLimited(DriverTag, "bridge-nearmeet." + lineKey,
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
                             "Seam bridge skipped (leg already meets conic): rec={0} leg={1} side={2} " +
-                            "angleDeg={3:F3} gapRatio={4:F5} floor={5:F5} measured=drawn anchored={6}",
+                            "angleDeg={3:F3} gapRatio={4:F5} floor={5:F5} measured=drawn anchored={6} " +
+                            "seamTurnDeg={7:F2}",
                             bridge.legRecordingId, bridge.legIndex, sideName, angleDeg,
-                            measure.GapRatio, BridgeMeetFloorRadians, leg.wasAnchored),
+                            measure.GapRatio, BridgeMeetFloorRadians, leg.wasAnchored, leg.drawnSeamTurnDeg),
                         5.0);
                     return false;
                 }
@@ -3143,8 +3160,10 @@ namespace Parsek.Display
                     ParsekLog.VerboseRateLimited(DriverTag, "bridge-overshoot." + lineKey,
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
                             "Seam bridge skipped (overshoot): rec={0} leg={1} side={2} angleDeg={3:F2} " +
-                            "measured=drawn anchored={4} - previous end passed the next start, no real gap",
-                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg, leg.wasAnchored),
+                            "measured=drawn anchored={4} seamTurnDeg={5:F2} - previous end passed the next " +
+                            "start, no real gap",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg, leg.wasAnchored,
+                            leg.drawnSeamTurnDeg),
                         5.0);
                     return false;
                 }
@@ -3223,14 +3242,14 @@ namespace Parsek.Display
                     () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
                         "Seam bridge drawn: rec={0} leg={1} side={2} src={3} angleDeg={4:F2} body={5} " +
                         "shape=hermite join={6} gapKm={7:F1} joinLenKm={8:F1} seamDt={9:F1}s " +
-                        "tangentKm={10:F1} curveDevKm={11:F1} anchored={12}",
+                        "tangentKm={10:F1} curveDevKm={11:F1} anchored={12} seamTurnDeg={13:F2}",
                         bridge.legRecordingId, bridge.legIndex, sideName,
                         bridge.arcIndex >= 0 ? "cached-arc" : "sampled-conic",
                         angleDeg, bodyName ?? "?", join,
                         gapLength * kmPerUnit, joinLength * kmPerUnit, bridge.seamTimeGapSeconds,
                         tangentScale * kmPerUnit,
                         MaxChordDeviation(bridgePointScratch, BridgeMergeSampleCount + 1) * kmPerUnit,
-                        leg.wasAnchored),
+                        leg.wasAnchored, leg.drawnSeamTurnDeg),
                     2.0);
                 return true;
             }
@@ -3662,6 +3681,22 @@ namespace Parsek.Display
                     recordingIndex, rec, set, currentUT, headUT, loopUnits, runWindow,
                     boundaryOverlapSecondary, surface, suppressedIds);
 
+                // FORWARD SEAM TURN (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): a body-fixed stretch
+                // ahead of the head that starts where an orbit ends is drawn in the planet's
+                // rotation at that seam, so it meets the end of the inertial conic before it
+                // instead of sitting omega * (seam - head) around the body from it. The carry walks
+                // the run's legs in time order (the head leg included, so a stretch the head is
+                // already on turns by 0); a skipped member breaks the stretch.
+                chainRunSeamSegsScratch.Clear();
+                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                {
+                    List<OrbitSegment> memberPlayback =
+                        CoastBridgePlayback.PlaybackOrbitSegments(chainRunMemberScratch[mi].rec);
+                    if (memberPlayback != null)
+                        chainRunSeamSegsScratch.AddRange(memberPlayback);
+                }
+                ForwardSeamCarry seamCarry = default(ForwardSeamCarry);
+
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
                     var member = chainRunMemberScratch[mi];
@@ -3675,7 +3710,10 @@ namespace Parsek.Display
                     // descent line is drawn solely by its own trigger-gated primary pass at the re-anchored
                     // rotation-aligned head. A non-descent member is byte-identical (guard false).
                     if (IsDescentTriggerMember(member.index, loopUnits))
+                    {
+                        seamCarry = default(ForwardSeamCarry);
                         continue;
+                    }
 
                     // ---- (B') RUN LEGS: any non-orbital leg of this member overlapping the run window,
                     // EXCLUDING the current head leg (drawn by the head-gated pass of the visible member).
@@ -3695,7 +3733,10 @@ namespace Parsek.Display
                         // its leg cache on demand (content-hash gated, so steady-state cost is a dict hit).
                         if (ClassifyPolylineStaticSkip(member.rec, suppressedIds)
                             != PolylineStaticSkipReason.None)
+                        {
+                            seamCarry = default(ForwardSeamCarry);
                             continue; // legs AND arcs of an excluded member stay out of the run
+                        }
                         RefreshForRecording(member.rec, surface, liveGapSampler);
                         haveLegs = polylineCache.TryGetValue(member.rec.RecordingId, out memberSet)
                             && memberSet.legs != null;
@@ -3718,6 +3759,9 @@ namespace Parsek.Display
                         for (int li = 0; li < memberSet.legs.Length; li++)
                         {
                             var leg = memberSet.legs[li];
+                            double legSeamUT = ResolveForwardLegSeamUT(
+                                member.rec.OrbitSegments, chainRunSeamSegsScratch, leg.bodyName,
+                                leg.startUT, leg.endUT, ref seamCarry);
                             if (!ShouldDrawForwardLeg(leg.startUT, leg.endUT, winStart, winStop, headUT))
                                 continue;
                             // The part of the leg the head's group draws (design 3.2): none for a
@@ -3736,10 +3780,22 @@ namespace Parsek.Display
                             }
                             // Every leg past the gate lies ahead of the icon (the draw window starts
                             // at the head): it draws anchored when possible, body-fixed otherwise,
-                            // connected by the seam bridges.
+                            // connected by the seam bridges; a body-fixed stretch after an orbit is
+                            // turned to its seam (legSeamUT above), so its start meets the conic.
                             CelestialBody legBody = ResolveBodyByName(scene, leg.bodyName);
                             if (legBody == null) continue;
                             if (!WillLegDraw(leg.PointCount, true)) continue;
+                            double legSeamSpin = ForwardLegSeamSpinSeconds(legSeamUT, headUT);
+                            if (legSeamSpin != 0.0)
+                                // Per frame per turned leg: the interpolated key and message are
+                                // built only when the line emits.
+                                ParsekLog.VerboseRateLimited(DriverTag, $"fwd-seam-turn.{member.rec.RecordingId}",
+                                    System.Globalization.CultureInfo.InvariantCulture,
+                                    $"Forward leg turned to its seam: rec={member.rec.RecordingId} leg={li} " +
+                                    $"[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName} " +
+                                    $"seamUT={legSeamUT:F1} headUT={headUT:F1} spinS={legSeamSpin:F1} " +
+                                    $"turnDeg={SeamTurnDegrees(legSeamSpin, legBody.rotationPeriod):F2}",
+                                    5.0);
                             pendingDraws.Add(new PendingLegDraw
                             {
                                 recordingId = member.rec.RecordingId,
@@ -3750,6 +3806,7 @@ namespace Parsek.Display
                                 ghostPid = ghostPid,
                                 forward = true,
                                 requireConicAnchor = false,
+                                seamSpinSeconds = legSeamSpin,
                                 hasClip = true,
                                 clipFromUT = fwdClip.From,
                                 clipToUT = fwdClip.To,
