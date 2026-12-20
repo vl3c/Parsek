@@ -626,6 +626,12 @@ For 1.0.6 (rungs 1, 2, 4):
 - T5.0f (record before step 4 starts; needs a PC turn, can run beside 2b): two stations on
   different orbits with a recorded whole-lap phasing coast between them (an RDK-0-style record
   lane, harvested at once). Step 4 does not start without it, or step 4 has no lane in 1.0.6.
+  Authored 2026-12-20 as `PHC-0-station-phasing-coast-record` on `station-pair-lko`: Station B is
+  phased 0.2620 rad ahead of A by seam orbit shifts before the recording; the tug docks with A,
+  burns down to SMA 692245.83, coasts 2.5 laps on rails (wholeRevs 2), burns down to 684745.83,
+  and B is shifted to 150 m above it at the meet, so B ends on its own lower orbit (lap about
+  1895 s against A's 1957 s); dock with B, 75 Ore delivered. Harvest leaf
+  `station-phasing-recorded`; first flight owed.
 - Step 4 (rung 2 on recorded whole-lap coasts): gap 8; the A to B to A return constraint (5.4).
   xUnit: the knob engages with S as anchor; extra laps chosen inside the cap; negative n (fewer
   laps than recorded, at least one kept); the earlier of a rung-1 and a rung-2 launch taken, and
@@ -668,7 +674,7 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-6 timing half + B6 | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | to write |
 | LSD-7 | 3 | same | out of step: rung 4, no hold | to write (seam op) |
 | LSD-8 | 3 | `station-pair-lko` | near-equal laps in step: rung 1 every lap; warp across many runs, 1 s ticks = one long tick | to write |
-| rung 2 lane | 4, 5 | new fixture (T5.0f, recorded before step 4) | free laps on a different-orbit pair | fixture owed |
+| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture owed (PHC-0 flight) |
 | three-station lane | 6 | T5.0b fixture | per-leg ladder | after 1.0.6 |
 
 ## 10. Risks and unverified points
