@@ -129,6 +129,50 @@ namespace Parsek.Tests
                 && l.Contains("branch=Relative") && l.Contains("reason=anchor-not-found"));
         }
 
+        // catches (todo GHOSTMAP-CHECKPOINT-STATEVECTOR-WARN-FLOOD): the designed OrbitalCheckpoint
+        // refusal written as a Warn on every frame (2585 lines in one rewatch).
+        [UnityEntryFact]
+        public void Skip_OrbitalCheckpointRefusal_IsInfo_AndRateLimited()
+        {
+            ParsekLog.ClockOverrideForTesting = () => 100.0;
+            var frame = new GhostMapPresence.StateVectorWorldFrame
+            {
+                Resolved = false, Branch = "orbital-checkpoint", FailureReason = "state-vector-from-orbital-checkpoint",
+            };
+            for (int i = 0; i < 5; i++)
+                GhostMapPresence.LogStateVectorUpdateSkip(0, Rec("c0"), Pt(500), 500.0, Ghost(9104), frame);
+
+            Assert.Single(logLines, l => l.Contains("update-state-vector-skip: rec=c0"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][GhostMap] update-state-vector-skip: rec=c0")
+                && l.Contains("reason=state-vector-from-orbital-checkpoint"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+        }
+
+        // catches: a changed reason held back by the earlier reason's rate limit, or another
+        // recording's line swallowed by this one's.
+        [UnityEntryFact]
+        public void Skip_ChangedReasonOrRecording_StillPrintsAtOnce()
+        {
+            ParsekLog.ClockOverrideForTesting = () => 100.0;
+            var checkpoint = new GhostMapPresence.StateVectorWorldFrame
+            {
+                Resolved = false, Branch = "orbital-checkpoint", FailureReason = "state-vector-from-orbital-checkpoint",
+            };
+            var anchor = new GhostMapPresence.StateVectorWorldFrame
+            {
+                Resolved = false, Branch = "relative", FailureReason = "anchor-not-found", AnchorPid = 42u,
+            };
+            GhostMapPresence.LogStateVectorUpdateSkip(0, Rec("c1"), Pt(500), 500.0, Ghost(9105), checkpoint);
+            GhostMapPresence.LogStateVectorUpdateSkip(0, Rec("c1"), Pt(500), 500.0, Ghost(9105), anchor);
+            GhostMapPresence.LogStateVectorUpdateSkip(0, Rec("c1"), Pt(500), 500.0, Ghost(9105), anchor);
+            GhostMapPresence.LogStateVectorUpdateSkip(1, Rec("c2"), Pt(500), 500.0, Ghost(9106), checkpoint);
+
+            Assert.Single(logLines, l => l.Contains("[INFO][GhostMap] update-state-vector-skip: rec=c1"));
+            Assert.Single(logLines, l => l.Contains("[WARN][GhostMap] update-state-vector-skip: rec=c1")
+                && l.Contains("reason=anchor-not-found"));
+            Assert.Single(logLines, l => l.Contains("update-state-vector-skip: rec=c2"));
+        }
+
         [UnityEntryFact]
         public void Skip_NullFailureReason_PrintsNull()
         {

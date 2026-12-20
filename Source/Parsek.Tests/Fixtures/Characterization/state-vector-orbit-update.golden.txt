@@ -38,7 +38,7 @@ after ghosts=[0:9005 ] vesselPidToRecordingId=[9005:r0] activeReFlyDeferredState
 == skip-orbital-checkpoint-refused
 seed ghosts=[0:9006 ] vesselPidToRecordingId=[] activeReFlyDeferredStateVectorGhostSessions=[] ghostLastAppliedOrbitBody=[] ghostLastAppliedOrbitElements=[] ghostOrbitBounds=[] ghostBodyFrameOrbitBounds=[] ghostOrbitLoopShiftedPids=[] ghostOrbitEpochShift=[] ghostIconDrivePropagation=[] lastKnownByRecordingIndex=[] counters=0/0/0/0/0/0
 log [Parsek][VERBOSE][GhostMap] ghost recId rebind: pid=9006 (none) -> c0
-log [Parsek][WARN][GhostMap] update-state-vector-skip: rec=c0 idx=0 vessel="Char c0" source=StateVector branch=OrbitalCheckpoint body=Kerbin ghostPid=9006 stateVecAlt=90000 stateVecSpeed=2200.0 ut=500.0 scene=TRACKSTATION reason=state-vector-from-orbital-checkpoint
+log [Parsek][INFO][GhostMap] update-state-vector-skip: rec=c0 idx=0 vessel="Char c0" source=StateVector branch=OrbitalCheckpoint body=Kerbin ghostPid=9006 stateVecAlt=90000 stateVecSpeed=2200.0 ut=500.0 scene=TRACKSTATION reason=state-vector-from-orbital-checkpoint
 returned false
 after ghosts=[0:9006 ] vesselPidToRecordingId=[9006:c0] activeReFlyDeferredStateVectorGhostSessions=[] ghostLastAppliedOrbitBody=[] ghostLastAppliedOrbitElements=[] ghostOrbitBounds=[] ghostBodyFrameOrbitBounds=[] ghostOrbitLoopShiftedPids=[] ghostOrbitEpochShift=[] ghostIconDrivePropagation=[] lastKnownByRecordingIndex=[] counters=0/0/0/0/0/0
 == skip-body-fixed-primary-unavailable
