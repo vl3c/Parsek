@@ -630,6 +630,28 @@ namespace Parsek.Tests
                 && l.Contains("quietParts=2") && l.Contains("lonePhasesDropped=0"));
         }
 
+        // catches: a rewatch whose `[` / `]` lands on a quiet placed part marking no row while
+        // the part is watched (its line draws none): the mark must fall back to the part's own
+        // Part placed row, and only once its placement has passed.
+        [Fact]
+        public void QuietPlacedPart_Watched_MarksItsPartPlacedRow()
+        {
+            MissionProfile p = Build(PlacedPartsShape());
+            MissionProfileRow first = p.Rows.Single(r => r.Element == "Part placed: Panel" && r.UT == 150);
+            MissionProfileRow second = p.Rows.Single(r => r.Element == "Part placed: Panel" && r.UT == 300);
+            Assert.Equal("panel", first.FoldedLineId);
+            Assert.Equal("panel2", second.FoldedLineId);
+
+            Assert.Equal("panel", RewatchJumpRows.ResolveMarkedLineId(p, "panel"));
+            Assert.Equal(first.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "panel", 160));
+            Assert.Equal(second.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "panel2", 310));
+            Assert.Null(RewatchJumpRows.FindCurrentRowKey(p.Rows, "panel2", 200));
+            // Watching the kerbal still marks his own rows, and the row's jump still watches him.
+            Assert.Equal(second.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "jeb", 310));
+            Assert.Equal("jeb", RewatchJumpRows.BuildRequest(p.Rows, first, "test").LineId);
+            Assert.Null(p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "jeb").FoldedLineId);
+        }
+
         // catches: R1 swallowing a placed part that did something after its placement (it was
         // destroyed, or it moved): such a part keeps its own line under the Part placed row.
         [Theory]
@@ -697,7 +719,33 @@ namespace Parsek.Tests
             Assert.Equal(header.Key, board.ParentKey);
             Assert.Equal(header.Depth + 1, board.Depth);
             Assert.True(header.HasCaret, rows);
+            // The header stands in for the dropped phase row: no phase count, the phase's
+            // inferred mark carried.
+            Assert.DoesNotContain(" phase", header.Hover);
+            Assert.True(header.IsInferred, header.Hover);
             Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("lonePhasesDropped=1"));
+        }
+
+        // catches: a header standing in for a dropped phase row losing that phase hover's
+        // counts or its predicted-time sentence.
+        [Fact]
+        public void PhaseExtras_CarryCountsAndPredictedSentence()
+        {
+            var phase = new ProfilePhase { Kind = ProfilePhaseKind.Eva, StartUT = 100, EndUT = 200, PredictedSeconds = 40 };
+            phase.Events.Add(new ProfileEvent { Kind = ProfileEventKind.Burn, UT = 120, MergedBurns = 2 });
+            phase.Events.Add(new ProfileEvent { Kind = ProfileEventKind.FlagPlanted, UT = 150 });
+            var sb = new System.Text.StringBuilder("x.");
+            MissionProfileBuilder.AppendPhaseExtras(sb, phase);
+            Assert.Equal("x. 2 burns, 1 flag planted. " + MissionProfileBuilder.PredictedTailSentence(40), sb.ToString());
+
+            var whole = new ProfilePhase { Kind = ProfilePhaseKind.Eva, StartUT = 100, EndUT = 200, PredictedSeconds = 100 };
+            sb = new System.Text.StringBuilder("x.");
+            MissionProfileBuilder.AppendPhaseExtras(sb, whole);
+            Assert.Equal("x. " + MissionProfileBuilder.PredictedSentence, sb.ToString());
+
+            sb = new System.Text.StringBuilder("x.");
+            MissionProfileBuilder.AppendPhaseExtras(sb, new ProfilePhase { Kind = ProfilePhaseKind.Eva, StartUT = 0, EndUT = 10 });
+            Assert.Equal("x.", sb.ToString());
         }
 
         // catches: R3 dropping a kerbal phase that says where he was (On the surface (EVA)).

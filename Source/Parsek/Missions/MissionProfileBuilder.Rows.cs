@@ -116,6 +116,7 @@ namespace Parsek
             ctx.EmittedLines.Add(line.LineId ?? "");
             PhasePlan plan = line.Plan;
             string key = UniqueKey(ctx, LineKeyPrefix + line.LineId);
+            ProfilePhase lone = LoneGenericEvaPhase(line);
             var header = new MissionProfileRow
             {
                 Kind = MissionProfileRowKind.Line, Depth = depth, Key = key, ParentKey = parentKey,
@@ -129,10 +130,18 @@ namespace Parsek
                 IsClipped = line.ExcludedSpans.Count > 0,
             };
             SetRecorded(header, plan.SpentRecorded, plan.LeftAtEnd);
-            header.Hover = LineHover(ctx, line);
+            if (lone != null)
+            {
+                // What the dropped phase row said that the header does not: its Spent / Left
+                // (the same figures for a one-phase line, filled only where the line's are
+                // missing) and its inferred mark. Its hover's extras go to the header's hover.
+                if (!header.HasSpent && !double.IsNaN(lone.SpentRecorded)) SetRecorded(header, lone.SpentRecorded, double.NaN);
+                if (string.IsNullOrEmpty(header.Left) && !double.IsNaN(lone.LeftAtEnd)) SetRecorded(header, double.NaN, lone.LeftAtEnd);
+                header.IsInferred = lone.LastOrbit.Tier == ProfileEvidenceTier.Inferred;
+            }
+            header.Hover = LineHover(ctx, line, lone);
             ctx.Profile.Rows.Add(header);
             bool hasTopPhase = PlaceOtherMissionDocks(ctx, line);
-            ProfilePhase lone = LoneGenericEvaPhase(line);
             if (lone != null)
             {
                 // The bare EVA phase would repeat the header (same start, span, place and an
@@ -403,6 +412,7 @@ namespace Parsek
                 // the parent's trailing child walk does not draw the part's line after all.
                 ctx.EmittedLines.Add(child.LineId ?? "");
                 ctx.Profile.QuietPlacedParts++;
+                row.FoldedLineId = child.LineId;
                 row.Result = QuietPartResult(child.Plan, phase);
                 row.Hover = row.Hover + " " + ProfileLabels.QuietPartSentence;
                 ctx.Profile.Rows.Add(row);

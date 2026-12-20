@@ -63,6 +63,9 @@ namespace Parsek
         public bool IsClipped;
         // The row is the Re-Fly bridge, or a line that was flown again.
         public bool IsReflown;
+        // The line a quiet placed part's row stands in for (section 3, rule R1): that line draws
+        // no row of its own, so the rewatch's current mark for it lands here. Null elsewhere.
+        public string FoldedLineId;
         // A number of the row is unknown (section 4.7); the hover says why.
         public bool HasDataGap;
         // A phase no rule could name (In space).

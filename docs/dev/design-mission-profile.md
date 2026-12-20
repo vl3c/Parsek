@@ -262,7 +262,9 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 - R3, a kerbal line's lone generic phase is left out. When a kerbal's line is exactly one bare
   `EVA` phase (no sub-phase, not clipped; `MissionProfileBuilder.LoneGenericEvaPhase`), that phase
   row would repeat the header (same start, span and body, empty result), so the phase's events hang
-  directly under the header one indent deeper. `On the surface (EVA)` and `Jetpack flight` are
+  directly under the header one indent deeper. The header then stands in for that row: its hover
+  counts no phase and carries the phase hover's extras (burn, EVA and flag counts, the predicted-time
+  sentence), and it takes the phase's inferred mark and, where the line has none, its Spent / Left. `On the surface (EVA)` and `Jetpack flight` are
   kept: they say where, which the header does not.
 
 The event row that opens a child line and the child line's header still both draw (folding the
@@ -1439,7 +1441,10 @@ ends, and while it counts down to the next mission ship (design-mission-rewatch.
 ("Not available now"). The warp's slowdown into the arrival steps down the warp ladder one rung at a time, each
 eased and held about 1 s, silently (owner 2026-12-03). Summary rows, the End row, clipped spans, instants
 after a line's end and other missions' docks have no cell. A quiet placed part's row (section 3,
-R1) is the kerbal's row, so its jump watches the kerbal, never the part; a kerbal line whose lone
+R1) is the kerbal's row, so its jump watches the kerbal, never the part; when the camera watches
+the part itself (`[` / `]` can land on it while it is flying), its line draws no row, so the current
+mark falls back to that Part placed row (`MissionProfileRow.FoldedLineId`, read by
+`RewatchJumpRows.FindCurrentRowKey`); a kerbal line whose lone
 `EVA` phase row is left out (R3) marks its header as the current row until one of its events has
 passed. At the Space Center, in a normal flight
 or watch, and in a rewatch of another mission the window is exactly as sections 2 to 6 describe.
