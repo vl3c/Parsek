@@ -131,8 +131,10 @@ namespace Parsek.Tests
             Assert.Equal(1, traced);
             Assert.Equal(listed + traced, Count(p, ".getPositionAtUT("));
             Assert.Equal(0, Count(p, ".getTruePositionAtUT("));
-            // The live station read (StationApproach) is a live vessel's own orbit, not a ghost's.
-            Assert.Equal(1, Count(p, ".getRelativePositionAtUT("));
+            // The live station reads (StationApproach, and the start-station lead in
+            // RelativeAnchor.ApplyStartStationLead, two evaluations) are a live vessel's own
+            // orbit, not a ghost's.
+            Assert.Equal(3, Count(p, ".getRelativePositionAtUT("));
         }
 
         /// <summary>Review C1, after the framed checkpoint moved onto its conic (PR 3337): the
