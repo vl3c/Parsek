@@ -21,6 +21,16 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN: a long steady RCS burn is measured as part of a coast, so the orbit read there is 1 to 2 % off [FILED 2026-12-20 from lane PHC-0's fixture `station-phasing-recorded`, found by `MeasuredOrbitTests.FixtureGate_EveryMeasuredCoastAgreesWithTheCheckpointBesideIt`; OPEN; recording, Mission Profile, optimizer, low]
+
+- What happens: an RCS burn does not make a section `ExoPropulsive`, so it sits inside an `ExoBallistic` coast, and `MeasuredOrbit.SelectUsable` drops only the points within 2 s (`EdgeClearanceSeconds`) of a thrust EVENT. A steady firing writes events at its start, at a throttle change and at its stop only, so the points between them are used as coast. In recording `bb1348c6` the tug's first transfer burn (UT 3036.7 to 3063.3, events at 3024.67, 3039.55, 3039.91, 3059.87) leaves about 16 s of burning points (UT 3041.9 to 3057.9) in the pair, and the second (UT 7853.09 to 7871.57 with no event) about 14 s.
+- Measured: before the coast SMA 698,773 m against the checkpoint's 692,186 (periapsis 11.8 km off, 1.75 %); after it 684,318 against 692,186 (apoapsis 13.7 km off, 1.94 %). The other 88 comparisons of the fixture gate stay inside the tolerance; the half-arc check (0.5 % in 1 / a) does not catch a burn this weak.
+- Who reads it: the Mission Profile's facts (`MissionPhaseAnalyzer.Facts.cs`) and split rule version 4 (its own frozen copy, `SplitRuleV4.Measured.cs`). A ship that flies a long transfer on RCS alone can get its orbit change misread or missed there. Playback and placement do not read it.
+- Fix: not designed. Drop every point inside a firing span (`RCSActivated` or a positive throttle until `RCSStopped`, per part and module, engines alike) and not only near its events. The live measurement can change; the version-4 copy is frozen, so a change there is a new split rule version.
+- Until then the two rows are named in `MeasuredOrbitTests.KnownSteadyRcsRows`; the gate reds on any other row and on a row that no longer reads outside.
+
+---
+
 ## MAP-FORWARD-ONESIDED-LEG-ROTATED: the map line drawn ahead of a returning ghost bent and missed the end of its incoming orbit [FILED 2026-12-20, found in the owner's second Steam rewatch of the Duna 4 mission (save "Parsek C1", build main 38276a8473); analysis `logs/2026-12-20_1439_steam-duna-rewatch2/analysis/map-lines.md` on the owner's PC; map, rewatch, medium]
 
 - What the owner saw: on the Kerbin approach, the curve that should join the incoming hyperbola to the landing trajectory did not meet the end of the hyperbola and had a strong bend.
