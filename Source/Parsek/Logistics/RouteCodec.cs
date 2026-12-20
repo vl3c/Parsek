@@ -239,8 +239,9 @@ namespace Parsek.Logistics
             // save format bump: a build without it ignores the key).
             if (route.CursorSeedPending)
                 node.AddValue("cursorSeedPending", route.CursorSeedPending.ToString());
-            // Sparse reserved cursor clock (W1 landings PR M): written only while the cursors
-            // count a reserved landing cadence, so every other route node stays byte-identical.
+            // Sparse cursor clock (W1 landings PR M, todo ROUTES-FINISH-1-0-6 C3): written once a
+            // loop tick has stamped the clock the cursors count (additive keys; a route that
+            // never ticked, or whose cursors were reset, writes neither).
             if (route.HasBackingClock)
             {
                 node.AddValue("backingCadenceSeconds", route.BackingCadenceSeconds.ToString("R", ic));
@@ -447,8 +448,8 @@ namespace Parsek.Logistics
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
-            // Missing (every route saved before the reserve) -> NaN: the cursors count the
-            // unit's unreserved clock.
+            // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
+            // the unit's unreserved clock.
             TryParseDoubleWithDefault(node.GetValue("backingCadenceSeconds"), inv, ic, double.NaN,
                 out route.BackingCadenceSeconds);
             TryParseDoubleWithDefault(node.GetValue("backingPhaseAnchorUT"), inv, ic, double.NaN,

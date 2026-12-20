@@ -68,6 +68,17 @@ namespace Parsek
         public string RouteOriginStationGuid;
         public double RouteOriginUndockUT = double.NaN;
 
+        // Route-owned backing missions only (never saved): the orbital station a supply route is
+        // locked to, its destination (RouteBackingMission.ResolveDestinationStation), and the
+        // recorded dock with it that is the route's meeting. The loop-unit build then counts only
+        // that station as the mission's rendezvous (MissionPeriodicity.ExtractConstraints with a
+        // StationLockFocus) and locks its timing to it (StationPhaseLock.Apply), so the route is
+        // timed to the destination and holds while it is moved. 0 / null / NaN = no destination
+        // station (today's rule).
+        public uint RouteDestinationStationPid;
+        public string RouteDestinationStationGuid;
+        public double RouteDestinationDockUT = double.NaN;
+
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
         // begins at inside a recording. MissionLoopUnitBuilder clips every member window to

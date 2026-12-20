@@ -447,10 +447,19 @@ namespace Parsek
             }
             else if (bodyInfo != null)
             {
+                // A supply route's destination (todo ROUTES-FINISH-1-0-6 C3): the route names it on
+                // its backing mission, and the extraction and the lock then consider that station
+                // alone. None for every other mission (today's rules).
+                StationLockFocus routeFocus = StationPhaseLock.RouteFocusFor(mission);
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                    mission.SpanStartFloorUT);
+                    mission.SpanStartFloorUT, routeFocus);
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
+                // The lock is focused only when the extraction was: a cross-parent route keeps
+                // today's extraction and lock, which the re-aim arrival hold reads.
+                StationLockFocus lockFocus = extraction.RendezvousFocusApplied
+                    ? routeFocus
+                    : StationLockFocus.None;
                 // Looped station dock step 3: lock the station constraint to the live station (or
                 // add one from a foreign Dock branch point) when the live station still passes
                 // the recorded meeting point. Runs in every build, logged or not, so the scene
@@ -458,8 +467,10 @@ namespace Parsek
                 // match leaves the extraction untouched.
                 stationLock = StationPhaseLock.Apply(
                     ref extraction, tree, ComputeTimingMemberWindows(memberWindowByIndex, committed),
-                    committed, bodyInfo, bodyInfo as IStationGeometrySource);
+                    committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus);
                 StationLockMemo.Remember(mission.Id, stationLock);
+                if (routeFocus.IsSet)
+                    LogRouteDestinationLock(mission, tree, routeFocus, extraction, stationLock);
                 // The origin half of the route station hold: a route that starts docked at an
                 // orbital station reads that station against the orbit it was on at the recorded
                 // undock, beside the destination lock and independent of it. Read only; changes no
@@ -1020,7 +1031,7 @@ namespace Parsek
                     : StationMeetingDiagnostic.Measure(
                         mission.Name, tree, memberWindowByIndex, committed, stationConstraintState,
                         emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule,
-                        source);
+                        source, StationPhaseLock.RouteFocusFor(mission));
                 if (line != null)
                     ParsekLog.Verbose(StationMeetingDiagnostic.Tag, line);
             }
@@ -1031,6 +1042,41 @@ namespace Parsek
                     $"StationMeeting: mission='{mission.Name}' tree={tree.Id} measurement failed: " +
                     ex.GetType().Name + ": " + ex.Message);
             }
+        }
+
+        /// <summary>
+        /// One Info line per route destination lock decision (todo ROUTES-FINISH-1-0-6 C3): the
+        /// focus, whether the extraction took it (a cross-parent route does not), the anchors and
+        /// docks of other stations it ignored, and the lock's state, source and meeting. The build
+        /// runs every frame, so the line is rate-limited per mission and decision: a changed
+        /// state, station or source prints at once.
+        /// </summary>
+        private static void LogRouteDestinationLock(
+            Mission mission, RecordingTree tree, in StationLockFocus focus,
+            in ConstraintExtraction extraction, in StationLockResult stationLock)
+        {
+            if (SuppressLogging)
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            string source = !stationLock.HaveCandidate
+                ? "-"
+                : stationLock.Candidate.Origin == StationMeetingOrigin.RelativeSection ? "relative" : "dock";
+            string decision = stationLock.State.ToString() + "|" + source + "|" +
+                (stationLock.HaveCandidate ? stationLock.Candidate.StationPid.ToString(ic) : "-") + "|" +
+                (extraction.RendezvousFocusApplied ? "focused" : "unfocused");
+            ParsekLog.InfoRateLimited("Mission", "route-destination-lock|" + mission.Id + "|" + decision,
+                $"Route destination lock: mission='{mission.Name}' tree={tree?.Id ?? "?"} focus {focus.Describe()}" +
+                (extraction.RendezvousFocusApplied
+                    ? ""
+                    : " (not applied: cross-parent, today's extraction and lock)") +
+                $" ignoredAnchors={extraction.RendezvousFocusIgnoredAnchors.ToString(ic)}" +
+                $" unresolvedAnchors={extraction.RendezvousFocusUnresolvedAnchors.ToString(ic)}" +
+                $" ignoredDocks={stationLock.IgnoredDockCount.ToString(ic)}" +
+                $" lock={stationLock.State} source={source}" +
+                $" bp={(stationLock.HaveCandidate ? stationLock.Candidate.BranchPointId ?? "-" : "-")}" +
+                $" meetingUT={(stationLock.HaveCandidate ? stationLock.Candidate.UT.ToString("F2", ic) : "n/a")}" +
+                (string.IsNullOrEmpty(stationLock.Reason) ? "" : $" reason='{stationLock.Reason}'"),
+                60.0);
         }
 
         /// <summary>
@@ -2249,7 +2295,8 @@ namespace Parsek
             IReadOnlyList<Recording> committed,
             ICollection<string> excludedIntervalKeys,
             IBodyInfo bodyInfo,
-            double spanStartFloorUT = -1.0)
+            double spanStartFloorUT = -1.0,
+            StationLockFocus rendezvousFocus = default(StationLockFocus))
         {
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = null;
             if (committed != null && bodyInfo != null)
@@ -2258,7 +2305,7 @@ namespace Parsek
                         view, compRoots, committed, excludedIntervalKeys, null,
                         out _, out _, spanStartFloorUT),
                     committed);
-            return MissionPeriodicity.ExtractConstraints(view, memberWindows, committed, bodyInfo);
+            return MissionPeriodicity.ExtractConstraints(view, memberWindows, committed, bodyInfo, rendezvousFocus);
         }
 
         /// <summary>
@@ -2532,6 +2579,11 @@ namespace Parsek
                             if (StationOriginLock.HasOriginStation(m))
                                 sb.Append("SO:").Append(StationLockMemo.SignatureToken(
                                     StationOriginLock.MemoKey(m.Id), stationSource)).Append('@');
+                            // A route's destination station (C3): a changed destination rebuilds
+                            // even where the excluded keys do not move.
+                            StationLockFocus routeFocus = StationPhaseLock.RouteFocusFor(m);
+                            if (routeFocus.IsSet)
+                                sb.Append("RD:").Append(routeFocus.StationPid.ToString(ic)).Append('@');
                         }
                     }
                 }

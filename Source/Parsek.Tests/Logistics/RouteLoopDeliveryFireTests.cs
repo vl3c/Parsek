@@ -430,6 +430,9 @@ namespace Parsek.Tests.Logistics
             // cycle 5 with loopUT 1100 (phase 100, still before dock 1150).
             var route = BuildLoopRoute(lastObservedLoopCycleIndex: 0);
             route.CompletedCycles = 1; // one already done
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildUnit());
             InstallFakeDeliveryApplier();
@@ -462,6 +465,9 @@ namespace Parsek.Tests.Logistics
             // phase 200, loopUT 1200 (>= dock 1150) -> dock of cycle 5 has passed.
             var route = BuildLoopRoute(lastObservedLoopCycleIndex: 0);
             route.CompletedCycles = 1;
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildUnit());
             InstallFakeDeliveryApplier();

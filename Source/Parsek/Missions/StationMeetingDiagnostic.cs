@@ -95,6 +95,191 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>How far (s) a tree's Dock branch point may sit from a supply route's recorded
+        /// destination dock UT and still be that dock (the origin undock's tolerance,
+        /// <see cref="StationOriginLock.UndockMatchSeconds"/>).</summary>
+        internal const double DestinationDockMatchSeconds = StationOriginLock.UndockMatchSeconds;
+
+        /// <summary>
+        /// The route-focus station search (todo ROUTES-FINISH-1-0-6 C3, plan 4.3): the
+        /// destination's Dock branch point nearest <see cref="StationLockFocus.DockUT"/> within
+        /// <see cref="DestinationDockMatchSeconds"/> among ALL the tree's Dock branch points,
+        /// foreign or in-tree (a dock with the station's own recording as a second parent, or one
+        /// the same-tree claim owns: a destination the tree docked with earlier), whose target is
+        /// the focus station (<see cref="MissionPeriodicity.IsSameAnchorIdentity"/>) and that has a
+        /// parent inside a member window that is not the station (the carrier).
+        /// <paramref name="dock"/> is that dock, read like the origin undock: the carrier's
+        /// position, the docked stack's velocity after it, else the station's own recording (the
+        /// dock's other parent, the claimed recording, or a recording from another tree).
+        /// <paramref name="candidate"/> is the carrier's foreign-anchored approach run to that dock
+        /// when it has one (<see cref="StationApproachPlanBuilder.FindApproachRun"/>, so the lock's
+        /// meeting instant and the approach plan's agree), else the dock. Foreign docks with other
+        /// stations are counted in <paramref name="ignoredDocks"/>. False with
+        /// <paramref name="reason"/> when no such dock is in the windows. Pure apart from the
+        /// installed link rule (the claim walk may write its own SameTreeDock summary line).
+        /// </summary>
+        internal static bool TryFindFocusedStation(
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed,
+            in StationLockFocus focus,
+            out StationMeetingCandidate candidate,
+            out StationMeetingCandidate dock,
+            out int ignoredDocks,
+            out string reason)
+        {
+            candidate = default;
+            dock = default;
+            ignoredDocks = 0;
+            reason = null;
+            if (tree?.BranchPoints == null || memberWindows == null || committed == null || !focus.IsSet)
+            {
+                reason = "no tree or no route destination";
+                return false;
+            }
+
+            List<StationMeetingCandidate> foreign = FindForeignDocks(tree, memberWindows, committed);
+            for (int i = 0; i < foreign.Count; i++)
+                if (!MissionPeriodicity.IsSameAnchorIdentity(
+                        focus.StationPid, focus.StationGuid, foreign[i].StationPid, foreign[i].StationGuid))
+                    ignoredDocks++;
+
+            BranchPoint best = null;
+            Recording bestCarrier = null;
+            string bestGuid = null;
+            double bestDelta = double.PositiveInfinity;
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (bp == null || bp.Type != BranchPointType.Dock || bp.TargetVesselPersistentId == 0
+                    || string.IsNullOrEmpty(bp.Id) || bp.ParentRecordingIds == null)
+                    continue;
+                double delta = Math.Abs(bp.UT - focus.DockUT);
+                if (!(delta <= DestinationDockMatchSeconds) || delta >= bestDelta)
+                    continue;
+                string partnerGuid = ResolveDockPartnerGuid(tree, bp);
+                if (!MissionPeriodicity.IsSameAnchorIdentity(
+                        focus.StationPid, focus.StationGuid, bp.TargetVesselPersistentId, partnerGuid))
+                    continue;
+                Recording carrier = FindDockCarrier(tree, bp, memberWindows, committed, focus);
+                if (carrier == null)
+                    continue;
+                best = bp;
+                bestCarrier = carrier;
+                bestGuid = partnerGuid;
+                bestDelta = delta;
+            }
+            if (best == null)
+            {
+                reason = "route destination dock not in the windows (station pid=" +
+                    focus.StationPid.ToString(CultureInfo.InvariantCulture) + " dockUT=" +
+                    focus.DockUT.ToString("F2", CultureInfo.InvariantCulture) + ")";
+                return false;
+            }
+
+            string stationGuid = !string.IsNullOrEmpty(bestGuid) ? bestGuid : focus.StationGuid;
+            dock = new StationMeetingCandidate
+            {
+                Origin = StationMeetingOrigin.DockBranchPoint,
+                StationPid = best.TargetVesselPersistentId,
+                StationGuid = stationGuid,
+                Carrier = bestCarrier,
+                UT = best.UT,
+                BranchPointId = best.Id,
+                ForeignDockCount = foreign.Count,
+                DockedStack = FindDockedStack(tree, best),
+                StationRecording = FindInTreeStationRecording(tree, best, bestCarrier, focus)
+                    ?? FindStationRecording(tree, committed, best, stationGuid),
+            };
+
+            candidate = dock;
+            GhostPlaybackLogic.LoopUnit.MemberWindow win;
+            if (TryFindMemberWindow(memberWindows, committed, bestCarrier.RecordingId, out _, out win)
+                && StationApproachPlanBuilder.FindApproachRun(
+                    bestCarrier, win, dock.StationPid, stationGuid, Math.Min(dock.UT, win.EndUT),
+                    out int firstSection, out _))
+            {
+                TrackSection first = bestCarrier.TrackSections[firstSection];
+                candidate = new StationMeetingCandidate
+                {
+                    Origin = StationMeetingOrigin.RelativeSection,
+                    StationPid = dock.StationPid,
+                    StationGuid = stationGuid,
+                    Carrier = bestCarrier,
+                    Section = first,
+                    OwnerIsStation = false,
+                    UT = Math.Max(first.startUT, win.StartUT),
+                    BranchPointId = best.Id,
+                    ForeignDockCount = foreign.Count,
+                };
+            }
+            return true;
+        }
+
+        // The destination dock's carrier: a parent inside a member window covering the dock that
+        // is not the station itself (by the focus identity or the dock's own target). A two-parent
+        // dock's other parent is the station's own in-tree recording.
+        private static Recording FindDockCarrier(
+            RecordingTree tree, BranchPoint bp,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, in StationLockFocus focus)
+        {
+            for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+            {
+                if (!TryFindMemberWindow(memberWindows, committed, bp.ParentRecordingIds[p],
+                        out Recording parent, out GhostPlaybackLogic.LoopUnit.MemberWindow win))
+                    continue;
+                if (parent.IsDebris
+                    || bp.UT < win.StartUT - WindowEpsilonSeconds || bp.UT > win.EndUT + WindowEpsilonSeconds)
+                    continue;
+                if (MissionPeriodicity.IsSameAnchorIdentity(
+                        focus.StationPid, focus.StationGuid, parent.VesselPersistentId, parent.RecordedVesselGuid))
+                    continue;
+                if (parent.VesselPersistentId == bp.TargetVesselPersistentId
+                    && !VesselLaunchIdentity.GuidsConclusivelyDiffer(parent.RecordedVesselGuid, bp.TargetVesselGuid))
+                    continue;
+                return parent;
+            }
+            return null;
+        }
+
+        // The destination's own recording in the tree around an in-tree dock: the dock's other
+        // parent (the station piece an earlier undock put in the tree), else the recording the
+        // same-tree claim names. Null for a foreign dock.
+        private static Recording FindInTreeStationRecording(
+            RecordingTree tree, BranchPoint bp, Recording carrier, in StationLockFocus focus)
+        {
+            if (tree.Recordings == null)
+                return null;
+            Recording other = null;
+            for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+            {
+                string id = bp.ParentRecordingIds[p];
+                if (string.IsNullOrEmpty(id)
+                    || (carrier != null && string.Equals(id, carrier.RecordingId, StringComparison.Ordinal))
+                    || !tree.Recordings.TryGetValue(id, out Recording rec) || rec == null || rec.IsDebris)
+                    continue;
+                if (MissionPeriodicity.IsSameAnchorIdentity(
+                        focus.StationPid, focus.StationGuid, rec.VesselPersistentId, rec.RecordedVesselGuid))
+                    return rec;
+                if (other == null)
+                    other = rec;
+            }
+            if (other != null)
+                return other;
+            List<SameTreeDockClaim> claims = MissionCrossTreeDock.FindSameTreeDockClaims(tree);
+            for (int i = 0; i < claims.Count; i++)
+            {
+                if (!string.Equals(claims[i].BranchPointId, bp.Id, StringComparison.Ordinal)
+                    || string.IsNullOrEmpty(claims[i].ClaimedRecordingId))
+                    continue;
+                if (tree.Recordings.TryGetValue(claims[i].ClaimedRecordingId, out Recording claimed)
+                    && claimed != null)
+                    return claimed;
+            }
+            return null;
+        }
+
         private static bool TryFindRelativeSection(
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed,
@@ -379,8 +564,9 @@ namespace Parsek
         /// Runs the whole measurement for one built unit and returns the log line (null when the
         /// mission meets no foreign station). <paramref name="constraintState"/> is what today's
         /// extraction did with a station: <c>emitted</c>, <c>rejected</c>, <c>none</c> or
-        /// <c>skipped</c> (no extraction ran). Reads the live station once through
-        /// <paramref name="source"/>; writes nothing.
+        /// <c>skipped</c> (no extraction ran). With a route <paramref name="focus"/> the station is
+        /// the route's destination alone (<see cref="TryFindFocusedStation"/>). Reads the live
+        /// station once through <paramref name="source"/>; writes nothing.
         /// </summary>
         internal static string Measure(
             string missionName,
@@ -393,12 +579,20 @@ namespace Parsek
             double firstLaunchUT,
             double spanStartUT,
             MissionRelaunchSchedule schedule,
-            IStationGeometrySource source)
+            IStationGeometrySource source,
+            StationLockFocus focus = default(StationLockFocus))
         {
             if (source == null)
                 return null;
-            if (!TryFindStation(tree, memberWindows, committed, emittedStationPid,
-                    out StationMeetingCandidate candidate))
+            StationMeetingCandidate candidate;
+            if (focus.IsSet)
+            {
+                // A route's measurement line names only the station its lock would (plan 4.3).
+                if (!TryFindFocusedStation(tree, memberWindows, committed, focus,
+                        out candidate, out _, out _, out _))
+                    return null;
+            }
+            else if (!TryFindStation(tree, memberWindows, committed, emittedStationPid, out candidate))
                 return null;
 
             bool haveMeeting = TryReadMeetingPoint(candidate, source.BodyRotationOf, out StationMeetingPoint meeting);

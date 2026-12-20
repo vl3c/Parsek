@@ -233,7 +233,8 @@ namespace Parsek.Tests
             Assert.False(result.Eligible);
             Assert.Equal(EndpointLost, result.Kind);
             Assert.Equal("origin-endpoint-station-off-orbit:" + kind, result.Reason);
-            Assert.Contains(logLines, l => l.Contains("Station route origin reading seeded") && l.Contains("notMatched=true"));
+            Assert.Contains(logLines, l => l.Contains("Station route origin reading seeded") && l.Contains("notMatched=true")
+                && l.Contains(" lock=NotMatched -> the route holds"));
         }
 
         // catches: an origin station on its recorded orbit read as off it (a matched depot must

@@ -565,6 +565,7 @@ namespace Parsek.Tests.Logistics
         {
             var env = new CountingEnv();
             Route route = SingleStop(cursor: 2);
+            RouteOrchestrator.StampCursorClock(route, Unit()); // saved by this build: stamped
             RouteStore.AddRoute(route);
             InstallFakeDelivery(env);
             GhostPlaybackLogic.LoopUnit? unit = null;
@@ -652,6 +653,7 @@ namespace Parsek.Tests.Logistics
             Assert.True(RouteOrchestrator.IsLoopCycleUnderWay(route));
             RouteOrchestrator.MarkCursorSeedPending(route, "source-recovered");
             RouteStore.AddRoute(route);
+            RouteOrchestrator.StampCursorClock(route, Unit()); // saved by this build: stamped
             InstallUnit(Unit());
             InstallRowEmitter();
             var env = new CountingEnv();
@@ -682,6 +684,7 @@ namespace Parsek.Tests.Logistics
         {
             Route route = RunUnderWay(RouteStatus.Paused);
             RouteStore.AddRoute(route);
+            RouteOrchestrator.StampCursorClock(route, Unit()); // saved by this build: stamped
             InstallUnit(Unit());
             InstallRowEmitter();
             var env = new CountingEnv();
