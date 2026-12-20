@@ -35,6 +35,12 @@ namespace Parsek
         private static float jumpStartReal;
         private static int jumpLastApplied = -1;
         private static int jumpLastRequested = -1;
+        // The rate moved without the player since the last request: the rung is asked once more.
+        private static bool jumpReaskPending;
+        // Real seconds of the last request or of the last rate move the drive saw (NaN: none).
+        private static double jumpLastRateEventReal = double.NaN;
+        // The stock warp control the player used since the last tick (null: none).
+        private static string jumpPlayerWarpControl;
         private static double jumpMaxRate = 1.0;
         // Ladder requests of this jump the watch warp cap held below the rung the jump wanted.
         private static int jumpCapHeld;
@@ -95,6 +101,27 @@ namespace Parsek
                 ReadWarp(out int rateIndex, out float _);
                 return rateIndex;
             }
+        }
+
+        /// <summary>
+        /// The player used one of stock's warp controls (<c>RewatchJumpWarpControlPatch</c>: the
+        /// warp gauge's buttons, a "Warp to", the alarm app's warp): the running jump stops at
+        /// its next tick and leaves the rate to the player. Ignored while no jump runs.
+        /// </summary>
+        internal static void NotePlayerWarpControl(string source)
+        {
+            if (!jumpRunning)
+                return;
+            jumpPlayerWarpControl = string.IsNullOrEmpty(source) ? "unknown" : source;
+            ParsekLog.Verbose(Tag, "Jump: the player used a stock warp control source=" + jumpPlayerWarpControl);
+        }
+
+        /// <summary>Reads and clears the warp control the player used since the last tick (null: none).</summary>
+        private static string ConsumePlayerWarpControl()
+        {
+            string source = jumpPlayerWarpControl;
+            jumpPlayerWarpControl = null;
+            return source;
         }
 
         private static void InstallJumpHooks()
@@ -215,7 +242,10 @@ namespace Parsek
                 jumpCapHeld = 0;
                 jumpLastApplied = -1;
                 jumpLastRequested = -1;
+                jumpReaskPending = false;
+                jumpLastRateEventReal = double.NaN;
             }
+            jumpPlayerWarpControl = null;
             jumpCurrentSeam = double.NaN;
             jumpSeams.Clear();
             IList<double> seams = JumpSeamsForTesting != null ? JumpSeamsForTesting() : CollectChainSeams(missionTreeId);
@@ -260,16 +290,21 @@ namespace Parsek
                     rate.ToString("0.##", ic), jumpSeamsCrossed, ReadWatchedRecordingId() ?? "(none)"));
             }
             jumpCurrentSeam = seam;
+            string control = ConsumePlayerWarpControl();
             var inputs = new RewatchJumpTickInputs
             {
                 Watching = state == RewatchState.Watching && !restoreQueued && !pendingLeave,
                 StateName = state.ToString(),
                 Paused = ReadPaused(),
                 WarpKeyPressed = ReadWarpKeyPressed(),
+                PlayerWarpControl = control != null,
                 CurrentRateIndex = rateIndex,
                 CurrentRate = rate,
                 LastAppliedIndex = jumpLastApplied,
                 LastRequestedIndex = jumpLastRequested,
+                ReaskPending = jumpReaskPending,
+                RealNow = RealNow(),
+                LastRateEventReal = jumpLastRateEventReal,
                 NowUT = now,
                 TargetUT = jumpRequest.TargetUT,
                 SeamUT = seam,
@@ -281,9 +316,24 @@ namespace Parsek
             inputs.CapAhead = !double.IsNaN(inputs.CapSecondsAhead);
             inputs.CeilingIndex = inputs.Rates != null ? inputs.Rates.Count - 1 : 0;
             RewatchJumpTickResult result = RewatchJumpDrive.DecideTick(inputs);
+            if (result.Moved)
+            {
+                // Stock's limits, an alarm or another Parsek step moved the rate: the jump plans
+                // from the rate there is and asks its rung once more after a quiet second.
+                ParsekLog.InfoRateLimited(Tag, "jump-rate-moved-" + jumpLastApplied.ToString(ic) + "-" + rateIndex.ToString(ic),
+                    string.Format(ic,
+                        "Jump rate moved without the player from={0} to={1} rate={2} remainingS={3} ut={4}: the jump plans from it",
+                        jumpLastApplied, rateIndex, rate.ToString("0.##", ic), (jumpRequest.TargetUT - now).ToString("F1", ic),
+                        RewatchJumpDrive.FormatUT(now)), 5.0);
+                jumpLastApplied = rateIndex;
+                jumpReaskPending = true;
+                jumpLastRateEventReal = inputs.RealNow;
+            }
             switch (result.Step)
             {
                 case RewatchJumpStep.Cancel:
+                    if (result.Reason == RewatchJumpDrive.CancelWarpControl)
+                        ParsekLog.Info(Tag, "Jump: stopped by the player's stock warp control source=" + control);
                     EndJumpCancelled(result.Reason);
                     return;
                 case RewatchJumpStep.Paused:
@@ -305,12 +355,18 @@ namespace Parsek
                     ReadWarp(out applied, out appliedRate);
                     jumpLastRequested = result.RateIndex;
                     jumpLastApplied = applied;
+                    jumpReaskPending = false;
+                    jumpLastRateEventReal = inputs.RealNow;
                     NoteJumpCapHeld(inputs, result.RateIndex);
                     // The rung's own rate: stock eases an upshift, so the live rate lags the rung.
                     float rungRate = inputs.Rates != null && applied >= 0 && applied < inputs.Rates.Count
                         ? inputs.Rates[applied] : appliedRate;
                     if (rungRate > jumpMaxRate)
                         jumpMaxRate = rungRate;
+                    if (applied < result.RateIndex)
+                        ParsekLog.Verbose(Tag, string.Format(ic,
+                            "Jump ladder granted lower requested={0} applied={1}: kept until the plan changes",
+                            result.RateIndex, applied));
                     ParsekLog.Verbose(Tag, string.Format(ic,
                         "Jump ladder requested={0} applied={1} rate={2} instant={3} remainingS={4} seamUT={5} ut={6} capInS={7}",
                         result.RateIndex, applied, appliedRate.ToString("0.##", ic), result.Instant ? "true" : "false",
@@ -320,6 +376,11 @@ namespace Parsek
                     return;
                 }
                 default:
+                    if (result.Reason != null)
+                        ParsekLog.VerboseRateLimited(Tag, "jump-hold-" + result.Reason, string.Format(ic,
+                            "Jump holds rateIndex={0} rate={1} reason={2} lastRequested={3} remainingS={4}",
+                            rateIndex, rate.ToString("0.##", ic), result.Reason, jumpLastRequested,
+                            (jumpRequest.TargetUT - now).ToString("F1", ic)), 2.0);
                     return;
             }
         }
@@ -368,6 +429,9 @@ namespace Parsek
             jumpStartReal = 0f;
             jumpLastApplied = -1;
             jumpLastRequested = -1;
+            jumpReaskPending = false;
+            jumpLastRateEventReal = double.NaN;
+            jumpPlayerWarpControl = null;
             jumpMaxRate = 1.0;
             jumpCapHeld = 0;
             jumpSeams.Clear();

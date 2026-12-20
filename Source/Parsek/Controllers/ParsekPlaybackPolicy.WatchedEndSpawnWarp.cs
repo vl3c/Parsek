@@ -68,6 +68,9 @@ namespace Parsek
         private bool ExitWarpForWatchedEndSpawn(PlaybackCompletedEvent evt)
         {
             bool farWatch = !object.ReferenceEquals(host, null) && host.IsFarWatchRunningForWatch;
+            // A running Mission Rewatch jump stops here: it plans around a rate change no player
+            // made and would warp again past the spawn (design-mission-rewatch.md 13).
+            RewatchHooks.RequestCancelJump?.Invoke("end-spawn");
             FarWatchWarpSnapshot from = DropWarpForWatchedEndSpawnOverrideForTesting != null
                 ? DropWarpForWatchedEndSpawnOverrideForTesting()
                 : DropWarpTo1xCore();
