@@ -83,6 +83,32 @@ namespace Parsek
                     LastClockSetUT));
         }
 
+        /// <summary>
+        /// Forgets the last jump's frame and clocks (back to "no jump yet"). Only the map render
+        /// tracer reads them, and it drops its per-pid samples on a scene switch, so the scenario's
+        /// scene-switch handler calls this on the same event: a jump from an earlier scene must
+        /// not shape a check in the next one.
+        /// </summary>
+        internal static void ForgetLastClockSet(string reason)
+        {
+            if (LastClockSetFrame == int.MinValue)
+                return;
+            ParsekLog.Verbose(Tag,
+                string.Format(ic,
+                    "Time-jump clock-set record cleared: reason={0} frame={1} clock={2:R}->{3:R}",
+                    reason ?? "(none)", LastClockSetFrame, LastClockSetPreJumpUT, LastClockSetUT));
+            LastClockSetFrame = int.MinValue;
+            LastClockSetPreJumpUT = double.NaN;
+            LastClockSetUT = double.NaN;
+        }
+
+        internal static void SetLastClockSetForTesting(int frame, double preJumpUT, double postJumpUT)
+        {
+            LastClockSetFrame = frame;
+            LastClockSetPreJumpUT = preJumpUT;
+            LastClockSetUT = postJumpUT;
+        }
+
         internal static void ResetRecalculateAfterTimeJumpOverrideForTesting()
         {
             RecalculateAfterTimeJumpOverrideForTesting = null;

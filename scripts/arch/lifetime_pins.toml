@@ -7,7 +7,7 @@
 # `bound`; a swap inside the bound passes, and slack after a fall is not enforced until
 # a re-pin, so re-pin in the PR that lowers a count and raise one only for a change
 # the PR explains.
-# Pinned from Parsek.dll 2026-12-18
+# Pinned from Parsek.dll 2026-12-20
 
 [untagged]
 keys = [
@@ -476,9 +476,6 @@ keys = [
     "Parsek.SupersedeCommit::worldActionSafetyCacheStoreVersion",
     "Parsek.SupersedeCommit::worldActionSafetyCacheSupersedeVersion",
     "Parsek.SupersedeCommit::worldActionSafetyCacheTombstoneVersion",
-    "Parsek.TimeJumpManager::<LastClockSetFrame>k__BackingField",
-    "Parsek.TimeJumpManager::<LastClockSetPreJumpUT>k__BackingField",
-    "Parsek.TimeJumpManager::<LastClockSetUT>k__BackingField",
     "Parsek.TimeJumpManager::isTimeJumpLaunchAutoRecordInProgress",
     "Parsek.TimeJumpManager::pendingPlacement",
     "Parsek.TimeJumpManager::readyEndCache",

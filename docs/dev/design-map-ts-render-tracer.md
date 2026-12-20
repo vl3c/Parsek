@@ -868,7 +868,13 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   still read the clock the jump left shows its icon at the pre-jump clock; the step from it is
   measured from `TimeJumpManager.LastClockSetPreJumpUT` (every jump path stamps it with
   `LastClockSetUT` and `LastClockSetFrame`; Verbose `icon-teleport step measured across a time
-  jump:`). Without it a 120 s jump read as a 1.4 Mm teleport in 0.02 s (todo
+  jump:`). The previous sample must also sit at most `TimeJumpStepSpanFrameWindow` (8) frames
+  after the jump frame: Unity runs a fixed update once 0.02 s of game time has gathered, so a
+  later sample has seen one (up to 400 fps at 1x) and a clock that still equals the jump's target
+  is a coincidence (a load to the same UT). Every scene switch also clears the jump record
+  (`TimeJumpManager.ForgetLastClockSet`, from the scenario's `onGameSceneSwitchRequested`
+  handler, the event on which the probe drops its per-pid samples), so no jump outlives its
+  scene. Without the span a 120 s jump read as a 1.4 Mm teleport in 0.02 s (todo
   V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP). The check stays live across the jump. Note that the
   floating-origin skip mutes this check on every fixed update while the active vessel flies in
   physics above Krakensbane's threshold (stock shifts the origin each step through

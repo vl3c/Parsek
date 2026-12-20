@@ -924,6 +924,16 @@ namespace Parsek
         internal const double TimeJumpClockMatchToleranceSeconds = 1e-6;
 
         /// <summary>
+        /// How many frames after the jump frame a previous sample may be taken and still count as
+        /// showing the pre-jump clock's positions. Unity runs the first fixed update after the jump
+        /// at the start of the first frame by which 0.02 s of game time has gathered, so at 1x a
+        /// sample later than ceil(0.02 s * frame rate) frames has seen one (5 frames at 240 fps; 8
+        /// covers up to 400 fps). The bound keeps a sample long after an old jump whose clock
+        /// happens to equal that jump's target (a load to the same UT) from borrowing its span.
+        /// </summary>
+        internal const int TimeJumpStepSpanFrameWindow = 8;
+
+        /// <summary>
         /// Pure: the game-clock span the conic <c>icon-teleport</c> step covers, which bounds the
         /// icon's expected motion. Normally the clock advance since the previous sample
         /// (<paramref name="currentUT"/> - <paramref name="prevSampleUT"/>; 0 with no previous
@@ -936,7 +946,9 @@ namespace Parsek
         /// pre-jump clock, and the step to the first sample after a fixed update carries the whole
         /// jump's motion. The span is then measured from <paramref name="lastTimeJumpPreUT"/>
         /// (<paramref name="spansTimeJump"/> true). The span never shrinks: a previous sample taken
-        /// before the jump in its frame (a jump made after the probe ran) keeps its own clock.
+        /// before the jump in its frame (a jump made after the probe ran) keeps its own clock, and
+        /// so does one taken more than <see cref="TimeJumpStepSpanFrameWindow"/> frames after the
+        /// jump frame (a fixed update has run by then).
         /// </summary>
         internal static double ResolveIconStepDeltaUT(
             double currentUT,
@@ -953,6 +965,8 @@ namespace Parsek
                 return 0.0;
             double delta = currentUT - prevSampleUT;
             if (lastTimeJumpFrame == int.MinValue || prevSampleFrame < lastTimeJumpFrame)
+                return delta;
+            if ((long)prevSampleFrame - lastTimeJumpFrame > TimeJumpStepSpanFrameWindow)
                 return delta;
             if (double.IsNaN(lastTimeJumpPreUT) || double.IsInfinity(lastTimeJumpPreUT)
                 || double.IsNaN(lastTimeJumpPostUT) || double.IsInfinity(lastTimeJumpPostUT))

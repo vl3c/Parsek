@@ -16,6 +16,8 @@ namespace Parsek.Tests
         {
             MapRenderTrace.TimeJumpFrameOverrideForTesting = null;
             MapRenderTrace.TimeJumpClocksOverrideForTesting = null;
+            TimeJumpManager.SetLastClockSetForTesting(int.MinValue, double.NaN, double.NaN);
+            ParsekLog.ResetTestOverrides();
         }
 
         // Lane V8F-eve-loop-faithful, the 120 s jump (todo V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP):
@@ -52,6 +54,74 @@ namespace Parsek.Tests
                 V8FPreJumpUT, V8FPostJumpUT, out bool spans);
             Assert.True(spans);
             Assert.Equal(V8FNextSampleUT - V8FPreJumpUT, delta, 6);
+        }
+
+        [Fact]
+        public void ResolveIconStepDeltaUT_LastFrameOfTheWindow_StillSpansTheJump()
+        {
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT,
+                V8FJumpFrame + MapRenderTrace.TimeJumpStepSpanFrameWindow, V8FJumpFrame,
+                V8FPreJumpUT, V8FPostJumpUT, out bool spans);
+            Assert.True(spans);
+            Assert.Equal(V8FNextSampleUT - V8FPreJumpUT, delta, 6);
+        }
+
+        [Theory]
+        // One frame past the window: a fixed update has run, the matching clock is a coincidence.
+        [InlineData(1)]
+        // A load whose clock equals an old jump's target, thousands of frames later.
+        [InlineData(50000)]
+        public void ResolveIconStepDeltaUT_SampleLongAfterTheJumpFrame_GetsNoWidenedSpan(int framesPastWindow)
+        {
+            int prevFrame = V8FJumpFrame + MapRenderTrace.TimeJumpStepSpanFrameWindow + framesPastWindow;
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT, prevFrame, V8FJumpFrame,
+                V8FPreJumpUT, V8FPostJumpUT, out bool spans);
+            Assert.False(spans);
+            Assert.Equal(V8FNextSampleUT - V8FPostJumpUT, delta, 6);
+        }
+
+        [Fact]
+        public void ResolveIconStepDeltaUT_PrevFrameNearIntMax_DoesNotOverflowIntoTheWindow()
+        {
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                V8FNextSampleUT, true, V8FPostJumpUT, int.MaxValue, 0,
+                V8FPreJumpUT, V8FPostJumpUT, out bool spans);
+            Assert.False(spans);
+            Assert.Equal(V8FNextSampleUT - V8FPostJumpUT, delta, 6);
+        }
+
+        [Fact]
+        public void ForgetLastClockSet_ClearsTheJumpFrameAndClocks_AndLogsOnce()
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            TimeJumpManager.SetLastClockSetForTesting(V8FJumpFrame, V8FPreJumpUT, V8FPostJumpUT);
+
+            TimeJumpManager.ForgetLastClockSet("scene-switch");
+
+            Assert.Equal(int.MinValue, TimeJumpManager.LastClockSetFrame);
+            Assert.True(double.IsNaN(TimeJumpManager.LastClockSetPreJumpUT));
+            Assert.True(double.IsNaN(TimeJumpManager.LastClockSetUT));
+            Assert.Equal(int.MinValue, MapRenderTrace.LastTimeJumpFrame());
+            Assert.Contains(lines, l => l.Contains("[TimeJump]")
+                && l.Contains("Time-jump clock-set record cleared: reason=scene-switch frame=9024"));
+
+            // Nothing recorded: a second clear is silent.
+            int before = lines.Count;
+            TimeJumpManager.ForgetLastClockSet("scene-switch");
+            Assert.Equal(before, lines.Count);
+        }
+
+        [Fact]
+        public void SceneSwitch_ForgetsTheLastJump()
+        {
+            string source = SourceScanText.StripCSharpComments(
+                ReadParsekSource("Controllers/ParsekScenario.SceneTransitions.cs"));
+            string handler = MethodBody(source, "private void OnGameSceneSwitchClearEscrow(");
+            Assert.Contains("TimeJumpManager.ForgetLastClockSet(", handler);
         }
 
         [Theory]
