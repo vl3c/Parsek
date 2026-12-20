@@ -58,7 +58,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "In a rewatch visit, the player's SetVesselTarget on a loaded real vessel (a part double-click, the map's Set as Target) leaves the navigation target unchanged")]
+            Description = "In a rewatch visit, SetVesselTarget on a loaded real vessel (a part double-click, the map's Set as Target) leaves the navigation target unchanged, even past stock's TARGETING input lock")]
         public void Target_OnARealVessel_RefusedInTheVisit()
         {
             Part part = RequireVisitAndRealPart(out Vessel owner);
@@ -68,11 +68,18 @@ namespace Parsek.InGameTests
             ITargetable before = globals.VesselTarget;
             if (before != null && before.GetVessel() == owner)
                 InGameAssert.Skip("the real vessel is already the target: " + Describe(owner, part));
-            globals.SetVesselTarget(owner);
+            // overrideInputLock bypasses stock's own TARGETING lock check, so only Parsek's
+            // RewatchTargetBlockPatch can refuse this call: the test fails without it whatever
+            // input locks are held.
+            globals.SetVesselTarget(owner, overrideInputLock: true);
             ITargetable after = globals.VesselTarget;
             bool changed = !ReferenceEquals(after, before);
             if (changed)
-                globals.SetVesselTarget(before, overrideInputLock: true);
+            {
+                // Put the old target back through a path the lock lets through.
+                using (ParsekNavTargetScope.Begin())
+                    globals.SetVesselTarget(before, overrideInputLock: true);
+            }
             InGameAssert.IsFalse(changed, "the player's target on a real vessel was taken in the rewatch visit: "
                 + Describe(owner, part));
             ParsekLog.Info(Tag, "Target_OnARealVessel_RefusedInTheVisit ok vessel=" + Describe(owner, part)
