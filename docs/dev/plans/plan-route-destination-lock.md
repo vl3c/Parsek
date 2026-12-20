@@ -633,11 +633,16 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
   with the route's age (step 2b timing cell).
 - Drifted same-orbit pairs run on rung 4 on every run until rung 3b: the start drawn off is the
   common pair's look in 1.0.6.
-- Step 2a gives a Q6 mission (a looped player mission with a lone locked station) a schedule
-  where it had the never-ending lattice, so `MaxScheduleSteps = 8192` now parks it: a mission that
-  launches every station lap (about 1957 s in low Kerbin orbit) stops scheduling after about 1.7
-  Kerbin years of looping. Every scheduled mission has this today; 4.6 item 5 lifts it for routes
-  only (step 2b). Not fixed in 2a.
+- `MaxScheduleSteps = 8192` does not apply to the lone station grid (step 2a): its launches are
+  uniform (the station is the only constraint and admits every window, leftover 0), so
+  `MissionRelaunchSchedule` caches only the build's prefix (the first launch and the launches it
+  kept from the previous build) and resolves every later launch, the active launch and the next
+  launch in closed form, with no list and no cap. A Q6 mission that launches every station lap
+  keeps looping past the 8192 launches (about 1.7 Kerbin years) where a cached schedule parked;
+  inside that range every launch is byte-identical to the cached walk (cells
+  `LoneStation_ClosedForm_ByteIdenticalToTheIteratedGrid_ForTheFirst8192Launches` and
+  `LoneStation_PastTheOldCap_KeepsLaunching_AndTheSpanClockLoops`). Every other schedule keeps
+  the cap; 4.6 item 5 lifts it for routes (step 2b).
 - The schedule's first launch takes `k >= 1` on its grid: with a negative bias and a floor just
   past the span start, the first launch can be one station lap later than the lattice's. Read,
   not run.

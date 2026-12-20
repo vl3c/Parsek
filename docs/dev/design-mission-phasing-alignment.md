@@ -563,9 +563,12 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   period=<s>s bias=<s>s spacing=<s>s firstLaunch=<ut> leftover=<s>s source=<dock|relative>`.
   The timing equals the lattice's whenever the relaunch spacing is under one station period
   (both launch on every station pass); what the schedule adds is the measured leftover, the
-  commitment and the schedule's own pending, warp and drift readings. Like every schedule it
-  parks after `MaxScheduleSteps` launches (about 1.7 Kerbin years at one launch per lap in
-  low Kerbin orbit).
+  commitment and the schedule's own pending, warp and drift readings. Unlike every other
+  schedule it has no `MaxScheduleSteps` cap: its launches are uniform, so it caches only the
+  build's prefix (the first launch and the launches kept from the previous build) and resolves
+  every later launch in closed form, byte-identical to the cached walk inside the old 8192
+  launches and still launching past them (a cached schedule parked after about 1.7 Kerbin years
+  at one launch per lap in low Kerbin orbit).
 - **What it does not change.** Missions with no station, whose station does not match, or
   that meet two or more different vessels outside them, build exactly as before; the
   Missions window's display extraction (basis label, drift amber) has no live source and

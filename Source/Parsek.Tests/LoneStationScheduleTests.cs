@@ -196,20 +196,35 @@ namespace Parsek.Tests
         }
 
         // catches: a rebuild moving a launch the previous build announced (the commitment), or
-        // keeping one a re-read moved off the station's grid.
+        // keeping one a re-read moved off the station's grid. The lone schedule publishes its
+        // build prefix (here the first launch; every later launch follows from it by the
+        // spacing), and a rebuild keeps it and so every launch after it.
         [Fact]
         public void LoneStation_Commitment_KeepsAnnouncedLaunches_ReleasesAMovedGrid()
         {
             MissionRelaunchSchedule first = BuildLone(0.0, 1000.0, 2500.0);
-            Launches(first, 5);
+            List<double> announced = Launches(first, 5);
             var committed = new List<StationCommittedLaunch>(first.ResolvedStationLaunches);
-            Assert.True(committed.Count >= 5);
+            Assert.Single(committed);
+            Assert.Equal(announced[0], committed[0].LaunchUT, 9);
 
             MissionRelaunchSchedule same = BuildLone(0.0, 1000.0, 2500.0, committed);
             List<double> again = Launches(same, 5);
             for (int i = 0; i < 5; i++)
-                Assert.Equal(committed[i].LaunchUT, again[i], 9);
+                Assert.Equal(announced[i], again[i], 9);
             Assert.Equal(committed.Count, same.CommittedLaunchesKept);
+
+            // A rebuild whose floor came earlier keeps the announced launches (without the
+            // commitment it would launch at the earlier floor's window).
+            MissionRelaunchSchedule late = BuildLone(0.0, 9000.0, 2500.0);
+            List<double> lateLaunches = Launches(late, 5);
+            var lateCommitted = new List<StationCommittedLaunch>(late.ResolvedStationLaunches);
+            Assert.NotEqual(lateLaunches[0], BuildLone(0.0, 1000.0, 2500.0).FirstLaunchUT, 3);
+            MissionRelaunchSchedule earlier = BuildLone(0.0, 1000.0, 2500.0, lateCommitted);
+            Assert.Equal(lateCommitted.Count, earlier.CommittedLaunchesKept);
+            List<double> kept = Launches(earlier, 5);
+            for (int i = 0; i < 5; i++)
+                Assert.Equal(lateLaunches[i], kept[i], 9);
 
             // The station re-read 0.4 s further ahead: the grid moved by 0.4 s, so every
             // announced launch is off it and released, and the new launches are on the new grid.
@@ -217,7 +232,158 @@ namespace Parsek.Tests
             List<double> rebuilt = Launches(moved, 5);
             Assert.Equal(0, moved.CommittedLaunchesKept);
             for (int i = 0; i < 5; i++)
-                Assert.Equal(committed[i].LaunchUT - 0.4, rebuilt[i], 6);
+                Assert.Equal(announced[i] - 0.4, rebuilt[i], 6);
+        }
+
+        // The cached iteration the lone schedule ran before its closed form, verbatim (the first
+        // launch at the floor, then each launch the first station window at or after the
+        // previous one plus the spacing): the reference the closed form must equal launch for
+        // launch.
+        private static List<double> IteratedGrid(
+            double ut0, double bias, double period, double floor, double spacing, int count)
+        {
+            double g = ut0 - bias;
+            long k = (long)Math.Ceiling((floor - g) / period - 1e-6);
+            if (k < 1)
+                k = 1;
+            var list = new List<double>(count) { g + k * period };
+            for (int i = 1; i < count; i++)
+            {
+                long throttleK = (long)Math.Ceiling((list[i - 1] + spacing - g) / period - 1e-9);
+                k = Math.Max(k + 1, throttleK);
+                list.Add(g + k * period);
+            }
+            return list;
+        }
+
+        private static readonly (double ut0, double bias, double period, double floor, double spacing)[] GridShapes =
+        {
+            (640.41, -0.18, 2000.0, 4000.0, 318.14),           // the review repro (one launch per lap)
+            (0.0, 37.5, 2000.0, 1.0, 3.4 * 2000.0),            // a run every 4th lap
+            (0.0, 37.5, 2000.0, 1.0, 2.0 * 2000.0),            // spacing exactly whole laps
+            (4386.01, 12.3, 1957.13, 4201.57, 0.0),            // no spacing
+            (1.5e7, 88.0, 1997.26, 1.6e7, 2.0 * 1997.26),      // a late game, whole-lap spacing
+            (100.0, -500.0, 5400.7, 100.0, 5400.7 * 0.999),    // spacing just under a lap
+        };
+
+        // catches: the closed form moving any launch the cached schedule resolved (inside the
+        // old 8192-launch cache every launch, index and interval is byte-identical), for a
+        // fresh build and for a rebuild that keeps the previous build's launches.
+        [Fact]
+        public void LoneStation_ClosedForm_ByteIdenticalToTheIteratedGrid_ForTheFirst8192Launches()
+        {
+            const int count = MissionPeriodicity.MaxScheduleSteps;
+            MissionPeriodicity.SuppressLogging = true;
+            foreach (var shape in GridShapes)
+            {
+                List<double> reference = IteratedGrid(
+                    shape.ut0, shape.bias, shape.period, shape.floor, shape.spacing, count);
+                PhaseConstraint station = Station(bias: shape.bias, period: shape.period);
+                MissionRelaunchSchedule fresh = BuildLone(shape.ut0, shape.floor, shape.spacing, null, station);
+                var committed = new List<StationCommittedLaunch>(fresh.ResolvedStationLaunches);
+                MissionRelaunchSchedule rebuilt = BuildLone(
+                    shape.ut0, shape.floor, shape.spacing, committed, station);
+                foreach (MissionRelaunchSchedule sched in new[] { fresh, rebuilt })
+                {
+                    string name = "shape ut0=" + shape.ut0.ToString("R", CultureInfo.InvariantCulture)
+                        + " T=" + shape.period.ToString("R", CultureInfo.InvariantCulture);
+                    Assert.Equal(reference[0], sched.FirstLaunchUT);
+                    double min = double.PositiveInfinity, max = double.NegativeInfinity;
+                    for (int i = 1; i <= 8; i++)
+                    {
+                        double gap = reference[i] - reference[i - 1];
+                        min = Math.Min(min, gap);
+                        max = Math.Max(max, gap);
+                    }
+                    Assert.Equal(min, sched.MinIntervalSeconds);
+                    Assert.Equal(max, sched.MaxIntervalSeconds);
+                    Assert.Equal((reference[8] - reference[0]) / 8, sched.AverageIntervalSeconds);
+                    Assert.Equal(reference[0], sched.NextLaunchAfter(double.NaN));
+                    for (int i = 1; i < count; i++)
+                    {
+                        double next = sched.NextLaunchAfter(reference[i - 1]);
+                        Assert.True(reference[i] == next, name + " launch " + i + ": " +
+                            reference[i].ToString("R", CultureInfo.InvariantCulture) + " != " +
+                            next.ToString("R", CultureInfo.InvariantCulture));
+                    }
+                    for (int i = 0; i < count; i++)
+                    {
+                        Assert.True(sched.TryGetLaunchUT(i, out double launchUT));
+                        Assert.True(reference[i] == launchUT, name + " TryGetLaunchUT " + i);
+                        Assert.True(sched.TryResolveActiveLaunch(reference[i], out double active, out long idx));
+                        Assert.True(idx == i && active == reference[i], name + " active at launch " + i);
+                        if (i > 0)
+                        {
+                            double mid = 0.5 * (reference[i - 1] + reference[i]);
+                            Assert.True(sched.TryResolveActiveLaunch(mid, out active, out idx));
+                            Assert.True(idx == i - 1 && active == reference[i - 1], name + " active before launch " + i);
+                        }
+                        Assert.True(sched.TryGetStationLeftoverSeconds(i, out double leftover));
+                        Assert.Equal(0.0, leftover);
+                    }
+                    Assert.True(sched.AllLaunchesWithinTolerance);
+                    Assert.Equal(0.0, sched.WorstResidualSeconds);
+                }
+                Assert.Equal(committed.Count, rebuilt.CommittedLaunchesKept);
+            }
+        }
+
+        // catches: the lone schedule stopping after 8192 launches (the cached schedule's safety
+        // cap, about 1.7 Kerbin years of one launch per lap): past it the active launch stayed
+        // the last cached one, the span clock sat in the inter-cycle tail for good and the next
+        // launch read NaN ("not aligned").
+        [Fact]
+        public void LoneStation_PastTheOldCap_KeepsLaunching_AndTheSpanClockLoops()
+        {
+            const double ut0 = 640.41, floor = 4000.0, spanStart = 640.41, spanEnd = 958.55;
+            foreach (double spacing in new[] { 318.14, 3.4 * StationPeriod })
+            {
+                PhaseConstraint station = Station(bias: -0.18);
+                MissionRelaunchSchedule sched = BuildLone(ut0, floor, spacing, null, station);
+                double g = ut0 + 0.18;
+                long k0 = (long)Math.Ceiling((floor - g) / StationPeriod - 1e-6);
+                long step = spacing < StationPeriod ? 1 : 4;
+                Assert.Equal(g + k0 * StationPeriod, sched.FirstLaunchUT, 9);
+                foreach (long laps in new[] { 8200L, 10000L, 100000L, 1000000L })
+                {
+                    double q = floor + laps * StationPeriod;
+                    long expectIdx = (long)Math.Floor((q - sched.FirstLaunchUT) / (step * StationPeriod));
+                    double expectLaunch = g + (k0 + expectIdx * step) * StationPeriod;
+                    Assert.True(sched.TryResolveActiveLaunch(q, out double launchUT, out long idx));
+                    Assert.Equal(expectIdx, idx);
+                    Assert.True(idx >= MissionPeriodicity.MaxScheduleSteps || laps < 8192 * step,
+                        "the query is past the old cache");
+                    Assert.Equal(expectLaunch, launchUT, 6);
+                    Assert.True(launchUT <= q && q - launchUT < step * StationPeriod);
+                    double next = sched.NextLaunchAfter(q);
+                    Assert.False(double.IsNaN(next), "no next launch after lap " + laps);
+                    Assert.True(next > q);
+                    Assert.Equal(launchUT + step * StationPeriod, next, 6);
+                    Assert.True(sched.TryGetLaunchUT(idx + 1, out double nextByIndex));
+                    Assert.Equal(next, nextByIndex);
+                    Assert.True(sched.TryGetStationLeftoverSeconds(idx, out double leftover));
+                    Assert.Equal(0.0, leftover);
+
+                    // The span clock plays the launch from its start, parks in the tail after
+                    // the span, and plays the next launch from its start again.
+                    GhostPlaybackLogic.SpanLoopFrame playing = GhostPlaybackLogic.ComputeSpanLoopFrame(
+                        launchUT + 100.0, sched.FirstLaunchUT, spanStart, spanEnd, spacing, sched);
+                    Assert.True(playing.Resolved);
+                    Assert.False(playing.IsInInterCycleTail);
+                    Assert.Equal(idx, playing.CycleIndex);
+                    Assert.Equal(spanStart + 100.0, playing.LoopUT, 6);
+                    GhostPlaybackLogic.SpanLoopFrame tail = GhostPlaybackLogic.ComputeSpanLoopFrame(
+                        launchUT + 500.0, sched.FirstLaunchUT, spanStart, spanEnd, spacing, sched);
+                    Assert.True(tail.IsInInterCycleTail);
+                    GhostPlaybackLogic.SpanLoopFrame again = GhostPlaybackLogic.ComputeSpanLoopFrame(
+                        next + 10.0, sched.FirstLaunchUT, spanStart, spanEnd, spacing, sched);
+                    Assert.True(again.Resolved);
+                    Assert.False(again.IsInInterCycleTail);
+                    Assert.Equal(idx + 1, again.CycleIndex);
+                    Assert.Equal(spanStart + 10.0, again.LoopUT, 6);
+                }
+            }
+            Assert.DoesNotContain(logLines, l => l.Contains("reached MaxScheduleSteps"));
         }
 
         // catches: the lone branch reaching a shape that is not one locked station.

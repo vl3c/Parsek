@@ -1082,8 +1082,9 @@ namespace Parsek
         /// <summary>
         /// One Info line when a looped mission's launches are timed to its one station alone
         /// (owner ruling Q6): the station, its period and bias, the relaunch spacing and the
-        /// first launch. The build runs every frame, so the line is rate-limited per mission and
-        /// station.
+        /// first launch. The unit is cached by its signature, but every rebuild (a changed
+        /// signature, a station re-read) prints it again, so the line is rate-limited per mission
+        /// and station.
         /// </summary>
         private static void LogLoneStationSchedule(
             Mission mission, RecordingTree tree, in StationLockResult stationLock,
