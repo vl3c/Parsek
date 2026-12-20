@@ -402,6 +402,21 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # refuses a target save at another UT.
                                         # No RP. Consumer: CI-9-chain-tip-dock.
                                         "chain-tip-dock",
+                                        # chain-born-later: chain-tip-dock's
+                                        # shape on the same host, with the
+                                        # claimed vessel (its own derived pid
+                                        # and launch guid, absent from the
+                                        # save) BORN 30 s after the save UT:
+                                        # a parentless background recording
+                                        # with an engine ignite / shutdown and
+                                        # a 120 s orbit tail ~700 m ahead of
+                                        # the focused Kerbal X, ending
+                                        # Orbiting. `--filter
+                                        # InjectChainBornLater`; the injector
+                                        # refuses a target save at another UT.
+                                        # No RP. Consumer:
+                                        # CSB-1-chain-stand-in-waits-for-birth.
+                                        "chain-born-later",
                                         # launch-site-claim: ONE committed
                                         # two-recording tree on pad-runway-pair:
                                         # a Destroyed root ended before the
