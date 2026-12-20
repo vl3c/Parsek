@@ -111,17 +111,21 @@ namespace Parsek
             EmitLine(ctx, line, depth, parentKey);
         }
 
-        private static void EmitLine(ProfileRowContext ctx, MissionProfileLine line, int depth, string parentKey)
+        // foldedEva: the EVA event that opened this kerbal's line (rule R4): the header is drawn
+        // at the event's place, instant and moment, in place of the event's own row.
+        private static void EmitLine(ProfileRowContext ctx, MissionProfileLine line, int depth, string parentKey,
+            ProfileEvent foldedEva = null)
         {
             ctx.EmittedLines.Add(line.LineId ?? "");
             PhasePlan plan = line.Plan;
             string key = UniqueKey(ctx, LineKeyPrefix + line.LineId);
             ProfilePhase lone = LoneGenericEvaPhase(line);
+            double startUT = foldedEva != null ? foldedEva.UT : plan.StartUT;
             var header = new MissionProfileRow
             {
                 Kind = MissionProfileRowKind.Line, Depth = depth, Key = key, ParentKey = parentKey,
-                HasCaret = true, LineId = line.LineId, UT = plan.StartUT,
-                Time = TimeCell(ctx, plan.StartUT),
+                HasCaret = true, LineId = line.LineId, UT = startUT,
+                Time = TimeCell(ctx, startUT),
                 Element = LineElement(line),
                 Location = LineLocation(line),
                 Duration = ProfileLabels.Duration(plan.EndUT - plan.StartUT),
@@ -140,12 +144,13 @@ namespace Parsek
                 header.IsInferred = lone.LastOrbit.Tier == ProfileEvidenceTier.Inferred;
             }
             header.Hover = LineHover(ctx, line, lone);
+            if (foldedEva != null && foldedEva.Predicted) header.Hover += " " + PredictedSentence;
             ctx.Profile.Rows.Add(header);
             bool hasTopPhase = PlaceOtherMissionDocks(ctx, line);
             if (lone != null)
             {
-                // The bare EVA phase would repeat the header (same start, span, place and an
-                // empty result): its events hang under the header instead.
+                // The kerbal's one EVA phase would repeat the header (same start, span, place
+                // and an empty result): its events hang under the header instead.
                 ctx.Profile.LoneEvaPhasesDropped++;
                 EmitChildren(ctx, line, lone, depth + 1, key);
                 foreach (MissionProfileLine c in line.Children) EmitLineTree(ctx, c, depth + 1, key);
@@ -389,6 +394,16 @@ namespace Parsek
             string label = ProfileLabels.EventLabel(e, name, line.Plan.EndBody);
             string key = UniqueKey(ctx, "event:" + line.LineId + ":" + e.Kind + ":" + e.UT.ToString("F2", Ic));
             MissionProfileLine child = ChildLineOf(line, e);
+            if (e.Kind == ProfileEventKind.Eva && child != null && child.IsPerson
+                && !ctx.EmittedLines.Contains(child.LineId ?? ""))
+            {
+                // Rule R4: the EVA event and the kerbal's header would both read `EVA: <name>` at
+                // the same instant, so the header is drawn in the event's place and stands for
+                // both. Separations, undocks and breakups keep their event row and header.
+                ctx.Profile.EvasFolded++;
+                EmitLine(ctx, child, depth, parentKey, e);
+                return;
+            }
             bool quietPart = e.Kind == ProfileEventKind.PartPlaced && IsQuietPlacedPart(child);
             var row = new MissionProfileRow
             {
@@ -459,11 +474,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A kerbal line's one generic phase (rule R3 of the 2026-12-19 profile cleanup): a
-        /// person line whose plan is exactly one EVA phase (the bare <c>EVA</c> label, never
-        /// <c>On the surface (EVA)</c> or <c>Jetpack flight</c>, which say where) with no
-        /// sub-phases, not clipped. Its row would repeat the header, so the
-        /// builder drops it and hangs its events under the header. Null otherwise. Pure.
+        /// A kerbal line's one phase that would only repeat its header (rule R3 of the 2026-12-19
+        /// profile cleanup, widened by R4 on 2026-12-20): a person line whose plan is exactly one
+        /// <c>EVA</c> or <c>On the surface (EVA)</c> phase with no sub-phases, not clipped. Its
+        /// row would repeat the header (the header's Location already names the body and its
+        /// hover says the EVA stayed on the surface), so the builder drops it and hangs its events
+        /// under the header. <c>Jetpack flight</c> is kept: its result (the height reached) says
+        /// what the header does not. Null otherwise. Pure.
         /// </summary>
         internal static ProfilePhase LoneGenericEvaPhase(MissionProfileLine line)
         {
@@ -472,7 +489,8 @@ namespace Parsek
             ProfilePhase p = plan.Phases[0];
             // An inferred orbit tier is no reason to keep it: an EVA phase shows no orbit,
             // neither in its cells nor in its hover.
-            if (p.Kind != ProfilePhaseKind.Eva || p.SubPhases.Count > 0 || p.Clipped) return null;
+            if (p.Kind != ProfilePhaseKind.Eva && p.Kind != ProfilePhaseKind.EvaSurface) return null;
+            if (p.SubPhases.Count > 0 || p.Clipped) return null;
             return p;
         }
 

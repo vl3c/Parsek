@@ -607,6 +607,32 @@ namespace Parsek.Tests
                                 problems.Add(fixture + "/" + l.LineId + ": a lone EVA phase drew a phase row");
                         }
                     }
+                    // Rule R4 (todo PROFILE-EVA-ONE-ROW): no row repeats its parent at the same
+                    // instant, and no kerbal header has one phase row that is the whole line.
+                    var byKey = new Dictionary<string, MissionProfileRow>(StringComparer.Ordinal);
+                    foreach (MissionProfileRow r in b.Profile.Rows)
+                        if (r.Key != null && !byKey.ContainsKey(r.Key)) byKey[r.Key] = r;
+                    var persons = new HashSet<string>(MissionProfileLineBuilder.All(b.Profile.Lines)
+                        .Where(pl => pl.IsPerson).Select(pl => pl.LineId ?? ""), StringComparer.Ordinal);
+                    foreach (MissionProfileRow r in b.Profile.Rows)
+                    {
+                        if (r.ParentKey == null || !byKey.TryGetValue(r.ParentKey, out MissionProfileRow parent)) continue;
+                        if (Math.Abs(parent.UT - r.UT) < 1e-6 && string.Equals(parent.Element, r.Element, StringComparison.Ordinal))
+                            problems.Add(fixture + "/" + tree.Id + ": row '" + r.Element + "' repeats its parent at the same instant");
+                    }
+                    foreach (MissionProfileRow h in b.Profile.Rows)
+                    {
+                        if (h.Kind != MissionProfileRowKind.Line || !persons.Contains(h.LineId ?? "")) continue;
+                        List<MissionProfileRow> phases = b.Profile.Rows
+                            .Where(r => r.ParentKey == h.Key && r.Kind == MissionProfileRowKind.Phase).ToList();
+                        if (phases.Count == 1 && Math.Abs(phases[0].UT - h.UT) < 1e-6 && phases[0].Duration == h.Duration
+                            && phases[0].PhaseKind != ProfilePhaseKind.JetpackFlight)
+                            problems.Add(fixture + "/" + h.LineId + ": kerbal header '" + h.Element
+                                + "' has one phase row that is the whole line ('" + phases[0].Element + "')");
+                        if (b.Profile.Rows.Any(r => r.EventKind == ProfileEventKind.Eva
+                            && string.Equals(r.Element, h.Element, StringComparison.Ordinal)))
+                            problems.Add(fixture + "/" + h.LineId + ": EVA event row drawn beside its kerbal header '" + h.Element + "'");
+                    }
                     foreach (MissionProfileLine l in MissionProfileLineBuilder.All(b.Profile.Lines))
                         if (l.Plan != null)
                             foreach (ProfilePhase ph in l.Plan.Phases)
