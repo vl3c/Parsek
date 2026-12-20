@@ -58,7 +58,7 @@ namespace Parsek.Tests
             "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False landingTurn=-",
             "eve-gilly-recorded 16af6b5e direct trig=False T=388587.42 fence=- cad=29374070 reserved=False landingTurn=not-landing",
             "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
-            "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14696708 reserved=False landingTurn=debris-in-orbit-at-target",
+            "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14696708 reserved=False landingTurn=debris-unlinked",
             "interbody-route-recorded 54c5efe5 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19653076 reserved=False landingTurn=not-landing",
             "jool-bop-recorded 6ec68e87 direct trig=False T=544507.43 fence=- cad=30272707 reserved=False landingTurn=not-landing",

@@ -85,15 +85,21 @@ namespace Parsek
                 PositionGhostFromOrbit(ghost, segment, playbackUT, cacheKey, recordingId,
                     attitudeTraj: traj);
 
-                Vector3d orbitWorldPos = orbit.getPositionAtUT(playbackUT);
+                // A frameless checkpoint of a turned landing rider is placed turned with the
+                // planet (the full turn, review C1); the reported place and surface velocity are
+                // the drawn ones (the unturned surface velocity turned with it). Identity when
+                // nothing turned.
+                GhostPlaybackLogic.TailPlanetTurn checkpointTurn = lastOrbitPlacementTurn;
+                Vector3d rawOrbitWorldPos = orbit.getPositionAtUT(playbackUT);
+                Vector3d orbitWorldPos = checkpointTurn.Apply(orbitBody.position, rawOrbitWorldPos);
                 Vector3d orbitVelocity = orbit.getOrbitalVelocityAtUT(playbackUT);
                 double orbitAltitude = orbitBody.GetAltitude(orbitWorldPos);
                 interpResult = new InterpolationResult(
                     (Vector3)orbitVelocity,
                     segment.bodyName,
                     orbitAltitude).WithSurfaceVelocity(
-                        GhostSurfaceVelocity.FromOrbitVelocity(
-                            orbitVelocity, orbitBody.getRFrmVel(orbitWorldPos)),
+                        checkpointTurn.ApplyVector(GhostSurfaceVelocity.FromOrbitVelocity(
+                            orbitVelocity, orbitBody.getRFrmVel(rawOrbitWorldPos))),
                         GhostSurfaceVelocitySource.Orbit);
 
                 string recId = string.IsNullOrEmpty(recordingId) ? "(null)" : recordingId;
@@ -181,20 +187,39 @@ namespace Parsek
             bool attitudeAligned = TryApplyAlignedAttitude(
                 ghost, segment, traj, playbackUT, ref hasOfr, ref spinning,
                 out OrbitSegment attitudeSegment, out GhostCoastPlacement coast);
+            // A turned landing rider (todo REAIM-LANDING-DROPPED-STAGE-TURN, review C1): the
+            // position comes from the body-fixed frames and is already where the planet carries
+            // it, so only the attitude, decoded from the unturned conic, is turned (decoded in the
+            // conic's own frame, then turned, as PositionGhostFromOrbit does). A position turn here
+            // would turn the stage twice.
+            GhostPlaybackLogic.TailPlanetTurn attitudeTurn = default(GhostPlaybackLogic.TailPlanetTurn);
+            double attitudeTurnSeconds = ActiveLandingRiderTurnSeconds(segment.bodyName);
+            if (attitudeTurnSeconds != 0.0)
+                GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, attitudeTurnSeconds, out attitudeTurn);
             var (ghostRot, _) = ParsekFlight.ComputeOrbitalRotation(
                 attitudeSegment,
                 orbit,
                 playbackUT,
                 velocity,
-                interpolatedPos,
+                attitudeTurn.Unapply(orbitBody.position, interpolatedPos),
                 orbitBody.position,
-                ghost.transform.rotation,
+                attitudeTurn.Active
+                    ? TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(attitudeTurn.Rotation), ghost.transform.rotation)
+                    : ghost.transform.rotation,
                 cacheKey,
                 hasOfr,
                 spinning);
 
             ghost.transform.position = interpolatedPos;
-            ghost.transform.rotation = ghostRot;
+            ghost.transform.rotation = attitudeTurn.ApplyRotation(ghostRot);
+            if (attitudeTurn.Active)
+                ParsekLog.VerboseRateLimited("Playback",
+                    "checkpoint-attitude-planet-turn|" + (recordingId ?? "<no-rec>"),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Checkpoint attitude turned with the planet: rec={0} ut={1:F2} section={2} shiftSeconds={3:F2} turnDeg={4:F4} body={5} rider=landing-turn (position from body-fixed frames, unturned)",
+                        ShortRecordingId(recordingId), playbackUT, sectionIdx, attitudeTurnSeconds,
+                        attitudeTurn.AngleRad * (180.0 / Math.PI), segment.bodyName ?? "<none>"),
+                    5.0);
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : playbackUT;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
             {
@@ -221,41 +246,51 @@ namespace Parsek
             Quaternion pointRot = Quaternion.Slerp(before.rotation, after.rotation, t);
             pointRot = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
                 TrajectoryMath.SanitizeQuaternion(pointRot), shiftBefore, bodyBefore);
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            if (attitudeTurn.Active)
             {
-                ghost = ghost,
-                mode = ParsekFlight.GhostPosMode.CheckpointPoint,
-                recordingId = recordingId,
-                recordingIndex = recordingIndex,
-                hasRecordingIndex = true,
-                bodyBefore = bodyBefore,
-                bodyAfter = bodyAfter,
-                latBefore = before.latitude,
-                lonBefore = lonBeforeShifted,
-                altBefore = before.altitude,
-                latAfter = after.latitude,
-                lonAfter = lonAfterShifted,
-                altAfter = after.altitude,
-                t = t,
-                pointUT = playbackUT,
-                interpolatedRot = pointRot,
-                orbitCacheKey = cacheKey,
-                orbitUT = playbackUT,
-                orbitFrameRot = attitudeSegment.orbitalFrameRotation,
-                hasOrbitFrameRot = hasOfr,
-                orbitBody = orbitBody,
-                orbitAngularVelocity = attitudeSegment.angularVelocity,
-                isSpinning = spinning,
-                orbitSegmentStartUT = segment.startUT,
-                attitudeAligned = attitudeAligned,
-                coast = coast,
-                // §7.7 anchor lookup keys for LateUpdate re-application.
-                // Without these, the LateUpdate FloatingOrigin shift
-                // would replay the bare lerp position and the rendered
-                // ghost would drop the anchor correction every late frame.
-                anchorRecordingId = recordingId,
-                anchorSectionIndex = sectionIdx,
-            });
+                // The CheckpointPoint re-apply re-decodes the attitude from the unturned conic;
+                // hold the drawn pose in the body-fixed frame instead (same frame as the frames).
+                RegisterBodyFixedPoseEntry(ghost, bodyBefore, interpolatedPos, recordingId, playbackUT,
+                    attitudeAligned, coast);
+            }
+            else
+            {
+                host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+                {
+                    ghost = ghost,
+                    mode = ParsekFlight.GhostPosMode.CheckpointPoint,
+                    recordingId = recordingId,
+                    recordingIndex = recordingIndex,
+                    hasRecordingIndex = true,
+                    bodyBefore = bodyBefore,
+                    bodyAfter = bodyAfter,
+                    latBefore = before.latitude,
+                    lonBefore = lonBeforeShifted,
+                    altBefore = before.altitude,
+                    latAfter = after.latitude,
+                    lonAfter = lonAfterShifted,
+                    altAfter = after.altitude,
+                    t = t,
+                    pointUT = playbackUT,
+                    interpolatedRot = pointRot,
+                    orbitCacheKey = cacheKey,
+                    orbitUT = playbackUT,
+                    orbitFrameRot = attitudeSegment.orbitalFrameRotation,
+                    hasOrbitFrameRot = hasOfr,
+                    orbitBody = orbitBody,
+                    orbitAngularVelocity = attitudeSegment.angularVelocity,
+                    isSpinning = spinning,
+                    orbitSegmentStartUT = segment.startUT,
+                    attitudeAligned = attitudeAligned,
+                    coast = coast,
+                    // §7.7 anchor lookup keys for LateUpdate re-application.
+                    // Without these, the LateUpdate FloatingOrigin shift
+                    // would replay the bare lerp position and the rendered
+                    // ghost would drop the anchor correction every late frame.
+                    anchorRecordingId = recordingId,
+                    anchorSectionIndex = sectionIdx,
+                });
+            }
 
             interpResult = new InterpolationResult(
                 (Vector3)velocity,

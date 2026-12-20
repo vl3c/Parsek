@@ -771,6 +771,17 @@ namespace Parsek
             return true;
         }
 
+        // The end UT of each loiter cut, the form the landing-rider rule reads (null: no cut).
+        private static double[] LoiterCutEndUTs(IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts)
+        {
+            if (cuts == null || cuts.Count == 0)
+                return null;
+            var ends = new double[cuts.Count];
+            for (int c = 0; c < cuts.Count; c++)
+                ends[c] = cuts[c].EndUT;
+            return ends;
+        }
+
         /// <summary>
         /// The landing room reserve of a re-aim unit (W1 landings PR M, owner ruling 2026-12-19;
         /// <see cref="ReaimWindowPlanner.ReserveLandingHoldRoom"/>). Applies only when the
@@ -819,7 +830,9 @@ namespace Parsek
                         out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
                     && decision.Reaimed
                     ? decision.OrbitArrivalTurnDeg
-                    : 0.0);
+                    : 0.0,
+                targetBody: plan.TargetBody,
+                turnedRiderIds: plan.LandingTurnRiderIds);
         }
 
         /// <summary>
@@ -2347,12 +2360,18 @@ namespace Parsek
                                 TransferMember = turnInputs.TransferMember,
                                 Members = turnMembers,
                                 LoopRiders = turnRiders,
+                                MemberIndices = memberIndices,
                                 ReferenceBodyOf = turnInputs.ReferenceBodyOf,
+                                LoiterCutEndUTs = LoiterCutEndUTs(loiterCuts),
                             };
+                            var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                             string landingDecline =
-                                Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs);
+                                Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
+                            plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
+                                ? riderOutcome.TurnedRiderIds.ToArray()
+                                : null;
                             reaimPlan = plan;
                             if (!SuppressLogging)
                             {
@@ -2364,8 +2383,16 @@ namespace Parsek
                                           $"{plan.TargetBody} SOI shell and the arrival hold waits the turn " +
                                           $"(hold={arrivalHold.HoldSeconds.ToString("R", lic)}s " +
                                           $"Trot={landingInputs.TargetRotationPeriodSeconds.ToString("R", lic)}s " +
-                                          $"room={(effectiveCadence - turnCompressedSpan).ToString("R", lic)}s)"
-                                        : $"not eligible reason={landingDecline} ({plan.LaunchBody}->{plan.TargetBody}): today's landing look"));
+                                          $"room={(effectiveCadence - turnCompressedSpan).ToString("R", lic)}s " +
+                                          $"turnedRiders={riderOutcome.TurnedRiderIds.Count.ToString(lic)}" +
+                                          (riderOutcome.TurnedRiderIds.Count > 0
+                                              ? $" [{string.Join(",", riderOutcome.TurnedRiderIds)}]"
+                                              : "") + ")"
+                                        : $"not eligible reason={landingDecline}" +
+                                          (riderOutcome.DeclinedRiderId != null
+                                              ? $" rider={riderOutcome.DeclinedRiderId}"
+                                              : "") +
+                                          $" ({plan.LaunchBody}->{plan.TargetBody}): today's landing look"));
                             }
                         }
                     }
@@ -3545,7 +3572,9 @@ namespace Parsek
         /// (a stage dropped anywhere in the flight; a debris recording the optimizer has not linked
         /// yet still counts, so the set fails toward keeping today's look). None of them is ever
         /// re-aimed, so the orbit-arrival turn reads them (OrbitArrivalTurn reason
-        /// <c>debris-at-target</c>). Pure.
+        /// <c>debris-at-target</c>), and the landing turn classifies each one
+        /// (OrbitArrivalTurn.ClassifyLandingRider: an unlinked one at the target declines it,
+        /// <c>debris-unlinked</c>). Pure.
         /// </summary>
         internal static List<Recording> CollectLoopRiders(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, string treeId)
