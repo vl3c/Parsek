@@ -56,7 +56,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ScienceEarning] = new[]
             {
                 "SubjectId", "ExperimentId", "Body", "Situation", "Biome", "ScienceAwarded", "Method",
-                "TransmitScalar", "SubjectMaxValue", "ScienceGainMultiplier", "StartUT", "EndUT",
+                "TransmitScalar", "SubjectMaxValue", "ScienceGainMultiplier", "StartUT", "EndUT", "ScienceCaptureDated",
                 "ProducerId", "SliceStartUT", "SliceEndUT",
             },
             [GameActionType.ScienceSpending] = new[] { "NodeId", "Cost" },

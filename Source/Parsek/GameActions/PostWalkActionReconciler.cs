@@ -1463,6 +1463,9 @@ namespace Parsek
                 return;
             }
 
+            if (KeepsPlainCaptureDatedScienceWindow(action))
+                return;
+
             if (!TryGetScienceReconcileWindow(
                     action,
                     out double scienceStartUt,
@@ -1496,6 +1499,9 @@ namespace Parsek
                 return;
             }
 
+            if (KeepsPlainCaptureDatedScienceWindow(action))
+                return;
+
             if (!TryGetScienceReconcileWindow(
                     action,
                     out double scienceStartUt,
@@ -1506,6 +1512,27 @@ namespace Parsek
             startUt = scienceStartUt;
             endUt = scienceEndUt;
             label = FormatPostWalkObservedWindowLabel(action, leg, startUt, endUt);
+        }
+
+        /// <summary>
+        /// A row dated at its capture compares its observed science change in the plain
+        /// window at its UT. Its float span cannot say so in a late career: at UT 2e8 one
+        /// float step is 16 s, so a capture-dated span collapses into the end-anchored shape
+        /// and the widened window would take in a neighbouring transmission of another row
+        /// (todo POSTWALK-SCIENCE-WINDOW-FLOAT-SPAN). Only the observed window reads this;
+        /// the recording-scope check of an untagged event keeps the reconstructed span,
+        /// which contains the row's UT.
+        /// </summary>
+        private static bool KeepsPlainCaptureDatedScienceWindow(GameAction action)
+        {
+            if (action == null || !action.ScienceCaptureDated)
+                return false;
+
+            ParsekLog.VerboseRateLimited(Tag,
+                $"post-walk-science-window-capture-dated:{action.RecordingId}:{ActionIdForPostWalk(action)}",
+                $"Post-walk science window: {ActionIdForPostWalk(action)} capture-dated " +
+                $"recording={action.RecordingId ?? "(null)"} ut={FormatFixed3(action.UT)} - plain window at its UT");
+            return true;
         }
 
         private static bool TryGetScienceReconcileWindow(
@@ -1553,8 +1580,10 @@ namespace Parsek
                     $"reconstructed [{FormatFixed3(startUt)},{FormatFixed3(endUt)}]");
             }
 
-            // Only widen the observed-side window for the end-anchored shape (older rows,
-            // and captures with no UT); a capture-dated row keeps the plain window at its UT.
+            // Only widen the observed-side window for the end-anchored shape (captures with
+            // no UT, and rows from before the captureDated key); a capture-dated row keeps
+            // the plain window at its UT (the observed-window callers check
+            // KeepsPlainCaptureDatedScienceWindow first).
             // ScienceEarning spans are persisted through float fields, so at large UTs
             // the stored EndUT may drift from the double-backed action.UT by more than
             // the nominal 0.1 s epsilon. Allow the float quantization loss here while

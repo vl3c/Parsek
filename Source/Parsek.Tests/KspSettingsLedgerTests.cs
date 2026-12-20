@@ -149,6 +149,26 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ScienceEarning_Serialization_RoundTripsCaptureDated_AndStaysSparseWhenFalse()
+        {
+            // POSTWALK-SCIENCE-WINDOW-FLOAT-SPAN: the post-walk check reads the flag after a
+            // load, so it must survive one; an end-anchored row writes the bytes it always did.
+            var dated = ScienceRow("s", 5f, 50f, 1f);
+            dated.ScienceCaptureDated = true;
+            var parent = new ConfigNode("ROOT");
+            dated.SerializeInto(parent);
+            var node = parent.GetNodes("GAME_ACTION")[0];
+            Assert.Equal("True", node.GetValue(GameAction.ScienceCaptureDatedKey));
+            Assert.True(GameAction.DeserializeFrom(node).ScienceCaptureDated);
+
+            var parentEnd = new ConfigNode("ROOT");
+            ScienceRow("s", 5f, 50f, 1f).SerializeInto(parentEnd);
+            var nodeEnd = parentEnd.GetNodes("GAME_ACTION")[0];
+            Assert.Null(nodeEnd.GetValue(GameAction.ScienceCaptureDatedKey));
+            Assert.False(GameAction.DeserializeFrom(nodeEnd).ScienceCaptureDated);
+        }
+
+        [Fact]
         public void ConvertScienceSubjects_StampsTheCapturedMultiplier()
         {
             var subjects = new List<PendingScienceSubject>

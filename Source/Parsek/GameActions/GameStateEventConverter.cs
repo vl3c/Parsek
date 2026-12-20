@@ -516,6 +516,7 @@ namespace Parsek
                         GameAction.NormalizeScienceGainMultiplier(subj.scienceGainMultiplier),
                     StartUT = (float)windowStartUt,
                     EndUT = (float)windowEndUt,
+                    ScienceCaptureDated = IsScienceCaptureDated(subj.captureUT),
                     Sequence = sequence++
                 };
                 // The row IS the capture: every conversion of one capture yields the same
@@ -550,9 +551,19 @@ namespace Parsek
         /// </summary>
         internal static double ResolveScienceRowUt(double captureUt, double endUT)
         {
-            if (!(captureUt > 0.0) || double.IsInfinity(captureUt))
+            if (!IsScienceCaptureDated(captureUt))
                 return endUT;
             return captureUt;
+        }
+
+        /// <summary>
+        /// Pure: true when a subject's capture UT is usable, so its row is dated at the
+        /// capture (<see cref="ResolveScienceRowUt"/>) and stamped
+        /// <see cref="GameAction.ScienceCaptureDated"/>.
+        /// </summary>
+        internal static bool IsScienceCaptureDated(double captureUt)
+        {
+            return captureUt > 0.0 && !double.IsInfinity(captureUt);
         }
 
         /// <summary>

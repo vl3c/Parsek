@@ -842,6 +842,18 @@ namespace Parsek
         public float ScienceGainMultiplier = 1f;
 
         /// <summary>
+        /// True on a <c>ScienceEarning</c> row dated at its capture UT (the subject had a
+        /// capture UT, design 3.15 step 2); false on a row dated at its recording's end
+        /// (no capture UT, or a row from before the key existed). The post-walk check reads
+        /// it to keep a capture-dated row's plain window at its UT: the row's
+        /// <see cref="StartUT"/> / <see cref="EndUT"/> are floats, and in a late career
+        /// (UT 2e8, one float step 16 s) a capture-dated span collapses into the shape of an
+        /// end-anchored one. Serialized sparsely (<see cref="ScienceCaptureDatedKey"/>,
+        /// written only when true).
+        /// </summary>
+        public bool ScienceCaptureDated;
+
+        /// <summary>
         /// A continuous producer's id (a Breaking Ground deployed experiment, Kerbalism's
         /// background science): set on a <c>ScienceEarning</c> that pays for a span of time,
         /// keyed with its subject and <see cref="SliceStartUT"/> / <see cref="SliceEndUT"/>
@@ -1851,6 +1863,9 @@ namespace Parsek
                 n.AddValue("startUT", StartUT.ToString("R", IC));
                 n.AddValue("endUT", EndUT.ToString("R", IC));
             }
+            // Sparse: an end-anchored row writes the same bytes it always did.
+            if (ScienceCaptureDated)
+                n.AddValue(ScienceCaptureDatedKey, "True");
             // Sparse (design 3.15 step 7): only a continuous producer's slice carries them.
             if (!string.IsNullOrEmpty(ProducerId))
             {
@@ -1880,6 +1895,9 @@ namespace Parsek
             TryParseFloat(n, "startUT", out a.StartUT);
             if (!TryParseFloat(n, "endUT", out a.EndUT))
                 a.EndUT = float.NaN;
+            bool captureDated;
+            a.ScienceCaptureDated = bool.TryParse(n.GetValue(ScienceCaptureDatedKey), out captureDated)
+                && captureDated;
             string producer = n.GetValue(ProducerIdKey);
             if (!string.IsNullOrEmpty(producer))
             {
@@ -1894,6 +1912,9 @@ namespace Parsek
 
         /// <summary>Sparse ScienceEarning key for <see cref="ScienceGainMultiplier"/>.</summary>
         internal const string ScienceGainMultiplierKey = "scienceGainMultiplier";
+
+        /// <summary>Sparse ScienceEarning key for <see cref="ScienceCaptureDated"/>.</summary>
+        internal const string ScienceCaptureDatedKey = "captureDated";
 
         /// <summary>
         /// Pure: maps a captured multiplier to the value the ledger applies. Stock's slider
