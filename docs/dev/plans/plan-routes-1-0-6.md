@@ -96,8 +96,8 @@ at once, even where waits grow), Q6 (looped non-route orbit-start missions with 
 too, in 1.0.6); the earlier Q4 card is superseded by the ladder. Ruled 2026-12-19: R-1 (the cap is a lookahead), R-2; R-3 and R-4 taken as technical defaults (lock
 plan section 3). Ruled 2026-12-20 14:43Z: Q1 (A to B to C), wait docked at B whole B laps until C
 lines up, each leg on its own ladder, with instant docks' docked wait (card "Wait docked at B").
-Open: F3 (does the moon-system "no per-leg Lambert" ruling cover a one-planet transfer; needed
-only for rung 3a).
+Ruled 2026-12-20 14:57Z: F3, rung 3a may fly a solver-made transfer between two stations round one
+planet (card "Yes, at one planet only"); moon systems keep the ban.
 
 | Task | Content | Waits on | State |
 |---|---|---|---|
@@ -112,7 +112,7 @@ only for rung 3a).
 | T2.4 | Lock plan step 4: rung 2 on recorded whole-lap coasts (the phasing knob without a pad, route limit 30 laps, strict rung order, the A to B to A return constraint). Lane on fixture T5.0f. | T2.3, T5.0f | not started; sequence step R3 (fixture T5.0f is PR #3359) |
 | T2.5 | Lock plan step 5: rung 2 on a coast under one lap (the direct transfer). Last 1.0.6 step; may slip without harm (rung 4 covers). | T2.4 | not started; sequence step R4 |
 | T2.6 | Lock plan step 6: A to B to C per leg, every station's hold, the ship waiting docked at B (Q1). | Q1, T3.4, T5.0b | IN 1.0.6 (owner 2026-12-20); Q1 RULED 2026-12-20 "Wait docked at B"; not started; sequence step R8 |
-| T2.7 | Lock plan step 7: rung 3 (catch-up hop, then the bent transfer), extra fuel charged to the source. Design pass first. | T2.5, F3 question, the solver thread | IN 1.0.6 (owner 2026-12-20); 3b first, 3a waits on the F3 question; not started; sequence step R9 |
+| T2.7 | Lock plan step 7: rung 3 (catch-up hop, then the bent transfer), extra fuel charged to the source. Design pass first. | T2.5, the solver thread | IN 1.0.6 (owner 2026-12-20); 3b first, then 3a (F3 ruled yes 2026-12-20, one planet only); not started; sequence step R9 |
 
 T4.1e (the PadAlignLaunch day snap for orbit starts) moved under F2 but is not part of the lock
 plan's steps: it stays an open item here.
@@ -224,8 +224,8 @@ Owner questions:
 - ~~Q7~~ ANSWERED 2026-12-19: the forward jump fix (T6.3) is in 1.0.6; merged as #3332.
 - ~~Q8~~ ANSWERED 2026-12-19 (card "Wait for the solver fix"): the warp catch-up for landing
   routes ships only with the solver thread's delivery-offset fix; no fallback instant.
-- OPEN, waiting on the owner: F3, does the moon-system "no per-leg Lambert" ruling cover a
-  one-planet station transfer (rung 3a only; rung 3b and every other step go ahead without it).
+- ~~F3~~ RULED 2026-12-20 14:57Z (card "Yes, at one planet only"): rung 3a may fly a solver-made
+  transfer between two stations round one planet; moon systems keep the "no per-leg Lambert" ban.
 - ~~T6.6~~ RULED 2026-12-20 14:57Z (card "Same station stop"): a re-dock flown from the station
   half is the same station; the flipped window maps to it by part set and folds like any re-dock.
 

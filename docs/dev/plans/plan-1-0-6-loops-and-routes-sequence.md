@@ -28,18 +28,20 @@ for the how:
 - W2, a mission longer than its window launching only every Nth window (Dres 2, Jool 3, Eeloo 5):
   build the overlapping copies so it launches every window, in 1.0.6 (14:56Z: "yes, this version").
 
-## 2. Waiting on the owner
+## 2. Questions answered on 2026-12-20
 
-Asked on decision cards (2026-12-20); the work around them goes ahead.
+Nothing on this page waits on the owner now.
 
 Ruled 2026-12-20 14:57Z (card "Same station stop"): T6.6, a re-dock flown from the station half
 (the player flies the station back onto the tanker) is the same station: the flipped dock window is
 mapped to its station by the part sets and treated like any re-dock there (folded into that
 visit by the repeated-docking rules), never a stop named after the tanker itself.
 
-| Question | What waits on it | Until answered |
-|---|---|---|
-| F3: does the moon-system "no per-leg Lambert" ruling also cover a station transfer round one planet? | rung 3a of step R9 only | rung 3b and the rest of R9 go ahead |
+Ruled 2026-12-20 14:57Z (card "Yes, at one planet only"): F3, when two stations round one planet
+are out of step, the route may fly a new transfer the solver computes (a Lambert solve) from the
+live start station to the live destination, rung 3a, within the rung 3 limit (at most 10% more
+delta-v or 5 m/s), the extra fuel charged to the source. Inside moon systems the "no per-leg
+Lambert" ruling still holds.
 
 ## 3. In flight now (2026-12-20)
 
@@ -70,7 +72,7 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 | R6 | T3.1, T3.2a, T3.2b, T3.2c, T5.0c, T3.3 | instant docks steps 1b to 3: docked time leaves the run, ground stops pause about 10 s, station stops wait whole orbits | R5's T1.3 for T3.2c |
 | R7 | T5.0d, T3.4 | instant docks step 4: one up-front schedule over every wait place; one design pass shared with track S step S6 | R6 |
 | R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1) | R4, R7 |
-| R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, rung 3a (bent transfer) after the F3 answer | R4, F3 for 3a |
+| R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, then rung 3a (a new transfer round one planet, F3 ruled yes) | R4 |
 | R10 | T4.1d, T4.2 | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
 | R11 | `ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`, T6.1, T6.2, T6.4, T6.5, T6.6, T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
 | R12 | T5.0a, T5.0e, T2.0c, T5.3, T5.4, T5.5, T5.7a to T5.7d, T5.8 to T5.15 | the proving lanes for every route feature; each lane right after the step it proves where it has one | the step it proves |

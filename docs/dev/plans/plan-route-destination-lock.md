@@ -78,9 +78,9 @@ recorded orbit) still holds the route until it is back.
 | 2026-12-19 | R-2: when rungs 1 and 2 both have launches inside the cap, the EARLIEST of the two is taken, not strict rung order (fewest extra laps on a tie, so rung 1 wins at the same launch). | card "Earliest of the two", 23:33Z |
 | 2026-12-20 | Q1: a route A to B to C waits docked at B: the ship leaves A when B lines up (leg 1 on its ladder), stays docked at B whole B laps until C lines up, then flies the recorded B to C leg (its own ladder). Each leg waits for its own station, so the waits add instead of multiplying. | card "Wait docked at B", 14:43Z |
 | 2026-12-20 | Every remaining step of this plan is in 1.0.6, steps 6 (A to B to C) and 7 (rung 3) included. | words, 14:45Z |
+| 2026-12-20 | F3: rung 3a may fly a solver-made (Lambert) transfer between two stations round ONE planet; inside moon systems the "no per-leg Lambert" ruling still holds. | card "Yes, at one planet only", 14:57Z |
 
-Open, not ruled (section 3): F3 (does the moon-system Lambert ruling cover a one-planet
-transfer). Q1, R-1 and R-2 are ruled (above). R-3 and R-4 are taken here as technical
+Every owner question of this plan is ruled (above): Q1, F3, R-1 and R-2. R-3 and R-4 are taken here as technical
 decisions.
 
 ## 3. Open questions
@@ -90,7 +90,8 @@ decisions.
   up, each leg on its own ladder, built with instant docks' docked wait
   (`plan-route-instant-docks.md` 5 "The wait slot", O3 / O6, its step 4). The places that used
   it as the default (sections 5.5, 6, 8 step 6) now follow the ruling; nothing built changes.
-- F3 (for rung 3a, not needed before it): the ruling "no per-leg Lambert inside moon systems"
+- F3, RULED 2026-12-20 14:57Z (card "Yes, at one planet only"): rung 3a may solve a new transfer
+  between two stations round one planet; moon systems keep the ban. The question was: the ruling "no per-leg Lambert inside moon systems"
   (multimoon design, todo M-MIS-7; restated in `design-mission-phasing-alignment.md` 5.5 "still a
   hold on the station's own period, never a per-leg Lambert" and
   `plan-reaim-fixed-vinf-transfer-search.md` 5, `reaim-loop-solver-weaknesses-2026-12-18.md` W-list
