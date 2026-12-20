@@ -21,6 +21,16 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REAIM-STALE-ORBIT-CACHE-SEAM-JUMP~~: a looped re-aimed interplanetary ghost drew the first window's transfer in every later window, 11 to 26 million km off both planets [FILED and FIXED 2026-12-20 from the owner's Eve 3 - PL loop (direct landing, Kerbin -> Sun -> Eve) checked for PR 3350, same on main before it; branch `claude/eve3-seam-jump-1797739611`; xUnit `OrbitCacheElementsTests`; not flown; re-aim, loops, flight playback, medium]
+
+- What happened: in the looped Eve 3 the flight ghost's heliocentric leg was right in window 0 and placed 25.9 / 15.5 / 16.6 million km off Kerbin at departure and 18.7 / 11.4 / 11.9 million km off Eve at arrival in windows 1 / 2 / 3 (`[ReaimSeam] SEAM member=400 seg#1->2` and `seg#2->3`). Those are exactly the chords Kerbin and Eve sweep in k cadences (14,696,708 s: 215, 70 and 285 degrees), so the ghost flew window 0's conic while the planets had moved on. The map line was right in every window (its `map orbit applied ... segSma=` follows each window's synthesis), which is why the map seam census raised nothing.
+- Cause: `ParsekFlightGhostPositioner` caches each playback `Orbit` in `ParsekFlight.orbitCache` under `index * 10000 + segmentIndex` and reused an entry whenever the key was present. The re-aim resolver substitutes a new heliocentric segment every window at the same member index and segment index, so window 1 on read window 0's orbit; nothing cleared the cache between windows.
+- Fix: every positioner orbit build goes through `TryGetOrBuildCachedOrbit`, which reuses an entry only while `ParsekFlight.orbitCacheSources` holds the same elements, body and epoch for the key (`OrbitCacheElements`), and rebuilds otherwise (Verbose `Orbit cache entry rebuilt:` once per change). A source gate in `OrbitCacheElementsTests` keeps it the only `new Orbit(` and cache write in the positioner.
+- Not this: the one-frame map line blink at the Kerbin departure of window 0 (the line decision reads `below-atmosphere` from the previous chain piece's orbit on the frame the ghost's ProtoVessel hands over, before its orbit is updated; `GhostOrbitLinePatch.ClassifyLineBranch`), and the Eve terminal `director-terminal-suppress` blink; both are separate and still open.
+- Re-flight owed: the Eve 3 loop on steam-mirror should read SOI-scale seams in every window.
+
+---
+
 ## ~~LEDGER-RECOVERY-RECALC-PER-SUBJECT~~: recovering a ship that brought back a lot of science froze the Space Center for about 13 s [FILED and FIXED 2026-12-19, found in the owner's Steam play session of 2026-12-19 (Duna 4, a long crewed Duna landing mission, save 40), branch `claude/duna-recovery-recalc` (1.0.6); xUnit `LiveRecalcBatchTests`; not flown; career, ledger, performance, medium]
 
 - What happened: the recovery of the returned ship booked about 60 science subjects. Each subject's ledger door (`LedgerOrchestrator.TryRecordKscScienceSubject`) ended with a full recalculate-and-patch of the whole ledger (`RecalculateAndPatchForLiveTimelineEvent`), and so did the payout, the crew experience and the recovery's other rows: 64 walks of 116 to 395 ms each on a career of about 1400 rows, all inside the one stock recovery call, so the game hung for about 13 s before the recovery dialog showed.

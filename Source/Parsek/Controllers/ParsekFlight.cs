@@ -3732,6 +3732,10 @@ namespace Parsek
 
         // Cache to avoid reconstructing Orbit objects every frame
         internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
+        // The elements each orbitCache entry was built from (same keys); a key whose segment
+        // changed under it (a re-aimed loop window) rebuilds instead of reusing the old conic.
+        internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
+            new Dictionary<long, OrbitCacheElements>();
 
         // Tracks which (recording index, anchor PID) combos have been logged for loop-relative playback start.
         internal readonly HashSet<long> loggedRelativeStart = new HashSet<long>();

@@ -321,6 +321,7 @@ namespace Parsek
         internal void ClearOrbitPlaybackCaches()
         {
             host.orbitCache?.Clear();
+            host.orbitCacheSources?.Clear();
             predictedOrbitTailContinuityCache?.Clear();
         }
 
@@ -344,28 +345,11 @@ namespace Parsek
                 return;
             }
 
-            Orbit orbit;
-            if (!host.orbitCache.TryGetValue(cacheKey, out orbit))
+            if (!TryGetOrBuildCachedOrbit(segment, body, cacheKey, out Orbit orbit, out Exception buildError))
             {
-                try
-                {
-                    orbit = new Orbit(
-                        segment.inclination,
-                        segment.eccentricity,
-                        segment.semiMajorAxis,
-                        segment.longitudeOfAscendingNode,
-                        segment.argumentOfPeriapsis,
-                        segment.meanAnomalyAtEpoch,
-                        segment.epoch,
-                        body);
-                }
-                catch (Exception ex)
-                {
-                    host.Log($"Orbit segment construction failed: body={segment.bodyName}, " +
-                        $"sma={segment.semiMajorAxis:F0}, error={ex.GetType().Name}");
-                    return;
-                }
-                host.orbitCache[cacheKey] = orbit;
+                host.Log($"Orbit segment construction failed: body={segment.bodyName}, " +
+                    $"sma={segment.semiMajorAxis:F0}, error={buildError?.GetType().Name ?? "<none>"}");
+                return;
             }
 
             Vector3d rawOrbitWorldPos;
@@ -884,28 +868,50 @@ namespace Parsek
             if (body == null)
                 return false;
 
-            if (!host.orbitCache.TryGetValue(cacheKey, out orbit))
-            {
-                try
-                {
-                    orbit = new Orbit(
-                        segment.inclination,
-                        segment.eccentricity,
-                        segment.semiMajorAxis,
-                        segment.longitudeOfAscendingNode,
-                        segment.argumentOfPeriapsis,
-                        segment.meanAnomalyAtEpoch,
-                        segment.epoch,
-                        body);
-                }
-                catch
-                {
-                    orbit = null;
-                    return false;
-                }
-                host.orbitCache[cacheKey] = orbit;
-            }
+            return TryGetOrBuildCachedOrbit(segment, body, cacheKey, out orbit, out _);
+        }
 
+        /// <summary>
+        /// The cached orbit for <paramref name="cacheKey"/> when it was built from
+        /// <paramref name="segment"/>'s elements, else a new one built and cached. The key alone
+        /// is not enough: a re-aimed loop member's segment under one key changes every window.
+        /// </summary>
+        private bool TryGetOrBuildCachedOrbit(
+            OrbitSegment segment, CelestialBody body, long cacheKey,
+            out Orbit orbit, out Exception buildError)
+        {
+            buildError = null;
+            if (host.orbitCache.TryGetValue(cacheKey, out orbit) && orbit != null
+                && OrbitCacheElements.IsCurrent(host.orbitCacheSources, cacheKey, segment))
+                return true;
+            bool replaced = orbit != null;
+            try
+            {
+                orbit = new Orbit(
+                    segment.inclination,
+                    segment.eccentricity,
+                    segment.semiMajorAxis,
+                    segment.longitudeOfAscendingNode,
+                    segment.argumentOfPeriapsis,
+                    segment.meanAnomalyAtEpoch,
+                    segment.epoch,
+                    body);
+            }
+            catch (Exception ex)
+            {
+                orbit = null;
+                buildError = ex;
+                return false;
+            }
+            host.orbitCache[cacheKey] = orbit;
+            if (host.orbitCacheSources != null)
+                host.orbitCacheSources[cacheKey] = OrbitCacheElements.From(segment);
+            if (replaced)
+                ParsekLog.VerboseRateLimited("Playback", "orbit-cache-rebuilt-" + cacheKey.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Orbit cache entry rebuilt: cache={0} body={1} sma={2:F0} epoch={3:F0} (segment changed under the key)",
+                        cacheKey, segment.bodyName ?? "<none>", segment.semiMajorAxis, segment.epoch),
+                    5.0);
             return true;
         }
 
@@ -981,28 +987,9 @@ namespace Parsek
                 if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
                     return false;
 
-                Orbit orbit;
                 int cacheKey = orbitCacheBase + i;
-                if (!host.orbitCache.TryGetValue(cacheKey, out orbit))
-                {
-                    try
-                    {
-                        orbit = new Orbit(
-                            seg.inclination,
-                            seg.eccentricity,
-                            seg.semiMajorAxis,
-                            seg.longitudeOfAscendingNode,
-                            seg.argumentOfPeriapsis,
-                            seg.meanAnomalyAtEpoch,
-                            seg.epoch,
-                            body);
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                    host.orbitCache[cacheKey] = orbit;
-                }
+                if (!TryGetOrBuildCachedOrbit(seg, body, cacheKey, out Orbit orbit, out _))
+                    return false;
 
                 try
                 {
