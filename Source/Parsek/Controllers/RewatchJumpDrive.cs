@@ -125,6 +125,29 @@ namespace Parsek
         /// its rung again (once); a request stock grants lower stays granted until the plan changes.
         /// </summary>
         internal const double ReaskRealSeconds = 1.0;
+        /// <summary>
+        /// The fastest rung a jump climbs to (owner, 2026-12-19). Stock's own rails ladder tops at
+        /// 100000x; a warp mod's (BetterTimeWarp: 1e6, 1e7) goes on, and one frame at 1e7 covers
+        /// several orbits of a small moon (Ike's 65,518 s), so the bodies strobe. Stock's warp-to
+        /// picks the highest rung that still takes over 2.5 real s for the whole trip (decompiled
+        /// <c>TimeWarp.getMaxWarpRateForTravel</c>), which for the 26 Ms Duna flyby is 1e6.
+        /// </summary>
+        internal const double MaxJumpRate = 1e6;
+
+        /// <summary>
+        /// The highest rung index whose rate is at most <see cref="MaxJumpRate"/> (by rate, not by
+        /// index: ladders differ); 0 for a ladder with no such rung.
+        /// </summary>
+        internal static int CeilingIndexFor(IList<float> rates)
+        {
+            int ceiling = 0;
+            if (rates == null)
+                return ceiling;
+            for (int k = 0; k < rates.Count; k++)
+                if (rates[k] > 0.0 && rates[k] <= MaxJumpRate)
+                    ceiling = k;
+            return ceiling;
+        }
 
         /// <summary>
         /// The first seam not yet cleared: the smallest seam UT whose pass window

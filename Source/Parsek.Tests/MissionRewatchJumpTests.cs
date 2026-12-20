@@ -1004,6 +1004,51 @@ namespace Parsek.Tests
             Assert.Equal(count, requests.Count);
         }
 
+        // catches: the 1,000,000x cap read by rung index (ladders differ: stock's tops at
+        // 100000x at index 7, BetterTimeWarp's reaches 1e6 at index 6), or the cap missing.
+        [Fact]
+        public void CeilingIndexFor_CapsTheJumpAt1e6_ByRate()
+        {
+            Assert.Equal(1e6, RewatchJumpDrive.MaxJumpRate);
+            Assert.Equal(7, RewatchJumpDrive.CeilingIndexFor(Rails));
+            float[] betterTimeWarp = { 1f, 10f, 100f, 1000f, 10000f, 100000f, 1000000f, 10000000f };
+            Assert.Equal(6, RewatchJumpDrive.CeilingIndexFor(betterTimeWarp));
+            float[] fiveStep = { 1f, 5f, 25f, 125f, 625f, 3125f, 15625f, 78125f, 390625f, 1953125f };
+            Assert.Equal(8, RewatchJumpDrive.CeilingIndexFor(fiveStep));
+            Assert.Equal(0, RewatchJumpDrive.CeilingIndexFor(null));
+        }
+
+        // catches: a long jump on a warp mod's ladder climbing to 1e7 (one frame then covers
+        // several orbits of a small moon).
+        [Fact]
+        public void Session_ALongJumpOnAModLadder_StopsAt1e6()
+        {
+            float[] betterTimeWarp = { 1f, 10f, 100f, 1000f, 10000f, 100000f, 1000000f, 10000000f };
+            RewatchSession.WarpRatesForTesting = () => betterTimeWarp;
+            RewatchSession.SetWarpRateForTesting = (i, instant) =>
+            {
+                requests.Add(i);
+                instants.Add(instant);
+                requestReals.Add(realNow);
+                easeTo = -1;
+                warpIndex = i;
+            };
+            RewatchSession.WarpRateForTesting = () => betterTimeWarp[warpIndex];
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "r", TargetUT = 3e7, RowUT = 3e7 }));
+            for (int f = 0; f < 200000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+            {
+                RewatchSession.Tick();
+                ut += betterTimeWarp[warpIndex] * 0.02;
+                realNow += 0.02f;
+            }
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            Assert.Equal(6, requests[0]);
+            Assert.DoesNotContain(7, requests);
+            Assert.Equal(1000000.0, RewatchSession.LastJumpMaxRate);
+        }
+
         // catches: a stock warp control the patch no longer resolves (a renamed handler would read
         // as a stock limit and the jump would fight the player), or a source token that drifts.
         [Fact]

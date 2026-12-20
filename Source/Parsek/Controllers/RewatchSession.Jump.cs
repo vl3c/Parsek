@@ -314,7 +314,7 @@ namespace Parsek
                 CapSecondsAhead = ReadWatchWarpCapSecondsAhead(),
             };
             inputs.CapAhead = !double.IsNaN(inputs.CapSecondsAhead);
-            inputs.CeilingIndex = inputs.Rates != null ? inputs.Rates.Count - 1 : 0;
+            inputs.CeilingIndex = RewatchJumpDrive.CeilingIndexFor(inputs.Rates);
             RewatchJumpTickResult result = RewatchJumpDrive.DecideTick(inputs);
             if (result.Moved)
             {
