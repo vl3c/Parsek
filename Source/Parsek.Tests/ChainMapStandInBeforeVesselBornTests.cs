@@ -549,6 +549,74 @@ namespace Parsek.Tests
             };
         }
 
+        // ---------------------------------------------------------------- recorded before now
+        // todo CHAIN-STAND-IN-REFLY-SCRUBBED-VESSEL-UNBORN (lane CI-2): a Re-Fly's save scrub
+        // removes another slot's vessel before the scene loads and no hold names it, yet its
+        // own earlier recording proves it was born before the clock.
+
+        [Fact]
+        public void RecordedEvidence_StartedRecordingOfTheClaim_NotLaterAnotherLaunchOrSpanless()
+        {
+            GhostChain chain = LanderChain();
+            var pids = new List<uint> { Lander };
+            const double ut = VisitStartUT;
+
+            Assert.Equal(ParsekFlightSpawnHost.ClaimedVesselExistsRecorded,
+                ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids,
+                    new List<Recording> { OwnRecording("early", ut - 500.0, ut - 100.0) }, ut));
+            Assert.Equal(ParsekFlightSpawnHost.ClaimedVesselExistsRecorded,
+                ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids,
+                    new List<Recording> { OwnRecording("unknown-guid", ut - 500.0, ut + 100.0, guid: null) }, ut));
+            Assert.Null(ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids,
+                new List<Recording> { OwnRecording("later", ut + 1.0, UndockUT) }, ut));
+            Assert.Null(ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids,
+                new List<Recording> { OwnRecording("other-launch", ut - 500.0, ut - 100.0,
+                    guid: "ffffffffffffffffffffffffffffffff") }, ut));
+            Assert.Null(ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids,
+                new List<Recording> { OwnRecording("other-pid", ut - 500.0, ut - 100.0, pid: 42u) }, ut));
+            Assert.Null(ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids,
+                new List<Recording> { new Recording { RecordingId = "spanless", VesselPersistentId = Lander } }, ut));
+            Assert.Null(ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids, null, ut));
+        }
+
+        [Fact]
+        public void RecordedEvidence_FoldedInClaim_ReadsTheClaimsOwnGuid()
+        {
+            GhostChain chain = LanderChain();
+            const uint station = 3620499050u;
+            const string stationGuid = "97813bb6a1b2c3d4e5f60718293a4b5c";
+            chain.AddClaimedVessel(station, stationGuid, UndockUT);
+            var pids = new List<uint> { station };
+            const double ut = VisitStartUT;
+
+            Assert.Equal(ParsekFlightSpawnHost.ClaimedVesselExistsRecorded,
+                ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids,
+                    new List<Recording> { OwnRecording("station", ut - 500.0, ut - 100.0, station, stationGuid) }, ut));
+            Assert.Null(ParsekFlightSpawnHost.ResolveClaimedVesselRecordedEvidence(chain, pids,
+                new List<Recording> { OwnRecording("station-as-lander-guid", ut - 500.0, ut - 100.0, station) }, ut));
+        }
+
+        [Fact]
+        public void Feed_ScrubbedVesselWithEarlierRecording_NotInSceneNorHeld_BuildsStandInAtOnce()
+        {
+            CommitOrbitingTip();
+            RecordingStore.AddCommittedInternal(OwnRecording("lander-earlier", VisitStartUT - 500.0, VisitStartUT - 100.0));
+            NothingInScene();
+            ParsekFlight flight = Flight(new VesselGhoster());
+
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
+
+            Assert.Equal(new[] { Lander + "|" + TipId }, created);
+            Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
+            Assert.True(active.ContainsKey(Lander));
+            Assert.DoesNotContain(logLines, l => l.Contains("Chain map stand-in deferred"));
+            Assert.Contains(logLines, l => l.Contains("Chain claimed vessel recorded before now: pid=2747893727")
+                && l.Contains("rec=lander-earlier"));
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in built before the first claim")
+                && l.Contains("evidence=recorded"));
+        }
+
         [Fact]
         public void OwnRecording_TipPidAndTipChainPieces_NotAnotherLaunchOrAnEarlierPiece()
         {
