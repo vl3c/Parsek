@@ -1010,7 +1010,8 @@ namespace Parsek
         /// </summary>
         internal static bool ReleaseKerbalHoldsAtFlightClock(double currentUT)
         {
-            // Per frame: the allocation-free quiet pair, and only in a rewatch visit.
+            // Per frame: the allocation-free quiet pair and a cached start delegate, and only
+            // in a rewatch visit; the start line is written only when the release walks.
             bool quiet = IsInRewatchVisitForLedgerWalks();
             long start = quiet ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
             bool walked = false;
@@ -1019,7 +1020,8 @@ namespace Parsek
             try
             {
                 walked = LedgerOrchestrator.RecalculateIfKerbalReservationReleaseDue(
-                    currentUT, "flight-reservation-release");
+                    currentUT, FlightReservationReleaseReason,
+                    quiet ? LogQuietReleaseWalkStart : null);
                 return walked;
             }
             catch (Exception ex)
@@ -1036,7 +1038,7 @@ namespace Parsek
                 {
                     ParsekLog.ExitVerboseQuiet();
                     if (walked)
-                        LogQuietRewatchLedgerWalk("flight-reservation-release", start);
+                        LogQuietRewatchLedgerWalkEnd(FlightReservationReleaseReason, start);
                 }
             }
         }
@@ -1051,13 +1053,22 @@ namespace Parsek
             return overrideForTesting != null ? overrideForTesting() : RewatchSession.IsInVisitFlight;
         }
 
+        private const string FlightReservationReleaseReason = "flight-reservation-release";
+
+        private static readonly Action LogQuietReleaseWalkStart =
+            () => LogQuietRewatchLedgerWalkStart(FlightReservationReleaseReason);
+
         /// <summary>
         /// Runs one of the flight clock's ledger walks (a crossed row, a warp exit). Inside a
         /// Mission Rewatch visit the walk is the same walk with the same result, but its
-        /// per-row Verbose lines (about 3000 a walk on a long career, about half its time) are
-        /// off: the visit's career is thrown away by the return's restore and cold load, so no
-        /// reader needs them, and one summary line says the walk ran
-        /// (todo REWATCH-ATMO-ENTRY-RECALC). Info, Warn and Error lines still write.
+        /// per-row Verbose lines (about 3000 a walk on a long career) are off: the visit's
+        /// career is thrown away by the return's restore and cold load, so no reader needs
+        /// them (todo REWATCH-ATMO-ENTRY-RECALC). In the 2026-12-19 play log a calm walk took
+        /// 26 to 30 ms with about 1300 such lines and 50 to 56 ms with about 3100, about 11 to
+        /// 17 us per extra line. Info, Warn and Error lines still write, and an Info line
+        /// before and after the walk bounds it for the offline ledger audit
+        /// (<c>ledgeraudit.split_patch_walks</c>), which otherwise reads the walk's Verbose
+        /// input summary and drawdown-guard lines as its boundaries.
         /// </summary>
         internal static void RunFlightClockLedgerWalk(string reason, Action walk)
         {
@@ -1069,19 +1080,36 @@ namespace Parsek
                 return;
             }
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
-            using (ParsekLog.VerboseQuietScope())
-                walk();
-            LogQuietRewatchLedgerWalk(reason, start);
+            LogQuietRewatchLedgerWalkStart(reason);
+            try
+            {
+                using (ParsekLog.VerboseQuietScope())
+                    walk();
+            }
+            finally
+            {
+                LogQuietRewatchLedgerWalkEnd(reason, start);
+            }
         }
 
-        private static void LogQuietRewatchLedgerWalk(string reason, long startTimestamp)
+        internal const string QuietRewatchWalkStartPrefix = "Mission Rewatch visit: ledger walk starts reason=";
+        internal const string QuietRewatchWalkEndPrefix = "Mission Rewatch visit: ledger walk ended reason=";
+
+        private static void LogQuietRewatchLedgerWalkStart(string reason)
+        {
+            ParsekLog.Info("LedgerOrchestrator",
+                QuietRewatchWalkStartPrefix + (reason ?? "(none)")
+                + " with its per-row Verbose lines off");
+        }
+
+        private static void LogQuietRewatchLedgerWalkEnd(string reason, long startTimestamp)
         {
             double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0
                 / System.Diagnostics.Stopwatch.Frequency;
-            ParsekLog.Verbose("LedgerOrchestrator",
-                "Mission Rewatch visit: ledger walk reason=" + (reason ?? "(none)")
-                + " ran with its per-row Verbose lines off in "
-                + ms.ToString("F1", CultureInfo.InvariantCulture) + " ms (same walk and result)");
+            ParsekLog.Info("LedgerOrchestrator",
+                QuietRewatchWalkEndPrefix + (reason ?? "(none)") + " in "
+                + ms.ToString("F1", CultureInfo.InvariantCulture)
+                + " ms (its per-row Verbose lines were off; same walk and result)");
         }
 
         /// <summary>

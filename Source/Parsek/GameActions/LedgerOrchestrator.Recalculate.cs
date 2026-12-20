@@ -283,6 +283,12 @@ namespace Parsek
         /// Returns true when it recalculated.
         /// </summary>
         internal static bool RecalculateIfKerbalReservationReleaseDue(double nowUT, string reason)
+            => RecalculateIfKerbalReservationReleaseDue(nowUT, reason, null);
+
+        /// <summary><paramref name="beforeWalk"/> runs only when the release walks, right
+        /// before the walk (the flight clock's rewatch log boundary).</summary>
+        internal static bool RecalculateIfKerbalReservationReleaseDue(
+            double nowUT, string reason, Action beforeWalk)
         {
             var kerbals = kerbalsModule;
             if (kerbals == null) return false;
@@ -307,6 +313,7 @@ namespace Parsek
                 + " reason=" + safeReason + " - recalculating");
             try
             {
+                beforeWalk?.Invoke();
                 RecalculateAndPatchForCurrentTimelineIfFutureActions(nowUT, safeReason);
             }
             finally

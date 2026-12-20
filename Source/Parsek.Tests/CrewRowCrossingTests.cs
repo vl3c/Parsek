@@ -642,9 +642,22 @@ namespace Parsek.Tests
             // The headline Info lines and one summary per walk still write.
             Assert.Contains(quietLines, l => l.Contains("[INFO][LedgerOrchestrator] Flight clock reached a committed ledger row"));
             Assert.Contains(quietLines, l => l.Contains("[INFO][LedgerOrchestrator] Warp exit ledger recalculation complete"));
-            Assert.Contains(quietLines, l => l.Contains("Mission Rewatch visit: ledger walk reason=flight-clock ran with its per-row Verbose lines off"));
-            Assert.Contains(quietLines, l => l.Contains("Mission Rewatch visit: ledger walk reason=time-jump ran with its per-row Verbose lines off"));
-            Assert.Contains(quietLines, l => l.Contains("Mission Rewatch visit: ledger walk reason=flight-reservation-release"));
+            // Each quiet walk is bounded by an Info start and end line (the ledger audit's
+            // walk boundaries, since its Verbose boundaries are off), in that order.
+            foreach (string reason in new[] { "flight-clock", "time-jump", "flight-reservation-release" })
+            {
+                int first = quietLines.FindIndex(l => l.Contains(
+                    "[INFO][LedgerOrchestrator] Mission Rewatch visit: ledger walk starts reason=" + reason + " "));
+                Assert.True(first >= 0, reason);
+                int end = quietLines.FindIndex(first, l => l.Contains(
+                    "[INFO][LedgerOrchestrator] Mission Rewatch visit: ledger walk ended reason=" + reason + " in "));
+                Assert.True(end > first, reason);
+                Assert.DoesNotContain(quietLines.GetRange(first + 1, end - first - 1),
+                    l => l.Contains("Mission Rewatch visit: ledger walk starts"));
+            }
+            int releaseDue = quietLines.FindIndex(l => l.Contains("Kerbal reservation release due:"));
+            Assert.True(releaseDue >= 0 && quietLines[releaseDue + 1].Contains(
+                "ledger walk starts reason=flight-reservation-release"));
             Assert.DoesNotContain(normalLines, l => l.Contains("Mission Rewatch visit:"));
             Assert.True(quietLines.Count * 2 < normalLines.Count,
                 "quiet=" + quietLines.Count + " normal=" + normalLines.Count);
